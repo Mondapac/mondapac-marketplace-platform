@@ -63,6 +63,9 @@ import { MyFileRead } from './my-file-read.use-case';
 import { MyFileSaveIdentifier } from './my-file-save-identifier.use-case';
 import { ReviewRegisterCheckRead } from './review-register-check-read.use-case';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
+import type { TaxCheckReader } from '../ports/tax-check.reader';
+import { RECHECK_SPARE, RecheckRegisters } from './recheck-registers.use-case';
+import { recheckRegistersJob } from '../../presentation/jobs/recheck-registers.job';
 import { ReviewRegisterRelookup } from './review-register-relookup.use-case';
 import { FakeTaxControls } from '../../../../../test/support/tax-controls-fakes';
 import { TaxRegistrationCheck } from './tax-registration-check.use-case';
@@ -315,10 +318,35 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
         return Promise.resolve();
       },
     },
+    outbox,
+    ids,
     clock,
+  };
+  // The statements behind these reads are in test/db/sellers-tax-registration.db-spec.ts.
+  const taxChecks = {
+    load: { approved: 1, askedLastHour: 0, askedLastDay: 0 },
+    due: [] as Id<'Seller'>[],
+    asked: [] as { answeredBefore: string; triedBefore: string; limit: number }[],
+    openChecks: () => Promise.reject(new Error('not used here')),
+    recheckLoad: () => Promise.resolve(taxChecks.load),
+    dueForRecheck: (
+      _market: MarketContext,
+      due: Parameters<TaxCheckReader['dueForRecheck']>[1],
+    ): Promise<readonly Id<'Seller'>[]> => {
+      taxChecks.asked.push({
+        answeredBefore: due.answeredBefore.toString(),
+        triedBefore: due.triedBefore.toString(),
+        limit: due.limit,
+      });
+      const left = taxChecks.due.filter((sellerId) => !due.except.includes(sellerId));
+      return Promise.resolve(left.slice(0, due.limit));
+    },
   };
   return {
     audits,
+    outbox,
+    taxChecks,
+    recheck: new RecheckRegisters(gate, { ...relookupDeps, taxChecks }),
     relookupDeps,
     relookup: new ReviewRegisterRelookup(gate, relookupDeps),
     taxCheck: new TaxRegistrationCheck(gate, relookupDeps),
@@ -1536,8 +1564,11 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
       });
 
       /** An approved seller, not registered since the start, whose register answers `answers`. */
-      async function approved(answers: Map<string, RegisterAnswer>, number: string) {
-        const t = setUp(code, { answers });
+      async function approved(
+        answers: Map<string, RegisterAnswer>,
+        number: string,
+        t = setUp(code, { answers }),
+      ) {
         const owner = seller(t, code);
         await save(t, owner.context, number);
         const key = `${code}|${owner.sellerId}`;
@@ -1589,6 +1620,14 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           tax: { registered: true, registeredFrom: Temporal.PlainDate.from('2020-07-01') },
         });
 
+        // The seller is told once: only the check that opened the difference is announced.
+        const announced = () => t.outbox.events.map(({ type, payload }) => ({ type, payload }));
+        const differs = {
+          type: 'sellers.tax-registration-differs.v1',
+          payload: { sellerId: owner.sellerId },
+        };
+        expect(announced()).toEqual([differs]);
+
         answers.set(number!, saying(null));
         await check(6);
         expect(await standing()).toMatchObject({ lastCheck: { result: 'not-checked' } });
@@ -1598,6 +1637,236 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         await check(7);
         expect(await standing()).toMatchObject({ settled: { by: 'register' }, difference: null });
         expect(t.audits).toHaveLength(3);
+        expect(announced()).toEqual([differs]);
+
+        answers.set(number!, saying(true));
+        await check(8);
+        expect(announced()).toEqual([differs, differs]);
+      });
+
+      describe('sellers.recheck-registers, the monthly job', () => {
+        const system = testCallContext(market(code), 'system');
+        const IN_A_MONTH = START.add({ hours: 24 * 31 });
+        const run = async (t: Setup) => {
+          const done = await t.recheck.execute(system, undefined);
+          if (!done.ok) throw new Error('refused');
+          return done.value;
+        };
+        /** `count` approved sellers of one Market, all due, whose register answers `answer`. */
+        async function due(count: number, answer: RegisterAnswer) {
+          const numbers = activeNumbers(code, count);
+          const answers = new Map(numbers.map((number) => [number, answer]));
+          const t = setUp(code, { answers });
+          const sellers = [];
+          for (const number of numbers) {
+            const { owner, standing } = await approved(answers, number, t);
+            sellers.push({ number, sellerId: owner.sellerId, standing });
+            t.clock.advance(Temporal.Duration.from({ hours: 24 }));
+          }
+          t.clock.set(IN_A_MONTH);
+          t.counters.rows.clear();
+          t.fake.calls.length = 0;
+          t.taxChecks.due = sellers.map((one) => one.sellerId);
+          // So many sellers that an hour's part of the month's work is the whole list.
+          const hours = settings.maxResultAgeDays * 16;
+          t.taxChecks.load = { approved: count * hours, askedLastHour: 0, askedLastDay: 0 };
+          return { t, answers, sellers };
+        }
+
+        it('does nothing in a Market without a register or without its key', async () => {
+          const t = setUp(code, { settings: {} });
+          t.taxChecks.due = [seller(t, code).sellerId];
+          expect(await run(t)).toEqual({
+            asked: 0,
+            answered: 0,
+            failed: 0,
+            stopped: 'no-register',
+          });
+          expect(t.taxChecks.asked).toEqual([]);
+          expect(t.counters.rows.size).toBe(0);
+          await recheckRegistersJob(t.recheck).run(system as never);
+        });
+
+        it('opens a difference, tells the seller, and leaves no audit row of a person', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          const [one] = sellers;
+          expect(await run(t)).toEqual({ asked: 1, answered: 1, failed: 0, stopped: null });
+
+          const deadline = IN_A_MONTH.add({ hours: 24 * 14 });
+          expect((await one!.standing())?.difference?.deadline.equals(deadline)).toBe(true);
+          expect(t.outbox.events.map((event) => event.payload)).toEqual([
+            { sellerId: one!.sellerId },
+          ]);
+          const index = indexOf(t, code, one!.number);
+          expect(await t.registerChecks.latestLog(market(code), one!.sellerId, index, 1)).toEqual([
+            expect.objectContaining({ checkedBy: { kind: 'job', accountId: null } }),
+          ]);
+          expect(t.audits).toEqual([]);
+          expect(t.counters.top('lookup.market')).toBe(1);
+          expect(t.counters.kinds('lookup.admin')).toBe(0);
+          // Asked for the sellers without an answer for the Market's maximum age, or a try for a day.
+          expect(t.taxChecks.asked).toHaveLength(1);
+          expect(t.taxChecks.asked).toEqual([
+            {
+              answeredBefore: IN_A_MONTH.subtract({
+                hours: 24 * settings.maxResultAgeDays,
+              }).toString(),
+              triedBefore: IN_A_MONTH.subtract({ hours: 24 }).toString(),
+              limit: 1 + RECHECK_SPARE,
+            },
+          ]);
+        });
+
+        it('settles a seller whose answer the register confirms, and tells nobody', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          await run(t);
+          expect(await sellers[0]!.standing()).toMatchObject({
+            settled: { by: 'register' },
+            difference: null,
+          });
+          expect(t.outbox.events).toEqual([]);
+        });
+
+        it.each([
+          ['did not answer', { outcome: 'unavailable' }],
+          ['hides the status', saying(null)],
+        ] as const)('marks nobody when the register %s', async (_name, answer) => {
+          const { t, sellers } = await due(1, saying(false));
+          await run(t);
+          const { settled } = (await sellers[0]!.standing())!;
+          const index = indexOf(t, code, sellers[0]!.number);
+          const before = await t.registerChecks.find(market(code), sellers[0]!.sellerId, index);
+
+          t.clock.advance(Temporal.Duration.from({ hours: 24 * 31 }));
+          t.fake.whileWaiting = null;
+          (t.fake as unknown as { answers: Map<string, RegisterAnswer> }).answers.set(
+            sellers[0]!.number,
+            answer,
+          );
+          expect((await run(t)).asked).toBe(1);
+
+          expect(await sellers[0]!.standing()).toMatchObject({
+            settled,
+            difference: null,
+            lastCheck: { result: 'not-checked' },
+          });
+          expect(t.outbox.events).toEqual([]);
+          if (answer.outcome === 'unavailable') {
+            expect(await t.registerChecks.find(market(code), sellers[0]!.sellerId, index)).toEqual(
+              before,
+            );
+          }
+        });
+
+        it('stops after three calls in a row without an answer', async () => {
+          const { t } = await due(5, { outcome: 'unavailable' });
+          // Above the hourly part of a small budget the batch is cut: enough for this case.
+          t.relookupDeps.registerPolicy.settingsOf = () => ({
+            ...settings,
+            marketDailyBudget: 1000,
+          });
+          expect(await run(t)).toEqual({
+            asked: 3,
+            answered: 0,
+            failed: 0,
+            stopped: 'register-down',
+          });
+          expect(t.fake.calls).toHaveLength(3);
+        });
+
+        it('stops at the Market budget and when its counters are down', async () => {
+          const { t } = await due(2, saying(false));
+          t.relookupDeps.registerPolicy.settingsOf = () => ({ ...settings, marketDailyBudget: 50 });
+          for (let n = 0; n < 50; n += 1) {
+            await t.relookup.execute(reviewer(t, code), { sellerId: t.taxChecks.due[0] });
+          }
+          t.counters.failing = true;
+          expect((await run(t)).stopped).toBe('budget');
+          expect(t.fake.calls).toEqual([]);
+        });
+
+        it('stops in time, so that it ends before its lock does', async () => {
+          const { t } = await due(2, saying(false));
+          t.relookupDeps.registerPolicy.settingsOf = () => ({
+            ...settings,
+            marketDailyBudget: 1000,
+          });
+          t.fake.whileWaiting = () => t.clock.advance(Temporal.Duration.from({ seconds: 91 }));
+          expect(await run(t)).toMatchObject({ asked: 1, stopped: 'time' });
+        });
+
+        it('goes on past a seller it cannot ask about, and the run is logged as failed', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          const broken = seller(t, code).sellerId;
+          const deciding = sellers[0]!.sellerId;
+          t.taxChecks.due = [broken, deciding];
+          expect(await run(t)).toEqual({ asked: 1, answered: 1, failed: 1, stopped: null });
+          await expect(recheckRegistersJob(t.recheck).run(system as never)).rejects.toThrow(
+            '1 sellers failed',
+          );
+          const key = `${code}|${deciding}`;
+          t.files.stored.set(key, {
+            ...t.files.stored.get(key)!,
+            decisionIntent: { kind: 'approve-requested' } as never,
+          });
+          t.taxChecks.due = [deciding];
+          expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 0, stopped: null });
+        });
+
+        it('reaches a healthy seller behind any number of broken ones, and reserves no call for those', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          const broken = Array.from(
+            { length: 2 * RECHECK_SPARE + 5 },
+            () => seller(t, code).sellerId,
+          );
+          t.taxChecks.due = [...broken, sellers[0]!.sellerId];
+          expect(await run(t)).toEqual({
+            asked: 1,
+            answered: 1,
+            failed: broken.length,
+            stopped: null,
+          });
+          expect(t.counters.top('lookup.market')).toBe(1);
+        });
+
+        it('logs a call whose answer could not be stored, so that the seller waits its turn', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          const [one] = sellers;
+          const index = indexOf(t, code, one!.number);
+          t.relookupDeps.taxControls.differenceDays = () => Promise.reject(new Error('down'));
+          expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 1, stopped: null });
+          expect(await t.registerChecks.latestLog(market(code), one!.sellerId, index, 1)).toEqual([
+            expect.objectContaining({
+              outcome: 'unavailable',
+              checkedBy: { kind: 'job', accountId: null },
+            }),
+          ]);
+          expect((await one!.standing())?.difference ?? null).toBeNull();
+          expect(t.outbox.events).toEqual([]);
+        });
+
+        it('asks nobody once the hour has done its part', async () => {
+          const { t } = await due(1, saying(false));
+          t.taxChecks.load = { approved: 10, askedLastHour: 1, askedLastDay: 1 };
+          expect((await run(t)).asked).toBe(0);
+          expect(t.taxChecks.asked).toEqual([]);
+        });
+
+        it('never puts the number or an answer in a log', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          logged.length = 0;
+          await recheckRegistersJob(t.recheck).run(system as never);
+          const text = logged.join('\n');
+          expect(text).toContain('sellers.recheck-registers');
+          expect(text).not.toContain(sellers[0]!.number);
+          expect(text).not.toContain('registered');
+
+          // Nor that the register knows no such number.
+          const other = await due(1, { outcome: 'cancelled' });
+          logged.length = 0;
+          await recheckRegistersJob(other.t.recheck).run(system as never);
+          expect(logged.join('\n')).not.toMatch(/negative|cancelled/u);
+        });
       });
 
       it('is not for a seller at sign-up, nor for a seller session', async () => {

@@ -18,7 +18,7 @@ describe('the admin queues against the API', () => {
       .filter((match) => match[2] === 'admin')
       .map((match) => `${match[1]}:${match[3]}`);
     expect(bound.length).toBeGreaterThan(0);
-    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 25 ? 'today' : 'review');
+    const levelOf = (index: number) => (index < 6 ? 'critical' : index < 26 ? 'today' : 'review');
     expect(ADMIN_QUEUES.map((queue, index) => `${queue.key}:${levelOf(index)}`)).toEqual(bound);
   });
 
@@ -38,6 +38,7 @@ describe('the admin queues against the API', () => {
     expect(href('catalog.offer-post-reviews')).toBe('/offer-reviews?tab=after');
     expect(href('catalog.diet-reviews')).toBe('/diet-reviews');
     expect(href('customers.deletion-requests')).toBe('/customers/deletion-requests');
+    expect(href('sellers.tax-checks')).toBe('/sellers?taxCheck=open');
     expect(href('system-requests.to-review')).toBe('/system-requests?view=needs-my-review');
   });
 

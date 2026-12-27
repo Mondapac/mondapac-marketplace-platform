@@ -116,6 +116,25 @@ describe('the sellers pages and identity.seller-access.view', () => {
     expect(screen.getByText('filters null map false')).not.toBeNull();
   });
 
+  it('opens the tax checks under Inbox, for an admin who may see tax details', async () => {
+    const searchParams = Promise.resolve({ taxCheck: 'open' });
+    signedIn('sellers.seller.view', 'sellers.tax-registration.view');
+    render(await SellersPage({ searchParams }));
+    expect(screen.getByRole('main').getAttribute('data-active')).toBe('tax-checks');
+    expect(screen.getByText('filters {"taxCheck":"open"} map false')).not.toBeNull();
+    cleanup();
+    for (const [key, value] of [
+      ['sellers.tax-registration.view', 'maybe'],
+      ['sellers.health.view', 'open'],
+    ] as const) {
+      signedIn('sellers.seller.view', key);
+      render(await SellersPage({ searchParams: Promise.resolve({ taxCheck: value }) }));
+      expect(screen.getByRole('main').getAttribute('data-active')).toBe('sellers');
+      expect(screen.getByText('filters null map false')).not.toBeNull();
+      cleanup();
+    }
+  });
+
   it('passes the Market list-paging setting to the list', async () => {
     mocks.get.mockResolvedValue({ kind: 'ok', body: { listPaging: 'pages' } });
     signedIn('sellers.seller.view');
