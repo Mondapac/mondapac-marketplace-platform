@@ -660,7 +660,6 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
         { code: 'key', kind: 'secret', pattern: /^\S+$/ },
         { code: 'hook', kind: 'secret', pattern: /^\S+$/, webhook: true },
       ],
-      check: ({ key, hook }) => (key === hook ? [{ path: 'hook', code: 'same-as-key' }] : []),
       highRisk: () => false,
       serverValues: () => ({ key: 'server-key-0001', hook: 'server-hook-0001' }),
     };
@@ -679,13 +678,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       expect(await hook()).toMatchObject({ set: true, webhook: true, firstEventAt: null });
       await put({ key: KEY, hook: HOOK }, 0);
       // The server's secret counted until now, so its events go on for a day.
-      expect((await row()).overlapUntil).toEqual(T0.add({ hours: 24 }));
+      expect((await hook()).overlapUntil).toEqual(T0.add({ hours: 24 }));
       expect(signed('server-hook-0001')).toBe(true);
       expect((await hook()).firstEventAt).toBeNull();
       expect(signed(HOOK)).toBe(true);
       expect((await hook()).firstEventAt).toEqual(T0);
-      await put({ hook: 'canary-hook-00002' }, 1);
-      expect((await hook()).firstEventAt).toBeNull();
+      // Another key beside the same secret: nothing is waited for, and nothing else counts.
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await put({ key: 'canary-key-000002' }, 1);
+      expect(await hook()).toMatchObject({ firstEventAt: T0, overlapUntil: null });
+      expect([signed(HOOK), signed('server-hook-0001')]).toEqual([true, false]);
+      await put({ hook: 'canary-hook-00002' }, 2);
+      expect(await hook()).toMatchObject({
+        ...{ firstEventAt: null, overlapUntil: T0.add({ hours: 24, minutes: 1 }) },
+      });
       expect([signed(HOOK), signed('server-hook-0001')]).toEqual([true, false]);
       const everything = inspect([await view(), entries, events, logged], { depth: 9 });
       expect(everything).not.toContain('canary');
@@ -721,7 +727,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
           }),
         ).toMatchObject({ ok: true });
         expect([signed(HOOK), signed('canary-hook-00002')]).toEqual([false, false]);
-        expect((await row()).overlapUntil).toBeNull();
+        expect((await hook()).overlapUntil).toBeNull();
         // Nor beside the next key: a set that was taken away never comes back this way.
         await put({ key: KEY, hook: 'canary-hook-00003' }, 3);
         expect([signed(HOOK), signed('canary-hook-00002')]).toEqual([false, false]);

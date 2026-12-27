@@ -291,7 +291,7 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
   it('keeps the first event of each secret, also when two servers write it at once', async () => {
     const mine = await addDraft();
     const event = (
-      valueId: Id<'ServiceConnectionValue'> | null,
+      valueId: Id<'ServiceConnectionValue'>,
       minutes: number,
       field = 'webhook-secret',
       where = market,
@@ -309,18 +309,15 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
         .map(({ valueId, field, firstEventAt }) => [valueId, field, firstEventAt.toString()]);
     await Promise.all([event(mine, 1), event(mine, 1)]);
     await event(mine, 5);
-    await event(null, 2);
-    await event(null, 3);
     await event(mine, 4, 'other-secret');
     const at = (minutes: number) => T0.add({ minutes }).toString();
     expect(await kept()).toEqual(
       expect.arrayContaining([
         [mine, 'webhook-secret', at(1)],
-        [null, 'webhook-secret', at(2)],
         [mine, 'other-secret', at(4)],
       ]),
     );
-    expect(await kept()).toHaveLength(3);
+    expect(await kept()).toHaveLength(2);
     // Another Market sees none of it, and cannot keep an event of this Market's set.
     expect(await kept(other)).toEqual([]);
     await expect(event(mine, 1, 'webhook-secret', other)).rejects.toThrow();
@@ -328,6 +325,10 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     const rewrite = `UPDATE ${EVENTS} SET first_event_at = now() ${where}`;
     await refused(app, rewrite, [service], NO_PRIVILEGE!);
     await refused(app, `DELETE FROM ${EVENTS} ${where}`, [service], NO_PRIVILEGE!);
+    // The owner cannot either.
+    await refused(owner, rewrite, [service], RESTRICT!);
+    await refused(owner, `DELETE FROM ${EVENTS} ${where}`, [service], RESTRICT!);
+    await refused(owner, `TRUNCATE ${EVENTS}`, [], RESTRICT!);
   });
 
   it('shows nothing of another Market', async () => {

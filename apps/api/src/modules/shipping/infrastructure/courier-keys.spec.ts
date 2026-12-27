@@ -51,7 +51,7 @@ class Page implements Connections {
       values: new ConnectionValues(
         Object.fromEntries(fields.map((field) => [field.code, this.value(code, field.code)])),
       ),
-      overlapUntil: null,
+      overlap: null,
     };
   }
   /** The secret of now and the one before it. */

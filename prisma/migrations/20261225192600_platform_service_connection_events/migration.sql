@@ -1,6 +1,6 @@
 -- Connections PR 6 (ADR-0080 decision 6.4): the first event that came signed with each webhook secret of
--- an outside service, so the page can say "Waiting for first event". One row per set of values and
--- field, or per field for the server's own value (`value_id` null). Written once and never changed. It
+-- an outside service, so the page can say "Waiting for first event". One row per saved set and field,
+-- written once and never changed; none for the server's own values, which change without a trace here. It
 -- holds a time, never a secret or anything of the event.
 -- A new, empty table: no backfill and no lock on an existing one beyond the foreign key's.
 SET lock_timeout = '5s';
@@ -14,7 +14,7 @@ CREATE TABLE "platform"."service_connection_events" (
     "id" UUID NOT NULL,
     "service" VARCHAR(40) NOT NULL,
     "field" VARCHAR(40) NOT NULL,
-    "value_id" UUID,
+    "value_id" UUID NOT NULL,
     "first_event_at" TIMESTAMPTZ(6) NOT NULL,
 
     CONSTRAINT "service_connection_events_pkey" PRIMARY KEY ("market_id","id")
@@ -29,13 +29,15 @@ ALTER TABLE "platform"."service_connection_events"
     REFERENCES "platform"."service_connection_values" ("market_id", "service", "id")
     ON DELETE RESTRICT ON UPDATE RESTRICT;
 
--- One row per set and field, and one per field for the server's own value. Several servers may see the
--- first event at once: the first row stays.
+-- One row per set and field; the page reads by set. Several servers may see the first event at once: the
+-- first row stays.
 CREATE UNIQUE INDEX "service_connection_events_set_key" ON "platform"."service_connection_events"
-  ("market_id", "service", "field", "value_id") NULLS NOT DISTINCT;
--- For the foreign key and the page, which reads by set.
-CREATE INDEX "service_connection_events_value_idx" ON "platform"."service_connection_events"
-  ("market_id", "value_id");
+  ("market_id", "value_id", "field");
+
+CREATE TRIGGER "service_connection_events_no_change" BEFORE UPDATE OR DELETE ON "platform"."service_connection_events"
+  FOR EACH ROW EXECUTE FUNCTION "platform"."service_connections_reject_mutation"();
+CREATE TRIGGER "service_connection_events_no_truncate" BEFORE TRUNCATE ON "platform"."service_connection_events"
+  FOR EACH STATEMENT EXECUTE FUNCTION "platform"."service_connections_reject_mutation"();
 
 GRANT SELECT, INSERT ON TABLE "platform"."service_connection_events" TO "mondapac_app";
 

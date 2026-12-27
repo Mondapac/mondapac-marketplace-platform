@@ -244,12 +244,12 @@ export class PrismaConnectionStore implements ConnectionStore {
     valueIds: readonly Id<'ServiceConnectionValue'>[],
   ): Promise<readonly ConnectionFirstEvent[]> {
     const rows = await this.prisma.tx(market).serviceConnectionEvent.findMany({
-      where: { ...scopeOf(market), OR: [{ valueId: { in: [...valueIds] } }, { valueId: null }] },
+      where: { ...scopeOf(market), valueId: { in: [...valueIds] } },
     });
     return rows.map((row) => ({
       service: row.service,
       field: row.field,
-      valueId: row.valueId as Id<'ServiceConnectionValue'> | null,
+      valueId: row.valueId as Id<'ServiceConnectionValue'>,
       firstEventAt: instantOf(row.firstEventAt),
     }));
   }

@@ -139,7 +139,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
             source: store.record === null ? 'server' : 'panel',
             revision: guid,
             values: new ConnectionValues({ guid }),
-            overlapUntil: null,
+            overlap: null,
           };
     };
     deps = {

@@ -31,7 +31,7 @@ const connectionsWith = (keys: Readonly<Record<string, string>>): Connections =>
           source: 'panel',
           revision: guid,
           values: new ConnectionValues({ guid }),
-          overlapUntil: null,
+          overlap: null,
         };
   },
   signedWith: () => false,

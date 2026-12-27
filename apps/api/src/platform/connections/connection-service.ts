@@ -52,7 +52,7 @@ export interface ConnectionService {
   readonly scope: ConnectionScope;
   /** A service has a whole set of values or none: every field is entered or has its fallback. */
   readonly fields: readonly ConnectionField[];
-  /** Rules between the fields (two secrets that must differ); the patterns are checked before. */
+  /** The service's own rules; the patterns are checked before, and that every secret is another value. */
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
   /**
    * Whether these values move real money, reach real people or read real buyers' data. Refused where
@@ -126,7 +126,29 @@ export function connectionIssues(
     else if (value.length > MAX_CONNECTION_VALUE) issues.push({ path: code, code: 'too-long' });
     else if (!pattern.test(value)) issues.push({ path: code, code: 'format' });
   }
-  return issues.length > 0 ? issues : (service.check?.(values) ?? []);
+  return issues.length > 0 ? issues : ruleIssues(service, values);
+}
+
+/**
+ * The rules between the fields: a secret equals no other value, because each goes to another place (one
+ * out with every call, one proves the service's events), and then the service's own.
+ */
+function ruleIssues(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+): readonly ConnectionFieldIssue[] {
+  const { fields } = service;
+  // A signing secret is named first: it is the one that no test can check.
+  const secrets = [
+    ...fields.filter(({ webhook }) => webhook === true),
+    ...fields.filter(({ kind, webhook }) => kind === 'secret' && webhook !== true),
+  ];
+  const same = secrets.find(({ code }) =>
+    fields.some((other) => other.code !== code && values[other.code] === values[code]),
+  );
+  return same === undefined
+    ? (service.check?.(values) ?? [])
+    : [{ path: same.code, code: 'same-as-key' }];
 }
 
 /** The fallback of each field that has one: what a first save starts from. */
@@ -147,15 +169,13 @@ export function overlapIssues(
   values: PlainConnectionValues,
   before: PlainConnectionValues,
 ): readonly ConnectionFieldIssue[] {
-  const { check } = service;
-  if (check === undefined) return [];
   for (const { code, webhook } of service.fields) {
     if (webhook !== true || before[code] === undefined || before[code] === values[code]) continue;
     const mixed = [
       { ...values, [code]: before[code] },
       { ...before, [code]: values[code]! },
     ];
-    if (!mixed.some((set) => check(set).length > 0)) continue;
+    if (!mixed.some((set) => ruleIssues(service, set).length > 0)) continue;
     // The message goes to the new value that is in the way: another field's, or this one.
     const other = service.fields.find(
       (one) => one.code !== code && values[one.code] === before[code],

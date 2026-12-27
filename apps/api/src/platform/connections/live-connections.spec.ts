@@ -331,14 +331,14 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
         ...[true, true, false],
       ]);
       expect(live.stateOf(market.marketId, 'signed')).toMatchObject({
-        overlapUntil: T0.add({ hours: 25 }),
+        overlap: { until: T0.add({ hours: 25 }), fields: ['key'] },
       });
       clock.advance(Temporal.Duration.from({ hours: 23, minutes: 59 }));
       expect(signed('panel-key-1')).toBe(true);
       // No round in between: the end holds by itself.
       clock.advance(Temporal.Duration.from({ minutes: 1 }));
       expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
-      expect(live.stateOf(market.marketId, 'signed')).toMatchObject({ overlapUntil: null });
+      expect(live.stateOf(market.marketId, 'signed')).toMatchObject({ overlap: null });
       // Nor in a process that starts after it.
       live = make();
       await live.refresh();
@@ -358,6 +358,26 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
         expect(signed(`panel-key-${n + 5}`)).toBe(true);
         expect([signed('panel-key-1'), signed(SERVER)]).toEqual([false, false]);
       }
+    });
+
+    it('ends the one before with the change, also while the new set cannot be opened', async () => {
+      await write(SIGNED, 'saved', 'panel-key-1');
+      await write(SIGNED, 'replaced', 'panel-key-2');
+      await live.refresh();
+      expect(signed('panel-key-1')).toBe(true);
+      await write(SIGNED, 'replaced', 'panel-key-3');
+      const down = jest
+        .spyOn(vault, 'open')
+        .mockRejectedValue(new ConnectionVaultUnavailableError('down'));
+      await live.refresh();
+      // The set held goes on for a day, without the one before it.
+      expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
+      clock.advance(Temporal.Duration.from({ hours: 24 }));
+      await live.refresh();
+      expect(signed('panel-key-2')).toBe(false);
+      down.mockRestore();
+      await live.refresh();
+      expect([signed('panel-key-3'), signed('panel-key-2')]).toEqual([true, false]);
     });
 
     it('is no reason to keep a new set waiting, and is asked for again', async () => {
@@ -384,12 +404,8 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       await live.refresh();
       expect(signed(SERVER)).toBe(true);
       await live.refresh();
-      expect([...store.events.values()]).toEqual([
-        {
-          ...{ service: 'signed', field: 'key', valueId: null, firstEventAt: T0 },
-          marketId: market.marketId,
-        },
-      ]);
+      // The server's own: nobody could say later which value it was.
+      expect([...store.events.values()]).toEqual([]);
       await write(SIGNED, 'saved', 'panel-key-1');
       await live.refresh();
       const save = jest.spyOn(store, 'saveFirstEvent');
@@ -407,7 +423,8 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       await live.refresh();
       await live.refresh();
       expect(save).toHaveBeenCalledTimes(2);
-      expect([...store.events.values()][1]).toMatchObject({
+      expect([...store.events.values()]).toHaveLength(1);
+      expect([...store.events.values()][0]).toMatchObject({
         firstEventAt: T0.add({ minutes: 5 }),
       });
     });

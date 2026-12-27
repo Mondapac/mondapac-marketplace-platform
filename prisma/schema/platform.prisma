@@ -845,15 +845,13 @@ model ServiceConnectionEvent {
   id           String   @db.Uuid
   service      String   @db.VarChar(40)
   field        String   @db.VarChar(40)
-  /// Null: the server's own value.
-  valueId      String?  @map("value_id") @db.Uuid
+  valueId      String   @map("value_id") @db.Uuid
   firstEventAt DateTime @map("first_event_at") @db.Timestamptz(6)
 
-  value ServiceConnectionValue? @relation(fields: [marketId, service, valueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_events_value_id_fkey")
+  value ServiceConnectionValue @relation(fields: [marketId, service, valueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_events_value_id_fkey")
 
   @@id([marketId, id])
-  @@unique([marketId, service, field, valueId], map: "service_connection_events_set_key")
-  @@index([marketId, valueId], map: "service_connection_events_value_idx")
+  @@unique([marketId, valueId, field], map: "service_connection_events_set_key")
   @@map("service_connection_events")
   @@schema("platform")
 }

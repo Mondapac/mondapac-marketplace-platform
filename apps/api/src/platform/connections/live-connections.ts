@@ -31,6 +31,8 @@ export const CONNECTIONS_REFRESH_MS = 15_000;
 /** The signing secrets before the last change; nothing else of that set is held. */
 interface Overlap {
   readonly secrets: ConnectionValues;
+  /** The fields that changed; a secret that stayed the same has no one before it. */
+  readonly fields: readonly string[];
   readonly until: Temporal.Instant;
 }
 
@@ -42,7 +44,7 @@ interface Held {
   readonly overlap: Overlap | null;
 }
 type InUse = Extract<ConnectionState, { readonly source: 'panel' | 'server' }>;
-type HeldState = Exclude<ConnectionState, InUse> | Omit<InUse, 'overlapUntil'>;
+type HeldState = Exclude<ConnectionState, InUse> | Omit<InUse, 'overlap'>;
 
 /** A first event this process has seen and not written yet. */
 interface SeenEvent {
@@ -95,7 +97,11 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
 
   stateOf(marketId: MarketId, code: string): ConnectionState {
     const { state, overlap } = this.#inForce(marketId, code).held;
-    return state.source === 'none' ? state : { ...state, overlapUntil: overlap?.until ?? null };
+    if (state.source === 'none') return state;
+    return {
+      ...state,
+      overlap: overlap === null ? null : { until: overlap.until, fields: overlap.fields },
+    };
   }
 
   signedWith(
@@ -116,7 +122,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       (held.overlap?.secrets.has(field) ?? false)
         ? matches(held.overlap!.secrets.get(field))
         : false;
-    if (now) this.#sawEvent(rowMarketId, code, field, held.valueId);
+    if (now && held.valueId !== null) this.#sawEvent(rowMarketId, code, field, held.valueId);
     return now || before;
   }
 
@@ -153,14 +159,14 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     });
   }
 
-  /** Remembers the first event of a secret; the next round writes it. */
+  /** Remembers the first event of a saved secret; the next round writes it. */
   #sawEvent(
     marketId: MarketId,
     service: string,
     field: string,
-    valueId: Id<'ServiceConnectionValue'> | null,
+    valueId: Id<'ServiceConnectionValue'>,
   ): void {
-    const key = [marketId, service, field, valueId ?? 'server'].join('|');
+    const key = [marketId, service, field, valueId].join('|');
     if (this.#known.has(key)) return;
     this.#known.add(key);
     const firstEventAt = this.deps.clock.now();
@@ -240,7 +246,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
         const state = none('removed', revisionOf(record));
         next.set(service.code, { version, valueId, state, overlap: null });
       } else {
-        next.set(service.code, meanwhile(record, known, 'starting'));
+        next.set(service.code, meanwhile(record, known, 'starting', this.deps.clock.now()));
         moved.push(async () => {
           next.set(service.code, await this.#open(market, service, record, valueId, known));
         });
@@ -272,7 +278,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       if (sealed === null) throw new ConnectionUnreadableError();
       const values = await vault.open(service, market.marketId, valueId, sealed);
       this.#logger.log({ msg: 'connections.opened', ...about });
-      const overlap = await this.#overlap(market, service, record);
+      const overlap = await this.#overlap(market, service, record, values);
       return {
         // Not certain what counted before: tried again in the next round, with the new set in use.
         version: overlap === 'unavailable' ? 0 : version,
@@ -295,7 +301,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       });
       return final
         ? { version, valueId, state: none('unreadable', revisionOf(record)), overlap: null }
-        : meanwhile(record, known, 'unreadable');
+        : meanwhile(record, known, 'unreadable', this.deps.clock.now());
     }
   }
 
@@ -308,18 +314,20 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     market: MarketContext,
     service: ConnectionService,
     record: ConnectionRecord,
+    inForce: PlainConnectionValues,
   ): Promise<Overlap | null | 'unavailable'> {
     const { store, unitOfWork, vault, clock, config } = this.deps;
     const fields = service.fields.filter(({ webhook }) => webhook === true);
     if (fields.length === 0) return null;
-    const of = (values: PlainConnectionValues, until: Temporal.Instant): Overlap => ({
-      until,
-      secrets: new ConnectionValues(
-        Object.fromEntries(
-          fields.flatMap(({ code }) => (values[code] === undefined ? [] : [[code, values[code]]])),
-        ),
-      ),
-    });
+    const of = (values: PlainConnectionValues, until: Temporal.Instant): Overlap | null => {
+      const changed = fields.flatMap(({ code }): [string, string][] => {
+        const value = values[code];
+        return value === undefined || value === inForce[code] ? [] : [[code, value]];
+      });
+      if (changed.length === 0) return null;
+      const secrets = new ConnectionValues(Object.fromEntries(changed));
+      return { until, secrets, fields: changed.map(([code]) => code) };
+    };
     if (record.version === 1) {
       const values = service.serverValues(config, market.marketId);
       return values === null ? null : of(values, record.updatedAt.add({ hours: OVERLAP_HOURS }));
@@ -355,20 +363,24 @@ const revisionOf = ({ id, version }: ConnectionRecord): string => `${id}:${versi
 
 /**
  * What counts while the set in force is not open. What is held stays only while the store still keeps
- * it, as the set in force or the one before: not after a leak. Version 0 never matches, so the next
- * round tries again.
+ * it, as the set in force or, for a day, the one before: not after a leak. The secrets before it belong to
+ * an older change, so they end now. Version 0 never matches, so the next round tries again.
  */
 function meanwhile(
   record: ConnectionRecord,
   known: Held | undefined,
   reason: 'starting' | 'unreadable',
+  now: Temporal.Instant,
 ): Held {
   const stored =
     known !== undefined &&
     known.valueId !== null &&
-    (known.valueId === record.currentValueId || known.valueId === record.previousValueId);
+    (known.valueId === record.currentValueId ||
+      (known.valueId === record.previousValueId &&
+        now.epochMilliseconds <
+          record.updatedAt.add({ hours: OVERLAP_HOURS }).epochMilliseconds));
   return stored
-    ? { ...known, version: 0 }
+    ? { ...known, version: 0, overlap: null }
     : { version: 0, valueId: null, state: none(reason, revisionOf(record)), overlap: null };
 }
 

@@ -34,6 +34,13 @@ export class ConnectionFieldBody {
     description: 'When the first event signed with the value in use came; null while none has.',
   })
   firstEventAt!: string | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Until when events signed with the webhook secret before the change count too.',
+  })
+  overlapUntil!: string | null;
 }
 
 export class ConnectionSubjectsBody {
@@ -70,13 +77,6 @@ export class ConnectionBody {
   @ApiProperty({ enum: ['not-set', 'removed', 'unreadable', 'starting'], nullable: true })
   reason!: string | null;
   @ApiProperty({ type: [ConnectionFieldBody] }) fields!: ConnectionFieldBody[];
-  @ApiProperty({
-    type: String,
-    format: 'date-time',
-    nullable: true,
-    description: 'Until when events signed with the webhook secret before the change count too.',
-  })
-  overlapUntil!: string | null;
   @ApiProperty({ enum: [...CONNECTION_CHANGE_ACTIONS], nullable: true }) lastAction!: string | null;
   @ApiProperty({ type: String, format: 'date-time', nullable: true }) updatedAt!: string | null;
   @ApiProperty(NAME) updatedBy!: string | null;
@@ -185,13 +185,13 @@ export class ChangedConnectionBody {
 export const connectionsBody = (view: ConnectionsView): ConnectionsBody => ({
   storage: view.storage,
   services: view.services.map(
-    ({ updatedAt, restorableUntil, restorableHints, overlapUntil, check, fields, ...service }) => ({
+    ({ updatedAt, restorableUntil, restorableHints, check, fields, ...service }) => ({
       ...service,
-      fields: fields.map(({ firstEventAt, ...field }) => ({
+      fields: fields.map(({ firstEventAt, overlapUntil, ...field }) => ({
         ...field,
         firstEventAt: firstEventAt?.toString() ?? null,
+        overlapUntil: overlapUntil?.toString() ?? null,
       })),
-      overlapUntil: overlapUntil?.toString() ?? null,
       updatedAt: updatedAt?.toString() ?? null,
       restorableUntil: restorableUntil?.toString() ?? null,
       restorableHints: restorableHints === null ? null : { ...restorableHints },

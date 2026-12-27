@@ -138,9 +138,9 @@ export interface ConnectionView {
     readonly webhook: boolean;
     /** When the first event signed with the value in use came; null while none has. */
     readonly firstEventAt: Temporal.Instant | null;
+    /** Until when events signed with the secret before it count too; null: they don't. */
+    readonly overlapUntil: Temporal.Instant | null;
   }[];
-  /** Until when events signed with the secret before the last change count too; null: they don't. */
-  readonly overlapUntil: Temporal.Instant | null;
   readonly lastAction: ConnectionAction | null;
   readonly updatedAt: Temporal.Instant | null;
   readonly updatedBy: string | null;
@@ -275,12 +275,14 @@ export async function viewConnections(
             : null,
         optional: fallback !== undefined,
         set: state.source !== 'none' && state.values.has(code),
+        // Known only of a saved secret: of the server's own nobody can say which value an event had.
         firstEventAt:
-          events.find(
-            (row) => row.service === service.code && row.field === code && row.valueId === inForce,
-          )?.firstEventAt ?? null,
+          events.find((row) => row.field === code && row.valueId === inForce)?.firstEventAt ?? null,
+        overlapUntil:
+          state.source !== 'none' && state.overlap?.fields.includes(code) === true
+            ? state.overlap.until
+            : null,
       })),
-      overlapUntil: state.source === 'none' ? null : state.overlapUntil,
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
@@ -471,6 +473,14 @@ export async function draftConnection(
     await deps.store.addDraft(market, draft);
     if (outcome !== null) {
       await saveCheck(deps, market, by, { service: service.code, valueId: id, outcome });
+    }
+    // A signing secret that stays the same keeps its first event.
+    if (current !== undefined) {
+      for (const event of await deps.store.firstEvents(market, [current.id])) {
+        if (values[event.field] !== saved[event.field]) continue;
+        const eventId = deps.ids.next<'ServiceConnectionEvent'>();
+        await deps.store.saveFirstEvent(market, eventId, { ...event, valueId: id });
+      }
     }
     await audit.record(
       context,

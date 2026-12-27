@@ -15,10 +15,13 @@ export type ConnectionState =
       readonly revision: string;
       readonly values: ConnectionValues;
       /**
-       * Until when the signing secrets before the last change count too; null when none do. They are
-       * reached only through {@link Connections.signedWith}.
+       * The signing secrets that changed last, and until when the ones before count too; null when none
+       * do. They are reached only through {@link Connections.signedWith}.
        */
-      readonly overlapUntil: Temporal.Instant | null;
+      readonly overlap: {
+        readonly until: Temporal.Instant;
+        readonly fields: readonly string[];
+      } | null;
     }
   | {
       readonly source: 'none';
@@ -36,7 +39,7 @@ export interface Connections {
   /**
    * Whether an event of the service is signed with a secret that counts now: the one in force, or the
    * one before it for 24 hours. `matches` compares in constant time and is asked about each. A match
-   * with the one in force is remembered as the first event of these keys.
+   * with a saved one in force is remembered as its first event.
    */
   signedWith(
     marketId: MarketId,

@@ -30,10 +30,6 @@ export const MONDAPAC_DRIVE_CONNECTION: ConnectionService = {
     { code: 'api-key', kind: 'secret', pattern: SECRET },
     { code: 'webhook-secret', kind: 'secret', pattern: SECRET, webhook: true },
   ],
-  check: (values) =>
-    values['webhook-secret'] === values['api-key']
-      ? [{ path: 'webhook-secret', code: 'same-as-key' }]
-      : [],
   usedIn: ({ shipping }) => shipping?.realTimeCarrier !== undefined,
   highRisk: true,
   serverValues: ({ mondapacDrive }, marketId) => {

@@ -68,8 +68,7 @@ export interface ConnectionCheckRecord {
 export interface ConnectionFirstEvent {
   readonly service: string;
   readonly field: string;
-  /** Null: the server's own value. */
-  readonly valueId: Id<'ServiceConnectionValue'> | null;
+  readonly valueId: Id<'ServiceConnectionValue'>;
   readonly firstEventAt: Temporal.Instant;
 }
 

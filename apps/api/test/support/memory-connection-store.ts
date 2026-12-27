@@ -171,7 +171,7 @@ export class MemoryConnectionStore implements ConnectionStore {
     this.#up();
     return [...this.events.values()].filter(
       ({ marketId, valueId }) =>
-        marketId === market.marketId && (valueId === null || valueIds.includes(valueId)),
+        marketId === market.marketId && valueIds.includes(valueId),
     );
   }
   async saveFirstEvent(
@@ -181,7 +181,7 @@ export class MemoryConnectionStore implements ConnectionStore {
   ): Promise<void> {
     await Promise.resolve();
     this.#up();
-    const key = [market.marketId, event.service, event.field, event.valueId ?? 'server'].join('|');
+    const key = [market.marketId, event.service, event.field, event.valueId].join('|');
     if (!this.events.has(key)) this.events.set(key, { ...event, marketId: market.marketId });
   }
 }
