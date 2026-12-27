@@ -332,6 +332,15 @@ describe('the form', () => {
     await waitFor(() => expect(screen.getAllByRole('group', { name: /^Step/ })).toHaveLength(2));
   });
 
+  it('says that one that ran keeps its test mode and group', async () => {
+    answer(no(400, 'validation.failed', { fields: [{ path: 'testMode', code: 'immutable' }] }));
+    page('CART_CODE', saved);
+    press('Save changes');
+    expect(
+      await screen.findByText(/has already run, so it can’t go back to test mode/),
+    ).toBeTruthy();
+  });
+
   it('edits with the version it was opened with, and never its code or type', async () => {
     answer(no(409, 'promotions.invalid-state'));
     page('CART_CODE', saved);

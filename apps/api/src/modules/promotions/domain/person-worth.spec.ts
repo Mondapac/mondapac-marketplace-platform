@@ -70,30 +70,23 @@ describe('when a second admin is needed', () => {
     expect(isAboveLimits({ worthMinor: 1n, togetherMinor: 901n }, limits)).toBe(true);
   });
 
-  const group = (segmentGroupId: string, extra: Partial<Terms> = {}) => ({
-    ...terms({ type: 'CUSTOMER_GROUP', segmentKind: 'MANUAL_GROUP', ...extra }),
-    segmentGroupId,
-  });
-  const plain = (extra: Partial<Terms> = {}) => ({ ...terms(extra), segmentGroupId: null });
   const fixed = (amount: bigint) => ({ reward: { kind: 'FIXED', amount } as const });
-  const open = plain({ maxUsesPerCustomer: null, budgetMinor: null });
+  const open = terms({ maxUsesPerCustomer: null, budgetMinor: null });
   it.each<[string, Parameters<typeof givesMore>[0], Parameters<typeof givesMore>[0], boolean]>([
-    ['the same terms', plain(), plain(), false],
-    ['a larger amount', plain(), plain(fixed(501n)), true],
-    ['a smaller amount', plain(), plain(fixed(499n)), false],
+    ['the same terms', terms(), terms(), false],
+    ['a larger amount', terms(), terms(fixed(501n)), true],
+    ['a smaller amount', terms(), terms(fixed(499n)), false],
     [
       'more uses of a smaller amount',
-      plain(),
-      plain({ ...fixed(250n), maxUsesPerCustomer: 2 }),
+      terms(),
+      terms({ ...fixed(250n), maxUsesPerCustomer: 2 }),
       true,
     ],
-    ['uses without a limit', plain(), plain({ ...fixed(1n), maxUsesPerCustomer: null }), true],
-    ['the end of a test', plain({ testMode: true }), plain(), true],
-    ['a test', plain(), plain({ testMode: true, maxUsesPerCustomer: 9 }), false],
-    ['no bound any more', plain(), open, true],
+    ['uses without a limit', terms(), terms({ ...fixed(1n), maxUsesPerCustomer: null }), true],
+    ['the end of a test', terms({ testMode: true }), terms(), true],
+    ['a test', terms(), terms({ testMode: true, maxUsesPerCustomer: 9 }), false],
+    ['no bound any more', terms(), open, true],
     ['never a bound', open, open, false],
-    ['another group', group('a'), group('b'), true],
-    ['the same group', group('a'), group('a'), false],
   ])('a change to %s gives one buyer more: %#', (_name, before, after, more) => {
     expect(givesMore(before, after)).toBe(more);
   });

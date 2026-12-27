@@ -434,18 +434,35 @@ describe.each([['AU'], ['ZZ']] as const)(
       expect((await edited(promotionId, twice)).status).toBe('ACTIVE');
     });
 
-    it('asks again for another group made by hand', async () => {
+    it('keeps the test mode and the hand-made group of one that ran', async () => {
+      const fixed = (path: string) => ({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path, code: 'immutable' }] },
+      });
+      const { id: promotionId } = await created(within);
+      expect(await edit(promotionId, { ...within, testMode: true })).toEqual(fixed('testMode'));
       const forGroup = (n: number) => ({
         type: 'CUSTOMER_GROUP',
         code: null,
         segment: { kind: 'MANUAL_GROUP', groupId: id<'Group'>(n) },
       });
-      const { id: promotionId } = await created(forGroup(0x6001));
-      value(await approve((await approval(promotionId))!.id));
-      expect((await edited(promotionId, { ...forGroup(0x6001), name: 'Same' })).status).toBe(
-        'ACTIVE',
-      );
-      expect(await edit(promotionId, forGroup(0x6002))).toEqual(REFUSED);
+      const { id: grouped } = await created(forGroup(0x6001));
+      value(await approve((await approval(grouped))!.id));
+      expect((await edited(grouped, { ...forGroup(0x6001), name: 'Same' })).status).toBe('ACTIVE');
+      expect(await edit(grouped, forGroup(0x6002))).toEqual(fixed('segment'));
+      const everybody = { ...forGroup(0x6001), segment: { kind: 'RETURNING_CUSTOMER' } };
+      expect(await edit(grouped, everybody)).toEqual(fixed('segment'));
+    });
+
+    it('counts one that ended a month before again when it is made to run on', async () => {
+      const first = await created({ ...within, code: 'FIRST' });
+      const old = T0.subtract({ hours: 24 * 32 });
+      const ended = { startsAt: old.subtract({ hours: 1 }), endsAt: old, updatedAt: old };
+      promotions.records.set(first.id, { ...promotions.records.get(first.id)!, ...ended });
+      for (let n = 0; n < Number(TOGETHER / LIMIT); n++) {
+        expect((await created({ ...within, code: `CODE${n}` })).status).toBe('ACTIVE');
+      }
+      expect(await edit(first.id, { ...within, code: 'FIRST' })).toEqual(REFUSED);
     });
 
     it('cannot be put live by pausing and resuming', async () => {

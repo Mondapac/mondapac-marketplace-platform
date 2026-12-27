@@ -38,7 +38,7 @@ const usesOf = (terms: WorthTerms): number | null => terms.maxUsesPerCustomer ??
  */
 export function personWorthOf(terms: WorthTerms): bigint | null {
   if (terms.testMode) return 0n;
-  if (!CODE_TYPES.includes(terms.type) && terms.segmentKind !== 'MANUAL_GROUP') return 0n;
+  if (!worksLikeGift(terms)) return 0n;
   const share = BigInt(platformShareBps(terms.funding, terms.platformSplitBps));
   if (share === 0n) return 0n;
   const perUse = least(perUseOf(terms), terms.maxPerOrderMinor);
@@ -59,23 +59,19 @@ export function givesUsesBack(before: WorthTerms, after: WorthTerms): boolean {
   return was !== null && (now === null || now > was);
 }
 
+/** Whether it works like a gift: a code, or an offer for a group made by hand. */
+export const worksLikeGift = (terms: Pick<WorthTerms, 'type' | 'segmentKind'>): boolean =>
+  CODE_TYPES.includes(terms.type) || terms.segmentKind === 'MANUAL_GROUP';
+
 /**
- * Whether a change gives one buyer more than before: a larger worth, uses given back, or the same
- * worth for another group. Every other change asks nobody, so a limit lowered later stops nothing
- * that runs.
+ * Whether a change gives one buyer more than before: a larger worth, or uses given back. Every other
+ * change asks nobody, so a limit lowered later stops nothing that runs.
  */
-export function givesMore(
-  before: WorthTerms & Pick<PromotionDraft, 'segmentGroupId'>,
-  after: WorthTerms & Pick<PromotionDraft, 'segmentGroupId'>,
-): boolean {
+export function givesMore(before: WorthTerms, after: WorthTerms): boolean {
   const now = personWorthOf(after);
   if (now === 0n) return false;
   const was = personWorthOf(before);
-  return (
-    (was !== null && (now === null || now > was)) ||
-    givesUsesBack(before, after) ||
-    (after.segmentKind === 'MANUAL_GROUP' && after.segmentGroupId !== before.segmentGroupId)
-  );
+  return (was !== null && (now === null || now > was)) || givesUsesBack(before, after);
 }
 
 /** What one admin's promotions may give one buyer without a second admin. */

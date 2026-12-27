@@ -13,6 +13,7 @@ import {
   givesUsesBack,
   isAboveLimits,
   personWorthOf,
+  worksLikeGift,
   type PersonLimits,
   type PersonWorth,
   type PromotionApprovalRecord,
@@ -68,11 +69,20 @@ export async function worthToApprove(
   const own = personWorthOf(after);
   if (own === 0n) return null;
   const running = before === null || canStillWait(before) ? null : before;
-  if (running !== null && !givesMore(running, after)) return null;
+  // One that ended may be out of this month's sum: run again, it counts again.
+  const revived =
+    running !== null &&
+    running.endsAt !== null &&
+    Temporal.Instant.compare(running.endsAt, now) <= 0 &&
+    (after.endsAt === null || Temporal.Instant.compare(after.endsAt, now) > 0);
+  const more = running !== null && givesMore(running, after);
+  if (running !== null && !more && !revived) return null;
   // A platform promotion always has a budget (checkDraft), which bounds the worth.
   if (own === null) throw new Error('A platform promotion without a budget cannot be weighed.');
 
   const limits = limitsOf(settings);
+  // Above the limit of one already, so a second admin approved it, or it is older than the limit.
+  if (running !== null && !more && own > limits.one) return null;
   await deps.promotionApprovals.lockMaker(market, madeBy, now);
   const monthStart = now
     .toZonedDateTimeISO(settings.timeZone)
@@ -83,7 +93,10 @@ export async function worthToApprove(
   const others = made.filter((promotion) => promotion.id !== before?.id);
   const usedAgain = running !== null && givesUsesBack(running, after) ? [running.id] : [];
   const received = await deps.redemptions.mostForOneCustomer(market, [
-    ...others.map((promotion) => promotion.id),
+    // Only what counts for less than the limit of one can count for more by what was received.
+    ...others
+      .filter((promotion) => (personWorthOf(promotion) ?? limits.one) < limits.one)
+      .map((promotion) => promotion.id),
     ...usedAgain,
   ]);
   const worthMinor = usedAgain.reduce((sum, id) => sum + (received.get(id) ?? 0n), own);
@@ -93,6 +106,27 @@ export async function worthToApprove(
   );
   const worth = { worthMinor, togetherMinor };
   return isAboveLimits(worth, limits) ? worth : null;
+}
+
+/**
+ * What of a platform promotion that works like a gift is fixed once it ran: a test or another audience
+ * would take what it gave already out of the count.
+ */
+export function fixedOnceRun(
+  before: PromotionRecord,
+  after: PromotionDraft,
+): readonly { path: string; code: string }[] {
+  if (before.ownerSellerId !== null || canStillWait(before) || before.testMode) return [];
+  if (!worksLikeGift(before)) return [];
+  const fixed: { path: string; code: string }[] = [];
+  if (after.testMode) fixed.push({ path: 'testMode', code: 'immutable' });
+  if (
+    before.segmentKind === 'MANUAL_GROUP' &&
+    (after.segmentKind !== 'MANUAL_GROUP' || after.segmentGroupId !== before.segmentGroupId)
+  ) {
+    fixed.push({ path: 'segment', code: 'immutable' });
+  }
+  return fixed;
 }
 
 /** The status of a promotion that {@link canStillWait} after an admin wrote it. */
@@ -197,7 +231,7 @@ async function decidable(
 /**
  * A second admin approves the promotion as it stands, and it is live (from its start), or the larger
  * budget of one that runs already, whose state then stays. Always needs a
- * fresh two-step code for this one entry, and nobody who changed the promotion since it was approved
+ * fresh two-step code for this one entry, and nobody who asked for an approval since it was approved
  * last may give it.
  */
 export async function approvePromotion(

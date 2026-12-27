@@ -9,9 +9,9 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
--- In the order in which a write takes them.
-LOCK TABLE "promotions"."promotions" IN ACCESS EXCLUSIVE MODE;
+-- In the order in which a gift and an apology take them.
 LOCK TABLE "promotions"."promotion_apology_locks" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotions" IN ACCESS EXCLUSIVE MODE;
 
 -- CreateTable
 CREATE TABLE "promotions"."promotion_approvals" (

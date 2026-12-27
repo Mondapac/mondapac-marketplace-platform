@@ -39826,6 +39826,7 @@
       },
       "problem": {
         "fields": "Check the marked fields. Nothing was saved.",
+        "fixed": "This promotion has already run, so it can’t go back to test mode or change its customer group. Duplicate it instead. Nothing was saved.",
         "code-taken": "This code is already used by another promotion. Nothing was saved.",
         "network": "The connection failed. Look at the Promotions list before you try again.",
         "denied": "You do not have permission to do this, or you are signed in as a seller. Nothing was saved.",

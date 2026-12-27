@@ -32,6 +32,7 @@ import { hoursOf, packZoneOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
 import {
   canStillWait,
+  fixedOnceRun,
   recordSecondAdminWait,
   statusAfterAdminWrite,
   worthToApprove,
@@ -176,16 +177,17 @@ export async function createPromotion(
     ) {
       return err({ code: 'promotions.too-many-active' });
     }
+    // Its lock before the row of the two-step code, as an edit takes them.
+    const toApprove =
+      as === 'admin'
+        ? await worthToApprove(deps, context, settings, null, draft, caller.accountId, now)
+        : null;
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
     if (as === 'admin' && needsFreshSecondFactor(null, draft, settings.rules)) {
       const spent = await spendPlatformFundingProof(deps, context);
       if (!spent.ok) return spent;
       proof = spent.value;
     }
-    const toApprove =
-      as === 'admin'
-        ? await worthToApprove(deps, context, settings, null, draft, caller.accountId, now)
-        : null;
     const record: PromotionRecord = {
       ...draft,
       hours,
@@ -343,6 +345,7 @@ export async function editPromotion(
     if (!samePackDate(draft.packDate, before.packDate)) {
       frozen.push({ path: 'flash.packDate', code: 'immutable' });
     }
+    if (as === 'admin') frozen.push(...fixedOnceRun(before, draft));
     if (frozen.length > 0) return err(invalid(frozen));
     // The clock it was made on stays good after the seller's own zone changed.
     if (

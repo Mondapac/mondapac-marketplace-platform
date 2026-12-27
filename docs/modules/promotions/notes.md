@@ -1195,7 +1195,8 @@ limit zero). Above one of them a second admin decides:
   a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
   code, and for a seller's own money.
 - **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth, more
-  uses (what one buyer got already then comes on top), another hand-made group, or the end of a test. Any
+  uses (what one buyer got already then comes on top), the end of a test, or a run that goes on after it
+  ended (for the limit of all together). Any
   other edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises
   nothing: the promotion bounds one buyer.
 - **One that nobody could use yet** (new, waiting, or a running test) waits itself: `PENDING_APPROVAL`, which
@@ -1204,7 +1205,8 @@ limit zero). Above one of them a second admin decides:
 - **One that ran already, or is paused,** is never stopped by this, because buyers hold its codes. A larger budget
   (Change budget) waits in the row (`raised_budget_minor`) while the promotion runs on with the one it has. Any
   other raise is refused with `promotions.raise-needs-approval`: other terms are a new promotion. Any other
-  change of the promotion drops the budget that waits.
+  change of the promotion drops the budget that waits. It cannot go back to test mode, and its hand-made group
+  is fixed, as what it gave already would no longer be counted.
 - **Who decides** holds `promotions.gift-coupon.approve` and did not ask for an approval of it since it was
   approved last (all of these admins, not only the last one). Who made or changed it without needing an
   approval may decide on what somebody else asks for: that is still two people. The rules of the section
