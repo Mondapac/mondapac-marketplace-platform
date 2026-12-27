@@ -36,6 +36,7 @@ import { ApplyTransferChange } from './use-cases/apply-transfer-change.use-case'
 import { ApprovePayout } from './use-cases/approve-payout.use-case';
 import { RunPayouts } from './use-cases/run-payouts.use-case';
 import { ViewPayout } from './use-cases/view-payout.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // A transfer that arrives after its payout was given up as not sent (accounting 1.2; design 4.14),
 // on both Market fixtures: it is posted once, the next payouts keep it back, what Stripe takes back
@@ -110,7 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       payoutPolicy: new FixedPayoutPolicy(
         { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
         { AU: 'AUD', ZZ: 'JPY' },
