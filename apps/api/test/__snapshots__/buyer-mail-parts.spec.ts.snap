@@ -1065,15 +1065,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "b2480f2de76d7a79512c26ab591fbe0688db6046ae1106f6f8be429d19d64ded",
+  "htmlSha256": "2e326a901febedd9faeb095698dd2d2136200e9119135d738786fef837896bc9",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1091,6 +1095,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1155,15 +1161,19 @@ exports[`order-confirmation in Persian is pinned, right to left and wholly from 
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "36b76a890879205dbef35abdb70db0d5c29e7c7d8d3c3ef79c72e37e46ebf51f",
+  "htmlSha256": "7f83c69d70079a6f1c86d5e8047f16f61d27936ea4b930cb43e72c6ed03e261f",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1181,6 +1191,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1230,15 +1242,19 @@ Items:
 
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "36f3f91f99d0cca7bfdd3f15852bf73aed3f047659d9e67aa1c45efa1db7add5",
+  "htmlSha256": "46f64458b1c0736bc9f0e87c75cbead12a94b4a057c937aa8a8cb112d7efa613",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1254,6 +1270,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1303,15 +1321,19 @@ exports[`order-confirmation:no-lines in Persian is pinned, right to left and who
 
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "8f38ffb97f43a682585b0adb89d1274cf699899cdf2d205d05142c0c8ac91d25",
+  "htmlSha256": "aa63b8899b5bcd9d9ffccbb6a0506b96e346b947abb2a2f2e9b65a4c141cebdc",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1327,6 +1349,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1391,15 +1415,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "ee403d9a4a85f99b2bea57a5244cd2cfccf6da83c77932b802cd528eba91ab76",
+  "htmlSha256": "c45f5d930086d92f7316ab7e00b789e4dc500b683fb383716079f36fb9a2a80b",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1417,6 +1445,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1481,15 +1511,19 @@ exports[`order-confirmation-accepted in Persian is pinned, right to left and who
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "b3af7b0924309a0e5ad4844c0f127b9ede918fa4ebce3f4ffd51884be1659026",
+  "htmlSha256": "fa3676db375a2e4e3a1b748d4cd68e02d4b5679d533b5b597f49006955bf8aaa",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1507,6 +1541,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1577,15 +1613,19 @@ Items:
 - زعفران <b> & "x" x 2
 
 View your order (you will be asked to sign in):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.",
     "family": "order",
     "footerLine": null,
     "heading": "Order confirmation",
     "marketingFooter": null,
     "preheader": "Thank you.",
-    "smallPrint": [],
+    "smallPrint": [
+      "This is not a tax invoice.",
+    ],
   },
-  "htmlSha256": "4c9d2abaecf0a1d50959b3e37a42c9d1c253aea10851838e18bdc21bed17a72b",
+  "htmlSha256": "12f67f720aa5081ab6ace80073fdd8a8729562c35b1ea0d922153b2264cd96dc",
   "subject": "Order confirmation",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1604,6 +1644,8 @@ Items:
 
 View your order (you will be asked to sign in):
 https://www.mondapac.com.au/account/orders/1
+
+This is not a tax invoice.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
@@ -1674,15 +1716,19 @@ exports[`order-confirmation-awaiting in Persian is pinned, right to left and who
 - زعفران <b> & "x" x 2
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
-https://www.mondapac.com.au/account/orders/1",
+https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.",
     "family": "order",
     "footerLine": null,
     "heading": "تأیید سفارش",
     "marketingFooter": null,
     "preheader": "سپاسگزاریم.",
-    "smallPrint": [],
+    "smallPrint": [
+      "این یک فاکتور مالیاتی نیست.",
+    ],
   },
-  "htmlSha256": "702783d650b6ff5e36b41bf84303c1b372e6500b2c8b8dc5240568e47b30506c",
+  "htmlSha256": "2459ae181d46a0930c85f0fa2aa13960d6f8b8743bff5332099de08a885ed12a",
   "subject": "تأیید سفارش",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1701,6 +1747,8 @@ https://www.mondapac.com.au/account/orders/1",
 
 مشاهدهٔ سفارش (از شما خواسته می‌شود وارد شوید):
 https://www.mondapac.com.au/account/orders/1
+
+این یک فاکتور مالیاتی نیست.
 
 --------------------------------------------
 This is an automatic message from Mondapac. Replies are not read.
