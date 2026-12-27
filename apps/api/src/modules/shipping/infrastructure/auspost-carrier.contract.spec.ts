@@ -1,3 +1,5 @@
+import { SwitchedCarrier } from './switched-carrier';
+import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -702,22 +704,26 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
     // Off as shipped.
     expect(configured.enabled).toBe(false);
     const http = new AusPostHttpClient(new CircuitBreaker(clock), post.fetch);
-    const shippedOff = new AusPostCarrier(
-      new ConfigAusPostPolicy(realMarkets, courierKeys(CREDENTIALS)),
-      http,
-      clock,
+    const shippedOff = new SwitchedCarrier(
+      new AusPostCarrier(
+        new ConfigAusPostPolicy(realMarkets, courierKeys(CREDENTIALS)),
+        http,
+        clock,
+      ),
+      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'auspost'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);
     expect(await shippedOff.quote(market, quote)).toEqual(notConfigured);
-    expect(await shippedOff.cancel(market, 'SHIP000001')).toEqual(notConfigured);
-    expect(await shippedOff.status(market, REF)).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without one of the three credentials.
     for (const missing of ['api-key', 'api-password', 'account-number'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
       expect(await short.quote(market, quote)).toEqual(notConfigured);
+      expect(await short.cancel(market, 'SHIP000001')).toEqual(notConfigured);
+      expect(await short.status(market, REF)).toEqual(notConfigured);
+      expect(short.reachable(market)).toBe(false);
       expect(short.capabilities(market)).toBeNull();
     }
     expect(post.seen).toEqual([]);

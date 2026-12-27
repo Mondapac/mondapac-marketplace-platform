@@ -103,6 +103,10 @@ export class FakeTestCarrier implements CarrierGateway {
     }
   }
 
+  reachable(market: MarketContext): boolean {
+    return this.capabilities(market) !== null;
+  }
+
   capabilities(market: MarketContext): FleetCapabilities | null {
     const declared = this.capabilitiesOf(market);
     if (declared === null) return null;

@@ -1,3 +1,14 @@
+import {
+  courierOfFleet,
+  LiveCourierSwitches,
+  type CourierCode,
+} from '../../../platform/market-config/courier-switches';
+import { SwitchedCarrier } from './switched-carrier';
+import { AusPostCarrier } from './auspost-carrier';
+import { DoorDashDriveCarrier } from './doordash-drive-carrier';
+import { MondapacDriveCarrier } from './mondapac-drive-carrier';
+import { UberDirectCarrier } from './uber-direct-carrier';
+import { Zoom2uCarrier } from './zoom2u-carrier';
 import { createHmac } from 'node:crypto';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
@@ -96,6 +107,7 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
       markets,
       new FixedServiceAreaReader({} as never),
       keysOf('mondapac-drive'),
+      () => true,
     );
     const uber = new ConfigUberDirectPolicy(markets, keysOf('uber-direct'));
     const zoom = new ConfigZoom2uPolicy(markets, keysOf('zoom2u'));
@@ -150,16 +162,42 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
       ]),
     );
     const areas = new FixedServiceAreaReader({} as never);
-    const drive = new ConfigCarrierPolicy(switchedOff, areas, keysOf('mondapac-drive'));
-    expect([drive.config(marketId), drive.driveCapabilities(marketId)]).toEqual([null, null]);
-    for (const policy of [
-      new ConfigUberDirectPolicy(switchedOff, keysOf('uber-direct')),
-      new ConfigZoom2uPolicy(switchedOff, keysOf('zoom2u')),
-      new ConfigDoorDashDrivePolicy(switchedOff, keysOf('doordash-drive')),
-      new ConfigAusPostPolicy(switchedOff, keysOf('auspost')),
-    ]) {
-      expect(policy.settings(marketId)).toBeNull();
-    }
+    const switches = new LiveCourierSwitches(switchedOff);
+    const isOn = (courier: CourierCode) => (id: MarketId) => switches.isOn(id, courier);
+    const drive = new ConfigCarrierPolicy(
+      switchedOff,
+      areas,
+      keysOf('mondapac-drive'),
+      isOn('mondapac-drive'),
+    );
+    const http = {} as never;
+    const market = testMarketContext(code, 'default');
+    const couriers = [
+      new MondapacDriveCarrier(drive, http, clock),
+      new UberDirectCarrier(
+        new ConfigUberDirectPolicy(switchedOff, keysOf('uber-direct')),
+        http,
+        clock,
+      ),
+      new Zoom2uCarrier(new ConfigZoom2uPolicy(switchedOff, keysOf('zoom2u')), http, clock),
+      new DoorDashDriveCarrier(
+        new ConfigDoorDashDrivePolicy(switchedOff, keysOf('doordash-drive')),
+        http,
+        clock,
+      ),
+      new AusPostCarrier(new ConfigAusPostPolicy(switchedOff, keysOf('auspost')), http, clock),
+    ].map((carrier) => {
+      const courier = courierOfFleet(carrier.fleet)!;
+      return new SwitchedCarrier(carrier, ({ marketId: id }) => isOn(courier)(id));
+    });
+    const takeOrders = () => couriers.map((carrier) => carrier.capabilities(market) !== null);
+    expect(takeOrders()).toEqual([false, false, false, false, false]);
+    expect(drive.realTimeCarrier(market)).toBeNull();
+    // Deliveries they already have can still be followed.
+    expect(couriers.map((carrier) => carrier.reachable(market))).not.toContain(false);
+    // Each has a switch of its own, which wins over the file at once.
+    switches.publish(marketId, new Map([['zoom2u', true]]));
+    expect(takeOrders()).toEqual([false, false, true, false, false]);
   });
 
   it('never use a token of the keys before a change', async () => {

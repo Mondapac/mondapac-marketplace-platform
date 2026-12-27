@@ -32,7 +32,6 @@ import {
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
 import { connectionProblemOf } from './errors.ts';
-import { connectionService } from './services.ts';
 import {
   connectionChangesOf,
   connectionPath,
@@ -165,12 +164,7 @@ export function ConnectionPanel({
   const canRemove = canManage && (has || reason === 'unreadable');
   const inUseHelp =
     connection.inUse === 'off'
-      ? t(
-          connectionService(connection.service)?.developerSwitch
-            ? `${words}.switch-help`
-            : 'in-use-help',
-          { keys },
-        )
+      ? t('in-use-help', { keys })
       : has || reason === 'starting'
         ? undefined
         : t(`${words}.on-without-key`);

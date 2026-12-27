@@ -1,3 +1,6 @@
+import type { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
+import { ChangeCourierSwitches } from './use-cases/change-courier-switches.use-case';
+import { ViewCourierSwitches } from './use-cases/view-courier-switches.use-case';
 import {
   SETTINGS_AGENTS_MANAGE,
   SETTINGS_AGENTS_VIEW,
@@ -4153,6 +4156,67 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         kind: 'permissions',
         allOf: ['settings.seller-sign-up.manage'],
       });
+    });
+  });
+
+  describe('Couriers that take new orders (Connections PR 6b)', () => {
+    const CODE = 'courier-zoom2u';
+    const live = {
+      couriersOf: () => ['mondapac-drive', 'zoom2u'],
+      atStart: () => false,
+    } as unknown as LiveCourierSwitches;
+    const followed = jest.fn(() => Promise.resolve());
+    const change = (code: string, value: string, expectedVersion: number) =>
+      new ChangeCourierSwitches(gate, deps, live, followed).execute(adminCtx(), {
+        changes: [{ code, value, expectedVersion }],
+        note: 'The contract is signed',
+      });
+    beforeEach(() => followed.mockClear());
+
+    it('start off, and a change with a two-step code counts at once on this server', async () => {
+      const view = () => new ViewCourierSwitches(gate, deps, live).execute(adminCtx(), {});
+      expect(await view()).toMatchObject({
+        value: [
+          { code: 'courier-mondapac-drive', value: 'off', version: 0 },
+          { code: CODE, value: 'off', version: 0 },
+        ],
+      });
+      expect((await change(CODE, 'on', 0)).ok).toBe(true);
+      expect(spentProofs).toEqual(['settings.couriers.change']);
+      expect(audit.entries).toMatchObject([
+        { targetId: CODE, before: { value: 'off' }, after: { value: 'on', version: 1 } },
+      ]);
+      expect(followed).toHaveBeenCalledTimes(1);
+      expect(await view()).toMatchObject({ value: [{ value: 'off' }, { value: 'on' }] });
+    });
+
+    it('cannot be changed for a courier the Market has no settings of', async () => {
+      expect(await change('courier-auspost', 'on', 0)).toMatchObject({
+        error: { code: 'validation.failed' },
+      });
+      expect(followed).not.toHaveBeenCalled();
+    });
+
+    it('are never switched on by a withdrawn change; switching off goes ahead', async () => {
+      const revert = (before: string, after: string) =>
+        new SettingsReverter(deps).revert(adminCtx(), {
+          requestId: id<'SystemRequest'>(1),
+          subjectRef: CODE,
+          before: { value: before },
+          after: { value: after },
+        });
+      await change(CODE, 'on', 0);
+      await change(CODE, 'off', 1);
+      expect(await revert('on', 'off')).toBe('not-permitted');
+      await change(CODE, 'on', 2);
+      expect(await revert('off', 'on')).toBe('reverted');
+    });
+
+    it('take the keys of the Connections page', () => {
+      expect([ViewCourierSwitches.access.rule, ChangeCourierSwitches.access.rule]).toEqual([
+        { kind: 'permissions', allOf: ['settings.connections.view'] },
+        { kind: 'permissions', allOf: ['settings.connections.manage'] },
+      ]);
     });
   });
 

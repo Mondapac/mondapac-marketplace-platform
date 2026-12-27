@@ -340,6 +340,10 @@ export class ScriptedFleet implements CarrierGateway {
     this.declared = capabilities;
   }
 
+  reachable(): boolean {
+    return this.capabilities() !== null;
+  }
+
   capabilities(): FleetCapabilities | null {
     return this.declared;
   }

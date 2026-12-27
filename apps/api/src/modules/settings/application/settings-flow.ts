@@ -67,6 +67,7 @@ import {
   STORE_HOURS_SPECIAL_DAYS_CODE,
   busyStepsOf,
   tooManySpecialPeriods,
+  COURIER_SWITCH_CODES,
   SELLER_REGISTER_LOOKUP_CODE,
   SELLER_SIGN_UP_CODE,
   SETTING_DEFINITIONS,
@@ -124,6 +125,8 @@ const HIGH_RISK_CODES: ReadonlySet<string> = new Set([
   ORDER_ACCEPTANCE_STORE_HOURS_CODE,
   // Opening it lets anyone create a seller account in the Market.
   SELLER_SIGN_UP_CODE,
+  // On, the courier books real deliveries that cost money.
+  ...COURIER_SWITCH_CODES,
 ]);
 
 /**
@@ -841,6 +844,8 @@ export async function revertSetting(
   if (definition.code === SELLER_SIGN_UP_CODE && restore === 'on') return 'not-permitted';
   // An outside service is asked only after its page's key and a fresh two-step code; off goes ahead.
   if (definition.code === SELLER_REGISTER_LOOKUP_CODE && restore === 'on') return 'not-permitted';
+  // The same for a courier, whose deliveries cost money.
+  if (COURIER_SWITCH_CODES.includes(definition.code) && restore === 'on') return 'not-permitted';
   // A tax control changes only through its own proposal and code, which open no review.
   if (TAX_CONTROL_CODES.includes(definition.code)) return 'not-permitted';
   if (await passesSpecialPeriods(deps, context, definition.code, restore)) return 'not-permitted';

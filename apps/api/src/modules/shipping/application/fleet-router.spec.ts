@@ -194,6 +194,7 @@ describe.each([
           declaredFleetAreas(() => deps.fleets),
         ),
         () => null,
+        () => false,
       ),
       quotes: undefined as never,
       ledger: undefined as never,
@@ -660,6 +661,7 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
       markets,
       new FixedServiceAreaReader(areas, (m) => configuredFleetsByArea(markets.get(m.marketId))),
       () => null,
+      () => false,
     );
 
     it('is on only where the Market lists it, books deterministically and once per reference', async () => {

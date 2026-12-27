@@ -155,6 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
           declaredFleetAreas(() => deps.fleets),
         ),
         () => null,
+        () => false,
       ),
       quotes: undefined as never,
       ledger: undefined as never,

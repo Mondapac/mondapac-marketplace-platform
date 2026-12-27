@@ -1,3 +1,5 @@
+import { SwitchedCarrier } from './switched-carrier';
+import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
@@ -692,21 +694,21 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
     // Off as shipped.
     expect(configured.enabled).toBe(false);
     const http = new Zoom2uHttpClient(new CircuitBreaker(clock), zoom.fetch);
-    const shippedOff = new Zoom2uCarrier(
-      new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)),
-      http,
-      clock,
+    const shippedOff = new SwitchedCarrier(
+      new Zoom2uCarrier(new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)), http, clock),
+      ({ marketId }) => new LiveCourierSwitches(realMarkets).isOn(marketId, 'zoom2u'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);
     expect(await shippedOff.quote(market, quote)).toEqual(notConfigured);
-    expect(await shippedOff.cancel(market, 'T20261024000001')).toEqual(notConfigured);
-    expect(await shippedOff.status(market, 'T20261024000001')).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without the key.
     const short = build({}, { 'api-key': {} });
     expect(await short.book(market, request)).toEqual(notConfigured);
     expect(await short.quote(market, quote)).toEqual(notConfigured);
+    expect(await short.cancel(market, 'T20261024000001')).toEqual(notConfigured);
+    expect(await short.status(market, 'T20261024000001')).toEqual(notConfigured);
+    expect(short.reachable(market)).toBe(false);
     expect(short.capabilities(market)).toBeNull();
     expect(zoom.seen).toEqual([]);
   });

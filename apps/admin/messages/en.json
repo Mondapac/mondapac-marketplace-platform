@@ -11960,6 +11960,31 @@
       "add-off": "Add {fleet} (off in this Market)",
       "add-group": "Fleets that can be added"
     },
+    "couriers": {
+      "title": "Couriers",
+      "intro": "Which couriers can get new orders. A courier also needs its keys, on the Connections page.",
+      "on-help": "New orders can go to it.",
+      "off-help": "No new order goes to it.",
+      "on-without-keys": "On, but its keys are missing, so no order goes to it.",
+      "open-keys": "Open its keys",
+      "on-title": "Turn on {courier}?",
+      "on-body": "New orders can go to {courier} within a minute. Its deliveries are real and cost money.",
+      "off-title": "Turn off {courier}?",
+      "off-body": "New orders no longer go to {courier}. Deliveries on their way go on, and you can still cancel them.",
+      "turn-on": "Turn on",
+      "turn-off": "Turn off",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "code-next": "Next, we ask for your two-step code.",
+      "done-on": "{courier} is on.",
+      "done-off": "{courier} is off.",
+      "error": {
+        "conflict": "Someone changed this first. Check it and try again.",
+        "denied": "Your role can't turn couriers on or off.",
+        "unavailable": "This is not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again."
+      }
+    },
     "fleets": {
       "title": "Fleets",
       "intro": "Reliability is a score from 0 to 100 that you set for now. A score worked out from delivery history will replace it later."
@@ -18262,6 +18287,9 @@
         },
         "connections": {
           "change": "change the key of an outside service"
+        },
+        "couriers": {
+          "change": "turn a courier on or off"
         }
       },
       "assistant": {
@@ -43745,8 +43773,7 @@
             "placeholder": "Paste the webhook secret",
             "inline": "webhook secret"
           }
-        },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
+        }
       },
       "uber-direct": {
         "name": "Uber Direct",
@@ -43783,8 +43810,7 @@
             "placeholder": "Paste the signing key",
             "inline": "webhook signing key"
           }
-        },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
+        }
       },
       "zoom2u": {
         "name": "Zoom2u",
@@ -43802,8 +43828,7 @@
             "help": "Zoom2u gives it with your business account. Until your Zoom2u account is live, bookings are only tests.",
             "placeholder": "Paste the API key"
           }
-        },
-        "switch-help": "Saving the key does not turn this on. A developer turns a courier on."
+        }
       },
       "doordash-drive": {
         "name": "DoorDash Drive",
@@ -43833,8 +43858,7 @@
             "help": "DoorDash shows it once, when you create the access key.",
             "placeholder": "Paste the signing secret"
           }
-        },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
+        }
       },
       "auspost": {
         "name": "Australia Post",
@@ -43864,8 +43888,7 @@
             "help": "The number of our business account with Australia Post.",
             "placeholder": "Paste the account number"
           }
-        },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
+        }
       }
     }
   }

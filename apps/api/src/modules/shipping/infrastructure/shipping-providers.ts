@@ -87,6 +87,11 @@ import { FakeTestCarrier, fakeTestSettingsOf } from './fake-test-carrier';
 import { courierKeysFrom, fixedWebhookSecrets, webhookSecretsFrom } from './courier-keys';
 import { capabilitiesOf } from './fleet-config';
 import { StaticFleetRegistry } from './fleet-registry';
+import { SwitchedCarrier } from './switched-carrier';
+import {
+  courierOfFleet,
+  LiveCourierSwitches,
+} from '../../../platform/market-config/courier-switches';
 import { UberWebhookSignature } from './uber-webhook-signature';
 import { DriveWebhookSignature } from './drive-webhook-signature';
 import { MondapacDriveCarrier } from './mondapac-drive-carrier';
@@ -185,13 +190,19 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, CONNECTIONS],
+    inject: [MarketRegistry, SERVICE_AREA_READER, CONNECTIONS, LiveCourierSwitches],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
       connections: Connections,
+      switches: LiveCourierSwitches,
     ): ConfigCarrierPolicy =>
-      new ConfigCarrierPolicy(markets, areas, courierKeysFrom(connections, 'mondapac-drive')),
+      new ConfigCarrierPolicy(
+        markets,
+        areas,
+        courierKeysFrom(connections, 'mondapac-drive'),
+        (marketId) => switches.isOn(marketId, 'mondapac-drive'),
+      ),
   },
   {
     provide: FLEET_SELECTION_REPOSITORY,
@@ -210,43 +221,43 @@ export const shippingProviders: readonly FactoryProvider[] = [
     // here. The fake is for tests and development: it is
     // never registered in production and is on only where a Market's `shipping.fleets` lists it.
     provide: FLEET_REGISTRY,
-    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK, CONNECTIONS],
+    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK, CONNECTIONS, LiveCourierSwitches],
     useFactory: (
       policy: ConfigCarrierPolicy,
       markets: MarketRegistry,
       config: AppConfig,
       clock: Clock,
       connections: Connections,
+      switches: LiveCourierSwitches,
     ): FleetRegistry => {
-      const gateways: CarrierGateway[] = [
+      // Each gets new orders only while an admin has it switched on AND its settings and keys are there.
+      const couriers: CarrierGateway[] = [
         new MondapacDriveCarrier(policy, new DriveHttpClient(new CircuitBreaker(clock)), clock),
-        // Off (no capabilities, so never a candidate) unless the Market's
-        // `shipping.uberDirect.enabled` is true AND its keys are set, on the
-        // Connections page or on the server; so are the others below.
         new UberDirectCarrier(
           new ConfigUberDirectPolicy(markets, courierKeysFrom(connections, 'uber-direct')),
           new UberDirectHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.zoom2u.enabled` is true AND its key is set.
         new Zoom2uCarrier(
           new ConfigZoom2uPolicy(markets, courierKeysFrom(connections, 'zoom2u')),
           new Zoom2uHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
-        // Off unless the Market's `shipping.doordashDrive.enabled` is true AND its keys are set.
         new DoorDashDriveCarrier(
           new ConfigDoorDashDrivePolicy(markets, courierKeysFrom(connections, 'doordash-drive')),
           new DoorDashDriveHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.auspost.enabled` is true AND its keys are set.
         new AusPostCarrier(
           new ConfigAusPostPolicy(markets, courierKeysFrom(connections, 'auspost')),
           new AusPostHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
       ];
+      const gateways = couriers.map((carrier) => {
+        const courier = courierOfFleet(carrier.fleet)!;
+        return new SwitchedCarrier(carrier, ({ marketId }) => switches.isOn(marketId, courier));
+      }) as CarrierGateway[];
       if (config.nodeEnv !== 'production') {
         gateways.push(
           new FakeTestCarrier(

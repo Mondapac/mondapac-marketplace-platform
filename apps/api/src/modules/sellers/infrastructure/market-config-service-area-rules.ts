@@ -1,4 +1,8 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import {
+  courierOfFleet,
+  type LiveCourierSwitches,
+} from '../../../platform/market-config/courier-switches';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { cityFleetsOf } from '../../../platform/market-config/service-area-fleets';
 import type {
@@ -12,14 +16,22 @@ import type {
  * unchecked ranges). A Market without a `sellers` section has no pattern.
  */
 export class MarketConfigServiceAreaRules implements ServiceAreaRuleSource {
-  readonly #rules = new Map<string, ServiceAreaRules>();
+  readonly #rules = new Map<string, Omit<ServiceAreaRules, 'fleets'>>();
 
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly couriers: Pick<LiveCourierSwitches, 'isOn'>,
+  ) {}
 
   rulesOf(market: MarketContext): ServiceAreaRules {
     const known = this.#rules.get(market.marketId);
-    if (known !== undefined) return known;
     const config = this.markets.get(market.marketId);
+    // An admin may switch a courier at any time, so this is asked again on each call.
+    const fleets = cityFleetsOf(config, (fleet, atStart) => {
+      const courier = courierOfFleet(fleet);
+      return courier === undefined ? atStart : this.couriers.isOn(market.marketId, courier);
+    });
+    if (known !== undefined) return { ...known, fleets };
     const address = config.sellers?.address;
     const table = config.shipping?.postcodeRegions;
     const regions = new Map<string, readonly (readonly [string, string])[]>();
@@ -30,12 +42,11 @@ export class MarketConfigServiceAreaRules implements ServiceAreaRuleSource {
     } else {
       for (const region of address?.regions ?? []) regions.set(region, Object.freeze([]));
     }
-    const rules: ServiceAreaRules = Object.freeze({
+    const rules = Object.freeze({
       postcodePattern: address === undefined ? null : new RegExp(address.postcodePattern, 'u'),
       regions,
-      fleets: cityFleetsOf(config),
     });
     this.#rules.set(market.marketId, rules);
-    return rules;
+    return { ...rules, fleets };
   }
 }

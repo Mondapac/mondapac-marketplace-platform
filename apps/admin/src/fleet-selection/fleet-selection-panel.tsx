@@ -31,6 +31,8 @@ import {
 import { useChangeHistory, useWinnerTitle } from '../settings/last-changed.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import { fleetProblemOf } from './errors.ts';
+import { CouriersCard } from './couriers-card.tsx';
+import type { CourierSwitch } from './couriers.ts';
 import { FleetsCard } from './fleets-card.tsx';
 import { EMPTY_FORM, formOf, scoreOf } from './form.ts';
 import { ModelFormCard } from './model-form.tsx';
@@ -63,10 +65,15 @@ type Editing = { readonly kind: 'new' } | { readonly kind: 'edit'; readonly mode
 
 export function FleetSelectionPanel({
   initial,
+  couriers = null,
+  canSwitchCouriers = false,
   canManage,
   csrfToken,
 }: {
   readonly initial: Selection;
+  /** Which couriers take new orders; null for a person who may not see it. */
+  readonly couriers?: readonly CourierSwitch[] | null;
+  readonly canSwitchCouriers?: boolean;
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
@@ -398,6 +405,21 @@ export function FleetSelectionPanel({
       dirtyCount={count + (editing === null ? 0 : 1)}
       leave={chrome.leave}
     >
+      {couriers === null || couriers.length === 0 ? null : (
+        <CouriersCard
+          initial={couriers}
+          canManage={canSwitchCouriers}
+          csrfToken={csrfToken}
+          nameOf={nameOf}
+          bookable={(fleet) =>
+            selection.fleets.some((row) => row.fleet === fleet && row.enabled === true)
+          }
+          onChanged={async () => {
+            const fresh = await callApi<Selection>('GET', FLEET_SELECTION_PATH);
+            if (fresh.ok) refresh(fresh.body);
+          }}
+        />
+      )}
       {/* The one form of the page with a save bar: methods and scores save together (batch). */}
       <form className="flex flex-col gap-4" onSubmit={askSave} noValidate>
         <SettingsSection

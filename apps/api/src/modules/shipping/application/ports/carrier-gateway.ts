@@ -120,6 +120,12 @@ export interface CarrierGateway {
   /** What this fleet carries in the Market; null when it is OFF there (never a candidate). */
   capabilities(market: MarketContext): FleetCapabilities | null;
 
+  /**
+   * Whether the fleet can be asked about the deliveries it already has: true also while it is switched
+   * off for new orders, as long as its settings and keys are there.
+   */
+  reachable(market: MarketContext): boolean;
+
   book(
     market: MarketContext,
     request: CarrierBookingRequest,

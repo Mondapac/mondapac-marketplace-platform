@@ -199,6 +199,7 @@ describe.each([
           declaredFleetAreas(() => deps.fleets),
         ),
         () => null,
+        () => false,
       ),
       quotes,
       ledger,

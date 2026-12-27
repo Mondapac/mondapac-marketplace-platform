@@ -6,6 +6,7 @@ import { BlockedContentScanSources } from '../content-filter/blocked-content-sca
 import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { LiveBusinessRegisterSwitch } from './business-register-switch';
+import { LiveCourierSwitches } from './courier-switches';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
@@ -41,6 +42,12 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       provide: LiveBusinessRegisterSwitch,
       inject: [MarketRegistry],
       useFactory: (markets: MarketRegistry) => new LiveBusinessRegisterSwitch(markets),
+    },
+    // Whether each courier takes new orders: settings publishes the admins' switches into it.
+    {
+      provide: LiveCourierSwitches,
+      inject: [MarketRegistry],
+      useFactory: (markets: MarketRegistry) => new LiveCourierSwitches(markets),
     },
     // The sources of "Scan existing content" (phase 6): modules register theirs when built.
     { provide: BlockedContentScanSources, useFactory: () => new BlockedContentScanSources() },
@@ -100,6 +107,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     ContentFilter,
     LiveBlockedWords,
     LiveBusinessRegisterSwitch,
+    LiveCourierSwitches,
     BlockedContentScanSources,
   ],
 })
