@@ -161,93 +161,97 @@ export function CommissionPanel({
       }
     >
       <SettingsSection title={t('commission')}>
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('commission')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {['setting', 'in-force', 'since', 'next'].map((column) => (
-                <th key={column} scope="col" className={HEAD}>
-                  {t(`col.${column}`)}
+        <div className="overflow-x-auto">
+          <table className={CARD_TABLE.table}>
+            <caption className="sr-only">{t('commission')}</caption>
+            <thead className={CARD_TABLE.head}>
+              <tr>
+                {['setting', 'in-force', 'since', 'next'].map((column) => (
+                  <th key={column} scope="col" className={HEAD}>
+                    {t(`col.${column}`)}
+                  </th>
+                ))}
+                <th scope="col" className={CARD_TABLE.actionsHead}>
+                  <span className="sr-only">{t('col.actions')}</span>
                 </th>
-              ))}
-              <th scope="col" className={CARD_TABLE.actionsHead}>
-                <span className="sr-only">{t('col.actions')}</span>
-              </th>
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {page.settings.map((row) => {
-              const name = t(`setting.${row.setting}.name`);
-              const kind = row.next === null ? 'change' : 'view';
-              return (
-                <tr key={row.setting} className={CARD_TABLE.row}>
-                  <td className={CARD_TABLE.cell}>
-                    <span className="font-medium text-fg">{name}</span>
-                    <p className="m-0 mt-1 max-w-prose text-sm text-fg-muted">
-                      {t(`setting.${row.setting}.about`)}
-                    </p>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
-                    <span>{valueText(row.value)}</span>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
-                    <span>{row.since === null ? t('starting') : at(row.since)}</span>
-                  </td>
-                  <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
-                    <span>
-                      {row.next === null
-                        ? t('no-next')
-                        : t('next-from', {
-                            value: valueText(row.next.value),
-                            at: at(row.next.startsAt),
-                          })}
-                    </span>
-                  </td>
-                  <td className={CARD_TABLE.actions}>
-                    {kind === 'change' && !canManage ? null : (
-                      <Button
-                        variant="secondary"
-                        aria-label={t(`${kind}-label`, { name })}
-                        onClick={() => setOpen({ kind, setting: row.setting })}
-                      >
-                        {t(`${kind}-button`)}
-                      </Button>
-                    )}
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+              </tr>
+            </thead>
+            <tbody className={CARD_TABLE.body}>
+              {page.settings.map((row) => {
+                const name = t(`setting.${row.setting}.name`);
+                const kind = row.next === null ? 'change' : 'view';
+                return (
+                  <tr key={row.setting} className={CARD_TABLE.row}>
+                    <td className={CARD_TABLE.cell}>
+                      <span className="font-medium text-fg">{name}</span>
+                      <p className="m-0 mt-1 max-w-prose text-sm text-fg-muted">
+                        {t(`setting.${row.setting}.about`)}
+                      </p>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.in-force')}>
+                      <span>{valueText(row.value)}</span>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.since')}>
+                      <span>{row.since === null ? t('starting') : at(row.since)}</span>
+                    </td>
+                    <td className={CARD_TABLE.labelled} data-label={t('col.next')}>
+                      <span>
+                        {row.next === null
+                          ? t('no-next')
+                          : t('next-from', {
+                              value: valueText(row.next.value),
+                              at: at(row.next.startsAt),
+                            })}
+                      </span>
+                    </td>
+                    <td className={CARD_TABLE.actions}>
+                      {kind === 'change' && !canManage ? null : (
+                        <Button
+                          variant="secondary"
+                          aria-label={t(`${kind}-label`, { name })}
+                          onClick={() => setOpen({ kind, setting: row.setting })}
+                        >
+                          {t(`${kind}-button`)}
+                        </Button>
+                      )}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       </SettingsSection>
       <SettingsSection title={t('other.title')}>
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('other.title')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {['source', 'now', 'set-in'].map((column) => (
-                <th key={column} scope="col" className={HEAD}>
-                  {t(`other.col.${column}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {sources.map(([id, now, href]) => (
-              <tr key={id} className={CARD_TABLE.row}>
-                <td className={`${CARD_TABLE.cell} font-medium text-fg`}>{t(`other.${id}`)}</td>
-                <td className={CARD_TABLE.labelled} data-label={t('other.col.now')}>
-                  <span>{now}</span>
-                </td>
-                <td className={CARD_TABLE.labelled} data-label={t('other.col.set-in')}>
-                  <Link href={href} className="font-medium text-link underline">
-                    {t(`other.${id}-page`)}
-                  </Link>
-                </td>
+        <div className="overflow-x-auto">
+          <table className={CARD_TABLE.table}>
+            <caption className="sr-only">{t('other.title')}</caption>
+            <thead className={CARD_TABLE.head}>
+              <tr>
+                {['source', 'now', 'set-in'].map((column) => (
+                  <th key={column} scope="col" className={HEAD}>
+                    {t(`other.col.${column}`)}
+                  </th>
+                ))}
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody className={CARD_TABLE.body}>
+              {sources.map(([id, now, href]) => (
+                <tr key={id} className={CARD_TABLE.row}>
+                  <td className={`${CARD_TABLE.cell} font-medium text-fg`}>{t(`other.${id}`)}</td>
+                  <td className={CARD_TABLE.labelled} data-label={t('other.col.now')}>
+                    <span>{now}</span>
+                  </td>
+                  <td className={CARD_TABLE.labelled} data-label={t('other.col.set-in')}>
+                    <Link href={href} className="font-medium text-link underline">
+                      {t(`other.${id}-page`)}
+                    </Link>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </SettingsSection>
       <SettingsSection title={t('safety.title')} description={t('safety.about')}>
         <dl className="m-0 grid grid-cols-1 gap-x-4 px-5 py-3 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
