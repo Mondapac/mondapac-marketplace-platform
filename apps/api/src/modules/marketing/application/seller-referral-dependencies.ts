@@ -17,6 +17,7 @@ import type {
   MarketingPolicy,
   MarketingSettings,
 } from './ports/marketing-policy';
+import type { PaymentFees } from './ports/payment-fees';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
 import type { ReferralRewards } from './ports/referral-rewards';
 import type {
@@ -39,6 +40,7 @@ export interface SellerReferralDependencies {
   readonly rewards: ReferralRewards;
   readonly generalCommission: GeneralCommission;
   readonly policy: MarketingPolicy & ReferralRewardTax;
+  readonly paymentFees: PaymentFees;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;

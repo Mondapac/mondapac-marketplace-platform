@@ -55,7 +55,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import type { UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
-import { everyTaxTopicOpen, FakeStepUp, phase3Fakes } from '../support/promotions-fakes';
+import { everyTaxTopicOpen, FakeStepUp, phase3Fakes, policyOf } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
   TEST_MARKET_CONFIG_DIRS,
@@ -297,10 +297,7 @@ describe.each(TEST_MARKETS)('account sources in market %s (database)', (code) =>
       credits: new PrismaCreditRepository(db.service),
       referrals,
       // The Market's own policy with the tax ruling taken as confirmed, so a reward is real.
-      policy: {
-        openTopics: everyTaxTopicOpen,
-        settings: (m: MarketContext) => own.settings(m),
-      },
+      policy: policyOf((m) => own.settings(m), everyTaxTopicOpen),
       codeCrypto: new CryptoBatchCodeCrypto(TEST_CODE_PEPPER),
       stepUp: new FakeStepUp(() => clock.now()),
       audit: { record: () => Promise.resolve() },

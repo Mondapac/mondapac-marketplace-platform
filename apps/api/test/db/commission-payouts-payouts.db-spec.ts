@@ -47,9 +47,11 @@ import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/inf
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
+import { PrismaPayoutFundingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import type { VoidedPart } from '../../src/modules/commission-payouts/application/ports/payout.repository';
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { issueDelivery } from '../../src/platform/persistence/outbox/delivery-ledger';
@@ -105,7 +107,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
   let anchors: PrismaEligibilityAnchorRepository;
   let holds: PrismaPayoutHoldRepository;
   let ledger: PrismaLedgerRepository;
-  let termsRepository: PrismaPayoutTermsRepository;
+  let sellerSettings: PrismaSellerSettingRepository;
 
   beforeAll(async () => {
     db = createPersistence({ databaseUrl: payoutRunTestDatabaseUrl() });
@@ -114,7 +116,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
     anchors = new PrismaEligibilityAnchorRepository(db.service);
     holds = new PrismaPayoutHoldRepository(db.service);
     ledger = new PrismaLedgerRepository(db.service);
-    termsRepository = new PrismaPayoutTermsRepository(db.service);
+    sellerSettings = new PrismaSellerSettingRepository(db.service);
     sql = new Client({ connectionString: payoutRunTestDatabaseUrl() });
     owner = new Client({ connectionString: payoutRunOwnerTestDatabaseUrl() });
     await sql.connect();
@@ -640,6 +642,93 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         expect(await codeOf(sql.query(statement))).toBe(NO_PRIVILEGE);
         expect(await codeOf(owner.query(statement))).toBe(RESTRICT);
       }
+    });
+  });
+
+  // --- what a payout went through ---------------------------------------------------------------
+
+  describe('the history of a payout', () => {
+    const history = (payout: Payout, of = market) =>
+      value(of, () => payouts.listHistory(of, payout.id));
+    const at = (minutes: number) => T0.add({ minutes });
+    const step = (state: string, minutes: number, over: object = {}) => ({
+      state,
+      at: at(minutes),
+      admin: null,
+      code: null,
+      ...over,
+    });
+    const change = (from: Payout, to: Payout) =>
+      value(market, async () => {
+        expect(await payouts.change(market, from, to)).toBe(true);
+        return to;
+      });
+
+    it('records each state with its time, the admin who approved and why it ended', async () => {
+      const admin = ids.next<'Account'>();
+      const items = [item(9000n)];
+      const waiting = newPayout(ids.next<'Seller'>(), items, { mode: 'MANUAL' });
+      await store(waiting, items);
+      const approval = approve(waiting, 9000n, admin, at(1));
+      if (!approval.ok) throw new Error(approval.error.code);
+      const approved = await change(waiting, approval.value);
+      const sending = await change(
+        approved,
+        moveTo(approved, 'instructing', at(2), { instructingAt: at(2) }),
+      );
+      // The fence rewrites the row in the same state: that is not a step.
+      const fenced = await change(sending, {
+        ...sending,
+        abandonedAt: at(3),
+        version: sending.version + 1,
+      });
+      await change(fenced, moveTo(fenced, 'not-sent', at(4), { outcomeCode: 'payout-unwound' }));
+
+      expect(await history(waiting)).toEqual([
+        step('awaiting-approval', 0),
+        step('approved', 1, { admin }),
+        step('instructing', 2),
+        step('not-sent', 4, { code: 'payout-unwound' }),
+      ]);
+      expect(await history(waiting, other)).toEqual([]);
+      const { rows } = await sql.query(
+        `SELECT version, from_state, actor_kind, backfilled
+           FROM commission_payouts.payout_state_history WHERE payout_id = $1 ORDER BY version`,
+        [waiting.id],
+      );
+      expect(rows.map((row: Record<string, unknown>) => Object.values(row))).toEqual([
+        [1, null, 'system', false],
+        [2, 'awaiting-approval', 'admin', false],
+        [3, 'approved', 'system', false],
+        [5, 'instructing', 'system', false],
+      ]);
+      const fencedOf = (of = market) =>
+        value(of, () => payouts.listFenced(of, waiting.sellerId, 100));
+      const lost = { id: waiting.id, slotAt: waiting.slotAt, endedAt: at(4) };
+      expect(await fencedOf()).toEqual([{ ...lost, posted: false }]);
+      expect(await fencedOf(other)).toEqual([]);
+      const ended = (await value(market, () => payouts.find(market, waiting.id)))!;
+      await value(market, () => payouts.postLateTransfer(market, ended, randomUUID(), at(9)));
+      expect(await fencedOf()).toEqual([{ ...lost, posted: true }]);
+    });
+
+    it('is written by the database only: the application cannot add, change or remove a step', async () => {
+      const items = [item(9000n)];
+      const payout = newPayout(ids.next<'Seller'>(), items);
+      await store(payout, items);
+      const insert = `INSERT INTO commission_payouts.payout_state_history
+          (market_id, payout_id, version, tenant_id, seller_id, currency, to_state, actor_kind, occurred_at)
+        VALUES ('${market.marketId}', '${payout.id}', 9, 'default', '${payout.sellerId}', '${currency}', 'paid', 'system', now())`;
+      expect(await codeOf(sql.query(insert))).toBe(NO_PRIVILEGE);
+      for (const statement of [
+        `UPDATE commission_payouts.payout_state_history SET code = NULL WHERE payout_id = '${payout.id}'`,
+        `DELETE FROM commission_payouts.payout_state_history WHERE payout_id = '${payout.id}'`,
+        'TRUNCATE commission_payouts.payout_state_history',
+      ]) {
+        expect(await codeOf(sql.query(statement))).toBe(NO_PRIVILEGE);
+        expect(await codeOf(owner.query(statement))).toBe(RESTRICT);
+      }
+      expect(await history(payout)).toHaveLength(1);
     });
   });
 
@@ -1411,9 +1500,27 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(
         await value(other, () => cursors.listDue(other, now, now.subtract({ hours: 1 }), 500)),
       ).not.toContainEqual(expect.objectContaining({ sellerId: due }));
-      await value(market, () => cursors.invalidate(market, notYet, now));
+      // New payout days start now: nobody is looked at later than that, and the lock of the cursor moved.
+      const seen = await value(market, () => cursors.find(market, notYet));
+      await value(market, () => cursors.lookAgainAt(market, notYet, now, now));
       const again = await value(market, () => cursors.find(market, notYet));
-      expect(again).toMatchObject({ nextSlotAt: null, evaluatedAt: null });
+      expect(again).toMatchObject({ nextSlotAt: now, version: seen!.version + 1 });
+      // A later start leaves an earlier slot as it is.
+      await value(market, () => cursors.lookAgainAt(market, notYet, now.add({ hours: 1 }), now));
+      expect(await value(market, () => cursors.find(market, notYet))).toMatchObject({
+        nextSlotAt: now,
+      });
+      await value(market, () => cursors.ensure(market, ids.next<'Seller'>(), T0));
+      // The one whose slot is not known comes last, also when there is little room.
+      const after = await value(market, () =>
+        cursors.listDue(market, now, now.subtract({ hours: 1 }), 500),
+      );
+      const known = after.map(({ nextSlotAt }) => nextSlotAt !== null);
+      expect(known.lastIndexOf(true)).toBeLessThan(known.indexOf(false));
+      const [first] = await value(market, () =>
+        cursors.listDue(market, now, now.subtract({ hours: 1 }), 1),
+      );
+      expect(first!.nextSlotAt).not.toBeNull();
       expect(
         (
           await value(market, () => cursors.listDue(market, now, now.subtract({ hours: 1 }), 500))
@@ -1583,10 +1690,15 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         unitOfWork: db.unitOfWork,
         payouts,
         cursors,
+        funding: new PrismaPayoutFundingRepository(db.service),
         ledger,
         anchors,
         holds,
-        terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsRepository),
+        terms: new PayoutTermsResolver(
+          new ConfigPayoutTermsPolicy(markets),
+          new PrismaMarketCommissionRepository(db.service),
+          sellerSettings,
+        ),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         payoutPolicy: new FixedPayoutPolicy(
           { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
@@ -1965,6 +2077,111 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
           sellerOrderId,
         ),
       ).toBe(false);
+    });
+
+    it('keeps an approved payout and a seller waiting while the balance is short, then pays both', async () => {
+      const first = await seller(20000n);
+      await runPayouts(deps, system);
+      const [waiting] = await liveOf(first.sellerId);
+      await approvePayout(deps, admin, { payoutId: waiting!.id, amountMinor: '20000' });
+      payments.balance = { availableMinor: 19999n, pendingMinor: 5n };
+      clock.advance(Temporal.Duration.from({ minutes: 15 }));
+      expect(await runPayouts(deps, system)).toMatchObject({
+        ok: true,
+        value: { instructed: 0, waitingForBalance: 1, alerts: 1 },
+      });
+      const check = () => value(market, () => deps.funding.find(market, currency));
+      expect(await check()).toMatchObject({
+        outcome: 'short',
+        availableMinor: 19999n,
+        pendingMinor: 5n,
+        neededMinor: 20000n,
+        waitingMinor: 20000n,
+        waitingCount: 1,
+        refusedAt: null,
+      });
+      expect((await check())!.shortAlertedAt?.equals(clock.now())).toBe(true);
+
+      payments.balance = 'unavailable';
+      clock.advance(Temporal.Duration.from({ minutes: 15 }));
+      await runPayouts(deps, system);
+      expect(await check()).toMatchObject({ outcome: 'unreadable', availableMinor: null });
+
+      // What other tests of this file left on its way is taken off the balance.
+      const onTheWay = await value(market, () => payouts.sumInstructing(market, currency));
+      payments.balance = { availableMinor: 20000n + onTheWay, pendingMinor: 0n };
+      clock.advance(Temporal.Duration.from({ minutes: 15 }));
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { instructed: 1 } });
+      expect(await liveOf(first.sellerId)).toMatchObject([{ state: 'instructed' }]);
+      expect(await check()).toMatchObject({ outcome: 'enough', waitingCount: 0 });
+    });
+
+    it('pays the slot of a payout refused for lack of balance again, an hour later', async () => {
+      const { sellerId } = await seller(20000n);
+      await runPayouts(deps, system);
+      const [waiting] = await liveOf(sellerId);
+      await approvePayout(deps, admin, { payoutId: waiting!.id, amountMinor: '20000' });
+      const accepted = payments.instructAnswer;
+      payments.instructAnswer = {
+        kind: 'refused',
+        code: 'payments.transfer.insufficient-platform-balance',
+      };
+      clock.advance(Temporal.Duration.from({ minutes: 15 }));
+      await runPayouts(deps, system);
+      const refusal = await value(market, () => deps.funding.find(market, currency));
+      expect(refusal?.refusedAt?.equals(clock.now())).toBe(true);
+      payments.instructAnswer = accepted;
+      await runPayouts(deps, system);
+      // A new payout for the same slot, which an admin approves like the first.
+      expect(await liveOf(sellerId)).toMatchObject([
+        { state: 'awaiting-approval', slotAt: waiting!.slotAt },
+        { state: 'not-sent' },
+      ]);
+    });
+
+    it('reads approved payouts by slot, the newest payout, and what is being sent', async () => {
+      const at = (hours: number) => T0.add({ hours });
+      const make = async (slot: number, amount: bigint, state: 'approved' | 'instructing') => {
+        const sellerId = ids.next<'Seller'>();
+        const items = [{ sellerOrderId: ids.next<'SellerOrder'>(), amount }];
+        const payout = openPayout({
+          id: ids.next<'Payout'>(),
+          sellerId,
+          currency,
+          items,
+          netted: 0n,
+          approvalMode: state === 'approved' ? 'MANUAL' : 'AUTO',
+          firstPayout: false,
+          minimum: 1n,
+          slotAt: at(slot),
+          now: at(slot),
+        });
+        await value(market, () => payouts.insert(market, payout, items));
+        if (state === 'approved') {
+          const approved = approve(payout, amount, ids.next<'Account'>(), at(slot));
+          if (!approved.ok) throw new Error('not approved');
+          await value(market, () => payouts.change(market, payout, approved.value));
+        }
+        return payout;
+      };
+      const later = await make(-3, 7n, 'approved');
+      const earlier = await make(-9, 8n, 'approved');
+      const before = await value(market, () => payouts.sumInstructing(market, currency));
+      const sending = await make(-5, 11n, 'instructing');
+      const found = (await value(market, () => payouts.listApprovedBySlot(market, 100))).map(
+        (row) => row.id,
+      );
+      expect(found.filter((one) => one === later.id || one === earlier.id)).toEqual([
+        earlier.id,
+        later.id,
+      ]);
+      expect(await value(market, () => payouts.sumInstructing(market, currency))).toBe(
+        before + 11n,
+      );
+      expect(await value(market, () => payouts.sumInstructing(market, 'XXX'))).toBe(0n);
+      expect((await value(market, () => payouts.findNewest(market, sending.sellerId)))?.id).toBe(
+        sending.id,
+      );
     });
 
     it('does not touch another Market', async () => {

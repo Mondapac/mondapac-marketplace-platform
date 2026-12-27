@@ -36,3 +36,20 @@ export function parseMinimumOrder(
   if (BigInt(amount) > rule.max) return err({ code: 'minimum-order.amount' });
   return ok(money(BigInt(amount), rule.currency));
 }
+
+// The highest minimum order is a limit an admin changes (commission, payouts and money settings, PR 7).
+// The amounts are minor units of the Market currency; limit_versions_amount_check holds the same hard
+// limits, so a change here needs a migration.
+
+export type MinimumOrderLimit = 'minimum-order-max';
+
+export const MINIMUM_ORDER_LIMITS = [
+  {
+    setting: 'minimum-order-max',
+    unit: 'money',
+    min: 1_000n,
+    max: 1_000_000n,
+    waits: 'raise',
+    secondAdmin: false,
+  },
+] as const;

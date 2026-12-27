@@ -175,6 +175,12 @@ const PHASE4_LISTS = [
     payload: { v: 1, view: 'all', filters: { side: 'debit' }, sort: 'amount', direction: 'desc' },
   },
   {
+    listKey: 'admin.commission-payouts.ledger',
+    viewKey: 'commission-payouts.settlement.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: { v: 1, view: 'all', filters: { side: 'debit' }, sort: 'recorded', direction: 'desc' },
+  },
+  {
     listKey: 'admin.commission-payouts.seller-holds',
     viewKey: 'commission-payouts.settlement.view',
     shareKey: 'commission-payouts.saved-filter.share',
@@ -183,6 +189,30 @@ const PHASE4_LISTS = [
       view: 'all',
       filters: { status: 'active' },
       sort: 'placed',
+      direction: 'desc',
+    },
+  },
+  {
+    listKey: 'admin.commission-payouts.payout-orders',
+    viewKey: 'commission-payouts.payout.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'refunded',
+      filters: { paid: 'last-30-days', minAmount: '5000' },
+      sort: 'net',
+      direction: 'desc',
+    },
+  },
+  {
+    listKey: 'admin.commission-payouts.held-money',
+    viewKey: 'commission-payouts.settlement.view',
+    shareKey: 'commission-payouts.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'over-14-days',
+      filters: { reason: 'account-not-ready', minAmount: '500' },
+      sort: 'amount',
       direction: 'desc',
     },
   },
@@ -339,6 +369,19 @@ const PHASE4_LISTS = [
       filters: { reason: 'BANK_ACCOUNT_CHANGED,OWNER_UNKNOWN' },
       sort: 'reached',
       direction: 'asc',
+    },
+  },
+  {
+    listKey: 'admin.reporting.seller-tax',
+    viewKey: 'reporting.tax-report-sellers.view',
+    shareKey: 'sellers.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'not-registered',
+      q: 'noor',
+      filters: { taxRecord: 'missing' },
+      sort: 'tax',
+      direction: 'desc',
     },
   },
   {

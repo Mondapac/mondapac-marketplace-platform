@@ -1,10 +1,10 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type {
-  StripeEventDetail,
   StripeEventPage,
-  StripeEventQueuedView,
   StripeEventRow,
-} from '../application/admin-stripe-event-flow';
+} from '../application/use-cases/list-stripe-events.use-case';
+import type { StripeEventQueuedView } from '../application/use-cases/rerun-stripe-event.use-case';
+import type { StripeEventDetail } from '../application/use-cases/view-stripe-event.use-case';
 import { STRIPE_EVENT_KINDS, STRIPE_EVENT_STATES } from '../domain/stripe-event-list';
 
 // Bodies of the Stripe event routes (accounting 1.5). Ids, words, counts and instants only: never a

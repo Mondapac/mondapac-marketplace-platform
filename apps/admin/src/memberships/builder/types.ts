@@ -221,6 +221,8 @@ export interface PublishCheck {
   readonly members: number;
   /** Everyone without another plan is on it too: the default plan of a program that is on. */
   readonly everyoneElse: boolean;
+  /** How many days before a worse version its members are told. */
+  readonly noticeDays: number;
   /** null: it may start now. */
   readonly earliestStart: string | null;
   readonly timeZone: string;

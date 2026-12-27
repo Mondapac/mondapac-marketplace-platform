@@ -246,6 +246,36 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
       }).execute(system(), { window: now(), after: null, limit: 500 }),
     ).items;
 
+  it("answers an invoice's GST: the sum of its lines, what an admin entered, or unknown", async () => {
+    const confirmedOf = async (gst: readonly (bigint | null)[]) => {
+      const invoice = await store(
+        gst.map((gstMinor) => ({ result: 'not-found' as const, billedMinor: 1100n, gstMinor })),
+      );
+      const version = await decide(invoice.id, 'dispute', invoice.lines);
+      await confirm(invoice.id, version);
+      return invoice.id;
+    };
+    const taxOf = async (id: string) => (await invoices([id]))[0]?.billed;
+    const stated = await confirmedOf([100n, 0n]);
+    expect(await taxOf(stated)).toEqual({ amount: minor(2200), tax: minor(100) });
+    expect(await taxOf(await confirmedOf([0n]))).toEqual({ amount: minor(1100), tax: minor(0) });
+    const unknown = await confirmedOf([100n, null]);
+    expect(await taxOf(unknown)).toEqual({ amount: minor(2200), tax: null });
+    // Entered from the paper: it stands for the whole invoice, never on top of the lines.
+    await write(() =>
+      db.service.tx(market).shippingCourierInvoice.updateMany({
+        where: { marketId: market.marketId, id: unknown },
+        data: {
+          gstEnteredMinor: 200n,
+          gstEnteredAt: new Date(clock.now().epochMilliseconds),
+          gstEnteredBy: ids.next<'Account'>(),
+          gstEnteredReason: 'On the paper invoice',
+        },
+      }),
+    );
+    expect(await taxOf(unknown)).toEqual({ amount: minor(2200), tax: minor(200) });
+  });
+
   it('follows the charges of a delivery through Confirm, a settled dispute and Void', async () => {
     const a = await book();
     const b = await book();
@@ -263,7 +293,7 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
       }),
     );
     const invoice = await store([
-      { result: 'price-different', billedMinor: 1300n, ...a },
+      { result: 'price-different', billedMinor: 1300n, gstMinor: 118n, ...a },
       { result: 'extra-charge', kind: 'waiting', billedMinor: 200n, ...a },
       { result: 'extra-charge', kind: 'adjustment', billedMinor: -50n, ...a },
       { result: 'extra-charge', kind: 'return', billedMinor: 900n, ...b },
@@ -334,6 +364,8 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
       fleet: FLEET,
       issuedOn: '2041-02-20',
       unplaced: { charges: 1, amount: minor(700) },
+      // One line states its GST, the others do not: the whole is not known, never 1.18.
+      billed: { amount: minor(3050), tax: null },
     };
     expect(await invoices([invoice.id, ids.next()])).toEqual([report]);
     expect((await changed()).items).toEqual([invoice.id]);
@@ -354,7 +386,9 @@ describe.each(TEST_MARKETS)('courier invoices for reporting in market %s (databa
     await cancel(invoice.id, settled);
     expect((await costs(both)).get(a.sellerOrderId)).toEqual(estimate);
     // Still known, so that its deliveries go back to their estimate.
-    expect(await invoices([invoice.id])).toEqual([{ ...report, unplaced: none }]);
+    expect(await invoices([invoice.id])).toEqual([
+      { ...report, unplaced: none, billed: { amount: minor(0), tax: minor(0) } },
+    ]);
     expect((await deliveries(invoice.id)).items).toEqual([...both].sort());
     expect((await changed()).items).toEqual([invoice.id]);
     expect(await changedDeliveries()).toEqual([...both].sort());

@@ -19,6 +19,7 @@ import {
 } from '../../../../test/support/commission-payouts-money-check-fakes';
 import {
   FixedPayoutPolicy,
+  MemoryPayoutFunding,
   MemoryPayouts,
   NetLedger,
   ScriptedAccess,
@@ -268,6 +269,7 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       unitOfWork,
       payouts,
       cursors: stores.cursors,
+      funding: new MemoryPayoutFunding(),
       ledger: new NetLedger().asRepository(),
       anchors: stores.anchors,
       holds: stores.holds,

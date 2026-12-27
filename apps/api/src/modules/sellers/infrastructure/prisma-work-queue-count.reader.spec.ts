@@ -4,6 +4,7 @@ import { TEST_MARKETS } from '../../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { SELLER_LIST_HEALTH_DAYS } from '../application/use-cases/list.use-case';
+import type { OpenTaxCheck } from '../domain/tax-check';
 import { PrismaSellersWorkQueueCountReader } from './prisma-work-queue-count.reader';
 
 // The statements of the sellers work-queue counts (dashboards upgrade, phase 1): the applications
@@ -42,6 +43,7 @@ describe.each(TEST_MARKETS)('sellers work-queue count statements in market %s', 
       },
     }),
   } as unknown as PrismaService;
+  let open: OpenTaxCheck[];
   let window: Temporal.PlainDate[];
   const healthStore = {
     unhealthy: (_m: unknown, from: Temporal.PlainDate, to: Temporal.PlainDate) => {
@@ -49,7 +51,12 @@ describe.each(TEST_MARKETS)('sellers work-queue count statements in market %s', 
       return Promise.resolve({ sellers: [{}, {}, {}] as never[], truncated: false });
     },
   };
-  const reader = new PrismaSellersWorkQueueCountReader(prisma, healthStore);
+  const reader = new PrismaSellersWorkQueueCountReader(prisma, healthStore, {
+    openChecks: (_market, _now, sellerIds) => {
+      expect(sellerIds).toBeNull();
+      return Promise.resolve(open);
+    },
+  });
 
   beforeEach(() => {
     calls = [];
@@ -98,5 +105,18 @@ describe.each(TEST_MARKETS)('sellers work-queue count statements in market %s', 
         args: { where: { ...where, requestedAt: { lt: new Date(STALE.epochMilliseconds) } } },
       },
     ]);
+  });
+
+  it('counts the open tax checks: overdue on its day, the oldest first opened', async () => {
+    open = [];
+    expect(await reader.taxChecks(market, NOW)).toEqual({ count: 0, overdue: 0, oldestAt: null });
+    const check = (sinceHours: number, settleBy: Temporal.Instant | null) =>
+      ({ since: NOW.subtract({ hours: sinceHours }), settleBy }) as OpenTaxCheck;
+    open = [check(1, NOW.add({ hours: 1 })), check(9, null), check(5, NOW)];
+    expect(await reader.taxChecks(market, NOW)).toEqual({
+      count: 3,
+      overdue: 1,
+      oldestAt: NOW.subtract({ hours: 9 }),
+    });
   });
 });

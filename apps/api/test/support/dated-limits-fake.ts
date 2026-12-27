@@ -1,4 +1,10 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import { SystemClock } from '../../src/platform/clock/system-clock';
+import { StoredMinimumOrderPolicy } from '../../src/modules/sellers/infrastructure/stored-minimum-order-policy';
+import { StoredDeliveryLimits } from '../../src/modules/shipping/infrastructure/stored-delivery-limits';
+import type { DeliveryLimits } from '../../src/modules/shipping/application/ports/delivery-limits';
+import type { MarketRegistry } from '../../src/platform/market-config/market-registry';
+import { FakeUnitOfWork } from './pricing-fakes';
 import type { LimitRepository, LimitVersion } from '../../src/platform/dated-limits';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 
@@ -59,3 +65,28 @@ export class MemoryLimits<S extends string> implements LimitRepository<S> {
     return Promise.resolve();
   }
 }
+
+/** The minimum order policy of the Market files, until a test adds a change to `limits`. */
+export const minimumOrderPolicyOf = (
+  markets: MarketRegistry,
+  limits = new MemoryLimits<'minimum-order-max'>(),
+) => new StoredMinimumOrderPolicy(markets, limits, new FakeUnitOfWork(), new SystemClock());
+
+/** Delivery limits that never change, for a spec of what reads them. */
+export const fixedDeliveryLimits = (
+  limits: Partial<Awaited<ReturnType<DeliveryLimits['inForce']>>> = {},
+): DeliveryLimits => ({
+  inForce: () =>
+    Promise.resolve({
+      fallbackCapMinor: 1000,
+      quoteBounds: null,
+      maxOrderValueMinor: new Map(),
+      ...limits,
+    }),
+});
+
+/** The delivery limits of the Market files, until a test adds a change to `limits`. */
+export const deliveryLimitsOf = (
+  markets: MarketRegistry,
+  limits: ConstructorParameters<typeof StoredDeliveryLimits>[1] = new MemoryLimits(),
+) => new StoredDeliveryLimits(markets, limits, new FakeUnitOfWork(), new SystemClock());

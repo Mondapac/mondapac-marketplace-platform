@@ -46,6 +46,10 @@ import {
   type PointsCreditReader,
 } from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
+import {
+  CREDIT_SETTLEMENT_REPOSITORY,
+  type CreditSettlementRepository,
+} from './application/ports/credit-settlement.repository';
 import { CREDIT_PEOPLE } from './application/ports/credit-people';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
 import { WALLET_LIMITS_READER, WALLET_POLICY } from './application/ports/wallet-policy';
@@ -88,6 +92,14 @@ import { OwnSpendConfirmLimit } from './application/use-cases/own-spend-confirm-
 import { OwnSpendableCredit } from './application/use-cases/own-spendable-credit.use-case';
 import { ReleaseOwnCredit } from './application/use-cases/release-own-credit.use-case';
 import { OwnBalanceOf } from './application/use-cases/own-balance-of.use-case';
+import { SettleCredit } from './application/use-cases/settle-credit.use-case';
+import { ApproveSettlement } from './application/use-cases/approve-settlement.use-case';
+import { ExpireSettlements } from './application/use-cases/expire-settlements.use-case';
+import { LastSettledAt } from './application/use-cases/last-settled-at.use-case';
+import { ListWaitingSettlements } from './application/use-cases/list-waiting-settlements.use-case';
+import { RejectSettlement } from './application/use-cases/reject-settlement.use-case';
+import { SettledCreditOf } from './application/use-cases/settled-credit-of.use-case';
+import type { WaitingSettlementsDependencies } from './application/waiting-settlements-flow';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
@@ -111,17 +123,21 @@ import {
   WALLET_FACADE,
   WALLET_PERMISSIONS,
   WALLET_REPORTING_FACADE,
+  WALLET_SETTLEMENT_FACADE,
   WALLET_STEP_UP_ACTIONS,
 } from './contracts';
 import { WALLET_EVENTS } from './domain/events';
 import { IdentityCreditPeople } from './infrastructure/identity-credit-people';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
+import { expireSettlementsJob } from './presentation/jobs/expire-settlements.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
 import { reconcileWalletJob } from './presentation/jobs/reconcile-wallet.job';
+import { AdminSettleCreditController } from './presentation/settle-credit.controller';
 import { AdminWalletCreditController } from './presentation/admin-credit.controller';
 import { AdminWalletController, CustomerWalletController } from './presentation/wallet.controller';
 import { WalletFacadeImplementation } from './presentation/wallet.facade';
+import { WalletSettlementFacadeImplementation } from './presentation/wallet-settlement.facade';
 import { WalletReportingFacadeImplementation } from './presentation/wallet-reporting.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
 import { WALLET_REVIEW_AREA, WALLET_STATUS_SUBJECT_KIND } from './application/wallet-review';
@@ -220,6 +236,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
   controllers: [
     AdminWalletController,
     AdminWalletCreditController,
+    AdminSettleCreditController,
     AdminWalletLimitsController,
     CustomerWalletController,
   ],
@@ -276,7 +293,6 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       IssueAdminCredit,
       ApproveAdminCredit,
       RejectAdminCredit,
-      ViewCustomerWallet,
       ViewCustomerHistory,
       ExpireAdminCreditRequests,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
@@ -319,6 +335,59 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       inject: [USE_CASE_GATE, WALLET_LIMIT_REPOSITORY, ...PORTS.map(([, token]) => token)],
       useFactory: (gate: UseCaseGate, repository: WalletLimitRepository, ...values: unknown[]) =>
         new AnnounceWalletLimits(gate, { ...dependenciesOf(values), repository }),
+    },
+    ...[
+      SettleCredit,
+      ApproveSettlement,
+      RejectSettlement,
+      ExpireSettlements,
+      ViewCustomerWallet,
+    ].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, CREDIT_SETTLEMENT_REPOSITORY, ...PORTS.map(([, token]) => token)],
+      useFactory: (
+        gate: UseCaseGate,
+        settlements: CreditSettlementRepository,
+        ...values: unknown[]
+      ) => new type(gate, { ...dependenciesOf(values), settlements }),
+    })),
+    {
+      provide: ListWaitingSettlements,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        CREDIT_SETTLEMENT_REPOSITORY,
+        CREDIT_PEOPLE,
+        CreditApproveProbe,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+        people: WaitingSettlementsDependencies['people'],
+        approve: CreditApproveProbe,
+        clock: WaitingSettlementsDependencies['clock'],
+      ) => {
+        const [approveKey] = CREDIT_ROW_KEYS;
+        const probes = { [approveKey]: approve };
+        return new ListWaitingSettlements(gate, { unitOfWork, settlements, people, probes, clock });
+      },
+    },
+    ...[SettledCreditOf, LastSettledAt].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_SETTLEMENT_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+      ) => new type(gate, { unitOfWork, settlements }),
+    })),
+    {
+      provide: WALLET_SETTLEMENT_FACADE,
+      inject: [SettledCreditOf, LastSettledAt],
+      useFactory: (settled: SettledCreditOf, last: LastSettledAt) =>
+        new WalletSettlementFacadeImplementation(settled, last),
     },
     {
       provide: CreditApproveProbe,
@@ -441,15 +510,23 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
     registerJobsFrom(
       'wallet',
-      [ExpireWalletCredit, ExpireAdminCreditRequests, ReconcileWallet, AnnounceWalletLimits],
+      [
+        ExpireWalletCredit,
+        ExpireAdminCreditRequests,
+        ExpireSettlements,
+        ReconcileWallet,
+        AnnounceWalletLimits,
+      ],
       (
         expire: ExpireWalletCredit,
         expireRequests: ExpireAdminCreditRequests,
+        expireSettlements: ExpireSettlements,
         reconcile: ReconcileWallet,
         announce: AnnounceWalletLimits,
       ) => [
         expireWalletCreditJob(expire),
         expireAdminCreditRequestsJob(expireRequests),
+        expireSettlementsJob(expireSettlements),
         reconcileWalletJob(reconcile),
         announceWalletLimitsJob(announce),
       ],
@@ -479,6 +556,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     WALLET_WORK_QUEUE_FACADE,
     WALLET_FACADE,
     WALLET_REPORTING_FACADE,
+    WALLET_SETTLEMENT_FACADE,
   ],
 })
 export class WalletModule {}

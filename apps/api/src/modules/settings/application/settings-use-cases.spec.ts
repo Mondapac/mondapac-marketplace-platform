@@ -118,7 +118,7 @@ import { ChangeBusinessDetails } from './use-cases/change-business-details.use-c
 import { ChangeSellerSignUpSetting } from './use-cases/change-seller-sign-up-setting.use-case';
 import { ReadSellerAnswerDays } from './use-cases/read-seller-answer-days.use-case';
 import { ViewSellerSignUpSetting } from './use-cases/view-seller-sign-up-setting.use-case';
-import { sellerSignUpDefaultOf } from './seller-sign-up-switch';
+import { sellerSignUpPageOf } from './seller-sign-up-switch';
 import { ViewBusinessDetails } from './use-cases/view-business-details.use-case';
 import { ReadPublicFooterDetails } from './use-cases/read-public-footer-details.use-case';
 import { ViewOrderAlertsSettings } from './use-cases/view-order-alerts-settings.use-case';
@@ -3954,10 +3954,17 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
   describe('Seller sign-up (seller sign-up journey PR 0.4)', () => {
     // Open from the Market's config in ZZ, closed in AU.
     const startDays = code === 'ZZ' ? 3 : 2;
-    const defaults = sellerSignUpDefaultOf(
+    const defaults = sellerSignUpPageOf(
       (m) => m.marketId === 'ZZ',
       () => startDays,
+      () => false,
     );
+    const followed: string[] = [];
+    const follow = (m: { readonly marketId: string }) => {
+      followed.push(m.marketId);
+      return Promise.resolve();
+    };
+    beforeEach(() => void (followed.length = 0));
     const start = code === 'ZZ' ? 'on' : 'off';
     const other = code === 'ZZ' ? 'off' : 'on';
     const view = async () => {
@@ -3966,7 +3973,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
     };
     const switchRow = async () => (await view()).filter(([name]) => name === 'seller-sign-up');
     const save = (value: string, expectedVersion: number, context = adminCtx()) =>
-      new ChangeSellerSignUpSetting(gate, deps, defaults).execute(context, {
+      new ChangeSellerSignUpSetting(gate, deps, defaults, follow).execute(context, {
         changes: [{ code: 'seller-sign-up', value, expectedVersion }],
         note: 'We are ready',
       });
@@ -3991,7 +3998,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(await save(other, 4)).toMatchObject({ error: { code: 'settings.conflict' } });
       expect(await save('maybe', 0)).toMatchObject({ error: { code: 'validation.failed' } });
       expect(
-        await new ChangeSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {
+        await new ChangeSellerSignUpSetting(gate, deps, defaults, follow).execute(adminCtx(), {
           changes: [{ code: 'cart-mode', value: 'single-store', expectedVersion: 0 }],
         }),
       ).toMatchObject({ error: { code: 'validation.failed' } });
@@ -4035,10 +4042,60 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(audit.entries[0]).toMatchObject({ before: { value: 'off' }, after: { value: 'off' } });
     });
 
+    describe('asking the business register by itself (Connections PR 2)', () => {
+      const CODE = 'seller-register-lookup';
+      const change = (value: string, expectedVersion: number, page = defaults) =>
+        new ChangeSellerSignUpSetting(gate, deps, page, follow).execute(adminCtx(), {
+          changes: [{ code: CODE, value, expectedVersion }],
+          note: 'The key is registered',
+        });
+
+      it('starts off, and a change counts at once on this server', async () => {
+        expect(await view()).toContainEqual([CODE, 'off', 0]);
+        expect((await change('on', 0)).ok).toBe(true);
+        expect(await view()).toContainEqual([CODE, 'on', 1]);
+        expect(spentProofs).toEqual(['settings.seller-sign-up.change']);
+        expect(audit.entries).toMatchObject([
+          { targetId: CODE, before: { value: 'off' }, after: { value: 'on', version: 1 } },
+        ]);
+        expect(followed).toEqual([code]);
+        expect(await change('off', 0)).toMatchObject({ error: { code: 'settings.conflict' } });
+        expect(followed).toEqual([code]);
+      });
+
+      it('is never switched on by a withdrawn change; switching it off goes ahead', async () => {
+        const revert = (before: string, after: string) =>
+          new SettingsReverter(deps).revert(adminCtx(), {
+            requestId: id<'SystemRequest'>(1),
+            subjectRef: CODE,
+            before: { value: before },
+            after: { value: after },
+          });
+        await change('on', 0);
+        await change('off', 1);
+        expect(await revert('on', 'off')).toBe('not-permitted');
+        await change('on', 2);
+        expect(await revert('off', 'on')).toBe('reverted');
+        expect(await view()).toContainEqual([CODE, 'off', 4]);
+      });
+
+      it('is not on the page of a Market with no register, and cannot be changed there', async () => {
+        const none = sellerSignUpPageOf(
+          () => true,
+          () => startDays,
+          () => null,
+        );
+        const read = await new ViewSellerSignUpSetting(gate, deps, none).execute(adminCtx(), {});
+        expect(read.ok && read.value.map((row) => row.code)).not.toContain(CODE);
+        expect(await change('on', 0, none)).toMatchObject({ error: { code: 'validation.failed' } });
+        expect(store.rows.size).toBe(0);
+      });
+    });
+
     describe('the days to answer an application (ADR-0071 decision 5)', () => {
       const CODE = 'seller-application-answer-days';
       const saveDays = (value: string, expectedVersion: number) =>
-        new ChangeSellerSignUpSetting(gate, deps, defaults).execute(adminCtx(), {
+        new ChangeSellerSignUpSetting(gate, deps, defaults, follow).execute(adminCtx(), {
           changes: [{ code: CODE, value, expectedVersion }],
           note: 'We are more people now',
         });
@@ -5022,7 +5079,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(valueOf(shown.value, 'reviews-buyer-report')).toBe('on');
       expect(valueOf(shown.value, 'reviews-buyer-report-threshold')).toBe('2');
       expect(valueOf(shown.value, 'reviews-buyer-report-reason-fake')).toBe('on');
-      expect(shown.value).toHaveLength(55);
+      expect(shown.value).toHaveLength(57);
     });
 
     it('saves the page all or nothing, audited per setting, and the facade hands the stored rows to reviews', async () => {

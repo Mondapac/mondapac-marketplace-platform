@@ -8,6 +8,10 @@ import {
 } from '../../src/modules/reporting/application/backfill-history';
 import { FactRecorder } from '../../src/modules/reporting/application/fact-recorder';
 import type {
+  BackfillHistory,
+  BackfillKind,
+} from '../../src/modules/reporting/application/ports/backfill-progress-store';
+import type {
   ReportSources,
   SellerOrderSourceRef,
   SourceWindow,
@@ -208,6 +212,8 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
     buyerFirstOrder: paidAt === null ? null : false,
     buyerFirstWithSeller: paidAt === null ? null : false,
     sellerRegistered: true,
+    shippingTaxRecorded: true,
+    platformRegistered: null,
   });
   const days = async (sellerId: string) =>
     (
@@ -506,6 +512,45 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       };
     });
 
+    it('says of a history whether every pass is finished, and whether a fact failed', async () => {
+      const ask = (kinds: readonly BackfillKind[], target = market) =>
+        db.unitOfWork.run<BackfillHistory, never>(target, async () =>
+          ok(await backfill.progress.historyOf(target, kinds)),
+        );
+      const row = (kind: BackfillKind, finished: boolean, failed: number) =>
+        owner.query(
+          `INSERT INTO reporting.backfill_progress (market_id, tenant_id, kind, until, pages,
+             failed_facts, started_at, updated_at, finished_at)
+           VALUES ($1, $2, $3, $4, 1, $5, $4, $4, $6)`,
+          [
+            market.marketId,
+            market.tenantId,
+            kind,
+            new Date(T0.epochMilliseconds),
+            failed,
+            finished ? new Date(T0.epochMilliseconds) : null,
+          ],
+        );
+      const kinds = ['tax-sales', 'tax-refunds'] as const;
+      // A pass that never started has no row: that is not "finished".
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await row('tax-sales', true, 0);
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await row('tax-refunds', false, 0);
+      expect(await ask(kinds)).toEqual(ok('running'));
+      await owner.query(
+        `UPDATE reporting.backfill_progress SET finished_at = updated_at
+          WHERE market_id = $1 AND kind = 'tax-refunds'`,
+        [market.marketId],
+      );
+      expect(await ask(kinds)).toEqual(ok('complete'));
+      expect(await ask(kinds, other)).toEqual(ok('running'));
+      // Of a pass nobody asked about.
+      await row('refunds', true, 2);
+      expect(await ask(kinds)).toEqual(ok('complete'));
+      expect(await ask([...kinds, 'refunds'])).toEqual(ok('failed'));
+    });
+
     it('goes on from the saved cursor run after run, up to the instant it started', async () => {
       const elsewhere = await progressOf(other);
       const sellerId = idOf<'Seller'>();
@@ -525,6 +570,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         { kind: 'tax-refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'seller-orders', after: orderIds[199], pages: 2, failed: 0, done: false },
         { kind: 'refunds', after: null, pages: 0, failed: 0, done: false },
+        { kind: 'own-tax-sales', after: null, pages: 0, failed: 0, done: false },
         { kind: 'delivery', after: null, pages: 0, failed: 0, done: false },
         { kind: 'buyer-first', after: null, pages: 0, failed: 0, done: false },
       ]);
@@ -552,7 +598,12 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       const sixth = await backfillHistory(backfill, system(), limits(2));
       expect(sixth).toEqual(
         // The tax refunds: every sale and refund here already has its tax fact.
-        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 2, finished: true }),
+        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 2, finished: false }),
+      );
+      const seventh = await backfillHistory(backfill, system(), limits(2));
+      expect(seventh).toEqual(
+        // Mondapac's own tax: every sale here already says it.
+        ok({ sellerOrders: 0, refunds: 0, failedFacts: 0, pages: 1, finished: true }),
       );
       expect(windows.length).toBe(5);
       expect(windows.every((window) => window.from === null && window.to.equals(T0))).toBe(true);
@@ -573,6 +624,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
           failed: 0,
           done: true,
         },
+        { kind: 'own-tax-sales', after: null, pages: 1, failed: 0, done: true },
         { kind: 'delivery', after: null, pages: 1, failed: 0, done: true },
         { kind: 'buyer-first', after: null, pages: 1, failed: 0, done: true },
       ]);
@@ -620,6 +672,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
         { kind: 'tax-refunds', after: null, pages: 0, failed: 0, done: false },
         { kind: 'seller-orders', after: null, pages: 0, failed: 0, done: false },
         { kind: 'refunds', after: null, pages: 0, failed: 0, done: false },
+        { kind: 'own-tax-sales', after: null, pages: 0, failed: 0, done: false },
         { kind: 'delivery', after: null, pages: 0, failed: 0, done: false },
         { kind: 'buyer-first', after: null, pages: 0, failed: 0, done: false },
       ]);
@@ -627,13 +680,14 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       // The connection is back: the page is written again, and the refused refund is counted.
       const done = await backfillHistory(backfill, system(), limits(9));
       expect(done).toEqual(
-        ok({ sellerOrders: 3, refunds: 1, failedFacts: 1, pages: 6, finished: true }),
+        ok({ sellerOrders: 3, refunds: 1, failedFacts: 1, pages: 7, finished: true }),
       );
       expect(await progressOf()).toEqual([
         { kind: 'tax-sales', after: null, pages: 1, failed: 0, done: true },
         { kind: 'tax-refunds', after: null, pages: 1, failed: 0, done: true },
         { kind: 'seller-orders', after: null, pages: 1, failed: 0, done: true },
         { kind: 'refunds', after: null, pages: 1, failed: 1, done: true },
+        { kind: 'own-tax-sales', after: null, pages: 1, failed: 0, done: true },
         { kind: 'delivery', after: null, pages: 1, failed: 0, done: true },
         { kind: 'buyer-first', after: null, pages: 1, failed: 0, done: true },
       ]);
@@ -712,6 +766,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
           done: true,
         },
         { kind: 'refunds', after: null, pages: 1, failed: 0, done: true },
+        { kind: 'own-tax-sales', after: null, pages: 1, failed: 0, done: true },
         { kind: 'delivery', after: null, pages: 1, failed: 0, done: true },
         { kind: 'buyer-first', after: null, pages: 1, failed: 0, done: true },
       ]);
@@ -768,8 +823,8 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       const second = await backfillHistory(backfill, system(), limits(9));
       expect(second).toEqual(
         // The last delivery page, then the passes whose values every row already has: buyer-first,
-        // two pages of tax sales and one of tax refunds.
-        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 5, finished: true }),
+        // two pages of tax sales, one of tax refunds and one of Mondapac's own tax.
+        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 6, finished: true }),
       );
 
       const rows = (
@@ -854,7 +909,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       });
       const second = await backfillHistory(backfill, system(), limits(9));
       expect(second).toEqual(
-        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 4, finished: true }),
+        ok({ sellerOrders: 50, refunds: 0, failedFacts: 0, pages: 5, finished: true }),
       );
 
       const rows = (
@@ -933,7 +988,7 @@ describe.each(TEST_MARKETS)('reporting reconcile in market %s (database)', (code
       });
       const second = await backfillHistory(backfill, system(), limits(9));
       expect(second).toEqual(
-        ok({ sellerOrders: 50, refunds: 120, failedFacts: 0, pages: 3, finished: true }),
+        ok({ sellerOrders: 50, refunds: 120, failedFacts: 0, pages: 4, finished: true }),
       );
       const facts = await owner.query(
         `SELECT kind, seller_zone AS zone, seller_status AS status, count(*)::int AS n,

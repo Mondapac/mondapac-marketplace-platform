@@ -18,7 +18,6 @@ import {
   OrderAcceptanceHoursChanged,
   ReviewsTeamGroupChanged,
   StoreHoursBusyStepsChanged,
-  TaxSellerThresholdChanged,
   type NUMBER_SETTING_TARGET_IDS,
   type TEXT_SETTING_TARGET_IDS,
   type SETTING_TARGET_IDS,
@@ -67,10 +66,11 @@ import {
   STORE_HOURS_SPECIAL_DAYS_CODE,
   busyStepsOf,
   tooManySpecialPeriods,
+  MAIL_SENDING_CODE,
+  SELLER_REGISTER_LOOKUP_CODE,
   SELLER_SIGN_UP_CODE,
   SETTING_DEFINITIONS,
   TAX_CONTROL_CODES,
-  TAX_SELLER_THRESHOLD_CODE,
   targetOf,
   AI_DESCRIPTION_WRITER_CODE,
   OFFER_REVIEW_CODES,
@@ -187,12 +187,6 @@ export function changeEntry(
     return MonthlyRevenueTargetChanged.entry('monthly-revenue-target', {
       before: { target: targetOf(was) },
       after: { target: targetOf(next), version },
-    });
-  }
-  if (definition.code === TAX_SELLER_THRESHOLD_CODE) {
-    return TaxSellerThresholdChanged.entry('tax-seller-threshold', {
-      before: { threshold: targetOf(was) },
-      after: { threshold: targetOf(next), version },
     });
   }
   if (TEXT_VALUE_CODES.includes(definition.code) || FOOD_TEXT_CODES.includes(definition.code)) {
@@ -838,6 +832,10 @@ export async function revertSetting(
   if (SIGN_IN_METHOD_CODES.includes(definition.code) && restore === 'on') return 'not-permitted';
   // Sign-up opens only with its page's key and a fresh two-step code; closing it goes ahead.
   if (definition.code === SELLER_SIGN_UP_CODE && restore === 'on') return 'not-permitted';
+  // An outside service is asked only after its page's key and a fresh two-step code; off goes ahead.
+  if (definition.code === SELLER_REGISTER_LOOKUP_CODE && restore === 'on') return 'not-permitted';
+  // Sending through an outside service starts only on its own page, with the check that it is ready.
+  if (definition.code === MAIL_SENDING_CODE && restore === 'on') return 'not-permitted';
   // A tax control changes only through its own proposal and code, which open no review.
   if (TAX_CONTROL_CODES.includes(definition.code)) return 'not-permitted';
   if (await passesSpecialPeriods(deps, context, definition.code, restore)) return 'not-permitted';

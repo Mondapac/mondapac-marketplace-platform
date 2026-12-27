@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AuditTrailRow } from '../../../platform/audit/audit-trail-reader';
+import type { ActivityKind } from '../domain/activity-kind';
 import {
   DISPLAY_STATUSES,
   PROMOTION_VIEWS,
@@ -10,6 +11,9 @@ import {
   type DisplayStatus,
 } from '../domain/display-status';
 import {
+  PromotionApprovalDeclined,
+  PromotionApprovalRequested,
+  PromotionApproved,
   PromotionBudgetChanged,
   PromotionCreated,
   PromotionEdited,
@@ -389,6 +393,9 @@ export const ACTIVITY_ACTIONS = [
   PromotionStoppedForBudget,
   PromotionResumed,
   PromotionBudgetChanged,
+  PromotionApprovalRequested,
+  PromotionApproved,
+  PromotionApprovalDeclined,
 ] as const;
 
 const ACTION_NAMES = new Map<string, ActivityKind>([
@@ -398,10 +405,10 @@ const ACTION_NAMES = new Map<string, ActivityKind>([
   [PromotionStoppedForBudget.action, 'stopped-for-budget'],
   [PromotionResumed.action, 'resumed'],
   [PromotionBudgetChanged.action, 'budget-changed'],
+  [PromotionApprovalRequested.action, 'approval-requested'],
+  [PromotionApproved.action, 'approved'],
+  [PromotionApprovalDeclined.action, 'declined'],
 ]);
-
-export type ActivityKind =
-  'created' | 'edited' | 'paused' | 'stopped-for-budget' | 'resumed' | 'budget-changed';
 
 /** A value an audit side holds that is safe to show: a scalar, or an amount with its currency. */
 export type ActivityValue =

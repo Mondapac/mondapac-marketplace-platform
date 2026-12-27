@@ -10,16 +10,38 @@ import { TRANSFER_PERMIT_REASONS } from './transfer-permit';
 /** The audit target type of a seller's connected account; the target id is the seller id. */
 export const CONNECTED_ACCOUNT_TARGET = 'payments.connected-account';
 
-/** A change of the seller's payout destination was recorded (waiting period set or extended). */
+/**
+ * A change of the seller's payout destination was recorded (waiting period set or extended). By the
+ * worker, or by the admin whose "Check now" found it.
+ */
 export const PayoutChangeRecorded = defineAuditAction({
   action: 'payments.payout-change.recorded',
   targetType: CONNECTED_ACCOUNT_TARGET,
-  actors: ['system'],
+  actors: ['system', 'authenticated'],
   after: {
     changeId: auditField.id(),
     kind: auditField.enumOf(CHANGE_KINDS),
     coolingOffUntil: auditField.optional(auditField.instant()),
   },
+});
+
+/** What a "Check now" that reached for Stripe ended in. */
+export const ACCOUNT_CHECK_OUTCOMES = ['updated', 'superseded', 'unavailable'] as const;
+
+/** An admin had a seller's account read from Stripe now (accounting 2.2). */
+export const ConnectedAccountChecked = defineAuditAction({
+  action: 'payments.connected-account.checked',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { outcome: auditField.enumOf(ACCOUNT_CHECK_OUTCOMES) },
+});
+
+/** An admin asked for a reminder to the seller's Owner to finish the account (accounting 2.2). */
+export const PayoutAccountReminderRequested = defineAuditAction({
+  action: 'payments.payout-account-reminder.requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { reminderId: auditField.id() },
 });
 
 /** Stripe payouts of the account were set to manual for the waiting period. */
@@ -151,6 +173,8 @@ export const CustomerDisputesExported = defineAuditAction({
 
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
+  ConnectedAccountChecked,
+  PayoutAccountReminderRequested,
   PayoutSchedulePaused,
   PayoutScheduleResumed,
   PayoutPauseFailed,

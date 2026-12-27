@@ -49,6 +49,7 @@ export {
 } from './commission-payouts-general-rate.facade';
 export {
   COMMISSION_ANNOUNCEMENTS_FACADE,
+  type AnnouncedChange,
   type CommissionAnnouncement,
   type CommissionAnnouncementsFacade,
   type CommissionAnnouncementsFailure,
@@ -111,6 +112,7 @@ export {
   type SellerOrderRelease,
   type SellerOrderReleaseFailure,
   type SellerOrderDelivered,
+  type SellerPointsEntry,
 } from './commission-payouts.facade';
 export {
   COMMISSION_PAYOUTS_EVENTS,
@@ -119,6 +121,7 @@ export {
   LEDGER_POSTING_CAUSES,
   MARKET_COMMISSION_DECISIONS,
   MarketCommissionDecided,
+  SellerSettingDecided,
   SellerOrderDisputed,
   SellerOrderDisputeDecided,
   SellerReinstatedHoldRemains,

@@ -28,6 +28,7 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
         calls.push({ context: ctx, ids: offerIds });
         return Promise.resolve(answer);
       },
+      onSaleSpans: () => Promise.resolve(ok(new Map())),
       offerNames: () => Promise.resolve(ok(new Map())),
       sellUnitLabels: () => Promise.resolve(ok(new Map())),
       offerTaxCategories: () => Promise.resolve(ok(new Map())),
@@ -64,7 +65,6 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       state: 'proposed' as const,
       selling: true,
       variantSku: null,
-      publishedSince: null,
     })),
   });
 
@@ -93,27 +93,9 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       ids.next<'Variant'>(),
     ];
     const units = [
-      {
-        variantId: live,
-        state: 'published' as const,
-        selling: true,
-        variantSku: null,
-        publishedSince: null,
-      },
-      {
-        variantId: off,
-        state: 'published' as const,
-        selling: false,
-        variantSku: null,
-        publishedSince: null,
-      },
-      {
-        variantId: proposed,
-        state: 'proposed' as const,
-        selling: true,
-        variantSku: null,
-        publishedSince: null,
-      },
+      { variantId: live, state: 'published' as const, selling: true, variantSku: null },
+      { variantId: off, state: 'published' as const, selling: false, variantSku: null },
+      { variantId: proposed, state: 'proposed' as const, selling: true, variantSku: null },
     ];
     const published = { ...offer('published', []), listed: true, sellUnits: units };
     const unlisted = { ...published, listed: false };
@@ -147,7 +129,6 @@ describe.each(['AU', 'ZZ'])('CatalogOfferSellUnits in market %s', (code) => {
       state: 'published' as const,
       selling: true,
       variantSku: null,
-      publishedSince: null,
     };
     const own = offer('draft', [ids.next<'Variant'>()]);
     const { source } = facade(

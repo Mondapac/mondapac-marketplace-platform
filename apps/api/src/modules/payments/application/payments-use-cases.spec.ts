@@ -34,7 +34,10 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LOG_SERIALIZERS } from '../../../platform/logging/log-serializers';
-import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../infrastructure/stripe-webhook-signature';
 import { DEFAULT_MAX_RUN_MS } from '../../../platform/scheduler/job-registry';
 import { applyStripeEventsJob } from '../presentation/jobs/apply-stripe-events.job';
 import { APPLY_BATCH, MIN_RETRY_SECONDS, retryDelaySeconds } from './apply-flow';
@@ -101,7 +104,10 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       inbox,
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+        clock,
+      ),
       reader,
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),
@@ -211,7 +217,10 @@ describe.each([
     it("answers unavailable when this Market has no signing secret, and never uses another Market's", async () => {
       deps = {
         ...deps,
-        signature: new StripeWebhookSignature({ [otherCode]: TEST_WEBHOOK_SECRET }, clock),
+        signature: new StripeWebhookSignature(
+          fixedSigningSecrets({ [otherCode]: TEST_WEBHOOK_SECRET }),
+          clock,
+        ),
       };
       receive = new ReceiveStripeEvent(gate, deps);
 

@@ -1,13 +1,14 @@
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, TimeSpan } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
-import type { CatalogFacade, OfferSellUnitsMap } from '../../catalog';
-import type { PricingFacade } from '../../pricing';
+import { sellUnitKey, type CatalogFacade } from '../../catalog';
+import { sellUnitKeyOf, type InventoryFacade } from '../../inventory';
+import { MAX_PRICE_DAYS_SPANS, type PricingFacade } from '../../pricing';
 import type { SellersFacade } from '../../sellers';
 import { FacadePriceHistory, FacadeSellerActivity } from './facade-seller-price-reads';
 
-// The bindings of promotions' seller-age and price-history ports to the sellers, catalog and
-// pricing facades, on both Market fixtures: the caller's context passes unchanged, and every refusal or
+// The bindings of promotions' seller-age and price-history ports to the sellers, catalog,
+// inventory and pricing facades, on both Market fixtures: the caller's context passes unchanged, and every refusal or
 // fault is "unknown" (null), which the rules read as fail closed.
 
 const id = <T extends string>(n: number): Id<T> => {
@@ -20,7 +21,7 @@ const SINCE = Temporal.Instant.from('2026-09-01T00:00:00Z');
 describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (code) => {
   const context = testCallContext(testMarketContext(code, 'default'), 'anonymous');
   const sellerId = id<'Seller'>(1);
-  const unit = { offerId: id<'Offer'>(2), variantId: id<'Variant'>(3) };
+  const unit = { sellerId, offerId: id<'Offer'>(2), variantId: id<'Variant'>(3) };
   const price = money(1999n, code === 'AU' ? 'AUD' : 'JPY');
 
   describe('FacadeSellerActivity', () => {
@@ -77,91 +78,159 @@ describe.each(['AU', 'ZZ'] as const)('promotions facade reads in market %s', (co
   });
 
   describe('FacadePriceHistory', () => {
-    type Units = Awaited<ReturnType<CatalogFacade['offerSellUnits']>>;
-    const other = { offerId: id<'Offer'>(4), variantId: id<'Variant'>(5) };
-    /** Catalog's answer: since when buyers could see each unit. */
-    const published = (
-      ...units: (readonly [typeof unit, Temporal.Instant | null])[]
-    ): (() => Promise<Units>) => {
-      const map: OfferSellUnitsMap = new Map(
-        units.map(([{ offerId, variantId }, publishedSince]) => [
-          offerId,
-          {
-            sellerId,
-            productId: id<'Product'>(6),
-            status: 'published',
-            listed: true,
-            sellUnits: [
-              { variantId, state: 'published', selling: true, variantSku: null, publishedSince },
-            ],
-          },
-        ]),
-      );
-      return () => Promise.resolve(ok(map));
+    const FROM = SINCE.subtract({ hours: 24 });
+    const other = {
+      sellerId: id<'Seller'>(6),
+      offerId: id<'Offer'>(4),
+      variantId: id<'Variant'>(5),
     };
+    const keyOf = ({ offerId, variantId }: typeof unit) => ({ offerId, variantId });
+    const day = (n: number) => SINCE.add({ hours: n * 24 });
+    const ALWAYS: readonly TimeSpan[] = [{ from: SINCE, to: null }];
+    type Spans = readonly (readonly [typeof unit, readonly TimeSpan[]])[];
+    const onSale =
+      (...units: Spans): CatalogFacade['onSaleSpans'] =>
+      () =>
+        Promise.resolve(ok(new Map(units.map(([key, spans]) => [sellUnitKey(key), spans]))));
+    const inStock =
+      (...units: Spans): InventoryFacade['inStockSpans'] =>
+      () =>
+        Promise.resolve(ok(new Map(units.map(([key, spans]) => [sellUnitKeyOf(key), spans]))));
+    const selling =
+      (
+        ...sellers: readonly (readonly [Id<'Seller'>, readonly TimeSpan[]])[]
+      ): SellersFacade['sellingSpansOf'] =>
+      () =>
+        Promise.resolve(ok(new Map(sellers)));
     const over = (
       daysAtPrice: PricingFacade['daysAtPrice'],
-      offerSellUnits: CatalogFacade['offerSellUnits'] = published([unit, SINCE]),
-    ) => new FacadePriceHistory({ daysAtPrice }, { offerSellUnits });
-
+      onSaleSpans = onSale([unit, ALWAYS]),
+      inStockSpans = inStock([unit, ALWAYS]),
+      sellingSpansOf = selling([sellerId, ALWAYS], [other.sellerId, ALWAYS]),
+    ) =>
+      new FacadePriceHistory(
+        { daysAtPrice },
+        { onSaleSpans },
+        { inStockSpans },
+        { sellingSpansOf },
+      );
     const ask = { unit, price };
 
-    it('asks catalog, then pricing, once for the whole list, in order', async () => {
+    it('asks catalog, inventory and sellers, then pricing, once for the whole list, in order', async () => {
       const calls: unknown[] = [];
       const reads = over(
-        (ctx, asks, windowDays) => {
-          calls.push([ctx, asks, windowDays]);
+        (...args) => {
+          calls.push(args);
           return Promise.resolve(ok([28, null]));
         },
-        (ctx, offerIds) => {
-          calls.push([ctx, offerIds]);
-          return published([unit, SINCE])();
+        (...args) => {
+          calls.push(args);
+          return onSale([unit, ALWAYS])(...args);
+        },
+        (...args) => {
+          calls.push(args);
+          return inStock([unit, ALWAYS])(...args);
+        },
+        (...args) => {
+          calls.push(args);
+          return selling([sellerId, ALWAYS])(...args);
         },
       );
-      expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([
-        { days: 28, since: SINCE },
+      expect(await reads.daysSoldAtPrice(context, [ask, ask], 90, FROM)).toEqual([
+        { days: 28, during: ALWAYS },
         null,
       ]);
-      const asked = { key: unit, price, since: SINCE };
+      const asked = { key: keyOf(unit), price, during: ALWAYS };
       expect(calls).toEqual([
-        [context, [unit.offerId]],
+        [context, [unit], FROM],
+        [context, [unit], FROM],
+        [context, [sellerId], FROM],
         [context, [asked, asked], 90],
       ]);
     });
 
-    it('leaves out a unit buyers never saw, and keeps the order of the others', async () => {
+    it('counts only the time the unit was on sale and in stock and its seller could sell', async () => {
+      const asked: unknown[] = [];
+      const reads = over(
+        (_ctx, asks) => {
+          asked.push(asks[0]!.during);
+          return Promise.resolve(ok([9]));
+        },
+        onSale([
+          unit,
+          [
+            { from: day(0), to: day(10) },
+            { from: day(20), to: null },
+          ],
+        ]),
+        inStock([unit, [{ from: day(5), to: day(24) }]]),
+        selling([
+          sellerId,
+          [
+            { from: day(0), to: day(6) },
+            { from: day(8), to: null },
+          ],
+        ]),
+      );
+      const during = [
+        { from: day(5), to: day(6) },
+        { from: day(8), to: day(10) },
+        { from: day(20), to: day(24) },
+      ];
+      expect(await reads.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([{ days: 9, during }]);
+      expect(asked).toEqual([during]);
+    });
+
+    it('leaves out a unit nobody could buy, and keeps the order of the others', async () => {
       const calls: unknown[] = [];
       const daysAtPrice: PricingFacade['daysAtPrice'] = (_ctx, asks) => {
         calls.push(asks);
         return Promise.resolve(ok([28]));
       };
-      const draft = { unit: other, price };
+      const soldOut = { unit: other, price };
       const wrongVariant = { unit: { ...unit, variantId: other.variantId }, price };
-      const unknown = { unit: { ...unit, offerId: id<'Offer'>(9) }, price };
-      const catalog = published([other, null], [unit, SINCE]);
+      const catalog = onSale([other, ALWAYS], [unit, ALWAYS]);
       expect(
         await over(daysAtPrice, catalog).daysSoldAtPrice(
           context,
-          [draft, wrongVariant, unknown, ask],
+          [soldOut, wrongVariant, ask],
           90,
+          FROM,
         ),
-      ).toEqual([null, null, null, { days: 28, since: SINCE }]);
-      expect(calls).toEqual([[{ key: unit, price, since: SINCE }]]);
-      // Nothing was ever published: pricing is not asked.
-      expect(await over(daysAtPrice, catalog).daysSoldAtPrice(context, [draft], 90)).toEqual([
-        null,
-      ]);
-      expect(await over(daysAtPrice, catalog).daysSoldAtPrice(context, [], 90)).toEqual([]);
+      ).toEqual([null, null, { days: 28, during: ALWAYS }]);
+      expect(calls).toEqual([[{ key: keyOf(unit), price, during: ALWAYS }]]);
+      // Nothing was ever on sale, or the history is too cut up to ask: pricing is not asked.
+      const cutUp = Array.from({ length: MAX_PRICE_DAYS_SPANS + 1 }, (_, n) => ({
+        from: SINCE.add({ minutes: 2 * n }),
+        to: SINCE.add({ minutes: 2 * n + 1 }),
+      }));
+      for (const spans of [[], cutUp]) {
+        const reads = over(daysAtPrice, onSale([unit, spans]));
+        expect(await reads.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([null]);
+      }
+      // Another seller's days are nobody's proof, and a seller not in the answer is not known.
+      const elsewhere = over(daysAtPrice, undefined, undefined, selling([other.sellerId, ALWAYS]));
+      expect(await elsewhere.daysSoldAtPrice(context, [ask], 90, FROM)).toEqual([null]);
+      expect(await over(daysAtPrice).daysSoldAtPrice(context, [], 90, FROM)).toEqual([]);
       expect(calls).toHaveLength(1);
     });
 
-    it('answers null for every ask on a refusal and a fault of either', async () => {
+    it('answers null for every ask on a refusal and a fault of any of the four', async () => {
       const refusal = () =>
         Promise.resolve(err({ code: 'validation.failed' as const, fields: [] }));
       const down = () => Promise.reject(new Error('down'));
       const days = () => Promise.resolve(ok([28, 28]));
-      for (const reads of [over(refusal), over(down), over(days, refusal), over(days, down)]) {
-        expect(await reads.daysSoldAtPrice(context, [ask, ask], 90)).toEqual([null, null]);
+      for (const reads of [
+        over(refusal),
+        over(down),
+        over(days, refusal),
+        over(days, down),
+        over(days, undefined, refusal),
+        over(days, undefined, down),
+        over(days, undefined, undefined, refusal),
+        over(days, undefined, undefined, down),
+      ]) {
+        expect(await reads.daysSoldAtPrice(context, [ask, ask], 90, FROM)).toEqual([null, null]);
       }
     });
   });

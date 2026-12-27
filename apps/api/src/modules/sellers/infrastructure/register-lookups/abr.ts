@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { Temporal, type MarketId } from '@mondapac/shared-kernel';
 import type {
   BusinessEntityKind,
   BusinessRegisterLookup,
@@ -208,17 +208,17 @@ export class AbrRegisterLookup implements BusinessRegisterLookup {
   readonly code = ABR_REGISTER_ADAPTER;
   readonly performsLookups = true;
   readonly #logger = new Logger('AbrRegisterLookup');
-  readonly #accessKeys: Readonly<Record<string, string>>;
+  readonly #accessKeyOf: (marketId: MarketId) => string | null;
   readonly #fetch: AbrFetch;
   readonly #timeoutMs: number;
 
-  /** `accessKeys` holds one key per Market id. Private fields: a dump of this object has no key. */
+  /** `accessKeyOf` is asked on every lookup and its answer is not kept: a key can change at any time. */
   constructor(
-    accessKeys: Readonly<Record<string, string>>,
+    accessKeyOf: (marketId: MarketId) => string | null,
     fetchImpl: AbrFetch = (url, init) => fetch(url, init),
     timeoutMs: number = ABR_TIMEOUT_MS,
   ) {
-    this.#accessKeys = accessKeys;
+    this.#accessKeyOf = accessKeyOf;
     this.#fetch = fetchImpl;
     this.#timeoutMs = timeoutMs;
   }
@@ -231,7 +231,7 @@ export class AbrRegisterLookup implements BusinessRegisterLookup {
       failure: reading.failure,
       marketId: request.market.marketId,
     };
-    // A refused key fails every lookup until an operator replaces it.
+    // A refused key fails every lookup until an admin replaces it (Settings > Connections).
     if (reading.failure === 'key-refused') this.#logger.error(line);
     else this.#logger.warn(line);
     return { outcome: 'unavailable' };
@@ -239,8 +239,8 @@ export class AbrRegisterLookup implements BusinessRegisterLookup {
 
   async #ask(request: RegisterLookupRequest): Promise<AbrReading> {
     const { marketId } = request.market;
-    const key = Object.hasOwn(this.#accessKeys, marketId) ? this.#accessKeys[marketId] : undefined;
-    if (key === undefined) return failed('not-configured');
+    const key = this.#accessKeyOf(marketId);
+    if (key === null) return failed('not-configured');
     if (request.scheme !== ABR_SCHEME || !/^\d{11}$/.test(request.identifier)) {
       return failed('unsupported-identifier');
     }

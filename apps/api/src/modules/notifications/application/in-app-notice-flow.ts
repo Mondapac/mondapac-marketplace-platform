@@ -28,6 +28,7 @@ import {
   COMMISSION_PAYOUTS_EARNINGS_VIEW,
   COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
+  COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
 } from '../../commission-payouts';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../../reviews';
 import { PRICING_PRICE_HOLD_DECIDE, PRICING_PRICE_VIEW } from '../../pricing';
@@ -47,6 +48,7 @@ import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
 import {
   SETTINGS_AI_MODELS_MANAGE,
+  SETTINGS_CONNECTIONS_VIEW,
   SETTINGS_LAW_RULES_MANAGE,
   SETTINGS_ORDER_ACCEPTANCE_VIEW,
   SETTINGS_ORDER_ALERTS_VIEW,
@@ -69,6 +71,7 @@ import {
   ADMIN_PAGE_SCHEDULE_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_MAIL_TEXT_CHANGED,
+  ADMIN_CONNECTION_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
   ADMIN_WALLET_LIMIT_CHANGED,
@@ -76,6 +79,7 @@ import {
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
   ADMIN_OFFER_QUEUE_BACKLOG,
+  ADMIN_MAIL_DELIVERY_PROBLEM,
   ADMIN_PUSH_DELIVERY_FAILING,
   ADMIN_PRICE_HOLD_OPENED,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
@@ -103,7 +107,10 @@ import {
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
+  SELLER_PAYOUT_SETTING_CHANGED,
+  SELLER_DISPUTE_DEADLINE_CHANGED,
   ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_SETTING_CHANGE,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
   SELLER_REVIEW_RESTORED,
@@ -187,6 +194,8 @@ const SELLER_KIND_ACCESS: Readonly<Record<SellerNoticeKind, AccessDeclaration>> 
     [SELLER_PAYOUT_TERMS_CHANGED]: earnings,
     [SELLER_COMMISSION_RATE_CHANGED]: earnings,
     [SELLER_EXCLUSIVE_COMMISSION_CHANGED]: earnings,
+    [SELLER_PAYOUT_SETTING_CHANGED]: earnings,
+    [SELLER_DISPUTE_DEADLINE_CHANGED]: earnings,
     [SELLER_REVIEW_POSTED]: reviews,
     [SELLER_REVIEW_HIDDEN]: reviews,
     [SELLER_REVIEW_RESTORED]: reviews,
@@ -273,6 +282,10 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
     name: 'notifications.see-admin-commission-change-notices',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE.key] },
   },
+  [ADMIN_SELLER_SETTING_CHANGE]: {
+    name: 'notifications.see-admin-seller-setting-notices',
+    rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key] },
+  },
   [ADMIN_SELLER_CERTIFICATE_SUBMITTED]: {
     name: 'notifications.see-admin-certificate-notices',
     rule: { kind: 'permissions', allOf: [CERTIFICATION_SELLER_CERTIFICATE_REVIEW.key] },
@@ -316,6 +329,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_AI_IN_HOUSE_ROLLED_BACK]: {
     name: 'notifications.see-admin-ai-in-house-rollback-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_AI_MODELS_MANAGE.key] },
+  },
+  // The admins who see the Connections page see that a key was changed (ADR-0080).
+  [ADMIN_CONNECTION_CHANGED]: {
+    name: 'notifications.see-admin-connection-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
   },
   // The admins who manage the Market's buyer languages see at once that one was turned off
   // (ADR-0057 decision 7: the alert to senior admins; the key is protected).
@@ -383,6 +401,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_PUSH_DELIVERY_FAILING]: {
     name: 'notifications.see-admin-push-delivery-notices',
     rule: { kind: 'permissions', allOf: [SETTINGS_ORDER_ALERTS_VIEW.key] },
+  },
+  // The admins who see the Connections page, where the key of the email service is.
+  [ADMIN_MAIL_DELIVERY_PROBLEM]: {
+    name: 'notifications.see-admin-mail-delivery-notices',
+    rule: { kind: 'permissions', allOf: [SETTINGS_CONNECTIONS_VIEW.key] },
   },
   // The admins who see the caps on seller refunds follow up a seller that reached one.
   [ADMIN_SELLER_REFUND_LIMIT_REACHED]: {

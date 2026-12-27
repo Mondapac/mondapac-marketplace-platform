@@ -40,6 +40,25 @@ export interface LateTransfer {
   readonly postedAt: Temporal.Instant;
 }
 
+/** A payout given up as not sent after its key was fenced. */
+export interface FencedPayout {
+  readonly id: Id<'Payout'>;
+  readonly slotAt: Temporal.Instant;
+  readonly endedAt: Temporal.Instant;
+  /** Its transfer arrived after all and is posted as money the seller owes. */
+  readonly posted: boolean;
+}
+
+/** One state a payout entered, as the database recorded it. */
+export interface PayoutStep {
+  readonly state: PayoutState;
+  readonly at: Temporal.Instant;
+  /** The admin who approved the payout, for that step; null for a step of the system. */
+  readonly admin: Id<'Account'> | null;
+  /** Why the payout ended without paying, for that step. */
+  readonly code: string | null;
+}
+
 /** A part of a split that was voided, and the place in {@link PayoutRepository.listVoidedParts}. */
 export interface VoidedPart {
   readonly payoutId: Id<'Payout'>;
@@ -59,6 +78,9 @@ export interface PayoutRepository {
   find(market: MarketContext, id: Id<'Payout'>): Promise<Payout | null>;
 
   findWithItems(market: MarketContext, id: Id<'Payout'>): Promise<PayoutWithItems | null>;
+
+  /** How many seller orders the payout holds. */
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number>;
 
   /** The payout payments' transfer id was written to. */
   findByTransferExecution(
@@ -150,6 +172,25 @@ export interface PayoutRepository {
     states: readonly PayoutState[],
     limit: number,
   ): Promise<readonly Payout[]>;
+
+  /** Approved payouts in the order they are paid: the earliest slot first, then the earliest made. */
+  listApprovedBySlot(market: MarketContext, limit: number): Promise<readonly Payout[]>;
+
+  /** The seller's payout made last, whatever its state. */
+  findNewest(market: MarketContext, sellerId: Id<'Seller'>): Promise<Payout | null>;
+
+  /** The seller's payouts whose key was fenced (`payout-unwound`), the newest first. */
+  listFenced(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    limit: number,
+  ): Promise<readonly FencedPayout[]>;
+
+  /** What the payout went through, the first state first. The database writes it, never the app. */
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>): Promise<readonly PayoutStep[]>;
+
+  /** The sum of `transfer` of the payouts being sent: money the platform's balance may still hold. */
+  sumInstructing(market: MarketContext, currency: string): Promise<bigint>;
 
   /** The Market's payouts newest first, all or one state. */
   list(

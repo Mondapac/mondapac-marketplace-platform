@@ -14,6 +14,8 @@ import {
   InMemoryRegisterChecks,
   InMemoryTaxProfiles,
   validIdentifiers,
+  FakeRegisterNameHasher,
+  NOTHING_BLOCKED,
 } from '../../../../../test/support/sellers-register-fakes';
 import {
   FakeAccess,
@@ -85,6 +87,7 @@ const SETTINGS = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: ['pty ltd', 'limited'],
+    showsRegisteredName: false,
   },
   ZZ: {
     kind: 'configured',
@@ -94,6 +97,7 @@ const SETTINGS = {
     perOriginLimit: 30,
     marketDailyBudget: 1000,
     legalSuffixes: ['kk'],
+    showsRegisteredName: false,
   },
 } as const satisfies Record<string, RegisterLookupSettings>;
 
@@ -207,6 +211,8 @@ function setUp(code: 'AU' | 'ZZ', register: 'configured' | 'none' = 'configured'
   const common = { unitOfWork, counters, counterKeys, clock, revisions, outbox };
   const shared = { ...common, files, policy, cipher };
   const saveIdentifier = new MyFileSaveIdentifier(gate, {
+    nameHasher: new FakeRegisterNameHasher(),
+    contentFilter: NOTHING_BLOCKED,
     ...shared,
     identifierSchemes,
     identifierIndex,
@@ -1279,6 +1285,14 @@ describe.each(['AU', 'ZZ'] as const)('my-file.submit in %s', (code) => {
       });
       expect(late.revisions.rows.size).toBe(0);
       expect(late.slugs.rows.size).toBe(0);
+
+      // It stays refused when the lookup is switched off or its key is taken away.
+      late.registerPolicy.set(code, { kind: 'none' });
+      expect(await late.submit.execute(l.context, { agreed: AGREED, origin: ORIGIN })).toEqual({
+        ok: false,
+        error: { code: 'identifier.not-matched' },
+      });
+      expect(late.revisions.rows.size).toBe(0);
     });
 
     it('keeps an unavailable answer as it is and lets the submission through (AC 32)', async () => {

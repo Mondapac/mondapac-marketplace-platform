@@ -293,10 +293,21 @@ describe('StripeCheckoutGateway', () => {
       }
     });
 
-    it('refuses a live key, a missing key and a bad PaymentIntent without calling Stripe', async () => {
+    it('waits, and never refuses for good, without a key or with one Stripe no longer takes', async () => {
+      const wait = { ok: false, error: { code: 'payment.provider-unavailable' } };
+      const none = fake(200, { id: 're_test_1', status: 'succeeded' });
+      expect(await new StripeCheckoutGateway(null, PMC, none.fetchFn).refund(REFUND)).toEqual(wait);
+      expect(none.calls).toHaveLength(0);
+      for (const status of [401, 403]) {
+        const gateway = new StripeCheckoutGateway(KEY, PMC, fake(status).fetchFn);
+        expect(await gateway.refund(REFUND)).toEqual(wait);
+        expect(await gateway.readConfirmationToken('ctoken_test_1')).toEqual(wait);
+      }
+    });
+
+    it('refuses a live key and a bad PaymentIntent without calling Stripe', async () => {
       for (const [key, request] of [
         ['sk_live_real_money_1234567890', REFUND],
-        [null, REFUND],
         [KEY, { ...REFUND, paymentIntentId: 'not-an-intent' }],
         [KEY, { ...REFUND, amount: 0n }],
       ] as const) {

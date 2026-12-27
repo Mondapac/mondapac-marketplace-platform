@@ -7,7 +7,10 @@ import {
   type StripeEventListInput,
   type StripeEventPage,
   type StripeEventPageFailure,
+  type StripeEventRow,
 } from '../admin-stripe-event-flow';
+
+export type { StripeEventPage, StripeEventRow };
 
 /**
  * `payments.list-stripe-events` (accounting 1.5): one page of the Stripe events that need a person.

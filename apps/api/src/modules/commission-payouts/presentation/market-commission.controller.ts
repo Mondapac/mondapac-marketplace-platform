@@ -52,8 +52,10 @@ const CODE_DENIED = {
 const CONFLICT = {
   ...ERROR,
   description:
-    'commission-payouts.version-conflict (it changed since) or ' +
-    'commission-payouts.market-commission-pending (a change waits already)',
+    'commission-payouts.version-conflict (it changed since), ' +
+    'commission-payouts.market-commission-pending (a change waits already) or ' +
+    'commission-payouts.seller-changes-pending (waiting changes of single sellers were given a shorter ' +
+    'wait than they would need after this one: details.sellers names the first, details.total counts them)',
 };
 const UNAVAILABLE = {
   ...ERROR,
@@ -140,7 +142,7 @@ export class AdminMarketCommissionController {
       'Needs commission-payouts.market-commission.manage (protected), a reason and a fresh two-step code ' +
       "given for the preview's `subject` (action commission-payouts.market-commission.schedule); " +
       'refused in an acting-as session. What is worse for sellers starts 30 days later at the ' +
-      'earliest and they are told; anything else 72 hours later. Audited.',
+      'earliest and they are told; what is better 72 hours later; anything else at once. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: ScheduleMarketCommissionRequest })

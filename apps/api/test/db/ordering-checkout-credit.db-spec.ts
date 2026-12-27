@@ -88,6 +88,7 @@ import { dbChangeTrail } from './change-trail-support';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { checkoutCreditTestDatabaseUrl } from './test-database';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 // Marketing 3.1b part 3: a checkout paid partly with store credit, from the buyer's session to the
 // paid or cancelled order, on the real order store and the real wallet. The hold crosses two modules,
@@ -395,6 +396,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     const cp = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(
         policy,
         new PrismaMarketCommissionRepository(db.service),

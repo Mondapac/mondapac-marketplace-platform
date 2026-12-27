@@ -22,7 +22,7 @@ export interface MarketingSettings {
   /** Whether sellers pay a commission in the Market: without one there is nothing to reward with. */
   readonly takesCommission: boolean;
   /** What an order leaves, for the cost check of the shop referral; null when not set. */
-  readonly orderMargin: OrderMargin | null;
+  readonly orderMargin: Omit<OrderMargin, 'paymentFeeBps' | 'paymentFeeFixedMinor'> | null;
 }
 
 /** The Market's rules for campaign emails (Market config `marketing.campaignEmails`). */

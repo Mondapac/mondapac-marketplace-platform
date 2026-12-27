@@ -16,12 +16,14 @@ import { formatMinor } from '../../price/money.ts';
 import {
   BLOCK_REASONS,
   PAYOUT_STATUSES,
+  payoutHref,
+  type OwnPayout,
   type OwnPayoutRow,
   type PayoutMoney,
 } from '../payout-types.ts';
 import type { OptionalColumn } from './payouts-columns.ts';
 
-const STATUS_TONE: Readonly<Record<string, BadgeTone>> = {
+export const STATUS_TONE: Readonly<Record<string, BadgeTone>> = {
   scheduled: 'neutral',
   'awaiting-approval': 'attention',
   'on-its-way': 'info',
@@ -32,8 +34,33 @@ const STATUS_TONE: Readonly<Record<string, BadgeTone>> = {
 };
 
 /** The status as the panel knows it: one it does not know is "unknown", never a guess. */
-export const statusOf = (row: OwnPayoutRow): string =>
+export const statusOf = (row: OwnPayout): string =>
   (PAYOUT_STATUSES as readonly string[]).includes(row.status) ? row.status : 'unknown';
+
+/** What to say beside the status (why it was not sent, what was kept), or null for nothing. */
+export function usePayoutNote(): (row: OwnPayout) => string | null {
+  const t = useTranslations('payouts.history');
+  const tn = useTranslations('payouts.next');
+  const locale = useLocale();
+  return (row) => {
+    switch (statusOf(row)) {
+      case 'failed':
+        return t('failed-note');
+      case 'not-sent': {
+        const reason = BLOCK_REASONS.find((known) => known === row.reason);
+        return reason === undefined ? t('not-sent-note') : tn(`block-short.${reason}`);
+      }
+      case 'settled':
+        return t('settled-note', {
+          amount: formatMinor(row.netted.amountMinor, row.netted.currency, locale),
+        });
+      case 'awaiting-approval':
+        return t('check-note');
+      default:
+        return null;
+    }
+  };
+}
 
 /**
  * The payouts of one page, from one column definition (`SuperTable`): a box to select the row,
@@ -61,33 +88,15 @@ export function PayoutsTable({
 }) {
   const t = useTranslations('payouts.list');
   const th = useTranslations('payouts.history');
-  const tn = useTranslations('payouts.next');
+  const note = usePayoutNote();
   const locale = useLocale();
   const money = (value: PayoutMoney) => formatMinor(value.amountMinor, value.currency, locale);
   const when = (iso: string) => <time dateTime={iso}>{shortInstant(iso, locale, zone)}</time>;
 
-  const note = (row: OwnPayoutRow): string => {
-    const status = statusOf(row);
-    const reason =
-      row.reason !== null && (BLOCK_REASONS as readonly string[]).includes(row.reason)
-        ? row.reason
-        : null;
-    if (status === 'failed') return th('failed-note');
-    if (status === 'not-sent') {
-      return reason === null
-        ? th('not-sent-note')
-        : tn(`block-short.${reason}` as 'block-short.below-minimum');
-    }
-    if (status === 'settled') return th('settled-note', { amount: money(row.netted) });
-    if (status === 'awaiting-approval') return th('check-note');
-    return '-';
-  };
-
   const content = (column: OptionalColumn, row: OwnPayoutRow): ReactNode => {
     switch (column) {
       case 'note': {
-        const text = note(row);
-        return text === '-' ? <span data-empty-line>-</span> : text;
+        return note(row) ?? <span data-empty-line>-</span>;
       }
       case 'amount': {
         const kept =
@@ -126,7 +135,11 @@ export function PayoutsTable({
       header: t('col.payoutOn'),
       primary: true,
       skeleton: 'date',
-      cell: (row) => <span className="font-medium">{when(row.slotAt)}</span>,
+      cell: (row) => (
+        <a className="font-medium text-link underline" href={payoutHref(row.payoutId)}>
+          {when(row.slotAt)}
+        </a>
+      ),
     },
     {
       id: 'status',
@@ -154,6 +167,7 @@ export function PayoutsTable({
       rowId={(row) => row.payoutId}
       rowName={(row) => t('row-name', { id: shortId(row.payoutId) })}
       columns={defs}
+      rowLink={{ href: (row) => payoutHref(row.payoutId), primaryHasLink: true }}
       selection={{
         state: selection,
         labels: {

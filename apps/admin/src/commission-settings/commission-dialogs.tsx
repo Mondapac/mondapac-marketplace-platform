@@ -2,24 +2,29 @@
 
 import { Banner, Button, Dialog, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
+import type { ApiFailure } from '../api/client.ts';
 import { ReasonField, useFirstProblem } from '../dated-settings/reason-field.tsx';
-import { dateFormat } from '../shared/intl.ts';
 import { formatMinor } from '../shipping/money.ts';
-import { firstStartDay, placeOf, reasonProblem, startInMarket } from '../tax/rates.ts';
+import { reasonProblem, startInMarket } from '../tax/rates.ts';
 import { useTaxCall } from '../tax/use-tax-call.ts';
+import { dayInWords, Line, RefusalBanner, useFirstField } from './change-parts.tsx';
 import { commissionProblemOf, isOutdated } from './errors.ts';
+import { isPayoutSetting, PayoutNumberField, payoutInput, typedPayout } from './payout-numbers.tsx';
+import { isStartDay, StartDayField, StartField, type ChosenStart } from './start-field.tsx';
 import {
   COMMISSION_CANCEL_ACTION,
   COMMISSION_PREVIEW_PATH,
   COMMISSION_SCHEDULE_ACTION,
   COMMISSION_VERSIONS_PATH,
+  type CommissionField,
   type CommissionPage,
   type CommissionPreview,
   type CommissionSetting,
   type NextCommission,
 } from './types.ts';
-import { inputText, typedValue, useCommissionWords } from './values.ts';
+import { inputText, isWhole, typedValue, useCommissionWords } from './values.ts';
 
 const HOURS_A_DAY = 24;
 
@@ -47,21 +52,36 @@ export function CommissionChangeDialog({
   const t = useTranslations('commission-settings');
   const errors = useTranslations('commission-settings.error');
   const locale = useLocale();
-  const { timeZone } = page;
-  const { numberText, valueText } = useCommissionWords();
-  const { send, pending, problem, clear } = useTaxCall(csrfToken, commissionProblemOf);
+  const { timeZone, currency } = page;
+  const { numberText, valueText } = useCommissionWords(currency);
+  /** The sellers whose own planned change stands in the way, when the server says so. */
+  const [heldUp, setHeldUp] = useState<ApiFailure['details']>();
+  const { send, pending, problem, clear } = useTaxCall(csrfToken, (failure) => {
+    setHeldUp(failure.details);
+    return commissionProblemOf(failure);
+  });
+  /** Null for the commission and the dispute deadline, which always start on a day. */
+  const payout = isPayoutSetting(setting.setting) ? setting.setting : null;
   const [typed, setTyped] = useState(() =>
     setting.fields.map(({ name }) => {
       const now = setting.value?.[name];
-      return now === undefined ? '' : inputText(name, now);
+      if (now === undefined) return '';
+      return payout === null ? inputText(name, now) : payoutInput(payout, now, currency);
     }),
   );
-  const [day, setDay] = useState('');
+  const [start, setStart] = useState<ChosenStart>(payout === null ? '' : null);
   const [reason, setReason] = useState('');
-  const [preview, setPreview] = useState<CommissionPreview | null>(null);
+  const [checked, setChecked] = useState<{
+    readonly preview: CommissionPreview;
+    /** The start it was checked for, which the code is given for too. */
+    readonly startsOn: ChosenStart;
+  } | null>(null);
+  const preview = checked?.preview ?? null;
   const [tries, setTries] = useState(0);
   const [confirms, setConfirms] = useState(0);
+  const [backs, setBacks] = useState(0);
   const form = useFirstProblem(preview === null ? tries : confirms);
+  useFirstField(form, backs);
   const top = useRef<HTMLDivElement>(null);
   // The second step takes the place of the first: a screen reader starts at what changes.
   useEffect(() => {
@@ -70,46 +90,47 @@ export function CommissionChangeDialog({
 
   const tried = tries > 0;
   const name = t(`setting.${setting.setting}.name`);
-  const firstDay = firstStartDay(page.now, timeZone);
-  const values = typed.map((text, i) => typedValue(setting.fields[i]!, text));
+  /** Neither way costs sellers money: it waits only for the next day. */
+  const neutral = setting.fields.every(({ higherIsWorse }) => higherIsWorse === null);
+  const numberOf = (field: CommissionField, text: string) =>
+    payout === null ? typedValue(field, text) : typedPayout(payout, field, text, currency);
+  const values = typed.map((text, i) => numberOf(setting.fields[i]!, text));
   const same = setting.fields.every((field, i) => values[i] === setting.value?.[field.name]);
-  const dayProblem = day >= firstDay ? undefined : t(day === '' ? 'day-required' : 'day-past');
-  const dayText = (iso: string) =>
-    dateFormat(locale, { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
-      new Date(`${iso}T00:00:00Z`),
-    );
+  const dayText = (day: string) => dayInWords(day, locale);
 
-  const changeFrom = (startsOn: string) => ({
+  const changeFrom = (startsOn: ChosenStart) => ({
     setting: setting.setting,
     value: Object.fromEntries(setting.fields.map((field, i) => [field.name, values[i]])),
     startsOn,
     followsId: setting.versionId,
   });
 
-  async function check(startsOn = day) {
+  async function check(startsOn = start) {
     setTries((n) => n + 1);
-    if (values.includes(null) || same || startsOn < firstDay) return;
-    const shown = await send<CommissionPreview>(
-      'POST',
-      COMMISSION_PREVIEW_PATH,
-      changeFrom(startsOn),
-    );
-    if (shown !== null) setPreview(shown);
+    if (values.includes(null) || same || !isStartDay(startsOn, page.now, timeZone)) return;
+    const ask = (day: ChosenStart) =>
+      send<CommissionPreview>('POST', COMMISSION_PREVIEW_PATH, changeFrom(day));
+    const shown = await ask(startsOn);
+    if (shown === null) return;
+    if (startsOn !== null || !shown.tooEarly) return setChecked({ preview: shown, startsOn });
+    // As soon as it may, and it has to wait: checked again for the day it then starts on.
+    const later = await ask(shown.earliestDay);
+    if (later !== null) setChecked({ preview: later, startsOn: shown.earliestDay });
   }
 
   /** The first day the change may start on, checked at once: the code is for that start. */
   function pickEarliest(earliest: string) {
-    setDay(earliest);
+    setStart(earliest);
     void check(earliest);
   }
 
-  async function confirm(shown: CommissionPreview) {
+  async function confirm({ preview: shown, startsOn }: NonNullable<typeof checked>) {
     setConfirms((n) => n + 1);
     if (reasonProblem(reason) !== null) return;
     const done = await send(
       'POST',
       COMMISSION_VERSIONS_PATH,
-      { ...changeFrom(day), reason: reason.trim() },
+      { ...changeFrom(startsOn), reason: reason.trim() },
       { actionKey: COMMISSION_SCHEDULE_ACTION, subject: shown.subject },
     );
     if (done === null) return;
@@ -121,12 +142,18 @@ export function CommissionChangeDialog({
   const reload = (
     <Button onClick={() => void onReload().then((read) => read && onClose())}>{t('reload')}</Button>
   );
-  const refusal = problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>;
+  const refusal =
+    problem === null ? null : (
+      <RefusalBanner>
+        {errors(problem, { total: heldUp?.total ?? 0 })}
+        {problem === 'seller-changes' ? <SellersInTheWay sellers={heldUp?.sellers ?? []} /> : null}
+      </RefusalBanner>
+    );
   const leave = () => {
     if (!pending) onClose();
   };
 
-  if (preview === null) {
+  if (checked === null || preview === null) {
     return (
       <Dialog
         open
@@ -153,41 +180,60 @@ export function CommissionChangeDialog({
           {tried && same ? <Banner tone="attention">{t('change.same')}</Banner> : null}
           <dl className="m-0">
             <dt className="text-sm text-fg-muted">{t('change.now')}</dt>
-            <dd className="m-0">{valueText(setting.value)}</dd>
+            <dd className="m-0">{valueText(setting.setting, setting.value)}</dd>
           </dl>
-          {setting.fields.map((field, i) => (
-            <TextField
-              key={field.name}
-              label={t(`field.${field.name}.label`)}
-              help={t(`field.${field.name}.help`)}
-              inputMode={field.name === 'months' ? 'numeric' : 'decimal'}
-              autoComplete="off"
-              dir="ltr"
-              value={typed[i]}
-              error={
-                tried && values[i] === null
-                  ? t('value-invalid', {
-                      min: numberText(field.name, field.min),
-                      max: numberText(field.name, field.max),
-                    })
-                  : undefined
-              }
-              onChange={(event) =>
-                setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text)))
-              }
+          {payout === null
+            ? setting.fields.map((field, i) => (
+                <TextField
+                  key={field.name}
+                  label={t(`field.${field.name}.label`)}
+                  help={t(`field.${field.name}.help`)}
+                  inputMode={isWhole(field.name) ? 'numeric' : 'decimal'}
+                  autoComplete="off"
+                  dir="ltr"
+                  value={typed[i]}
+                  error={
+                    tried && values[i] === null
+                      ? t('value-invalid', {
+                          min: numberText(field.name, field.min),
+                          max: numberText(field.name, field.max),
+                        })
+                      : undefined
+                  }
+                  onChange={(event) =>
+                    setTyped((all) => all.map((text, at) => (at === i ? event.target.value : text)))
+                  }
+                />
+              ))
+            : setting.fields.map((field, i) => (
+                <PayoutNumberField
+                  key={field.name}
+                  setting={payout}
+                  range={field}
+                  currency={currency}
+                  text={typed[i]!}
+                  tried={tried}
+                  onChange={(text) => setTyped([text])}
+                />
+              ))}
+          {payout === null ? (
+            <StartDayField
+              {...{ now: page.now, timeZone, tried }}
+              day={start ?? ''}
+              onChange={setStart}
             />
-          ))}
-          <TextField
-            type="date"
-            label={t('change.day')}
-            help={t('change.day-help', { place: placeOf(timeZone) })}
-            min={firstDay}
-            value={day}
-            error={tried ? dayProblem : undefined}
-            onChange={(event) => setDay(event.target.value)}
-          />
+          ) : (
+            <StartField {...{ start, now: page.now, timeZone, tried }} onChange={setStart} />
+          )}
           <p className="m-0 text-sm text-fg-muted">
-            {t(`setting.${setting.setting}.who`)} {t('change.notice')}
+            {t(`setting.${setting.setting}.who`)}{' '}
+            {t(
+              payout === null
+                ? neutral
+                  ? 'change.notice-none'
+                  : 'change.notice'
+                : `setting.${payout}.notice`,
+            )}
           </p>
         </div>
       </Dialog>
@@ -197,9 +243,10 @@ export function CommissionChangeDialog({
   const { worseForSellers, tooEarly, earliestDay } = preview;
   const days = preview.noticeHours / HOURS_A_DAY;
   const back = () => {
-    setPreview(null);
+    setChecked(null);
     setTries(0);
     setConfirms(0);
+    setBacks((n) => n + 1);
     clear();
   };
   return (
@@ -220,7 +267,7 @@ export function CommissionChangeDialog({
               {t('review.use-earliest', { day: dayText(earliestDay) })}
             </Button>
           ) : (
-            <Button loading={pending} onClick={() => void confirm(preview)}>
+            <Button loading={pending} onClick={() => void confirm(checked)}>
               {t('review.confirm')}
             </Button>
           )}
@@ -234,29 +281,47 @@ export function CommissionChangeDialog({
         {refusal}
         {tooEarly ? (
           <Banner tone="attention">
-            {t(worseForSellers ? 'review.early-worse' : 'review.early-better', {
-              days,
-              day: dayText(earliestDay),
-            })}
+            {t(
+              days === 0
+                ? 'review.early-none'
+                : worseForSellers
+                  ? 'review.early-worse'
+                  : 'review.early-better',
+              { days, day: dayText(earliestDay) },
+            )}
           </Banner>
         ) : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
-          <Line label={t('change.now')}>{valueText(preview.before)}</Line>
-          <Line label={t('review.new')}>{valueText(preview.after)}</Line>
+          <Line label={t('change.now')}>{valueText(setting.setting, preview.before)}</Line>
+          <Line label={t('review.new')}>{valueText(setting.setting, preview.after)}</Line>
           {tooEarly ? null : (
             <Line label={t('col.starts')}>
-              {startInMarket(preview.startsAt, locale, timeZone)}
+              {checked.startsOn === null
+                ? t('start.at-once')
+                : startInMarket(preview.startsAt, locale, timeZone)}
+              {payout === null || days === 0 ? null : (
+                <p className="m-0 mt-1 text-sm">
+                  {t(worseForSellers ? 'start.waits-worse' : 'start.waits-better', { days })}
+                </p>
+              )}
               <p className="m-0 mt-1 text-sm text-fg-muted">
                 {t(`setting.${setting.setting}.who`)} {t('review.final')}
               </p>
             </Line>
           )}
         </dl>
-        <SalesOfChange preview={preview} />
+        <SellersOfChange preview={preview} />
+        {preview.sales === null ? null : <SalesOfChange preview={preview} sales={preview.sales} />}
         {tooEarly ? null : (
           <>
             <Banner tone="info">
-              {t(worseForSellers ? 'review.told-now' : 'review.told-later')}
+              {t(
+                preview.setting === 'dispute-lead-days'
+                  ? 'review.told-no-days'
+                  : worseForSellers
+                    ? 'review.told-now'
+                    : 'review.told-later',
+              )}
             </Banner>
             <ReasonField
               value={reason}
@@ -272,20 +337,61 @@ export function CommissionChangeDialog({
   );
 }
 
-function Line({ label, children }: { readonly label: string; readonly children: React.ReactNode }) {
+/** The first sellers whose planned change stands in the way, each a link to its page. */
+function SellersInTheWay({
+  sellers,
+}: {
+  readonly sellers: NonNullable<NonNullable<ApiFailure['details']>['sellers']>;
+}) {
+  const t = useTranslations('commission-settings.error');
   return (
-    <div>
-      <dt className="text-sm text-fg-muted">{label}</dt>
-      <dd className="m-0">{children}</dd>
-    </div>
+    <ul className="m-0 mt-2 flex list-disc flex-col gap-1 ps-5">
+      {sellers.map(({ id, name }, i) => (
+        <li key={id}>
+          <Link href={`/sellers/${encodeURIComponent(id)}`} className="font-medium underline">
+            <bdi>{name ?? t('seller-unnamed', { number: i + 1 })}</bdi>
+          </Link>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** How many sellers the change touches and, for their deadline, which way it goes. */
+function SellersOfChange({
+  preview: { setting, sellers, before, after },
+}: {
+  readonly preview: CommissionPreview;
+}) {
+  const t = useTranslations('commission-settings.sales');
+  return (
+    <p className="m-0 text-sm">
+      {sellers === null
+        ? t('sellers-unknown')
+        : t(isPayoutSetting(setting) ? 'sellers-payout' : `sellers-${setting}`, {
+            touched: sellers.touched,
+            all: sellers.all,
+          })}
+      {isPayoutSetting(setting) && sellers !== null && sellers.touched < sellers.all
+        ? ` ${t('sellers-payout-others')}`
+        : null}
+      {after.leadDays === undefined
+        ? null
+        : ` ${t(after.leadDays > (before?.leadDays ?? 0) ? 'less-time' : 'more-time')}`}
+    </p>
   );
 }
 
 /** What the change would have done to the sales of the last days: a comparison, not a forecast. */
-function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
+function SalesOfChange({
+  preview: { setting, currency },
+  sales,
+}: {
+  readonly preview: CommissionPreview;
+  readonly sales: NonNullable<CommissionPreview['sales']>;
+}) {
   const t = useTranslations('commission-settings.sales');
   const locale = useLocale();
-  const { sellers, sales, currency } = preview;
   const money = (minor: string) => formatMinor(minor, currency, locale);
   const sums = [
     ...(sales.standard === null ? [] : [{ of: 'standard', sum: sales.standard }]),
@@ -295,11 +401,6 @@ function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
   return (
     <section className="flex flex-col gap-2">
       <h3 className="m-0 text-sm font-semibold">{t('title', { days: sales.days })}</h3>
-      <p className="m-0 text-sm">
-        {sellers === null
-          ? t('sellers-unknown')
-          : t(`sellers-${preview.setting}`, { touched: sellers.touched, all: sellers.all })}
-      </p>
       <div className="overflow-x-auto rounded-md border border-line">
         <table className="w-full text-sm">
           <caption className="sr-only">{t('title', { days: sales.days })}</caption>
@@ -331,7 +432,7 @@ function SalesOfChange({ preview }: { readonly preview: CommissionPreview }) {
         </table>
       </div>
       <p className="m-0 text-sm text-fg-muted">
-        {t(`note-${preview.setting}`)}
+        {t(`note-${setting}`)}
         {sales.rewarded.lines === 0
           ? null
           : ` ${t('rewarded', { base: money(sales.rewarded.base) })}`}
@@ -352,7 +453,7 @@ export function CommissionCancelDialog({
   const t = useTranslations('commission-settings');
   const errors = useTranslations('commission-settings.error');
   const locale = useLocale();
-  const { valueText } = useCommissionWords();
+  const { valueText } = useCommissionWords(page.currency);
   const { send, pending, problem } = useTaxCall(csrfToken, commissionProblemOf);
   const [reason, setReason] = useState('');
   const [tries, setTries] = useState(0);
@@ -400,12 +501,12 @@ export function CommissionCancelDialog({
       }
     >
       <div ref={form} className="flex flex-col gap-4">
-        {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
+        {problem === null ? null : <RefusalBanner>{errors(problem)}</RefusalBanner>}
         <p className="m-0 wrap-anywhere">
           {t('cancel.body', {
-            value: valueText(next.value),
+            value: valueText(setting.setting, next.value),
             at: startInMarket(next.startsAt, locale, page.timeZone),
-            now: valueText(setting.value),
+            now: valueText(setting.setting, setting.value),
           })}
         </p>
         {next.sellersTold ? <Banner tone="info">{t('cancel.told')}</Banner> : null}

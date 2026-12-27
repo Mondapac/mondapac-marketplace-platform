@@ -120,6 +120,8 @@ import {
   type CampaignsAheadReader,
 } from '../application/ports/campaigns-ahead.reader';
 import { PrismaCampaignsAheadReader } from './prisma-campaigns-ahead.reader';
+import { PAYMENT_FEES, type PaymentFees } from '../application/ports/payment-fees';
+import { PromotionsPaymentFees } from './promotions-payment-fees';
 import { PromotionsOfferSpend } from './promotions-offer-spend';
 import { ServiceAreaDeliveryZones } from './service-area-delivery-zones';
 import { StorefrontCampaignContent } from './storefront-campaign-content';
@@ -187,6 +189,12 @@ export const marketingProviders: readonly FactoryProvider[] = [
     inject: [PROMOTIONS_CAMPAIGN_FACADE],
     useFactory: (promotions: PromotionsCampaignFacade): CampaignOffers =>
       new PromotionsCampaignOffers(promotions),
+  },
+  {
+    provide: PAYMENT_FEES,
+    inject: [PROMOTIONS_CAMPAIGN_FACADE],
+    useFactory: (promotions: PromotionsCampaignFacade): PaymentFees =>
+      new PromotionsPaymentFees(promotions),
   },
   {
     provide: OFFER_SPEND,

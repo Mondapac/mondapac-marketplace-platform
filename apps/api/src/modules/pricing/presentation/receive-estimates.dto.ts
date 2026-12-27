@@ -17,8 +17,19 @@ export class ReceiveEstimateLineBody {
   commissionMinor!: string;
 
   @ApiProperty({
+    type: Number,
+    nullable: true,
     description:
-      'What the ledger credits the seller for one unit, before delivery: the price less the commission. It includes the tax the seller owes when `taxInclusive`.',
+      'The tax rate on the commission in force now, basis points; null when none applies.',
+  })
+  commissionTaxRateBps!: number | null;
+
+  @ApiProperty({ type: String, description: 'That tax on this commission; `0` without one.' })
+  commissionTaxMinor!: string;
+
+  @ApiProperty({
+    description:
+      'What the ledger credits the seller for one unit, before delivery: the price less the commission and its tax. It includes the tax the seller owes when `taxInclusive`.',
     example: '1351',
   })
   youReceiveMinor!: string;

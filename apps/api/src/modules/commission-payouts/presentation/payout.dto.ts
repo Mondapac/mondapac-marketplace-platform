@@ -9,11 +9,13 @@ import { PAYOUT_LIST_VIEWS, PAYOUT_ROW_ACTIONS } from '../domain/admin-payout-li
 import type { OwnHeldView } from '../application/use-cases/list-own-payout-holds.use-case';
 import type { OwnPayoutView } from '../application/use-cases/list-own-payouts.use-case';
 import type { NextPayoutView } from '../application/use-cases/view-next-payout.use-case';
+import type { PayoutFundingView } from '../application/use-cases/view-payout-funding.use-case';
 import type { PayoutDetailView } from '../application/use-cases/view-payout.use-case';
 import {
   ABOVE_LIMIT_REASONS,
   APPROVAL_REASONS,
   BLOCK_REASONS,
+  FUNDING_OUTCOMES,
   PAYOUT_STATES,
 } from '../domain/payout';
 import { OWN_PAYOUT_ROW_ACTIONS } from '../domain/own-payout-list';
@@ -27,7 +29,7 @@ interface MoneyShape {
   readonly currency: string;
 }
 
-class MoneyBody {
+export class MoneyBody {
   @ApiProperty({ description: 'Minor units, as a string.' }) amountMinor!: string;
   @ApiProperty({ description: 'ISO 4217.' }) currency!: string;
 }
@@ -204,9 +206,30 @@ export class LateTransferBody {
   accountUnderReview!: boolean;
 }
 
+export class PayoutStepBody {
+  @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The admin who approved; null for a step of the system.',
+  })
+  adminId!: string | null;
+  @ApiProperty({ nullable: true, type: String }) adminName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'Why the payout ended unpaid.' })
+  outcomeCode!: string | null;
+}
+
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
-  @ApiProperty({ type: [PayoutItemBody] }) items!: PayoutItemBody[];
+  @ApiProperty({ description: 'The seller orders in the payout.' }) orderCount!: number;
+  @ApiProperty({
+    type: [PayoutItemBody],
+    deprecated: true,
+    description: 'The first 100 seller orders. Use GET payouts/{payoutId}/orders for all of them.',
+  })
+  items!: PayoutItemBody[];
   @ApiProperty({
     enum: ['ready', 'not-ready', 'unknown'],
     description: "From the seller's last payout evaluation.",
@@ -225,6 +248,11 @@ export class PayoutDetailBody extends PayoutRowBody {
   bankChangeKnown!: boolean;
   @ApiProperty({ type: [PayoutPartBody], description: 'Empty for a payout of one transfer.' })
   parts!: PayoutPartBody[];
+  @ApiProperty({
+    type: [PayoutStepBody],
+    description: 'Every state the payout went through, the first one first.',
+  })
+  history!: PayoutStepBody[];
   @ApiProperty({
     type: LateTransferBody,
     nullable: true,
@@ -311,6 +339,7 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
           approvedAt: instant(view.approval.approvedAt),
           approvedTransfer: money(view.approval.approvedTransfer),
         },
+  orderCount: view.orderCount,
   items: view.items.map((item) => ({
     sellerOrderId: item.sellerOrderId,
     orderId: item.orderId,
@@ -321,6 +350,13 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
   parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  history: view.history.map((step) => ({
+    state: step.state,
+    at: instant(step.at),
+    adminId: step.admin?.accountId ?? null,
+    adminName: step.admin?.name ?? null,
+    outcomeCode: step.outcomeCode,
+  })),
   lateTransfer:
     view.lateTransfer === null
       ? null
@@ -374,7 +410,7 @@ export class NextPayoutBody {
   blockReason!: string | null;
 }
 
-class OwnPayoutBody {
+export class OwnPayoutBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty({
     enum: ['scheduled', 'awaiting-approval', 'on-its-way', 'paid', 'not-sent', 'failed', 'settled'],
@@ -417,7 +453,7 @@ export const nextPayoutBody = (view: NextPayoutView): NextPayoutBody => ({
   blockReason: view.blockReason,
 });
 
-const ownPayoutBody = (view: OwnPayoutView): OwnPayoutBody => ({
+export const ownPayoutBody = (view: OwnPayoutView): OwnPayoutBody => ({
   payoutId: view.payoutId,
   status: view.status,
   gross: money(view.gross),
@@ -487,4 +523,53 @@ export const ownPayoutHoldsBody = (views: readonly OwnHeldView[]): OwnPayoutHold
     reason: view.reason,
     availableFrom: view.availableFrom === null ? null : instant(view.availableFrom),
   })),
+});
+
+class PayoutFundingCheckBody {
+  @ApiProperty({ format: 'date-time', description: 'When the balance was read, or tried.' })
+  checkedAt!: string;
+  @ApiProperty({ description: 'False when no run has checked for 30 minutes.' }) current!: boolean;
+  @ApiProperty({ enum: FUNDING_OUTCOMES }) outcome!: string;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What transfers could use. Null when it could not be read; may be below zero.',
+  })
+  available!: MoneyBody | null;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description: 'What Stripe had not made available yet. Null when it could not be read.',
+  })
+  pending!: MoneyBody | null;
+  @ApiProperty({ type: MoneyBody, description: 'What the run sent or wanted to send.' })
+  needed!: MoneyBody;
+  @ApiProperty({ type: MoneyBody, description: 'Of that, what waits for money.' })
+  waiting!: MoneyBody;
+  @ApiProperty() waitingCount!: number;
+}
+
+export class PayoutFundingBody {
+  @ApiProperty({
+    type: PayoutFundingCheckBody,
+    nullable: true,
+    description: 'The last check; null before the first payout run.',
+  })
+  check!: PayoutFundingCheckBody | null;
+}
+
+export const payoutFundingBody = (view: PayoutFundingView | null): PayoutFundingBody => ({
+  check:
+    view === null
+      ? null
+      : {
+          checkedAt: view.checkedAt.toString(),
+          current: view.current,
+          outcome: view.outcome,
+          available: view.available === null ? null : money(view.available),
+          pending: view.pending === null ? null : money(view.pending),
+          needed: money(view.needed),
+          waiting: money(view.waiting),
+          waitingCount: view.waitingCount,
+        },
 });

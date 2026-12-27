@@ -4,9 +4,10 @@ import type { SellersUnavailable, SellersValidationFailed } from './sellers.faca
 
 // The seller-tax-registration contract of `sellers` (ADR-0073 decision 2.1). A contract of its own
 // and not a method of `SellersFacade`, so that dependency-cruiser can confine it:
-// `seller-tax-registration-contract-is-for-tax` lets only `modules/sellers/` and `tax`'s adapter
-// and provider file import it. `contracts/index.ts` does not export it. Everybody else asks `tax`
-// for a tax and never learns or judges who is registered.
+// `seller-tax-registration-contract-is-for-tax` lets only `modules/sellers/`, `tax`'s adapter and
+// provider file, and `reporting`'s adapter of the seller's own registration warning (PR 4.2) import
+// it. `contracts/index.ts` does not export it. Everybody else asks `tax` for a tax and never learns or
+// judges who is registered.
 
 /**
  * What `tax` may know of a seller's indirect-tax registration at one instant. Never the number, a

@@ -68,12 +68,13 @@ const givenAtColumns = ({ programVersion, plan, rate }: GivenAt) => ({
 });
 
 function sourceColumns(entry: PointEntry) {
-  const { purchase, redemptionId, awardId, correctionId, invite, accountId } = entry;
+  const { purchase, redemptionId, awardId, correctionId, invite, shopPart, accountId } = entry;
   if (purchase !== null) return { sourceKind: 'SELLER_ORDER', sourceId: purchase.sellerOrderId };
   if (redemptionId !== null) return { sourceKind: 'REDEMPTION', sourceId: redemptionId };
   if (awardId !== null) return { sourceKind: 'ACTIVITY', sourceId: awardId };
   if (correctionId !== null) return { sourceKind: 'CORRECTION', sourceId: correctionId };
   if (invite !== null) return { sourceKind: 'INVITE', sourceId: invite.referralId };
+  if (shopPart !== null) return { sourceKind: 'SHOP', sourceId: shopPart };
   return { sourceKind: 'ACCOUNT', sourceId: accountId };
 }
 

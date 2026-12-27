@@ -86,6 +86,21 @@ export function InvoicesTable({
         return <ShortIdCell id={row.sellerOrderId} label={row.reference} />;
       case 'documentId':
         return <ShortIdCell id={row.documentId} />;
+      case 'documentNumber':
+        return row.documentNumber === null ? (
+          <EmptyWord>{t('no-invoice')}</EmptyWord>
+        ) : (
+          <a
+            className="text-link underline tabular-nums"
+            href={`/orders/${encodeURIComponent(row.orderId)}/invoices#${row.sellerOrderId}`}
+            aria-label={t('invoice-label', {
+              number: row.documentNumber,
+              reference: row.reference,
+            })}
+          >
+            <bdi>{row.documentNumber}</bdi>
+          </a>
+        );
       case 'refundId':
         return row.refundId === null ? (
           <EmptyWord>{t('not-recorded')}</EmptyWord>

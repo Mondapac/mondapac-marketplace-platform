@@ -5,6 +5,7 @@ reviewed: 2026-12-26
 sources:
   - apps/docs/src/page-fields.mjs
   - apps/docs/src/nav/index.mjs
+  - apps/docs/src/nav/pages-in.mjs
 ---
 
 A good page lets somebody finish one task without asking anybody. Write for a person who has never seen the screen.
@@ -55,7 +56,7 @@ A packing slip lists what is in the parcel. (What it is for.)
 ...
 ```
 
-Then add the page to the menu of its guide in `apps/docs/src/nav/`, and remove what it covers from `apps/docs/pending/`.
+In the admin and buyer guides the menu finds the page by its folder, for example `admin/accounting/`, in the order of the file names. To put a page first, write `sidebar:` with `order: 1` at its top. In the other guides, and for a new folder, add a line in `apps/docs/src/nav/`. Restart `pnpm dev:docs` to see a new page in the menu. Then remove what it covers from `apps/docs/pending/`.
 
 ## The fields at the top
 

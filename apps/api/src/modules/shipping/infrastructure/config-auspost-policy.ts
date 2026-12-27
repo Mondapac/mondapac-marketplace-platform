@@ -1,19 +1,10 @@
 import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import type { CourierKeysOf } from './courier-keys';
 import type { FleetCapabilities } from '../domain/fleet';
 
 export type AusPostConfig = NonNullable<NonNullable<MarketConfig['shipping']>['auspost']>;
-
-/**
- * The Australia Post credentials of the Region Stack, as `MARKET=value` maps (see `AppConfig`).
- * All three secrets: never logged, never put in an error.
- */
-export interface AusPostCredentials {
-  readonly apiKeys: Readonly<Record<string, string>>;
-  readonly apiPasswords: Readonly<Record<string, string>>;
-  readonly accountNumbers: Readonly<Record<string, string>>;
-}
 
 /** What one Market's Australia Post is, ready for a call: settings, credentials and currency. */
 export interface AusPostMarketSettings {
@@ -27,32 +18,29 @@ export interface AusPostMarketSettings {
 
 /**
  * Australia Post's settings of a Market from `shipping.auspost`, on only when the section says
- * `enabled` and the Region Stack holds the API key, the password AND the account number (fail
- * closed: absent means off).
+ * `enabled` and its keys are set, in the panel or on the server (fail closed: absent means off).
+ * Asked on every call; nothing of a key is kept.
  */
 export class ConfigAusPostPolicy {
   constructor(
     private readonly markets: MarketRegistry,
-    private readonly credentials: AusPostCredentials,
+    private readonly keysOf: CourierKeysOf,
   ) {}
 
   /** The settings for a call, or null when Australia Post is off for the Market. */
   settings(marketId: MarketId): AusPostMarketSettings | null {
     const market = this.markets.get(marketId);
     const config = market.shipping?.auspost;
-    const apiKey = this.#own(this.credentials.apiKeys, marketId);
-    const apiPassword = this.#own(this.credentials.apiPasswords, marketId);
-    const accountNumber = this.#own(this.credentials.accountNumbers, marketId);
-    if (
-      config === undefined ||
-      !config.enabled ||
-      apiKey === undefined ||
-      apiPassword === undefined ||
-      accountNumber === undefined
-    ) {
-      return null;
-    }
-    return { config, currency: market.defaultCurrency, apiKey, apiPassword, accountNumber };
+    if (config === undefined || !config.enabled) return null;
+    const keys = this.keysOf(marketId);
+    if (keys === null) return null;
+    return {
+      config,
+      currency: market.defaultCurrency,
+      apiKey: keys.get('api-key'),
+      apiPassword: keys.get('api-password'),
+      accountNumber: keys.get('account-number'),
+    };
   }
 
   /**
@@ -83,9 +71,5 @@ export class ConfigAusPostPolicy {
       idempotentBooking: false,
       supportsWindow: false,
     };
-  }
-
-  #own(map: Readonly<Record<string, string>>, marketId: string): string | undefined {
-    return Object.hasOwn(map, marketId) ? map[marketId] : undefined;
   }
 }

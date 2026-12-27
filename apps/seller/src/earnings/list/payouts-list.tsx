@@ -21,7 +21,12 @@ import { callApi } from '../../api/client.ts';
 import { SelectionBar } from '../../orders/selection-bar.tsx';
 import { exponentOf } from '../../price/money.ts';
 import { numberFormat } from '../../shared/intl.ts';
-import type { ListPaging, OwnPayoutRow, OwnPayouts } from '../payout-types.ts';
+import {
+  payoutHref,
+  type ListPaging,
+  type OwnPayoutRow,
+  type OwnPayouts,
+} from '../payout-types.ts';
 import { DEFAULT_COLUMNS, cleanColumns, type OptionalColumn } from './payouts-columns.ts';
 import { PayoutsBulk } from './payouts-export.tsx';
 import {
@@ -266,8 +271,12 @@ export function PayoutsList({
       toast.error(t('row-actions.copy-failed'));
     }
   }
-  // Every row has the same one safe action. The API's own `open` has no panel page to open.
   const rowActions = (row: OwnPayoutRow): readonly MenuItem[] => [
+    {
+      id: 'open',
+      label: t('row-actions.open'),
+      onSelect: () => window.location.assign(payoutHref(row.payoutId)),
+    },
     { id: 'copy-id', label: t('row-actions.copy-id'), onSelect: () => void copy(row.payoutId) },
   ];
 

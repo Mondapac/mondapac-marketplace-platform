@@ -30,6 +30,7 @@ import type { Sealed, SealedField } from '../../domain/sealed';
 import type { SellerFile } from '../../domain/seller-file';
 import type { AccessUnavailable, RequestThrottled } from '../draft/draft-support';
 import type {
+  BusinessEntityKind,
   BusinessRegisterLookup,
   BusinessRegisterLookups,
   RegisterAnswer,
@@ -254,7 +255,7 @@ export async function reserveLookupQuota(
 }
 
 /** Reserves one call of the Market's daily budget; logs the 80% alert when this call reaches it. */
-async function reserveMarketBudget(
+export async function reserveMarketBudget(
   deps: Pick<RegisterLookupDependencies, 'unitOfWork' | 'counters' | 'counterKeys' | 'clock'>,
   context: CallContext,
   settings: ConfiguredLookup,
@@ -405,12 +406,17 @@ async function askRegister(
 
 /**
  * One answer of the register and how it differs from the draft. Of the register's values only the
- * indirect-tax registration is kept (ADR-0073 decision 3.1).
+ * indirect-tax registration is kept (ADR-0073 decision 3.1). `registered` is there for the Owner's
+ * confirmation only (ADR-0071 decision 3): nothing here writes or logs it.
  */
 export interface ComparedAnswer {
   readonly outcome: RegisterAnswer['outcome'];
   readonly mismatches: readonly RegisterMismatch[];
   readonly tax: RegisterTaxAnswer;
+  readonly registered: {
+    readonly businessName: string;
+    readonly entityKind: BusinessEntityKind | null;
+  } | null;
 }
 
 /** The registration part of an active answer. A date the register wrote badly is left out. */
@@ -436,13 +442,22 @@ export async function askAndCompare(
 ): Promise<ComparedAnswer> {
   const answer = await askRegister(plan, context, run);
   if (answer.outcome !== 'active') {
-    return { outcome: answer.outcome, mismatches: [], tax: NO_REGISTER_TAX_ANSWER };
+    return {
+      outcome: answer.outcome,
+      mismatches: [],
+      tax: NO_REGISTER_TAX_ANSWER,
+      registered: null,
+    };
   }
   const draft = await draftValuesOf(deps, context, run.sellerId, run.file);
   return {
     outcome: 'active',
     mismatches: compareWithRegister(answer.values, draft, plan.settings.legalSuffixes),
     tax: taxAnswerOf(answer.values),
+    registered:
+      answer.values.businessName === null
+        ? null
+        : { businessName: answer.values.businessName, entityKind: answer.values.entityKind },
   };
 }
 
@@ -474,8 +489,9 @@ export async function writeResult(
   deps: Pick<RegisterLookupDependencies, 'files' | 'registerChecks'>,
   market: MarketContext,
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
-  answer: ComparedAnswer,
+  answer: Omit<ComparedAnswer, 'registered'>,
   now: Temporal.Instant,
+  shownNameHash: Uint8Array | null = null,
 ): Promise<RegisterCheck> {
   let checkedAt = now;
   if (answer.outcome === 'active') {
@@ -497,7 +513,40 @@ export async function writeResult(
     // The version the comparison read, never the latest one: a result is current only for
     // the draft it was compared against (Hassan M1 residual).
     comparedFileVersion: run.file.state.version,
+    shownNameHash: answer.outcome === 'active' ? shownNameHash : null,
   });
+}
+
+/** The file as it is now, its row locked for the rest of the open unit; null when it keeps changing. */
+export async function lockedFile(
+  deps: Pick<RegisterLookupDependencies, 'files'>,
+  market: MarketContext,
+  sellerId: Id<'Seller'>,
+): Promise<SellerFile | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const file = await deps.files.findById(market, sellerId);
+    if (file === null) return null;
+    if (await deps.files.hold(market, file)) return file;
+  }
+  return null;
+}
+
+/**
+ * Whether the stored answer must outlive the one of a seller's `run`: it is a definite negative,
+ * which the seller moves only with another number, or it was stored after this call began. Read in the unit that
+ * holds the file's row, so no other answer can come in between.
+ */
+export async function storedAnswerStays(
+  deps: Pick<RegisterLookupDependencies, 'registerChecks'>,
+  market: MarketContext,
+  run: Pick<LookupRun, 'sellerId' | 'index' | 'snapshotAt'>,
+): Promise<boolean> {
+  const stored = await deps.registerChecks.find(market, run.sellerId, run.index);
+  if (stored === null) return false;
+  return (
+    stored.definiteNegativeAt !== null ||
+    Temporal.Instant.compare(stored.checkedAt, run.snapshotAt) > 0
+  );
 }
 
 /** Keeps one answer in the log, in the open unit: also one that does not replace the stored result. */
@@ -519,22 +568,33 @@ export function logAnswer(
 
 /**
  * Records an outcome that needed no call (the Market budget is spent: `unavailable`), or the
- * answer of a call, in a unit of its own (`writeResult`). Null when it could not be stored.
+ * answer of a call, in a unit of its own (`writeResult`). Null when it could not be stored, or, with
+ * `onlyIfNewest`, when the stored answer stays (`storedAnswerStays`): this one is then only logged.
  */
 export async function recordResult(
   deps: RegisterLookupDependencies,
   context: CallContext,
   run: Pick<LookupRun, 'sellerId' | 'index' | 'by' | 'file' | 'snapshotAt'>,
-  answer: ComparedAnswer,
+  answer: Omit<ComparedAnswer, 'registered'>,
+  shownNameHash: Uint8Array | null = null,
+  onlyIfNewest = false,
 ): Promise<RegisterCheck | null> {
   const { market } = context;
   const { outcome, mismatches } = answer;
   try {
     const now = deps.clock.now();
-    const stored = await deps.unitOfWork.run(market, async () =>
-      ok(await writeResult(deps, market, run, answer, now)),
-    );
-    if (!stored.ok) return null;
+    const stored = await deps.unitOfWork.run(market, async () => {
+      if (
+        onlyIfNewest &&
+        ((await lockedFile(deps, market, run.sellerId)) === null ||
+          (await storedAnswerStays(deps, market, run)))
+      ) {
+        await logAnswer(deps, market, run, answer, now);
+        return ok(null);
+      }
+      return ok(await writeResult(deps, market, run, answer, now, shownNameHash));
+    });
+    if (!stored.ok || stored.value === null) return null;
     logger.log({
       msg: 'sellers.register-lookup',
       outcome,

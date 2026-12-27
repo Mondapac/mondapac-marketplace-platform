@@ -17,7 +17,12 @@ import {
   type SellerOrderInstants,
 } from '../domain/facts';
 import type { SellerDay, SellerDayFacts } from '../domain/rollup';
-import type { SellerTaxFact, SellerTaxIdentity, SellerTaxKind } from '../domain/seller-tax';
+import {
+  taxStatusOf,
+  type SellerTaxFact,
+  type SellerTaxIdentity,
+  type SellerTaxKind,
+} from '../domain/seller-tax';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toOptionalDate = (instant: Temporal.Instant | null): Date | null =>
@@ -101,6 +106,8 @@ export class PrismaFactStore implements FactStore {
       units: fact.units,
       shippingAmount: fact.shipping.amount,
       shippingTaxAmount: fact.shipping.tax,
+      shippingTaxRecorded: fact.platformTax.shippingTaxRecorded,
+      platformStatus: taxStatusOf(fact.platformTax.platformRegistered),
       paidAt: toOptionalDate(fact.paidAt),
       paidDay: days.paidDay === null ? null : dayToDate(days.paidDay),
       cancelledAt: toOptionalDate(fact.cancelledAt),
@@ -305,6 +312,25 @@ export class PrismaFactStore implements FactStore {
         // (paid before it recorded them). An unpaid row gets them from the worker once paid.
         paidAt: { not: null },
         buyerFirstOrder: null,
+      },
+      orderBy: { sellerOrderId: 'asc' },
+      take: limit,
+      select: { orderId: true, sellerOrderId: true },
+    });
+    return {
+      items: rows,
+      next: rows.length === limit ? (rows[rows.length - 1]?.sellerOrderId ?? null) : null,
+    };
+  }
+
+  async sellerOrdersMissingOwnTax(market: MarketContext, after: string | null, limit: number) {
+    const rows = await this.prisma.tx(market).reportingSellerOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        ...(after === null ? {} : { sellerOrderId: { gt: after } }),
+        paidAt: { not: null },
+        // Only a row recorded before the columns has none: an unknown status is stored as unknown.
+        platformStatus: null,
       },
       orderBy: { sellerOrderId: 'asc' },
       take: limit,

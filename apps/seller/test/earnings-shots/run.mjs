@@ -56,7 +56,7 @@ for (const scheme of ['light', 'dark']) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      const search = name === 'empty' || name === 'error' ? `?state=${name}` : '';
+      const search = ['empty', 'error', 'detail'].includes(name) ? `?state=${name}` : '';
       await page.goto(`http://127.0.0.1:${port}/${search}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),

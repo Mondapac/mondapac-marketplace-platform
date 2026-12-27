@@ -1,9 +1,10 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type {
   BusinessRegisterLookup,
   BusinessRegisterLookups,
 } from '../../application/ports/business-register-lookup';
 import type { RegisterLookupPolicy } from '../../application/ports/register-lookup-policy';
+import type { Connections } from '../../../../platform/connections/connections';
 import type { AppConfig } from '../../../../platform/config/app-config';
 import { ABR_REGISTER_ADAPTER, AbrRegisterLookup } from './abr';
 import { FAKE_REGISTER_ADAPTER, FakeRegisterLookup, fakeRegisterLookupAllowed } from './fake';
@@ -23,24 +24,37 @@ export function availableRegisterAdapterCodes(
   ]);
 }
 
+/** The connection that holds the access key of `abr` (Settings > Connections, ADR-0080). */
+const ABR_CONNECTION = 'abn-lookup';
+
+/** The Market's access key as of now, or null: asked on every use, so a removed key is never used. */
+const abrAccessKeyOf =
+  (connections: Connections) =>
+  (marketId: MarketId): string | null => {
+    const state = connections.stateOf(marketId, ABR_CONNECTION);
+    return state.source === 'none' ? null : state.values.get('guid');
+  };
+
 /**
- * Whether the adapter has what it needs to work in the Market: `abr` needs the Market's access key
- * (`ABR_LOOKUP_GUID`). Without it the Market is as with `none`: no call, no quota, no result, and
- * the reviewer checks the register by hand.
+ * Whether the adapter has what it needs to work in the Market now: `abr` needs the Market's access
+ * key. Without it the Market is as with `none`: no call, no quota, no result, and the reviewer checks
+ * the register by hand.
  */
 export function registerAccessKeyed(
-  config: Pick<AppConfig, 'abrLookup'>,
-): (adapter: string, marketId: string) => boolean {
+  connections: Connections,
+): (adapter: string, marketId: MarketId) => boolean {
   return (adapter, marketId) =>
-    adapter !== ABR_REGISTER_ADAPTER || Object.hasOwn(config.abrLookup.accessKeys, marketId);
+    adapter !== ABR_REGISTER_ADAPTER ||
+    connections.stateOf(marketId, ABR_CONNECTION).source !== 'none';
 }
 
 /** The adapters behind {@link availableRegisterAdapterCodes}, by code. */
 export function registerAdaptersOf(
-  config: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit' | 'abrLookup'>,
+  config: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit'>,
+  connections: Connections,
 ): ReadonlyMap<string, BusinessRegisterLookup> {
   const adapters = new Map<string, BusinessRegisterLookup>([
-    [ABR_REGISTER_ADAPTER, new AbrRegisterLookup(config.abrLookup.accessKeys)],
+    [ABR_REGISTER_ADAPTER, new AbrRegisterLookup(abrAccessKeyOf(connections))],
   ]);
   if (fakeRegisterLookupAllowed(config)) {
     adapters.set(FAKE_REGISTER_ADAPTER, new FakeRegisterLookup());

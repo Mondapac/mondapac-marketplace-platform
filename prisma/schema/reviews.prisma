@@ -48,6 +48,9 @@ model ReviewsProductReview {
   /// Quick tags the buyer tapped (reviews v2 phase 3): codes of the closed list, at most 8 (CHECK),
   /// in the list's order. Never free text.
   tags              String[]                  @default([])
+  /// Set while a shop's dispute of an illness keeps the review hidden: a moderator checks it by then.
+  /// Only on a held review (CHECK). Counted through a partial index, hand-written in the migration.
+  checkDueAt        DateTime?                 @map("check_due_at") @db.Timestamptz(6)
   replies           ReviewsReply[]
   helpfulVotes      ReviewsHelpfulVote[]
   reports           ReviewsReport[]

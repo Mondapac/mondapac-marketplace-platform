@@ -48,15 +48,7 @@ describe.each([
     productId: id<'Product'>(4),
     status: 'published',
     listed: true,
-    sellUnits: [
-      {
-        variantId: VARIANT,
-        state: 'published',
-        selling: true,
-        variantSku: null,
-        publishedSince: null,
-      },
-    ],
+    sellUnits: [{ variantId: VARIANT, state: 'published', selling: true, variantSku: null }],
   };
   const price: EffectivePrice = {
     price: money(1999n, currency),
@@ -159,13 +151,7 @@ describe.each([
         offer: {
           ...published,
           sellUnits: [
-            {
-              variantId: VARIANT,
-              state: 'proposed' as const,
-              selling: true,
-              variantSku: null,
-              publishedSince: null,
-            },
+            { variantId: VARIANT, state: 'proposed' as const, selling: true, variantSku: null },
           ],
         },
       },
@@ -176,13 +162,7 @@ describe.each([
         offer: {
           ...published,
           sellUnits: [
-            {
-              variantId: VARIANT,
-              state: 'published' as const,
-              selling: false,
-              variantSku: null,
-              publishedSince: null,
-            },
+            { variantId: VARIANT, state: 'published' as const, selling: false, variantSku: null },
           ],
         },
       },
@@ -198,7 +178,6 @@ describe.each([
               state: 'published' as const,
               selling: true,
               variantSku: null,
-              publishedSince: null,
             },
           ],
         },
@@ -379,27 +358,9 @@ describe.each([
       const offer: OfferSellUnits = {
         ...published,
         sellUnits: [
-          {
-            variantId: OFF,
-            state: 'published',
-            selling: false,
-            variantSku: null,
-            publishedSince: null,
-          },
-          {
-            variantId: VARIANT,
-            state: 'published',
-            selling: true,
-            variantSku: null,
-            publishedSince: null,
-          },
-          {
-            variantId: PROPOSED,
-            state: 'proposed',
-            selling: true,
-            variantSku: null,
-            publishedSince: null,
-          },
+          { variantId: OFF, state: 'published', selling: false, variantSku: null },
+          { variantId: VARIANT, state: 'published', selling: true, variantSku: null },
+          { variantId: PROPOSED, state: 'proposed', selling: true, variantSku: null },
         ],
       };
       expect(await units({ offer })).toEqual({

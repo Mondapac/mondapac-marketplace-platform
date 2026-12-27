@@ -151,6 +151,7 @@ export async function startHarness(
   const ids = new UuidV7IdGenerator(clock);
   const shipping: FleetModelCreateDependencies & ShippingApplierDependencies = {
     unitOfWork,
+    limits: undefined as never,
     policy: new ConfigShippingPolicy(markets, new FixedServiceAreaReader(serviceAreas)),
     sellers: undefined as never,
     audit: app.select(ShippingModule).get<AuditWriter>(AUDIT_WRITER, { strict: true }),
@@ -165,10 +166,11 @@ export async function startHarness(
     fleets: new ListRegistry([]),
     selection: new PrismaFleetSelectionRepository(prisma),
     deliverySettings: undefined as never,
-    carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(serviceAreas), {
-      apiKeys: {},
-      webhookSecrets: {},
-    }),
+    carrierPolicy: new ConfigCarrierPolicy(
+      markets,
+      new FixedServiceAreaReader(serviceAreas),
+      () => null,
+    ),
     quotes: undefined as never,
     ledger: undefined as never,
     pickups: undefined as never,
@@ -462,6 +464,7 @@ export async function editedModel(
       : {
           openReview: (context, change) =>
             recorder.openReview(context, { ...change, risk: options.risk }),
+          closeReview: (context, change) => recorder.closeReview(context, change),
           areaPolicy: (context, area) => recorder.areaPolicy(context, area),
         };
   const edited = await updateFleetSelectionModel({ ...h.shipping, review }, author, {

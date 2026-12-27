@@ -88,6 +88,13 @@ the newest copy taken before a pilot build. Files of old products (photos, docum
 by a build, so they are there again. The scripts never delete a copy; remove old folders in
 `.local\pilot-backups` by hand.
 
+## The key that seals the panel's keys
+
+`scripts\dev-local.bat` makes `.local\connection-key.txt` once. It seals the keys of outside services that are
+saved in the admin panel (Settings > Connections). The copies in `.local\pilot-backups` do not hold it, on purpose. Keep
+the file: without it the saved keys cannot be read and are entered again. Never send it to anybody. High-risk
+keys, such as a live Stripe key, are refused on this computer.
+
 ## Working with one admin
 
 A change in some areas needs a second admin's approval. With one admin it would wait for ever, so the

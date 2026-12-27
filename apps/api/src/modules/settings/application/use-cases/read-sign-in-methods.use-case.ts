@@ -28,6 +28,16 @@ export const SIGN_IN_METHODS_SAFE: SignInMethodsSettings = settingsOf(
   (code) => findDefinition(code)!.safeValue,
 );
 
+/** The switches as stored now; an unreadable store answers every provider off. */
+export async function signInMethodsNow(
+  deps: SettingsDependencies,
+  context: CallContext,
+): Promise<SignInMethodsSettings> {
+  const stored = await readStoredSettings(deps, context, SIGN_IN_METHOD_CODES);
+  if (stored === null) return SIGN_IN_METHODS_SAFE;
+  return settingsOf((code) => stored[code] ?? findDefinition(code)!.defaultValue);
+}
+
 /**
  * `settings.read-sign-in-methods`: the providers' switches for `identity`, through the settings
  * facade, on a buyer's sign-in request. Rule `anonymous`: no secret, the same for every caller.
@@ -51,8 +61,6 @@ export class ReadSignInMethods extends UseCase<
   }
 
   protected async handle(context: CallContext): Promise<Result<SignInMethodsSettings, never>> {
-    const stored = await readStoredSettings(this.deps, context, SIGN_IN_METHOD_CODES);
-    if (stored === null) return ok(SIGN_IN_METHODS_SAFE);
-    return ok(settingsOf((code) => stored[code] ?? findDefinition(code)!.defaultValue));
+    return ok(await signInMethodsNow(this.deps, context));
   }
 }

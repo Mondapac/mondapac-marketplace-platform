@@ -56,17 +56,11 @@ export interface IdentityMarketPolicy {
   sellerIdentifierScheme(market: MarketContext): string | null;
   signInThrottles(market: MarketContext): SignInThrottleRules;
   mailThrottles(market: MarketContext): MailThrottleRules;
-  /** Sign-in records are deleted this many days after the attempt (H3). */
-  signInRecordRetentionDays(market: MarketContext): number;
-  /** The mark of an erased customer's address is deleted this many days after the erasure. */
-  erasedEmailMarkDays(market: MarketContext): number;
   /**
    * A link's lifetime from its issue (identity design 6.6; HF15: verification 24 hours), or
    * null when the Market configures none for the purpose: such a link is never issued.
    */
   linkLifetimeMinutes(market: MarketContext, purpose: LinkPurpose): number | null;
-  /** A never-verified account is deleted this many days after its latest sign-up (3.1, M5: 7). */
-  unverifiedAccountRetentionDays(market: MarketContext): number;
   /** The sender of the Market's mail (identity design 9). */
   mailSender(market: MarketContext): MailSender;
   /**

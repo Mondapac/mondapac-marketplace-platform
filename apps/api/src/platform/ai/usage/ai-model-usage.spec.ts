@@ -17,7 +17,7 @@ import { MarketRegistry } from '../../market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../market-context/tenant';
 import type { CapabilitySpec } from '../capability';
 import { CapabilityRegistry } from '../capability-registry';
-import { ModelGateway } from '../model-gateway';
+import { serverModelGateway } from '../../../../test/support/server-connections';
 import type { ModelProvider } from '../model-provider';
 import { AiModelUsage, p95Of, tokensCostMicroUsd } from './ai-model-usage';
 import { AI_EVALUATION_USAGE } from './ai-usage';
@@ -66,7 +66,7 @@ function setUp(clock = new FixedClock(NOW)) {
     testRouteCatalogue([testRoute('model-unchecked', 'anthropic-api', { dataTerms: null })]),
     // model-balanced passed both capabilities; model-fast none.
     passesFor([WRITER, CHAT], ['model-balanced']),
-    new ModelGateway(CONFIG, NO_PROVIDER),
+    serverModelGateway(CONFIG, NO_PROVIDER),
     MARKETS,
     clock,
   );

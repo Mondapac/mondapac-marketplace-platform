@@ -9,6 +9,8 @@ import {
   type RerunStripeEventFailure,
 } from '../admin-stripe-event-flow';
 
+export type { StripeEventQueuedView };
+
 /**
  * `payments.rerun-stripe-event` (accounting 1.5): puts a failed Stripe event back in the queue; a two-step code given for it, audited.
  * Rule: the key `payments.stripe-event.rerun`, platform admins only.

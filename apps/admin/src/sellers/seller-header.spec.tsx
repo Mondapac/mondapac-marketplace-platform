@@ -29,6 +29,7 @@ const mount = (over: Props = {}) =>
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
         canSuspend
+        canAllowReapply={false}
         canResetOwner
         canRecalculate
         csrfToken="csrf"
@@ -74,6 +75,18 @@ describe('SellerHeader', () => {
   it.each(['pending', 'rejected', 'suspended'])('shows no View store for a %s seller', (access) => {
     mount({ access });
     expect(screen.queryByRole('link', { name: 'View store' })).toBeNull();
+  });
+
+  it('offers one more application only for a rejected seller with none left', () => {
+    const button = () => screen.queryByRole('button', { name: 'Allow one more application' });
+    mount({ access: 'rejected', canAllowReapply: true });
+    expect(button()).toBeTruthy();
+    cleanup();
+    mount({ access: 'rejected' });
+    expect(button()).toBeNull();
+    cleanup();
+    mount({ access: 'pending', canAllowReapply: true });
+    expect(button()).toBeNull();
   });
 
   it('leaves out what the role or the state does not allow', () => {

@@ -14,6 +14,7 @@ import { collectDeadlineOf, readyDeadlineOf, type AcceptanceRules } from '../dom
 import {
   planRefund,
   priceRefund,
+  refundTaxInput,
   type Refund,
   type RefundRefusal,
   type RefundTarget,
@@ -404,15 +405,7 @@ async function cancelPart(
         plan.error.code === 'ordering.refund-exceeds' ? { code: 'conflict.retry' } : plan.error,
       );
     }
-    const reversed = await deps.tax.reverseRefundTax(context, {
-      lines: plan.plan.lines.map(({ line, unitsBefore, units }) => ({
-        tax: line.taxAmount!,
-        quantity: line.quantity,
-        unitsBefore,
-        units,
-      })),
-      charges: plan.plan.shipping === null ? [] : [plan.plan.shipping],
-    });
+    const reversed = await deps.tax.reverseRefundTax(context, refundTaxInput(plan.plan));
     if (!reversed.ok) {
       outcome = 'ordering.refund-tax-unavailable';
       log(sellerOrder.id);

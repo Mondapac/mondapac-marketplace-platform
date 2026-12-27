@@ -1,3 +1,4 @@
+import { policyOf } from '../../../../test/support/promotions-fakes';
 import { Logger } from '@nestjs/common';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
@@ -15,6 +16,7 @@ import {
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
+  FakeWasPriceRules,
   FakeProductNames,
   FakeSellerActivity,
   FakeSellerCatalogue,
@@ -169,15 +171,16 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       firstOrder: new MemoryFirstOrder(),
       thresholds: new MemoryThresholds(),
       freeShipping: new MemoryFreeShipping(),
-      policy: {
-        openTopics: taxTopicsWhile(() => taxAnswered),
-        settings: (m) => own.settings(m),
-      },
+      policy: policyOf(
+        (m) => own.settings(m),
+        taxTopicsWhile(() => taxAnswered),
+      ),
       batchCodes: p3.coupons.codes,
       codeCrypto: new FakeBatchCodeCrypto(),
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
+      wasPriceRules: new FakeWasPriceRules(),
       sellerCommission: new FakeSellerCommission(),
       generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
@@ -670,13 +673,13 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       const settings = own.settings(market)!;
       deps = {
         ...deps,
-        policy: {
-          openTopics: everyTaxTopicOpen,
-          settings: () => ({
+        policy: policyOf(
+          () => ({
             ...settings,
             rules: { ...settings.rules, referral: { ...limits, maxRewardMinor: 500n } },
           }),
-        },
+          everyTaxTopicOpen,
+        ),
       };
       await deliver(FRIEND);
       expect(wallet()).toEqual([[REFERRER, 500n]]);

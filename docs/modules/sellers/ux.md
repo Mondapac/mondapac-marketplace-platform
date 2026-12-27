@@ -65,11 +65,15 @@ the contact email (brief s5). Same layout and rules as ID-UX 3.4. No email carri
 | E20 | Your change wasn't approved, with the text of the reason code | `business-identity-change-rejected`                                                                                                                     |
 | E21 | MondaPac edited your business details                         | `business-identity-edited` (admin edit applied at once, brief s5)                                                                                       |
 | E22 | AI is switched on for your shop (L: counsel reads it)         | `ai-switch-changed`, enabled; switching off sends nothing                                                                                               |
-| E23 | You can submit your application again                         | An admin allows one more application (identity R-7, DD 15). Same pattern as E21. Whether `identity` or `sellers` owns the text is open (7, API needs 3) |
+| E23 | You can submit your application again                         | An admin allows one more application (identity R-7, DD 15). Same pattern as E21. `identity` owns it (7, API needs 3): template `seller-reapply-allowed` |
 
 E3 (identity: "A seller is waiting for approval") **changes trigger and wording**: it now goes after a
 submission, not after email confirmation (DD 7.5, R-3). It still carries no seller name or email
 (Jafar's condition for accepting the change).
+
+**Built in seller sign-up PR 1.4 for people without an account:** the waiting list of the sell page and its mail "Mondapac is
+open to sellers in postcode …" (`notes.md`, "The waiting list of closed areas"). The proposal below, for a seller who signed up
+already, is still open: FE-20261226-area-open-mail-for-signed-up-sellers.
 
 **Proposal, not designed, pending the owner or Hadi (DD 10, Jafar 7):** a one-line "Your area is now open"
 email to sellers waiting in `outside-service-area`. It would be E24 on the same pattern. Until it is
@@ -194,7 +198,7 @@ page." linking to P2; there is no AI in such a session. The refusal code's name 
 | 3   | "Submit for this seller" (D3): recorded as submitted by MondaPac. Enabled when the draft is complete                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | The same codes as F13 step 6                                                                                                                                                                                                                                                                                                                                                                                     |
 | 4   | "Change web address" opens D7: the new slug with the S5 checks; a warning that the old address is retired for ever                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | `slug.*` codes                                                                                                                                                                                                                                                                                                                                                                                                   |
 | 5   | "Correct time zone" opens D8: a list of zones the API supplies; audited                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| 6   | **"Allow one more application"** (Jafar 3; identity R-7) on P2 for a seller in `not-approved`, permission `identity.seller-access.approve`. Opens **D3**: "The owner can submit again and is emailed." (E23). The button is absent in every other state                                                                                                                                                                                                                                                                                                                                                            | `seller-access.wrong-state`; without the permission the button is disabled with the reason                                                                                                                                                                                                                                                                                                                       |
+| 6   | **"Allow one more application"** (Jafar 3; identity R-7) on P2 for a seller in `not-approved`, permission `identity.seller-access.approve`. Opens **D3**: "The owner can submit again and is emailed." (E23). The dialog asks for a note for other admins (built in PR 2.3b); the note is on **Owner & security**, Extra applications. The button is absent in every other state, and while the seller can still apply by itself                                                                                                                                                                                                                                                                                                                                                            | `seller-access.wrong-state`; without the permission the button is absent, like Suspend                                                                                                                                                                                                                                                                                                                       |
 | 7   | A seller with `file-check-needed` (identity says approved but no approved revision exists; test data only) shows a Critical banner on P2 "This seller is approved but has no reviewed details. They can't sell until this is checked." There is **no action**: no path exists until a mini-review designs one (DD 3.1)                                                                                                                                                                                                                                                                                             | P1 lists these sellers under the filter "Needs a check" on All                                                                                                                                                                                                                                                                                                                                                   |
 
 ### F19. Admin-only settings, card C1 (SEL-12, SEL-25, SEL-26; AC 14, 15, 16)
@@ -247,7 +251,7 @@ never touches another Market. View-only roles see the row locked with the reason
 5. **Never, on any screen:** the word "verified" about a business or a register match; a register value
    shown to a seller or placed in a reason (_ADR-0071 decision 3, 2026-12-25: the registered name, the
    kind of entity and that it is active may be shown to the Seller Owner; nothing else, and still never
-   in a reason_); a message that a business number or slug is "already
+   in a reason; built in PR 2.2, off by default_); a message that a business number or slug is "already
    registered" by someone (the slug is public and may say "not available"; the number never does); any
    certification claim in copy, a badge or a field help; personal data in a URL path, page title or
    telemetry; a server message string.
@@ -309,6 +313,13 @@ rows above and the texts of section 5 differ, this and `apps/seller/messages/en.
   shows at once, under its field, and goes away when that field changes. What was saved is not sent again.
 - **Two answers keep the page** because the seller has to read them: the business number did not match the
   register, and the address is outside the areas we take. The next press goes on; Check and send stays blocked.
+- **"Is this your business?" (PR 2.2; ADR-0071 decision 3).** Only while the Market shows registered names. The number is
+  saved when the seller leaves its field, not while an application waits, because that save would withdraw it. An
+  active number then opens a box under it: "Registered to", the name, for a sole trader a line that says so, and
+  "Yes, this is my business" or "No". Yes fills the name in ("Filled from the official register"). No asks what is
+  different: "Change ABN" or "The ABN is right, the name is different". Nothing is preselected and the focus never
+  moves by itself. A typed name always goes on, and the reviewer sees the difference; with no name, Save asks for the
+  answer or a name. Changing the number takes its name away and says so. When the register can't answer, the seller types the name.
 - **A page that is out of date.** Another tab or an admin changed the file: nothing is saved, the page says so and
   keeps what was typed. The message takes the focus; empty fields are not marked beside it.
 - **Leaving** with something typed and not saved asks "Leave without saving?" first, also for Back.
@@ -680,7 +691,7 @@ ignore line from `identity.mail.common`):
 | `change-rejected` (L)                                        | Your MondaPac business details change wasn't approved | Read the reason          |
 | `edited-by-admin`                                            | MondaPac edited your business details                 | Open your store profile  |
 | `ai-on` (L)                                                  | AI is switched on for your MondaPac shop              | none                     |
-| `reapply-allowed` (E23; owner of the text open, API needs 3) | You can submit your MondaPac application again        | Open your seller account |
+| `seller-reapply-allowed` (E23; `identity`'s, API needs 3) | You can submit your Mondapac seller application again | Sign in |
 
 ## 6. Accessibility, responsiveness, RTL and locale
 
@@ -800,8 +811,10 @@ remains:
    before save. Confirm the shape.
 2. **Withdrawal read:** confirm the cause values are exactly `edited`, `cancelled` and `reapply-refused`
    and that "by whom" is a kind (seller or admin), not a name.
-3. **E23:** is the "allow one more application" email `identity`'s (R-7 says "with a mail") or `sellers`'
-   (this spec's key `sellers.mail.reapply-allowed`)? One owner.
+3. **E23, closed (PR 2.3b, 2026-12-27):** `identity` owns the email. The admin use case, its event and the
+   Seller Owner's address are `identity`'s, as for the approved and rejected mails, so `sellers` neither sends
+   nor names it. The key is `identity.mail.seller-reapply-allowed.seller`. The admin's reason is an internal
+   note and is not in the email.
 4. **Acting-as refusal:** the code returned when a seller-side business-identity action is refused in an
    acting-as session (DD 6.4); the spec uses `access.denied` with the banner of F13 notes until named.
 5. **D9 (identity R-2):** what the re-confirmation collects and whether it is a dialog or a page belongs to

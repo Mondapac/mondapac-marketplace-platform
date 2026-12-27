@@ -4,9 +4,9 @@ import { WALLET_CREDIT_VIEW } from '../../contracts/permissions';
 import {
   viewCustomerWallet,
   type AdminCreditFailure,
+  type CustomerWalletDependencies,
   type CustomerWalletSummary,
 } from '../admin-credit-flow';
-import type { AdminCreditDependencies } from '../wallet-dependencies';
 
 export type { CustomerWalletSummary };
 
@@ -23,7 +23,7 @@ export class ViewCustomerWallet extends UseCase<Input, CustomerWalletSummary, Ad
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: AdminCreditDependencies,
+    private readonly deps: CustomerWalletDependencies,
   ) {
     super(gate);
   }

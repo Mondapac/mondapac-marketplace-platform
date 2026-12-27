@@ -1,4 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -9,19 +10,15 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
 import { CircuitBreaker } from './circuit-breaker';
-import {
-  ConfigUberDirectPolicy,
-  type UberDirectConfig,
-  type UberDirectCredentials,
-} from './config-uber-direct-policy';
+import { ConfigUberDirectPolicy, type UberDirectConfig } from './config-uber-direct-policy';
 import { QUOTE_CACHE_MS, toFleetStatus, UberDirectCarrier } from './uber-direct-carrier';
+import { UBER_API_URL, UBER_AUTH_URL } from '../../../platform/couriers/courier-apis';
 import {
   TOKEN_EARLY_REFRESH_MS,
-  UBER_API_URL,
-  UBER_AUTH_URL,
   UberDirectHttpClient,
   type UberFetch,
 } from './uber-direct-http-client';
+import { courierKeys } from '../../../../test/support/courier-keys';
 
 // The Uber Direct adapter of the fleet port against a mocked `fetch` (no network at all), on both Market fixtures
 // (AU: AUD, ZZ: JPY). The fake speaks the shape of Uber's public Direct API: an OAuth2
@@ -33,10 +30,10 @@ const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const CUSTOMER = 'cust-test-0001';
 const CLIENT_ID = 'client-test-0001';
 const CLIENT_SECRET = 'uber_secret_test_0123456789abcdef';
-const CREDENTIALS: UberDirectCredentials = {
-  customerIds: { AU: CUSTOMER, ZZ: CUSTOMER },
-  clientIds: { AU: CLIENT_ID, ZZ: CLIENT_ID },
-  clientSecrets: { AU: CLIENT_SECRET, ZZ: CLIENT_SECRET },
+const CREDENTIALS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'customer-id': { AU: CUSTOMER, ZZ: CUSTOMER },
+  'client-id': { AU: CLIENT_ID, ZZ: CLIENT_ID },
+  'client-secret': { AU: CLIENT_SECRET, ZZ: CLIENT_SECRET },
 };
 const API = `${UBER_API_URL}/${CUSTOMER}`;
 
@@ -210,7 +207,7 @@ describe.each([['AU'], ['ZZ']] as const)('UberDirectCarrier in market %s', (code
       return Promise.resolve();
     });
     return new UberDirectCarrier(
-      new ConfigUberDirectPolicy(registryWith(override), credentials),
+      new ConfigUberDirectPolicy(registryWith(override), courierKeys(credentials)),
       http,
       clock,
     );
@@ -715,7 +712,7 @@ describe.each([['AU'], ['ZZ']] as const)('UberDirectCarrier in market %s', (code
       over({ itemCount: limits.maxItems + 1 }),
       over({
         declaredValue: {
-          amount: BigInt(limits.maxOrderValueMinor) + 1n,
+          amount: FLEET_ORDER_VALUE_HARD_MAX.uber_direct + 1n,
           currency: real.defaultCurrency,
         },
       }),
@@ -904,7 +901,7 @@ describe.each([['AU'], ['ZZ']] as const)('UberDirectCarrier in market %s', (code
     expect(config.enabled).toBe(false);
     const http = new UberDirectHttpClient(new CircuitBreaker(clock), clock, uber.fetch);
     const shippedOff = new UberDirectCarrier(
-      new ConfigUberDirectPolicy(realMarkets, CREDENTIALS),
+      new ConfigUberDirectPolicy(realMarkets, courierKeys(CREDENTIALS)),
       http,
       clock,
     );
@@ -915,7 +912,7 @@ describe.each([['AU'], ['ZZ']] as const)('UberDirectCarrier in market %s', (code
     expect(await shippedOff.status(market, 'del_0000000001')).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but one credential short.
-    for (const missing of ['customerIds', 'clientIds', 'clientSecrets'] as const) {
+    for (const missing of ['customer-id', 'client-id', 'client-secret'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
       expect(short.capabilities(market)).toBeNull();

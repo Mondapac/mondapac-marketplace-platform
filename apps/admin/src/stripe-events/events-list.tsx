@@ -316,6 +316,12 @@ export function EventsList({
     ],
     locale,
   );
+  // A row that left this tab took its menu button with it, which the dialog gave the focus back to.
+  const focusIfLost = () => {
+    setTimeout(() => {
+      if (document.activeElement === document.body) listTop.current?.focus();
+    });
+  };
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // Exactly the actions the row names (the API decides per caller and state), in the menu's order;
@@ -540,16 +546,14 @@ export function EventsList({
           <RerunDialog
             event={asking}
             csrfToken={csrfToken}
-            onClose={() => setAsking(null)}
+            onClose={() => {
+              setAsking(null);
+              focusIfLost();
+            }}
             onQueued={() => {
               setAsking(null);
               toast.success(tp('rerun.done'));
-              void load(queryNow.current, true).then(() => {
-                // The row left this tab with the button the dialog gave the focus back to.
-                setTimeout(() => {
-                  if (document.activeElement === document.body) listTop.current?.focus();
-                });
-              });
+              void load(queryNow.current, true).then(focusIfLost);
             }}
             onStale={() => void load(queryNow.current, true)}
           />

@@ -8,7 +8,7 @@ import type {
 } from '../contracts/promotions-points.facade';
 import { PromotionCreated } from '../domain/audit';
 import { isPast, type CouponRecord } from '../domain/coupon';
-import { parseDraft, type PromotionRecord, taxAllowsType } from '../domain/promotion';
+import { parseDraft, type PromotionRecord, taxAllowsPromotion } from '../domain/promotion';
 import { checkoutCustomerOf } from './caller';
 import { couponRefusal, forgetGone, grantCouponInUnit, idOf, invalid } from './coupon-flow';
 import type { PromotionsFailure } from './failures';
@@ -36,7 +36,10 @@ function giftRefusal(
   gift: PointsCouponGift,
   now: Temporal.Instant,
 ): string | null {
-  if (!taxAllowsType(settings.rules, 'BATCH_CODE')) return 'promotions.tax-ruling-pending';
+  const freeDelivery = gift.kind === 'FREE_DELIVERY';
+  if (!taxAllowsPromotion(settings.rules, { type: 'BATCH_CODE', oneDelivery: freeDelivery })) {
+    return 'promotions.tax-ruling-pending';
+  }
   const most = settings.pointsRewardMaxMinor;
   if (most === null || gift.minSpendMinor < 0n) return 'promotions.not-offered';
   if (gift.kind === 'AMOUNT' && (gift.amountMinor < 1n || gift.amountMinor > most)) {
@@ -44,7 +47,7 @@ function giftRefusal(
   }
   if (carrier === null) return null;
   if (carrier.currency !== settings.currency) return 'promotions.not-offered';
-  const terms = { source: 'POINTS' as const, amountMinor: null, endsAt: null };
+  const terms = { source: 'POINTS' as const, amountMinor: null, freeDelivery, endsAt: null };
   return couponRefusal(carrier, terms, settings, now)?.code ?? null;
 }
 

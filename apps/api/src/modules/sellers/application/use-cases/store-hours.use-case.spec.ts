@@ -343,9 +343,8 @@ describe.each(TEST_MARKETS)("a store's opening hours in market %s", (code) => {
     });
     const saved = await save.execute(mine, sent({ expectedVersion: 1 }));
     expect(saved).toMatchObject({ ok: true, value: { specialDays: [] } });
-    expect(rows.get(me)!.specialDays.map(({ date }) => date.toString())).toEqual([
-      yesterday.toString(),
-    ]);
+    // The day before it is only history, and a save never takes history away.
+    expect(rows.get(me)!.specialDays).toEqual([older, evening]);
   });
 
   it.each([

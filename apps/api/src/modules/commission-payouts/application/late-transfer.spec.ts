@@ -16,6 +16,7 @@ import {
 } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
   FixedPayoutPolicy,
+  MemoryPayoutFunding,
   MemoryPayouts,
   NetLedger,
   ScriptedAccess,
@@ -107,6 +108,7 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       cursors: stores.cursors,
+      funding: new MemoryPayoutFunding(),
       ledger: ledger.asRepository(),
       anchors: stores.anchors,
       holds: stores.holds,

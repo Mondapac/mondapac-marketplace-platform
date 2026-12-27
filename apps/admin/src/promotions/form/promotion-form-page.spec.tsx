@@ -98,6 +98,7 @@ const saved: PromotionDetail = {
   platformSplitBps: null,
   seller: null,
   openReviewId: null,
+  openApproval: null,
   rejection: null,
   combinable: true,
   startsAt: NOW,
@@ -329,6 +330,15 @@ describe('the form', () => {
     expect(screen.getAllByRole('group', { name: /^Step/ })).toHaveLength(3);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove' }));
     await waitFor(() => expect(screen.getAllByRole('group', { name: /^Step/ })).toHaveLength(2));
+  });
+
+  it('says that one that ran keeps its test mode and group', async () => {
+    answer(no(400, 'validation.failed', { fields: [{ path: 'testMode', code: 'immutable' }] }));
+    page('CART_CODE', saved);
+    press('Save changes');
+    expect(
+      await screen.findByText(/has already run, so it can’t go back to test mode/),
+    ).toBeTruthy();
   });
 
   it('edits with the version it was opened with, and never its code or type', async () => {

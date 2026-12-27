@@ -1,7 +1,7 @@
 ---
 title: Payout account
 description: Connect your bank account through Stripe, so you can be paid.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/accounting/payout-account
 sources:
@@ -30,6 +30,19 @@ Mondapac pays you through Stripe, a payment company. You give your bank details 
 4. Select **Check status**. Stripe can need some time to check your details.
 
 If you stop halfway, open the page again and select **Continue on Stripe**.
+
+## Keep your payouts coming
+
+We check these before every payout, also when your account is **Enabled**:
+
+- <i class="i-shield-check"></i> **Two-step verification** is on for the owner of the store. If a store has more than one owner, each of them needs it.
+- <i class="i-briefcase"></i> **Your ABN is active** in the business register. You do not need to send anything.
+
+If a check does not pass, your money stays in your balance and [Earnings](/seller/accounting/earnings/) says why. It goes out with a later payout, once the check passes.
+
+:::note[Off by default]
+The check of your ABN is built but switched off. Until we connect the business register, only two-step verification is checked.
+:::
 
 ## What the status means
 

@@ -11,6 +11,20 @@ export const DELIVERY_VIEW_PERMISSION = 'shipping.delivery-settings.view';
 export const DELIVERY_MANAGE_PERMISSION = 'shipping.delivery-settings.manage';
 export const DELIVERY_SETTINGS_PATH = 'shipping/admin/delivery-settings';
 
+// The limits of the page (apps/api platform/dated-limits): two modules, each with its own routes and keys.
+export const DELIVERY_LIMITS_PATH = 'shipping/admin/delivery-limits';
+export const DELIVERY_LIMIT_ACTIONS = {
+  change: 'shipping.delivery-limit.change',
+  cancel: 'shipping.delivery-limit.cancel',
+} as const;
+export const MINIMUM_ORDER_VIEW_PERMISSION = 'sellers.seller.view';
+export const MINIMUM_ORDER_MANAGE_PERMISSION = 'sellers.minimum-order-limit.manage';
+export const MINIMUM_ORDER_LIMIT_PATH = 'sellers/admin/minimum-order-limit';
+export const MINIMUM_ORDER_LIMIT_ACTIONS = {
+  change: 'sellers.minimum-order-limit.change',
+  cancel: 'sellers.minimum-order-limit.cancel',
+} as const;
+
 export const sellerMethodsPath = (sellerId: string): string =>
   `shipping/admin/sellers/${sellerId}/delivery-methods`;
 

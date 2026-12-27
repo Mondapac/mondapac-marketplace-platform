@@ -28,7 +28,8 @@ function widthOf({ fields, regionField, postcodeField }: AddressFormat, index: n
   }
   const key = fields[index]?.key;
   const short = key === postcodeField || key === regionField;
-  return short ? 'col-span-1 md:col-span-2' : 'col-span-2';
+  // On the narrowest phones half a row cuts the text of a select off.
+  return short ? 'col-span-2 min-[22.5rem]:col-span-1 md:col-span-2' : 'col-span-2';
 }
 
 /**
@@ -56,6 +57,7 @@ export function AddressFields({
   readonly search: {
     readonly label: string;
     readonly byHandLabel: string;
+    readonly csrfToken: string;
     readonly held: number;
     readonly onBusy: (busy: boolean) => void;
     readonly onUnpicked: (unpicked: boolean) => void;
@@ -99,6 +101,7 @@ export function AddressFields({
       {finder ? (
         <AddressSearch
           label={finder.label}
+          csrfToken={finder.csrfToken}
           edits={edits}
           held={finder.held}
           onBusy={finder.onBusy}

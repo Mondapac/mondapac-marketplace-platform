@@ -4,7 +4,11 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 export interface OwnLineCommission {
   /** `commissionBase × rate`, rounded the way the ledger rounds. */
   readonly commission: bigint;
-  /** `amount − commission`: what the ledger credits the seller (tax it owes included). */
+  /** The tax rate on that commission; null: no tax applies now. */
+  readonly commissionTaxRateBps: number | null;
+  /** That tax on this commission; 0 without one. */
+  readonly commissionTax: bigint;
+  /** `amount − commission − its tax`: what the ledger credits the seller (tax it owes included). */
   readonly sellerReceives: bigint;
 }
 
@@ -12,7 +16,7 @@ export interface OwnLineCommission {
  * What pricing reads to estimate what the signed-in seller receives for a sale of one of its own
  * Offers (Offer page PR 4, "You receive (est.)"): the line's tax rate (the Offer's published tax
  * category under the tax rates in force) and the seller's own commission on an amount, from
- * `commission-payouts`' `ownCommissionOn`. Both are called with the seller's context unchanged:
+ * `commission-payouts`' `ownCommissionsOn`. Both are called with the seller's context unchanged:
  * the seller comes from the session, so nobody else's rate can be asked. Called before any unit
  * opens. A refusal, a fault or a missing value is null: the estimate then shows no money rather
  * than a guessed one (fail closed).
@@ -28,8 +32,7 @@ export interface OwnCommissionSource {
 
   /**
    * The seller's own commission on each of `amounts` (in the same order), with one read of its
-   * rate: the first amount goes through `ownCommissionOn`, and every amount is then worked out
-   * with the ledger's own rule (`lineCommission`) at that rate. Null when it cannot be read.
+   * rate and of the tax on the commission (`ownCommissionsOn`). Null when it cannot be read.
    */
   commissionsOn(
     context: CallContext,

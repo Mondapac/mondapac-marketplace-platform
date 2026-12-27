@@ -176,8 +176,14 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   {
     key: 'commission-payouts.payout-holds',
     requires: 'commission-payouts.settlement.view',
-    href: null,
+    href: '/held-money?view=held',
     signal: 'age',
+  },
+  {
+    key: 'reviews.disputed',
+    requires: 'reviews.moderation.queue',
+    href: '/reviews/moderation?view=held&reportReason=illness-disputed',
+    signal: 'deadline',
   },
   {
     key: 'reviews.held',
@@ -195,6 +201,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     key: 'sellers.health-queue',
     requires: 'sellers.seller.view',
     href: '/sellers/needs-a-look',
+    signal: 'age',
+  },
+  {
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    key: 'sellers.tax-checks',
+    requires: 'sellers.tax-registration.view',
+    href: '/sellers?taxCheck=open',
     signal: 'age',
   },
   {

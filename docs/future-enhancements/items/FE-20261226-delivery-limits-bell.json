@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-delivery-limits-bell",
+  "area": "admin",
+  "title": "Tell the other admins when a delivery limit changes",
+  "desc": "A change, a cancellation and the start of a limit on Delivery rules are in the history, the audit log and the security events, but nobody gets a bell notice, as the customer wallet has.",
+  "src": "Commission, payouts and money settings PR 7",
+  "date": "2026-12-26",
+  "trig": "The bell notice of the wallet limits (wallet.limit-changed) is merged and a second person changes delivery settings",
+  "prio": "پایین",
+  "status": "موکول"
+}

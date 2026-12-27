@@ -23,10 +23,15 @@ import {
   activityRequestMail,
   aiAccessEnabledMail,
   applicationReceiptMail,
+  areaOpenMail,
+  areaWaitingConfirmMail,
   changesRequestedMail,
+  sellerTermsMail,
+  taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
 import { renderMail } from '../src/modules/notifications/application/typed-mail';
 import {
+  emailSendingTestMail,
   mailTextChangedMail,
   offerQueueBacklogMail,
   seoIndexingChangedMail,
@@ -35,6 +40,7 @@ import {
 import {
   firstProductLiveMail,
   noProductYetMail,
+  payoutAccountReminderMail,
   sellerNewOrderMail,
   sellerOrderDisputedMail,
 } from '../src/modules/notifications/application/seller-mails';
@@ -85,9 +91,13 @@ import {
   type TypedMailId,
 } from '../src/platform/mail/texts/mail-registry';
 import { MAIL_PARTS as AUTOMATIC_MAILS } from '../src/platform/mail/texts/parts/automatic-mails';
+import { MAIL_PARTS as CREDIT_MAILS } from '../src/platform/mail/texts/parts/credit-mails';
+import { MAIL_PARTS as LEGAL_MAILS } from '../src/platform/mail/texts/parts/legal-mails';
 import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
+import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
+import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
@@ -174,6 +184,7 @@ function noticeSamples(): Sample[] {
     sellerNewOrderMail({ reference, lines: [{ name: tea, quantity: 2 }] }, NO_EDITED_TEXTS),
     sellerOrderDisputedMail({ reference }, NO_EDITED_TEXTS),
     firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
+    payoutAccountReminderMail({ panelUrl }, NO_EDITED_TEXTS),
     noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
     ...Object.values(commissionChangeMails(panelUrl)),
     offerQueueBacklogMail(
@@ -181,6 +192,7 @@ function noticeSamples(): Sample[] {
       NO_EDITED_TEXTS,
     ),
     seoIndexingChangedMail({ indexing: 'on', version: 7, marketId: 'AU' }, NO_EDITED_TEXTS),
+    emailSendingTestMail('AU'),
     mailTextChangedMail({
       action: 'published',
       emails: 'Order confirmation',
@@ -205,7 +217,9 @@ function noticeSamples(): Sample[] {
 /** The customer mails with typed parts, every optional part shown; those with values of their own are below. */
 function typedSamples(): Sample[] {
   const footer = renderTemplate('marketing-footer', 'en-AU', NOTIFICATION_VALUES).text;
-  const own: readonly string[] = [...Object.keys(AUTOMATIC_MAILS), ...Object.keys(POINTS_MAILS)];
+  const own: readonly string[] = [AUTOMATIC_MAILS, CREDIT_MAILS, POINTS_MAILS, LEGAL_MAILS].flatMap(
+    Object.keys,
+  );
   const ids = (Object.keys(TRANSLATED_MAILS) as TypedMailId[]).filter(
     (id) => id.startsWith('notifications.') && !own.includes(id),
   );
@@ -299,6 +313,17 @@ function pointsChangeSamples(): Sample[] {
   return [{ name: 'notifications-points-change', ...mail }];
 }
 
+/** The mail about a new version of the Terms of use (lawyer's answer 24). */
+function termsChangeSamples(): Sample[] {
+  const mail = termsChangeMail({
+    appliesFrom: Temporal.PlainDate.from('2027-02-26'),
+    termsUrl: 'https://www.mondapac.com.au/terms',
+    locale: 'en-AU',
+    edited: NO_EDITED_TEXTS,
+  });
+  return [{ name: 'notifications-terms-change', ...mail }];
+}
+
 /** The reminder that unused points end (marketing PR 6.7). */
 function pointsEndingSamples(): Sample[] {
   const mail = pointsEndingMail({
@@ -310,6 +335,20 @@ function pointsEndingSamples(): Sample[] {
     locale: 'en-AU',
   });
   return [{ name: 'notifications-points-ending', ...mail }];
+}
+
+/** The mail about store credit that was settled before the account is deleted. */
+function creditSettledSamples(): Sample[] {
+  const mail = creditSettledMail({
+    settled: {
+      promo: { amount: 500n, currency: 'AUD' },
+      refund: { amount: 1200n, currency: 'AUD' },
+      refundOutcome: 'paid-back',
+    },
+    edited: NO_EDITED_TEXTS,
+    locale: 'en-AU',
+  });
+  return [{ name: 'notifications-credit-settled', ...mail }];
 }
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */
@@ -521,6 +560,64 @@ function sellerNoticeSamples(): Sample[] {
         NO_EDITED_TEXTS,
       ),
     ),
+    ...(
+      [
+        'asked',
+        'asked-stops',
+        'asked-while-stopped',
+        'reminder',
+        'reminder-stops',
+        'stopped',
+      ] as const
+    ).map((state) =>
+      account(
+        `sellers-seller-terms-${state}`,
+        'sellers.seller-terms',
+        sellerTermsMail(
+          {
+            state,
+            lastDay: 'Tuesday 26 January (AEST)',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        state,
+      ),
+    ),
+    account(
+      'sellers-area-waiting-confirm',
+      'sellers.area-waiting-confirm',
+      areaWaitingConfirmMail(
+        {
+          postcode: '4119',
+          link: 'https://www.mondapac.com.au/sell/waiting-list#w1.TOKEN',
+        },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    account(
+      'sellers-area-open',
+      'sellers.area-open',
+      areaOpenMail(
+        { postcode: '4119', signUpPage: 'https://www.mondapac.com.au/sell' },
+        NO_EDITED_TEXTS,
+      ),
+    ),
+    ...(['warns', 'may-close', 'closed'] as const).map((buying) =>
+      account(
+        `sellers-tax-difference-${buying}`,
+        'sellers.tax-difference',
+        taxDifferenceMail(
+          {
+            buying,
+            settleBy: 'Sunday 10 January (AEST)',
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        buying,
+      ),
+    ),
     account(
       'sellers-ai-access-enabled',
       'sellers.ai-access-enabled',
@@ -659,7 +756,9 @@ const LISTED: readonly LaterSample[] = [
     ...typedSamples(),
     ...automaticSamples(),
     ...pointsChangeSamples(),
+    ...termsChangeSamples(),
     ...pointsEndingSamples(),
+    ...creditSettledSamples(),
     ...campaignSamples(),
     ...sellerNoticeSamples(),
   ].map((sample) => [sample.name, () => Promise.resolve(sample)] as const),
@@ -776,6 +875,7 @@ describe('the registry of every mail (email texts plan PR 0.1)', () => {
       'identity.mail.password-changed.admin',
       'identity.mail.reset-password.admin',
       'identity.mail.second-factor-changed.admin',
+      'notifications.email-sending-test',
       'notifications.mail-text-changed',
     ]);
   });

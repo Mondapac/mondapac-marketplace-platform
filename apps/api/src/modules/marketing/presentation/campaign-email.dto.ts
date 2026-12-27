@@ -150,7 +150,7 @@ export class CampaignEmailBody {
 export class CampaignEmailRecipientsBody {
   @ApiProperty() sent!: number;
   @ApiProperty({ description: 'Got nothing on purpose, to compare with.' }) heldOut!: number;
-  @ApiProperty({ description: 'Already had two marketing emails that week.' })
+  @ApiProperty({ description: 'Already had the most marketing messages the rule in force allows.' })
   weeklyLimit!: number;
   @ApiProperty({ description: 'Withdrew the consent before their turn.' }) noConsent!: number;
   @ApiProperty({ description: 'No confirmed address; for a notification, no device left.' })

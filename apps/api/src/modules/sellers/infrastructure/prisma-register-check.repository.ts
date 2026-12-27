@@ -43,6 +43,7 @@ interface Row {
   readonly registerRegistered: boolean | null;
   readonly registerRegisteredFrom: Date | null;
   readonly registerAnswerAt: Date | null;
+  readonly shownNameHash: Uint8Array | null;
 }
 
 const taxOf = (
@@ -58,7 +59,8 @@ const taxColumns = ({ registered, registeredFrom }: RegisterTaxAnswer) => ({
   registerRegisteredFrom: registeredFrom === null ? null : fromLocalDate(registeredFrom),
 });
 
-function checkOf(row: Row): RegisterCheck {
+/** The stored row as the domain knows it; a row that breaks the rules throws. */
+export function registerCheckOf(row: Row): RegisterCheck {
   // The CHECK keeps it >= 1; a value outside it is a fault of the data, never a version to trust.
   if (!Number.isSafeInteger(row.comparedFileVersion) || row.comparedFileVersion < 1) {
     throw new StoredRegisterCheckError('compared_file_version');
@@ -87,10 +89,12 @@ function checkOf(row: Row): RegisterCheck {
       row.registerAnswerAt?.getTime() === row.checkedAt.getTime()
         ? taxOf(row)
         : NO_REGISTER_TAX_ANSWER,
+    // Used only for the file version of this answer, so what an older node left behind does no harm.
+    shownNameHash: row.shownNameHash === null ? null : new Uint8Array(row.shownNameHash),
   };
 }
 
-const COLUMNS = {
+export const REGISTER_CHECK_COLUMNS = {
   outcome: true,
   mismatches: true,
   definiteNegativeAt: true,
@@ -101,6 +105,7 @@ const COLUMNS = {
   registerRegistered: true,
   registerRegisteredFrom: true,
   registerAnswerAt: true,
+  shownNameHash: true,
 } as const;
 
 /**
@@ -136,9 +141,9 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
           identifierIndex: Uint8Array.from(index),
         },
       },
-      select: COLUMNS,
+      select: REGISTER_CHECK_COLUMNS,
     });
-    return row === null ? null : checkOf(row);
+    return row === null ? null : registerCheckOf(row);
   }
 
   async record(
@@ -164,6 +169,7 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       comparedFileVersion: write.comparedFileVersion,
       ...taxColumns(write.tax ?? NO_REGISTER_TAX_ANSWER),
       registerAnswerAt: at,
+      shownNameHash: write.shownNameHash == null ? null : Uint8Array.from(write.shownNameHash),
     };
     // Only a row at this version or an older one is replaced (L1): the latest answer of the
     // newest version wins, whatever the order in which the writers commit.
@@ -205,9 +211,16 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
     }
     const stored = await transaction.sellersRegisterCheck.findUniqueOrThrow({
       where: { marketId: market.marketId, marketId_sellerId_identifierIndex: key },
-      select: COLUMNS,
+      select: REGISTER_CHECK_COLUMNS,
     });
-    return checkOf(stored);
+    return registerCheckOf(stored);
+  }
+
+  async forgetShownNames(market: MarketContext, sellerId: Id<'Seller'>): Promise<void> {
+    await this.prisma.tx(market).sellersRegisterCheck.updateMany({
+      where: { marketId: market.marketId, sellerId, shownNameHash: { not: null } },
+      data: { shownNameHash: null },
+    });
   }
 
   async log(
@@ -243,12 +256,13 @@ export class PrismaRegisterCheckRepository implements RegisterCheckRepository {
       take: limit,
     });
     return rows.map((row) => {
-      const { outcome, checkedBy } = checkOf({
+      const { outcome, checkedBy } = registerCheckOf({
         ...row,
         mismatches: [],
         definiteNegativeAt: null,
         comparedFileVersion: 1,
         registerAnswerAt: null,
+        shownNameHash: null,
       });
       return {
         index: identifierIndexKeyOf(row.identifierIndex),

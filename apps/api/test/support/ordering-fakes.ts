@@ -80,6 +80,8 @@ import type {
   ShipToPurgeCursor,
   ShipToRetentionRepository,
 } from '../../src/modules/ordering/application/ports/ship-to-retention.repository';
+import type { PaymentWindow } from '../../src/modules/ordering/domain/payment-window';
+import type { PaymentWindowRepository } from '../../src/modules/ordering/application/ports/payment-window.repository';
 import type { PaymentAttemptLimits } from '../../src/modules/ordering/application/ports/payment-attempt-limits';
 import type {
   CardPaymentFailure,
@@ -140,6 +142,7 @@ import {
   type DeliveredPaidGoodsCursor,
   type PaidGoodsRefund,
 } from '../../src/modules/ordering/domain/paid-goods';
+import { reverseRefundTax } from '../../src/modules/tax/application/reverse-flow';
 import { buyerFirstOf } from '../../src/modules/ordering/domain/buyer-first';
 import { collectDeadlineOf, readyDeadlineOf } from '../../src/modules/ordering/domain/acceptance';
 import type { PickupCodeRepository } from '../../src/modules/ordering/application/ports/pickup-code.repository';
@@ -532,6 +535,24 @@ export interface ShipToOrder {
   readonly marketId: string;
   shipTo: string | null;
   readonly facts: ShipToSettlementFacts;
+}
+
+/** The changes of the payment time limit per Market, in memory, oldest first. */
+export class MemoryPaymentWindows implements PaymentWindowRepository {
+  readonly rows = new Map<string, PaymentWindow[]>();
+  /** Set to make the next reads fail. */
+  down = false;
+
+  latest(market: MarketContext) {
+    if (this.down) return Promise.reject(new Error('the database is down'));
+    return Promise.resolve(this.rows.get(market.marketId)?.at(-1) ?? null);
+  }
+  append(market: MarketContext, next: PaymentWindow) {
+    const known = this.rows.get(market.marketId) ?? [];
+    if (known.length !== next.version - 1) return Promise.resolve(false);
+    this.rows.set(market.marketId, [...known, next]);
+    return Promise.resolve(true);
+  }
 }
 
 /** The ship-to retention setting per Market and the orders the purge clears, in memory. */
@@ -1056,6 +1077,7 @@ export class MemoryOrders implements OrderRepository {
       shipToSealed: order.shipToSealed,
       currency: order.total.currency,
       confirmedAt: order.confirmedAt!,
+      commissionTax: order.commissionTax ?? null,
       lines: order.lines.filter((line) => line.sellerOrderId === sellerOrder.id),
     };
   }
@@ -2221,6 +2243,10 @@ export class FakeCommission implements CommissionPayoutsFacade {
   recordSellerCashbackReturn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
+  /** Ordering never charges a seller for its points (loyalty does). */
+  recordSellerPoints(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
   /** Ordering never asks for a payout anchor (promotions does). */
   sellerOrderPayoutAnchor(): Promise<never> {
     return Promise.reject(new Error('not used'));
@@ -2234,6 +2260,9 @@ export class FakeCommission implements CommissionPayoutsFacade {
   }
   /** Ordering never asks for the seller's own commission preview. */
   ownCommissionOn(): Promise<never> {
+    return Promise.reject(new Error('not used'));
+  }
+  ownCommissionsOn(): Promise<never> {
     return Promise.reject(new Error('not used'));
   }
   recordSellerOrderPaid(
@@ -2528,6 +2557,12 @@ export class FakeLabels implements OrderLabels {
     return Promise.resolve(this.customers);
   }
 
+  maySeeCustomer() {
+    this.calls.push({ lookup: 'customers', count: 1 });
+    if (this.fail.has('customers')) return Promise.reject(new Error('customers'));
+    return Promise.resolve(!this.customerSearchDenied);
+  }
+
   customerAccountsMatching(
     _context: CallContext,
     term: string,
@@ -2674,6 +2709,8 @@ export class FakeTax implements TaxFacade {
   readonly registered = new Map<string, SellerRegistration>();
   /** Mondapac's own registration; without a period it is unknown. */
   own: TaxAnswer['own'] = { registered: null, periodId: null };
+  /** The tax on the commission now; null: none. */
+  commission: TaxAnswer['commission'] = null;
   /** The rate of a delivery when it has its own; `rateBps` otherwise. */
   deliveryRateBps: number | null = null;
   /** Run after the first call answered: a fact that changed between the two calls of checkout. */
@@ -2686,26 +2723,13 @@ export class FakeTax implements TaxFacade {
   categoryRates(): ReturnType<TaxFacade['categoryRates']> {
     return Promise.reject(new Error('categoryRates is not used by checkout'));
   }
-  /** The tax module's reversal arithmetic: per-unit shares, then cumulative half-up shares. */
+  /** The tax module's own arithmetic. */
   reverseRefundTax(
     _c: CallContext,
     input: Parameters<TaxFacade['reverseRefundTax']>[1],
   ): ReturnType<TaxFacade['reverseRefundTax']> {
     if (this.failure !== null) return Promise.resolve(err(this.failure));
-    const halfUp = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);
-    return Promise.resolve(
-      ok({
-        lines: input.lines.map(({ tax, quantity, unitsBefore, units }) => {
-          const base = tax / BigInt(quantity);
-          const remainder = Number(tax % BigInt(quantity));
-          const extra = Math.max(0, Math.min(unitsBefore + units, remainder) - unitsBefore);
-          return base * BigInt(units) + BigInt(extra);
-        }),
-        charges: input.charges.map(({ tax, gross, before, after }) =>
-          gross === 0n ? 0n : halfUp(tax * after, gross) - halfUp(tax * before, gross),
-        ),
-      }),
-    );
+    return Promise.resolve(reverseRefundTax(input));
   }
   calculateTax(
     _c: CallContext,
@@ -2740,6 +2764,7 @@ export class FakeTax implements TaxFacade {
         strategyId: this.strategyId,
         registrations,
         own: this.own,
+        commission: this.commission,
         lines: (this.dropLast ? lines.slice(0, -1) : lines).map((line) => {
           const { supplier } = line;
           const unregistered =

@@ -88,10 +88,12 @@ unit that writes; naming the points asks for none.
 - **One version holds the whole promise:** rates, rewards and `expiry_months` (points end after so many
   months without a purchase). It is published whole and never changes. `expectedVersion` is the highest
   number, so two admins never overwrite each other; the same promise again writes nothing and asks no code.
-- **A loss needs 60 days (R20).** The server compares the draft with the version in force
+- **A loss needs notice (R20).** The days are the law and tax rule `points-notice` (ADR-0076, 30 to 365; it
+  starts with 60), read when the page is shown and when a version is published; unreadable: `loyalty.unavailable`. The server compares the draft with the version in force
   (`domain/program-losses.ts`): any lower rate at any order amount, a reward that is gone, off, dearer or
-  worse, or a shorter life. Such a version starts on a Market day at least 61 days later (one day is for
-  sending the notices). The CHECK `program_versions_notice_check` holds 60 days, whoever writes. The admin
+  worse, or a shorter life. Such a version starts on a Market day at least one day more than that later (the day is for
+  sending the notices), and keeps its start when the rule changes. The CHECK `program_versions_notice_check` holds the
+  least the rule allows, 30 days, whoever writes. The admin
   is never asked whether it is a loss. `loyalty.lossNoticeOn` (AU true) is
   the emergency stop of losses: off, one is refused (`loyalty.loss-notice-off`).
 - **Buyers are told by email** (`notifications.points-change-notices`, every 15 minutes, while the change
@@ -108,7 +110,7 @@ unit that writes; naming the points asks for none.
 - **Limits** are Market config: `loyalty.maxRewardMinor` (one reward) and `loyalty.maxReturnBps` (what the
   points of a purchase may give back, also of the points buyers hold from earlier, higher rates). A free
   delivery and a month of a plan have no price, so they cost at least `loyalty.minDeliveryPoints` and
-  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the 60 days of a loss. Every rate that was ever in force counts, also while the program was off, so a
+  `loyalty.minPlanMonthPoints`: a mistyped reward would stand for the notice of a loss. Every rate that was ever in force counts, also while the program was off, so a
   mistyped high rate keeps cheap rewards out for good: this fails safe. The cost check prices points by the reward that gives the most money
   for them; free deliveries and plan months have no fixed price and are not in it. The month's figure uses
   reporting's sales of the last 30 days and is left out when those are unknown or not for this admin.
@@ -441,6 +443,45 @@ prices them and gives them.
 - An event that is dead leaves a row in `promotions.referral_points` without entries here
   (FE-20261226-referral-points-not-given-check).
 
+## Extra points a shop pays for (PR 6.8, ADR-0081)
+
+A shop gives extra points on its own goods and pays Mondapac for them. **Closed:** `ClosedShopPointsGate` always says
+no, and `loyalty.shopPoints.enabled` is off in Australia.
+
+- **What a shop sets** (`loyalty.shop_terms`, `loyalty.own-shop-points.manage`): whole extra points per major unit, up
+  to `maxPerMajor` of the Market (AU 5), on all it sells or on up to 50 products. One arrangement a shop. 0 turns it off,
+  also while the gate is closed. Each save is a new version; an order takes the one in force when it was placed.
+- **The price** (`loyalty.shop_prices`): what 100 points cost a shop, without tax. An admin sets it with
+  `loyalty.program.publish` and a two-step code; until then it is `startPricePer100Minor` (AU A$1.00). A shop keeps the
+  price it saved with. The admin route also answers what 100 points are worth to a buyer at most (`worthPer100Minor`):
+  above the price Mondapac pays the difference, and a shop could buy points for its friends at a profit.
+- **When they are given.** With the points of the order, in the same unit, only on a part that has points of its own.
+  Rounded down per part. No points for what store credit paid, nor in the buyer's own shop.
+- **They follow their part** (`loyalty.shop_points`): final with it, gone with it. A refund takes back the share of the
+  goods they were for: with chosen products, only a refund of those. Entries have the source `SHOP`.
+- **The highest price**: at the most points a shop can give, they cost at most half of the goods, before tax
+  (`highestPriceFor`; A$10 for 100 points in AU). Above the sale the seller ledger would refuse the charge for good. The
+  Market file is refused as well when its start price is higher.
+- **The charge** (`loyalty.shop_charges`): written when the points become final, returned in part when a later refund
+  takes some back. Posted to the seller ledger after the unit, and again by the job every 15 minutes while `posted_at`
+  is empty. Rows that stay empty for hours mean the seller ledger refuses them: see the log of
+  `loyalty.settle-due-points`.
+- **Points that end unused** give nothing back to the shop (owner decision).
+- **An erased buyer**: waiting extra points end without a charge. A refund after the erasure gives the shop nothing
+  back: the closed account takes no entry any more.
+- **Pages**: the shop sets it on Marketing › Extra points (hidden while closed, except for a shop that still has it on);
+  the admin sets the price on the Points program page.
+- **What a buyer sees**: `mine/earning?shops=...` answers the shops that give extra points now, for up to 50 shops.
+
+**The tax answers** are recorded under the topic `seller-points` of the tax module. It is on hold, so a confirmed answer
+opens nothing yet, and nothing reads it. An answer of `gifts-and-credit` that cannot be read closes a request; the job of an
+order tries again.
+
+**Before the gate opens:** the document a shop gets for the charge, the adviser's open answers, `own-registration` and
+`seller-points` read in place of `ClosedShopPointsGate` and the topic taken off hold, FE-20261226-shop-points-in-reports and
+FE-20261226-shop-points-worth-above-price, and `mine/earning` names only products that are published and that the shop
+sells (today a shop can name any product id, which gives nothing).
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
@@ -448,6 +489,11 @@ and usable points end with one EXPIRY row and the account closes for good, also 
 a late order event writes nothing. A redemption that is HELD ends without its reward. The rows stay with ids only. A shortage stays on the closed account.
 
 ## Deploy
+
+PR 6.8: migrations `loyalty_shop_points`, `ledger_seller_points_kinds` and `ledger_seller_points_kinds_validate`, then
+API and worker together, then the panels. `down.sql` refuses once a price or a shop's terms are saved, or a charge is in
+the seller ledger. From the first charge on never roll the code back past it: older code leaves the charge out of the
+balance and pays the shop too much.
 
 PR 6.7, part 2: migration `referral_points` (promotions and loyalty), then API and worker together, then the admin
 panel and the site, before a program with points is published: an older worker does not know the event, and an

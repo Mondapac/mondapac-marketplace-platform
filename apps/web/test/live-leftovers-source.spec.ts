@@ -18,10 +18,6 @@ vi.mock('next-intl/server', () => ({
   getTranslations: () => Promise.resolve((key: string) => key),
   getLocale: () => Promise.resolve('en'),
 }));
-vi.mock('../src/delivery/places-server.ts', () => ({
-  placesDeps: () => ({}),
-  lookupIsLive: () => false,
-}));
 vi.mock('../src/delivery/map-config.ts', async (actual) => ({
   ...(await actual<typeof MapConfigModule>()),
   mapConfig: () => null,

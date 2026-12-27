@@ -29,7 +29,12 @@ import {
   type LedgerEntry,
   type LedgerKind,
 } from '../domain/ledger';
-import { HOLD_REASONS, type HoldOrigin, type HoldReason } from '../domain/payout-hold';
+import {
+  HOLD_REASONS,
+  isReleasableByHand,
+  type HoldOrigin,
+  type HoldReason,
+} from '../domain/payout-hold';
 import {
   HOLD_EXPORT_COLUMNS,
   HOLD_LIST_STATUSES,
@@ -87,10 +92,7 @@ const HOLD_ROW_RULES: readonly RowActionRule<PayoutHoldRecord>[] = [
   {
     id: 'release',
     permission: COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE.key,
-    // The panel's rule (apps/admin `canReleaseHold`): an admin's hold, or a suspended seller's.
-    // The system's own holds (a dispute, a refund, a waiting period) end by themselves.
-    when: (hold) =>
-      hold.releasedAt === null && (hold.origin === 'admin' || hold.reason === 'seller-suspended'),
+    when: (hold) => hold.releasedAt === null && isReleasableByHand(hold),
   },
 ];
 
@@ -102,7 +104,7 @@ export const HOLD_DEFAULT_PAGE_SIZE = 100;
 export const SELLER_PAGE_MAX_PAGE_SIZE = 100;
 /** Chosen rows one export may name. */
 export const SELLER_PAGE_EXPORT_MAX_IDS = 200;
-const EXPORT_CHUNK = 500;
+export const EXPORT_CHUNK = 500;
 const AMOUNT = /^[0-9]{1,15}$/;
 
 export type SellerPageListFailure =
@@ -321,14 +323,16 @@ export interface SellerLedgerPage extends Omit<LedgerView, 'entries'> {
   readonly pageSize: number;
 }
 
-function ledgerFilterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): LedgerListFilter {
+/** The kind, side, recorded window and amounts of a ledger query. */
+export function ledgerSelectorOf(
+  fields: Fields,
+  input: Input,
+): Omit<LedgerListFilter, 'sellerId' | 'reference'> {
   const kind = oneOf(fields, 'kind', input.kind, LEDGER_KINDS);
   const side = oneOf(fields, 'side', input.side, ['credit', 'debit'] as const);
   let kinds: readonly LedgerKind[] | null = null;
   if (side !== null) kinds = LEDGER_KINDS.filter((k) => isCredit(k) === (side === 'credit'));
   if (kind !== null) kinds = (kinds ?? LEDGER_KINDS).filter((k) => k === kind);
-  // An order or seller order id, exact; never echoed or logged.
-  const reference = idOf<'Order'>(fields, 'q', input.q);
   const { from, to } = instantWindow(fields, input);
   const amount = (path: 'minAmount' | 'maxAmount'): bigint | null => {
     const value = input[path];
@@ -342,7 +346,13 @@ function ledgerFilterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): L
   if (minAmount !== null && maxAmount !== null && minAmount > maxAmount) {
     fields.push({ path: 'maxAmount', code: 'range' });
   }
-  return { sellerId, kinds, reference, from, to, minAmount, maxAmount };
+  return { kinds, from, to, minAmount, maxAmount };
+}
+
+function ledgerFilterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): LedgerListFilter {
+  // An order or seller order id, exact; never echoed or logged.
+  const reference = idOf<'Order'>(fields, 'q', input.q);
+  return { sellerId, reference, ...ledgerSelectorOf(fields, input) };
 }
 
 const ledgerView = (entry: LedgerEntry): LedgerEntryView => ({
@@ -361,7 +371,7 @@ const ledgerView = (entry: LedgerEntry): LedgerEntryView => ({
   recordedAt: entry.recordedAt,
 });
 
-const decodeLedgerCursor = (value: unknown): LedgerListCursor | null => {
+export const decodeLedgerCursor = (value: unknown): LedgerListCursor | null => {
   const decoded = decodeCursor<'LedgerEntry'>(value);
   return decoded === null ? null : { recordedAt: decoded.at, entryId: decoded.id };
 };
@@ -447,7 +457,7 @@ export async function listSellerLedger(
 }
 
 /** The panel's words for the kinds (apps/admin messages, the ledger card's `kind`). */
-const KIND_LABELS: Readonly<Record<LedgerKind, string>> = Object.freeze({
+export const KIND_LABELS: Readonly<Record<LedgerKind, string>> = Object.freeze({
   sale: 'Sale',
   shipping: 'Shipping',
   commission: 'Commission',
@@ -456,10 +466,14 @@ const KIND_LABELS: Readonly<Record<LedgerKind, string>> = Object.freeze({
   'refund-commission': 'Commission returned',
   'dispute-debit': 'Dispute debit',
   'dispute-reinstate': 'Dispute reinstated',
-  'cashback-seller': 'Cashback for your customer',
+  'cashback-seller': 'Cashback to exclusive customers',
   'refund-cashback-seller': 'Cashback returned',
   'commission-tax': 'Tax on commission',
   'refund-commission-tax': 'Tax on commission returned',
+  'seller-points': 'Extra points for buyers',
+  'seller-points-tax': 'Tax on extra points',
+  'refund-seller-points': 'Extra points returned',
+  'refund-seller-points-tax': 'Tax on extra points returned',
 });
 
 const LEDGER_BASE_HEADERS = [
@@ -471,7 +485,8 @@ const LEDGER_BASE_HEADERS = [
   'Order ID',
   'Seller order ID',
 ] as const;
-const LEDGER_HEADERS: Readonly<Record<LedgerExportColumn, readonly string[]>> = {
+/** The optional export columns, shared with the Market-wide Ledger page. */
+export const LEDGER_HEADERS: Readonly<Record<LedgerExportColumn, readonly string[]>> = {
   occurred: ['Occurred'],
   'order-line': ['Order line ID'],
   rate: ['Rate (bps)'],
@@ -481,7 +496,7 @@ const LEDGER_HEADERS: Readonly<Record<LedgerExportColumn, readonly string[]>> = 
   'entry-id': ['Entry ID'],
 };
 
-function ledgerCell(column: LedgerExportColumn, entry: LedgerEntry): ExportCell {
+export function ledgerCell(column: LedgerExportColumn, entry: LedgerEntry): ExportCell {
   switch (column) {
     case 'occurred':
       return entry.occurredAt.toString();

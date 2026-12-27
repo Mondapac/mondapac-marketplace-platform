@@ -64,8 +64,9 @@ export interface LimitDependencies<S extends string> {
   /** The subject-bound, locked admin actions of the module. */
   readonly stepUpActions: {
     readonly change: string;
-    readonly approve: string;
     readonly cancel: string;
+    /** Only for a module with a limit that needs a second admin. */
+    readonly approve?: string;
   };
   /** Records the decision inside the open unit; a throw rolls it back. */
   readonly record: (context: CallContext, decision: LimitDecision<S>) => Promise<void>;

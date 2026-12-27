@@ -12,7 +12,8 @@ import type {
  */
 export interface WalletWorkQueueFacade {
   /**
-   * The admin credits waiting for a second admin's decision, not expired. Key
+   * The admin credits and the settlements of a customer's credit that wait for a second admin's
+   * decision, not expired. Key
    * `wallet.credit.view`.
    */
   creditRequests(

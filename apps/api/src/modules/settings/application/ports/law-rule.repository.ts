@@ -1,7 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { LawRule, LawRuleVersion } from '../../domain/law-rules';
+import type { RetentionRule } from '../../../../platform/retention/retention-periods';
+import type { LawRule, LawRuleHold, LawRuleVersion } from '../../domain/law-rules';
 
-/** `settings.law_rule_versions` (ADR-0076), scoped by the Market; every method runs in the open unit. */
+/**
+ * `settings.law_rule_versions` and `settings.law_rule_holds` (ADR-0076), scoped by the Market; every
+ * method runs in the open unit.
+ */
 export interface LawRuleRepository {
   /** Every version of every rule that is not cancelled. */
   live(market: MarketContext): Promise<readonly LawRuleVersion[]>;
@@ -21,6 +25,14 @@ export interface LawRuleRepository {
     id: Id<'LawRuleVersion'>,
     end: NonNullable<LawRuleVersion['cancelled']>,
   ): Promise<boolean>;
+
+  /** The last hold decision of every rule that ever had one. */
+  lastHolds(market: MarketContext): Promise<readonly LawRuleHold[]>;
+  /** The last hold decision of a rule; null: never one. */
+  lastHold(market: MarketContext, rule: RetentionRule): Promise<LawRuleHold | null>;
+  /** The latest hold decisions, newest first. */
+  holdHistory(market: MarketContext, limit: number): Promise<readonly LawRuleHold[]>;
+  addHold(market: MarketContext, hold: LawRuleHold): Promise<void>;
 }
 
 export const LAW_RULE_REPOSITORY = Symbol('LAW_RULE_REPOSITORY');

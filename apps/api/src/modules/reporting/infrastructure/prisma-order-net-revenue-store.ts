@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { ReportingFactConflict } from '../application/ports/fact-store';
 import type {
+  FeeChargeFact,
   OrderNetRevenueStore,
   OrderReads,
   PaidOrder,
@@ -50,6 +51,7 @@ const SELECT = {
   feeAmount: true,
   feeState: true,
   feeReadAt: true,
+  feesComplete: true,
   lostDisputeAmount: true,
   disputeState: true,
   disputeReadAt: true,
@@ -58,6 +60,16 @@ const SELECT = {
 /** A stored part; null while its owner was never read. The CHECKs hold the states to their list. */
 const partOf = (state: string, amount: bigint | null, readAt: Date | null): ReadOf<Part> | null =>
   readAt === null ? null : { value: { state, amount } as Part, readAt: toInstant(readAt) };
+
+const feesPartOf = (row: {
+  readonly feeState: string;
+  readonly feeAmount: bigint | null;
+  readonly feeReadAt: Date | null;
+  readonly feesComplete: boolean | null;
+}): OrderReads['fees'] => {
+  const part = partOf(row.feeState, row.feeAmount, row.feeReadAt);
+  return part && { ...part, value: { ...part.value, complete: row.feesComplete } };
+};
 
 /**
  * {@link OrderNetRevenueStore} on `reporting.order_net_revenue`, through `PrismaService.tx(market)`
@@ -69,6 +81,63 @@ export class PrismaOrderNetRevenueStore implements OrderNetRevenueStore {
     private readonly prisma: PrismaService,
     private readonly now: () => Temporal.Instant,
   ) {}
+
+  async putFeeCharges(market: MarketContext, fees: readonly FeeChargeFact[]): Promise<void> {
+    if (fees.length === 0) return;
+    const client = this.prisma.tx(market);
+    const recordedAt = toDate(this.now());
+    // Id order, so two units insert in one order.
+    const sorted = [...fees].sort((a, b) => byText(a.feeChargeId, b.feeChargeId));
+    const rows = sorted.map((fee) => ({
+      feeChargeId: fee.feeChargeId,
+      orderId: fee.orderId,
+      kind: fee.kind,
+      currency: fee.currency,
+      amount: fee.amount,
+      taxAmount: fee.tax,
+      chargedAt: toDate(fee.chargedAt),
+      chargedDay: dayToDate(fee.chargedDay),
+    }));
+    await client.reportingFeeCharge.createMany({
+      data: rows.map((row) => ({
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        ...row,
+        recordedAt,
+      })),
+      skipDuplicates: true,
+    });
+    const stored = await client.reportingFeeCharge.findMany({
+      where: {
+        marketId: market.marketId,
+        feeChargeId: { in: rows.map((row) => row.feeChargeId) },
+      },
+      select: {
+        feeChargeId: true,
+        orderId: true,
+        kind: true,
+        currency: true,
+        amount: true,
+        taxAmount: true,
+        chargedAt: true,
+      },
+    });
+    const byId = new Map(stored.map((row) => [row.feeChargeId, row]));
+    for (const fee of rows) {
+      const row = byId.get(fee.feeChargeId);
+      if (
+        row === undefined ||
+        row.orderId !== fee.orderId ||
+        row.kind !== fee.kind ||
+        row.currency !== fee.currency ||
+        row.amount !== fee.amount ||
+        row.taxAmount !== fee.taxAmount ||
+        row.chargedAt.getTime() !== fee.chargedAt.getTime()
+      ) {
+        throw new ReportingFactConflict('fee-charge', fee.feeChargeId);
+      }
+    }
+  }
 
   async lock(market: MarketContext, orders: readonly PaidOrder[]): Promise<readonly StoredOrder[]> {
     const wanted = new Map(orders.map((order) => [order.orderId as string, order]));
@@ -138,7 +207,7 @@ export class PrismaOrderNetRevenueStore implements OrderNetRevenueStore {
                   readAt: toInstant(row.goodsReadAt),
                 },
           cashback: partOf(row.cashbackState, row.cashbackAmount, row.cashbackReadAt),
-          fees: partOf(row.feeState, row.feeAmount, row.feeReadAt),
+          fees: feesPartOf(row),
           lostDisputes: partOf(row.disputeState, row.lostDisputeAmount, row.disputeReadAt),
         },
       };
@@ -293,6 +362,7 @@ export class PrismaOrderNetRevenueStore implements OrderNetRevenueStore {
         feeState: figure.fees.state,
         feeAmount: figure.fees.amount,
         feeReadAt: readAt(reads.fees),
+        feesComplete: reads.fees?.value.complete ?? null,
         disputeState: figure.lostDisputes.state,
         lostDisputeAmount: figure.lostDisputes.amount,
         disputeReadAt: readAt(reads.lostDisputes),

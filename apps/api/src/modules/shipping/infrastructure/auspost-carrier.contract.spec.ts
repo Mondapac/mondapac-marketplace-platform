@@ -1,4 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
+import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -9,23 +10,16 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
 import { CircuitBreaker } from './circuit-breaker';
-import {
-  ConfigAusPostPolicy,
-  type AusPostConfig,
-  type AusPostCredentials,
-} from './config-auspost-policy';
+import { ConfigAusPostPolicy, type AusPostConfig } from './config-auspost-policy';
 import {
   AUSPOST_TRACKING_URL,
   AusPostCarrier,
   QUOTE_CACHE_MS,
   toFleetStatus,
 } from './auspost-carrier';
-import {
-  AUSPOST_API_PREFIX,
-  AUSPOST_API_URLS,
-  AusPostHttpClient,
-  type AusPostFetch,
-} from './auspost-http-client';
+import { AUSPOST_API_PREFIX, AUSPOST_API_URLS } from '../../../platform/couriers/courier-apis';
+import { AusPostHttpClient, type AusPostFetch } from './auspost-http-client';
+import { courierKeys } from '../../../../test/support/courier-keys';
 
 // The Australia Post adapter against a mocked `fetch` (no network at all), on both Market
 // fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of the Shipping and Tracking API
@@ -38,10 +32,10 @@ const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const API_KEY = 'auspost.key_test_0123456789';
 const API_PASSWORD = 'auspost.password_test_0123456789';
 const ACCOUNT = '1234567890';
-const CREDENTIALS: AusPostCredentials = {
-  apiKeys: { AU: API_KEY, ZZ: API_KEY },
-  apiPasswords: { AU: API_PASSWORD, ZZ: API_PASSWORD },
-  accountNumbers: { AU: ACCOUNT, ZZ: ACCOUNT },
+const CREDENTIALS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  'api-key': { AU: API_KEY, ZZ: API_KEY },
+  'api-password': { AU: API_PASSWORD, ZZ: API_PASSWORD },
+  'account-number': { AU: ACCOUNT, ZZ: ACCOUNT },
 };
 const BASIC = `Basic ${Buffer.from(`${API_KEY}:${API_PASSWORD}`).toString('base64')}`;
 const API = `${AUSPOST_API_URLS.testbed}${AUSPOST_API_PREFIX}`;
@@ -173,7 +167,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
       return Promise.resolve();
     });
     return new AusPostCarrier(
-      new ConfigAusPostPolicy(registryWith(override), credentials),
+      new ConfigAusPostPolicy(registryWith(override), courierKeys(credentials)),
       http,
       clock,
     );
@@ -446,7 +440,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
       over({ itemCount: limits.maxItems + 1 }),
       over({
         declaredValue: {
-          amount: BigInt(limits.maxOrderValueMinor) + 1n,
+          amount: FLEET_ORDER_VALUE_HARD_MAX.auspost + 1n,
           currency: real.defaultCurrency,
         },
       }),
@@ -634,7 +628,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
   it('answers unauthorized when the credentials are wrong at the host itself', async () => {
     const wrong = build(
       {},
-      { ...CREDENTIALS, apiPasswords: { AU: 'wrong_password', ZZ: 'wrong_password' } },
+      { ...CREDENTIALS, 'api-password': { AU: 'wrong_password', ZZ: 'wrong_password' } },
     );
     expect(await wrong.quote(market, quote)).toEqual(unauthorized);
   });
@@ -710,7 +704,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
     expect(configured.enabled).toBe(false);
     const http = new AusPostHttpClient(new CircuitBreaker(clock), post.fetch);
     const shippedOff = new AusPostCarrier(
-      new ConfigAusPostPolicy(realMarkets, CREDENTIALS),
+      new ConfigAusPostPolicy(realMarkets, courierKeys(CREDENTIALS)),
       http,
       clock,
     );
@@ -721,7 +715,7 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
     expect(await shippedOff.status(market, REF)).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without one of the three credentials.
-    for (const missing of ['apiKeys', 'apiPasswords', 'accountNumbers'] as const) {
+    for (const missing of ['api-key', 'api-password', 'account-number'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
       expect(await short.quote(market, quote)).toEqual(notConfigured);

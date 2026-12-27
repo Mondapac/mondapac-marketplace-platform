@@ -1,4 +1,5 @@
 import { unusedChangeTrail } from '../../../../test/support/change-trail-fakes';
+import { fixedDeliveryLimits } from '../../../../test/support/dated-limits-fake';
 import { createHmac } from 'node:crypto';
 import { encodePayload, err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, PendingEvent, Result } from '@mondapac/shared-kernel';
@@ -17,13 +18,10 @@ import {
   MemorySelection,
 } from '../../../../test/support/shipping-fakes';
 import {
-  TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
   TEST_SERVICE_AREA_CONFIG_DIRS,
 } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
-import { loadMarketConfigs } from '../../../platform/market-config/market-config';
-import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
 import { SHIPPING_EVENTS } from '../domain/events';
 import { ConfigCarrierPolicy } from '../infrastructure/config-carrier-policy';
@@ -46,12 +44,14 @@ import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-c
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
+import { courierKeys, marketsWithDriveOn } from '../../../../test/support/courier-keys';
+import { fixedWebhookSecrets } from '../infrastructure/courier-keys';
 
 // The `real_time_delivery` flows in memory on both Market fixtures (AU: Mondapac Drive around
 // greater-brisbane; ZZ: "Zed Courier" in zz-central only): the strategy, one booking per seller
 // order, the carrier's signed webhooks taken once and forward only, and the cancellation.
 
-const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const markets = marketsWithDriveOn();
 const areas = loadServiceAreas(TEST_SERVICE_AREA_CONFIG_DIRS, TEST_MARKET_IDS);
 const T0 = Temporal.Instant.from('2026-10-24T10:00:00Z');
 const SECRET = 'drive-test-webhook-secret-0123456789abc';
@@ -153,9 +153,12 @@ describe.each([
           areas,
           declaredFleetAreas(() => deps.fleets),
         ),
-        secrets,
+        courierKeys({ 'api-key': secrets.apiKeys, 'webhook-secret': secrets.webhookSecrets }),
       ),
-      webhookSignature: new DriveWebhookSignature(secrets.webhookSecrets, clock),
+      webhookSignature: new DriveWebhookSignature(
+        fixedWebhookSecrets(secrets.webhookSecrets),
+        clock,
+      ),
     };
   };
 
@@ -176,8 +179,6 @@ describe.each([
         deliversTo: () => Promise.resolve(true),
         deliveryAnswer: () => Promise.resolve({ area: 'any' }),
         fleetNoUpdateMinutes: () => 30,
-        fleetFallbackCapMinor: () => 1000,
-        quoteBounds: () => null,
         regionOfPostcode: () => null,
         deliveryAreaOutlines: () => Promise.resolve({ areas: [], source: null }),
       },
@@ -198,6 +199,7 @@ describe.each([
           return Promise.resolve();
         },
       },
+      limits: fixedDeliveryLimits(),
       bookings,
       fleets: registry,
       selection: new MemorySelection(),

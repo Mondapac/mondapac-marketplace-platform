@@ -7,6 +7,7 @@ import {
   checklistGuard,
   MANUAL_CHECK_MAX_AGE_DAYS,
   registerGuard,
+  registerStandingOfPending,
   type ManualRegisterCheck,
 } from './review-check';
 
@@ -90,6 +91,66 @@ describe.each([
     expect(
       guard({ lookupMaxResultAgeDays: null, manual: manual('active', withoutLookup) }),
     ).toEqual(required);
+  });
+});
+
+describe.each([
+  ['AU', 30],
+  ['ZZ', 3],
+] as const)('registerStandingOfPending in %s', (_code, maxAge) => {
+  const before = SUBMITTED.subtract({ minutes: 5 });
+  const relied: RegisterSnapshot = { outcome: 'active', mismatches: [], checkedAt: before };
+  const standing = (found: RegisterCheck | null, snapshot = NONE, now = NOW) =>
+    registerStandingOfPending(found, { snapshot, submittedAt: SUBMITTED }, now, maxAge);
+
+  it('is current for the result the submission was sent with and for a later one', () => {
+    const current = { state: 'active', staleReason: null };
+    expect(standing(check('active', before), relied)).toEqual(current);
+    expect(standing(check('active', SUBMITTED.add({ minutes: 5 })))).toEqual(current);
+  });
+
+  it('is out of date for a result the submission did not rely on, and for an aged one', () => {
+    expect(standing(check('active', before))).toEqual({
+      state: 'stale',
+      staleReason: 'draft-changed',
+    });
+    const aged = NOW.add({ hours: 24 * maxAge });
+    expect(standing(check('active', before), relied, aged)).toEqual({
+      state: 'stale',
+      staleReason: 'aged',
+    });
+  });
+
+  it('names every other state as it is', () => {
+    expect(standing(null).state).toBe('not-performed');
+    expect(standing(check('unavailable', before)).state).toBe('unavailable');
+    expect(standing(check('not-found', before), relied).state).toBe('negative');
+  });
+
+  it('is active exactly when the approval guard passes without a manual check', () => {
+    const checks = [
+      null,
+      check('active', before),
+      check('active', NOW),
+      check('unavailable', NOW),
+      check('not-found', NOW),
+    ];
+    for (const found of checks) {
+      for (const snapshot of [NONE, relied]) {
+        for (const now of [NOW, NOW.add({ hours: 24 * maxAge + 1 })]) {
+          const guard = registerGuard({
+            hasIdentifier: true,
+            lookupMaxResultAgeDays: maxAge,
+            snapshot,
+            submittedAt: SUBMITTED,
+            check: found,
+            manual: null,
+            now,
+          });
+          expect(standing(found, snapshot, now).state === 'active').toBe(guard.ok);
+        }
+      }
+    }
   });
 });
 

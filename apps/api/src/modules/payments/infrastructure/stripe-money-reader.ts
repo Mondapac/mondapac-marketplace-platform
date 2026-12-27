@@ -1,4 +1,5 @@
 import type { Temporal } from '@mondapac/shared-kernel';
+import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
   MovementPage,
   StripeMoneyReader,
@@ -212,7 +213,7 @@ function toMovement(body: unknown): StripeMovement | null {
  */
 export class StripeMoneyApiReader implements StripeMoneyReader {
   constructor(
-    private readonly secretKey: string | null,
+    private readonly keySource: StripeKeySource,
     private readonly fetchFn: StripeGet = (url, init) => fetch(url, init),
     private readonly timeoutMs: number = STRIPE_READ_TIMEOUT_MS,
   ) {}
@@ -293,14 +294,16 @@ export class StripeMoneyApiReader implements StripeMoneyReader {
   }
 
   private async read<T>(path: string, narrow: (body: unknown) => T | null): Promise<StripeRead<T>> {
-    if (this.secretKey === null) return silent('no-key');
-    if (!TEST_KEY.test(this.secretKey)) return silent('live-mode');
+    // The key that counts now; a saved one can be replaced or taken away at any time.
+    const secretKey = stripeKeyNow(this.keySource);
+    if (secretKey === null) return silent('no-key');
+    if (!TEST_KEY.test(secretKey)) return silent('live-mode');
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
     try {
       const response = await this.fetchFn(`${STRIPE_API}${path}`, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${this.secretKey}` },
+        headers: { Authorization: `Bearer ${secretKey}` },
         signal: timeout.signal,
         redirect: 'error',
       });

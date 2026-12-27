@@ -89,7 +89,7 @@ function filtersOf(query: Query, zone: string): Record<string, unknown> {
 }
 
 /**
- * A customer's sign-ins of the last 90 days as a super list (customers management phase 2b,
+ * A customer's sign-ins that are still kept, as a super list (customers management phase 2b,
  * Account & security): the All and Failed views, the result and day range filters with chips, the
  * sort by time, the column picker, and the footer of the Market's List paging setting. The full IP
  * address is never a column: "Show IP…" in the row Actions menu reveals one row's address in

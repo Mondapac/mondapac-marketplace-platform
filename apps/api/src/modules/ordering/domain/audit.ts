@@ -225,6 +225,25 @@ export const ShipToPurged = defineAuditAction({
 });
 
 /**
+ * An admin changed how long new orders wait for their card payment, after a two-step code for this
+ * change. Version 0 before is the value of the code. The reason is kept with the change, in
+ * `ordering.payment_window_versions`: an audit row holds no free text.
+ */
+export const PaymentWindowChanged = defineAuditAction({
+  action: 'ordering.payment-window.changed',
+  targetType: 'ordering.payment-window',
+  targetId: auditField.enumOf(['payment-window'] as const),
+  actors: ['authenticated'],
+  before: { minutes: auditField.integer(), version: auditField.integer() },
+  after: {
+    minutes: auditField.integer(),
+    version: auditField.integer(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
+/**
  * An admin gave the buyer of a ready pickup order a new pickup code (BUG-016), after a fresh
  * two-step code. The target is the seller order. Never the code, never a hash.
  */
@@ -318,6 +337,7 @@ export const ORDERING_AUDIT_ACTIONS = [
   SavedFilterRemovedAudit,
   ShipToRetentionChanged,
   ShipToPurged,
+  PaymentWindowChanged,
   CustomerRefundsExported,
   PickupCodeReissued,
   DeliveryFlagChecked,

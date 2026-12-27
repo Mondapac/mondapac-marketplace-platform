@@ -1,7 +1,7 @@
 ---
 title: Order details
 description: Read one order, do its next step, and leave notes for your team.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/orders/[sellerOrderId]
 sources:

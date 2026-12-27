@@ -8,9 +8,14 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
-import { typedValue } from './law-rules.ts';
+import { inputText, typedValue } from './law-rules.ts';
 import { LawRulesPanel } from './law-rules-panel.tsx';
-import type { LawRulePreview, LawRules, LawRuleVersion } from './law-rules-types.ts';
+import type {
+  LawRulePreview,
+  LawRuleProposal,
+  LawRules,
+  LawRuleVersion,
+} from './law-rules-types.ts';
 
 const call = vi.mocked(callApi);
 const NOW = '2026-12-27T00:00:00Z';
@@ -18,6 +23,7 @@ const REASON = 'The law changed on 1 July.';
 const version = (patch: Partial<LawRuleVersion> = {}): LawRuleVersion => ({
   ...{ id: 'v1', rule: 'tax-year', values: { startMonth: 4 }, state: 'scheduled' },
   ...{ startsAt: '2027-06-30T14:00:00Z', reason: REASON, cancellable: true },
+  cancelNeedsSecond: false,
   ...{ scheduledAt: NOW, scheduledBy: 'Sara', cancelled: null },
   ...patch,
 });
@@ -33,6 +39,10 @@ const markets = {
     limits: { requiredMinor: 9000, buyerDetailsMinor: 50000 },
   },
 };
+const WARNING_VALUES = {
+  ...{ thresholdMinor: 7500000, warnFromPercent: 80 },
+  ...{ refunds: 'not-subtracted', projectionDays: 90 },
+};
 const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'AU'): LawRules => ({
   now: NOW,
   currency: markets[market].currency,
@@ -45,28 +55,105 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
         { name: 'buyerDetailsMinor', min: 0, max: 100_000_000 },
       ],
       inForce: { ...starting, values: markets[market].limits },
-      lastId: null,
+      ...{ lastId: null, hold: null },
     },
     {
       rule: 'tax-year',
       fields: [{ name: 'startMonth', min: 1, max: 12 }],
       inForce: { ...starting, values: { startMonth: 7 } },
-      lastId: null,
+      ...{ lastId: null, hold: null },
     },
     {
       rule: 'tax-status-evidence',
       fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
       inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
-      lastId: null,
+      ...{ lastId: null, hold: { held: false, until: null, seq: 0 } },
+    },
+    {
+      rule: 'behaviour',
+      fields: [
+        { name: 'accountMonths', min: 1, max: 24 },
+        { name: 'guestDays', min: 1, max: 90 },
+      ],
+      inForce: { ...starting, values: { accountMonths: 12, guestDays: 30 } },
+      ...{ lastId: null, hold: { held: false, until: null, seq: 0 } },
     },
     {
       rule: 'platform-discount-tax',
       fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
       inForce: { ...starting, values: { taxableAmount: 'does-not-reduce' } },
+      ...{ lastId: null, hold: null },
+    },
+    {
+      rule: 'was-price',
+      fields: [
+        { name: 'windowDays', min: 30, max: 365 },
+        { name: 'minDaysAtPrice', min: 1, max: 365 },
+      ],
+      inForce: { ...starting, values: { windowDays: 90, minDaysAtPrice: 28 } },
       lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'marketing-mail',
+      fields: [
+        { name: 'maxMessages', min: 1, max: 2 },
+        { name: 'perDays', min: 1, max: 30 },
+        { name: 'quietFrom', min: 0, max: 1439 },
+        { name: 'quietUntil', min: 0, max: 1439 },
+      ],
+      inForce: {
+        ...starting,
+        values: { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'commission-tax',
+      fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
+      inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: WARNING_VALUES },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-terms-acceptance',
+      fields: [
+        { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+        { name: 'acceptDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'buyer-terms-notice',
+      fields: [
+        { name: 'whenTermsChange', options: ['not-told', 'email'] },
+        { name: 'noticeDays', min: 14, max: 90 },
+      ],
+      inForce: { ...starting, values: { whenTermsChange: 'not-told', noticeDays: 14 } },
+      lastId: null,
+      hold: null,
     },
   ],
-  versions: [],
+  ...{ versions: [], holds: [], secondAdminRequired: false, proposals: [] },
   ...patch,
 });
 /** The page with a change of the tax year waiting. */
@@ -86,6 +173,7 @@ const preview = (patch: Partial<LawRulePreview> = {}): LawRulePreview => ({
   ...{ startsAt: '2027-02-28T14:00:00Z', noticeHours: 720, tooEarly: false },
   cancelNoticeHours: 0,
   ...{ earliestDay: '2027-01-27', subject: 'tax-status-evidence:abc' },
+  deletes: { count: 12, more: false },
   ...patch,
 });
 const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
@@ -133,6 +221,21 @@ describe('typed values of a rule', () => {
       expect(typedValue(days, bad, 'AUD')).toBeNull();
     }
   });
+
+  it('reads a time of day as minutes after midnight, and writes it back', () => {
+    const time = { name: 'quietFrom', min: 0, max: 1439 };
+    for (const [text, minutes] of [
+      ['00:00', 0],
+      ['20:30', 1230],
+      ['23:59', 1439],
+    ] as const) {
+      expect(typedValue(time, text, 'AUD')).toBe(minutes);
+      expect(inputText('quietFrom', minutes, 'AUD')).toBe(text);
+    }
+    for (const bad of ['', '24:00', '1200', '20:60']) {
+      expect(typedValue(time, bad, 'AUD')).toBeNull();
+    }
+  });
 });
 
 describe('the Rules page', () => {
@@ -143,7 +246,13 @@ describe('the Rules page', () => {
     expect(screen.getByText('July')).toBeTruthy();
     expect(screen.getByText('2,557 days')).toBeTruthy();
     expect(screen.getByText("On the price before Mondapac's discount")).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(4);
+    expect(screen.getByText('Days sold at the price: 28 days')).toBeTruthy();
+    expect(screen.getByText('Most messages: 2 messages')).toBeTruthy();
+    expect(screen.getByText('Quiet hours start: 8:00 pm')).toBeTruthy();
+    expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
+    expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
+    expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(11);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -170,8 +279,27 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(4);
+    expect(screen.getAllByText('Not readable')).toHaveLength(11);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
+  });
+
+  it('names days that records are kept for, and days of notice, in their own words', () => {
+    const days = { fields: [{ name: 'days', min: 30, max: 730 }], lastId: null };
+    const inForce = { ...pageOf().rules[0]!.inForce, values: { days: 90 } };
+    const hold = { held: false, until: null, seq: 0 };
+    mount({
+      ...pageOf(),
+      rules: [
+        { ...days, inForce, rule: 'sign-in-records', hold },
+        { ...days, inForce, rule: 'points-notice', hold: null },
+      ],
+    });
+    press('Change How long sign-in records are kept');
+    expect(screen.getByLabelText('Keep for (days)')).toBeTruthy();
+    cleanup();
+    mount({ ...pageOf(), rules: [{ ...days, inForce, rule: 'points-notice', hold: null }] });
+    fireEvent.click(screen.getByRole('button', { name: /^Change / }));
+    expect(screen.getByLabelText('Notice (days)')).toBeTruthy();
   });
 
   it('schedules exactly the change that was checked, with a code for it', async () => {
@@ -188,6 +316,9 @@ describe('the Rules page', () => {
     };
     expect(sentTo(PREVIEW).map(([, , body]) => body)).toEqual([change]);
     expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
+    expect(
+      screen.getByText(/^On its first day it deletes 12 of the records there now/),
+    ).toBeTruthy();
     expect(screen.getByText('1 Mar 2027, 00:00 Brisbane')).toBeTruthy();
 
     press('Schedule');
@@ -268,6 +399,82 @@ describe('the Rules page', () => {
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
   });
 
+  it('changes how GST is worked out on the commission', async () => {
+    mount();
+    press('Change GST on commission');
+    expect(screen.getByRole<HTMLInputElement>('radio', { name: /Added to the/ }).checked).toBe(
+      true,
+    );
+    expect(screen.getByText(/the seller pays 16\.50/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: /Inside the commission/ }));
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'commission-tax', noticeHours: 72 },
+          ...{ before: { commissionTax: 'on-top' }, after: { commissionTax: 'included' } },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(
+      await screen.findByText(/: “Inside the commission” instead of “Added to the commission”/),
+    ).toBeTruthy();
+    expect(screen.getByText(/Earlier orders keep theirs/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { commissionTax: 'included' } });
+  });
+
+  it('changes the seller warning: an amount, a share, a choice and days in one form', async () => {
+    mount();
+    expect(screen.getByText('Warn from: 80%')).toBeTruthy();
+    expect(screen.getByText('Days used to estimate the next 12 months: 90 days')).toBeTruthy();
+    press('Change Warning near the GST registration limit');
+    type('Warn from (% of the limit)', '49');
+    type('Start day', '2027-03-01');
+    press('Check change');
+    expect(screen.getByText('Enter a value from 50% to 100%.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Warn from (% of the limit)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: /^Taken off/ }));
+    const after = { ...WARNING_VALUES, warnFromPercent: 90, refunds: 'subtracted' };
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'seller-registration-warning', noticeHours: 72 },
+          ...{ before: WARNING_VALUES, after },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText('Warn from: from 80% to 90%.')).toBeTruthy();
+    expect(screen.getByText(/No email is sent/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
+  });
+
+  it('says what each choice about new Terms of use does to buyers', async () => {
+    for (const [after, text] of [
+      ['email', /announced by email to registered buyers/],
+      ['not-told', /Buyers get no email about a new version/],
+    ] as const) {
+      mount();
+      press('Change Tell buyers about new Terms of use');
+      fireEvent.click(screen.getByRole('radio', { name: /Send an email/ }));
+      type('Start day', '2027-03-01');
+      call.mockResolvedValueOnce(
+        ok(
+          preview({
+            ...{ rule: 'buyer-terms-notice', noticeHours: 72 },
+            before: { whenTermsChange: 'not-told', noticeDays: 14 },
+            after: { whenTermsChange: after, noticeDays: 14 },
+          }),
+        ),
+      );
+      press('Check change');
+      expect(await screen.findByText(text)).toBeTruthy();
+      cleanup();
+    }
+  });
+
   it('asks for a choice where the Market has no rule yet', () => {
     const page = pageOf();
     mount({
@@ -318,6 +525,39 @@ describe('the Rules page', () => {
     expect(call).not.toHaveBeenCalled();
   });
 
+  it('keeps the values of one rule in line with each other', () => {
+    mount();
+    press('Change Earlier prices of discounts');
+    press('Check change');
+    type('Days sold at the price', '91');
+    expect(screen.getByText('This cannot be more than "Days looked back".')).toBeTruthy();
+    press('Close');
+    press('Change Marketing messages to buyers');
+    press('Check change');
+    expect(screen.getByText(/leaves from this time, Brisbane time/)).toBeTruthy();
+    type('Quiet hours end', '20:00');
+    expect(screen.getByText('This cannot be the same as "Quiet hours start".')).toBeTruthy();
+    type('Quiet hours end', '');
+    expect(screen.getByText('Choose a time.')).toBeTruthy();
+    type('Most messages to one buyer', '3');
+    expect(screen.getByText('Enter a value from 1 message to 2 messages.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('sends a changed time as minutes', async () => {
+    mount();
+    press('Change Marketing messages to buyers');
+    type('Quiet hours start', '19:30');
+    fireEvent.click(screen.getByRole('radio', { name: 'As soon as I confirm it' }));
+    const before = { maxMessages: 2, perDays: 7, quietFrom: 1200, quietUntil: 540 };
+    const after = { ...before, quietFrom: 1170 };
+    const shown = { rule: 'marketing-mail', before, after, startsAt: null } as const;
+    call.mockResolvedValueOnce(ok(preview({ ...shown, noticeHours: 0 })));
+    press('Check change');
+    expect(await screen.findByText('Quiet hours start: from 8:00 pm to 7:30 pm.')).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
+  });
+
   it('starts from the change that waits, and reads the page again when another admin was first', async () => {
     mount(waiting());
     press('Change First month of the tax year');
@@ -350,13 +590,330 @@ describe('the Rules page', () => {
     expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
   });
 
-  it('says that rules wait while a second admin is required', async () => {
+  it('reads the page again when a second admin was required meanwhile', async () => {
     mount();
     press('Change First month of the tax year');
     type('First month', '4');
     type('Start day', '2027-07-01');
     call.mockResolvedValueOnce(fail(409, 'tax.second-admin-no-step'));
     press('Check change');
-    expect(await screen.findByText(/rules cannot be changed/)).toBeTruthy();
+    expect(await screen.findByText(/you cannot decide this alone/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+  });
+
+  it('shows months and days, and says what a change of a retention rule does', async () => {
+    mount();
+    expect(screen.getByText('Signed-in buyers: 12 months')).toBeTruthy();
+    expect(screen.getByText('Guests: 30 days')).toBeTruthy();
+    press('Change How long browsing history is kept');
+    type('Keep for signed-in buyers (months)', '6');
+    type('Keep for guests (days)', '40');
+    type('Start day', '2027-03-01');
+    const both = {
+      ...{ rule: 'behaviour' as const, before: { accountMonths: 12, guestDays: 30 } },
+      after: { accountMonths: 6, guestDays: 40 },
+    };
+    const looks: readonly [LawRulePreview['deletes'], RegExp][] = [
+      [{ count: 10_000, more: true }, /deletes more than 10,000 of the records there now/],
+      [{ count: null, more: false }, /How many of the records there now it deletes is not known/],
+      [{ count: 0, more: false }, /deletes none of the records there now/],
+    ];
+    for (const [deletes, words] of looks) {
+      call.mockResolvedValueOnce(ok(preview({ ...both, deletes })));
+      press('Check change');
+      expect(await screen.findByText(words)).toBeTruthy();
+      // One part is kept longer: the Privacy page has to say so first.
+      expect(screen.getByText(/Check the Privacy page/)).toBeTruthy();
+      press('Back');
+    }
+    call.mockResolvedValueOnce(
+      ok(preview({ ...both, after: { accountMonths: 24, guestDays: 30 }, deletes: null })),
+    );
+    press('Check change');
+    expect(await screen.findByText(/Check the Privacy page/)).toBeTruthy();
+    expect(screen.queryByText(/cannot be undone/)).toBeNull();
+  });
+
+  describe('legal hold', () => {
+    const HOLDS = 'settings/admin/law-rules/holds';
+    const held = (hold: LawRules['rules'][number]['hold']): LawRules => {
+      const page = pageOf();
+      return {
+        ...page,
+        rules: page.rules.map((row) => (row.rule === 'behaviour' ? { ...row, hold } : row)),
+      };
+    };
+    const toggle = () => screen.getByRole('switch', { name: 'Browsing history' });
+    const LATER = '2027-01-26T00:00:00Z';
+
+    it('is a switch per retention rule, and only shows without the manage key', () => {
+      mount(pageOf(), false);
+      expect(screen.getAllByRole('switch')).toHaveLength(2);
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(toggle()).toHaveProperty('disabled', true);
+      expect(screen.queryByRole('table', { name: 'Legal hold decisions' })).toBeNull();
+    });
+
+    it('places one with a reason and a code for exactly that', async () => {
+      mount();
+      fireEvent.click(toggle());
+      // Nothing changes before the decision.
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      press('Put on hold');
+      expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
+      expect(call).not.toHaveBeenCalled();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(
+        fail(403, 'second-factor.required', { actionKey: 'settings.law-rule.hold' }),
+      );
+      press('Put on hold');
+      expect(await screen.findByText(/decide about this legal hold/)).toBeTruthy();
+      expect(sentTo(HOLDS)[0]?.[2]).toEqual({
+        ...{ rule: 'behaviour', held: true, seq: 0, reason: REASON },
+      });
+      call.mockResolvedValue(fail(503, 'access.unavailable'));
+      fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit 1 of 6/ })[0]!, {
+        clipboardData: { getData: () => '123456' },
+      });
+      await waitFor(() =>
+        expect(call.mock.calls.map(([, , body]) => body)).toContainEqual({
+          ...{ actionKey: 'settings.law-rule.hold', code: '123456' },
+          subject: 'behaviour:0:hold',
+        }),
+      );
+    });
+
+    it('ends one in 30 days, can be put back until then, and keeps every decision', async () => {
+      mount(held({ held: true, until: null, seq: 1 }));
+      expect(toggle().getAttribute('aria-checked')).toBe('true');
+      fireEvent.click(toggle());
+      expect(screen.getByText(/starts again 30 days from now/)).toBeTruthy();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'h2', effectiveAt: LATER }));
+      const decision = { rule: 'behaviour', reason: REASON, decidedAt: NOW } as const;
+      call.mockResolvedValueOnce(
+        ok<LawRules>({
+          ...held({ held: true, until: LATER, seq: 2 }),
+          holds: [
+            { ...decision, id: 'h2', held: false, effectiveAt: LATER, decidedBy: 'Sara' },
+            { ...decision, id: 'h1', held: true, effectiveAt: NOW, decidedBy: null },
+          ],
+        }),
+      );
+      press('End hold');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sentTo(HOLDS)[0]?.[2]).toMatchObject({ held: false, seq: 1 });
+      expect(toggle().getAttribute('aria-checked')).toBe('false');
+      expect(
+        screen.getByText(/^The hold ends on 26 January 2027|^The hold ends on 26 Jan/),
+      ).toBeTruthy();
+      const history = within(screen.getByRole('table', { name: 'Legal hold decisions' }));
+      expect(history.getByText('Placed')).toBeTruthy();
+      expect(history.getByText('Ending')).toBeTruthy();
+      expect(history.getByText('Unknown admin')).toBeTruthy();
+      fireEvent.click(toggle());
+      // The hold never stopped: turning it on again only takes the planned end back.
+      expect(screen.getByText(/^The planned end on 26 Jan 2027.* is cancelled/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Keep the hold' })).toBeTruthy();
+    });
+
+    it('names an end that was taken back, and one that has come', () => {
+      const one = { rule: 'behaviour', reason: REASON, decidedBy: 'Sara' } as const;
+      const at = (day: string) => `2026-${day}T00:00:00Z`;
+      mount({
+        ...pageOf(),
+        holds: [
+          { ...one, id: 'h4', held: false, decidedAt: at('11-20'), effectiveAt: at('12-20') },
+          { ...one, id: 'h3', held: true, decidedAt: at('11-10'), effectiveAt: at('11-10') },
+          { ...one, id: 'h2', held: false, decidedAt: at('11-02'), effectiveAt: at('12-02') },
+          { ...one, id: 'h1', held: true, decidedAt: at('11-01'), effectiveAt: at('11-01') },
+        ],
+      });
+      const rows = within(screen.getByRole('table', { name: 'Legal hold decisions' }));
+      expect(rows.getAllByText('Placed')).toHaveLength(2);
+      expect(rows.getAllByText('Ended')).toHaveLength(1);
+      expect(rows.getAllByText('End cancelled')).toHaveLength(1);
+    });
+
+    it('says that a shorter period deletes only after the hold, unless the hold ends before', async () => {
+      const looks = [
+        [null, /their clean-up deletes nothing while the hold is on. After it, 12 of the records/],
+        [LATER, /^On its first day it deletes 12/],
+      ] as const;
+      for (const [until, words] of looks) {
+        mount(held({ held: true, until, seq: 2 }));
+        press('Change How long browsing history is kept');
+        type('Keep for guests (days)', '10');
+        type('Start day', '2027-03-01');
+        call.mockResolvedValueOnce(
+          ok(
+            preview({
+              ...{ rule: 'behaviour', before: { accountMonths: 12, guestDays: 30 } },
+              after: { accountMonths: 12, guestDays: 10 },
+            }),
+          ),
+        );
+        press('Check change');
+        expect(await screen.findByText(words)).toBeTruthy();
+        expect(screen.queryAllByText(/^From the start/)).toHaveLength(until === null ? 0 : 1);
+        cleanup();
+      }
+    });
+
+    it('reads the page again when another admin decided first', async () => {
+      mount();
+      fireEvent.click(toggle());
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(fail(409, 'settings.conflict'));
+      press('Put on hold');
+      expect(await screen.findByText(/Another admin changed this setting/)).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+    });
+  });
+
+  describe('while a second admin is required', () => {
+    const PROPOSALS = 'settings/admin/law-rules/proposals';
+    const proposal = (patch: Partial<LawRuleProposal> = {}): LawRuleProposal => ({
+      ...{ id: 'p1', rule: 'tax-status-evidence', kind: 'schedule' },
+      ...{ values: { retentionDays: 1827 }, startsOn: '2027-03-01', followsId: null },
+      ...{ versionId: null, reason: REASON, proposedAt: NOW, proposedBy: 'Omar' },
+      ...{ stale: false, blockedBy: null },
+      ...patch,
+    });
+    const second = (patch: Partial<LawRules> = {}) =>
+      pageOf({ secondAdminRequired: true, ...patch });
+    const waits = (patch?: Partial<LawRuleProposal>) => second({ proposals: [proposal(patch)] });
+    const region = () => within(screen.getByRole('region', { name: 'Waiting for approval' }));
+
+    it('sends a checked change for approval without a code, and shows that it waits', async () => {
+      mount(second());
+      press('Change How long GST evidence is kept');
+      type('Keep for (days)', '1827');
+      type('Start day', '2027-03-01');
+      call.mockResolvedValueOnce(ok(preview()));
+      press('Check change');
+      expect(await screen.findByText(/Another admin approves it on this page/)).toBeTruthy();
+      expect(screen.getByText(/The notice is counted from the approval/)).toBeTruthy();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'p1' }));
+      call.mockResolvedValueOnce(ok(waits({ blockedBy: 'tax.second-admin-required' })));
+      press('Send for approval');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(sentTo(VERSIONS)).toEqual([]);
+      expect(sentTo(PROPOSALS).map(([, , body]) => body)).toEqual([
+        {
+          ...{ kind: 'schedule', rule: 'tax-status-evidence', values: { retentionDays: 1827 } },
+          ...{ followsId: null, startsNow: false, startsOn: '2027-03-01', reason: REASON },
+        },
+      ]);
+      expect(region().getByText('1,827 days')).toBeTruthy();
+      expect(region().getByText('From 1 March 2027.')).toBeTruthy();
+      // The one who made it is told why they cannot approve it, and may take it back.
+      expect(region().getByText(/another admin has to approve it/)).toBeTruthy();
+      expect(region().queryByRole('button', { name: /^Approve/ })).toBeNull();
+      expect(region().getByRole('button', { name: /^Withdraw/ })).toBeTruthy();
+      press('Change How long GST evidence is kept');
+      expect(screen.getByText(/already under Waiting for approval/)).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Check change' })).toBeNull();
+      expect(screen.queryByLabelText('Start day')).toBeNull();
+    });
+
+    it('shows the other admin what it deletes before the code for that proposal', async () => {
+      mount(waits());
+      call.mockResolvedValueOnce(fail(503, 'access.unavailable'));
+      press('Approve: Change: How long GST evidence is kept');
+      expect(await screen.findByRole('button', { name: 'Try again' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      call.mockResolvedValueOnce(ok(preview()));
+      press('Try again');
+      expect(await screen.findByText(/^On its first day it deletes 12/)).toBeTruthy();
+      expect(sentTo(PREVIEW)[1]?.[2]).toEqual({
+        ...{ rule: 'tax-status-evidence', values: { retentionDays: 1827 }, followsId: null },
+        ...{ startsNow: false, startsOn: '2027-03-01' },
+      });
+      call.mockResolvedValueOnce(
+        fail(403, 'second-factor.required', { actionKey: 'settings.law-rule.approve' }),
+      );
+      press('Approve');
+      expect(await screen.findByText(/approve this change of a law or tax rule/)).toBeTruthy();
+      expect(sentTo(`${PROPOSALS}/p1/approve`)[0]?.[2]).toEqual({});
+      call.mockResolvedValue(fail(503, 'access.unavailable'));
+      fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit 1 of 6/ })[0]!, {
+        clipboardData: { getData: () => '123456' },
+      });
+      await waitFor(() =>
+        expect(call.mock.calls.map(([, , body]) => body)).toContainEqual({
+          ...{ actionKey: 'settings.law-rule.approve', code: '123456', subject: 'p1' },
+        }),
+      );
+    });
+
+    it('does not offer the approval of a change that would start too early', async () => {
+      mount(waits());
+      call.mockResolvedValueOnce(ok(preview({ tooEarly: true })));
+      press(/^Approve: /);
+      expect(await screen.findByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
+      expect(screen.getByText(/too late to approve this/)).toBeTruthy();
+      call.mockResolvedValueOnce(ok(waits({ stale: true })));
+      press('Show it as it is now');
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      await waitFor(() => expect(document.activeElement?.id).toBe('law-rules-that-wait'));
+      expect(region().getByText(/Withdraw it and make it again/)).toBeTruthy();
+      expect(region().queryByRole('button', { name: /^Approve/ })).toBeNull();
+    });
+
+    it('withdraws after a question', async () => {
+      mount(waits());
+      press(/^Withdraw: /);
+      expect(sentTo(`${PROPOSALS}/p1/withdraw`)).toEqual([]);
+      call.mockResolvedValueOnce(ok({ id: 'p1' }));
+      call.mockResolvedValueOnce(ok(second()));
+      fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Withdraw' }));
+      await waitFor(() =>
+        expect(screen.queryByRole('region', { name: 'Waiting for approval' })).toBeNull(),
+      );
+      expect(sentTo(`${PROPOSALS}/p1/withdraw`)).toHaveLength(1);
+    });
+
+    it('sends only a cancellation that takes something away, and the end of a hold', async () => {
+      const cancel = () => {
+        press(/^Actions for First month/);
+        fireEvent.click(screen.getByRole('menuitem', { name: /Cancel change/ }));
+      };
+      mount({ ...waiting(), secondAdminRequired: true });
+      cancel();
+      expect(screen.getByRole('button', { name: 'Cancel change' })).toBeTruthy();
+      cleanup();
+      mount({ ...waiting(version({ cancelNeedsSecond: true })), secondAdminRequired: true });
+      cancel();
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(fail(409, 'settings.law-rule-proposal-open'));
+      press('Send for approval');
+      expect(await screen.findByText(/Approve or withdraw it first/)).toBeTruthy();
+      expect(sentTo(PROPOSALS)[0]?.[2]).toEqual({
+        kind: 'cancel',
+        versionId: 'v1',
+        reason: REASON,
+      });
+      cleanup();
+
+      const page = second();
+      mount({
+        ...page,
+        rules: page.rules.map((row) =>
+          row.rule === 'behaviour' ? { ...row, hold: { held: true, until: null, seq: 1 } } : row,
+        ),
+      });
+      fireEvent.click(screen.getByRole('switch', { name: 'Browsing history' }));
+      type(/^Reason/, REASON);
+      call.mockResolvedValueOnce(ok({ id: 'p2' }));
+      call.mockResolvedValueOnce(ok(waits({ kind: 'release', rule: 'behaviour', values: null })));
+      press('Send for approval');
+      expect(await screen.findByText('End the legal hold: Browsing history')).toBeTruthy();
+      expect(sentTo(PROPOSALS)[1]?.[2]).toEqual({
+        ...{ kind: 'release', rule: 'behaviour', seq: 1, reason: REASON },
+      });
+    });
   });
 });

@@ -32,6 +32,15 @@ export interface ReviewsSettings {
   readonly sellerReply: boolean;
   readonly sellerReport: boolean;
   /**
+   * The lawyer's answer 15: a review that describes an illness (one of `illnessTerms`) which the
+   * store says is not true is hidden until a moderator has checked it, due in this many hours.
+   */
+  readonly hideDisputedIllness: boolean;
+  readonly disputedIllnessCheckHours: number;
+  readonly illnessTerms: readonly string[];
+  /** How many reviews one store's disputes may hide in 24 hours; more are ordinary reports. */
+  readonly maxDisputedHoldsPerSellerPerDay: number;
+  /**
    * Phase 3: a signed-in buyer may report a review; how many buyers must report it before it goes to
    * the Reported tab; the reasons a buyer may pick.
    */

@@ -39,7 +39,7 @@ const toCursor = (row: CursorRow): PayoutCursor => ({
 /**
  * {@link PayoutCursorRepository} on `commission_payouts.payout_schedule_cursors`, scoped by
  * `marketId` in every `where`. The row lock is a version bump (an UPDATE takes the row lock until
- * the unit ends), so no raw SQL is needed.
+ * the unit ends); only the lock of every cursor of a Market needs a named statement, for its order.
  */
 export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -105,32 +105,49 @@ export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
     staleBefore: Temporal.Instant,
     limit: number,
   ) {
-    const rows = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.findMany({
-      where: {
-        marketId: market.marketId,
-        OR: [
-          { nextSlotAt: { lte: toDate(now) } },
-          {
-            nextSlotAt: null,
-            OR: [{ evaluatedAt: null }, { evaluatedAt: { lt: toDate(staleBefore) } }],
-          },
-        ],
-      },
-      orderBy: [{ nextSlotAt: { sort: 'asc', nulls: 'first' } }, { sellerId: 'asc' }],
+    const cursors = this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor;
+    const reached = await cursors.findMany({
+      where: { marketId: market.marketId, nextSlotAt: { lte: toDate(now) } },
+      orderBy: [{ nextSlotAt: 'asc' }, { sellerId: 'asc' }],
       take: limit,
     });
-    return rows.map(toCursor);
+    const room = limit - reached.length;
+    const unknown =
+      room === 0
+        ? []
+        : await cursors.findMany({
+            where: {
+              marketId: market.marketId,
+              nextSlotAt: null,
+              OR: [{ evaluatedAt: null }, { evaluatedAt: { lt: toDate(staleBefore) } }],
+            },
+            orderBy: { sellerId: 'asc' },
+            take: room,
+          });
+    return [...reached, ...unknown].map(toCursor);
   }
 
-  async invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant) {
-    await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.updateMany({
-      where: { marketId: market.marketId, sellerId },
-      data: {
-        nextSlotAt: null,
-        evaluatedAt: null,
-        updatedAt: toDate(now),
-        version: { increment: 1 },
-      },
+  async lookAgainAt(
+    market: MarketContext,
+    sellerId: Id<'Seller'> | null,
+    startsAt: Temporal.Instant,
+    now: Temporal.Instant,
+  ) {
+    const cursors = this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor;
+    const where = { marketId: market.marketId, ...(sellerId === null ? {} : { sellerId }) };
+    // Every cursor of the Market is locked in the order a dispute sync locks several, or the two could wait
+    // for each other.
+    if (sellerId === null) {
+      await this.prisma.namedQuery(market, 'commission-payouts.lock-payout-cursors', {});
+    }
+    // Two statements: only the second one sees what a run wrote while the first waited for its lock.
+    await cursors.updateMany({
+      where,
+      data: { version: { increment: 1 }, updatedAt: toDate(now) },
+    });
+    await cursors.updateMany({
+      where: { ...where, nextSlotAt: { gt: toDate(startsAt) } },
+      data: { nextSlotAt: toDate(startsAt) },
     });
   }
 }

@@ -73,6 +73,31 @@ export interface SellerAcceptanceFacade {
   ): Promise<Result<SellerAcceptances, AcceptSellerDocumentsFailure>>;
 
   /**
+   * An approved seller accepts a new version of the Seller terms, and only them: nothing else is on
+   * show then. The first acceptance of a version stands. Rule `permissions
+   * [legal.seller-terms.accept]` (the Seller Owner only).
+   */
+  acceptSellerTerms(
+    context: CallContext,
+    shown: Pick<AcceptedVersions, 'sellerTerms'>,
+  ): Promise<Result<SellerAcceptance, AcceptSellerDocumentsFailure>>;
+
+  /**
+   * The version of the Seller terms that is published now, and which of these sellers (at most 100)
+   * accepted it; null: none is published. `terms.unavailable` when it cannot be read, never taken as
+   * "none" or "nobody". Rule `system`.
+   */
+  sellerTermsAcceptedBy(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      { readonly versionNo: number; readonly accepted: ReadonlySet<Id<'Seller'>> } | null,
+      AccessDenied | TermsUnavailable
+    >
+  >;
+
+  /**
    * The acceptances a submitted revision names, by the ids `acceptSellerDocuments` answered; null:
    * no such acceptance of this seller. By id and not by time: another tab may have accepted a
    * newer version before that revision was stored. Rule `permissions [legal.seller-acceptance.view]`,

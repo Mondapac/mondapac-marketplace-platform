@@ -47,6 +47,15 @@ const parts = [480000, 470000, 900000].map((amount, i) => ({
   aboveLimitReason: null,
 }));
 
+const step = (state: string, at: string, over: object = {}) => ({
+  state,
+  at,
+  adminId: null,
+  adminName: null,
+  outcomeCode: null,
+  ...over,
+});
+
 /**
  * One payout for the Approve dialog: 00000100 can be approved, 00000101 has an account not ready,
  * 00000106 goes in parts.
@@ -59,12 +68,10 @@ function detail(payoutId: string) {
     approval: null,
     ...(payoutId === id(106) ? { approvalReason: 'above-limit', transfer: aud('480000') } : {}),
     parts: payoutId === id(106) ? parts : [],
-    items: [
-      { sellerOrderId: id(800), orderId: id(900), reference: 'MP-10482', amount: payout.gross },
-    ],
     accountReadiness: payoutId === id(101) ? 'not-ready' : 'ready',
     lastBankChangeAt: '2026-11-02T03:00:00Z',
     bankChangeKnown: true,
+    history: [step('awaiting-approval', payout.createdAt)],
     lateTransfer: null,
     limits: {
       perTransfer: aud('500000'),
@@ -76,7 +83,96 @@ function detail(payoutId: string) {
   };
 }
 
+const orderRow = (n: number) => {
+  const sales = 4200 + n * 1370;
+  const refunded = n % 6 === 3;
+  const commission = Math.round(sales * 0.15);
+  const refunds = refunded ? Math.round(sales * 0.4) : 0;
+  const other = n % 9 === 5 ? 250 : 0;
+  const unknown = n === 8;
+  return {
+    sellerOrderId: id(2000 + n),
+    orderId: id(3000 + n),
+    reference: unknown ? null : `MP-7K${n % 10}D-9QXA-${(n % 3) + 1}`,
+    paidAt: `2026-11-${String(28 - (n % 20)).padStart(2, '0')}T0${n % 10}:12:00Z`,
+    parts: unknown
+      ? null
+      : {
+          sales: String(sales),
+          delivery: n % 4 === 0 ? '0' : '990',
+          commission: String(-commission),
+          refunds: String(-refunds),
+          other: String(-other),
+        },
+    net: String(sales + (n % 4 === 0 ? 0 : 990) - commission - refunds - other),
+    commissionRate: unknown ? null : { minBps: n === 2 ? 750 : 1500, maxBps: 1500 },
+    actions: unknown ? [] : ['open-order'],
+  };
+};
+/** The orders of a payout: a page of 25 of 143, with refunds, another line and an unknown one. */
+export const payoutOrders = {
+  items: Array.from({ length: 25 }, (_, n) => orderRow(n)),
+  total: 143,
+  page: 1,
+  pageSize: 25,
+  paging: 'pages',
+  hasNext: true,
+  currency: 'AUD',
+  totals: {
+    sales: '412300',
+    delivery: '99000',
+    commission: '-61845',
+    refunds: '-18455',
+    other: '-1000',
+    net: '430000',
+    withoutParts: 1,
+  },
+  netted: '2000',
+  transfer: '428000',
+  counts: { all: 143, refunded: 12, other: 4 },
+  wholeCounts: { all: 143, refunded: 12, other: 4 },
+};
+
 export const splitPayout = detail(id(106)) as PayoutDetail;
+
+/** Payout 00000103 waited for an admin and was paid; 00000104 was approved and not sent in time. */
+const approved = { adminId: id(901), adminName: 'Dana Ali' };
+const byHand = {
+  approvalMode: 'MANUAL',
+  approvalReason: 'terms',
+  createdAt: '2026-11-13T00:00:00Z',
+  slotAt: '2026-11-13T00:00:00Z',
+  approval: {
+    approvedBy: id(901),
+    approvedByName: 'Dana Ali',
+    approvedAt: '2026-11-13T02:10:00Z',
+    approvedTransfer: aud('367035'),
+  },
+};
+export const historyPayouts: Record<string, PayoutDetail> = {
+  '?history': {
+    ...detail(id(103)),
+    ...byHand,
+    history: [
+      step('awaiting-approval', '2026-11-13T00:00:00Z'),
+      step('approved', '2026-11-13T02:10:00Z', approved),
+      step('instructing', '2026-11-13T02:15:00Z'),
+      step('instructed', '2026-11-13T02:15:03Z'),
+      step('paid', '2026-11-13T02:15:20Z'),
+    ],
+  } as PayoutDetail,
+  '?history-expired': {
+    ...detail(id(104)),
+    ...byHand,
+    state: 'voided',
+    outcomeCode: 'voided.approval-expired',
+    history: [
+      step('awaiting-approval', '2026-11-13T00:00:00Z'),
+      step('approved', '2026-11-13T02:10:00Z', approved),
+      step('voided', '2026-11-20T00:00:00Z', { outcomeCode: 'voided.approval-expired' }),
+    ],
+  } as PayoutDetail,
+};
 
 /** Payout 00000105 was given up as not sent, and its transfer went out after all. */
 const late = (returned: string, credit: string, accountUnderReview: boolean): PayoutDetail =>
@@ -118,6 +214,9 @@ export function callApi(_method: string, path: string) {
         searchCapped: false,
       },
     });
+  }
+  if (/^commission-payouts\/admin\/payouts\/[0-9a-f-]+\/orders\?/.test(path)) {
+    return Promise.resolve({ ok: true, status: 200, body: payoutOrders });
   }
   const one = /^commission-payouts\/admin\/payouts\/([0-9a-f-]+)$/.exec(path);
   const found = one === null ? null : detail(one[1]!);

@@ -324,6 +324,7 @@ import { SELL_UNIT_LABELS_READER } from './application/ports/sell-unit-labels.re
 import { SellUnitLabelsQuery } from './application/use-cases/sell-unit-labels.use-case';
 import { OFFER_NAMES_READER } from './application/ports/offer-names.reader';
 import { OfferNamesSystemQuery } from './application/use-cases/offer-names-system.use-case';
+import { ON_SALE_SPANS_READER } from './application/ports/on-sale-spans.reader';
 import { OFFER_SELL_UNITS_READER } from './application/ports/offer-sell-units.reader';
 import { MembershipsModule } from '../memberships';
 import { SELLER_PURGE_MARK, SellersModule } from '../sellers';
@@ -360,6 +361,8 @@ import { OfferSearchFactsQuery } from './application/use-cases/offer-search-fact
 import { PublishedOfferIdsQuery } from './application/use-cases/published-offer-ids.use-case';
 import { OfferSellUnitsSystemQuery } from './application/use-cases/offer-sell-units-system.use-case';
 import { OfferSellUnitsQuery } from './application/use-cases/offer-sell-units.use-case';
+import { OnSaleSpansSystemQuery } from './application/use-cases/on-sale-spans-system.use-case';
+import { OnSaleSpansQuery } from './application/use-cases/on-sale-spans.use-case';
 import { SeedCategoryTree } from './application/use-cases/seed-category-tree.use-case';
 import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
 import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
@@ -409,6 +412,8 @@ import { DietReviewIntake } from './application/use-cases/diet-review-intake.use
 import { FoodVerificationIntake } from './application/use-cases/food-verification-intake.use-case';
 import { SendFoodFactsReminders } from './application/use-cases/send-food-facts-reminders.use-case';
 import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-reminders.job';
+import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
+import { dietReportRetentionCounterProvider } from './infrastructure/diet-report-retention-counter';
 import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
 import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
 import { SELLER_DRAFTS_READER } from './application/ports/seller-drafts.reader';
@@ -1016,6 +1021,7 @@ const PORT = {
   attributeSeed: ATTRIBUTE_SEED,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
+  retention: RETENTION_PERIODS,
   ids: ID_GENERATOR,
   products: PRODUCT_REPOSITORY,
   workingCopies: WORKING_COPY_REPOSITORY,
@@ -1062,6 +1068,7 @@ const PORT = {
   submit: SubmitProduct,
   addSizes: AddSizes,
   reader: OFFER_SELL_UNITS_READER,
+  onSaleSpansReader: ON_SALE_SPANS_READER,
   searchReader: OFFER_SEARCH_FACTS_READER,
   platformSearchReader: PLATFORM_PRODUCT_SEARCH_READER,
   filterReader: SEARCH_FILTER_READER,
@@ -3673,7 +3680,13 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
     }),
     // Retention and erasure of the buyers' diet reports (FE-20261220-diet-report-retention-erasure).
-    useCaseProvider(PurgeDietReports, { unitOfWork: true, dietReports: true, clock: true }),
+    useCaseProvider(PurgeDietReports, {
+      unitOfWork: true,
+      dietReports: true,
+      retention: true,
+      clock: true,
+    }),
+    dietReportRetentionCounterProvider,
     // Seller sign-up PR 0.6b: what the purge of abandoned applications asks and deletes.
     useCaseProvider(SellerDraftWorkQuery, { unitOfWork: true, sellerDrafts: true }),
     {
@@ -5000,6 +5013,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     useCaseProvider(OfferSellUnitsQuery, { unitOfWork: true, reader: true }),
     useCaseProvider(OfferSellUnitsSystemQuery, { unitOfWork: true, reader: true }),
+    useCaseProvider(OnSaleSpansQuery, { unitOfWork: true, onSaleSpansReader: true }),
+    useCaseProvider(OnSaleSpansSystemQuery, { unitOfWork: true, onSaleSpansReader: true }),
     useCaseProvider(OfferNamesSystemQuery, { unitOfWork: true, namesReader: true }),
     useCaseProvider(SellUnitLabelsQuery, { unitOfWork: true, labelsReader: true }),
     useCaseProvider(OfferTaxCategoriesQuery, { unitOfWork: true, taxCategoriesReader: true }),
@@ -5132,6 +5147,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       inject: [
         OfferSellUnitsQuery,
         OfferSellUnitsSystemQuery,
+        OnSaleSpansQuery,
+        OnSaleSpansSystemQuery,
         OfferNamesSystemQuery,
         SellUnitLabelsQuery,
         OfferTaxCategoriesQuery,
@@ -5162,6 +5179,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       useFactory: (
         offerSellUnits: OfferSellUnitsQuery,
         offerSellUnitsSystem: OfferSellUnitsSystemQuery,
+        onSaleSpans: OnSaleSpansQuery,
+        onSaleSpansSystem: OnSaleSpansSystemQuery,
         offerNamesSystem: OfferNamesSystemQuery,
         sellUnitLabels: SellUnitLabelsQuery,
         offerTaxCategories: OfferTaxCategoriesQuery,
@@ -5192,6 +5211,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         new CatalogFacadeImplementation({
           offerSellUnits,
           offerSellUnitsSystem,
+          onSaleSpans,
+          onSaleSpansSystem,
           offerNamesSystem,
           sellUnitLabels,
           offerTaxCategories,

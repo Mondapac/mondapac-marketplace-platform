@@ -4,8 +4,6 @@ import type { ServiceAreaReader } from '../../../platform/market-config/service-
 import type { OrderingPolicy, StoreCreditRules } from '../application/ports/ordering-policy';
 import type { AcceptanceRules } from '../domain/acceptance';
 
-/** How long a new order waits for its card payment: 30 minutes. */
-const PAYMENT_WINDOW_MS = 30 * 60 * 1000;
 /** The cart's own limit (cart design 4; AU 50). */
 const MAX_LINES = 50;
 
@@ -24,12 +22,18 @@ export interface PickupDaysAheadReader {
   read(context: CallContext): Promise<number | null>;
 }
 
+/** Reads how many minutes a new order waits for its payment (the admin's setting); null: unreadable. */
+export interface PaymentWindowReader {
+  read(context: CallContext): Promise<number | null>;
+}
+
 export class ConfigOrderingPolicy implements OrderingPolicy {
   constructor(
     private readonly markets: MarketRegistry,
     private readonly areas: ServiceAreaReader,
     private readonly acceptance: AcceptanceRulesReader,
     private readonly pickupDays: PickupDaysAheadReader,
+    private readonly paymentWindow: PaymentWindowReader,
   ) {}
 
   async deliveryZone(market: MarketContext, postcode: string): Promise<string | null> {
@@ -50,8 +54,12 @@ export class ConfigOrderingPolicy implements OrderingPolicy {
     return `${origin}/checkout/success?order=${encodeURIComponent(orderId)}`;
   }
 
-  paymentWindowMs(): number {
-    return PAYMENT_WINDOW_MS;
+  paymentWindowMinutes(context: CallContext): Promise<number | null> {
+    return this.paymentWindow.read(context);
+  }
+
+  stockHoldMinutes(market: MarketContext): number | null {
+    return this.markets.get(market.marketId).inventory?.reservationMinutes ?? null;
   }
 
   maxLines(): number {

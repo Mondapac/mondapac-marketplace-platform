@@ -30,6 +30,9 @@ const files = [
   ...readdirSync(path.join(src, 'disputes'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'disputes', name)),
+  ...readdirSync(path.join(src, 'ledger'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'ledger', name)),
   ...readdirSync(path.join(src, 'money-checks'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'money-checks', name)),
@@ -49,6 +52,11 @@ const files = [
   ...readdirSync(path.join(src, 'payouts', 'holds'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'payouts', 'holds', name)),
+  // The orders of one payout.
+  path.join(src, 'payouts', 'orders', 'payout-orders.tsx'),
+  ...readdirSync(path.join(src, 'held-money'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'held-money', name)),
   path.join(src, 'commission', 'ledger-card.tsx'),
   ...readdirSync(path.join(src, 'commission', 'ledger'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
@@ -167,7 +175,12 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET wallet/admin/credit-requests',
         'POST wallet/admin/credit-requests/:id/approve',
         'POST wallet/admin/credit-requests/:id/reject',
+        'POST wallet/admin/customers/:id/settlements',
+        'GET wallet/admin/settlements/waiting',
+        'POST wallet/admin/settlements/:id/approve',
+        'POST wallet/admin/settlements/:id/reject',
         'GET commission-payouts/admin/disputes',
+        'GET commission-payouts/admin/ledger',
         'GET reviews/admin/moderation/list',
         'GET reviews/admin/moderation/:id',
         'POST reviews/admin/moderation/:id/publish',
@@ -191,11 +204,10 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET commission-payouts/admin/payouts/:id',
         'POST commission-payouts/admin/payouts/:id/approve',
         'GET commission-payouts/admin/sellers/:id/payout-terms',
-        'PUT commission-payouts/admin/sellers/:id/payout-terms',
-        'DELETE commission-payouts/admin/sellers/:id/payout-terms',
         'GET commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/payout-holds/:id/release',
+        'GET commission-payouts/admin/held-money',
         'GET commission-payouts/admin/sellers/:id/ledger',
         'POST identity/admin/step-up/verify',
         'POST catalog/admin/offer-changes/:id/approve',

@@ -262,6 +262,25 @@ model PaymentsTransferPermit {
   @@schema("payments")
 }
 
+/// A reminder an admin asked for: the seller's Owner should finish the payout account (accounting
+/// 2.2). One per seller and day of the Market. Insert-only (a trigger refuses UPDATE, DELETE and
+/// TRUNCATE); no address and no word of the mail.
+model PaymentsPayoutAccountReminder {
+  marketId String   @map("market_id") @db.VarChar(8)
+  id       String   @db.Uuid
+  tenantId String   @map("tenant_id")
+  sellerId String   @map("seller_id") @db.Uuid
+  /// The day in the Market's time zone.
+  sentOn   DateTime @map("sent_on") @db.Date
+  sentAt   DateTime @map("sent_at") @db.Timestamptz(6)
+  sentBy   String   @map("sent_by") @db.Uuid
+
+  @@id([marketId, id])
+  @@unique([marketId, sellerId, sentOn])
+  @@map("payout_account_reminders")
+  @@schema("payments")
+}
+
 /// One fee Stripe took (net revenue PR 1.3; payments.md 4.10): one row per Stripe balance
 /// transaction that carries a fee, written once and never changed (grants). Kinds today: the
 /// processing fee of a captured card payment and the fee of a dispute. No card or buyer data.

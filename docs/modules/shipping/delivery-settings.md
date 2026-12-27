@@ -24,3 +24,16 @@ Saving the Market settings, setting a seller's methods, saving the fleets page a
 ## Is this postcode in the delivery area? (public read)
 
 `GET /shipping/delivery-area?postcode=` answers `{ delivers, region, area }`: whether the postcode is in a service area open for delivery, that area's code (null when it does not deliver, so an area that is not open yet is not disclosed), and the postcode's state code from the Market's `shipping.postcodeRegions` (null when no range holds it). When the areas cannot be read it answers 503 `shipping.unavailable`, so a caller can say "could not check"; the order-time check (`deliversTo`) keeps failing closed. How the buyer site uses it: `docs/modules/storefront/storefront.md`, "Delivery area on the buyer site".
+
+## Limits for fleets are admin settings (commission, payouts and money settings PR 7, 26 Dec 2026)
+
+Seven amounts of the Market file are now dated limits on the same page: the extra cost accepted when a dearer fleet takes over, the lowest and highest usable quote, and the highest order value of Uber Direct, Zoom2u, DoorDash Drive and Australia Post. The mechanism (`platform/dated-limits`) and its reasons are in ADR-0078.
+
+- **Tables:** `shipping.limit_versions` (one row per change, a chain per setting, protected by a trigger) and `shipping.limit_locks`. The hard bounds are in `domain/delivery-limits.ts` and in CHECKs; change both together, in a new migration.
+- **Reading:** quotes, routing and booking ask `DELIVERY_LIMITS_READER` once per call and pass the answer on. No row: the Market file. A failed or damaged read makes the call fail; there is no fallback to the file.
+- **Two checks of the order value:** the router uses the limit in force. An adapter checks only the hard bound, so a booking the router allowed is never refused by an old file value.
+- **Lowest and highest quote** may not cross, now or after a waiting change; the refusal is `validation.failed` with the field code `order`.
+- **Lowering a fleet's order value** also counts for an order that is paid but not booked. If no other fleet can carry it, the booking answers that no carrier is available. A fleet that was asked before and never answered may hold the booking: then the answer is `unknown`, also when its limit went below the order, and nobody else is asked.
+- **Sources of the hard bounds:** Australia Post sells cover for a domestic parcel up to A$5,000. No public maximum was found for the other three, so A$1,000 is our own bound; the contract decides.
+- **A stored quote** is not checked against the limits again: it is charged for up to 10 minutes after a change.
+- Weight, number of items and temperature of a fleet stay in the Market file: they describe what a fleet carries, not a money decision.

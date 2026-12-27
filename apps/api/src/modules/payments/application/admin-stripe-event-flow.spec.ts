@@ -25,6 +25,7 @@ import {
   MemoryTransferStore,
   RecordingPaymentsAudit,
   RecordingPaymentsOutbox,
+  fixedSigningSecrets,
   StaticPaymentsPolicy,
   TEST_WEBHOOK_SECRET,
   testKeyring,
@@ -203,7 +204,10 @@ describe.each([
     worker = {
       unitOfWork: unit,
       inbox,
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+        clock,
+      ),
       reader,
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),
@@ -359,7 +363,7 @@ describe.each([
         'Event ID,About,State,Result,Tries,Received (UTC),Already run again,Type at Stripe,Stripe ID',
       );
       expect(lines[1]).toBe(
-        `evt_recent,card-payment,failed,failed,12,${at('evt_recent').receivedAt.toString()},no,${HELD},pi_1`,
+        `evt_recent,Card payment,Failed,We gave up after the last try,12,${at('evt_recent').receivedAt.toString()},no,${HELD},pi_1`,
       );
       expect(lines).toHaveLength(3);
       const ticked = must(await exportStripeEvents(deps, admin, { ids: 'evt_done,evt_old' }));

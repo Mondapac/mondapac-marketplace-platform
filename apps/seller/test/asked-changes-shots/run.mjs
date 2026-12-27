@@ -33,11 +33,48 @@ const { chromium } = process.env.PLAYWRIGHT_PATH
   ? requireFrom(process.env.PLAYWRIGHT_PATH)
   : requireFrom('playwright');
 const browser = await chromium.launch();
-// name, address, whole page (the others show what is in view after the focus moved)
+/** The registered name (sign-up 2.2): the answers of the API, and the seller's way to each state. */
+const NAMES = 's=business&f=fresh&names';
+const askName =
+  (entityKind, ...then) =>
+  async (page) => {
+    const registerName = {
+      name: entityKind === 'individual' ? 'RAHIMI, SARA' : 'RAHIMI FOODS PTY LTD',
+      entityKind,
+    };
+    await page.route('**/my-file/**', (route) => {
+      const confirms = route.request().url().includes('register-name');
+      return route.fulfill({
+        json: {
+          version: 2,
+          draftComplete: false,
+          missing: [],
+          registerName,
+          ...(confirms ? { result: 'confirmed' } : { registerResult: 'matched' }),
+        },
+      });
+    });
+    await page.getByLabel('ABN').fill('51 824 753 556');
+    await page.keyboard.press('Tab');
+    for (const name of then) await page.getByRole('button', { name, exact: true }).click();
+    await page.waitForTimeout(200);
+  };
+// name, address, whole page (the others show what is in view after the focus moved), what to do first
 const views = [
   ['1-empty', 's=business&f=fresh', false],
   ['1-filled', 's=business&f=ready&invite', true],
   ['1-no-match', 's=business&f=half', false],
+  ['1-name-ask', NAMES, true, askName('organisation')],
+  ['1-name-person', NAMES, false, askName('individual')],
+  ['1-name-yes', NAMES, false, askName('organisation', 'Yes, this is my business')],
+  ['1-name-no', NAMES, false, askName('organisation', 'No')],
+  [
+    '1-name-differs',
+    NAMES,
+    false,
+    askName('organisation', 'No', 'The ABN is right, the name is different'),
+  ],
+  ['1-name-unanswered', NAMES, false, askName('organisation', 'Save and continue')],
   ['2-store', 's=store&f=ready', false],
   ['3-first', 's=address&f=fresh', false],
   ['3-address', 's=address&f=ready', false],
@@ -59,7 +96,7 @@ const sizes = process.env.SHOTS_WIDTHS?.split(',').map(Number) ?? [390, 900, 128
 const looks = (process.env.SHOTS_LOOKS ?? 'light,dark,rtl').split(',');
 for (const [width, look] of sizes.flatMap((width) => looks.map((look) => [width, look]))) {
   const scheme = look === 'dark' ? 'dark' : 'light';
-  for (const [name, query, fullPage] of views) {
+  for (const [name, query, fullPage, drive] of views) {
     const ctx = await browser.newContext({
       viewport: { width, height: width < 760 ? 844 : 900 },
       colorScheme: scheme,
@@ -71,6 +108,7 @@ for (const [width, look] of sizes.flatMap((width) => looks.map((look) => [width,
       scheme,
     );
     await page.getByRole('heading', { level: 1 }).first().waitFor();
+    await drive?.(page);
     await page.waitForTimeout(200);
     const seen = await page.evaluate(() => ({
       overflow: globalThis.document.documentElement.scrollWidth > globalThis.innerWidth,

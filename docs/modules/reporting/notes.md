@@ -772,7 +772,7 @@ still answers.
   HTTP, read only: `ledgerReportEntries` (the rows of at most 100 seller orders) and
   `ledgerEntriesRecorded` (rows recorded in a window, keyset by entry id, at most 500). Only the
   kinds `commission`, `refund-commission`, `cashback-seller`, `refund-cashback-seller`,
-  `commission-tax` and `refund-commission-tax` (ADR-0073, tax section PR 3.3; no row exists yet), and only
+  `commission-tax` and `refund-commission-tax` (ADR-0073; written since tax section PR 3.4, once Mondapac is registered), and only
   ids and money: entry, seller order, seller, kind, amount, base, currency, occurred at.
   No order, line, rate, source (refund, credit), customer or name.
 - Worker: `commission-payouts.ledger-recorded.v1` (subscriber `reporting.ledger-recorded`, inbox)
@@ -1524,9 +1524,7 @@ yet. PR 2.3 adds the page, its permission and its HTTP reads on `SELLER_TAX_READ
   a Market whose prices exclude tax, such a line's amount is short by the tax nobody saved.
 - **Delivery is Mondapac's**, never the seller's, so it is not in this table, and a refund of the delivery alone has no row:
   the refunds counted here can be fewer than the credit notes.
-  Never add a seller's tax and Mondapac's. **For PR 2.2:** Mondapac's delivery tax is on `reporting.seller_orders` and
-  `reporting.refunds` with the Market's day, which is the right day for it. But `shipping_tax_amount` there is 0 also
-  when ordering has no delivery tax (null, on orders placed before it was recorded): 2.2 must tell the two apart first.
+  Never add a seller's tax and Mondapac's, whose data is in the next section.
 - **The day is the seller's own** (ADR-0073 decision 9): the sale on its paid day, the refund on its own day, in the zone
   the seller had when the fact was first written. The zone stays with the row; a seller who moves keeps the past.
   Without an approved zone it is the Market's, also for good. So these days can differ from the sales report's, which are
@@ -1545,13 +1543,137 @@ refused one. Recovery is that of any refused fact, above.
 orders and refunds by id, 100 a page, and record again those without a tax fact. An older fact gets the zone the seller
 has on the day of the backfill, because no earlier one was kept.
 
-**For PR 2.3:** show no figure until all four rows of the Market (`seller-orders`, `refunds`, `tax-sales` and
+**Whoever reads it:** show no figure until all four rows of the Market (`seller-orders`, `refunds`, `tax-sales` and
 `tax-refunds`) have `finished_at` and `failed_facts` 0: a document refused in the first two is in no table the tax passes
 walk. That does not cover a later event reporting kept refusing, so an alarm on `reporting.fact-write-failed` stays needed. During a rollout an
 old worker can record a sale without its tax fact after the pass has walked it; the nightly reconcile (seven days)
 fills it. After any rollback of the code, once the new code runs again and no old worker does, delete the Market's `tax-sales`
 and `tax-refunds` rows of `backfill_progress` as the migration role: the passes run again and fill only what is missing. Release
 order: migration, then API and worker.
+
+## Mondapac's own tax: supplies and costs (tax section PR 2.2, 2026-12-27)
+
+The data of the other card of Analytics > Tax: what Mondapac owes on its commission and its deliveries, less the tax on
+what it buys. The page is PR 2.3 (next heading). Migrations
+`reporting_own_tax_facts` and `reporting_own_tax_facts_validate`. No tax is worked out here: every figure is one that an
+order, a ledger row, a courier invoice or a Stripe fee has on record, and one that is missing is counted, never 0.
+
+| Row | From | Its day (Market zone) | Tax not known when |
+| --- | --- | --- | --- |
+| Commission, and its refunds | `ledger_entries` | the ledger row's: paid, or refunded | no `commission-tax` row covers it, unless Mondapac was not registered |
+| Delivery | `seller_orders` | paid | `shipping_tax_recorded` is false |
+| Delivery refunds | `refunds` | refunded | the order's delivery tax is not known |
+| Courier invoices | `courier_invoices` | the day on the invoice | `billed_tax_amount` is null |
+| Card and dispute fees | `fee_charges` | charged | `tax_amount` is null |
+
+- **0 or unknown.** `seller_orders.shipping_tax_recorded` tells a delivery taxed at 0 (true) from one whose tax nobody saved
+  (false, and `shipping_tax_amount` is then 0). A delivery that cost nothing is true.
+- **Mondapac's registration** is `seller_orders.platform_status`, frozen on the order (ADR-0073 decision 6.4). `unknown` is not
+  "not registered". A refund takes the status of its seller order. A delivery keeps its saved tax in every status, so one
+  without it is always missing; a commission of an order placed while not registered rightly has none
+  (`domain/own-tax.ts`).
+- **Commission tax** is a ledger row beside the commission, whose base is that commission (tax PR 3.4 writes them; an
+  order placed before that, or while the adviser's topic was closed, has none and counts as missing it for good). It is on record when the bases cover the
+  commission of the seller order in the period; both rows are posted at one moment, so on one day.
+- **Fees count on the day they were charged**, not on the order's as in Net revenue, and in the currency of the Stripe
+  balance. So these rows do not add up to Net revenue. Stripe's fees outside orders are not recorded anywhere.
+  Payments' ids are the key: whoever empties `payments.fee_charges` to read Stripe again empties `reporting.fee_charges` too,
+  or every fee counts twice.
+- **A courier invoice counts whole**, disputed charges too, as the paper states it; a credit note is below zero and a voided
+  one is 0. A tax an admin enters after Confirm sends no event: the nightly reconcile brings it in.
+- `supplies` joins reporting's own tables in the named statement `reporting.own-tax-supplies`, so it needs a read-write unit
+  though it only reads. `costs` takes the days on which Mondapac was registered; a cost on another day is not claimed.
+
+**Writers.** The sales writer fills the two columns with the fact, the invoice writer the invoice's; the net revenue writer
+copies the fees of an order (insert-only, a fee that says something else is refused) before it locks the order's row.
+
+**History.** `own-tax-sales` (sales backfill) records again the paid seller orders without a `platform_status`;
+`fee-charges` (net revenue backfill, after `net-revenue`) reads every paid order once more; `invoice-tax` (in the delivery
+cost backfill job) records every confirmed invoice again.
+
+**For PR 2.3:** show no figure until every row of `OWN_TAX_BACKFILL_KINDS` has `finished_at` and `failed_facts` 0, and say how
+many documents have no tax on record and how many orders have unknown fees (`ordersWithUnknownFees`: every order paid up to
+the end of the period (look at its EXPLAIN on a large Market first), because a dispute brings a fee months later, on a day nobody knows until it is read). Before release: the
+migrations, then the API and the workers, and no old worker may run on: it can leave an old answer in `fees_complete`.
+After any rollback of the code, once the new code runs again and no old worker does, delete the
+Market's three rows above from `backfill_progress` as the migration role.
+
+## Analytics > Tax (tax section PR 2.3, 2026-12-27)
+
+Two reports on the same Market days, owed by different parties and never added together: Mondapac's own GST
+(`domain/own-tax-report.ts`) and the sellers' (`domain/seller-tax-list.ts`). Estimates from the records of the platform.
+
+| Route | Key | Answer |
+| --- | --- | --- |
+| `GET reporting/admin/tax-report` | `reporting.tax-report.view` | Mondapac's card and the sellers' totals |
+| `GET .../export` | that and `reporting.tax-report.export` | the rows of Mondapac's card, CSV or XLSX |
+| `POST .../sellers/list` | that and `reporting.tax-report-sellers.view` | the sellers one by one: a super list; a searched name is only in the body |
+| `POST .../sellers/export` | all three | the same rows as a file |
+
+The keys are protected, so only the Platform Administrator holds them. `highlight-tax` of the dashboard asks
+`marketplaceOwnTax` with the first key; its tile opens the page on the very days of the figure.
+
+- **Periods** (`domain/tax-period.ts`): this or last month or quarter, or a custom range. Without one the API takes the
+  Report period of the Tax settings and says which it took. Quarters start from the rule `tax-year` in force.
+- **When a figure shows.** Unknown status: none. Every backfill pass must be finished with no failed fact, each card by its
+  own passes: else `running` or `failed`. A row waits while its adviser topic is not confirmed (`ROW_TOPIC`, and
+  `own-registration` and `accounting-method` for all): it has no amount and is not in the totals, which are then `incomplete`.
+- **An unknown side is never 0.** `collected` or `paid` is null when no row of it has a tax. `toPay` is null while a side is, and while it
+  would be a refund with a row still unknown or a sale without its tax. The page, the file and the highlight then show no amount.
+- **What counts while registered.** A supply by the status frozen on its order, and without one by the day; a cost by the
+  day only. A refund of an order from before the registration takes no tax off.
+- **Delivery tax charged while not registered** (ADR-0073: the rate stays) is `deliveryTaxWhileNotRegistered`: in no total,
+  with that of a sale without a status outside the registered days,
+  and it makes the figures incomplete. Whether it is owed is a question for the adviser.
+- **While not registered** the card shows the income of the last 12 months, whatever the period, beside the limit of the
+  rule `seller-registration-warning`, which is Mondapac's limit too. Refunds are not taken off and are said beside it.
+  A tax charged while not registered is part of the income. The card adds `figures` when the period holds supplies of
+  registered orders (refunds after the registration ended) or a charged delivery tax.
+- **A seller has one row per status** (`id` is `seller:status`), in its own zone's days. `known` says what the tax is worth:
+  `unknown` and `not-registered` have no amount in the panel or the file, never 0.
+- **The other modules are asked before the unit opens**, as units do not nest. The unit is read-write only because a named
+  statement needs that; nothing is written but the audit entry of an export. The page and the file wait 20 s for it, the
+  highlight the default 5 s, and it stops between two statements when the dashboard no longer waits (`signal`). The days of a
+  registration are read apart only when a sale has no status.
+- **Searching or sorting the sellers by name** needs every name (`everyStoreName`: the approved ones, and
+  the name on the file of a store not approved yet). When `sellers` does not answer either, the list is
+  `access.unavailable`: with a part of the names it would hide stores.
+- **`ordersWithUnknownFees` reads the Market's whole `order_net_revenue`**: 0.16 s with a million orders (synthetic, 500
+  unknown). Past some millions it needs a partial index on `(market_id, paid_day)` whose predicate is written as the query
+  writes it, `fees_complete = false OR fees_complete IS NULL`: `IS NOT TRUE` is not matched.
+- **Exports** are audited with the period, the format and the number of rows, no name. `tax-report.not-ready` (409) when
+  there is no figure; more than the Market's row limit is a 413.
+- **Release:** API and workers before the admin panel (an older API refuses `highlight-tax`).
+
+## The warning near the registration limit (tax section PR 4.2, 2026-12-27)
+
+A seller who is not registered for tax sees a notice on its dashboard when its sales come near the limit from which a
+business must register. `GET reporting/seller/registration-warning`, `ViewSellerRegistrationWarning`, key
+`ordering.seller-order.view`, the session's own seller only. It is information, never tax advice, and closes nothing.
+
+- **What is compared.** Both the last 12 months (today included, in the seller's own zone) and the next 12 at the pace of
+  the last days, as the tax adviser said. `reached`: the last 12 months are at the limit; `near`: at the share that warns;
+  `expected`: only the projection is at that share.
+- **Every number and choice is the law and tax rule** `seller-registration-warning` (ADR-0076): the limit, the share, refunds
+  and the days of the projection. No rule in a Market is no warning. Starting values: AU $75,000, 80%, refunds not taken
+  off, 90 days.
+- **Not answered by the adviser, so the cautious choice:** refunds, and orders cancelled after payment, are not taken off (a seller is warned earlier), and the
+  projection is a plain pace of the last 90 days. For a seller who started later it is its own days, 30 at least, so one good
+  first day is no year.
+- **Sales** are the four parts of `seller_tax_facts` less the saved tax, for a sale made while registered only. For another
+  status nothing is taken off: an unregistered seller has no tax in its price. Goods taxed at 0 count. Sales in another
+  currency than the Market's, sales elsewhere and Mondapac's delivery do not.
+- **Who is warned.** Everybody except a seller `sellers` knows as registered now; "unknown" is warned too. It is the one reader
+  of `SELLER_TAX_REGISTRATION` outside `tax` (ADR-0073, addendum of 27 Dec): the adapter and its provider file, nothing else.
+- **Nothing is stored and there is no admin list**: no alert row, event, list or notice, because a seller's turnover is personal
+  for a sole trader. The log has the outcome code only, not even whether there was a warning. An
+  admin signed in as the seller sees what the seller sees. Whoever sees the store's sales figures sees the notice (same key).
+- **No warning says nothing.** It does not wait for the history backfill: a missing sale only makes a warning later. When
+  the rule, the registration or the sales cannot be read, the answer is `access.unavailable`, and the page shows nothing.
+- **Index** `seller_tax_facts (market_id, seller_id, seller_day)`: one seller's year, on each opening of the dashboard.
+- Later: FE-20261227-seller-registration-warning-by-email (an email).
+- Release: both migrations, every API and worker node, then **at once** the panels: the old admin panel's Tax settings page fails
+  without the two settings this removed. Look first for a saved `tax-seller-threshold` other than the starting one.
 
 ## The seller sign-up funnel (seller sign-up PR 4.2, 2026-12-26)
 
@@ -1590,5 +1712,5 @@ Mondapac:
   a little higher for such orders. GMV with GST ($25.00), commission and every part of Net revenue do not change.
 - **`salesExclTax` of the seller KPIs** follows GMV: $22.00, while the seller's own sale without GST is $30.00. No seller screen shows it
   today; define it on the seller's sale before one does.
-- No migration and no backfill: no paid order had such a discount before. **Release condition:** the topic `platform-discounts` comes off hold only after
+- No migration and no backfill: no paid order had such a discount before. **Release condition:** an answer is recorded on the topic `platform-discounts` only after
   every API node and worker runs this version. An older worker would store the sale without Mondapac's part.

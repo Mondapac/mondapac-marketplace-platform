@@ -5,6 +5,7 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { FieldIssue } from '../domain/rewards';
 import type { ActivityRepository } from './ports/activity.repository';
 import type { ProgramPolicy } from './ports/loyalty-policy';
+import type { NoticePeriod } from './ports/notice-period';
 import type { ProgramPeers } from './ports/program-peers';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
@@ -17,6 +18,7 @@ export interface ProgramDependencies {
   readonly activities: Pick<ActivityRepository, 'givenIn'>;
   readonly peers: ProgramPeers;
   readonly policy: ProgramPolicy;
+  readonly notice: NoticePeriod;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
@@ -31,7 +33,7 @@ export type ProgramFailure =
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
       readonly actionKey: string;
     }
-  /** The Market configures no points program, or its plans cannot be read now. */
+  /** The Market configures no points program, or its plans or days of notice cannot be read now. */
   | { readonly code: 'loyalty.unavailable' }
   /** Someone else published, cancelled or renamed since the caller read it. */
   | { readonly code: 'loyalty.program-changed' }

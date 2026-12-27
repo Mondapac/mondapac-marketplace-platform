@@ -14,6 +14,7 @@ createRoot(document.getElementById('root')!).render(
         marketId="AU"
         zone="Australia/Brisbane"
         csrfToken="c"
+        access={{ followUp: true, sellers: true, payouts: true, heldMoney: true }}
       />
     </main>
   </NextIntlClientProvider>,

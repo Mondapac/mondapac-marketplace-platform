@@ -6,6 +6,7 @@ import {
   AUTOMATIC_MAIL_KEPT_DAYS,
   AUTOMATIC_MAILS,
   type AutomaticMail,
+  type AutomaticMailTimes,
 } from '../../domain/automatic-mail';
 import {
   AutomaticMailReadError,
@@ -49,7 +50,8 @@ type Stop = { readonly held: MarketingMailOutcome } | { readonly failed: string 
 /**
  * `notifications.send-automatic-mails` (marketing plan PR 5.4; rule `system`, run by the job
  * `notifications.automatic-mails` for each hosted Market): the welcome, coupon-ending and win-back
- * emails. A message goes out only while the Market's mode lets it and an admin has it switched on.
+ * emails. A message goes out only while the Market's mode lets it and an admin has it switched on, at
+ * the times the admin set; times that cannot be read end the run with nothing sent.
  * It pages the customers it may be due for, drops those who have had it, and sends each through
  * {@link sendAutomaticMail}. In `test` mode only the configured test accounts are mailed. A hold of
  * all marketing mail, a send without an answer, five refusals in a row or a read that fails end the
@@ -95,10 +97,11 @@ export class SendAutomaticMails extends UseCase<
     ) {
       try {
         const held = await marketingMailHold(this.deps, context);
-        const on = held === null ? await switchedOnOf(this.deps, context) : new Set();
+        const on = held === null ? await switchedOnOf(this.deps, context) : null;
         stop = held === null ? null : { held };
         for (const message of AUTOMATIC_MAILS) {
-          if (!on.has(message) || stop !== null) continue;
+          const times = on?.get(message);
+          if (times === undefined || stop !== null) continue;
           const counts = {
             sent: 0,
             'held-out': 0,
@@ -108,7 +111,7 @@ export class SendAutomaticMails extends UseCase<
             failed: 0,
           };
           messages[message] = counts;
-          stop = await this.#sendAll(context, settings, message, counts);
+          stop = await this.#sendAll(context, settings, message, times, counts);
         }
       } catch (error) {
         // The error's class, or a code of this module: another message may carry an address.
@@ -148,6 +151,7 @@ export class SendAutomaticMails extends UseCase<
     context: CallContext,
     settings: AutomaticMailSettings,
     message: AutomaticMail,
+    times: AutomaticMailTimes,
     counts: Record<Exclude<AutomaticMailResult, 'skipped'>, number>,
   ): Promise<Stop | null> {
     const { clock } = this.deps;
@@ -160,7 +164,7 @@ export class SendAutomaticMails extends UseCase<
     let refusals = 0;
     do {
       const now = clock.now();
-      const page = await candidatesOf(this.deps, context, message, {
+      const page = await candidatesOf(this.deps, context, message, times, {
         now,
         after,
         limit: AUTOMATIC_MAIL_PAGE_SIZE,
@@ -190,6 +194,7 @@ export class SendAutomaticMails extends UseCase<
           context,
           settings,
           message,
+          times,
           accountId,
           at,
         );

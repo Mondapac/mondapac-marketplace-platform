@@ -1,5 +1,6 @@
 import { createHmac } from 'node:crypto';
 import { UberWebhookSignature } from './uber-webhook-signature';
+import { fixedWebhookSecrets } from './courier-keys';
 
 const SECRET = 'uber-test-webhook-secret-0123456789abc';
 const body = new TextEncoder().encode('{"kind":"event.delivery_status","id":"evt_1"}');
@@ -7,7 +8,7 @@ const hmac = (bytes: Uint8Array, secret = SECRET) =>
   createHmac('sha256', secret).update(bytes).digest('hex');
 
 describe('UberWebhookSignature', () => {
-  const check = new UberWebhookSignature({ AU: SECRET });
+  const check = new UberWebhookSignature(fixedWebhookSecrets({ AU: SECRET }));
 
   it('accepts the hex HMAC-SHA256 of the exact raw bytes under the Market secret', () => {
     expect(check.verify('AU', body, hmac(body))).toBe(true);

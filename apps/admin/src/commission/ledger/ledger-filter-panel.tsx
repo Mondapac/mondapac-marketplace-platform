@@ -15,23 +15,29 @@ import { stepLabel } from './ledger-query.ts';
 export function LedgerFilterPanel({
   filters,
   currency,
+  extra,
   onApply,
   close,
 }: {
   readonly filters: Filters;
-  readonly currency: string;
-  readonly onApply: (filters: Filters) => void;
+  /** The currency of the amount steps; null (not known yet) leaves the amounts out. */
+  readonly currency: string | null;
+  /** One more condition, first in the list: the seller, on the Ledger page of every seller. */
+  readonly extra?: { readonly field: ListFilterField; readonly value: string } | undefined;
+  /** `extraValue`: the value of the extra condition, '' when it is not set. */
+  readonly onApply: (filters: Filters, extraValue: string) => void;
   readonly close: () => void;
 }) {
   const t = useTranslations('commission.ledger.list.filter');
   const tk = useTranslations('commission.ledger.kind');
   const ts = useTranslations('sales-lists');
   const locale = useLocale();
-  const steps = AMOUNT_STEPS.map((value) => ({
-    value,
-    label: stepLabel(value, currency, locale),
-  }));
+  const steps =
+    currency === null
+      ? []
+      : AMOUNT_STEPS.map((value) => ({ value, label: stepLabel(value, currency, locale) }));
   const fields: ListFilterField[] = [
+    ...(extra === undefined ? [] : [extra.field]),
     {
       id: 'kind',
       label: t('name.kind'),
@@ -47,13 +53,20 @@ export function LedgerFilterPanel({
       label: t('name.recorded'),
       options: DATE_PRESETS.map((value) => ({ value, label: ts(`date-preset.${value}`) })),
     },
-    { id: 'minAmount', label: t('name.minAmount'), options: steps },
-    { id: 'maxAmount', label: t('name.maxAmount'), options: steps },
+    ...(steps.length === 0
+      ? []
+      : [
+          { id: 'minAmount', label: t('name.minAmount'), options: steps },
+          { id: 'maxAmount', label: t('name.maxAmount'), options: steps },
+        ]),
   ];
   return (
     <ListFilterPanel
       fields={fields}
-      values={filters as Readonly<Record<string, string>>}
+      values={{
+        ...(filters as Readonly<Record<string, string>>),
+        ...(extra === undefined || extra.value === '' ? {} : { [extra.field.id]: extra.value }),
+      }}
       labels={{
         title: t('title'),
         matchAll: ts('filter.match-all'),
@@ -67,7 +80,7 @@ export function LedgerFilterPanel({
         cancel: ts('filter.cancel'),
         apply: ts('filter.apply'),
       }}
-      onApply={(values) => onApply(filtersOf(values))}
+      onApply={(values) => onApply(filtersOf(values), values[extra?.field.id ?? ''] ?? '')}
       close={close}
     />
   );

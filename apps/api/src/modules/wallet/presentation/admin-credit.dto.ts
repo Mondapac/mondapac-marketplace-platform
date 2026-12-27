@@ -127,6 +127,10 @@ export class CustomerWalletBody {
   @ApiProperty({ enum: [...WALLET_STATUSES] }) marketStatus!: string;
   @ApiProperty({ enum: ['active', 'frozen', 'closed', 'none'] }) accountStatus!: string;
   @ApiProperty({ description: 'Minor units.' }) available!: string;
+  @ApiProperty({ description: 'Minor units of `available` that are promotional credit.' })
+  availablePromo!: string;
+  @ApiProperty({ description: 'Minor units of `available` that came from refunds.' })
+  availableRefund!: string;
   @ApiProperty({ description: 'Minor units.' }) held!: string;
   @ApiProperty({ description: 'Minor units.' }) balanceCap!: string;
   @ApiProperty({ description: 'Minor units that may still be granted before the cap.' })
@@ -139,6 +143,11 @@ export class CustomerWalletBody {
     description: 'Minor units the calling admin counted today (granted, pending, approved).',
   })
   usedToday!: string;
+  @ApiProperty({
+    description:
+      'A settlement of all this credit waits for a second admin: no other can be asked for.',
+  })
+  settlementWaits!: boolean;
 }
 
 const instant = (value: { toString(): string } | null): string | null =>
@@ -190,10 +199,13 @@ export const customerWalletBody = (view: CustomerWalletSummary): CustomerWalletB
   marketStatus: view.marketStatus,
   accountStatus: view.accountStatus,
   available: view.available.toString(),
+  availablePromo: view.availablePromo.toString(),
+  availableRefund: view.availableRefund.toString(),
   held: view.held.toString(),
   balanceCap: view.balanceCap.toString(),
   roomUnderCap: view.roomUnderCap.toString(),
   issueCap: view.issueCap.toString(),
   dailyCap: view.dailyCap.toString(),
   usedToday: view.usedToday.toString(),
+  settlementWaits: view.settlementWaits,
 });

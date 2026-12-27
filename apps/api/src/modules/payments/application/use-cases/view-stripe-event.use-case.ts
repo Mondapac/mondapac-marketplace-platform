@@ -9,6 +9,8 @@ import {
   type StripeEventPageFailure,
 } from '../admin-stripe-event-flow';
 
+export type { StripeEventDetail };
+
 /**
  * `payments.view-stripe-event` (accounting 1.5): one Stripe event and who ran it again.
  * Rule: the key `payments.stripe-event.view`, platform admins only.

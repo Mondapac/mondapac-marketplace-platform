@@ -7,6 +7,7 @@ import {
   DISPUTE_DUE_WITHIN_HOURS,
   FAILED_PAYOUT_WINDOW_HOURS,
   type CommissionPayoutsWorkQueueCountReader,
+  type SellerDisputeDates,
 } from '../application/ports/work-queue-count.reader';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -29,7 +30,8 @@ const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
  *   is not counted. Overdue: the deadline has passed; the oldest is the nearest deadline.
  * - Seller disputes needing a reply (seller tasks): the distinct disputes of the seller's active
  *   dispute holds (on `payout_holds_active_seller_idx`), then their cases in `needs-response` (on
- *   the cases' primary key). Two reads of this module's own tables, no join to another module.
+ *   the cases' primary key), counted per bank date and lead days. Two reads of this module's own
+ *   tables, no join to another module.
  * - Seller payout holds (seller tasks): the seller's active holds, on the same partial index.
  * - Disputes opened (dashboard dispute rate): the chargebacks opened in a window, inquiries left
  *   out, on `dispute_cases_bucket_idx` with all five buckets listed (one `opened_at` range each).
@@ -123,32 +125,28 @@ export class PrismaCommissionPayoutsWorkQueueCountReader implements CommissionPa
   async sellerDisputesNeedingReply(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    passedBefore: Temporal.Instant,
-  ): Promise<WorkQueueCount> {
+  ): Promise<readonly SellerDisputeDates[]> {
     const tx = this.prisma.tx(market);
     const holds = await tx.commissionPayoutsPayoutHold.findMany({
       where: { marketId: market.marketId, sellerId, releasedAt: null, reason: 'dispute' },
       select: { sourceRef: true },
       distinct: ['sourceRef'],
     });
-    if (holds.length === 0) return { count: 0, overdue: 0, oldestAt: null };
-    const where = {
-      marketId: market.marketId,
-      disputeId: { in: holds.map((hold) => hold.sourceRef) },
-      bucket: 'needs-response',
-    };
-    const [all, overdue] = await Promise.all([
-      tx.commissionPayoutsDisputeCase.aggregate({
-        where,
-        _count: { _all: true },
-        _min: { evidenceDueBy: true },
-      }),
-      tx.commissionPayoutsDisputeCase.count({
-        where: { ...where, evidenceDueBy: { lt: toDate(passedBefore) } },
-      }),
-    ]);
-    const count = all._count._all;
-    return { count, overdue, oldestAt: toInstant(all._min.evidenceDueBy, count) };
+    if (holds.length === 0) return [];
+    const groups = await tx.commissionPayoutsDisputeCase.groupBy({
+      by: ['evidenceDueBy', 'sellerLeadDays'],
+      where: {
+        marketId: market.marketId,
+        disputeId: { in: holds.map((hold) => hold.sourceRef) },
+        bucket: 'needs-response',
+      },
+      _count: { _all: true },
+    });
+    return groups.map(({ evidenceDueBy, sellerLeadDays, _count }) => ({
+      evidenceDueBy: toInstant(evidenceDueBy, _count._all),
+      leadDays: sellerLeadDays,
+      count: _count._all,
+    }));
   }
 
   async sellerPayoutHolds(

@@ -2,6 +2,7 @@
 
 import {
   Banner,
+  Button,
   Card,
   relativeTime,
   SuperTable,
@@ -11,27 +12,21 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
-import { callApi, type ApiFailure } from '../api/client.ts';
+import { callApi } from '../api/client.ts';
 import { useWhoOf } from '../settings/last-changed.tsx';
 import { numberFormat } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { AutomaticEmailTimesDialog } from './automatic-email-times.tsx';
 import {
   AUTOMATIC_EMAILS_PATH,
+  problemOf,
   switchProof,
   type AutomaticEmail,
+  type AutomaticEmailName,
   type AutomaticEmails,
 } from './automatic-emails-types.ts';
 
 const OTHERS = ['heldOut', 'weeklyLimit', 'noConsent', 'noAddress', 'failed', 'uncertain'] as const;
-
-const problemOf = ({ code, status }: ApiFailure) =>
-  code === 'notifications.conflict'
-    ? 'changed'
-    : code === 'network'
-      ? 'network'
-      : status === 403
-        ? 'denied'
-        : 'generic';
 
 /**
  * The emails that go out by themselves (marketing plan PR 5.4): a switch for each, and what became
@@ -53,8 +48,24 @@ export function AutomaticEmailsView({
   const guarded = useGuardedCall();
   const [read, setRead] = useState(initial);
   const [saving, setSaving] = useState<string | null>(null);
+  const [timing, setTiming] = useState<AutomaticEmailName | null>(null);
   const busy = useRef(false);
   const { mode, days, messages } = read;
+  const timed = messages.find(({ message }) => message === timing);
+
+  const span = (hours: number) =>
+    hours % 24 === 0 ? t('days', { count: hours / 24 }) : t('hours', { count: hours });
+  const whenOf = ({ message, times }: AutomaticEmail) =>
+    t(`email.${message}.when`, {
+      start: span(times.startHours),
+      stop: span(times.stopHours ?? 0),
+    });
+
+  async function readAgain() {
+    const latest = await callApi<AutomaticEmails>('GET', AUTOMATIC_EMAILS_PATH);
+    if (latest.ok) setRead(latest.body);
+    return latest.ok;
+  }
 
   async function change(email: AutomaticEmail, isOn: boolean) {
     if (busy.current) return;
@@ -74,9 +85,7 @@ export function AutomaticEmailsView({
       const name = t(`email.${email.message}.name`);
       if (saved.ok) toast.success(t(isOn ? 'done.on' : 'done.off', { name }));
       else toast.error(t(`problem.${problemOf(saved.failure)}`));
-      const latest = await callApi<AutomaticEmails>('GET', AUTOMATIC_EMAILS_PATH);
-      if (latest.ok) setRead(latest.body);
-      else if (saved.ok) window.location.reload();
+      if (!(await readAgain()) && saved.ok) window.location.reload();
     }
     busy.current = false;
     setSaving(null);
@@ -88,10 +97,30 @@ export function AutomaticEmailsView({
       header: t('col.email'),
       primary: true,
       headClassName: 'min-w-64',
-      cell: ({ message }) => (
-        <span className="flex min-w-0 flex-col">
-          <span className="font-semibold">{t(`email.${message}.name`)}</span>
-          <span className="text-sm text-fg-muted">{t(`email.${message}.when`)}</span>
+      cell: (email) => (
+        <span className="flex min-w-0 flex-col items-start">
+          <span className="font-semibold">{t(`email.${email.message}.name`)}</span>
+          <span className="text-sm text-fg-muted">{whenOf(email)}</span>
+          {email.times.lastChanged === null ? null : (
+            <span className="text-sm text-fg-muted">
+              {t('times.changed', {
+                who: who(email.times.lastChanged),
+                when: relativeTime(email.times.lastChanged.at, locale),
+                reason: email.times.reason ?? '',
+              })}
+            </span>
+          )}
+          {manager ? (
+            <Button
+              variant="link"
+              size="sm"
+              disabled={saving !== null}
+              aria-label={t('times.change-of', { name: t(`email.${email.message}.name`) })}
+              onClick={() => setTiming(email.message)}
+            >
+              {t('times.change')}
+            </Button>
+          ) : null}
         </span>
       ),
     },
@@ -161,6 +190,19 @@ export function AutomaticEmailsView({
         rowName={({ message }) => t(`email.${message}.name`)}
         columns={columns}
       />
+      {timed === undefined ? null : (
+        <AutomaticEmailTimesDialog
+          key={timed.message}
+          email={timed}
+          csrfToken={csrfToken}
+          onClose={() => setTiming(null)}
+          onChanged={() => {
+            void readAgain().then((ok) => {
+              if (!ok) window.location.reload();
+            });
+          }}
+        />
+      )}
     </Card>
   );
 }

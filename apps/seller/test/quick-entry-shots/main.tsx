@@ -24,7 +24,9 @@ globalThis.fetch = (input, init) => {
         variantId,
         priceMinor: minor,
         commissionMinor: commission.toString(),
-        youReceiveMinor: (BigInt(minor) - commission).toString(),
+        commissionTaxRateBps: 1000,
+        commissionTaxMinor: (commission / 10n).toString(),
+        youReceiveMinor: (BigInt(minor) - commission - commission / 10n).toString(),
       };
     });
   const body = { offerId: 'o', currency: 'AUD', taxInclusive: true, lines };

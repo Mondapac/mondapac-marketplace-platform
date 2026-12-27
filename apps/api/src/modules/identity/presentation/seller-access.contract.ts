@@ -1,5 +1,5 @@
 import { ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { ApproveSellerAccess } from '../application/use-cases/approve-seller-access.use-case';
 import type { EraseSellerAccess } from '../application/use-cases/erase-seller-access.use-case';
@@ -12,6 +12,8 @@ import type { ListRegisteredSellers } from '../application/use-cases/list-regist
 import type { NotifyAccessReviewers } from '../application/use-cases/notify-access-reviewers.use-case';
 import type { SellerAccessOf } from '../application/use-cases/seller-access-of.use-case';
 import type { SellerAccessOfSystem } from '../application/use-cases/seller-access-of-system.use-case';
+import type { SellerApprovedSpans } from '../application/use-cases/seller-approved-spans.use-case';
+import type { SellerApprovedSpansSystem } from '../application/use-cases/seller-approved-spans-system.use-case';
 import type { SellerAccountSummaries } from '../application/use-cases/seller-account-summaries.use-case';
 import type { SellerAccessStates } from '../application/use-cases/seller-access-states.use-case';
 import type { SellerLastActivity } from '../application/use-cases/seller-last-activity.use-case';
@@ -45,6 +47,8 @@ import type {
 export interface SellerAccessContractUseCases {
   readonly sellerAccessOf: SellerAccessOf;
   readonly sellerAccessOfSystem: SellerAccessOfSystem;
+  readonly sellerApprovedSpans: SellerApprovedSpans;
+  readonly sellerApprovedSpansSystem: SellerApprovedSpansSystem;
   readonly sellerAccountSummaries: SellerAccountSummaries;
   readonly sellerIdsByState: SellerIdsByState;
   readonly sellerAccessStates: SellerAccessStates;
@@ -80,6 +84,20 @@ export class SellerAccessContractImplementation implements SellerAccessContract 
         ? this.useCases.sellerAccessOfSystem
         : this.useCases.sellerAccessOf;
     return useCase.execute(context, { sellerIds });
+  }
+
+  sellerApprovedSpansOf(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+    from: Temporal.Instant,
+  ): Promise<
+    Result<ReadonlyMap<Id<'Seller'>, readonly TimeSpan[]>, AccessDenied | FacadeValidationFailed>
+  > {
+    const useCase =
+      context.actor.kind === 'system'
+        ? this.useCases.sellerApprovedSpansSystem
+        : this.useCases.sellerApprovedSpans;
+    return useCase.execute(context, { sellerIds, from });
   }
 
   sellerAccountSummaries(

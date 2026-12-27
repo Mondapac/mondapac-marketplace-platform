@@ -137,6 +137,7 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
     const unitOfWork = new FakeUnitOfWork();
     deps = {
       unitOfWork,
+      limits: undefined as never,
       policy: undefined as never,
       sellers: undefined as never,
       audit,
@@ -154,10 +155,7 @@ describe.each([['AU'], ['ZZ']] as const)('fleet selection in market %s', (code) 
           areas,
           declaredFleetAreas(() => deps.fleets),
         ),
-        {
-          apiKeys: {},
-          webhookSecrets: {},
-        },
+        () => null,
       ),
       quotes: undefined as never,
       ledger: undefined as never,

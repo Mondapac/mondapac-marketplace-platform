@@ -8,12 +8,16 @@ import type {
 } from '../application/ports/market-commission.repository';
 import { isRateBps, type ExclusiveCommissionRule } from '../domain/commission';
 import type { DatedValue } from '../domain/market-commission';
+import { MAX_DISPUTE_LEAD_DAYS, MIN_DISPUTE_LEAD_DAYS } from '../domain/seller-dispute';
 import {
+  COMMISSION_SETTINGS,
   isMarketCommissionSetting,
   type MarketCommissionSetting,
   type MarketCommissionValue,
   type MarketCommissionVersion,
 } from '../domain/market-commission-change';
+import { isPayoutSetting, PAYOUT_SETTINGS, type PayoutSetting } from '../domain/payout-settings';
+import { datedNumbers } from './prisma-seller-setting.repository';
 
 type Row = CommissionPayoutsMarketCommissionVersion;
 
@@ -31,12 +35,42 @@ const ruleOf = ({ reductionBps, floorBps, months }: Row): ExclusiveCommissionRul
   return { reductionBps, floorBps, months };
 };
 
+const leadDaysOf = ({ leadDays }: Row): number => {
+  if (leadDays === null || leadDays < MIN_DISPUTE_LEAD_DAYS || leadDays > MAX_DISPUTE_LEAD_DAYS) {
+    throw damaged();
+  }
+  return leadDays;
+};
+
 const toInstant = (at: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(at.getTime());
 const toDate = (at: Temporal.Instant): Date => new Date(at.epochMilliseconds);
 
+const numberOf = ({ number }: Pick<Row, 'number'>): number => {
+  if (number === null) throw damaged();
+  return Number(number);
+};
+
+const VALUE_OF: Readonly<
+  Record<Exclude<MarketCommissionSetting, PayoutSetting>, (row: Row) => MarketCommissionValue>
+> = {
+  'general-rate': (row) => ({ rateBps: rateOf(row) }),
+  'exclusive-customer': ruleOf,
+  'dispute-lead-days': (row) => ({ leadDays: leadDaysOf(row) }),
+};
 const valueOf = (setting: MarketCommissionSetting, row: Row): MarketCommissionValue =>
-  setting === 'general-rate' ? { rateBps: rateOf(row) } : ruleOf(row);
+  isPayoutSetting(setting) ? { number: numberOf(row) } : VALUE_OF[setting](row);
+
+/** The columns of a value; the ones it does not have stay null. */
+const storedValue = (value: MarketCommissionValue) => {
+  if (value === null) return {};
+  return 'number' in value ? { number: BigInt(value.number) } : value;
+};
+
+const dated = <T>(row: Row, valueOf: (row: Row) => T): DatedValue<T> => ({
+  startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
+  value: valueOf(row),
+});
 
 function toVersion(row: Row): MarketCommissionVersion {
   const { setting, cancelledAt, cancelledBy, cancelReason } = row;
@@ -66,19 +100,36 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
 
   async versions(market: MarketContext): Promise<StoredMarketCommission> {
     const rows = await this.prisma.tx(market).commissionPayoutsMarketCommissionVersion.findMany({
-      where: { marketId: market.marketId, cancelledAt: null },
+      where: {
+        marketId: market.marketId,
+        setting: { in: [...COMMISSION_SETTINGS] },
+        cancelledAt: null,
+      },
     });
-    const dated = <T>(setting: string, valueOf: (row: Row) => T): readonly DatedValue<T>[] =>
-      rows
-        .filter((row) => row.setting === setting)
-        .map((row) => ({
-          startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
-          value: valueOf(row),
-        }));
+    const of = (setting: MarketCommissionSetting) => rows.filter((row) => row.setting === setting);
     return {
-      generalRate: dated('general-rate', rateOf),
-      exclusiveRule: dated('exclusive-customer', ruleOf),
+      generalRate: of('general-rate').map((row) => dated(row, rateOf)),
+      exclusiveRule: of('exclusive-customer').map((row) => dated(row, ruleOf)),
     };
+  }
+
+  async payoutNumbers(market: MarketContext) {
+    const rows = await this.prisma.tx(market).commissionPayoutsMarketCommissionVersion.findMany({
+      where: {
+        marketId: market.marketId,
+        cancelledAt: null,
+        setting: { in: [...PAYOUT_SETTINGS] },
+      },
+      select: { setting: true, startsAt: true, number: true },
+    });
+    return datedNumbers(rows, (index) => numberOf(rows[index]!));
+  }
+
+  async disputeLeadDays(market: MarketContext) {
+    const rows = await this.prisma.tx(market).commissionPayoutsMarketCommissionVersion.findMany({
+      where: { marketId: market.marketId, setting: 'dispute-lead-days', cancelledAt: null },
+    });
+    return rows.map((row) => dated(row, leadDaysOf));
   }
 
   async live(market: MarketContext) {
@@ -113,7 +164,7 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
           marketId: market.marketId,
           tenantId: market.tenantId,
           setting,
-          ...(value ?? {}),
+          ...storedValue(value),
           startsAt: startsAt === null ? null : toDate(startsAt),
           supersedesId: version.supersedesId,
           createdAt: toDate(version.createdAt),

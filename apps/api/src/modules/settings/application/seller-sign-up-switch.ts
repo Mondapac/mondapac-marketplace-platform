@@ -6,6 +6,8 @@ import {
   acceptedValue,
   findDefinition,
   SELLER_ANSWER_DAYS_CODE,
+  SELLER_REGISTER_LOOKUP_CODE,
+  SELLER_SIGN_UP_CODES,
   SELLER_SIGN_UP_CODE,
 } from '../domain/definitions';
 import type { SettingsDependencies } from './settings-dependencies';
@@ -17,15 +19,39 @@ export type SignUpOpenAtStart = (market: MarketContext) => boolean;
 /** The Market's own `sellers.reviewAnswer.days`; undefined for a Market without sellers. */
 export type AnswerDaysAtStart = (market: MarketContext) => number | undefined;
 
+/** The Market's own `sellers.registerLookup.enabled`; null for a Market with no register to ask. */
+export type RegisterLookupAtStart = (market: MarketContext) => boolean | null;
+
+/** What the Seller sign-up page shows in a Market, and each setting's value while it has no row. */
+export interface SellerSignUpPage {
+  readonly codesOf: (context: CallContext) => readonly string[];
+  readonly defaultOf: (context: CallContext) => DefaultOf;
+}
+
+/** The page of a Market: one with no business register has no switch for it. */
+export const sellerSignUpPageOf = (
+  openAtStart: SignUpOpenAtStart,
+  answerDaysAtStart: AnswerDaysAtStart,
+  registerAtStart: RegisterLookupAtStart,
+): SellerSignUpPage => ({
+  codesOf: ({ market }) =>
+    registerAtStart(market) === null
+      ? SELLER_SIGN_UP_CODES.filter((code) => code !== SELLER_REGISTER_LOOKUP_CODE)
+      : SELLER_SIGN_UP_CODES,
+  defaultOf: sellerSignUpDefaultOf(openAtStart, answerDaysAtStart, registerAtStart),
+});
+
 /** The value of each setting of the page while the Market has no row: its config value. */
 export const sellerSignUpDefaultOf =
   (
     openAtStart: SignUpOpenAtStart,
     answerDaysAtStart: AnswerDaysAtStart,
+    registerAtStart: RegisterLookupAtStart = () => null,
   ): ((context: CallContext) => DefaultOf) =>
   ({ market }) =>
   (code) => {
     if (code === SELLER_SIGN_UP_CODE) return openAtStart(market) ? 'on' : 'off';
+    if (code === SELLER_REGISTER_LOOKUP_CODE) return registerAtStart(market) ? 'on' : 'off';
     return code === SELLER_ANSWER_DAYS_CODE ? answerDaysAtStart(market)?.toString() : undefined;
   };
 

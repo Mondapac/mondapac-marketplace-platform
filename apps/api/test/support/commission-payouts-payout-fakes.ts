@@ -1,5 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  FundingCheck,
+  FundingCheckUpdate,
+  PayoutFundingRepository,
+} from '../../src/modules/commission-payouts/application/ports/payout-funding.repository';
 import type { LedgerRepository } from '../../src/modules/commission-payouts/application/ports/ledger.repository';
 import type {
   AbandonAnswer,
@@ -7,7 +12,9 @@ import type {
   PaymentsPayouts,
   PayoutPolicy,
   PayoutPrerequisites,
+  PrerequisiteAnswer,
   PermitAnswer,
+  PlatformBalance,
   SellerPayoutAccess,
   SellerZone,
   StoredTransfer,
@@ -17,6 +24,7 @@ import type {
   LateTransfer,
   PayoutPage,
   PayoutRepository,
+  PayoutStep,
   PayoutWithItems,
   SellerPayoutPosition,
   VoidedPart,
@@ -44,6 +52,7 @@ const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.ma
 export class MemoryPayouts implements PayoutRepository {
   readonly rows = new Map<string, Payout>();
   readonly itemRows = new Map<string, readonly PayoutItem[]>();
+  readonly history = new Map<string, readonly PayoutStep[]>();
   /** The late transfers of the journal, by payout. */
   readonly lateRows = new Map<string, LateTransfer>();
   /** Counts `change` calls that lost the compare-and-set. */
@@ -66,6 +75,7 @@ export class MemoryPayouts implements PayoutRepository {
     }
     this.rows.set(key(market, payout.id), payout);
     this.itemRows.set(key(market, payout.id), items);
+    this.record(market, null, payout);
     return Promise.resolve();
   }
   find(market: MarketContext, id: Id<'Payout'>) {
@@ -75,6 +85,9 @@ export class MemoryPayouts implements PayoutRepository {
     const payout = this.rows.get(key(market, id));
     if (payout === undefined) return Promise.resolve(null);
     return Promise.resolve({ payout, items: this.itemRows.get(key(market, id)) ?? [] });
+  }
+  countItems(market: MarketContext, id: Id<'Payout'>) {
+    return Promise.resolve(this.itemRows.get(key(market, id))?.length ?? 0);
   }
   findByTransferExecution(market: MarketContext, transferExecutionId: string) {
     return Promise.resolve(
@@ -161,6 +174,7 @@ export class MemoryPayouts implements PayoutRepository {
       throw new Error(`payouts: ${before.state} -> ${after.state} is refused by the guard trigger`);
     }
     this.rows.set(key(market, before.id), after);
+    if (after.state !== before.state) this.record(market, before, after);
     return Promise.resolve(true);
   }
   position(market: MarketContext, sellerId: Id<'Seller'>): Promise<SellerPayoutPosition> {
@@ -286,6 +300,64 @@ export class MemoryPayouts implements PayoutRepository {
         .slice(0, limit),
     );
   }
+  listApprovedBySlot(market: MarketContext, limit: number) {
+    const at = (instant: Temporal.Instant) => instant.epochMilliseconds;
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(([k, row]) => inMarket(market, k) && row.state === 'approved')
+        .map(([, row]) => row)
+        .sort(
+          (a, b) =>
+            at(a.slotAt) - at(b.slotAt) ||
+            at(a.createdAt) - at(b.createdAt) ||
+            a.id.localeCompare(b.id),
+        )
+        .slice(0, limit),
+    );
+  }
+  findNewest(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      this.newestFirst(this.of(market, sellerId), { limit: 1, after: null })[0] ?? null,
+    );
+  }
+  listFenced(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const fenced = this.of(market, sellerId).filter((row) => row.outcomeCode === 'payout-unwound');
+    return Promise.resolve(
+      this.newestFirst(fenced, { limit, after: null }).map((row) => ({
+        id: row.id,
+        slotAt: row.slotAt,
+        endedAt: row.stateChangedAt,
+        posted: this.lateRows.has(key(market, row.id)),
+      })),
+    );
+  }
+  listHistory(market: MarketContext, payoutId: Id<'Payout'>) {
+    return Promise.resolve(this.history.get(key(market, payoutId)) ?? []);
+  }
+  /** What the triggers of the table do. */
+  private record(market: MarketContext, before: Payout | null, after: Payout) {
+    const approved = before?.state === 'awaiting-approval' && after.state === 'approved';
+    const k = key(market, after.id);
+    this.history.set(k, [
+      ...(this.history.get(k) ?? []),
+      {
+        state: after.state,
+        at: after.stateChangedAt,
+        admin: approved ? after.approval!.approvedBy : null,
+        code: FREEING_STATES.includes(after.state) ? after.outcomeCode : null,
+      },
+    ]);
+  }
+  sumInstructing(market: MarketContext, currency: string) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(
+          ([k, row]) =>
+            inMarket(market, k) && row.state === 'instructing' && row.currency === currency,
+        )
+        .reduce((sum, [, row]) => sum + row.transfer, 0n),
+    );
+  }
   list(market: MarketContext, filter: { readonly state: PayoutState | null }, page: PayoutPage) {
     return Promise.resolve(
       this.newestFirst(
@@ -392,7 +464,7 @@ export class ScriptedAccess implements SellerPayoutAccess {
 }
 
 export class ScriptedPrerequisites implements PayoutPrerequisites {
-  answer: 'ok' | 'second-factor-required' | 'unavailable' = 'ok';
+  answer: PrerequisiteAnswer = 'ok';
   check() {
     return Promise.resolve(this.answer);
   }
@@ -410,8 +482,16 @@ export interface PermitCall extends InstructCall {
   readonly proofSubject: string;
 }
 
+/** The currency of each test Market. */
+export const MARKET_CURRENCIES: Readonly<Record<string, string>> = { AU: 'AUD', ZZ: 'JPY' };
+
 /** payments as the payout code sees it: ready accounts, a scripted answer to each call, a log. */
 export class ScriptedPayments implements PaymentsPayouts {
+  constructor(
+    private readonly currencyOf: (market: MarketContext) => string = (market) =>
+      MARKET_CURRENCIES[market.marketId]!,
+    private readonly now: () => Temporal.Instant = () => Temporal.Instant.fromEpochMilliseconds(0),
+  ) {}
   readonly ready = new Set<string>();
   readonly instructed: InstructCall[] = [];
   readonly abandoned: string[] = [];
@@ -450,6 +530,18 @@ export class ScriptedPayments implements PaymentsPayouts {
     });
     return Promise.resolve(this.instructAnswer);
   }
+  /** What the platform has at Stripe: enough for everything unless a test says otherwise. */
+  balance: { readonly availableMinor: bigint; readonly pendingMinor: bigint } | 'unavailable' = {
+    availableMinor: 1_000_000_000n,
+    pendingMinor: 0n,
+  };
+  balanceReads = 0;
+  platformBalance({ market }: CallContext): Promise<PlatformBalance | 'unavailable'> {
+    this.balanceReads += 1;
+    if (this.balance === 'unavailable') return Promise.resolve('unavailable' as const);
+    const readAt = this.now();
+    return Promise.resolve({ ...this.balance, currency: this.currencyOf(market), readAt });
+  }
   permitAboveLimit(_context: CallContext, request: PermitCall) {
     this.permitted.push({ ...request });
     this.onPermit?.();
@@ -485,6 +577,27 @@ export class ScriptedPayments implements PaymentsPayouts {
   abandon(_context: CallContext, instructionKey: string) {
     this.abandoned.push(instructionKey);
     return Promise.resolve(this.abandonAnswer);
+  }
+}
+
+/** The funding checks, keyed like the table by Market and currency. */
+export class MemoryPayoutFunding implements PayoutFundingRepository {
+  readonly rows = new Map<string, FundingCheck>();
+  find(market: MarketContext, currency: string) {
+    return Promise.resolve(this.rows.get(key(market, currency)) ?? null);
+  }
+  save(market: MarketContext, { refusedAt, ...check }: FundingCheckUpdate) {
+    const stored = this.rows.get(key(market, check.currency));
+    this.rows.set(key(market, check.currency), {
+      ...check,
+      refusedAt: refusedAt ?? stored?.refusedAt ?? null,
+    });
+    return Promise.resolve();
+  }
+  noteRefusal(market: MarketContext, currency: string, at: Temporal.Instant) {
+    const stored = this.rows.get(key(market, currency));
+    if (stored !== undefined) this.rows.set(key(market, currency), { ...stored, refusedAt: at });
+    return Promise.resolve();
   }
 }
 

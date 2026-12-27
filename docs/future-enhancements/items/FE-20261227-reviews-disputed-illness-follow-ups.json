@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-reviews-disputed-illness-follow-ups",
+  "area": "storefront",
+  "title": "Disputed illness reviews: overdue reminder, audit entry, tighter store check",
+  "desc": "Left from the reviews of PR 2635: remind the admins when a check is overdue (today only the task row turns red); write an audit entry with the seller account that disputed and the earlier report reason; compare check_due_at as well as the status in saveProductReview, so that a stale edit can never clear the due time; alert when many disputes of one shop are turned down.",
+  "src": "PR 2635, security review, 27 Dec 2026",
+  "date": "2026-12-27",
+  "trig": "Before reviews are switched on for real buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

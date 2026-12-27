@@ -9,7 +9,12 @@ export default defineConfig({
   outDir: `./dist/${audience}`,
   // One cache per audience: a team page must never come back from the cache of the other build.
   cacheDir: `./dist/.cache/${audience}`,
-  vite: { define: { 'import.meta.env.DOCS_AUDIENCE': JSON.stringify(audience) } },
+  vite: {
+    define: {
+      'import.meta.env.DOCS_AUDIENCE': JSON.stringify(audience),
+      'import.meta.env.DOCS_ROOT': JSON.stringify(import.meta.dirname),
+    },
+  },
   integrations: [
     starlight({
       title: 'Mondapac Docs',

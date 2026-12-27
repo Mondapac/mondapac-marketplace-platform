@@ -44,7 +44,7 @@ const answer: WorkQueueAnswer = {
     ok('ordering.late-deliveries', 'critical', 11, 4, 48),
     ok('sellers.applications', 'today', 17, 5, 72),
     ok('pricing.price-holds', 'today', 4, 0, 9),
-    ok('commission-payouts.payout-holds', 'today', 2, 0, 3),
+    ok('certification.product-certificates', 'today', 2, 0, 3),
     ok('catalog.brand-merges', 'review', 3, 0, 200),
   ],
 };
@@ -72,13 +72,12 @@ describe('the admin queues', () => {
   });
 
   it('sends a queue with no list to its own row on the full page', () => {
-    expect(queueRowHref('commission-payouts.payout-holds')).toBe(
-      '/work-queue?view=all&queue=commission-payouts.payout-holds',
+    expect(queueRowHref('certification.product-certificates')).toBe(
+      '/work-queue?view=all&queue=certification.product-certificates',
     );
-    // FE-121: these three have no list yet.
+    // FE-121: these two have no list yet.
     expect(ADMIN_QUEUES.filter((queue) => queue.href === null).map((queue) => queue.key)).toEqual([
       'catalog.claims-without-certificate',
-      'commission-payouts.payout-holds',
       'certification.product-certificates',
     ]);
   });
@@ -91,7 +90,7 @@ describe('the work-queue query', () => {
       'ordering.late-deliveries',
       'sellers.applications',
       'pricing.price-holds',
-      'commission-payouts.payout-holds',
+      'certification.product-certificates',
       'catalog.brand-merges',
     ]);
     expect(keys({ direction: 'desc' })[0]).toBe('catalog.brand-merges');
@@ -102,7 +101,7 @@ describe('the work-queue query', () => {
       'catalog.brand-merges',
       'sellers.applications',
       'pricing.price-holds',
-      'commission-payouts.payout-holds',
+      'certification.product-certificates',
       'security.open-alerts',
       // A promise is a deadline, not an age: it has none to sort by.
       'ordering.late-deliveries',
@@ -150,7 +149,7 @@ describe('the work-queue query', () => {
       'sellers.applications',
       'ordering.late-deliveries',
     ]);
-    expect(keys({ sort: 'name', direction: 'asc' })[0]).toBe('commission-payouts.payout-holds');
+    expect(keys({ sort: 'name', direction: 'asc' })[0]).toBe('catalog.brand-merges');
     expect(viewCounts(rows)).toEqual({
       'needs-action': 6,
       all: 7,
@@ -248,7 +247,7 @@ describe('WorkQueueList', () => {
     expect(row.textContent).toContain('17');
     expect(row.textContent).toContain('Overdue by 3d');
     // A queue without a list says so instead of linking.
-    expect(table.getByText('Active payout holds').closest('tr')?.textContent).toContain(
+    expect(table.getByText('Product certificates to review').closest('tr')?.textContent).toContain(
       'No list for these items yet',
     );
     expect(table.getByText('Security alerts open').closest('tr')?.textContent).toContain(
@@ -266,14 +265,16 @@ describe('WorkQueueList', () => {
           zone="Australia/Brisbane"
           answer={answer}
           initialView="all"
-          initialQueue="commission-payouts.payout-holds"
+          initialQueue="certification.product-certificates"
           accountId="a"
           marketId="AU"
         />,
       ),
     );
     const table = screen.getByRole('table', { name: 'Work queue' });
-    const row = within(table).getByText('Active payout holds').closest('tr') as HTMLElement;
+    const row = within(table)
+      .getByText('Product certificates to review')
+      .closest('tr') as HTMLElement;
     expect(row.getAttribute('data-highlighted')).toBe('true');
     expect(row.className).toContain('bg-selected');
     expect(row.textContent).toContain('No list for these items yet');

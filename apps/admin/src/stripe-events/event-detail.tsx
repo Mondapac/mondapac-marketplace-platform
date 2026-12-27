@@ -119,7 +119,13 @@ export function EventDetailView({
       <RerunDialog
         event={asking ? detail : null}
         csrfToken={csrfToken}
-        onClose={() => setAsking(false)}
+        onClose={() => {
+          setAsking(false);
+          // The button is gone when the event was no longer failed: the heading takes the focus.
+          setTimeout(() => {
+            if (document.activeElement === document.body) headingRef.current?.focus();
+          });
+        }}
         onQueued={() => {
           setAsking(false);
           // Queued either way; a page that could not reload says so.

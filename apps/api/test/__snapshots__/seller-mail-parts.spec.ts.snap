@@ -1064,6 +1064,58 @@ C
 }
 `;
 
+exports[`store.area-open is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "aba80d3ba6c3d697f2b263d36e0e717d035c0c8475c10ec8933a78540a87d9c3",
+  "subject": "Mondapac is open to sellers in postcode 4119",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We're open in your area
+
+Mondapac now takes sellers in postcode 4119. You can sign up and set up your store.
+
+Sign up to sell:
+https://storefront.au.mondapac.test/sell
+
+You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.area-waiting-confirm is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "cc12fe36b42577bf42c8a442a937beee830c771ff7397069739598a237a6d873",
+  "subject": "Confirm your email for the Mondapac seller waiting list",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Confirm your email
+
+Someone, hopefully you, asked us to email this address when Mondapac opens to sellers in postcode 4119.
+
+Confirm your email and we'll send you one email when your area opens. We use your address only for that.
+
+Confirm your email:
+https://storefront.au.mondapac.test/sell/waiting-list#w1.x
+
+The link confirms your email for 48 hours. If you don't confirm it, we delete your address and don't email you about this again.
+
+Changed your mind later? Open the same link to take your address off the list.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`store.changes-requested is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "c47333272d4ccf5144836df12e63ff4a54b9f7ab7eb936f967f875f9311048c2",
@@ -1102,6 +1154,255 @@ Your application needs changes
 We've looked at your seller application, and we need you to change some details before we can decide.
 
 Sign in to see what to change, then submit your application again. The details you gave us are saved, so you only need to fix what we ask for.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:asked is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "3f8ae63b116b0b4e137161446fe31581f2e8d2bab85f2588c36e732223fb9a71",
+  "subject": "Please accept the new Mondapac Seller terms",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Please accept the new Seller terms
+
+We have published a new version of the Seller terms, and we need you to accept it.
+
+Please accept by the end of Tuesday 26 January (AEST).
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:asked-stops is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "c82c3313108f630b894d932733f952a13262150a76653d36e1094b183feaa149",
+  "subject": "Please accept the new Mondapac Seller terms",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Please accept the new Seller terms
+
+We have published a new version of the Seller terms, and we need you to accept it.
+
+Please accept by the end of Tuesday 26 January (AEST). After that, buyers can't buy your products until you accept. Orders you already have go on as usual, and you are still paid for them.
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:asked-while-stopped is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "4c9081ce0f3f19c350e7472a0f7511bc737a88c256daa48dea0de9aeb9ec998a",
+  "subject": "The Mondapac Seller terms have changed again",
+  "text": "MONDAPAC
+--------------------------------------------
+
+The Seller terms have changed again
+
+We have published another version of the Seller terms. Your sales are still stopped, because you have not accepted the new terms.
+
+Buyers can buy your products again as soon as you accept the latest version. Orders you already have go on as usual, and you are still paid for them.
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:reminder is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "9222ff9d7e077e3f24c8d252453e4f6d63bd43931a23bf34ca6be7f053be42cc",
+  "subject": "Reminder: please accept the new Mondapac Seller terms",
+  "text": "MONDAPAC
+--------------------------------------------
+
+You have not accepted the new Seller terms yet
+
+There is a new version of the Seller terms, and we still need you to accept it.
+
+Please accept by the end of Tuesday 26 January (AEST).
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:reminder-stops is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "911f863f0f91de5a1d29f5e7db61607d390981f42cd4c6f395f06b35d8c3ffd9",
+  "subject": "Your Mondapac sales will stop soon: accept the new Seller terms",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Accept the new Seller terms to keep selling
+
+There is a new version of the Seller terms, and you have not accepted it yet.
+
+Please accept by the end of Tuesday 26 January (AEST). After that, buyers can't buy your products until you accept. Orders you already have go on as usual, and you are still paid for them.
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.seller-terms:stopped is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "32cb2100b56f65876b24e6714b18b1230c74e33fc1f6104ad2991db81aa72e0a",
+  "subject": "Your Mondapac sales have stopped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your sales have stopped
+
+Buyers can't buy your products now, because you did not accept the new Seller terms in time.
+
+Your sales start again as soon as you accept. Orders you already have go on as usual, and you are still paid for them.
+
+Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.
+
+Read and accept (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.tax-difference-closed:no-day-no-page is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "402e5419ef2b63a15aed57e9de6e776735057579315ef2ce40f05da033458f67",
+  "subject": "Please check your GST status",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Please check your GST status
+
+The business register shows a different GST status from the one you gave us.
+
+Buyers can't buy from your store now. Your seller panel says what is missing. The orders you already have go on as always.
+
+Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.tax-difference-may-close is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "6c52ea6142e29fe9e5896aaa451c5c23ba1dce3c98c029934b2539d8ed502ef9",
+  "subject": "Please check your GST status",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Please check your GST status
+
+The business register shows a different GST status from the one you gave us. Please settle it by Sunday 10 January (AEST).
+
+If it is not settled by that date, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.
+
+Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.tax-difference-warns is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "b45a1fb04c5ef16da88ee32d0ea0e5a4a940eb09be2b52e8f7c2efad52b58025",
+  "subject": "Please check your GST status",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Please check your GST status
+
+The business register shows a different GST status from the one you gave us. Please settle it by Sunday 10 January (AEST).
+
+Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.
+
+Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
 
 This email is about your seller account. A customer account with the same email is separate.
 

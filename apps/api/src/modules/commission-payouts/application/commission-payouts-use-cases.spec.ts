@@ -30,14 +30,9 @@ import {
   exclusiveWindowOpen,
   parseRateBps,
 } from '../domain/commission';
+import type { CommissionTaxTerms } from '../domain/commission';
 import { reversedAmount } from '../domain/reversal';
-import {
-  assertWritable,
-  netBySellerOrder,
-  savingsOf,
-  type LedgerEntry,
-  type LedgerKind,
-} from '../domain/ledger';
+import { netBySellerOrder, savingsOf, type LedgerEntry, type LedgerKind } from '../domain/ledger';
 import {
   MemoryMarketCommission,
   payoutStores,
@@ -59,6 +54,7 @@ import { CommissionRates } from './use-cases/commission-rates.use-case';
 import { OwnCommissionOn } from './use-cases/own-commission-on.use-case';
 import { RecordRefund } from './use-cases/record-refund.use-case';
 import { RecordSellerCashbackReturn } from './use-cases/record-seller-cashback-return.use-case';
+import { RecordSellerPoints } from './use-cases/record-seller-points.use-case';
 import { RecordSellerCashback } from './use-cases/record-seller-cashback.use-case';
 import { SellerOrderReleaseQuery } from './use-cases/seller-order-release.use-case';
 import { SellerOrderPayoutAnchorQuery } from './use-cases/seller-order-payout-anchor.use-case';
@@ -69,6 +65,7 @@ import { ViewOwnExclusiveCommission } from './use-cases/view-own-exclusive-commi
 import { ViewOwnLedger } from './use-cases/view-own-ledger.use-case';
 import { ViewSellerLedger } from './use-cases/view-seller-ledger.use-case';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
+import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 
 // Commission and the seller ledger in memory on both Market fixtures (AU: AUD, 15 %, prices with
 // GST 10 %; ZZ: JPY, 12 %, prices without tax): the Market rate and a seller's own rate, each
@@ -152,7 +149,6 @@ class MemoryLedger implements LedgerRepository {
     return Promise.resolve(netBySellerOrder(this.rows, sellerId, currency));
   }
   append(_m: MarketContext, entries: readonly LedgerEntry[]) {
-    assertWritable(entries);
     let count = 0;
     for (const entry of entries) {
       const clash = this.rows.some(
@@ -327,6 +323,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
 
   let rates: MemoryRates;
   let ledger: MemoryLedger;
+  let commissionTax: FakeCommissionTax;
   let audit: RecordingAudit;
   let known: Set<string>;
   let deps: CommissionPayoutsDependencies;
@@ -338,21 +335,25 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     review = new RecordingReview();
     rates = new MemoryRates();
     ledger = new MemoryLedger();
+    commissionTax = new FakeCommissionTax();
     audit = new RecordingAudit();
     known = new Set([SELLER_A, SELLER_B]);
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       rates,
       ledger,
+      commissionTax,
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       marketCommission: new MarketCommissionReader(
         new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         versions,
       ),
       ...payoutStores(new ConfigPayoutTermsPolicy(markets)),
+      authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) => Promise.resolve(known.has(sellerId)),
       },
+      names: { namesOf: () => Promise.resolve(new Map()) },
       audit,
       review,
       ids: new SequenceIdGenerator(clock),
@@ -371,6 +372,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     currency,
     shipping: 500n,
     paidAt: T0,
+    commissionTax: null,
     lines: [
       {
         orderLineId: LINE_1,
@@ -750,7 +752,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
@@ -944,11 +950,18 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   });
 
   describe("the seller's own commission on an amount", () => {
-    const own = (input: unknown, context: CallContext = sellerA) =>
-      new OwnCommissionOn(gate, deps).execute(
-        context,
-        input as { amount: bigint; taxInclusive: boolean; taxRateBps: number },
-      );
+    const own = async (input: Record<string, unknown>, context: CallContext = sellerA) => {
+      const { amount, ...line } = input;
+      const answer = await new OwnCommissionOn(gate, deps).execute(context, {
+        ...(line as { taxInclusive: boolean; taxRateBps: number }),
+        amounts: [amount as bigint],
+      });
+      return answer.ok ? ok(answer.value[0]!) : answer;
+    };
+    const untaxed = {
+      ...{ commissionTaxRateBps: null, commissionTaxIncluded: false },
+      commissionTax: 0n,
+    };
     const provisional = config.commissionPayouts!.provisionalTaxRateBps;
 
     it('uses the Market rate, then the seller rate, and the ledger rules for base and rounding', async () => {
@@ -961,6 +974,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           taxRateBps: provisional,
           commissionBase: base,
           commission: commissionOn(base, marketRate),
+          ...untaxed,
           sellerReceives: 2000n - commissionOn(base, marketRate),
         }),
       );
@@ -972,6 +986,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           taxRateBps: provisional,
           commissionBase: 2000n,
           commission: 200n,
+          ...untaxed,
           sellerReceives: 1800n,
         }),
       );
@@ -996,6 +1011,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
             return {
               commissionBase: line.base,
               commission: line.commission,
+              ...untaxed,
               sellerReceives: line.sellerReceives,
             };
           })(),
@@ -1017,6 +1033,38 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         commission: 150n,
         sellerReceives: 850n,
       });
+    });
+
+    it.each([
+      // 1,000 without tax at 15 %: 150, and 10 % on it. Inside: 150 holds 13.636 -> 14.
+      { method: 'on-top' as const, commission: 150n, commissionTax: 15n, sellerReceives: 835n },
+      { method: 'included' as const, commission: 136n, commissionTax: 14n, sellerReceives: 850n },
+    ])('takes off the tax on the commission in force now, $method', async ({ method, ...line }) => {
+      await setRate(SELLER_A, 1500);
+      commissionTax.terms = { rateBps: 1000, method };
+      expect(await own({ amount: 1000n, taxInclusive: false, taxRateBps: 0 })).toMatchObject(
+        ok({
+          rateBps: 1500,
+          commissionBase: 1000n,
+          commissionTaxRateBps: 1000,
+          ...line,
+          commissionTaxIncluded: method === 'included',
+        }),
+      );
+    });
+
+    it('answers many amounts in one reading, and nothing when the tax cannot be read', async () => {
+      const ask = (amounts: readonly bigint[]) =>
+        new OwnCommissionOn(gate, deps).execute(sellerA, {
+          ...{ amounts, taxInclusive: false, taxRateBps: 0 },
+        });
+      const many = await ask([1000n, 0n, 335n]);
+      expect(many.ok && many.value.map((one) => one.commissionBase)).toEqual([1000n, 0n, 335n]);
+      for (const amounts of [[], Array.from({ length: 101 }, () => 1n)]) {
+        expect(await ask(amounts)).toMatchObject({ error: { code: 'validation.failed' } });
+      }
+      commissionTax.down = true;
+      expect(await ask([1000n])).toEqual(err({ code: 'commission-payouts.rate-unavailable' }));
     });
 
     it('answers only about the signed-in seller: it takes no seller id and shows nobody else', async () => {
@@ -1363,7 +1411,17 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         standardRateBps: marketRate,
         exclusiveRateBps: lowered,
         months: rule.months,
+        commissionTaxRateBps: null,
+        commissionTaxIncluded: false,
       });
+      for (const method of ['on-top', 'included'] as const) {
+        commissionTax.terms = { rateBps: 1000, method };
+        expect(await view()).toMatchObject(
+          ok({
+            rule: { commissionTaxRateBps: 1000, commissionTaxIncluded: method === 'included' },
+          }),
+        );
+      }
       expect(answer.value.zone).toBe(config.timezone);
       expect(answer.value.months).toHaveLength(12);
       const thisMonth = T0.toZonedDateTimeISO(config.timezone).toPlainDate().toPlainYearMonth();
@@ -1386,7 +1444,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
@@ -1420,6 +1482,22 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect(answer.value.months.at(-1)!.saved).toEqual([money(-saved1, currency)]);
       expect(answer.value.months.at(-2)!.saved).toEqual([money(saved1, currency)]);
       clock.set(T0);
+    });
+
+    it('says which tax comes with the rates, and shows nothing when it cannot be read', async () => {
+      const words = async () => {
+        const answer = await view();
+        if (!answer.ok) return answer.error.code;
+        const { commissionTaxRateBps, commissionTaxIncluded } = answer.value.rule!;
+        return [commissionTaxRateBps, commissionTaxIncluded];
+      };
+      expect(await words()).toEqual([null, false]);
+      commissionTax.terms = { rateBps: 1000, method: 'on-top' };
+      expect(await words()).toEqual([1000, false]);
+      commissionTax.terms = { rateBps: 1000, method: 'included' };
+      expect(await words()).toEqual([1000, true]);
+      commissionTax.down = true;
+      expect(await words()).toBe('commission-payouts.rate-unavailable');
     });
 
     it('shows a seller only its own savings, and refuses anyone but a seller', async () => {
@@ -1525,6 +1603,103 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         expect(await recordCashback(cashback(), context)).toMatchObject({ ok: false });
       }
       expect(ledger.rows.some((r) => r.kind === 'cashback-seller')).toBe(false);
+    });
+  });
+
+  describe('the extra points a seller pays for (ADR-0081)', () => {
+    const CHARGE = id<'LoyaltyShopCharge'>(0xe1);
+    const entry = (over: Record<string, unknown> = {}) => ({
+      entryId: CHARGE,
+      kind: 'charge',
+      orderId: ORDER,
+      sellerOrderId: SELLER_ORDER,
+      sellerId: SELLER_A,
+      amount: 85n,
+      currency,
+      taxRateBps: 1000,
+      at: T0.add({ hours: 400 }),
+      ...over,
+    });
+    const back = (n: number, amount: bigint) =>
+      entry({ entryId: id<'LoyaltyShopCharge'>(n), kind: 'return', amount });
+    const post = (input: unknown, context: CallContext = system) =>
+      new RecordSellerPoints(gate, deps).execute(context, input as never);
+    const written = () =>
+      ledger.rows
+        .filter(({ kind }) => kind.includes('seller-points'))
+        .map(({ kind, amount, rateBps, baseAmount }) => [kind, amount.amount, rateBps, baseAmount]);
+    const totals = async () => {
+      const view = await new ViewOwnLedger(gate, deps).execute(sellerA, {});
+      if (!view.ok) throw new Error(view.error.code);
+      return view.value.totals;
+    };
+    const inconsistent = err({ code: 'commission-payouts.ledger-inconsistent' });
+
+    it('are a debit with its tax on top, once; a return gives back its share of both', async () => {
+      await record();
+      const { balance } = await totals();
+      expect(await post(entry())).toEqual(ok('recorded'));
+      expect(await post(entry())).toEqual(ok('already-recorded'));
+      // 10% of 85 is 8.5: half up.
+      expect(written()).toEqual([
+        ['seller-points', 85n, null, null],
+        ['seller-points-tax', 9n, 1000, 85n],
+      ]);
+      expect((await totals()).balance).toBe(balance - 94n);
+      expect(await post(back(0xe2, 40n))).toEqual(ok('recorded'));
+      // The tax on the 45 that are left is 5 (4.5): 4 of the 9 go back.
+      expect(written().slice(2)).toEqual([
+        ['refund-seller-points', 40n, null, null],
+        ['refund-seller-points-tax', 4n, 1000, 40n],
+      ]);
+      expect(await post(back(0xe3, 45n))).toEqual(ok('recorded'));
+      expect(await totals()).toMatchObject({ sellerPoints: 0n, sellerPointsTax: 0n, balance });
+    });
+
+    it('write no tax row where the tax is zero', async () => {
+      await record();
+      expect(await post(entry({ taxRateBps: 0 }))).toEqual(ok('recorded'));
+      expect(await post({ ...back(0xe2, 1n), taxRateBps: 0 })).toEqual(ok('recorded'));
+      expect(written().map(([kind]) => kind)).toEqual(['seller-points', 'refund-seller-points']);
+    });
+
+    it('refuse another seller or order, a second charge, more than the goods or than was charged', async () => {
+      expect(await post(entry())).toEqual(inconsistent); // not in the ledger yet
+      await record();
+      for (const wrong of [
+        entry({ sellerId: SELLER_B }),
+        entry({ orderId: id<'Order'>(0xdd) }),
+        entry({ amount: 1436n }), // its sales are 1435
+        back(0xe2, 1n), // nothing was charged
+      ]) {
+        expect(await post(wrong)).toEqual(inconsistent);
+      }
+      expect(await post(entry())).toEqual(ok('recorded'));
+      expect(await post(entry({ entryId: id<'LoyaltyShopCharge'>(0xe9) }))).toEqual(inconsistent);
+      expect(await post(back(0xe2, 86n))).toEqual(inconsistent);
+      expect(written()).toHaveLength(2);
+    });
+
+    it('refuse malformed facts, another currency, and any caller but the system', async () => {
+      await record();
+      const wrong = {
+        entryId: 'x',
+        kind: 'gift',
+        amount: 0n,
+        currency: currency === 'AUD' ? 'JPY' : 'AUD',
+        taxRateBps: 5001,
+        at: '2026-10-14T10:00:00Z',
+      };
+      for (const [path, value] of Object.entries(wrong)) {
+        const result = await post(entry({ [path]: value }));
+        expect(!result.ok && 'fields' in result.error && result.error.fields).toMatchObject([
+          { path },
+        ]);
+      }
+      for (const context of [admin, sellerA, customer]) {
+        expect(await post(entry(), context)).toMatchObject({ ok: false });
+      }
+      expect(written()).toEqual([]);
     });
   });
 
@@ -1819,6 +1994,77 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
 
     beforeEach(async () => {
       await record();
+    });
+
+    describe('the tax on the commission', () => {
+      const TAX = ['commission-tax', 'refund-commission-tax'] as const;
+      const taxOf = (kind: LedgerKind, orderLineId: Id<'OrderLine'> | null) =>
+        ledger.rows.filter((r) => r.kind === kind && r.orderLineId === orderLineId);
+      /** The same order again under other terms. */
+      const recordWith = async (commissionTaxTerms: CommissionTaxTerms | null) => {
+        ledger.rows.length = 0;
+        expect(await record({ ...paid(), commissionTax: commissionTaxTerms })).toEqual(
+          ok('recorded'),
+        );
+      };
+
+      it('is in no posting of an order without frozen terms, whatever applies now', async () => {
+        commissionTax.terms = { rateBps: 1000, method: 'on-top' };
+        expect(await recordRefund(refunded())).toEqual(ok('recorded'));
+        expect(ledger.rows.some((r) => (TAX as readonly string[]).includes(r.kind))).toBe(false);
+      });
+
+      it.each(['on-top', 'included'] as const)(
+        'stands beside every commission of the order, in the same posting (%s)',
+        async (method) => {
+          await recordWith(null);
+          const bare = ledger.rows.filter((r) => r.kind === 'commission');
+          await recordWith({ rateBps: 1000, method });
+          const taken = ledger.rows.filter((r) => r.kind === 'commission');
+          expect(taken).toHaveLength(bare.length);
+          for (const [index, row] of taken.entries()) {
+            const [tax, ...more] = taxOf('commission-tax', row.orderLineId);
+            expect(more).toEqual([]);
+            expect(tax).toMatchObject({ rateBps: 1000, sourceId: null });
+            expect(tax!.occurredAt).toEqual(row.occurredAt);
+            const before = bare[index]!.amount.amount;
+            const both = row.amount.amount + tax!.amount.amount;
+            expect(both).toBe(
+              method === 'on-top' ? before + (before * 1000n + 5000n) / 10000n : before,
+            );
+          }
+        },
+      );
+
+      it('has its row also when it rounds to 0', async () => {
+        await recordWith({ rateBps: 1, method: 'on-top' });
+        const taken = ledger.rows.filter((r) => r.kind === 'commission');
+        const taxes = ledger.rows.filter((r) => r.kind === 'commission-tax');
+        expect(taxes).toHaveLength(taken.length);
+        expect(taxes.some((r) => r.amount.amount === 0n)).toBe(true);
+      });
+
+      it.each(['on-top', 'included'] as const)(
+        'comes back with the commission, unit by unit, to exactly nothing (%s)',
+        async (method) => {
+          await recordWith({ rateBps: 1000, method });
+          const [original] = taxOf('commission-tax', LINE_1);
+          // Another rate now changes nothing of an old order.
+          commissionTax.terms = { rateBps: 5000, method: 'on-top' };
+          for (const [unitsBefore, refundId] of [REFUND_1, REFUND_2, REFUND_3].entries()) {
+            const lines = [{ orderLineId: LINE_1, lineQuantity: 3, unitsBefore, units: 1 }];
+            expect(await recordRefund(refunded({ refundId, lines }))).toEqual(ok('recorded'));
+          }
+          const back = taxOf('refund-commission-tax', LINE_1);
+          expect(back.map((r) => r.sourceId)).toEqual([REFUND_1, REFUND_2, REFUND_3]);
+          expect(back.every((r) => r.rateBps === 1000 && r.amount.amount >= 0n)).toBe(true);
+          expect(back.reduce((total, r) => total + r.amount.amount, 0n)).toBe(
+            original!.amount.amount,
+          );
+          // One row for every commission returned.
+          expect(back).toHaveLength(taxOf('refund-commission', LINE_1).length);
+        },
+      );
     });
 
     it('announces each posting that wrote rows, ids and cause only, and none on a replay', async () => {

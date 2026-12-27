@@ -15,6 +15,8 @@ export type CouponProblem =
   | 'tax-ruling'
   | 'decided'
   | 'own-request'
+  | 'new-approver'
+  | 'new-requester'
   | 'check'
   | 'generic';
 
@@ -28,6 +30,8 @@ const BY_CODE: Readonly<Record<string, CouponProblem>> = {
   'promotions.apology-decided': 'decided',
   'promotions.gift-coupon-decided': 'decided',
   'promotions.approver-is-requester': 'own-request',
+  'promotions.approver-not-settled': 'new-approver',
+  'promotions.requester-not-settled': 'new-requester',
   'promotions.unavailable': 'unavailable',
   'access.unavailable': 'unavailable',
   'validation.failed': 'check',

@@ -1,6 +1,7 @@
 import { defineEvent, eventField } from '@mondapac/shared-kernel';
 import type { EventDefinition } from '@mondapac/shared-kernel';
 import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
+import { PAYOUT_SETTINGS } from './payout-settings';
 
 /**
  * A seller order is on hold because a payment of its order was disputed (package 8b): written once
@@ -23,7 +24,8 @@ export const SellerOrderDisputed = defineEvent({
  * An admin set or removed a seller's own payout terms (package 6d, carried over from 6b). One event
  * per change; the aggregate is the change itself (a fresh id, version 1), so a seller can have any
  * number of them. Ids only: no schedule, minimum or approval mode reaches the event, and a
- * subscriber reads nothing back (the seller's notice says the terms changed and where to look).
+ * subscriber reads nothing back (the seller's notice says the terms changed and where to look). Not
+ * published any more since the terms have dates (ADR-0077): kept for the events written before.
  */
 export const PayoutTermsChanged = defineEvent({
   type: 'commission-payouts.payout-terms-changed.v1',
@@ -107,6 +109,22 @@ export const MarketCommissionDecided = defineEvent({
   },
 });
 
+/**
+ * A change of one seller's own payout terms was scheduled, cancelled or came into force (ADR-0077): every
+ * admin who may change them is told at once. No value, name or reason. The aggregate is the version:
+ * scheduled is 1, and either cancelled or started is 2.
+ */
+export const SellerSettingDecided = defineEvent({
+  type: 'commission-payouts.seller-setting-decided.v1',
+  aggregateType: 'seller-setting-version',
+  payload: {
+    versionId: eventField.id(),
+    sellerId: eventField.id(),
+    setting: eventField.enumOf(PAYOUT_SETTINGS),
+    decision: eventField.enumOf(MARKET_COMMISSION_DECISIONS),
+  },
+});
+
 /** Every event type commission-payouts publishes, registered with the event catalogue at boot. */
 export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerOrderDisputed,
@@ -115,4 +133,5 @@ export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerReinstatedHoldRemains,
   LedgerRecorded,
   MarketCommissionDecided,
+  SellerSettingDecided,
 ];

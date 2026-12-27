@@ -8,7 +8,6 @@ import { Icon } from '../icons/icon.tsx';
 import { StoreStatus } from '../store-hours/store-hours-view.tsx';
 import type { StoreHours } from '../store-hours/store-hours.ts';
 import { useStoreHours } from '../store-hours/use-store-hours.ts';
-import { TAX_INVOICE_SHOWN } from '../storefront/features.ts';
 import type { AccountOrder, OrderPart, PickupCode, UpcomingCashback } from '../storefront/types.ts';
 import {
   AccountFrame,
@@ -82,14 +81,15 @@ const STEP_OF: Record<Exclude<OrderPart['status'], EndedStatus>, number> = {
 export function OrderDetails({
   reference,
   order: given,
-  showTaxInvoice = TAX_INVOICE_SHOWN,
+  invoices = 0,
   upcomingCashback = [],
 }: {
   /** The page's key: a sample order's reference, or a real order's id. */
   readonly reference: string;
   /** A real order the page read on the server; otherwise it is looked up in the account. */
   readonly order?: AccountOrder;
-  readonly showTaxInvoice?: boolean;
+  /** How many invoices were issued for it: with one or more, a link opens them. */
+  readonly invoices?: number;
   /** Cashback this order earned that is not in the wallet yet: one display line each. */
   readonly upcomingCashback?: readonly UpcomingCashback[];
 }) {
@@ -362,10 +362,10 @@ export function OrderDetails({
       )}
       <div className="ac-acts">
         {order.status === 'cancelled' ? null : <BuyAgain order={order} />}
-        {showTaxInvoice && order.status !== 'cancelled' ? (
-          <a className="btn ghost" href={`/account/orders/${order.id ?? order.reference}/invoice`}>
-            {t('order.tax-invoice')}
-          </a>
+        {invoices > 0 && order.id !== undefined ? (
+          <Link className="btn ghost" href={`/account/orders/${order.id}/invoice`}>
+            {t('order.invoice', { count: invoices })}
+          </Link>
         ) : null}
         <Link className="btn ghost" href={`/help?order=${encodeURIComponent(order.reference)}`}>
           {t('order.get-help')}

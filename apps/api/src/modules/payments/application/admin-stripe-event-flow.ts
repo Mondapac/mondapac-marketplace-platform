@@ -47,7 +47,7 @@ import {
 } from '../domain/stripe-event-list';
 import { ownCardPaymentOrder } from './card-intent';
 import type { AdminNames } from './ports/admin-names';
-import { isCardPaymentEventType } from './ports/stripe-event-inbox';
+import { isCardPaymentEventType, type EventOutcome } from './ports/stripe-event-inbox';
 import type { AttentionWindow, StripeEventListStore } from './ports/stripe-event-list.store';
 import type { StripeIntentReader } from './ports/stripe-intent-reader';
 import { FAILED_WEBHOOK_WINDOW_HOURS } from './ports/work-queue-count.reader';
@@ -534,6 +534,33 @@ const HEADERS: Readonly<Record<StripeEventExportColumn, string>> = {
   finished: 'Ended (UTC)',
 };
 
+/** The words of the page itself (stripe-events in apps/admin/messages/en.json). */
+const KIND_LABELS: Readonly<Record<StripeEventKind, string>> = {
+  'card-payment': 'Card payment',
+  dispute: 'Dispute',
+  transfer: 'Transfer to a seller',
+  'payout-account': 'Payout account',
+};
+const STATE_LABELS: Readonly<Record<StripeEventState, string>> = {
+  waiting: 'Waiting',
+  failed: 'Failed',
+  refused: 'Refused',
+  done: 'Done',
+};
+const OUTCOME_LABELS: Readonly<Record<EventOutcome, string>> = {
+  confirmed: 'The order was confirmed',
+  'already-confirmed': 'The order was already confirmed',
+  'other-market': 'It belongs to another market, so there was nothing to do',
+  voided: 'This payment was cancelled or given back. We kept no money from it.',
+  cancelled: 'The order was cancelled',
+  ignored: 'There was nothing to do',
+  rejected: 'It does not fit this market or the order, so nothing was changed',
+  'account-updated': 'The payout account was updated',
+  'dispute-recorded': 'The dispute was updated',
+  'transfer-recorded': 'The transfer was updated',
+  failed: 'We gave up after the last try',
+};
+
 /** Up to 10,000 events: the chosen `ids` (at most 200) or what the list's query matches. */
 export async function exportStripeEvents(
   deps: AdminStripeEventDependencies,
@@ -635,10 +662,9 @@ async function* exportRows(
       const row = rowOf(event, false);
       return [
         row.eventId,
-        row.kind,
-        row.state,
-        // The panel's word for it, as in the column before.
-        row.outcome === 'rejected' ? 'refused' : (row.outcome ?? ''),
+        KIND_LABELS[row.kind],
+        STATE_LABELS[row.state],
+        row.outcome === null ? '' : (OUTCOME_LABELS[row.outcome as EventOutcome] ?? 'Unknown'),
         row.tries,
         row.receivedAt.toString(),
         row.runAgain ? 'yes' : 'no',

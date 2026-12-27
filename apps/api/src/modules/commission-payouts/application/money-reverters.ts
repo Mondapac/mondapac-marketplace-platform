@@ -1,4 +1,4 @@
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import { parseId, type CallContext, type Id } from '@mondapac/shared-kernel';
 import {
   impactItem,
   type ChangeImpact,
@@ -6,17 +6,30 @@ import {
   type RevertRequest,
   type SystemChangeReverter,
 } from '../../system-requests';
-import { CommissionRateReverted, PayoutTermsReverted } from '../domain/audit';
+import { CommissionRateReverted, SellerSettingReverted } from '../domain/audit';
 import { isRateBps } from '../domain/commission';
-import { parsePayoutTermsOverride, type PayoutTermsOverride } from '../domain/payout-terms';
+import {
+  chainAt,
+  earliestDay,
+  hasStarted,
+  noticeHoursOf,
+  startAtOnce,
+} from '../domain/market-commission-change';
+import {
+  effectiveSteps,
+  inRange,
+  payoutRangeOf,
+  sellerChangeDirection,
+} from '../domain/payout-settings';
 import type { SellerNames } from './ports/seller-names';
 import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
-import { termsValues } from './money-review';
-import type { PayoutTermsOverrideRecord } from './ports/payout-terms.repository';
+import { movesPayoutSlots } from './market-commission-flow';
+import { readReviewedSetting } from './money-review';
 import { sellerIdOf } from './rate-flow';
 import { isActingAs } from './step-up';
-import { announceTermsChange, termsAuditValues } from './terms-flow';
+import { announceSellerSetting, storeSellerChange } from './seller-setting-flow';
+import { ScheduleSellerSetting } from './use-cases/schedule-seller-setting.use-case';
 
 // The reverters of area money (see money-review.ts): each restores the value before a rejected or
 // withdrawn change, only while the subject still holds the value after.
@@ -129,11 +142,13 @@ export class CommissionRateReverter implements SystemChangeReverter {
   }
 }
 
+const splitSubject = (subjectRef: string) => subjectRef.split(':')[0] ?? '';
+
 /**
- * Restores a seller's payout terms override (or removes it when there was none before), in the
- * open unit of the decision: a new version, audited as a revert of the request, and the seller's
- * schedule worked out again, as an admin's change does. A value before that the Market's bounds no
- * longer allow is gone.
+ * Takes one seller's payout term back (ADR-0077), in the open unit of the decision. Before its start the
+ * change is cancelled (`starting` in the last two minutes, when the table lets nobody). After it the value before is scheduled again with the wait any such change has: 30
+ * days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is no way
+ * round what sellers are promised. A request opened before the terms had dates is gone.
  */
 export class PayoutTermsReverter implements SystemChangeReverter {
   constructor(
@@ -142,80 +157,133 @@ export class PayoutTermsReverter implements SystemChangeReverter {
   ) {}
 
   /** The seller's store name. */
-  describe(context: CallContext, subjectRefs: readonly string[]) {
-    return storeLabels(this.names, context, subjectRefs);
+  async describe(context: CallContext, subjectRefs: readonly string[]) {
+    const labels = await storeLabels(this.names, context, subjectRefs.map(splitSubject));
+    return new Map(
+      subjectRefs.flatMap((ref) => {
+        const label = labels.get(splitSubject(ref));
+        return label === undefined ? [] : [[ref, label] as const];
+      }),
+    );
   }
 
   /** One seller: a seller's own rate or terms touch only that seller. */
   impact(_context: CallContext, request: RevertRequest): Promise<ChangeImpact | null> {
-    return oneSellerImpact(request.subjectRef);
+    return oneSellerImpact(splitSubject(request.subjectRef));
+  }
+
+  /**
+   * Whoever scheduled the value does not decide on it, also when another admin's cancel opened the request:
+   * the value that stays is then still their own. The same holds for the value a reject of such a request
+   * would bring back, which may be one that a reviewer took from them.
+   */
+  async isInterested(context: CallContext, request: RevertRequest): Promise<boolean> {
+    const id = parseId(readReviewedSetting(request.after)?.versionId ?? '');
+    if (!id.ok) return false;
+    const by = adminOf(context);
+    const find = (version: Id<'SellerSettingVersion'>) =>
+      this.deps.sellerSettings.find(context.market, version);
+    const version = await find(id.value as Id<'SellerSettingVersion'>);
+    if (version === null) return false;
+    if (version.scheduledBy === by) return true;
+    if (request.kept !== true || version.supersedesId === null) return false;
+    return (await find(version.supersedesId))?.scheduledBy === by;
+  }
+
+  /** Before the unit: whoever takes a term back must be allowed to change one. Fails closed. */
+  async check(context: CallContext): Promise<'ok' | 'not-permitted'> {
+    try {
+      const { allowed } = await this.deps.authorisation.check(
+        context,
+        ScheduleSellerSetting.access,
+      );
+      return allowed ? 'ok' : 'not-permitted';
+    } catch {
+      return 'not-permitted';
+    }
   }
 
   async revert(context: CallContext, request: RevertRequest): Promise<RevertOutcome> {
-    const admin = adminOf(context);
-    const sellerId = sellerIdOf(request.subjectRef);
-    const cap = this.deps.terms.minimumCap(context.market);
-    if (sellerId === null || cap === null) return 'gone';
-    const parse = (value: unknown) => {
-      if (value === null) return { ok: true as const, value: null };
-      const parsed = parsePayoutTermsOverride(value, cap);
-      return parsed.ok ? { ok: true as const, value: parsed.value } : { ok: false as const };
-    };
-    const restore = parse(request.before.terms);
-    const expected = parse(request.after.terms);
-    if (!restore.ok || !expected.ok) return 'gone';
+    const by = adminOf(context);
+    const { deps } = this;
+    const { market } = context;
+    const before = readReviewedSetting(request.before);
+    const after = readReviewedSetting(request.after);
+    const id = after === null || after.versionId === null ? null : parseId(after.versionId);
+    if (before === null || after === null || id === null || !id.ok) return 'gone';
+    const { setting } = after;
+    const version = await deps.sellerSettings.find(market, id.value as Id<'SellerSettingVersion'>);
+    if (version === null || request.subjectRef !== `${version.sellerId}:${setting}`) return 'gone';
+    const { sellerId, startsAt } = version;
+    if (startsAt === null || version.cancelled !== null) return 'changed-since';
 
-    const current = await this.deps.termsOverrides.find(context.market, sellerId);
-    const same = (a: PayoutTermsOverride | null, b: PayoutTermsOverride | null) =>
-      JSON.stringify(a === null ? null : termsValues(a)) ===
-      JSON.stringify(b === null ? null : termsValues(b));
-    if (!same(current?.override ?? null, expected.value)) return 'changed-since';
-
-    const now = this.deps.clock.now();
-    if (restore.value === null) {
-      if (current === null) return 'changed-since';
-      if (!(await this.deps.termsOverrides.remove(context.market, sellerId, current.version))) {
+    const now = deps.clock.now();
+    const reason = `Taken back in System requests (${request.requestId})`;
+    const audited = { sellerId, setting, requestId: request.requestId };
+    const live = (await deps.sellerSettings.live(market, sellerId)).filter(
+      (other) => other.setting === setting,
+    );
+    const { current, next } = chainAt(live, now);
+    if (next?.id === version.id) {
+      // The table stops a cancellation this near to the start, and nothing may follow a waiting change.
+      if (hasStarted(startsAt, now)) return 'starting';
+      if (!(await deps.sellerSettings.cancel(market, version.id, { at: now, by, reason }))) {
         return 'changed-since';
       }
-    } else {
-      const record: PayoutTermsOverrideRecord = {
-        sellerId,
-        override: restore.value,
-        version: (current?.version ?? 0) + 1,
-        updatedAt: now,
-        updatedBy: admin,
-      };
-      const written =
-        current === null
-          ? await this.deps.termsOverrides.insert(context.market, record)
-          : await this.deps.termsOverrides.replace(context.market, record, current.version);
-      if (!written) return 'changed-since';
+      await deps.audit.record(
+        context,
+        SellerSettingReverted.entry(version.id, {
+          before: { number: version.number },
+          after: { ...audited, number: current?.number ?? null, cancelled: true, startsAt },
+        }),
+      );
+      await announceSellerSetting(deps, context, version, 'cancelled', now);
+      return 'reverted';
     }
-    // The terms that will be in force must be usable. The value before was parsed against the
-    // Market's bounds above, so this fails only when the Market lost its own terms (a config
-    // fault): the decision fails as a whole and the request stays open, rather than leaving the
-    // seller on terms nothing can pay.
-    const effective = await this.deps.terms.resolve(context.market, sellerId);
-    if (!effective.ok)
-      throw new Error('commission-payouts: the restored payout terms are unusable');
-    const restored: PayoutTermsOverrideRecord | null =
-      restore.value === null
-        ? null
-        : {
-            sellerId,
-            override: restore.value,
-            version: (current?.version ?? 0) + 1,
-            updatedAt: now,
-            updatedBy: admin,
-          };
-    await this.deps.audit.record(
+
+    const settings = deps.policy.settings(market);
+    const numbers = await deps.terms.marketNumbers(market);
+    if (settings === null || numbers === null) {
+      throw new Error('commission-payouts: the Market has no usable payout terms');
+    }
+    // By value too: a change after this one was taken back, and the version that did it holds this number.
+    const held =
+      current !== null && (current.id === version.id || current.number === version.number);
+    if (!held || next !== null) return 'changed-since';
+    const range = payoutRangeOf(setting, numbers.config.minimumMinorCap);
+    if (before.number !== null && !inRange(before.number, range)) return 'gone';
+    // Judged with and without every waiting change of the Market, as strictly as the worst of them.
+    const steps = effectiveSteps({
+      ...{ before: version.number, after: before.number, startsAt: now },
+      general: numbers.general[setting],
+    });
+    const noticeHours = noticeHoursOf(sellerChangeDirection(setting, steps));
+    const restoresAt =
+      noticeHours === 0
+        ? startAtOnce(now)
+        : earliestDay(noticeHours, now, settings.timeZone)
+            .toZonedDateTime(settings.timeZone)
+            .toInstant();
+    const restored = await storeSellerChange(
+      deps,
       context,
-      PayoutTermsReverted.entry(sellerId, {
-        before: termsAuditValues(current),
-        after: { ...termsAuditValues(restored), requestId: request.requestId },
+      {
+        ...{ sellerId, setting, after: before.number, noticeHours },
+        ...{ startsAt: restoresAt, current },
+      },
+      { by, reason, now },
+    );
+    await deps.audit.record(
+      context,
+      SellerSettingReverted.entry(restored.id, {
+        before: { number: version.number },
+        after: { ...audited, number: before.number, cancelled: false, startsAt: restoresAt },
       }),
     );
-    await announceTermsChange(this.deps, context, sellerId, now);
+    await announceSellerSetting(deps, context, restored, 'scheduled', now);
+    if (movesPayoutSlots(setting)) {
+      await deps.cursors.lookAgainAt(market, sellerId, restoresAt, now);
+    }
     return 'reverted';
   }
 }

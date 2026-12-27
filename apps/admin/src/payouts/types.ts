@@ -2,6 +2,9 @@
 
 export const VIEW_PERMISSION = 'commission-payouts.payout.view';
 export const APPROVE_PERMISSION = 'commission-payouts.payout.approve';
+/** GET commission-payouts/admin/payout-funding: needs {@link VIEW_PERMISSION} and this one. */
+export const FUNDING_PERMISSION = 'commission-payouts.settlement.view';
+
 export const PAYOUT_STATES = [
   'pending',
   'awaiting-approval',
@@ -21,6 +24,22 @@ export interface PayoutMoney {
   /** Minor units, as a string. */
   readonly amountMinor: string;
   readonly currency: string;
+}
+
+/** The platform's Stripe balance as the last payout run found it. */
+export interface PayoutFunding {
+  readonly check: {
+    readonly checkedAt: string;
+    /** False when no run has checked lately. */
+    readonly current: boolean;
+    readonly outcome: 'enough' | 'short' | 'unreadable';
+    /** Null: could not be read. */
+    readonly available: PayoutMoney | null;
+    readonly pending: PayoutMoney | null;
+    readonly needed: PayoutMoney;
+    readonly waiting: PayoutMoney;
+    readonly waitingCount: number;
+  } | null;
 }
 
 /** What an admin checked before one transfer goes above the limit, in the order offered. */
@@ -89,6 +108,16 @@ export interface LateTransfer {
   readonly accountUnderReview: boolean;
 }
 
+/** One state the payout entered. */
+export interface PayoutStep {
+  readonly state: string;
+  readonly at: string;
+  /** The admin who approved it; null for a step of the system. */
+  readonly adminId: string | null;
+  readonly adminName: string | null;
+  readonly outcomeCode: string | null;
+}
+
 export interface PayoutDetail extends PayoutRow {
   readonly approval: {
     readonly approvedBy: string;
@@ -96,19 +125,14 @@ export interface PayoutDetail extends PayoutRow {
     readonly approvedAt: string;
     readonly approvedTransfer: PayoutMoney;
   } | null;
-  readonly items: readonly {
-    readonly sellerOrderId: string;
-    /** The order and `MP-7K3D-9QXA-2`; null when the admin may not see orders. */
-    readonly orderId: string | null;
-    readonly reference: string | null;
-    readonly amount: PayoutMoney;
-  }[];
   readonly accountReadiness: 'ready' | 'not-ready' | 'unknown';
   readonly lastBankChangeAt: string | null;
   /** False when nobody could say, or this admin may not see it: the null above says nothing. */
   readonly bankChangeKnown: boolean;
   /** Every part, in the order they are sent; empty for a payout of one transfer. */
   readonly parts: readonly PayoutPart[];
+  /** Every state it went through, the first one first. */
+  readonly history: readonly PayoutStep[];
   /** The transfer that reached the seller after this payout was given up as not sent. */
   readonly lateTransfer: LateTransfer | null;
   readonly limits: PayoutLimits | null;

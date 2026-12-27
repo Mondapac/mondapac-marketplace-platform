@@ -38,6 +38,8 @@ export class MailAlertMessenger implements AlertMessenger {
         text: message.text,
         family: 'account',
         marketId: market.marketId,
+        // A blocked address is a `failed` alert, never a `sent` one.
+        whenBlocked: 'fail',
       });
       return 'sent';
     } catch (error) {

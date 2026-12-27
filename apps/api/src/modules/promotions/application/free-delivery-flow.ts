@@ -81,7 +81,7 @@ async function readView(
   return {
     ...effectiveFreeDelivery(await deps.freeShipping.find(market), settings),
     currency: settings.currency,
-    waitingFor: platformDiscountsWait(settings),
+    waitingFor: platformDiscountsWait(settings, 'platform-free-delivery'),
     zones: await deps.thresholds.list(market),
     sellers: await deps.freeShipping.listSellers(market),
     areas: await deps.freeDeliveryTargets.areasOf(market),

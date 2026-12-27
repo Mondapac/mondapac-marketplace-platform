@@ -85,6 +85,7 @@ describe('admin nav: Inbox', () => {
     expect(adminNav.items.filter((item) => item.group === 'inbox').map((item) => item.id)).toEqual([
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
@@ -92,6 +93,13 @@ describe('admin nav: Inbox', () => {
       'price-holds',
       'system-requests',
     ]);
+  });
+
+  it('shows GST checks only with the keys of the tax details and of the sellers list', () => {
+    const tax = 'sellers.tax-registration.view';
+    expect(ids([tax, 'sellers.seller.view'])).toContain('tax-checks');
+    expect(ids([tax])).not.toContain('tax-checks');
+    expect(ids(['sellers.seller.view'])).not.toContain('tax-checks');
   });
 
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
@@ -238,6 +246,7 @@ describe('admin nav: daily work only', () => {
       'home',
       'work-queue',
       'seller-requests',
+      'tax-checks',
       'certificates',
       'review-queue',
       'offer-reviews',
@@ -253,6 +262,7 @@ describe('admin nav: daily work only', () => {
       'analytics-customers',
       'analytics-marketing',
       'analytics-finance',
+      'analytics-tax',
       'orders',
       'shipments',
       'pickups',
@@ -281,11 +291,13 @@ describe('admin nav: daily work only', () => {
       'campaigns',
       'automatic-emails',
       'payouts',
+      'held-money',
       'payout-accounts',
       'disputes',
       'money-checks',
       'stripe-events',
       'store-credit',
+      'ledger',
       'membership-programs',
       'membership-plans',
       'membership-members',
@@ -410,11 +422,13 @@ describe('admin nav: Stripe events', () => {
 });
 
 describe('admin nav: Payouts', () => {
-  it('sits in Accounting right before Seller accounts, for commission-payouts.payout.view', () => {
+  it('sits in Accounting right before Held money, for commission-payouts.payout.view', () => {
     expect(ids(['commission-payouts.payout.view'])).toEqual(['home', 'work-queue', 'payouts']);
     expect(ids(['commission-payouts.payout.approve'])).toEqual(['home']);
     const order = adminNav.items.map((item) => item.id);
-    expect(order.indexOf('payouts')).toBe(order.indexOf('payout-accounts') - 1);
+    expect(order.indexOf('payouts')).toBe(order.indexOf('held-money') - 1);
+    expect(order.indexOf('held-money')).toBe(order.indexOf('payout-accounts') - 1);
+    expect(ids(['commission-payouts.settlement.view'])).toContain('held-money');
     expect(adminNav.items.find((item) => item.id === 'payouts')).toMatchObject({
       icon: 'receipt',
       href: '/payouts',

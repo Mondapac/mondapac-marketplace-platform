@@ -57,6 +57,8 @@ export interface ReviewRevision {
   };
   /** Claim words found in the store name: a hint for the reviewer, never a refusal. */
   readonly storeNameClaimWords: readonly string[];
+  /** The seller confirmed the register's name instead of typing one. Absent from an older API. */
+  readonly businessNameFromRegister?: boolean;
   readonly content: ReviewContent;
 }
 

@@ -173,8 +173,8 @@
     "type": "catalog.offer-listing-changed.v1",
     "aggregateType": "offer",
     "fields": {
-      "listed": "boolean",
-      "offerId": "id"
+      "offerId": "id",
+      "listed": "boolean"
     }
   },
   {
@@ -202,53 +202,53 @@
     "aggregateType": "offer-sell-unit",
     "fields": {
       "offerId": "id",
-      "selling": "boolean",
-      "variantId": "id"
+      "variantId": "id",
+      "selling": "boolean"
     }
   },
   {
     "type": "catalog.offer-tag-added.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-basis-switched.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-removed.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-restored.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
     "type": "catalog.offer-tag-suspended.v1",
     "aggregateType": "offer",
     "fields": {
-      "basis": "optional(enumOf(seller|manufacturer))",
       "offerId": "id",
-      "tagId": "id"
+      "tagId": "id",
+      "basis": "optional(enumOf(seller|manufacturer))"
     }
   },
   {
@@ -372,12 +372,12 @@
     "type": "catalog.product-type-changed.v1",
     "aggregateType": "product",
     "fields": {
-      "fromTypeCode": "enumOf(simple)",
       "productId": "id",
-      "publishedRevisionId": "optional(id)",
       "scope": "enumOf(platform|seller)",
+      "fromTypeCode": "enumOf(simple)",
       "toTypeCode": "enumOf(configurable)",
-      "variantId": "id"
+      "variantId": "id",
+      "publishedRevisionId": "optional(id)"
     }
   },
   {
@@ -469,8 +469,8 @@
     "aggregateType": "issuer-request",
     "fields": {
       "issuerRequestId": "id",
-      "outcome": "enumOf(issuer-added|not-accepted)",
-      "sellerId": "id"
+      "sellerId": "id",
+      "outcome": "enumOf(issuer-added|not-accepted)"
     }
   },
   {
@@ -630,7 +630,17 @@
     "aggregateType": "market-commission-version",
     "fields": {
       "versionId": "id",
-      "setting": "enumOf(general-rate|exclusive-customer)",
+      "setting": "enumOf(general-rate|exclusive-customer|payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval|dispute-lead-days)",
+      "decision": "enumOf(scheduled|cancelled|started)"
+    }
+  },
+  {
+    "type": "commission-payouts.seller-setting-decided.v1",
+    "aggregateType": "seller-setting-version",
+    "fields": {
+      "versionId": "id",
+      "sellerId": "id",
+      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval)",
       "decision": "enumOf(scheduled|cancelled|started)"
     }
   },
@@ -1037,6 +1047,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {
@@ -1187,8 +1205,8 @@
     "type": "marketing.campaign-budget-alert.v1",
     "aggregateType": "campaign-budget-alert",
     "fields": {
-      "alert": "enumOf(near-limit|used-up)",
-      "campaignId": "id"
+      "campaignId": "id",
+      "alert": "enumOf(near-limit|used-up)"
     }
   },
   {
@@ -1363,6 +1381,14 @@
     }
   },
   {
+    "type": "payments.payout-account-reminder-requested.v1",
+    "aggregateType": "payout-account-reminder",
+    "fields": {
+      "reminderId": "id",
+      "sellerId": "id"
+    }
+  },
+  {
     "type": "pricing.effective-price-changed.v1",
     "aggregateType": "price-series",
     "fields": {
@@ -1490,6 +1516,15 @@
     }
   },
   {
+    "type": "reviews.review-disputed-for-author.v1",
+    "aggregateType": "review-author-dispute",
+    "fields": {
+      "reviewId": "id",
+      "productId": "id",
+      "accountId": "id"
+    }
+  },
+  {
     "type": "reviews.review-update-for-author.v1",
     "aggregateType": "review-author-update",
     "fields": {
@@ -1506,6 +1541,13 @@
     "fields": {
       "sellerId": "id",
       "alert": "enumOf(burst|arrival-problems)"
+    }
+  },
+  {
+    "type": "sellers.area-waiting-requested.v1",
+    "aggregateType": "area-waiting-entry",
+    "fields": {
+      "entryId": "id"
     }
   },
   {
@@ -1585,6 +1627,15 @@
     }
   },
   {
+    "type": "sellers.terms-notice-due.v1",
+    "aggregateType": "seller-terms-request",
+    "fields": {
+      "requestId": "id",
+      "sellerId": "id",
+      "notice": "enumOf(asked|reminder|stopped)"
+    }
+  },
+  {
     "type": "sellers.buying-gate-changed.v1",
     "aggregateType": "seller-buying-gate",
     "fields": {
@@ -1594,6 +1645,13 @@
   {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
     "fields": {
       "sellerId": "id"
     }
@@ -1687,8 +1745,8 @@
     "aggregateType": "platform-category",
     "fields": {
       "categoryId": "id",
-      "checkedIds": "listOf(id)",
-      "mergedIntoId": "id"
+      "mergedIntoId": "id",
+      "checkedIds": "listOf(id)"
     }
   },
   {
@@ -1789,8 +1847,8 @@
     "type": "storefront.page-schedule-alert.v1",
     "aggregateType": "page",
     "fields": {
-      "alert": "enumOf(late|publish-failed|return-time-passed|revert-skipped|revert-failed)",
-      "scheduleId": "id"
+      "scheduleId": "id",
+      "alert": "enumOf(late|publish-failed|return-time-passed|revert-skipped|revert-failed)"
     }
   },
   {
@@ -1822,8 +1880,8 @@
     "type": "storefront.slider-alert.v1",
     "aggregateType": "slider-alert",
     "fields": {
-      "alert": "enumOf(no-live-slide|link-broken|ending-soon|no-phone-picture)",
-      "sliderId": "id"
+      "sliderId": "id",
+      "alert": "enumOf(no-live-slide|link-broken|ending-soon|no-phone-picture)"
     }
   },
   {
@@ -1866,11 +1924,18 @@
     }
   },
   {
+    "type": "wallet.credit-settled.v1",
+    "aggregateType": "credit-settlement",
+    "fields": {
+      "settlementId": "id"
+    }
+  },
+  {
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {
-      "news": "enumOf(waiting|scheduled|changed|cancelled|started)",
-      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)"
+      "setting": "enumOf(balance-cap|promo-expiry-months|admin-issue-cap|admin-daily-cap|request-expiry-days|expiring-soon-days|spend-confirm-above)",
+      "news": "enumOf(waiting|scheduled|changed|cancelled|started)"
     }
   },
   {
@@ -1897,11 +1962,19 @@
     }
   },
   {
+    "type": "settings.connection-changed.v1",
+    "aggregateType": "service-connection",
+    "fields": {
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|amazon-ses)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)"
+    }
+  },
+  {
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
-      "decision": "enumOf(scheduled|cancelled)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },
   {

@@ -18,16 +18,12 @@ export const TAX_SETTINGS_PATH = 'settings/admin/tax';
 export const TAX_PROPOSALS_PATH = `${TAX_SETTINGS_PATH}/proposals`;
 export const TAX_CONTROL_ACTION = 'settings.tax-control.change';
 
-export const THRESHOLD_CODE = 'tax-seller-threshold';
-export const PERCENT_CODE = 'tax-seller-warning-percent';
 export const PERIOD_CODE = 'tax-report-period';
 export const DAYS_CODE = 'tax-difference-days';
 export const SECOND_ADMIN_CODE = 'tax-second-admin';
 export type TaxControlCode = typeof DAYS_CODE | typeof SECOND_ADMIN_CODE;
 
 /** What the API accepts. */
-export const MIN_PERCENT = 50;
-export const MAX_PERCENT = 100;
 export const MAX_DAYS = 30;
 export const PROPOSAL_REASON_MAX = 500;
 /** How many admins must count before a second admin can be required. */

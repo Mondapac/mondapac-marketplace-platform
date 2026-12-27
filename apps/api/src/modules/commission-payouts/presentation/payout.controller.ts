@@ -81,6 +81,7 @@ import {
   PAYOUT_SORT_KEYS,
 } from '../domain/admin-payout-list';
 import { ViewNextPayout } from '../application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from '../application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from '../application/use-cases/view-payout.use-case';
 import { PAYOUT_STATES } from '../domain/payout';
 import { closedBody, parseLimit, refusal } from './http-answers';
@@ -96,6 +97,8 @@ import {
   OwnPayoutListBody,
   payoutDetailBody,
   PayoutDetailBody,
+  payoutFundingBody,
+  PayoutFundingBody,
   payoutListBody,
   PayoutListBody,
 } from './payout.dto';
@@ -366,6 +369,47 @@ export class AdminPayoutsController {
 }
 
 /**
+ * The platform's Stripe balance as the last payout run found it (accounting 1.1), for admins who
+ * may see settlements. A stored result: this route never asks Stripe. `Cache-Control: no-store`.
+ */
+@ApiTags('commission-payouts')
+@RoutePopulation('admin')
+@ReadsSession()
+@Controller('commission-payouts/admin/payout-funding')
+export class AdminPayoutFundingController {
+  readonly #logger = new Logger('AdminPayoutFundingController');
+
+  constructor(private readonly view: ViewPayoutFunding) {}
+
+  @Get()
+  @ApiOperation({
+    summary: 'The Stripe balance of the last payout run (admin)',
+    description:
+      'Needs commission-payouts.payout.view and commission-payouts.settlement.view. `short`: ' +
+      'payouts are ready and wait for money, the longest waiting first, and go by themselves when ' +
+      'the balance covers them. `unreadable`: the balance could not be read and nothing was sent.',
+  })
+  @ApiOkResponse({ type: PayoutFundingBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async funding(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<PayoutFundingBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.view.execute(context);
+    logRoute(
+      this.#logger,
+      'commission-payouts.view-payout-funding-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return payoutFundingBody(result.value);
+  }
+}
+
+/**
  * The signed-in seller's payouts (package 6d; design 5.4): the estimated next payout with the
  * reason when it is not on its way, the history, and the money on hold. Own resources only; no
  * admin note, hold id, transfer id or internal code. Every answer is `Cache-Control: no-store`.
@@ -390,7 +434,7 @@ export class SellerPayoutsController {
     description:
       'When the next payout is looked at (in the seller zone), an estimate of the amount, and the ' +
       'reason when it is not on its way: below-minimum, awaiting-approval, account-not-ready, ' +
-      'cooling-off, payouts-paused, zone-missing or second-factor-required.',
+      'cooling-off, payouts-paused, zone-missing, second-factor-required or business-id-recheck.',
   })
   @ApiOkResponse({ type: NextPayoutBody })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

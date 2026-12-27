@@ -46,6 +46,7 @@ describe.each([['AU'], ['ZZ']] as const)(
               transferExecutionId: null,
               amount: null,
               reversed: null,
+              balanceTooLow: false,
             },
             {
               instructionKey: KEY,
@@ -53,12 +54,30 @@ describe.each([['AU'], ['ZZ']] as const)(
               transferExecutionId: h.row()!.id,
               amount: { amount: AMOUNT, currency: facts.currency },
               reversed: { amount: 0n, currency: facts.currency },
+              balanceTooLow: false,
             },
           ]),
         );
         expect(h.transfers.manyReads).toBe(1);
         expect(h.transferGateway.lists).toHaveLength(0);
         expect(h.transferGateway.reads).toHaveLength(0);
+      });
+
+      it('tells a refusal for lack of platform balance from any other', async () => {
+        await h.ready();
+        for (const [key, code] of [
+          ['poor', 'insufficient-balance'],
+          ['odd', 'provider-refused'],
+        ] as const) {
+          h.transferGateway.createAnswer = { kind: 'refused', code };
+          await h.useCases.instruct.execute(h.system, h.request({ instructionKey: key }));
+        }
+        expect(await h.useCases.byKey.execute(h.system, ['poor', 'odd'] as never)).toMatchObject({
+          value: [
+            { state: 'refused', balanceTooLow: true },
+            { state: 'refused', balanceTooLow: false },
+          ],
+        });
       });
 
       it('accepts 100 keys and refuses 101 or a malformed key', async () => {
@@ -86,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)(
               transferExecutionId: h.row()!.id,
               amount: null,
               reversed: null,
+              balanceTooLow: false,
             },
           ]),
         );
@@ -111,6 +131,7 @@ describe.each([['AU'], ['ZZ']] as const)(
             transferExecutionId: row.id,
             amount: { amount: AMOUNT, currency: facts.currency },
             reversed: { amount: 40n, currency: facts.currency },
+            balanceTooLow: false,
           }),
         );
         expect(h.transferGateway.lists).toHaveLength(0);
@@ -142,6 +163,7 @@ describe.each([['AU'], ['ZZ']] as const)(
             transferExecutionId: h.row()!.id,
             amount: null,
             reversed: null,
+            balanceTooLow: false,
           }),
         );
       });
@@ -580,6 +602,7 @@ describe.each([['AU'], ['ZZ']] as const)(
           h.useCases.instruct,
           h.useCases.byKey,
           h.useCases.abandon,
+          undefined as never,
           undefined as never,
           undefined as never,
           undefined as never,

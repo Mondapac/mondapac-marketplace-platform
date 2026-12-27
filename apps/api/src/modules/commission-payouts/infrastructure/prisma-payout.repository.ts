@@ -123,7 +123,7 @@ const afterCursor = (page: PayoutPage) =>
       };
 
 /** The journal kinds the application writes; the others come from triggers on the payout. */
-const LATE_KINDS = ['transfer-after-abandon', 'late-transfer-returned'] as const;
+export const LATE_KINDS = ['transfer-after-abandon', 'late-transfer-returned'] as const;
 
 const NEWEST_FIRST = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
 
@@ -193,6 +193,12 @@ export class PrismaPayoutRepository implements PayoutRepository {
       payout: toPayout(row),
       items: row.items.map(toItem),
     };
+  }
+
+  countItems(market: MarketContext, id: Id<'Payout'>): Promise<number> {
+    return this.prisma
+      .tx(market)
+      .commissionPayoutsPayoutItem.count({ where: { marketId: market.marketId, payoutId: id } });
   }
 
   async findByTransferExecution(market: MarketContext, transferExecutionId: string) {
@@ -473,6 +479,69 @@ export class PrismaPayoutRepository implements PayoutRepository {
       take: limit,
     });
     return rows.map(toPayout);
+  }
+
+  async listApprovedBySlot(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, state: 'approved' },
+      orderBy: [{ slotAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toPayout);
+  }
+
+  async findNewest(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
+      where: { marketId: market.marketId, sellerId },
+      orderBy: NEWEST_FIRST,
+    });
+    return row === null ? null : toPayout(row);
+  }
+
+  async listFenced(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        state: 'not-sent',
+        outcomeCode: 'payout-unwound',
+      },
+      orderBy: NEWEST_FIRST,
+      take: limit,
+      select: {
+        id: true,
+        slotAt: true,
+        stateChangedAt: true,
+        postings: { where: { kind: 'transfer-after-abandon' }, select: { kind: true } },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id as Id<'Payout'>,
+      slotAt: toInstant(row.slotAt),
+      endedAt: toInstant(row.stateChangedAt),
+      posted: row.postings.length > 0,
+    }));
+  }
+
+  async listHistory(market: MarketContext, payoutId: Id<'Payout'>) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayoutStateHistory.findMany({
+      where: { marketId: market.marketId, payoutId },
+      orderBy: { version: 'asc' },
+    });
+    return rows.map((row) => ({
+      state: row.toState as PayoutState,
+      at: toInstant(row.occurredAt),
+      admin: row.actorAccountId as Id<'Account'> | null,
+      code: row.code,
+    }));
+  }
+
+  async sumInstructing(market: MarketContext, currency: string) {
+    const sum = await this.prisma.tx(market).commissionPayoutsPayout.aggregate({
+      where: { marketId: market.marketId, state: 'instructing', currency },
+      _sum: { transferMinor: true },
+    });
+    return sum._sum.transferMinor ?? 0n;
   }
 
   async list(

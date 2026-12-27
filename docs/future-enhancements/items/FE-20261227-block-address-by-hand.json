@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-block-address-by-hand",
+  "area": "infra",
+  "title": "Block an email address by hand",
+  "desc": "Email sending can release a blocked address but not block one. Needed when bounce or complaint messages of Amazon were lost for longer than an hour.",
+  "src": "Connections PR 9, security review",
+  "date": "2026-12-27",
+  "trig": "Before email through Amazon SES is switched on for real",
+  "prio": "متوسط",
+  "status": "موکول"
+}

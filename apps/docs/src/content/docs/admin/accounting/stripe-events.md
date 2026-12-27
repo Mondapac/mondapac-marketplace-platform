@@ -14,7 +14,7 @@ sources:
   - apps/api/src/modules/payments/application/apply-flow.ts
 ---
 
-Stripe tells Mondapac what happens to money: a card was charged, a dispute was opened, a seller changed a bank account. Each message is an event, and we apply it within seconds. If that does not work, we try up to 12 times in about three and a half hours. Then the event is **Failed** and waits for you on this page.
+Stripe tells Mondapac what happens to money: a card was charged, a dispute was opened, a seller changed a bank account. Each message is an event, and we apply it within seconds. If that does not work, we try up to 12 times in about three and a half hours. Then the event is **Failed**, an alert is sent, and it waits for you on this page.
 
 - <i class="i-zap"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Stripe events**. The number beside it is how many events need attention.
 - <i class="i-users"></i> **Who can use it:** admins whose role can see Stripe events. Running one again needs a permission of its own and your two-step code.
@@ -29,7 +29,7 @@ Stripe tells Mondapac what happens to money: a card was charged, a dispute was o
 | **Refused** | Events that do not fit this market or our records. Nothing was changed, and they cannot be run again. An alert is sent for a refused card payment |
 | **Already run again** | Every event that an admin ran again, whatever its state is now |
 
-Events that were applied have no tab. To see one, open it from **Already run again**, search for its event ID, or read it in the Stripe Dashboard.
+Events that were applied have no tab. To see one, search for its event ID (`evt_…`) and select **Open this event**. If an admin ran it again, it is also under **Already run again**. You can also read it in the Stripe Dashboard.
 
 ## Run an event again
 
@@ -42,7 +42,7 @@ The event goes back in the queue and gets up to 12 new tries. Reload the page af
 
 ## Why nothing is charged twice
 
-We do not repeat the old message. We read the state at Stripe now and do only what is still to be done:
+We do not repeat the old message. We read the state at Stripe now and do only what is still to be done. For a card payment:
 
 | At Stripe now | What happens |
 | --- | --- |
@@ -77,6 +77,6 @@ Search looks in the open tab only. Search by a full ID from Stripe: of the event
 | **This event is no longer failed** | Another admin ran it again. The page shows the latest |
 | **Stripe says that this payment does not belong to an order of this market** | Look at the payment in the Stripe Dashboard. Nothing was changed here |
 | **Stripe did not answer, so nothing was changed** | Try again in a few minutes |
-| A card payment is **Refused** | Look at the payment in the Stripe Dashboard. If the money is held or taken and there is no order for it, give it back there |
+| A card payment is **Refused** | Look at the payment in the Stripe Dashboard. If the money is held or taken and the order is not confirmed, give it back there |
 | There is no **Run again** button | The event is not failed, or your role cannot run events again |
 | The same event failed again | The cause is still there. Read **When a paid order cannot be finished**, or tell support the event ID |

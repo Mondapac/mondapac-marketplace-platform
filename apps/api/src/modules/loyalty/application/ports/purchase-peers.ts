@@ -8,6 +8,29 @@ export interface PurchasePart extends Omit<PaidPart, 'goods'> {
   readonly goods: bigint | null;
   readonly refundedGoods: bigint;
   readonly refundPending: boolean;
+  /** The same goods line by line. */
+  readonly lines: readonly PurchaseLine[];
+}
+
+export interface PurchaseLine {
+  readonly offerId: Id<'Offer'>;
+  /** Null when it cannot be known. */
+  readonly goods: bigint | null;
+  readonly refundedGoods: bigint;
+}
+
+/** What a shop pays for extra points, or gets back of it (marketing PR 6.8). */
+export interface ShopChargeRequest {
+  readonly chargeId: Id<'LoyaltyShopCharge'>;
+  readonly kind: 'CHARGE' | 'RETURN';
+  readonly orderId: Id<'Order'>;
+  readonly sellerOrderId: Id<'SellerOrder'>;
+  readonly sellerId: Id<'Seller'>;
+  /** Without tax. */
+  readonly amount: bigint;
+  readonly currency: string;
+  readonly taxRateBps: number;
+  readonly at: Temporal.Instant;
 }
 
 export interface Purchase {
@@ -71,6 +94,13 @@ export interface PurchasePeers {
   accountComplete(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
   /** The buyer had an account before that was erased. */
   accountReturned(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
+  /** The product of each of these Offers; one that is not known is absent. */
+  productsOf(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<ReadonlyMap<Id<'Offer'>, Id<'Product'>>>;
+  /** Writes a charge to the shop's money ledger, once however often it is asked. */
+  chargeShop(context: CallContext, charge: ShopChargeRequest): Promise<void>;
   release(context: CallContext, sellerOrderId: Id<'SellerOrder'>): Promise<Release>;
   accountExists(context: CallContext, accountId: Id<'Account'>): Promise<boolean>;
   /** Of these shops, the buyer's own. */
