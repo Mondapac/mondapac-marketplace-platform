@@ -453,7 +453,7 @@ No foreign key and no index beside the key: it is read and written by key. No DE
 owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost. Roll
 the code back first. The older code does not know a slot that opened again: that seller is paid at the next slot.
 
-### 3.17 `dispute_cases.seller_lead_days` (commission settings PR 4; migration 20261225191000)
+### 3.18 `dispute_cases.seller_lead_days` (commission settings PR 4; migration 20261225191000)
 - The lead days a dispute was opened with, 1 to 14. The days and not a date: the bank can move its own date, and the seller's zone
   belongs to `sellers`. Set on the first insert; the application has no right to update it, and the guard of the table refuses a
   change of a set value for every role, the owner included.

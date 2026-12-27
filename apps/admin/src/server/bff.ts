@@ -6084,6 +6084,11 @@ const SCOPE_KEYS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/ledger:q',
   'commission-payouts/admin/ledger/export:sellerId',
   'commission-payouts/admin/ledger/export:q',
+  // One seller or one record of the money checks: dropped, it would list every seller's differences.
+  'commission-payouts/admin/money-checks/differences:sellerId',
+  'commission-payouts/admin/money-checks/differences:q',
+  'commission-payouts/admin/money-checks/differences/export:sellerId',
+  'commission-payouts/admin/money-checks/differences/export:q',
   // The seller page's lists (27, 28) are one seller's by their path (a malformed id there is not
   // a route at all); these keys narrow them to one order, and are refused, never dropped.
   'commission-payouts/admin/sellers/:id/ledger:q',

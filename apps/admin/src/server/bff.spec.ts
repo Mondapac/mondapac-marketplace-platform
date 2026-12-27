@@ -5078,15 +5078,21 @@ describe('relay of the wallet and step-up routes', () => {
     );
     const dropped = await run(
       'GET',
-      `${base}?view=gone&check=stripe-events&q=a%27b&sort=amount&cursor=1`,
+      `${base}?view=gone&check=stripe-events&sort=amount&cursor=1`,
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    // One seller or one record: refused, never dropped, or the list would show every seller.
+    for (const query of ['sellerId=nope', 'sellerId=', 'q=a%27b', 'q=']) {
+      const refused = await run('GET', `${base}?${query}`, readHeaders);
+      expect([query, refused.response.status]).toEqual([query, 400]);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
     const ids = Array.from({ length: 200 }, () => id).join(',');
     const file = await run('GET', `${base}/export?format=csv&ids=${ids}`, readHeaders);
     expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids)}`);
     // A malformed value refuses the file instead of widening it.
-    for (const query of ['check=nope', 'sellerId=nope', `ids=${ids},${id}`, 'ids=x', 'view=gone']) {
+    for (const query of ['check=nope', 'sellerId=nope', 'q=a%27b', `ids=${ids},${id}`, 'ids=x', 'view=gone']) {
       const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
       expect([query, wide.response.status]).toEqual([query, 400]);
       expect(wide.upstream).not.toHaveBeenCalled();
