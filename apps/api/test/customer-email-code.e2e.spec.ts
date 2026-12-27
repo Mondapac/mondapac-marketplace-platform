@@ -22,12 +22,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { logsContain, loggedText } from './support/log-text';
 import { current, SharedTestApps } from './support/shared-test-app';
 import type { LogLine } from './support/test-app';
-import {
-  panelHeaders,
-  TEST_MARKET_CONFIG_DIRS,
-  TEST_MARKET_IDS,
-  TEST_MARKETS,
-} from './support/test-config';
+import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from './support/test-config';
 
 // Sign-in with an emailed code over HTTP (buyer sign-in redesign phase 1, design v3 sections 3
 // and 8): the real guards, controllers, use cases and code secrets, with identity's database

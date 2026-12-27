@@ -331,7 +331,7 @@ describe.each(TEST_MARKETS)('the language of the account mails in market %s', (c
       'store credit code': () =>
         useCases().sendCredit.execute(system, {
           delivery: delivery(),
-          codeId: CUSTOMER as Id,
+          codeId: CUSTOMER,
         }),
     } as const;
     const PENDING = {
