@@ -129,7 +129,7 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
   });
   afterEach(async () => {
     clock.set(START);
-    hasCode = true;
+    [hasCode, orders] = [true, 0];
     rule = { required: false, admins: [] };
     const { draft, periods } = await list();
     if (draft !== null) await discard(draft.id);
@@ -244,11 +244,13 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
   it('counts the orders of the time a change touches, and prepares nothing without the number', async () => {
     orders = 12;
     const first = await recorded(false, '2026-12-01');
-    expect(spans).toEqual([[{ from: midnight('2026-12-01'), to: START }]]);
+    expect(spans[0]).toEqual([{ from: midnight('2026-12-01'), to: START }]);
+    // Withdrawing it touches the same time.
     expect((await list()).periods[0]!.ordersAffected).toBe(12);
+    spans.length = 0;
     // A start in the future touches no placed order, so nobody is asked.
     const later = await prepared(true, '2027-02-01');
-    expect(spans).toHaveLength(1);
+    expect(spans).toHaveLength(0);
     expect((await list()).draft!.ordersAffected).toBe(0);
     await discard(later);
 
@@ -256,6 +258,28 @@ describe.each(TEST_MARKETS)('the own registration of Mondapac in market %s (data
     expect(await prepare(true, '2026-12-20')).toEqual(err({ code: 'tax.unavailable' }));
     expect((await list()).draft).toBeNull();
     expect((await list()).inForceId).toBe(first);
+  });
+
+  it('counts again when a prepared period is recorded later, and when one is withdrawn', async () => {
+    const id = await prepared(true, '2026-12-27');
+    expect(spans).toEqual([]);
+    clock.advance(Temporal.Duration.from({ hours: 72 }));
+    orders = 9;
+    expect((await list()).draft!.ordersAffected).toBe(9);
+    // Without the number nothing is recorded, and the page says that it is not known.
+    orders = null;
+    expect(await record(id)).toEqual(err({ code: 'tax.unavailable' }));
+    expect((await list()).draft!.ordersAffected).toBeNull();
+    orders = 10;
+    expect(await record(id)).toMatchObject({ ok: true });
+    expect(spans.at(-1)).toEqual([{ from: midnight('2026-12-27'), to: clock.now() }]);
+    expect(audited.at(-1)).toMatchObject({ after: { ordersAffected: 10 } });
+    orders = 11;
+    expect(await withdraw(id)).toMatchObject({ ok: true });
+    expect(audited.at(-1)).toMatchObject({
+      action: 'tax.own-registration.withdraw',
+      after: { ordersAffected: 11 },
+    });
   });
 
   it('corrects a recorded period and keeps the old row as replaced', async () => {

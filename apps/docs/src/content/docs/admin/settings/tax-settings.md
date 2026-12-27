@@ -39,7 +39,7 @@ While the status is **Unknown**, no real payout is sent to sellers. Payouts in t
 1. Select **Enter the status**, or **Enter a change** when there is one already.
 2. Choose **Registered** or **Not registered**, and the **First day**. The day can be in the past, or up to a year ahead. It starts at midnight on the clock of the Market.
 3. Select **Continue**. The status is **Prepared**. Nothing has changed yet.
-4. Read what changes. If the day is in the past, you see how many paid orders were placed since. They keep the status they have.
+4. Read what changes. If the day is in the past, you see how many paid orders were placed since. They are counted again each time, and they keep the status they have.
 5. Write the **Reason**, select **Record status** and enter your two-step code.
 
 You can close the window after step 3. The prepared status stays on the page until you select **Record** or **Discard**. There is one prepared status at a time.
@@ -55,7 +55,7 @@ A recorded status is never edited.
 
 ### Example
 
-The tax office writes on 8 January that Mondapac is registered from 15 January. You enter **Registered** with 15 January as the first day, and record it. An order placed on 14 January keeps the status before it. An order placed on 15 January just after midnight is placed while Mondapac is registered.
+The tax office writes on 8 January that Mondapac is registered from 15 January. On 10 January you enter **Registered** with 15 January as the first day, and record it. Until 15 January the page still says **Unknown**, with the day the first status starts, and real payouts still wait. An order placed on 14 January keeps **Unknown**. An order placed on 15 January just after midnight is placed while Mondapac is registered.
 
 ## Settings
 

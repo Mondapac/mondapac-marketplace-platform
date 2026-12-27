@@ -7691,6 +7691,7 @@
     "after": {
       "decision": "enumOf(single-admin|second-admin)",
       "inForcePeriodId": "optional(id)",
+      "ordersAffected": "integer",
       "ownStatus": "enumOf(unknown|registered|not-registered)",
       "reasonGiven": "boolean",
       "stepUpSessionId": "id",

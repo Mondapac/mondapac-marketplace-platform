@@ -24,8 +24,8 @@ export interface OwnPeriod {
   readonly startsOn: string;
   /** The recorded period it corrects; null: a new one. */
   readonly replacesId: string | null;
-  /** The paid orders of the time it changes, counted when it was prepared. */
-  readonly ordersAffected: number;
+  /** The paid orders the next decision about it touches, counted now; null when that is not known. */
+  readonly ordersAffected: number | null;
   readonly subject: string;
   /** The code of what stops this admin from recording a prepared period or withdrawing a recorded one. */
   readonly blockedBy: string | null;
@@ -51,3 +51,15 @@ export type OwnRead = OwnRegistrations | null | 'no-access';
 
 export const ownStatusOf = (registered: boolean): OwnStatus =>
   registered ? 'registered' : 'not-registered';
+
+/** The recorded periods as they are after a decision, the latest start first. */
+export function periodsAfter(
+  { periods }: OwnRegistrations,
+  period: OwnPeriod,
+  kind: 'record' | 'withdraw',
+): readonly OwnPeriod[] {
+  const kept = periods.filter(({ id }) => id !== period.replacesId && id !== period.id);
+  return kind === 'withdraw'
+    ? kept
+    : [...kept, period].sort((a, b) => b.startsOn.localeCompare(a.startsOn));
+}

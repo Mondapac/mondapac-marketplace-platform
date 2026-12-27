@@ -61,6 +61,7 @@ export function OwnRegistrationSection({
 
   const body = (own: OwnRegistrations) => {
     const { draft, periods, history, status } = own;
+    const first = periods.at(-1);
     const inForce = periods.find(({ id }) => id === own.inForceId);
     return (
       <>
@@ -71,9 +72,11 @@ export function OwnRegistrationSection({
               <Badge tone={TONES[status]}>{t(`status.${status}`)}</Badge>
             </div>
             <p className="m-0 text-sm text-fg-muted">
-              {inForce === undefined
-                ? t('unknown-about')
-                : t('since', { day: dayText(inForce.startsOn) })}
+              {inForce !== undefined
+                ? t('since', { day: dayText(inForce.startsOn) })
+                : first === undefined
+                  ? t('unknown-about')
+                  : t('unknown-until', { day: dayText(first.startsOn) })}
             </p>
           </div>
           {canManage && draft === null ? (
@@ -164,8 +167,8 @@ export function OwnRegistrationSection({
           </ul>
         )}
         {history.length === 0 ? null : (
-          <details className="px-5 py-4">
-            <summary className="cursor-pointer text-sm font-medium text-fg max-lg:min-h-11">
+          <details className="border-t border-line-row px-5 py-4">
+            <summary className="cursor-pointer text-sm font-medium text-fg max-lg:py-3">
               {t('history', { count: history.length })}
             </summary>
             <ul className="m-0 mt-2 flex list-none flex-col gap-3 p-0 wrap-anywhere">
@@ -217,7 +220,7 @@ export function OwnRegistrationSection({
 }
 
 /** The row that was decided is gone, and with it the focus: it goes to the section. */
-function focusSection(): void {
+export function focusOwnSection(): void {
   setTimeout(() => document.getElementById(OWN_SECTION_ID)?.focus());
 }
 
@@ -276,7 +279,7 @@ export function OwnRegistrationDialogs({
         csrfToken={csrfToken}
         onClose={close}
         onReload={onReload}
-        onDone={focusSection}
+        onDone={focusOwnSection}
       />
     );
   }
@@ -290,9 +293,15 @@ export function OwnRegistrationDialogs({
       csrfToken={csrfToken}
       reason={reasons[key] ?? ''}
       onReason={(reason) => setReasons((all) => ({ ...all, [key]: reason }))}
-      onClose={close}
+      onClose={() => {
+        close();
+        // A prepared status comes from the drawer: the button that opened that one is gone.
+        setTimeout(() => {
+          if (document.activeElement === document.body) focusOwnSection();
+        });
+      }}
       onReload={onReload}
-      onDone={focusSection}
+      onDone={focusOwnSection}
     />
   );
 }

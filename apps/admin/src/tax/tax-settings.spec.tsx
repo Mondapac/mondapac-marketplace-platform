@@ -179,7 +179,7 @@ describe('the readiness list', () => {
     });
     expect(screen.getAllByText('Done')).toHaveLength(1);
     expect(screen.getByText(/this page cannot say that tax is ready/)).toBeTruthy();
-    expect(screen.getAllByText(/Your role cannot see this count/)).toHaveLength(2);
+    expect(screen.getAllByText(/Your role cannot see this check/)).toHaveLength(2);
     press('Try again: Sellers without a checked GST status');
     expect(await screen.findByText('2 of 3 approved sellers.')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('GET', 'sellers/admin/tax/readiness');

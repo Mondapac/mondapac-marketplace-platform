@@ -32,9 +32,13 @@ export class OwnRegistrationBody {
   })
   replacesId!: string | null;
   @ApiProperty({
-    description: 'The paid orders of the time it changes, counted when it was prepared.',
+    type: Number,
+    nullable: true,
+    description:
+      'The paid orders that recording the prepared period, or withdrawing the last recorded one, ' +
+      'touches: counted now. Null for every other period, and when they could not be counted.',
   })
-  ordersAffected!: number;
+  ordersAffected!: number | null;
   @ApiProperty({ description: 'What the two-step code of a change to this period is for.' })
   subject!: string;
   @ApiProperty({

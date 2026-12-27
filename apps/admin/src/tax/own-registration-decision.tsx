@@ -10,6 +10,7 @@ import {
   OWN_RECORD_ACTION,
   OWN_WITHDRAW_ACTION,
   ownStatusOf,
+  periodsAfter,
   type OwnPeriod,
   type OwnRegistrations,
 } from './own-registration-types.ts';
@@ -49,7 +50,7 @@ export function OwnRegistrationDecision({
   const td = useTranslations('tax-settings.own.decision');
   const tk = useTranslations(`tax-settings.own.${kind}`);
   const locale = useLocale();
-  const { errorOf, nameOf } = useOwnWords();
+  const { dayText, errorOf, nameOf } = useOwnWords();
   const { send, pending, problem, clear } = useTaxCall(csrfToken);
   const [tries, setTries] = useState(0);
   const form = useRef<HTMLDivElement>(null);
@@ -59,6 +60,30 @@ export function OwnRegistrationDecision({
   const shown = problem ?? blocked;
   const corrected = own.periods.find(({ id }) => id === period.replacesId);
   const before = own.periods[1];
+  const after = periodsAfter(own, period, kind);
+  // The one that ends this one's time; the days are ISO, so they sort as text.
+  const next = after.filter(({ startsOn }) => startsOn > period.startsOn).at(-1);
+  const knownAfter = after.some(({ startsOn }) => startsOn <= own.today);
+  const started = period.startsOn <= own.today;
+  const payouts =
+    own.status === 'unknown'
+      ? kind === 'withdraw'
+        ? null
+        : knownAfter
+          ? 'go'
+          : 'wait'
+      : knownAfter
+        ? null
+        : kind === 'withdraw'
+          ? 'stop'
+          : 'stop-until';
+  const effect =
+    kind === 'record'
+      ? nameOf(period)
+      : td(`${started ? 'back' : 'never'}-${before === undefined ? 'unknown' : 'before'}`, {
+          name: nameOf(period),
+          before: before === undefined ? '' : nameOf(before),
+        });
 
   useEffect(() => {
     if (tries > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
@@ -122,11 +147,7 @@ export function OwnRegistrationDecision({
           <div>
             <dt className="text-sm text-fg-muted">{td('happens')}</dt>
             <dd className="m-0" data-testid="tax-own-effect">
-              {kind === 'record'
-                ? nameOf(period)
-                : before === undefined
-                  ? td('back-unknown', { name: nameOf(period) })
-                  : td('back-before', { name: nameOf(period), before: nameOf(before) })}
+              {effect}
               {corrected === undefined ? null : (
                 <p className="m-0 mt-1 text-sm text-fg-muted">
                   {td('replaces', { name: nameOf(corrected) })}
@@ -137,20 +158,36 @@ export function OwnRegistrationDecision({
           <div>
             <dt className="text-sm text-fg-muted">{td('orders')}</dt>
             <dd className="m-0">
-              {kind === 'record' && period.ordersAffected > 0
-                ? td('orders-some', {
-                    count: period.ordersAffected,
-                    figure: numberFormat(locale).format(period.ordersAffected),
-                  })
-                : td('orders-none')}
+              {period.ordersAffected === null
+                ? td('orders-unread')
+                : period.ordersAffected > 0
+                  ? td('orders-some', {
+                      count: period.ordersAffected,
+                      figure: numberFormat(locale).format(period.ordersAffected),
+                    })
+                  : td('orders-none')}
             </dd>
           </div>
           {kind === 'record' ? (
             <div>
               <dt className="text-sm text-fg-muted">{td('new-orders')}</dt>
-              <dd className="m-0">{td(`effect.${ownStatusOf(period.registered)}`)}</dd>
+              <dd className="m-0">
+                {next === undefined
+                  ? td('new-from', { day: dayText(period.startsOn) })
+                  : td('new-between', {
+                      day: dayText(period.startsOn),
+                      next: dayText(next.startsOn),
+                    })}{' '}
+                {td(`effect.${ownStatusOf(period.registered)}`)}
+              </dd>
             </div>
           ) : null}
+          {payouts === null ? null : (
+            <div>
+              <dt className="text-sm text-fg-muted">{td('payouts')}</dt>
+              <dd className="m-0">{td(`payouts-${payouts}`, { day: dayText(period.startsOn) })}</dd>
+            </div>
+          )}
         </dl>
         <TextAreaField
           label={t('reason')}

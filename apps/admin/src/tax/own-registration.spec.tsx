@@ -176,7 +176,7 @@ describe("Mondapac's own GST registration", () => {
       'csrf',
       undefined,
     );
-    expect(screen.getByText(/^14 paid orders were placed/)).toBeTruthy();
+    expect(screen.getByText(/^14 paid orders fall in the time/)).toBeTruthy();
     press('Record status');
     expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
 
@@ -241,6 +241,58 @@ describe("Mondapac's own GST registration", () => {
     ]);
   });
 
+  it('says what a day ahead and a withdrawal do to the status and to payouts', () => {
+    const ahead = { startsOn: '2027-02-01' };
+    mount(ownOf({ draft: draftOf('d1', ahead) }));
+    press('Record');
+    expect(screen.getByText('Real payouts wait until 1 Feb 2027.')).toBeTruthy();
+    expect(screen.getByText(/^Orders placed from 1 Feb 2027 get this status/)).toBeTruthy();
+    cleanup();
+
+    mount(ownOf({ periods: [periodOf('p3', ahead)] }));
+    expect(
+      screen.getByText(/^No status holds yet. The first one starts on 1 Feb 2027/),
+    ).toBeTruthy();
+    press(/^Withdraw:/);
+    expect(screen.getByText(/will not start. The status stays unknown/)).toBeTruthy();
+    cleanup();
+
+    mount(ownOf({ status: 'registered', inForceId: 'p2', periods: [YES] }));
+    press(/^Withdraw:/);
+    expect(
+      screen.getByText('Real payouts to sellers stop until a status is recorded.'),
+    ).toBeTruthy();
+    cleanup();
+
+    // A correction between two days names the day that ends it.
+    const draft = draftOf('d1', { registered: false, startsOn: '2026-11-01', replacesId: 'p1' });
+    mount({ ...BOTH, draft });
+    press('Record');
+    expect(
+      screen.getByText(/^Orders placed from 1 Nov 2026 until 15 Jan 2027 get this status/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Payouts')).toBeNull();
+  });
+
+  it('says that the orders could not be counted', () => {
+    mount(ownOf({ draft: draftOf('d1', { ordersAffected: null }) }));
+    press('Record');
+    expect(screen.getByText(/could not be counted, so this cannot be confirmed/)).toBeTruthy();
+  });
+
+  it('keeps the focus in the section when the dialog opened by the drawer is closed', async () => {
+    mount(ownOf());
+    press('Enter the status');
+    fireEvent.click(screen.getByRole('radio', { name: /^Registered/ }));
+    fireEvent.change(screen.getByLabelText(/^First day/), { target: { value: '2027-01-15' } });
+    call.mockResolvedValueOnce(ok({ id: 'd1', version: 1 }));
+    call.mockResolvedValueOnce(ok(ownOf({ draft: draftOf('d1') })));
+    press('Continue');
+    await screen.findByText('Record this status?');
+    press('Back');
+    await waitFor(() => expect(document.activeElement?.id).toBe('own-registration'));
+  });
+
   it('asks before it discards a prepared status', async () => {
     mount(ownOf({ draft: draftOf('d1') }));
     press('Discard');
@@ -260,7 +312,7 @@ describe("Mondapac's own GST registration", () => {
     cleanup();
     const blockedBy = 'tax.second-admin-no-step';
     mount(ownOf({ status: 'registered', inForceId: 'p2', periods: [{ ...YES, blockedBy }] }));
-    expect(section().getByText(/it has no step for another admin/)).toBeTruthy();
+    expect(section().getByText(/cannot be withdrawn while a second admin/)).toBeTruthy();
     expect(section().queryByRole('button', { name: /^Withdraw:/ })).toBeNull();
   });
 

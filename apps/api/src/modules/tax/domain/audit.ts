@@ -214,7 +214,12 @@ export const TaxOwnRegistrationWithdrawn = defineAuditAction({
   targetType: TAX_OWN_REGISTRATION_TARGET,
   actors: ['authenticated'],
   before: { ...OWN_PERIOD, ...OWN_STATUS },
-  after: { version: auditField.integer(), ...OWN_STATUS, ...APPROVED },
+  after: {
+    version: auditField.integer(),
+    ordersAffected: auditField.integer(),
+    ...OWN_STATUS,
+    ...APPROVED,
+  },
 });
 
 // The tax strategies of the release before (until December 2026). Nothing records these any more; the

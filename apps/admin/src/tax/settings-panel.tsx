@@ -29,6 +29,7 @@ import { formatMinor } from '../shipping/money.ts';
 import { ControlsDialogs, ControlsSection, type ControlOpen } from './controls-section.tsx';
 import { taxProblemOf } from './errors.ts';
 import {
+  focusOwnSection,
   OwnRegistrationDialogs,
   OwnRegistrationSection,
   type OwnOpen,
@@ -310,7 +311,7 @@ export function TaxSettingsPanel({
         canManage={canManageOwn}
         loading={ownReading}
         onOpen={setOwnOpen}
-        onReload={() => void readOwn()}
+        onReload={() => void readOwn().then((done) => done && focusOwnSection())}
       />
       <SettingsSection title={t('section')}>
         <SettingRow

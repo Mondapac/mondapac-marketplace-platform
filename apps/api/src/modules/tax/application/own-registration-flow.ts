@@ -64,7 +64,11 @@ export interface OwnRegistrationView {
   readonly startsOn: Temporal.PlainDate;
   /** The recorded period it corrects; null: a new one. */
   readonly replacesId: Id<'TaxOwnRegistration'> | null;
-  readonly ordersAffected: number;
+  /**
+   * How many paid orders the next decision about it touches, counted now: recording a prepared period,
+   * or withdrawing the last recorded one. Null: no such decision, or the orders could not be counted.
+   */
+  readonly ordersAffected: number | null;
   /** What the two-step code of a change to this period is given for. */
   readonly subject: string;
   /**
@@ -158,6 +162,70 @@ export async function readOwnTaxStatus(
   return ok(ownStatusOf(registered === null ? null : { registered }));
 }
 
+/**
+ * How many paid orders were placed in the time a change touches (decision 2.7); null when that cannot
+ * be said. `ordering` counts in a unit of its own, so this never runs inside one.
+ */
+async function ordersIn(
+  deps: TaxDependencies,
+  context: CallContext,
+  spans: readonly TimeSpan[],
+): Promise<number | null> {
+  if (spans.length === 0) return 0;
+  try {
+    return await deps.placedOrders.countIn(context, spans);
+  } catch (error) {
+    fault(context, 'orders-uncounted', error, 'tax.unavailable');
+    return null;
+  }
+}
+
+/** The recorded periods after a decision: a draft recorded, or the last period withdrawn. */
+function decided(
+  current: readonly OwnRegistrationRecord[],
+  record: OwnRegistrationRecord,
+): readonly OwnPeriod[] | null {
+  const recorded = recordedOf(current);
+  if (record.status !== 'draft') return recorded.filter(({ id }) => id !== record.id);
+  const chain = withPeriod(recorded, record);
+  return chain.ok ? chain.value : null;
+}
+
+/** The time a decision about the period changes, as of now. */
+const spansOf = (
+  current: readonly OwnRegistrationRecord[],
+  record: OwnRegistrationRecord,
+  now: Temporal.Instant,
+): readonly TimeSpan[] => {
+  const after = decided(current, record);
+  return after === null ? [] : changedSpans(recordedOf(current), after, now);
+};
+
+/** The orders the decision an admin is about to confirm touches, counted before its unit. */
+async function ordersOfDecision(
+  deps: TaxDependencies,
+  context: CallContext,
+  periodId: unknown,
+): Promise<number | null> {
+  let current: readonly OwnRegistrationRecord[];
+  try {
+    const read = await deps.unitOfWork.run<readonly OwnRegistrationRecord[], never>(
+      context.market,
+      async () => ok(await deps.ownRegistrations.current(context.market)),
+      { readOnly: true },
+    );
+    if (!read.ok) return null;
+    current = read.value;
+  } catch (error) {
+    fault(context, 'unreadable', error, 'tax.unavailable');
+    return null;
+  }
+  const record = current.find(({ id }) => id === periodId);
+  // Nothing to count: the unit says what is wrong with the period.
+  if (record === undefined) return 0;
+  return ordersIn(deps, context, spansOf(current, record, deps.clock.now()));
+}
+
 /** An admin reads Mondapac's status with every period. */
 export async function listOwnRegistrations(
   deps: TaxDependencies,
@@ -190,6 +258,13 @@ export async function listOwnRegistrations(
     reason: string | null,
   ): AnswerStep | null =>
     at === null ? null : { at, by: by === null ? null : (names.get(by) ?? null), reason };
+  const now = deps.clock.now();
+  const periods = recordedOf(current);
+  const draft = draftOf(current);
+  // The one decision open now: record the draft, or without one withdraw the last period.
+  const next = draft ?? periods[0] ?? null;
+  const affected =
+    next === null ? null : await ordersIn(deps, context, spansOf(current, next, now));
   const viewOf = (record: OwnRegistrationRecord): OwnRegistrationView => ({
     id: record.id,
     version: record.version,
@@ -197,7 +272,7 @@ export async function listOwnRegistrations(
     registered: record.registered,
     startsOn: record.startsOn,
     replacesId: record.replacesId,
-    ordersAffected: record.ordersAffected,
+    ordersAffected: record.id === next?.id ? affected : null,
     subject: versionSubject(record),
     // Withdrawing has no proposal another admin could approve.
     blockedBy: secondAdminIssue(
@@ -209,9 +284,6 @@ export async function listOwnRegistrations(
     recorded: step(record.recordedAt, record.recordedBy, record.recordReason),
     ended: step(record.endedAt, record.endedBy, record.withdrawReason),
   });
-  const now = deps.clock.now();
-  const periods = current.filter(({ status }) => status === 'recorded');
-  const draft = draftOf(current);
   const inForce = ownPeriodAt(periods, now);
   return ok({
     today: now.toZonedDateTimeISO(settings.timeZone).toPlainDate(),
@@ -343,7 +415,7 @@ export async function createOwnRegistration(
       ? ok(changedSpans(recorded, chain.value, now))
       : err({ code: 'validation.failed', fields: [chain.error] });
   };
-  let ordersAffected = 0;
+  let ordersAffected: number;
   let counted: string;
   try {
     // `ordering` is asked outside a unit (units do not nest).
@@ -354,13 +426,11 @@ export async function createOwnRegistration(
     );
     if (!spans.ok) return spans;
     counted = JSON.stringify(spans.value);
-    if (spans.value.length > 0) {
-      const count = await deps.placedOrders.countIn(context, spans.value);
-      if (count === null) return err({ code: 'tax.unavailable' });
-      ordersAffected = count;
-    }
+    const count = await ordersIn(deps, context, spans.value);
+    if (count === null) return err({ code: 'tax.unavailable' });
+    ordersAffected = count;
   } catch (error) {
-    return fault(context, 'orders-uncounted', error, 'tax.unavailable');
+    return fault(context, 'unreadable', error, 'tax.unavailable');
   }
   return writeOwnRegistration(deps, context, async ({ accountId, current }) => {
     const spans = touched(current);
@@ -413,6 +483,9 @@ export async function recordOwnRegistration(
   const { market } = context;
   // settings' and identity's own reads, before the unit (units do not nest).
   const rule = await deps.secondAdmin.rule(context);
+  // Counted again: orders were placed since the page was read, or the period was prepared days ago.
+  const ordersAffected = await ordersOfDecision(deps, context, input.periodId);
+  if (ordersAffected === null) return err({ code: 'tax.unavailable' });
   return writeOwnRegistration(deps, context, async ({ accountId, now, current }) => {
     const reason = parseReason(input.reason);
     if (reason === null) return err(invalid('reason', 'length'));
@@ -444,7 +517,7 @@ export async function recordOwnRegistration(
           replacedStartsAt: replaced?.startsAt ?? null,
         },
         after: {
-          ...auditPeriod({ ...record, version }),
+          ...auditPeriod({ ...record, ordersAffected, version }),
           ...auditStatus(after.value, now),
           ...approved(
             spent.value,
@@ -469,6 +542,9 @@ export async function withdrawOwnRegistration(
 ): Promise<Result<OwnRegistrationChanged, OwnRegistrationFailure>> {
   const { market } = context;
   const rule = await deps.secondAdmin.rule(context);
+  // Counted again: orders were placed since the page was read, or the period was prepared days ago.
+  const ordersAffected = await ordersOfDecision(deps, context, input.periodId);
+  if (ordersAffected === null) return err({ code: 'tax.unavailable' });
   return writeOwnRegistration(deps, context, async ({ accountId, now, current }) => {
     const reason = parseReason(input.reason);
     if (reason === null) return err(invalid('reason', 'length'));
@@ -495,6 +571,7 @@ export async function withdrawOwnRegistration(
         before: { ...auditPeriod(record), ...auditStatus(before, now) },
         after: {
           version,
+          ordersAffected,
           ...auditStatus(after, now),
           ...approved(spent.value, 'single-admin'),
         },
