@@ -82,11 +82,13 @@ the whole stack (FE-20261227-connections-stack-permission).
    - the first save: the server's own secret, for 24 hours.
    - `removed` or `leaked`: none. The kept set can be the one that was taken away, so the action is read, never only the set.
 
-   After two changes in a day only the last two count. A second field in the set was considered and not taken: an admin
+   A secret that the change left as it was has none before it. After two changes in a day only the last two count, also
+   while the newest set cannot be opened yet. A second field in the set was considered and not taken: an admin
    would have to copy the old secret into it, which the panel cannot show, and a forgotten one would count forever.
    No secret of a service may equal another of its values, now or within those 24 hours.
-5. The time of the first event that came signed with a secret is kept (`service_connection_events`), so the page can say
-   "Waiting for first event": no test can check a webhook secret. Of the event itself nothing is kept.
+5. The time of the first event that came signed with a saved secret is kept (`service_connection_events`), so the page can
+   say "Waiting for first message": no test can check a webhook secret. A set that keeps the secret keeps the time. Of the
+   event itself nothing is kept, and nothing about the server's own secret: it can change without a trace here.
 
 ### 7. Who, and what is seen
 1. Two protected permissions, `settings.connections.view` and `settings.connections.manage`. No role but Platform

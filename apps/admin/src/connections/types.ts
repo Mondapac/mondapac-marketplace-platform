@@ -34,8 +34,10 @@ export interface ConnectionField {
   readonly set: boolean;
   /** The service signs its events with it. */
   readonly webhook: boolean;
-  /** When the first event signed with the value in use came; null while none has. */
+  /** When the first event signed with the saved value came; null while none has. */
   readonly firstEventAt: string | null;
+  /** Until when events signed with the secret before it count too; null: they don't. */
+  readonly overlapUntil: string | null;
 }
 
 export interface Connection {
@@ -47,8 +49,6 @@ export interface Connection {
   readonly source: 'panel' | 'server' | 'none';
   readonly reason: 'not-set' | 'removed' | 'unreadable' | 'starting' | null;
   readonly fields: readonly ConnectionField[];
-  /** Until when events signed with the secret before the last change count too; null: they don't. */
-  readonly overlapUntil: string | null;
   readonly lastAction: 'saved' | 'replaced' | 'restored' | 'removed' | 'leaked' | null;
   readonly updatedAt: string | null;
   readonly updatedBy: string | null;

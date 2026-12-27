@@ -170,8 +170,7 @@ export class MemoryConnectionStore implements ConnectionStore {
     await Promise.resolve();
     this.#up();
     return [...this.events.values()].filter(
-      ({ marketId, valueId }) =>
-        marketId === market.marketId && valueIds.includes(valueId),
+      ({ marketId, valueId }) => marketId === market.marketId && valueIds.includes(valueId),
     );
   }
   async saveFirstEvent(

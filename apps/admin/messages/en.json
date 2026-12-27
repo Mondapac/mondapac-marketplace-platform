@@ -17959,7 +17959,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "A key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -43560,11 +43560,11 @@
     },
     "status": {
       "not-set": "Not set",
-      "unreadable": "Key can't be read",
+      "unreadable": "{keys, plural, one {Key} other {Keys}} can't be read",
       "not-checked": "Not checked",
       "working": "Working",
-      "refused": "Key refused",
-      "waiting-for-event": "Waiting for first event"
+      "refused": "{keys, plural, one {Key} other {Keys}} refused",
+      "waiting-for-event": "Waiting for first message"
     },
     "from-server": "From server",
     "in-use": {
@@ -43572,11 +43572,11 @@
       "off": "Off",
       "always": "Always on"
     },
-    "in-use-help": "Saving a key does not turn this on.",
+    "in-use-help": "{keys, plural, one {Saving a key} other {Saving the keys}} does not turn this on.",
     "check": {
       "never": "Never",
       "working": "{at}. {service} answered.",
-      "refused": "{at}. {service} refused the key.",
+      "refused": "{at}. {service} refused the {keys, plural, one {key} other {keys}}.",
       "no-answer": "{at}. {service} did not answer."
     },
     "section": {
@@ -43595,16 +43595,16 @@
     "saved": "Saved",
     "saved-by": "{at} by {who}",
     "someone": "An admin",
-    "saved-toast": "Key saved.",
-    "previous": "Previous key",
+    "saved-toast": "{keys, plural, one {Key} other {Keys}} saved.",
+    "previous": "Previous {keys, plural, one {key} other {keys}}",
     "previous-hint": "Previous key, ends in {hint}",
     "previous-help": "Kept until {at}, then deleted.",
     "test-connection": "Test connection",
     "testing": "Testing…",
     "test": {
-      "working": "{service} answered. The key works.",
-      "refused": "{service} refused the key. It is still saved. Replace it with a new one.",
-      "no-answer": "{service} did not answer, so we don't know if the key works. Try again later."
+      "working": "{service} answered. {keys, plural, one {The key works} other {The keys work}}.",
+      "refused": "{service} refused the {keys, plural, one {key. It is still saved. Replace it with a new one.} other {keys. They are still saved. Replace them with new ones.}}",
+      "no-answer": "{service} did not answer, so we don't know if the {keys, plural, one {key works} other {keys work}}. Try again later."
     },
     "test-and-save": "Test and save",
     "save-unchecked": "Save without a test",
@@ -43613,53 +43613,54 @@
     "show": "Show",
     "hide": "Hide",
     "new-tab": "(opens in a new tab)",
-    "starting": "The server is still loading this key. Reload the page in a moment.",
-    "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
-    "high-risk-service": "This server can't keep the keys of {service}, because they reach real customers. They can only be set on the server.",
+    "starting": "The server is still loading {keys, plural, one {this key} other {these keys}}. Reload the page in a moment.",
+    "unreadable": "This server can't read the saved {keys, plural, one {key} other {keys}}, so {service} is not used. Enter the {keys, plural, one {key} other {keys}} again. If it happens again, ask a developer.",
+    "high-risk-service": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server.",
     "webhook": {
-      "waiting": "No event signed with it has come from {service} yet.",
-      "first-event": "First event: {at}.",
-      "overlap": "The one before it also counts until {at}."
+      "waiting": "No message from {service} has used this secret yet. Help has the address to give {service}.",
+      "first-event": "First message: {at}.",
+      "overlap": "The one before it also works until {at}."
     },
     "leaked": {
-      "title": "This key was marked as leaked",
-      "body": "It is no longer used here. Cancel it at {service} too, then add a new one."
+      "title": "{keys, plural, one {This key was} other {These keys were}} marked as leaked",
+      "body": "{keys, plural, one {It is no longer used here. Cancel it at {service} too, then add a new one.} other {They are no longer used here. Cancel them at {service} too, then add new ones.}}"
     },
     "replace": {
-      "open": "Replace key",
-      "title": "Replace the {service} key",
-      "body": "The key in use works until the new one is saved.",
-      "server": "The server's key is used until the new one is saved. After that, only the key saved here counts.",
+      "open": "Replace {keys, plural, one {key} other {keys}}",
+      "title": "Replace the {service} {keys, plural, one {key} other {keys}}",
+      "body": "The {keys, plural, one {key in use works until the new one is saved} other {keys in use work until the new ones are saved}}.",
+      "server": "The server's {keys, plural, one {key is used until the new one is saved. After that, only the key saved here counts.} other {keys are used until the new ones are saved. After that, only the keys saved here count.}}",
       "blank": "Leave blank to keep the saved one.",
-      "webhook": "Events signed with the old webhook secret still count for 24 hours, so you have time to change it there too. If the old one leaked, use Remove key instead."
+      "webhook": "If you change the {field}, the old one still works for 24 hours. Change it at {service} in that time. If the old one leaked, do not replace it: remove the keys, choose “A key leaked”, then add new ones."
     },
     "restore": {
       "open": "Restore",
-      "title": "Restore the previous {service} key?",
+      "title": "Restore the previous {service} {keys, plural, one {key} other {keys}}?",
       "body": "The key that ends in {before} replaces the key that ends in {now}. We test it first.",
       "body-removed": "The key that ends in {before} is used again. We test it first.",
-      "body-plain": "The previous key is used again. We test it first.",
-      "confirm": "Restore key",
+      "body-plain": "The previous {keys, plural, one {key is} other {keys are}} used again. We test {keys, plural, one {it} other {them}} first.",
+      "confirm": "Restore {keys, plural, one {key} other {keys}}",
       "unchecked": "Restore without a test",
-      "done": "Key restored."
+      "done": "{keys, plural, one {Key} other {Keys}} restored.",
+      "webhook": "The {field} in use now still works for 24 hours after this. If it leaked, do not restore: remove the keys, choose “A key leaked”, then add new ones."
     },
     "remove": {
-      "open": "Remove key",
-      "title": "Remove the {service} key?",
+      "open": "Remove {keys, plural, one {key} other {keys}}",
+      "title": "Remove the {service} {keys, plural, one {key} other {keys}}?",
       "why": "What happened?",
-      "plain": "I don't need it",
-      "plain-help": "The key can be restored for 24 hours.",
-      "plain-server": "The server's key stays ignored until you save a key here.",
-      "leaked": "It leaked",
-      "leaked-help": "Deletes this key and the previous one now. Then cancel the key at {service} too.",
-      "leaked-server": "The panel stops using this key now. Cancel it at {service}, and ask a developer to delete it from the server.",
-      "previous-title": "Delete the previous {service} key?",
-      "previous-body": "Do this if the key leaked. It can't be restored after this. Then cancel the key at {service} too.",
+      "plain": "I don't need {keys, plural, one {it} other {them}}",
+      "plain-help": "The {keys, plural, one {key} other {keys}} can be restored for 24 hours.",
+      "plain-server": "The server's {keys, plural, one {key stays ignored until you save a key} other {keys stay ignored until you save keys}} here.",
+      "leaked": "{keys, plural, one {It leaked} other {A key leaked}}",
+      "leaked-help": "{keys, plural, one {Deletes this key and the previous one now. Then cancel the key at {service} too.} other {Deletes all these keys and the previous ones now. Then cancel them at {service} too.}}",
+      "leaked-server": "The panel stops using {keys, plural, one {this key now. Cancel it at {service}, and ask a developer to delete it} other {these keys now. Cancel them at {service}, and ask a developer to delete them}} from the server.",
+      "previous-title": "Delete the previous {service} {keys, plural, one {key} other {keys}}?",
+      "previous-body": "Do this if {keys, plural, one {the key leaked. It can't be restored after this. Then cancel the key} other {one of the keys leaked. They can't be restored after this. Then cancel the keys}} at {service} too.",
       "previous-confirm": "Delete now",
-      "confirm": "Remove key",
-      "done-remove": "Key removed.",
-      "done-leaked": "Key deleted. Cancel it at the service too.",
-      "done-leaked-server": "Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server."
+      "confirm": "Remove {keys, plural, one {key} other {keys}}",
+      "done-remove": "{keys, plural, one {Key} other {Keys}} removed.",
+      "done-leaked": "{keys, plural, one {Key deleted. Cancel it} other {Keys deleted. Cancel them}} at the service too.",
+      "done-leaked-server": "{keys, plural, one {Key no longer used here. Cancel it at the service, and ask a developer to delete it} other {Keys no longer used here. Cancel them at the service, and ask a developer to delete them}} from the server."
     },
     "history": {
       "title": "History",
@@ -43670,30 +43671,30 @@
       "failed": "The history could not be loaded.",
       "retry": "Try again",
       "action": {
-        "saved": "Key added",
-        "replaced": "Key replaced",
-        "restored": "Previous key restored",
-        "removed": "Key removed",
-        "leaked": "Key marked as leaked"
+        "saved": "{keys, plural, one {Key} other {Keys}} added",
+        "replaced": "{keys, plural, one {Key} other {Keys}} replaced",
+        "restored": "Previous {keys, plural, one {key} other {keys}} restored",
+        "removed": "{keys, plural, one {Key} other {Keys}} removed",
+        "leaked": "{keys, plural, one {Key} other {Keys}} marked as leaked"
       }
     },
     "field-error": {
       "required": "Enter the {field}.",
       "format": "This doesn't look like a valid {field}. Check it and try again.",
       "too-long": "This is too long for a {field}.",
-      "unchanged": "This key is already saved.",
-      "refused": "Key refused. Nothing was saved. Check the {field} and try again.",
-      "same-as-key": "The {field} must differ from the other keys.",
-      "counts-already": "This value is or was another key of this service. Use a new one for the {field}."
+      "unchanged": "{keys, plural, one {This key is} other {These keys are}} already saved.",
+      "refused": "{keys, plural, one {Key refused. Nothing was saved. Check the {field}} other {Keys refused. Nothing was saved. Check all of them}} and try again.",
+      "same-as-key": "The {field} is the same as another key. Check that you pasted the right value.",
+      "counts-already": "This value is, or was just before, another key of this service. Paste a different {field}."
     },
     "error": {
       "invalid": "This change isn't allowed. Check what you entered.",
       "conflict": "Someone changed this first. Check what is saved now, then try again.",
-      "refused": "{service} refused the key. Nothing was changed.",
-      "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
+      "refused": "{service} refused {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
+      "no-answer": "{service} did not answer, so we could not test {keys, plural, one {the key} other {the keys}}. Nothing was changed.",
       "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
-      "nothing-to-restore": "The previous key was already deleted.",
-      "too-late": "The key you entered was not saved in time. Press the button again.",
+      "nothing-to-restore": "The previous {keys, plural, one {key was} other {keys were}} already deleted.",
+      "too-late": "The {keys, plural, one {key you entered was} other {keys you entered were}} not saved in time. Press the button again.",
       "high-risk": "This server can't keep a key that moves real money or reaches real customers. Use a test key.",
       "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
       "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
@@ -43741,9 +43742,11 @@
             "label": "Webhook secret",
             "new": "New webhook secret",
             "help": "Mondapac Drive signs its delivery updates with it.",
-            "placeholder": "Paste the webhook secret"
+            "placeholder": "Paste the webhook secret",
+            "inline": "webhook secret"
           }
-        }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
       },
       "uber-direct": {
         "name": "Uber Direct",
@@ -43758,7 +43761,7 @@
           "customer-id": {
             "label": "Customer ID",
             "new": "New customer ID",
-            "help": "In Uber Direct, under Management, Developer.",
+            "help": "In Uber Direct, open Management, then Developer.",
             "placeholder": "Paste the customer ID"
           },
           "client-id": {
@@ -43777,14 +43780,16 @@
             "label": "Webhook signing key",
             "new": "New webhook signing key",
             "help": "Uber shows it when you add a webhook. Uber signs its delivery updates with it.",
-            "placeholder": "Paste the signing key"
+            "placeholder": "Paste the signing key",
+            "inline": "webhook signing key"
           }
-        }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
       },
       "zoom2u": {
         "name": "Zoom2u",
         "about": "Books Zoom2u couriers and follows their deliveries.",
-        "without": "Without its keys, no order goes to Zoom2u, and deliveries on their way are no longer updated.",
+        "without": "Without its key, no order goes to Zoom2u, and deliveries on their way are no longer updated.",
         "switch": "Zoom2u deliveries",
         "switch-page": "Delivery fleets",
         "on-without-key": "On, but no order goes to Zoom2u until you add its key. Bookings start when it is saved.",
@@ -43794,10 +43799,11 @@
           "api-key": {
             "label": "API key",
             "new": "New API key",
-            "help": "Zoom2u gives it with your business account. Until you go live there, its bookings are tests.",
+            "help": "Zoom2u gives it with your business account. Until your Zoom2u account is live, bookings are only tests.",
             "placeholder": "Paste the API key"
           }
-        }
+        },
+        "switch-help": "Saving the key does not turn this on. A developer turns a courier on."
       },
       "doordash-drive": {
         "name": "DoorDash Drive",
@@ -43818,7 +43824,7 @@
           "key-id": {
             "label": "Key ID",
             "new": "New key ID",
-            "help": "It belongs to the access key you create there.",
+            "help": "Shown under Credentials for the access key you create.",
             "placeholder": "Paste the key ID"
           },
           "signing-secret": {
@@ -43827,7 +43833,8 @@
             "help": "DoorDash shows it once, when you create the access key.",
             "placeholder": "Paste the signing secret"
           }
-        }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
       },
       "auspost": {
         "name": "Australia Post",
@@ -43857,7 +43864,8 @@
             "help": "The number of our business account with Australia Post.",
             "placeholder": "Paste the account number"
           }
-        }
+        },
+        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on."
       }
     }
   }

@@ -10,7 +10,7 @@ export async function generateMetadata() {
 
 /** Settings › Integrations › Connections: the outside services and the state of their keys. */
 export default function ConnectionsPage() {
-  return connectionsPage(null, async (connections, { permissionKeys }) => (
+  return connectionsPage(null, (connections, { permissionKeys }) => (
     <ConnectionsList
       connections={connections}
       canManage={permissionKeys.includes(CONNECTIONS_MANAGE_PERMISSION)}

@@ -36,7 +36,7 @@ A service shows only in the countries that use it.
 :::
 
 :::note
-The keys of couriers reach real customers. A trial installation on one computer cannot keep them, and says so before you type anything. There they can only be set on the server.
+The keys of couriers can book real deliveries. You can't save them from this page on a trial installation on one computer, and the page says so before you type anything. There a developer sets them on the server.
 :::
 
 ## Add a key
@@ -64,7 +64,7 @@ The other way round works too: a service can be on without a key. Then nothing i
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
-| **Waiting for first event** | The keys work, but no message signed with the webhook secret has come yet. See the next part |
+| **Waiting for first message** | No signed message has come yet, so we don't know if the webhook secret is right. See the next part |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
@@ -73,20 +73,22 @@ The other way round works too: a service can be on without a key. Then nothing i
 
 ## Couriers that send us messages
 
-Mondapac Drive and Uber Direct send us a message when a delivery moves. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first event** until the first signed message comes, and then shows its time.
+Mondapac Drive and Uber Direct send us a message when a delivery moves. They sign it with the **webhook secret**, so that nobody else can write to us in their name. A test cannot check this secret. That is why the page says **Waiting for first message** until the first signed message comes, and then shows its time. A secret that a developer set on the server has no such status.
 
-Give the courier this address, with the address of our API in front. **AU** is the country:
+Give the courier this address. Ask a developer for the start of it (the address of our API). **AU** is the country:
 
 | Courier | Address |
 | --- | --- |
 | Mondapac Drive | `/shipping/carriers/mondapac-drive/webhook/AU` |
 | Uber Direct | `/shipping/carriers/uber-direct/webhook/AU` |
 
-When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the courier too. The page shows until when. If you replace it twice in one day, only the last two count.
+When you replace the webhook secret, **the old one still counts for 24 hours**. So no message is lost while you change it at the courier too. The page shows until when. If you replace it twice in one day, only the last two count. If you replace another key and leave the secret blank, nothing changes for the secret.
 
-The old one stops at once when you select **Remove key**. So if a secret leaked, do not replace it: select **Remove key**, **It leaked**, and then add a new one.
+The same is true for **Restore**: the secret you leave still counts for 24 hours. The old one stops at once when you select **Remove keys**. So if a secret leaked, do not replace it: select **Remove keys**, **A key leaked**, and then add new ones.
 
 ## Replace a key
+
+A service with several keys says **Replace keys**, **Remove keys** and so on. Leave a field blank to keep its saved value.
 
 Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
 
@@ -120,7 +122,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
-| "This server can't keep the keys of Uber Direct" | It is a trial installation, and these keys reach real customers | Ask a developer to set them on the server |
-| "This value is or was another key of this service" | The new webhook secret equals another key of this courier, or the reverse | Make a new secret at the courier |
-| The page keeps saying **Waiting for first event** | No delivery moved yet, or the courier has another secret or address | Compare the secret and the address at the courier, or send a test message there |
+| "You can't save the Uber Direct keys from this page" | It is a trial installation, and these keys can book real deliveries | Ask a developer to set them on the server |
+| "This value is, or was just before, another key of this service" | The new webhook secret equals another key of this courier, or the reverse | Make a new secret at the courier |
+| The page keeps saying **Waiting for first message** | No delivery moved yet, or the courier has another secret or address | Compare the secret and the address at the courier, or send a test message there |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

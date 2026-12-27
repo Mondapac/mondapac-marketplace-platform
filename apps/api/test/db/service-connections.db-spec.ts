@@ -283,9 +283,9 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await expect(check(strange, 'working')).rejects.toThrow();
     // The application changes the outcome only, and deletes nothing.
     const where = `WHERE service = $1`;
-    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE!);
-    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK!);
-    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE!);
+    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE);
+    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK);
+    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE);
   });
 
   it('keeps the first event of each secret, also when two servers write it at once', async () => {
@@ -323,12 +323,12 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     await expect(event(mine, 1, 'webhook-secret', other)).rejects.toThrow();
     const where = `WHERE service = $1`;
     const rewrite = `UPDATE ${EVENTS} SET first_event_at = now() ${where}`;
-    await refused(app, rewrite, [service], NO_PRIVILEGE!);
-    await refused(app, `DELETE FROM ${EVENTS} ${where}`, [service], NO_PRIVILEGE!);
+    await refused(app, rewrite, [service], NO_PRIVILEGE);
+    await refused(app, `DELETE FROM ${EVENTS} ${where}`, [service], NO_PRIVILEGE);
     // The owner cannot either.
-    await refused(owner, rewrite, [service], RESTRICT!);
-    await refused(owner, `DELETE FROM ${EVENTS} ${where}`, [service], RESTRICT!);
-    await refused(owner, `TRUNCATE ${EVENTS}`, [], RESTRICT!);
+    await refused(owner, rewrite, [service], RESTRICT);
+    await refused(owner, `DELETE FROM ${EVENTS} ${where}`, [service], RESTRICT);
+    await refused(owner, `TRUNCATE ${EVENTS}`, [], RESTRICT);
   });
 
   it('shows nothing of another Market', async () => {

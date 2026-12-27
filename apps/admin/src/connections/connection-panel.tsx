@@ -32,6 +32,7 @@ import {
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
 import { connectionProblemOf } from './errors.ts';
+import { connectionService } from './services.ts';
 import {
   connectionChangesOf,
   connectionPath,
@@ -68,10 +69,11 @@ export function ConnectionPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('connections');
+  const keys = initial.fields.length;
   const chrome = useSettingsChrome();
   const instant = useInstant();
   const lastCheck = useLastCheck();
-  const problemOf = useConnectionProblem(initial.service);
+  const problemOf = useConnectionProblem(initial);
   const [connection, setConnection] = useState(initial);
   const [history, setHistory] = useState(initialHistory);
   const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | null>(null);
@@ -80,7 +82,7 @@ export function ConnectionPanel({
     readonly tone: 'attention' | 'critical';
     readonly text: string;
   } | null>(null);
-  // Counts the changes that went through. The form or button that was used is often gone by then, so
+  // Counts the changes that went through, here or by someone else. The form or button that was used is often gone by then, so
   // the heading of the key takes the focus.
   const heading = useRef<HTMLHeadingElement>(null);
   const [changes, setChanges] = useState(0);
@@ -116,6 +118,7 @@ export function ConnectionPanel({
     setOpen(null);
     form.reset();
     if (await reload()) setNotice({ tone: 'attention', text: t('changed-by-someone') });
+    setChanges((count) => count + 1);
   }
 
   const form = useConnectionValues({
@@ -123,7 +126,7 @@ export function ConnectionPanel({
     csrfToken,
     onSaved: async () => {
       await done();
-      toast.success(t('saved-toast'));
+      toast.success(t('saved-toast', { keys }));
     },
     onOutdated: () => void outdated(),
   });
@@ -140,11 +143,11 @@ export function ConnectionPanel({
     if (answer.ok) {
       await reload();
       const { outcome } = answer.body;
-      if (outcome === 'working') toast.success(t('test.working', { service: name }));
+      if (outcome === 'working') toast.success(t('test.working', { keys, service: name }));
       else {
         setNotice({
           tone: outcome === 'refused' ? 'critical' : 'attention',
-          text: t(`test.${outcome}`, { service: name }),
+          text: t(`test.${outcome}`, { keys, service: name }),
         });
       }
     } else {
@@ -162,7 +165,12 @@ export function ConnectionPanel({
   const canRemove = canManage && (has || reason === 'unreadable');
   const inUseHelp =
     connection.inUse === 'off'
-      ? t('in-use-help')
+      ? t(
+          connectionService(connection.service)?.developerSwitch
+            ? `${words}.switch-help`
+            : 'in-use-help',
+          { keys },
+        )
       : has || reason === 'starting'
         ? undefined
         : t(`${words}.on-without-key`);
@@ -185,23 +193,26 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(blocked === 'high-risk' ? 'high-risk-service' : `error.${blocked}`, { service: name })}
+        {t(blocked === 'high-risk' ? 'high-risk-service' : `error.${blocked}`, {
+          keys,
+          service: name,
+        })}
       </Banner>
     ),
     reason === 'starting' ? (
       <Banner key="starting" tone="info">
-        {t('starting')}
+        {t('starting', { keys })}
       </Banner>
     ) : null,
     reason === 'unreadable' ? (
       <Banner key="unreadable" tone="critical">
-        {t('unreadable', { service: name })}
+        {t('unreadable', { keys, service: name })}
       </Banner>
     ) : null,
     connection.lastAction === 'leaked' ? (
-      <Banner key="leaked" tone="attention" title={t('leaked.title')}>
+      <Banner key="leaked" tone="attention" title={t('leaked.title', { keys })}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { service: name })}</p>
+          <p>{t('leaked.body', { keys, service: name })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -209,15 +220,13 @@ export function ConnectionPanel({
   ].filter((node) => node !== null);
 
   /** What tells that a webhook secret is right, and how long the one before it still counts. */
-  const webhookHelp = ({ webhook, set, firstEventAt }: ConnectionField) =>
-    webhook && set ? (
+  const webhookHelp = ({ webhook, set, firstEventAt, overlapUntil }: ConnectionField) =>
+    webhook && set && source === 'panel' ? (
       <>
         {firstEventAt === null
           ? t('webhook.waiting', { service: name })
           : t('webhook.first-event', { at: instant(firstEventAt) })}
-        {connection.overlapUntil === null
-          ? null
-          : ` ${t('webhook.overlap', { at: instant(connection.overlapUntil) })}`}
+        {overlapUntil === null ? null : ` ${t('webhook.overlap', { at: instant(overlapUntil) })}`}
       </>
     ) : undefined;
 
@@ -340,7 +349,9 @@ export function ConnectionPanel({
                     </>
                   }
                   error={
-                    error === undefined ? undefined : t(`field-error.${error}`, { field: label })
+                    error === undefined
+                      ? undefined
+                      : t(`field-error.${error}`, { keys, field: label })
                   }
                 >
                   <SettingInput
@@ -375,7 +386,7 @@ export function ConnectionPanel({
         {connection.restorableUntil === null ? null : (
           <SettingRow
             plain
-            label={before === null ? t('previous') : t('previous-hint', { hint: before })}
+            label={before === null ? t('previous', { keys }) : t('previous-hint', { hint: before })}
             help={<RestorableUntil until={connection.restorableUntil} />}
           >
             <div className="flex flex-wrap gap-3">
@@ -403,11 +414,11 @@ export function ConnectionPanel({
           <div className={ACTIONS_ROW}>
             {has && canEnter ? (
               <Button variant="secondary" onClick={() => setOpen('replace')}>
-                {t('replace.open')}
+                {t('replace.open', { keys })}
               </Button>
             ) : null}
             <Button variant="destructive" onClick={() => setOpen('remove')}>
-              {t('remove.open')}
+              {t('remove.open', { keys })}
             </Button>
           </div>
         ) : null}
@@ -431,6 +442,7 @@ function ConnectionHistory({
   readonly onRetry: () => void;
 }) {
   const t = useTranslations('connections');
+  const keys = fields.length;
   const instant = useInstant();
   const head = 'px-5 py-3 text-start font-medium';
   return (
@@ -445,41 +457,43 @@ function ConnectionHistory({
       ) : changes.length === 0 ? (
         <p className="m-0 px-5 py-4 text-sm text-fg-muted">{t('history.empty')}</p>
       ) : (
-        <table className={CARD_TABLE.table}>
-          <caption className="sr-only">{t('history.title')}</caption>
-          <thead className={CARD_TABLE.head}>
-            <tr>
-              {(['when', 'who', 'what'] as const).map((column) => (
-                <th key={column} scope="col" className={head}>
-                  {t(`history.${column}`)}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody className={CARD_TABLE.body}>
-            {changes.map(({ version, action, hints, changedAt, changedBy }) => {
-              const hint = hintOf(fields, hints);
-              return (
-                <tr key={version} className={`${CARD_TABLE.row} max-lg:px-5`}>
-                  <td className={`${CARD_TABLE.cell} lg:px-5`}>
-                    <time dateTime={changedAt}>{instant(changedAt)}</time>
-                  </td>
-                  <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.who')}>
-                    <bdi>{changedBy ?? t('someone')}</bdi>
-                  </td>
-                  <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.what')}>
-                    <span className="inline-flex flex-wrap items-center gap-2">
-                      {t(`history.action.${action}`)}
-                      {hint === null ? null : (
-                        <Badge tone="neutral">{t('ends-in', { hint })}</Badge>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+        <div className="relative overflow-x-auto">
+          <table className={CARD_TABLE.table}>
+            <caption className="sr-only">{t('history.title')}</caption>
+            <thead className={CARD_TABLE.head}>
+              <tr>
+                {(['when', 'who', 'what'] as const).map((column) => (
+                  <th key={column} scope="col" className={head}>
+                    {t(`history.${column}`)}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody className={CARD_TABLE.body}>
+              {changes.map(({ version, action, hints, changedAt, changedBy }) => {
+                const hint = hintOf(fields, hints);
+                return (
+                  <tr key={version} className={`${CARD_TABLE.row} max-lg:px-5`}>
+                    <td className={`${CARD_TABLE.cell} lg:px-5`}>
+                      <time dateTime={changedAt}>{instant(changedAt)}</time>
+                    </td>
+                    <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.who')}>
+                      <bdi>{changedBy ?? t('someone')}</bdi>
+                    </td>
+                    <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.what')}>
+                      <span className="inline-flex flex-wrap items-center gap-2">
+                        {t(`history.action.${action}`, { keys })}
+                        {hint === null ? null : (
+                          <Badge tone="neutral">{t('ends-in', { hint })}</Badge>
+                        )}
+                      </span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
       )}
     </SettingsSection>
   );

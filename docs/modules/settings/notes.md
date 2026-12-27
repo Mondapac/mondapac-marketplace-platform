@@ -632,5 +632,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **A field with `webhook: true`** counts for 24 hours more after a replace, a restore or the first save (ADR-0080 decision 6.4).
   Read it only through `CONNECTIONS.signedWith`; the comparison is the adapter's (constant time). Not read yet or not
   readable: the webhook answers 503, so the courier sends the event again.
-- `platform.service_connection_events` holds the time of the first event of each secret, one of the server's own too. Each process
-  writes it in its next round (15 s), at most once; a write that fails is tried again.
+- `platform.service_connection_events` holds the time of the first event of each saved secret, none of the server's own. Each
+  process writes it in its next round (15 s), at most once; a write that fails is tried again. The first one written stays:
+  another process may have seen an earlier one, and a process that stops before its round loses the one it saw.
+- **Words:** `useConnectionWords` gives each text the number of fields as `keys`, so one text says "key" or "keys".

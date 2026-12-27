@@ -25,9 +25,9 @@ export function connectionStatus({ source, reason, check }: Connection): Status 
   return check === null || check.outcome === 'no-answer' ? 'not-checked' : check.outcome;
 }
 
-/** Whether the service signs its events and none came yet with the secret in use. */
+/** Whether the service signs its messages and none came yet with the saved secret. */
 export const waitsForEvent = ({ source, fields }: Connection): boolean =>
-  source !== 'none' &&
+  source === 'panel' &&
   fields.some(({ webhook, set, firstEventAt }) => webhook && set && !firstEventAt);
 
 /**
@@ -36,10 +36,11 @@ export const waitsForEvent = ({ source, fields }: Connection): boolean =>
  */
 export function ConnectionStatus({ connection }: { readonly connection: Connection }) {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   const status = connectionStatus(connection);
   return (
     <span className="inline-flex flex-wrap gap-2 max-lg:justify-end">
-      <Badge tone={TONES[status]}>{t(`status.${status}`)}</Badge>
+      <Badge tone={TONES[status]}>{t(`status.${status}`, { keys })}</Badge>
       {waitsForEvent(connection) ? (
         <Badge tone="neutral">{t('status.waiting-for-event')}</Badge>
       ) : null}
@@ -52,8 +53,12 @@ export function ConnectionStatus({ connection }: { readonly connection: Connecti
 export function useLastCheck(): (connection: Connection, name: string) => string {
   const t = useTranslations('connections');
   const instant = useInstant();
-  return ({ check }, name) =>
+  return ({ check, fields }, name) =>
     check === null
       ? t('check.never')
-      : t(`check.${check.outcome}`, { at: instant(check.checkedAt), service: name });
+      : t(`check.${check.outcome}`, {
+          at: instant(check.checkedAt),
+          service: name,
+          keys: fields.length,
+        });
 }

@@ -5,12 +5,9 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
-  TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
   TEST_SERVICE_AREA_CONFIG_DIRS,
 } from '../../../../test/support/test-config';
-import { loadMarketConfigs } from '../../../platform/market-config/market-config';
-import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
 import type { CarrierBookingRequest } from '../application/ports/carrier-gateway';
 import { CircuitBreaker } from './circuit-breaker';

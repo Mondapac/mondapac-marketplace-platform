@@ -10,10 +10,7 @@ import {
 import { ConnectionValues } from '../../../platform/connections/connection-values';
 import type { Connections } from '../../../platform/connections/connections';
 import { CONNECTION_SERVICES } from '../../../platform/connections/services';
-import {
-  loadMarketConfigs,
-  type MarketConfig,
-} from '../../../platform/market-config/market-config';
+import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { CircuitBreaker } from './circuit-breaker';
@@ -82,7 +79,7 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
             doordashDrive: { ...shipping.doordashDrive!, enabled: true },
             auspost: { ...shipping.auspost!, enabled: true },
           },
-        } as MarketConfig,
+        },
       ],
     ]),
   );
@@ -148,7 +145,7 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
               doordashDrive: { ...doordashDrive!, ...off },
               auspost: { ...auspost!, ...off },
             },
-          } as MarketConfig,
+          },
         ],
       ]),
     );

@@ -25,7 +25,7 @@ const call = vi.mocked(callApi);
 const GUID = '0a1b2c3d-1111-2222-3333-0123456741c7';
 const BASE = 'settings/admin/connections';
 /** What a field has when the service signs no events with it. */
-const PLAIN = { set: true, webhook: false, firstEventAt: null };
+const PLAIN = { set: true, webhook: false, firstEventAt: null, overlapUntil: null };
 const EMPTY: Connection = {
   service: 'abn-lookup',
   scope: 'market',
@@ -33,7 +33,6 @@ const EMPTY: Connection = {
   source: 'none',
   reason: 'not-set',
   fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false, ...PLAIN }],
-  overlapUntil: null,
   lastAction: null,
   updatedAt: null,
   updatedBy: null,
@@ -223,7 +222,8 @@ describe('a service without a key', () => {
     expect(guid().type).toBe('password');
     press('Show');
     expect(guid().type).toBe('text');
-    press('Hide');
+    fireEvent.change(guid(), { target: { value: 'x' } });
+    fireEvent.change(guid(), { target: { value: '' } });
     expect(guid().type).toBe('password');
     fireEvent.change(guid(), { target: { value: GUID } });
     press('Test and save');
@@ -296,6 +296,7 @@ describe('a service without a key', () => {
     press('Test and save');
     expect(await screen.findByText(/Someone changed this first/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Replace key' })).toBeTruthy();
+    expect(document.activeElement).toBe(screen.getByRole('heading', { name: 'Key' }));
     expect(document.body.innerHTML).not.toContain(GUID);
   });
 
@@ -493,8 +494,8 @@ describe('a service with a key', () => {
       ...SAVED,
       service: 'mondapac-drive',
       fields: [
-        { ...secret, code: 'api-key', hint: 'a1b2', webhook: false, firstEventAt: null },
-        { ...secret, code: 'webhook-secret', hint: 'c3d4', webhook: true, firstEventAt: null },
+        { ...secret, code: 'api-key', hint: 'a1b2', ...PLAIN },
+        { ...secret, code: 'webhook-secret', hint: 'c3d4', ...PLAIN, webhook: true },
       ],
       restorableHints: null,
       restorableUntil: null,
@@ -505,29 +506,52 @@ describe('a service with a key', () => {
     ];
 
     it('says that no event came yet, and until when the old secret counts', () => {
-      mount({ ...DRIVE, overlapUntil: '2026-12-28T09:12:00Z' });
+      mount({ ...DRIVE, fields: [apiKey, { ...hook, overlapUntil: '2026-12-28T09:12:00Z' }] });
       expect(screen.getByText('Working')).toBeTruthy();
-      expect(screen.getByText('Waiting for first event')).toBeTruthy();
+      expect(screen.getByText('Waiting for first message')).toBeTruthy();
       expect(
-        screen.getByText(/^No event signed with it has come .* also counts until 28 Dec 2026/),
+        screen.getByText(
+          /^No message from Mondapac Drive has used this secret .* also works until 28 Dec 2026/,
+        ),
       ).toBeTruthy();
-      press('Replace key');
+      press('Replace keys');
       expect(
-        within(screen.getByRole('dialog')).getByText(/old webhook secret still count for 24 hours/),
+        within(screen.getByRole('dialog')).getByText(
+          /^If you change the webhook secret, the old one still works for 24 hours/,
+        ),
+      ).toBeTruthy();
+    });
+
+    it('speaks of keys, and names none by four characters that may be of another', () => {
+      mount({
+        ...DRIVE,
+        restorableUntil: '2026-12-28T09:12:00Z',
+        restorableHints: { 'api-key': 'a1b2', 'webhook-secret': 'zz99' },
+      });
+      expect(screen.getByText('Previous keys')).toBeTruthy();
+      press('Restore');
+      const dialog = screen.getByRole('dialog', {
+        name: 'Restore the previous Mondapac Drive keys?',
+      });
+      expect(
+        within(dialog).getByText('The previous keys are used again. We test them first.'),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(/^The webhook secret in use now still works for 24 hours/),
       ).toBeTruthy();
     });
 
     it('says when the first one came', () => {
       const came = { ...hook, firstEventAt: '2026-12-27T10:00:00Z' };
       mount({ ...DRIVE, fields: [apiKey, came] });
-      expect(screen.queryByText('Waiting for first event')).toBeNull();
-      expect(screen.getByText(/^First event: 27 Dec 2026/)).toBeTruthy();
+      expect(screen.queryByText('Waiting for first message')).toBeNull();
+      expect(screen.getByText(/^First message: 27 Dec 2026/)).toBeTruthy();
     });
 
     it('waits for no event with a secret the server does not have', () => {
       mount({ ...DRIVE, source: 'server', fields: [apiKey, { ...hook, hint: null, set: false }] });
       expect(screen.getByText('Not set')).toBeTruthy();
-      expect(screen.queryByText('Waiting for first event')).toBeNull();
+      expect(screen.queryByText('Waiting for first message')).toBeNull();
     });
 
     it('says before anything is typed that a pilot keeps no key of a courier', () => {
@@ -537,7 +561,11 @@ describe('a service with a key', () => {
         fields: DRIVE.fields.map((field) => ({ ...field, set: false, hint: null })),
         blockedBy: 'settings.connection-high-risk',
       });
-      expect(screen.getByText(/can't keep the keys of Mondapac Drive/)).toBeTruthy();
+      expect(
+        screen.getByText(
+          /can't save the Mondapac Drive keys .* because they can book real deliveries/,
+        ),
+      ).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
     });
 
@@ -549,13 +577,15 @@ describe('a service with a key', () => {
         }),
       );
       mount(DRIVE);
-      press('Replace key');
+      press('Replace keys');
       const dialog = screen.getByRole('dialog');
       fireEvent.change(within(dialog).getByLabelText('New webhook secret'), {
         target: { value: 'canary-hook' },
       });
       press('Test and save', dialog);
-      expect(await within(dialog).findByText(/another key of this service/)).toBeTruthy();
+      expect(
+        await within(dialog).findByText(/was just before, another key of this service/),
+      ).toBeTruthy();
     });
   });
 });

@@ -129,7 +129,9 @@ describe.each(TEST_MARKET_IDS)('the couriers in market %s', (code) => {
     expect(service('auspost').serverValues(of('AUSPOST_API_PASSWORD'), marketId)).toBeNull();
     expect(service('doordash-drive').serverValues(of('DOORDASH_KEY_ID'), marketId)).toBeNull();
     // Uber Direct worked on the server without its events before this page, and still does.
-    const { 'webhook-secret': _hook, ...unsigned } = SETS['uber-direct']!;
+    const unsigned = Object.fromEntries(
+      Object.entries(SETS['uber-direct']!).filter(([field]) => field !== 'webhook-secret'),
+    );
     expect(service('uber-direct').serverValues(of('UBER_DIRECT_WEBHOOK_SECRET'), marketId)).toEqual(
       unsigned,
     );

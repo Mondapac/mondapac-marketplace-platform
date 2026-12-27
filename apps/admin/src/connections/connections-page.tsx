@@ -16,7 +16,7 @@ import {
 /** The shell, the permission and the read that both Connections pages share. */
 export async function connectionsPage(
   service: string | null,
-  body: (connections: readonly Connection[], session: AdminSession) => Promise<ReactNode>,
+  body: (connections: readonly Connection[], session: AdminSession) => ReactNode | Promise<ReactNode>,
 ): Promise<ReactNode> {
   const gate = await requireSession();
   const t = await getTranslations();

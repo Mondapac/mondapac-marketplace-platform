@@ -17,13 +17,10 @@ import {
   MemorySelection,
 } from '../../../../test/support/shipping-fakes';
 import {
-  TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
   TEST_SERVICE_AREA_CONFIG_DIRS,
 } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
-import { loadMarketConfigs } from '../../../platform/market-config/market-config';
-import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
 import { SHIPPING_EVENTS } from '../domain/events';
 import { ConfigCarrierPolicy } from '../infrastructure/config-carrier-policy';

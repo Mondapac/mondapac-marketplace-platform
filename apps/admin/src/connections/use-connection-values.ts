@@ -18,15 +18,19 @@ export interface ConnectionProblem {
 }
 
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
-export function useConnectionProblem(service: string): (failure: ApiFailure) => ConnectionProblem {
+export function useConnectionProblem(
+  connection: Pick<Connection, 'service' | 'fields'>,
+): (failure: ApiFailure) => ConnectionProblem {
   const t = useTranslations('connections');
+  const keys = connection.fields.length;
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
     return {
       code,
       text: t(`error.${code}`, {
-        service: t(`service.${service}.name`),
+        keys,
+        service: t(`service.${connection.service}.name`),
         minutes: waitMinutes(failure),
       }),
     };
@@ -51,7 +55,7 @@ export function useConnectionValues({
   readonly onOutdated: () => void;
 }) {
   const guarded = useGuardedCall();
-  const problemOf = useConnectionProblem(connection.service);
+  const problemOf = useConnectionProblem(connection);
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   // `seen` changes with each refusal, so the focus moves once and not again while the admin types.
   const [{ fieldErrors, seen }, setErrors] = useState<{
