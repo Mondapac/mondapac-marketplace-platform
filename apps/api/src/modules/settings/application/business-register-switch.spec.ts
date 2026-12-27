@@ -29,10 +29,10 @@ describe('FollowedBusinessRegisterSwitch', () => {
     warn = jest.fn();
     live = new LiveBusinessRegisterSwitch(markets);
     const settings = {
-      find: async (market: MarketContext, code: string) => {
-        if (failing) throw new Error('down');
+      find: (market: MarketContext, code: string) => {
+        if (failing) return Promise.reject(new Error('down'));
         const value = stored.get(`${market.marketId}/${code}`);
-        return value === undefined ? null : { code, value, version: 1 };
+        return Promise.resolve(value === undefined ? null : { code, value, version: 1 });
       },
     } as unknown as SettingsDependencies['settings'];
     followed = new FollowedBusinessRegisterSwitch(

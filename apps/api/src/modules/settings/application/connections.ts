@@ -16,7 +16,6 @@ import {
   type ConnectionService,
   type PlainConnectionValues,
 } from '../../../platform/connections/connection-service';
-import type { ConnectionTester } from '../../../platform/connections/connection-check';
 import type {
   ConnectionAction,
   ConnectionCheckRecord,
@@ -40,10 +39,10 @@ import {
   countedTest,
   stillCounts,
   stoppedBy,
+  type ConnectionTestDependencies,
   type ConnectionTestFailure,
 } from './connection-tests';
 import type { AdminNames } from './ports/admin-names';
-import type { ConnectionTestLimit } from './ports/connection-test-limit';
 import type { SettingsDependencies } from './settings-dependencies';
 import { adminAccountId, stepUpFailure, type SettingsFailure } from './settings-flow';
 
@@ -53,7 +52,7 @@ import { adminAccountId, stepUpFailure, type SettingsFailure } from './settings-
 // No answer, audit row, event or log of this file holds a value: only the last four characters that the
 // service allows.
 
-export interface ConnectionsDependencies {
+export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly settings: Pick<SettingsDependencies, 'unitOfWork' | 'audit' | 'clock' | 'stepUp'>;
   readonly catalogue: ConnectionCatalogue;
   readonly store: ConnectionStore;
@@ -63,8 +62,6 @@ export interface ConnectionsDependencies {
   readonly outbox: OutboxWriter;
   readonly names: AdminNames;
   readonly ids: IdGenerator;
-  readonly tester: Pick<ConnectionTester, 'test'>;
-  readonly testLimit: ConnectionTestLimit;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
   readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
 }

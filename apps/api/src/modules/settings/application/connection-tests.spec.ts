@@ -1,4 +1,4 @@
-import { Temporal, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -7,7 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-check';
+import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
 import type {
   ConnectionCheckRecord,
@@ -50,14 +50,15 @@ class MemoryConnections implements ConnectionStore {
   rows: ConnectionValueRecord[] = [];
   kept: ConnectionCheckRecord[] = [];
 
-  list = async () => (this.record === null ? [] : [this.record]);
-  find = async () => this.record;
-  values = async (_market: MarketContext, ids: readonly string[]) =>
-    this.rows.filter((row) => ids.includes(row.id));
-  addDraft = async (_market: MarketContext, draft: ConnectionValueRecord) => {
+  list = () => Promise.resolve(this.record === null ? [] : [this.record]);
+  find = () => Promise.resolve(this.record);
+  values = (_market: MarketContext, ids: readonly string[]) =>
+    Promise.resolve(this.rows.filter((row) => ids.includes(row.id)));
+  addDraft = (_market: MarketContext, draft: ConnectionValueRecord) => {
     this.rows = [...this.rows.filter((row) => row.appliedAt !== null), draft];
+    return Promise.resolve();
   };
-  apply: ConnectionStore['apply'] = async (_market, { record, previousExpiresAt }) => {
+  apply: ConnectionStore['apply'] = (_market, { record, previousExpiresAt }) => {
     this.record = record;
     this.rows = this.rows.map((row) => {
       if (row.id === record.currentValueId) {
@@ -67,14 +68,15 @@ class MemoryConnections implements ConnectionStore {
         ? { ...row, expiresAt: previousExpiresAt }
         : { ...row, sealed: null };
     });
-    return true;
+    return Promise.resolve(true);
   };
-  eraseExpired = async () => 0;
-  history = async () => [];
-  checks = async (_market: MarketContext, ids: readonly string[]) =>
-    this.kept.filter(({ valueId }) => valueId === null || ids.includes(valueId));
-  saveCheck: ConnectionStore['saveCheck'] = async (_market, _id, check) => {
+  eraseExpired = () => Promise.resolve(0);
+  history = () => Promise.resolve([]);
+  checks = (_market: MarketContext, ids: readonly string[]) =>
+    Promise.resolve(this.kept.filter(({ valueId }) => valueId === null || ids.includes(valueId)));
+  saveCheck: ConnectionStore['saveCheck'] = (_market, _id, check) => {
     this.kept = [...this.kept.filter(({ valueId }) => valueId !== check.valueId), check];
+    return Promise.resolve();
   };
 }
 
@@ -127,36 +129,33 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     deps = {
       settings: {
         unitOfWork: new FakeUnitOfWork(),
-        audit: { record: async () => undefined },
+        audit: { record: () => Promise.resolve() },
         clock,
         stepUp: {
-          consume: async () => ok({ sessionId: id<'Session'>(0x99), verifiedAt: T0 }),
-        } as SettingsDependencies['stepUp'],
+          consume: () => Promise.resolve(ok({ sessionId: id<'Session'>(0x99), verifiedAt: T0 })),
+        },
       },
       catalogue: new ConnectionCatalogue([ABN_LOOKUP_CONNECTION]),
       store,
       vault: {
         mode: 'file',
         refusal: () => null,
-        seal: async (_service, _market, _id, fields) => ({
-          wrappedKey: 'w',
-          wrappingKeyId: 'k',
-          fields,
-        }),
-        open: async (_service, _market, _id, { fields }) => fields,
+        seal: (_service, _market, _id, fields) =>
+          Promise.resolve({ wrappedKey: 'w', wrappingKeyId: 'k', fields }),
+        open: (_service, _market, _id, { fields }) => Promise.resolve(fields),
       },
-      live: { stateOf, refresh: async () => undefined },
+      live: { stateOf, refresh: () => Promise.resolve() },
       hosted: { all: () => [market] },
-      outbox: { append: async () => undefined },
-      names: { namesOf: async () => new Map() },
+      outbox: { append: () => Promise.resolve() },
+      names: { namesOf: () => Promise.resolve(new Map()) },
       ids: { next: <T extends string>() => id<T>(next++) },
       tester: {
-        test: async (_service, _market, values) => {
+        test: (_service, _market, values) => {
           asked.push(values.guid!);
-          return outcome;
+          return Promise.resolve(outcome);
         },
       },
-      testLimit: { take: async () => wait },
+      testLimit: { take: () => Promise.resolve(wait) },
       switches: new Map([[SERVICE, () => on]]),
     };
   });
@@ -287,10 +286,10 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
         settings: {
           ...deps.settings,
           stepUp: {
-            consume: async (_context: CallContext, actionKey: string) => {
+            consume: (_context: CallContext, actionKey: string) => {
               // The refusal rolls the unit back; the unit of the fake does not.
               Object.assign(store, { record, rows });
-              return { ok: false, error: { code: 'second-factor.required', actionKey } };
+              return Promise.resolve(err({ code: 'second-factor.required', actionKey }));
             },
           } as unknown as SettingsDependencies['stepUp'],
         },

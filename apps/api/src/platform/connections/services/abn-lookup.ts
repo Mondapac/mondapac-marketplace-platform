@@ -1,4 +1,4 @@
-import type { ConnectionProbe } from '../connection-check';
+import type { ConnectionProbe } from '../connection-probe';
 import type { ConnectionService } from '../connection-service';
 
 /** The register's JSON lookup by ABN (https://abr.business.gov.au/json/); fixed in code. */

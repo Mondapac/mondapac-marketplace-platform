@@ -3960,7 +3960,10 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       () => false,
     );
     const followed: string[] = [];
-    const follow = async (m: { readonly marketId: string }) => void followed.push(m.marketId);
+    const follow = (m: { readonly marketId: string }) => {
+      followed.push(m.marketId);
+      return Promise.resolve();
+    };
     beforeEach(() => void (followed.length = 0));
     const start = code === 'ZZ' ? 'on' : 'off';
     const other = code === 'ZZ' ? 'off' : 'on';

@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { ConnectionCheckOutcome } from './connection-check';
+import type { ConnectionCheckOutcome } from './connection-probe';
 import type { ConnectionScope } from './connection-service';
 
 /** What an admin did to a connection. */

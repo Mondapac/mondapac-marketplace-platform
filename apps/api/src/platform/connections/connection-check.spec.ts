@@ -32,9 +32,9 @@ describe('ConnectionTester', () => {
 
     it('asks for one public number, once, at the fixed address', async () => {
       const calls: Parameters<ConnectionFetch>[] = [];
-      const outcome = await testWith(async (...call) => {
+      const outcome = await testWith((...call) => {
         calls.push(call);
-        return new Response(answer({ Abn: ATO, Message: '' }));
+        return Promise.resolve(new Response(answer({ Abn: ATO, Message: '' })));
       });
       expect(outcome).toBe('working');
       expect(calls).toHaveLength(1);
@@ -50,9 +50,9 @@ describe('ConnectionTester', () => {
 
     it('is refused only when the register says so about the GUID', async () => {
       const Message = 'The GUID entered is not recognised as a Registered Party';
-      expect(await testWith(async () => new Response(answer({ Abn: '', Message })))).toBe(
-        'refused',
-      );
+      expect(
+        await testWith(() => Promise.resolve(new Response(answer({ Abn: '', Message })))),
+      ).toBe('refused');
     });
 
     it.each<[string, () => Response]>([
@@ -64,7 +64,7 @@ describe('ConnectionTester', () => {
       ['nothing in it', () => new Response('callback(null)')],
       ['an endless answer', () => new Response('x'.repeat(CONNECTION_CHECK_MAX_BYTES + 1))],
     ])('says nothing about the key for %s', async (_name, response) => {
-      expect(await testWith(async () => response())).toBe('no-answer');
+      expect(await testWith(() => Promise.resolve(response()))).toBe('no-answer');
     });
   });
 
@@ -73,21 +73,23 @@ describe('ConnectionTester', () => {
       new Promise((_resolve, reject) => {
         signal.addEventListener('abort', () => reject(new Error('aborted')));
       });
-    const slowBody: ConnectionFetch = async (_url, { signal }) =>
-      new Response(
-        new ReadableStream({
-          start(controller) {
-            signal.addEventListener('abort', () => controller.error(new Error('aborted')));
-          },
-        }),
+    const slowBody: ConnectionFetch = (_url, { signal }) =>
+      Promise.resolve(
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              signal.addEventListener('abort', () => controller.error(new Error('aborted')));
+            },
+          }),
+        ),
       );
     expect(await testWith(silent, ABN_LOOKUP_CONNECTION, 20)).toBe('no-answer');
     expect(await testWith(slowBody, ABN_LOOKUP_CONNECTION, 20)).toBe('no-answer');
   });
 
   it('never logs a value, also when the client quotes the address in its error', async () => {
-    await testWith(async (url) => Promise.reject(new Error(`failed: ${url}`)));
-    await testWith(async () => new Response(`callback({"Message":"GUID ${GUID}"})`));
+    await testWith((url) => Promise.reject(new Error(`failed: ${url}`)));
+    await testWith(() => Promise.resolve(new Response(`callback({"Message":"GUID ${GUID}"})`)));
     expect(logged).toHaveLength(2);
     expect(JSON.stringify(logged)).not.toContain(GUID);
     expect(JSON.stringify(logged)).toContain('abn-lookup');
@@ -101,8 +103,8 @@ describe('ConnectionTester', () => {
         (await ask({ url: 'http://example.com' })) ? 'working' : 'refused',
     };
     expect(await testWith(fetchImpl, plain)).toBe('no-answer');
-    const { probe: _probe, ...untestable } = ABN_LOOKUP_CONNECTION;
-    expect(await testWith(fetchImpl, untestable)).toBeNull();
+    const { code, scope, fields, highRisk, serverValues } = ABN_LOOKUP_CONNECTION;
+    expect(await testWith(fetchImpl, { code, scope, fields, highRisk, serverValues })).toBeNull();
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 });

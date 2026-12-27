@@ -8,6 +8,8 @@ import {
   type TestedConnection,
 } from '../connections';
 
+export { CONNECTION_CHECK_OUTCOMES } from '../../../../platform/connections/connection-probe';
+
 /**
  * `settings.test-connection`: asks the outside service whether it accepts the values in use, and keeps
  * the outcome for the page. Changes nothing, so it needs no two-step code. Refused in acting-as.

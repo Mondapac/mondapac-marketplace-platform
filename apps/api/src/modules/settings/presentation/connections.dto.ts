@@ -2,7 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { DraftedConnection } from '../application/use-cases/draft-connection.use-case';
 import type { ConnectionHistoryView } from '../application/use-cases/view-connection-history.use-case';
 import type { ConnectionsView } from '../application/use-cases/view-connections.use-case';
-import { CONNECTION_CHECK_OUTCOMES } from '../application/connection-tests';
+import { CONNECTION_CHECK_OUTCOMES } from '../application/use-cases/test-connection.use-case';
 import { CONNECTION_CHANGE_ACTIONS } from '../domain/events';
 
 const HINT = {

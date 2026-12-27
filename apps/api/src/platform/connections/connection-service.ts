@@ -1,5 +1,5 @@
 import type { MarketId } from '@mondapac/shared-kernel';
-import type { ConnectionProbe } from './connection-check';
+import type { ConnectionProbe } from './connection-probe';
 import type { AppConfig } from '../config/app-config';
 
 /**

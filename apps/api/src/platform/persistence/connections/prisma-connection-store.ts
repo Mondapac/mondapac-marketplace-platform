@@ -1,7 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { Prisma } from '../../../generated/prisma/client';
-import type { ConnectionCheckOutcome } from '../../connections/connection-check';
+import type { ConnectionCheckOutcome } from '../../connections/connection-probe';
 import type { ConnectionScope } from '../../connections/connection-service';
 import type {
   ConnectionAction,

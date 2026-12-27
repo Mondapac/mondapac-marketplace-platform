@@ -1,14 +1,13 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-check';
-
-export { CONNECTION_CHECK_OUTCOMES } from '../../../platform/connections/connection-check';
+import type { ConnectionTester } from '../../../platform/connections/connection-check';
+import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import type {
   ConnectionService,
   PlainConnectionValues,
 } from '../../../platform/connections/connection-service';
 import type { ConnectionCheckRecord } from '../../../platform/connections/connection-store';
-import type { ConnectionsDependencies } from './connections';
+import type { ConnectionTestLimit } from './ports/connection-test-limit';
 
 // The test of a connection (Connections PR 2): on "Test connection", before entered values are saved
 // and before a restore. It needs no two-step code, because it changes nothing, so it is limited per
@@ -33,9 +32,14 @@ export type ConnectionTestFailure =
       readonly retryAfterSeconds: number;
     };
 
+export interface ConnectionTestDependencies {
+  readonly tester: Pick<ConnectionTester, 'test'>;
+  readonly testLimit: ConnectionTestLimit;
+}
+
 /** One test, counted. `null`: the service cannot be tested from here. */
 export async function countedTest(
-  deps: ConnectionsDependencies,
+  deps: ConnectionTestDependencies,
   context: CallContext,
   by: Id<'Account'>,
   service: ConnectionService,
