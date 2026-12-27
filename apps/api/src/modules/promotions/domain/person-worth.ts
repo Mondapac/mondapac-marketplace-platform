@@ -28,6 +28,9 @@ const least = (...values: readonly (bigint | null)[]): bigint | null =>
     null,
   );
 
+/** How often one buyer can use it; null is without a limit. */
+const usesOf = (terms: WorthTerms): number | null => terms.maxUsesPerCustomer ?? terms.maxTotalUses;
+
 /**
  * The most of the platform's money one buyer can get from the promotion: every use that buyer has at
  * its full value, and never more than the whole budget (raising the budget is weighed again).
@@ -40,7 +43,7 @@ export function personWorthOf(terms: WorthTerms): bigint | null {
   if (share === 0n) return 0n;
   const perUse = least(perUseOf(terms), terms.maxPerOrderMinor);
   // Without a limit for each customer, one buyer can use it as often as there are uses.
-  const uses = terms.maxUsesPerCustomer ?? terms.maxTotalUses;
+  const uses = usesOf(terms);
   const worth = least(
     perUse === null || uses === null ? null : perUse * BigInt(uses),
     terms.budgetMinor,
@@ -49,21 +52,59 @@ export function personWorthOf(terms: WorthTerms): bigint | null {
   return worth === null ? null : (worth * share + 9_999n) / 10_000n;
 }
 
+/** The buyer who used it before has uses again: what they got then comes on top of the new worth. */
+export function givesUsesBack(before: WorthTerms, after: WorthTerms): boolean {
+  const was = usesOf(before);
+  const now = usesOf(after);
+  return was !== null && (now === null || now > was);
+}
+
 /**
- * Whether the platform's promotion has to wait for a second admin. An edit asks only when it raises
- * what one buyer can get, so that a limit lowered later stops nothing that runs. `before` is null
- * for a new promotion and for one that is waiting: nobody has approved what it was.
+ * Whether a change gives one buyer more than before: a larger worth, uses given back, or the same
+ * worth for another group. Every other change asks nobody, so a limit lowered later stops nothing
+ * that runs.
  */
-export function needsSecondAdmin(
-  before: WorthTerms | null,
-  after: WorthTerms,
-  limitMinor: bigint,
+export function givesMore(
+  before: WorthTerms & Pick<PromotionDraft, 'segmentGroupId'>,
+  after: WorthTerms & Pick<PromotionDraft, 'segmentGroupId'>,
 ): boolean {
   const now = personWorthOf(after);
-  if (now !== null && now <= limitMinor) return false;
-  if (before === null) return true;
+  if (now === 0n) return false;
   const was = personWorthOf(before);
-  return was !== null && (now === null || now > was);
+  return (
+    (was !== null && (now === null || now > was)) ||
+    givesUsesBack(before, after) ||
+    (after.segmentKind === 'MANUAL_GROUP' && after.segmentGroupId !== before.segmentGroupId)
+  );
+}
+
+/** What one admin's promotions may give one buyer without a second admin. */
+export interface PersonLimits {
+  /** One promotion. */
+  readonly one: bigint;
+  /** All promotions of that admin together, in a calendar month. */
+  readonly together: bigint;
+}
+
+/** A promotion weighed against the limits; `togetherMinor` holds its own worth too. */
+export interface PersonWorth {
+  readonly worthMinor: bigint;
+  readonly togetherMinor: bigint;
+}
+
+export const isAboveLimits = (worth: PersonWorth, limits: PersonLimits): boolean =>
+  worth.worthMinor > limits.one || worth.togetherMinor > limits.together;
+
+/**
+ * What an admin's promotion takes of the limit of all together: its worth, or what one buyer got from
+ * it already when that is more (it was lowered since). One that runs above the limit from before the
+ * limit counts as the limit.
+ */
+export function countedWorthOf(terms: WorthTerms, receivedMinor: bigint, one: bigint): bigint {
+  const worth = personWorthOf(terms);
+  if (worth === null) return one;
+  const most = worth > receivedMinor ? worth : receivedMinor;
+  return most < one ? most : one;
 }
 
 export const PROMOTION_APPROVAL_STATUSES = [
@@ -81,8 +122,15 @@ export interface PromotionApprovalRecord {
   readonly promotionId: Id<'Promotion'>;
   /** The most one buyer can get. */
   readonly worthMinor: bigint;
-  /** The limit it was above. */
   readonly limitMinor: bigint;
+  /** The most one buyer can get from this and the admin's other promotions together. */
+  readonly togetherMinor: bigint;
+  readonly togetherLimitMinor: bigint;
+  /**
+   * The budget asked for, of a promotion that runs on with the budget it has until this is approved;
+   * null when the promotion itself waits.
+   */
+  readonly raisedBudgetMinor: bigint | null;
   readonly currency: string;
   readonly status: PromotionApprovalStatus;
   readonly requestedBy: Id<'Account'>;

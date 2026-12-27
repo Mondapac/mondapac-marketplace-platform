@@ -161,7 +161,7 @@ import type {
   RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
-import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { CODE_TYPES, type PromotionRecord } from '../../src/modules/promotions/domain/promotion';
 import { isOpenAt } from '../../src/modules/promotions/domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
@@ -208,6 +208,25 @@ export class MemoryPromotions implements PromotionRepository {
   findByPurpose(_market: MarketContext, purpose: PromotionRecord['systemPurpose']) {
     return Promise.resolve(
       [...this.records.values()].find((r) => r.systemPurpose === purpose) ?? null,
+    );
+  }
+  /** What a second admin approved, as the store reads it from the approvals. */
+  approved: (id: Id<'Promotion'>) => boolean = () => false;
+  listGivenAlone(_market: MarketContext, madeBy: Id<'Account'>, since: Temporal.Instant) {
+    const recent = (at: Temporal.Instant | null) =>
+      at === null || Temporal.Instant.compare(at, since) >= 0;
+    return Promise.resolve(
+      [...this.records.values()].filter(
+        (r) =>
+          r.createdByAccountId === madeBy &&
+          r.ownerSellerId === null &&
+          r.systemPurpose == null &&
+          !r.testMode &&
+          (r.status === 'ACTIVE' || r.status === 'PAUSED') &&
+          !this.approved(r.id) &&
+          (CODE_TYPES.includes(r.type) || r.segmentKind === 'MANUAL_GROUP') &&
+          (recent(r.endsAt) || recent(r.updatedAt)),
+      ),
     );
   }
   /** Set to make the row lock give up, as the database one does under heavy contention. */
@@ -1495,6 +1514,10 @@ export class MemoryGiftCoupons implements GiftCouponRepository {
 }
 
 export class MemoryPromotionApprovals implements PromotionApprovalRepository {
+  /** The locks are the database test's. */
+  lockMaker() {
+    return Promise.resolve();
+  }
   readonly rows: PromotionApprovalRecord[] = [];
   private change(match: (row: PromotionApprovalRecord) => boolean, to: object) {
     this.rows.forEach((row, at) => {
@@ -1599,6 +1622,20 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
  */
 export class MemoryRedemptions implements RedemptionRepository {
   readonly rows: RedemptionRecord[] = [];
+  mostForOneCustomer(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const most = new Map<Id<'Promotion'>, bigint>();
+    for (const id of promotionIds) {
+      const sums = new Map<string | null, bigint>();
+      for (const row of this.rows) {
+        if (row.promotionId !== id || row.status === 'RELEASED') continue;
+        const { customerAccountId: customer } = row;
+        const sum = (sums.get(customer) ?? 0n) + row.platformShare;
+        sums.set(customer, sum);
+        if (sum > (most.get(id) ?? 0n)) most.set(id, sum);
+      }
+    }
+    return Promise.resolve(most);
+  }
   /** Set by a test to make {@link discountCost} throw (a store failure). */
   failDiscountCost = false;
   /**

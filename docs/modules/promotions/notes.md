@@ -1179,8 +1179,14 @@ looked at it, so one person could have been both admins.
 ## A promotion that can give one buyer more than a gift (2026-12-27)
 
 A code can be handed to one person, and so can an offer for a hand-made customer group. So a platform
-promotion of these kinds is held to the gift limit of one customer (`giftLimits.perCustomerMonthlyMinor`;
-a Market without gift limits has the limit zero). Above it the promotion waits for a second admin.
+promotion of these kinds is held to the limits of gift coupons (a Market without gift limits has the
+limit zero). Above one of them a second admin decides:
+
+- `giftLimits.perCustomerMonthlyMinor`: what one promotion can give one buyer.
+- `giftLimits.monthlyPerStaffMinor`: what all promotions one admin made can give one buyer together. It
+  counts the real ones that no second admin ever approved and that ran or changed in this calendar month (the
+  Market's zone), each with its worth, or with the most one buyer got from it when that is more. So many small codes are no
+  way around the first limit. Gifts and apologies have the same number, but are counted apart.
 
 - **What one buyer can get** (`domain/person-worth.ts`, `personWorthOf`): the most one use takes off (the
   amount, or the cap of a percentage, and never more than the limit of one order), times the uses of each
@@ -1188,22 +1194,33 @@ a Market without gift limits has the limit zero). Above it the promotion waits f
   percentage without a cap, or a code without a limit of uses for each customer, is worth the whole budget:
   a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
   code, and for a seller's own money.
-- **When it is asked:** when a promotion is made, and when an edit or a new budget raises what one buyer can
-  get above the limit, leaving test mode included. An edit that does not raise it asks nobody, so a limit
-  lowered later stops nothing that runs. Making more codes raises nothing: the promotion bounds one buyer.
-- **Waiting** is `PENDING_APPROVAL`, which gives nothing, also for one that was live or paused before, and a
-  row in `promotion_approvals`. It cannot be paused or resumed. Every change while it waits closes the row
-  (`REPLACED`) and makes a new one, or none when it is within the limit again and live.
-- **Who decides** holds `promotions.gift-coupon.approve` and did not make or change the promotion since it was
-  approved last (all of these admins, not only the last one). The rules of the section above hold too; the
-  subject of the code is `promotion:<id of the row>:<worth>`, so a change makes a given code useless.
-- **Approving** puts it live from its start, also when it was paused before. **Declining** is `REJECTED`,
-  for good. The gift and apology limits still hold for each coupon given from it. The promotion for gift
-  coupons itself has no limit for each customer as a rule, so it waits once, when it is made.
+- **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth, more
+  uses (what one buyer got already then comes on top), another hand-made group, or the end of a test. Any
+  other edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises
+  nothing: the promotion bounds one buyer.
+- **One that nobody could use yet** (new, waiting, or a running test) waits itself: `PENDING_APPROVAL`, which
+  gives nothing and cannot be paused or resumed. Every change while it waits closes its row in
+  `promotion_approvals` (`REPLACED`) and makes a new one, or none when it is within the limits again and live.
+- **One that ran already, or is paused,** is never stopped by this, because buyers hold its codes. A larger budget
+  (Change budget) waits in the row (`raised_budget_minor`) while the promotion runs on with the one it has. Any
+  other raise is refused with `promotions.raise-needs-approval`: other terms are a new promotion. Any other
+  change of the promotion drops the budget that waits.
+- **Who decides** holds `promotions.gift-coupon.approve` and did not ask for an approval of it since it was
+  approved last (all of these admins, not only the last one). Who made or changed it without needing an
+  approval may decide on what somebody else asks for: that is still two people. The rules of the section
+  above hold too; the subject of the code is `promotion:<id of the row>:<worth>`, so a change makes a given code
+  useless.
+- **Approving** puts it live from its start, or sets the larger budget and leaves its state. **Declining** is
+  `REJECTED`, for good, or leaves the budget as it is. The gift and apology limits still hold for each
+  coupon given from it. The promotion for gift coupons has no limit for each customer as a rule, so it
+  waits when it is made and for each larger budget.
+- **Races:** the unit locks the promotion, then the row `maker:<admin>` of `promotion_apology_locks`.
+- **Not covered:** two admins who each make codes have a limit each. An offer without a code for a very narrow
+  delivery zone or product counts as one for everybody.
 - **Routes:** `POST promotions/admin/promotion-approvals/:id/approve` and `/decline`; `openApproval` of
-  `GET promotions/admin/promotions/:id`. The list finds them with the status Waiting approval.
+  `GET promotions/admin/promotions/:id`. The list finds the ones that wait themselves with the status Waiting approval.
 - **Deploy:** migration `20261225192400`, then all API nodes, then the panel. A node of the version before puts
-  such a promotion live at once. `down.sql` refuses while there is a row.
+  such a promotion live at once. `down.sql` refuses while there is a row, and runs with the API stopped.
 
 ## The buyer referral reward and its review (marketing plan PR 3.3, 2026-12-25)
 

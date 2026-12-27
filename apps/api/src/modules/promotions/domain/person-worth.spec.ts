@@ -1,4 +1,4 @@
-import { needsSecondAdmin, personWorthOf } from './person-worth';
+import { countedWorthOf, givesMore, isAboveLimits, personWorthOf } from './person-worth';
 
 // What one buyer can get of the platform's money from one promotion, and when it needs a second admin.
 
@@ -62,23 +62,46 @@ describe('what a promotion can give one buyer', () => {
 });
 
 describe('when a second admin is needed', () => {
-  const at = terms();
-  const above = terms({ reward: { kind: 'FIXED', amount: 501n } });
-  const more = terms({ reward: { kind: 'FIXED', amount: 502n } });
+  const limits = { one: 500n, together: 900n };
 
-  it('is above the limit, not at it', () => {
-    expect(needsSecondAdmin(null, at, 500n)).toBe(false);
-    expect(needsSecondAdmin(null, above, 500n)).toBe(true);
+  it('is above the limit of one promotion or of all together, not at it', () => {
+    expect(isAboveLimits({ worthMinor: 500n, togetherMinor: 900n }, limits)).toBe(false);
+    expect(isAboveLimits({ worthMinor: 501n, togetherMinor: 501n }, limits)).toBe(true);
+    expect(isAboveLimits({ worthMinor: 1n, togetherMinor: 901n }, limits)).toBe(true);
   });
-  it('is only for an edit that raises it, whatever the limit is by now', () => {
-    expect(needsSecondAdmin(above, above, 500n)).toBe(false);
-    expect(needsSecondAdmin(more, above, 500n)).toBe(false);
-    expect(needsSecondAdmin(above, more, 500n)).toBe(true);
-    expect(needsSecondAdmin(terms({ testMode: true }), above, 500n)).toBe(true);
+
+  const group = (segmentGroupId: string, extra: Partial<Terms> = {}) => ({
+    ...terms({ type: 'CUSTOMER_GROUP', segmentKind: 'MANUAL_GROUP', ...extra }),
+    segmentGroupId,
   });
-  it('is for one without any bound, unless it had none before', () => {
-    const open = terms({ maxUsesPerCustomer: null, budgetMinor: null });
-    expect(needsSecondAdmin(above, open, 500n)).toBe(true);
-    expect(needsSecondAdmin(open, open, 500n)).toBe(false);
+  const plain = (extra: Partial<Terms> = {}) => ({ ...terms(extra), segmentGroupId: null });
+  const fixed = (amount: bigint) => ({ reward: { kind: 'FIXED', amount } as const });
+  const open = plain({ maxUsesPerCustomer: null, budgetMinor: null });
+  it.each<[string, Parameters<typeof givesMore>[0], Parameters<typeof givesMore>[0], boolean]>([
+    ['the same terms', plain(), plain(), false],
+    ['a larger amount', plain(), plain(fixed(501n)), true],
+    ['a smaller amount', plain(), plain(fixed(499n)), false],
+    [
+      'more uses of a smaller amount',
+      plain(),
+      plain({ ...fixed(250n), maxUsesPerCustomer: 2 }),
+      true,
+    ],
+    ['uses without a limit', plain(), plain({ ...fixed(1n), maxUsesPerCustomer: null }), true],
+    ['the end of a test', plain({ testMode: true }), plain(), true],
+    ['a test', plain(), plain({ testMode: true, maxUsesPerCustomer: 9 }), false],
+    ['no bound any more', plain(), open, true],
+    ['never a bound', open, open, false],
+    ['another group', group('a'), group('b'), true],
+    ['the same group', group('a'), group('a'), false],
+  ])('a change to %s gives one buyer more: %#', (_name, before, after, more) => {
+    expect(givesMore(before, after)).toBe(more);
+  });
+
+  it('counts what one buyer got already when the promotion was lowered, and never above the limit', () => {
+    expect(countedWorthOf(terms(fixed(100n)), 0n, 500n)).toBe(100n);
+    expect(countedWorthOf(terms(fixed(100n)), 400n, 500n)).toBe(400n);
+    expect(countedWorthOf(terms(fixed(700n)), 0n, 500n)).toBe(500n);
+    expect(countedWorthOf(open, 0n, 500n)).toBe(500n);
   });
 });

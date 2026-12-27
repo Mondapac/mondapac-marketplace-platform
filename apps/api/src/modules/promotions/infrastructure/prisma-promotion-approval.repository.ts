@@ -4,6 +4,7 @@ import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { PromotionApprovalRepository } from '../application/ports/promotion-approval.repository';
 import type { PromotionApprovalRecord, PromotionApprovalStatus } from '../domain/person-worth';
+import { lockCouponLimits, makerLock } from './coupon-limit-locks';
 
 type Row = Prisma.PromotionsApprovalGetPayload<Record<string, never>>;
 
@@ -16,6 +17,9 @@ const toRecord = (row: Row): PromotionApprovalRecord => ({
   promotionId: row.promotionId as Id<'Promotion'>,
   worthMinor: row.worthMinor,
   limitMinor: row.limitMinor,
+  togetherMinor: row.togetherMinor,
+  togetherLimitMinor: row.togetherLimitMinor,
+  raisedBudgetMinor: row.raisedBudgetMinor,
   currency: row.currency,
   status: row.status as PromotionApprovalStatus,
   requestedBy: row.requestedByAccountId as Id<'Account'>,
@@ -27,6 +31,14 @@ const toRecord = (row: Row): PromotionApprovalRecord => ({
 /** {@link PromotionApprovalRepository} on `promotions.promotion_approvals`, scoped by `marketId`. */
 export class PrismaPromotionApprovalRepository implements PromotionApprovalRepository {
   constructor(private readonly prisma: PrismaService) {}
+
+  async lockMaker(
+    market: MarketContext,
+    madeBy: Id<'Account'>,
+    now: Temporal.Instant,
+  ): Promise<void> {
+    await lockCouponLimits(this.prisma.tx(market), market, now, [makerLock(madeBy)]);
+  }
 
   async replaceOpen(
     market: MarketContext,
@@ -49,6 +61,9 @@ export class PrismaPromotionApprovalRepository implements PromotionApprovalRepos
           promotionId: entry.promotionId,
           worthMinor: entry.worthMinor,
           limitMinor: entry.limitMinor,
+          togetherMinor: entry.togetherMinor,
+          togetherLimitMinor: entry.togetherLimitMinor,
+          raisedBudgetMinor: entry.raisedBudgetMinor,
           currency: entry.currency,
           status: entry.status,
           requestedByAccountId: entry.requestedBy,
@@ -107,9 +122,11 @@ export class PrismaPromotionApprovalRepository implements PromotionApprovalRepos
     by: Id<'Account'>,
     now: Temporal.Instant,
   ): Promise<void> {
-    await this.prisma.tx(market).promotionsApproval.updateMany({
+    const decided = await this.prisma.tx(market).promotionsApproval.updateMany({
       where: { marketId: market.marketId, id, status: 'PENDING' },
       data: { status, decidedByAccountId: by, decidedAt: toDate(now) },
     });
+    // The caller holds the promotion's lock and saw it waiting: anything else is a fault.
+    if (decided.count !== 1) throw new Error('promotions.promotion_approvals: entry not waiting');
   }
 }

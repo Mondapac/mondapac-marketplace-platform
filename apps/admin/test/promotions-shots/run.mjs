@@ -65,6 +65,13 @@ const views = [
   ['review-bulk', 'reviews', 'Organic honey 20% off', bulk, false],
   ['page-waiting', 'waiting', 'Waiting for a second admin', async () => undefined, true],
   [
+    'page-raised',
+    'raised',
+    'A larger budget waits for a second admin',
+    async () => undefined,
+    true,
+  ],
+  [
     'waiting-decline',
     'waiting',
     'Waiting for a second admin',

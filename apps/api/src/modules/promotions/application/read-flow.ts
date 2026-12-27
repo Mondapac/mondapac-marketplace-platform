@@ -206,6 +206,9 @@ export async function viewOne(
                 id: waiting.id,
                 worthMinor: waiting.worthMinor,
                 limitMinor: waiting.limitMinor,
+                togetherMinor: waiting.togetherMinor,
+                togetherLimitMinor: waiting.togetherLimitMinor,
+                raisedBudgetMinor: waiting.raisedBudgetMinor,
                 requestedAt: waiting.requestedAt,
                 requestedByLabel: null,
                 isOwnRequest: (

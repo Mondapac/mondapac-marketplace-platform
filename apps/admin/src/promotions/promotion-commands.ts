@@ -17,6 +17,7 @@ export type PromotionProblem =
   | 'own-request'
   | 'new-approver'
   | 'new-requester'
+  | 'raise'
   | 'generic';
 
 const BY_CODE: Readonly<Record<string, PromotionProblem>> = {
@@ -29,6 +30,7 @@ const BY_CODE: Readonly<Record<string, PromotionProblem>> = {
   'promotions.approver-is-requester': 'own-request',
   'promotions.approver-not-settled': 'new-approver',
   'promotions.requester-not-settled': 'new-requester',
+  'promotions.raise-needs-approval': 'raise',
 };
 
 export function problemOf(failure: ApiFailure): PromotionProblem {
@@ -54,7 +56,9 @@ const pathOf = (
 
 /**
  * Pause, resume, the budget and the second admin's decision of one promotion. A large platform
- * budget and an approval ask for a fresh two-step code first. Null is done; `cancelled` is a closed code dialog (nothing changed, no message).
+ * budget and an approval ask for a fresh two-step code first. Null is done; `waiting` is a larger
+ * budget that a second admin has to approve; `cancelled` is a closed code dialog (nothing changed, no
+ * message).
  */
 export function usePromotionCommand(csrfToken: string) {
   const guarded = useGuardedCall();
@@ -64,13 +68,13 @@ export function usePromotionCommand(csrfToken: string) {
   async function run(
     id: string,
     command: PromotionCommand,
-  ): Promise<PromotionProblem | 'cancelled' | 'busy' | null> {
+  ): Promise<PromotionProblem | 'cancelled' | 'busy' | 'waiting' | null> {
     if (busy.current) return 'busy';
     busy.current = true;
     setPending(true);
     const result =
       command.kind === 'budget'
-        ? await guarded(
+        ? await guarded<{ readonly budgetMinor?: string | null }>(
             'PUT',
             `${promotionPath(id)}/budget`,
             { budgetMinor: command.budgetMinor },
@@ -79,7 +83,12 @@ export function usePromotionCommand(csrfToken: string) {
         : await guarded('POST', pathOf(id, command), {}, csrfToken);
     busy.current = false;
     setPending(false);
-    if (result.ok) return null;
+    if (result.ok) {
+      if (command.kind !== 'budget') return null;
+      // The answer still shows the budget it had.
+      const { budgetMinor } = result.body as { readonly budgetMinor?: string | null };
+      return budgetMinor === undefined || budgetMinor === command.budgetMinor ? null : 'waiting';
+    }
     if (isStepUpCancelled(result)) return 'cancelled';
     if (result.failure.status === 401) {
       window.location.assign('/session-ended');

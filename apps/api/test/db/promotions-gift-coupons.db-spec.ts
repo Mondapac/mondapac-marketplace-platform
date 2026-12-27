@@ -17,6 +17,7 @@ import { DeclineGiftCoupon } from '../../src/modules/promotions/application/use-
 import { ForgetCouponOwner } from '../../src/modules/promotions/application/use-cases/forget-coupon-owner.use-case';
 import { GiveApologyCoupon } from '../../src/modules/promotions/application/use-cases/give-apology-coupon.use-case';
 import { GrantCoupon } from '../../src/modules/promotions/application/use-cases/grant-coupon.use-case';
+import { SetPromotionBudget } from '../../src/modules/promotions/application/use-cases/set-promotion-budget.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { ViewCouponOptions } from '../../src/modules/promotions/application/use-cases/view-coupon-options.use-case';
 import { ConfigPromotionsPolicy } from '../../src/modules/promotions/infrastructure/config-promotions-policy';
@@ -462,13 +463,44 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
       }
       expect((await approve(third, now.id)).ok).toBe(true);
       // The next round starts from the approval.
-      clock.advance({ seconds: 1 });
-      const raised = await change(third, {
-        reward: { kind: 'FIXED', amountMinor: '10001' },
-        budgetMinor: '100001',
+      clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      const budget = { promotionId: id, budgetMinor: '100001' };
+      expect(await valueOf(make(SetPromotionBudget).execute(third, budget))).toMatchObject({
+        status: 'ACTIVE',
+        budgetMinor: 100_000n,
       });
-      expect(raised.status).toBe('PENDING_APPROVAL');
       expect((await approve(first, (await valueOf(waitingOf(id)))!.id)).ok).toBe(true);
+      const { rows } = await sql.query(
+        'SELECT status, budget_minor FROM promotions.promotions WHERE id = $1',
+        [id],
+      );
+      expect(rows).toEqual([{ status: 'ACTIVE', budget_minor: '100001' }]);
+    });
+
+    it('counts the codes of one admin together when they are made at once', async () => {
+      const admin = newAdmin();
+      const many = Number(monthlyPerStaffMinor / LIMIT);
+      const small = terms({
+        testMode: false,
+        reward: { kind: 'FIXED', amountMinor: String(LIMIT) },
+        maxUsesPerCustomer: 1,
+      });
+      const made = await Promise.all(
+        Array.from({ length: many + 2 }, () =>
+          valueOf(make(CreatePromotion).execute(admin, small)),
+        ),
+      );
+      expect(made.filter((one) => one.status === 'ACTIVE')).toHaveLength(many);
+      const waiting = made.filter((one) => one.status === 'PENDING_APPROVAL');
+      expect(waiting).toHaveLength(2);
+      // An approved one no longer counts, so nothing is freed by it either.
+      stepUp.fresh = true;
+      const entry = (await valueOf(waitingOf(waiting[0]!.id)))!;
+      expect(entry).toMatchObject({ worthMinor: LIMIT, togetherLimitMinor: monthlyPerStaffMinor });
+      await valueOf(make(ApprovePromotion).execute(newAdmin(), { approvalId: entry.id }));
+      expect((await valueOf(make(CreatePromotion).execute(admin, small))).status).toBe(
+        'PENDING_APPROVAL',
+      );
     });
 
     it('is refused by the database itself when one admin decides alone or a row is changed', async () => {
@@ -506,7 +538,10 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
       expect(await insert({ status: 'APPROVED', decided_at: '2026-10-25T10:00:00Z' })).toBe(
         RESTRICT,
       );
-      expect(await insert({ worth_minor: String(LIMIT), limit_minor: String(LIMIT) })).toBe(CHECK);
+      const small = { worth_minor: '5', limit_minor: '5', together_limit_minor: '9' };
+      expect(await insert({ ...small, together_minor: '9' })).toBe(CHECK);
+      expect(await insert({ ...small, together_minor: '4', limit_minor: '1' })).toBe(CHECK);
+      expect(await insert({ raised_budget_minor: '0' })).toBe(CHECK);
       expect(await insert({})).toBe('allowed');
       expect(await statusOf(id)).toBe('PENDING_APPROVAL');
     });

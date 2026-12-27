@@ -156,6 +156,11 @@ export interface RedemptionRepository {
     currency: string,
     window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
   ): Promise<DiscountCostTotals>;
+  /** For each promotion, the most of the platform's money one customer has from it; none is absent. */
+  mostForOneCustomer(
+    market: MarketContext,
+    promotionIds: readonly Id<'Promotion'>[],
+  ): Promise<ReadonlyMap<Id<'Promotion'>, bigint>>;
 }
 
 /** One discount an order of a customer took (a per-promotion row; never an order's head row). */

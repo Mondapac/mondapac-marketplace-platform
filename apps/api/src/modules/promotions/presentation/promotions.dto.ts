@@ -291,12 +291,27 @@ export class PromotionApprovalBody {
   @ApiProperty({ format: 'uuid', description: 'Changes each time the promotion is changed.' })
   id!: string;
   @ApiProperty({ description: 'The most one buyer can get, minor units.' }) worthMinor!: string;
-  @ApiProperty({ description: 'The limit it is above, minor units.' }) limitMinor!: string;
+  @ApiProperty({ description: 'The limit of one promotion, minor units.' }) limitMinor!: string;
+  @ApiProperty({
+    description:
+      'The most one buyer can get from it and the other promotions of the admin who made it, minor units.',
+  })
+  togetherMinor!: string;
+  @ApiProperty({ description: 'The limit of all together, minor units.' })
+  togetherLimitMinor!: string;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'The larger budget asked for, minor units: the promotion runs on with the budget it has. Null when the promotion itself waits.',
+  })
+  raisedBudgetMinor!: string | null;
   @ApiProperty({ format: 'date-time' }) requestedAt!: string;
   @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
   requestedByLabel!: string | null;
   @ApiProperty({
-    description: 'The caller made or changed it since it was approved last: somebody else decides.',
+    description:
+      'The caller asked for an approval since it was approved last: somebody else decides.',
   })
   isOwnRequest!: boolean;
 }
@@ -1064,6 +1079,12 @@ export const promotionDetailBody = (view: PromotionDetailView): PromotionDetailB
           id: view.openApproval.id,
           worthMinor: minor(view.openApproval.worthMinor),
           limitMinor: minor(view.openApproval.limitMinor),
+          togetherMinor: minor(view.openApproval.togetherMinor),
+          togetherLimitMinor: minor(view.openApproval.togetherLimitMinor),
+          raisedBudgetMinor:
+            view.openApproval.raisedBudgetMinor === null
+              ? null
+              : minor(view.openApproval.raisedBudgetMinor),
           requestedAt: iso(view.openApproval.requestedAt),
           requestedByLabel: view.openApproval.requestedByLabel,
           isOwnRequest: view.openApproval.isOwnRequest,

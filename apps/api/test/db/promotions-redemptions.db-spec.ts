@@ -418,7 +418,7 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
   });
 
   it('holds one account to its own limit when its orders race, and leaves the rest to others', async () => {
-    const { code: card, hash } = await codeFor({ maxUses: 5, maxUsesPerAccount: 2 });
+    const { promotionId, code: card, hash } = await codeFor({ maxUses: 5, maxUsesPerAccount: 2 });
     const cart = request(ids.next<'Product'>(), 5000n, 1, { code: card });
     const account = ids.next<'Account'>();
     const orders = [];
@@ -431,6 +431,11 @@ describe.each(TEST_MARKETS)('promotions redemptions in market %s (database)', (c
     expect(other.quoted.code).toBe('APPLIED');
     expect((await other.redeem()).ok).toBe(true);
     expect((await usesOf(hash)).uses).toBe(3);
+    // The most one of them has: the two uses of the first account, not all three.
+    const most = await db.unitOfWork.run(market, async () =>
+      ok(await deps.redemptions.mostForOneCustomer(market, [promotionId, ids.next<'Promotion'>()])),
+    );
+    expect(most).toEqual(ok(new Map([[promotionId, 1000n]])));
   });
 
   it('makes a use final when its order is paid, and gives it back once however often it is cancelled', async () => {

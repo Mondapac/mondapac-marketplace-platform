@@ -89,9 +89,14 @@ export interface PromotionView extends Common {
 /** A platform promotion's wait for a second admin, as the caller sees it. */
 export interface PromotionApprovalView {
   readonly id: Id<'PromotionApproval'>;
-  /** The most one buyer can get, and the limit it is above. */
+  /** The most one buyer can get from it, and the limit of one promotion. */
   readonly worthMinor: bigint;
   readonly limitMinor: bigint;
+  /** The same with the other promotions of the admin who made it, and the limit of all together. */
+  readonly togetherMinor: bigint;
+  readonly togetherLimitMinor: bigint;
+  /** The larger budget that waits while the promotion runs on; null when the promotion waits. */
+  readonly raisedBudgetMinor: bigint | null;
   readonly requestedAt: Temporal.Instant;
   /** Who asked, as identity lets the caller see it; null when it cannot be read. */
   readonly requestedByLabel: string | null;

@@ -197,10 +197,14 @@ export const PromotionApprovalRequested = defineAuditAction({
     approvalId: auditField.id(),
     worthForOneBuyer: auditField.money(),
     limit: auditField.money(),
+    worthTogether: auditField.money(),
+    limitTogether: auditField.money(),
+    /** The larger budget of one that runs on meanwhile. */
+    raisedBudget: auditField.optional(auditField.money()),
   },
 });
 
-/** A second admin approved it: it is live. */
+/** A second admin approved it: it is live, or has its larger budget. */
 export const PromotionApproved = defineAuditAction({
   action: 'promotions.promotion.approved',
   targetType: PROMOTION_TARGET,
@@ -215,7 +219,7 @@ export const PromotionApproved = defineAuditAction({
   },
 });
 
-/** A second admin declined it: it is stopped for good. */
+/** A second admin declined it: it is stopped for good, or keeps the budget it had. */
 export const PromotionApprovalDeclined = defineAuditAction({
   action: 'promotions.promotion.approval-declined',
   targetType: PROMOTION_TARGET,

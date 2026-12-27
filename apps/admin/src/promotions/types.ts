@@ -202,9 +202,14 @@ export interface PromotionDetail {
   /** What the platform's promotion waits for a second admin with, if it does. */
   readonly openApproval: {
     readonly id: string;
-    /** The most one buyer can get, and the limit it is above. */
+    /** The most one buyer can get from it, and the limit of one promotion. */
     readonly worthMinor: string;
     readonly limitMinor: string;
+    /** The same with the other promotions of the admin who made it, and the limit of all together. */
+    readonly togetherMinor: string;
+    readonly togetherLimitMinor: string;
+    /** The larger budget that waits while the promotion runs on; null when the promotion waits. */
+    readonly raisedBudgetMinor: string | null;
     readonly requestedAt: string;
     readonly requestedByLabel: string | null;
     /** The reader made or changed it, so somebody else decides. */

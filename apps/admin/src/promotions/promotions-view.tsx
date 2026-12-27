@@ -80,9 +80,11 @@ export function PromotionsView({
               csrfToken={csrfToken}
               onClose={close}
               onStale={reload}
-              onDone={() => {
+              onDone={(waits) => {
                 close();
-                toast.success(t('done.budget', { name: dialog.promotion.name }));
+                toast.success(
+                  t(waits ? 'done.budget-waits' : 'done.budget', { name: dialog.promotion.name }),
+                );
                 reload();
               }}
             />

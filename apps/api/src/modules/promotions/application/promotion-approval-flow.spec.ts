@@ -65,6 +65,7 @@ describe.each([['AU'], ['ZZ']] as const)(
     const { currency } = settings;
     const giftLimits = settings.giftLimits!;
     const LIMIT = giftLimits.perCustomerMonthlyMinor;
+    const TOGETHER = giftLimits.monthlyPerStaffMinor;
     const as = (accountId: Id<'Account'>) =>
       testCallContext(
         market,
@@ -84,6 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)(
     let clock: FixedClock;
     let promotions: MemoryPromotions;
     let coupons: MemoryCoupons;
+    let redemptions: MemoryRedemptions;
     let setting: MemoryPromotionsSetting;
     let stepUp: FakeStepUp;
     let audited: { action: string; after?: unknown }[];
@@ -99,6 +101,11 @@ describe.each([['AU'], ['ZZ']] as const)(
       audited = [];
       phase3 = phase3Fakes();
       coupons = phase3.coupons;
+      promotions.approved = (promotionId) =>
+        phase3.promotionApprovals.rows.some(
+          (row) => row.promotionId === promotionId && row.status === 'APPROVED',
+        );
+      redemptions = new MemoryRedemptions(promotions, coupons.codes);
       deps = {
         unitOfWork: new FakeUnitOfWork(),
         promotions,
@@ -123,7 +130,7 @@ describe.each([['AU'], ['ZZ']] as const)(
         sellerCatalogue: new FakeSellerCatalogue(),
         productNames: new FakeProductNames(),
         ...phase3,
-        redemptions: new MemoryRedemptions(promotions, coupons.codes),
+        redemptions,
         stepUp,
         audit: {
           record: (_context: CallContext, entry: unknown) => {
@@ -156,15 +163,15 @@ describe.each([['AU'], ['ZZ']] as const)(
     };
     const created = async (extra: object = {}, by = admin) =>
       value(await createPromotion(deps, by, draft(extra), 'admin'));
-    const edited = async (promotionId: string, extra: object = {}, by = admin) =>
+    const edited = async (promotionId: Id<'Promotion'>, extra: object = {}, by = admin) =>
       value(await editPromotion(deps, by, { promotionId, ...draft(extra) }, 'admin'));
-    const approval = async (promotionId: string, by = second) =>
+    const approval = async (promotionId: Id<'Promotion'>, by = second) =>
       value(await viewOne(deps, by, { promotionId })).openApproval;
     const approve = async (approvalId: string, by = second) => {
       stepUp.fresh = true;
       return approvePromotion(deps, by, { approvalId });
     };
-    const statusOf = (promotionId: string) => promotions.records.get(promotionId)!.status;
+    const statusOf = (promotionId: Id<'Promotion'>) => promotions.records.get(promotionId)!.status;
     const saves = async (text: string) => {
       const answer = value(
         await quote(
@@ -283,9 +290,12 @@ describe.each([['AU'], ['ZZ']] as const)(
       expect((await approve(now.id, third)).ok).toBe(true);
 
       // A new round: the one who approved the last one may ask, and the first may approve.
-      const more = { reward: { kind: 'FIXED', amountMinor: String(LIMIT + 2n) } };
-      expect((await edited(promotionId, more, third)).status).toBe('PENDING_APPROVAL');
-      const next = (await approval(promotionId))!;
+      const open = await created({ code: 'OPEN', maxUsesPerCustomer: null });
+      value(await approve((await approval(open.id))!.id, third));
+      value(
+        await setBudget(deps, third, { promotionId: open.id, budgetMinor: String(LIMIT * 11n) }),
+      );
+      const next = (await approval(open.id))!;
       expect(await approve(next.id, third)).toEqual(own);
       expect((await approve(next.id, admin)).ok).toBe(true);
     });
@@ -308,41 +318,143 @@ describe.each([['AU'], ['ZZ']] as const)(
       expect(statusOf(promotionId)).toBe('PENDING_APPROVAL');
     });
 
-    it('asks again for every way to raise it, and for nothing else', async () => {
-      const { id: promotionId } = await created(within);
-      expect((await edited(promotionId, { ...within, name: 'Other' })).status).toBe('ACTIVE');
-      const raised = await edited(promotionId, { ...within, maxUsesPerCustomer: 2 });
-      expect(raised.status).toBe('PENDING_APPROVAL');
+    it('asks for one that nobody could use yet however it is raised, and for nothing else', async () => {
+      const test = await created({ testMode: true });
+      expect(test.status).toBe('ACTIVE');
+      const { id: promotionId } = test;
+      expect((await edited(promotionId)).status).toBe('PENDING_APPROVAL');
+      expect((await edited(promotionId, { maxUsesPerCustomer: 2 })).status).toBe(
+        'PENDING_APPROVAL',
+      );
+      const budget = { promotionId, budgetMinor: String(LIMIT * 9n) };
+      expect(value(await setBudget(deps, admin, budget)).status).toBe('PENDING_APPROVAL');
+      expect(await approval(promotionId)).toMatchObject({ raisedBudgetMinor: null });
       // Taken back below the limit it needs nobody.
       expect((await edited(promotionId, within)).status).toBe('ACTIVE');
       expect(await approval(promotionId)).toBeNull();
+      expect((await edited(promotionId, { ...within, name: 'Other' })).status).toBe('ACTIVE');
+    });
 
+    const REFUSED = { ok: false, error: { code: 'promotions.raise-needs-approval' } };
+    const edit = (promotionId: Id<'Promotion'>, extra: object) =>
+      editPromotion(deps, admin, { promotionId, ...draft(extra) }, 'admin');
+
+    it('never stops one that runs or is paused: an edit that raises it is refused', async () => {
+      const { id: promotionId } = await created(within);
+      expect(await edit(promotionId, { ...within, maxUsesPerCustomer: 2 })).toEqual(REFUSED);
+      expect(await edit(promotionId, {})).toEqual(REFUSED);
+      expect(await saves('SPRING')).toBe(LIMIT);
+      value(await changePause(deps, admin, { promotionId }, 'admin', true));
+      expect(await edit(promotionId, {})).toEqual(REFUSED);
+      expect(promotions.records.get(promotionId)).toMatchObject({
+        status: 'PAUSED',
+        pausedBy: 'ADMIN',
+      });
+      expect(await approval(promotionId)).toBeNull();
+    });
+
+    it('runs on with its budget while a larger one waits, and after it is declined', async () => {
       const percent = {
         code: 'PERCENT',
         reward: { kind: 'PERCENT', bps: 1000 },
         budgetMinor: String(LIMIT),
       };
-      const open = await created(percent);
-      expect(open.status).toBe('ACTIVE');
-      const budget = { promotionId: open.id, budgetMinor: String(LIMIT + 1n) };
-      expect(value(await setBudget(deps, admin, budget)).status).toBe('PENDING_APPROVAL');
+      const { id: promotionId } = await created(percent);
+      const ask = async (budget: bigint) =>
+        value(await setBudget(deps, admin, { promotionId, budgetMinor: String(budget) }));
+      const stands = () => {
+        const { status, budgetMinor } = promotions.records.get(promotionId)!;
+        return { status, budgetMinor };
+      };
+      expect((await ask(LIMIT + 1n)).budgetMinor).toBe(LIMIT);
+      expect(stands()).toEqual({ status: 'ACTIVE', budgetMinor: LIMIT });
+      const first = (await approval(promotionId))!;
+      expect(first).toMatchObject({ worthMinor: LIMIT + 1n, raisedBudgetMinor: LIMIT + 1n });
+      expect(value(await declinePromotion(deps, second, { approvalId: first.id })).status).toBe(
+        'ACTIVE',
+      );
+      expect(stands()).toEqual({ status: 'ACTIVE', budgetMinor: LIMIT });
 
-      const test = await created({ code: 'TESTING', testMode: true });
-      expect(test.status).toBe('ACTIVE');
-      expect((await edited(test.id, { code: 'TESTING' })).status).toBe('PENDING_APPROVAL');
+      // A paused one stays paused, with the larger budget.
+      value(await changePause(deps, admin, { promotionId }, 'admin', true));
+      await ask(LIMIT + 2n);
+      expect(value(await approve((await approval(promotionId))!.id)).status).toBe('PAUSED');
+      expect(stands()).toEqual({ status: 'PAUSED', budgetMinor: LIMIT + 2n });
+      expect(actions().slice(-2)).toEqual([
+        'promotions.promotion.budget-changed',
+        'promotions.promotion.approved',
+      ]);
+
+      // A change that needs nobody drops the request.
+      await ask(LIMIT + 3n);
+      await ask(LIMIT);
+      expect(await approval(promotionId)).toBeNull();
     });
 
-    it('cannot be put live by pausing and resuming, and a paused one that is raised waits', async () => {
+    it('counts all codes one admin made without a second admin together', async () => {
+      const many = Number(TOGETHER / LIMIT);
+      const made = [];
+      for (let n = 0; n < many; n++) made.push(await created({ ...within, code: `CODE${n}` }));
+      expect(made.map((one) => one.status)).toEqual(made.map(() => 'ACTIVE'));
+      const over = await created({ ...within, code: 'OVER' });
+      expect(over.status).toBe('PENDING_APPROVAL');
+      expect(await approval(over.id)).toMatchObject({
+        worthMinor: LIMIT,
+        togetherMinor: LIMIT * BigInt(many + 1),
+        togetherLimitMinor: TOGETHER,
+      });
+      // Another admin has their own; an approved one no longer counts for the first.
+      expect((await created({ ...within, code: 'OTHER' }, second)).status).toBe('ACTIVE');
+      value(await approve((await approval(over.id))!.id));
+      expect((await created({ ...within, code: 'NEXT' })).status).toBe('PENDING_APPROVAL');
+      // One that ended this month still counts, one of a month before does not.
+      const ended = { ...promotions.records.get(made[0]!.id)! };
+      promotions.records.set(ended.id, { ...ended, endsAt: T0.subtract({ hours: 1 }) });
+      expect((await created({ ...within, code: 'LATER' })).status).toBe('PENDING_APPROVAL');
+      const old = T0.subtract({ hours: 24 * 32 });
+      promotions.records.set(ended.id, { ...ended, endsAt: old, updatedAt: old });
+      expect((await created({ ...within, code: 'FREED' })).status).toBe('ACTIVE');
+    });
+
+    it('counts what a buyer got already when an edit gives uses back', async () => {
+      const { id: promotionId } = await created(within);
+      const half = LIMIT / 2n;
+      const twice = {
+        reward: { kind: 'FIXED', amountMinor: String(half) },
+        maxUsesPerCustomer: 2,
+      };
+      redemptions.rows.push({
+        promotionId,
+        customerAccountId: BUYER,
+        status: 'CONFIRMED',
+        platformShare: LIMIT,
+      } as unknown as (typeof redemptions.rows)[number]);
+      expect(await edit(promotionId, twice)).toEqual(REFUSED);
+      redemptions.rows.length = 0;
+      expect((await edited(promotionId, twice)).status).toBe('ACTIVE');
+    });
+
+    it('asks again for another group made by hand', async () => {
+      const forGroup = (n: number) => ({
+        type: 'CUSTOMER_GROUP',
+        code: null,
+        segment: { kind: 'MANUAL_GROUP', groupId: id<'Group'>(n) },
+      });
+      const { id: promotionId } = await created(forGroup(0x6001));
+      value(await approve((await approval(promotionId))!.id));
+      expect((await edited(promotionId, { ...forGroup(0x6001), name: 'Same' })).status).toBe(
+        'ACTIVE',
+      );
+      expect(await edit(promotionId, forGroup(0x6002))).toEqual(REFUSED);
+    });
+
+    it('cannot be put live by pausing and resuming', async () => {
       const waiting = await created();
       for (const pause of [true, false]) {
         expect(await changePause(deps, admin, { promotionId: waiting.id }, 'admin', pause)).toEqual(
           { ok: false, error: { code: 'promotions.invalid-state' } },
         );
       }
-      const paused = await created({ ...within, code: 'PAUSED' });
-      value(await changePause(deps, admin, { promotionId: paused.id }, 'admin', true));
-      const raised = await edited(paused.id, { code: 'PAUSED' });
-      expect(raised).toMatchObject({ status: 'PENDING_APPROVAL', pausedBy: null });
     });
 
     it('is stopped for good when a second admin declines it', async () => {

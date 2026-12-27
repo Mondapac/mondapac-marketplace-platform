@@ -551,4 +551,28 @@ export class PrismaRedemptionRepository implements RedemptionRepository {
       })),
     );
   }
+
+  async mostForOneCustomer(
+    market: MarketContext,
+    promotionIds: readonly Id<'Promotion'>[],
+  ): Promise<ReadonlyMap<Id<'Promotion'>, bigint>> {
+    if (promotionIds.length === 0) return new Map();
+    // Through redemptions_customer_live_idx (market, promotion, customer).
+    const groups = await this.prisma.tx(market).promotionsRedemption.groupBy({
+      by: ['promotionId', 'customerAccountId'],
+      where: {
+        marketId: market.marketId,
+        promotionId: { in: [...promotionIds] },
+        status: { in: ['RESERVED', 'CONFIRMED'] },
+      },
+      _sum: { platformShareMinor: true },
+    });
+    const most = new Map<Id<'Promotion'>, bigint>();
+    for (const group of groups) {
+      const id = group.promotionId as Id<'Promotion'>;
+      const sum = group._sum.platformShareMinor ?? 0n;
+      if (sum > (most.get(id) ?? 0n)) most.set(id, sum);
+    }
+    return most;
+  }
 }

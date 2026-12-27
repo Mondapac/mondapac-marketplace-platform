@@ -39107,6 +39107,7 @@
       "pause": "Paused “{name}”. New carts no longer get it.",
       "resume": "Resumed “{name}”.",
       "budget": "Changed the budget of “{name}”.",
+      "budget-waits": "The larger budget of “{name}” waits for a second admin.",
       "approve": "Approved “{name}”.",
       "decline": "Declined “{name}”."
     },
@@ -39287,18 +39288,23 @@
         "not-editable": "The budget of this promotion cannot be changed any more. Reload to see the latest.",
         "below-spent": "The budget cannot be less than what is already used.",
         "generic": "Something went wrong. Nothing was changed. Try again.",
+        "raise": "A promotion that has already run can’t be changed to give one buyer more than the limit.",
         "own-request": "You made or changed this promotion, so another admin has to decide.",
         "new-approver": "Only a Platform Administrator who has had this role for 3 days, with two-step sign-in on, can approve this. You can still decline it.",
         "new-requester": "The admin who last changed this has had their role for less than 3 days, or is no longer an admin. Wait until 3 days have passed, or decline it."
       },
       "approve": {
         "title": "Approve “{name}”?",
-        "body": "Carts get this promotion from its start date. You need a two-step code.",
+        "body": "Carts get it from its start date, or now if that has passed. You need a two-step code.",
+        "title-budget": "Approve the larger budget of “{name}”?",
+        "body-budget": "The budget becomes {budget} at once. You need a two-step code.",
         "action": "Approve"
       },
       "decline": {
         "title": "Decline “{name}”?",
         "body": "This promotion is stopped for good. It can’t be edited or approved later, but it can be duplicated.",
+        "title-budget": "Decline the larger budget of “{name}”?",
+        "body-budget": "The promotion keeps the budget it has, not {budget}.",
         "action": "Decline"
       }
     },
@@ -39359,10 +39365,17 @@
       "rejected-no-note": "The seller got no note.",
       "approval": {
         "title": "Waiting for a second admin",
-        "why": "One buyer can get up to {worth} from this promotion, and the limit without a second admin is {limit}. Carts don’t get it until it is approved.",
+        "why": "One buyer can get up to {worth} from this promotion, and the limit without a second admin is {limit}.",
+        "why-together": "One buyer can get up to {worth} from this and the other codes of the admin who made it, and the limit without a second admin is {limit} a month.",
+        "until": "Carts don’t get it until it is approved.",
+        "until-budget": "It keeps running with a budget of {budget}. After approval the budget is {raised}.",
+        "title-budget": "A larger budget waits for a second admin",
         "asked": "Last changed by {who} on {when}.",
         "unnamed": "an admin",
-        "own": "You made or changed it, so another admin has to decide. To run it without approval, lower the amount or the uses for each customer.",
+        "own": "You made or changed it, so another Platform Administrator has to decide. Or lower what one buyer can get: set a discount cap, uses per customer or a budget.",
+        "own-budget": "You asked for it, so another Platform Administrator has to decide.",
+        "declined-title": "Declined by a second admin",
+        "declined": "Carts don’t get it. Duplicate it to try other terms.",
         "no-permission": "A Platform Administrator has to decide.",
         "approve": "Approve…",
         "decline": "Decline…"
@@ -39820,6 +39833,7 @@
         "changed": "This promotion changed while you were editing. Reload to see the latest; your changes here are lost.",
         "too-many-active": "The market allows no more active promotions. Pause another one first.",
         "not-editable": "This promotion cannot be changed any more.",
+        "raise": "This promotion has already run, and the change gives one buyer more than the limit without a second admin. Make a new promotion with these terms, or use Change budget. Nothing was saved.",
         "below-spent": "The budget cannot be less than what is already used.",
         "generic": "Something went wrong. Nothing was saved. Try again."
       },

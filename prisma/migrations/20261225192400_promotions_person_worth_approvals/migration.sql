@@ -2,8 +2,8 @@
 --
 -- promotion_approvals holds one row for each time a promotion waited: what it could give one buyer,
 -- the limit it was above, who asked and who decided. The promotion itself waits as PENDING_APPROVAL,
--- which until now was for a seller's promotion only, as REJECTED was. One new table, one CHECK replaced
--- by a wider one. Deploy with all API nodes: a node
+-- which until now was for a seller's promotion only, as REJECTED was. One new table, two CHECKs replaced
+-- by wider ones. Deploy with all API nodes: a node
 -- of the version before puts such a promotion live at once.
 -- Safety: a blocked statement fails instead of queueing.
 SET lock_timeout = '5s';
@@ -11,6 +11,7 @@ SET statement_timeout = '60s';
 
 -- In the order in which a write takes them.
 LOCK TABLE "promotions"."promotions" IN ACCESS EXCLUSIVE MODE;
+LOCK TABLE "promotions"."promotion_apology_locks" IN ACCESS EXCLUSIVE MODE;
 
 -- CreateTable
 CREATE TABLE "promotions"."promotion_approvals" (
@@ -20,6 +21,9 @@ CREATE TABLE "promotions"."promotion_approvals" (
     "promotion_id" UUID NOT NULL,
     "worth_minor" BIGINT NOT NULL,
     "limit_minor" BIGINT NOT NULL,
+    "together_minor" BIGINT NOT NULL,
+    "together_limit_minor" BIGINT NOT NULL,
+    "raised_budget_minor" BIGINT,
     "currency" VARCHAR(3) NOT NULL,
     "status" TEXT NOT NULL,
     "requested_by_account_id" UUID NOT NULL,
@@ -43,6 +47,11 @@ ALTER TABLE "promotions"."promotions"
   ADD CONSTRAINT "promotions_review_status_check" CHECK (
     "status" NOT IN ('PENDING_APPROVAL', 'REJECTED') OR "system_purpose" IS NULL);
 
+-- One more lock: what the promotions one admin made give together.
+ALTER TABLE "promotions"."promotion_apology_locks"
+  DROP CONSTRAINT "promotion_apology_locks_lock_key_check",
+  ADD CONSTRAINT "promotion_apology_locks_lock_key_check" CHECK ("lock_key" ~ '^((order|maker):[0-9a-f-]{36}|(month|customer):[0-9a-f-]{36}:[0-9]{4}-[0-9]{2})$');
+
 -- A promotion waits once at a time.
 CREATE UNIQUE INDEX "promotion_approvals_pending_key" ON "promotions"."promotion_approvals" ("market_id", "promotion_id")
   WHERE "status" = 'PENDING';
@@ -51,7 +60,11 @@ ALTER TABLE "promotions"."promotion_approvals"
   ADD CONSTRAINT "promotion_approvals_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "promotion_approvals_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$'),
   ADD CONSTRAINT "promotion_approvals_currency_check" CHECK ("currency" ~ '^[A-Z]{3}$'),
-  ADD CONSTRAINT "promotion_approvals_worth_check" CHECK ("limit_minor" >= 0 AND "worth_minor" > "limit_minor"),
+  ADD CONSTRAINT "promotion_approvals_worth_check" CHECK (
+    "limit_minor" >= 0 AND "together_limit_minor" >= 0 AND "worth_minor" > 0
+    AND "together_minor" >= "worth_minor"
+    AND ("worth_minor" > "limit_minor" OR "together_minor" > "together_limit_minor")),
+  ADD CONSTRAINT "promotion_approvals_raised_budget_check" CHECK ("raised_budget_minor" > 0),
   ADD CONSTRAINT "promotion_approvals_status_check" CHECK ("status" IN ('PENDING', 'APPROVED', 'DECLINED', 'REPLACED')),
   ADD CONSTRAINT "promotion_approvals_decided_at_check" CHECK (
     ("status" = 'PENDING') = ("decided_at" IS NULL)

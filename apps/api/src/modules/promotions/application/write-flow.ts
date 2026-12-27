@@ -2,15 +2,12 @@ import { err, ok, parseId, parseMinorUnits, Temporal } from '@mondapac/shared-ke
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   auditCode,
-  CoFundingOptInChanged,
   PromotionBudgetChanged,
   PromotionCreated,
   PromotionEdited,
   PromotionPaused,
   PromotionResumed,
 } from '../domain/audit';
-import { GOODS_FIELDS, GOODS_TARGETS } from '../domain/goods-target';
-import { sameHours } from '../domain/promotion-hours';
 import {
   approvalReason,
   approvalRewardOf,
@@ -27,12 +24,18 @@ import {
 } from '../domain/promotion';
 import { samePackDate } from '../domain/pack-date';
 import { adminAccountId, sellerCaller } from './caller';
+import { sellerTermsChanged, withdrawOptIns } from './co-funding-consent';
 import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
 import { giftIssues } from './gift-product';
 import { hoursOf, packZoneOf } from './hours';
 import { activeSettings, isStillActive } from './market-switch';
-import { recordSecondAdminWait, statusAfterAdminWrite } from './promotion-approval-flow';
+import {
+  canStillWait,
+  recordSecondAdminWait,
+  statusAfterAdminWrite,
+  worthToApprove,
+} from './promotion-approval-flow';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { auditMoney, auditTerms, locked, spendPlatformFundingProof } from './shared';
 
@@ -63,72 +66,6 @@ function callerOf(context: CallContext, as: Actor): Caller | null {
 
 const ownerSellerOf = (owner: Owner): Id<'Seller'> | null =>
   owner.kind === 'seller' ? owner.sellerId : null;
-
-/** `after` is larger than `before`, where null is "no limit" (the largest). */
-const widerMax = (before: bigint | null, after: bigint | null): boolean =>
-  before !== null && (after === null || after > before);
-
-/**
- * Whether an edit changes what a seller agreed to when it opted in to a co-funded campaign: other
- * terms (reward, split, goods, sellers, hours) or a wider exposure (a longer or earlier-starting run,
- * a higher cap, per-order limit or budget, a lower minimum spend, combining with other offers, test
- * mode ending, no commission limit any more).
- * A narrowing edit keeps the opt-ins.
- */
-function sellerTermsChanged(before: PromotionRecord, after: PromotionRecord): boolean {
-  if (before.funding !== 'CO_FUNDED') return false;
-  const sameReward =
-    before.reward.kind === after.reward.kind &&
-    (before.reward.kind === 'PERCENT'
-      ? before.reward.bps === (after.reward as { bps: number }).bps
-      : before.reward.amount === (after.reward as { amount: bigint }).amount);
-  const sameIds = (a: readonly string[], b: readonly string[]) =>
-    a.length === b.length && a.every((value) => b.includes(value));
-  // No end is the longest run; no minimum spend is the lowest.
-  const laterEnd =
-    before.endsAt !== null &&
-    (after.endsAt === null || Temporal.Instant.compare(after.endsAt, before.endsAt) > 0);
-  const lowerMinSpend = (before.minSpendMinor ?? 0n) > (after.minSpendMinor ?? 0n);
-  return (
-    !sameReward ||
-    before.platformSplitBps !== after.platformSplitBps ||
-    GOODS_TARGETS.some((kind) => !sameIds(before[GOODS_FIELDS[kind]], after[GOODS_FIELDS[kind]])) ||
-    !sameIds(before.sellerIds, after.sellerIds) ||
-    laterEnd ||
-    // Other hours are other orders: a quiet evening is not a Saturday morning.
-    !sameHours(before.hours, after.hours) ||
-    Temporal.Instant.compare(after.startsAt, before.startsAt) < 0 ||
-    widerMax(before.capMinor, after.capMinor) ||
-    widerMax(before.maxPerOrderMinor, after.maxPerOrderMinor) ||
-    widerMax(before.budgetMinor, after.budgetMinor) ||
-    lowerMinSpend ||
-    (!before.combinable && after.combinable) ||
-    // A seller that joined a test, which gives no buyer money off, did not agree to the real thing.
-    (before.testMode && !after.testMode) ||
-    // Without the commission limit a sale can cost the seller more than its preview said.
-    (!before.specialCampaign && after.specialCampaign)
-  );
-}
-
-/** Withdraws every live opt-in of the promotion, one audit row per seller; they must opt in again. */
-async function withdrawOptIns(
-  deps: PromotionsDependencies,
-  context: CallContext,
-  promotionId: Id<'Promotion'>,
-  now: Temporal.Instant,
-  by: Id<'Account'>,
-): Promise<void> {
-  const withdrawn = await deps.optIns.withdrawAll(context.market, promotionId, now, by);
-  for (const sellerId of withdrawn) {
-    await deps.audit.record(
-      context,
-      CoFundingOptInChanged.entry(promotionId, {
-        before: { optedIn: true },
-        after: { optedIn: false, sellerId, termsUpdatedAt: null },
-      }),
-    );
-  }
-}
 
 const invalid = (fields: readonly { path: string; code: string }[]): PromotionsFailure => ({
   code: 'validation.failed',
@@ -245,13 +182,17 @@ export async function createPromotion(
       if (!spent.ok) return spent;
       proof = spent.value;
     }
+    const toApprove =
+      as === 'admin'
+        ? await worthToApprove(deps, context, settings, null, draft, caller.accountId, now)
+        : null;
     const record: PromotionRecord = {
       ...draft,
       hours,
       id: deps.ids.next<'Promotion'>(),
       status:
         as === 'admin'
-          ? statusAfterAdminWrite(settings, null, draft)
+          ? statusAfterAdminWrite(toApprove)
           : reason === null
             ? 'ACTIVE'
             : 'PENDING_APPROVAL',
@@ -301,7 +242,16 @@ export async function createPromotion(
       }),
     );
     if (as === 'admin') {
-      await recordSecondAdminWait(deps, context, settings, null, record, caller.accountId, now);
+      await recordSecondAdminWait(
+        deps,
+        context,
+        settings,
+        record,
+        toApprove,
+        null,
+        caller.accountId,
+        now,
+      );
     }
     return ok(record);
   });
@@ -411,6 +361,23 @@ export async function editPromotion(
       return err(invalid([{ path: 'budgetMinor', code: 'below-spent' }]));
     }
 
+    const toApprove =
+      as === 'admin'
+        ? await worthToApprove(
+            deps,
+            context,
+            settings,
+            before,
+            draft,
+            before.createdByAccountId ?? caller.accountId,
+            now,
+          )
+        : null;
+    // Buyers may hold its codes, so it is not stopped to wait; other terms are another promotion.
+    if (toApprove !== null && !canStillWait(before)) {
+      return err({ code: 'promotions.raise-needs-approval' });
+    }
+
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
     if (as === 'admin' && needsFreshSecondFactor(before, draft, settings.rules)) {
       const spent = await spendPlatformFundingProof(deps, context);
@@ -422,7 +389,9 @@ export async function editPromotion(
     const heldByAdmin = before.status === 'PAUSED' && before.pausedBy === 'ADMIN';
     const status =
       as === 'admin'
-        ? statusAfterAdminWrite(settings, before, draft)
+        ? canStillWait(before)
+          ? statusAfterAdminWrite(toApprove)
+          : before.status
         : heldByAdmin
           ? before.status
           : reason !== null
@@ -478,7 +447,16 @@ export async function editPromotion(
       }),
     );
     if (as === 'admin') {
-      await recordSecondAdminWait(deps, context, settings, before, after, caller.accountId, now);
+      await recordSecondAdminWait(
+        deps,
+        context,
+        settings,
+        after,
+        toApprove,
+        null,
+        caller.accountId,
+        now,
+      );
     }
     return ok(after);
   });
@@ -600,11 +578,19 @@ export async function setBudget(
       return err(invalid([{ path: 'budgetMinor', code: 'below-spent' }]));
     }
     const raised = { ...before, budgetMinor: budget.value };
-    const status = statusAfterAdminWrite(settings, before, raised);
+    const toApprove = await worthToApprove(
+      deps,
+      context,
+      settings,
+      before,
+      raised,
+      before.createdByAccountId ?? adminId,
+      now,
+    );
+    const waits = canStillWait(before);
     const after: PromotionRecord = {
       ...raised,
-      status,
-      pausedBy: status === 'PAUSED' ? before.pausedBy : null,
+      status: waits ? statusAfterAdminWrite(toApprove) : before.status,
       updatedAt: now,
     };
     let proof: { sessionId: Id<'Session'>; verifiedAt: Temporal.Instant } | null = null;
@@ -612,6 +598,20 @@ export async function setBudget(
       const spent = await spendPlatformFundingProof(deps, context);
       if (!spent.ok) return spent;
       proof = spent.value;
+    }
+    if (toApprove !== null && !waits) {
+      // It runs on with the budget it has; the larger one waits for the second admin.
+      await recordSecondAdminWait(
+        deps,
+        context,
+        settings,
+        before,
+        toApprove,
+        budget.value,
+        adminId,
+        now,
+      );
+      return ok(before);
     }
     await deps.promotions.update(context.market, after);
     // A larger budget on a co-funded campaign widens what the opted-in sellers share in.
@@ -629,7 +629,7 @@ export async function setBudget(
         },
       }),
     );
-    await recordSecondAdminWait(deps, context, settings, before, after, adminId, now);
+    await recordSecondAdminWait(deps, context, settings, after, toApprove, null, adminId, now);
     return ok(after);
   });
 }

@@ -435,9 +435,14 @@ model PromotionsApproval {
   marketId             String              @map("market_id") @db.VarChar(8)
   tenantId             String              @map("tenant_id")
   promotionId          String              @map("promotion_id") @db.Uuid
-  /// The most one buyer can get, and the limit it was above (CHECK).
+  /// The most one buyer can get from it, and from it with the other promotions of the admin who made
+  /// it. One of the two is above its limit (CHECK).
   worthMinor           BigInt              @map("worth_minor")
   limitMinor           BigInt              @map("limit_minor")
+  togetherMinor        BigInt              @map("together_minor")
+  togetherLimitMinor   BigInt              @map("together_limit_minor")
+  /// The larger budget of a promotion that runs on meanwhile; null when the promotion itself waits.
+  raisedBudgetMinor    BigInt?             @map("raised_budget_minor")
   currency             String              @db.VarChar(3)
   /// PENDING, APPROVED, DECLINED or REPLACED (CHECK).
   status               String

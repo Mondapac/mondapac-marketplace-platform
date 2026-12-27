@@ -1,18 +1,25 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import {
   auditCode,
   PromotionApprovalDeclined,
   PromotionApprovalRequested,
   PromotionApproved,
+  PromotionBudgetChanged,
 } from '../domain/audit';
 import {
-  needsSecondAdmin,
+  countedWorthOf,
+  givesMore,
+  givesUsesBack,
+  isAboveLimits,
   personWorthOf,
+  type PersonLimits,
+  type PersonWorth,
   type PromotionApprovalRecord,
 } from '../domain/person-worth';
 import type { PromotionDraft, PromotionRecord, PromotionStatus } from '../domain/promotion';
 import { adminAccountId } from './caller';
+import { sellerTermsChanged, withdrawOptIns } from './co-funding-consent';
 import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
@@ -25,68 +32,127 @@ import {
 import { auditMoney, locked } from './shared';
 
 // A platform promotion that can give one buyer more than a gift coupon may (a code, or an offer for a
-// manual group) waits for a second admin: PENDING_APPROVAL, and an entry in `promotion_approvals`.
+// manual group) waits for a second admin: an entry in `promotion_approvals`. One that nobody could use
+// yet waits itself (PENDING_APPROVAL). One that ran already is never stopped by a raise, because buyers
+// hold its codes: a larger budget waits in the entry, and any other raise is refused.
 // Every change while it waits makes a new entry, so an entry, and the two-step code given for it,
-// stand for exactly the promotion the second admin read.
+// stand for exactly what the second admin read.
 
-/** The most one buyer may get without a second admin. A Market without gift limits allows none. */
-const limitOf = (settings: PromotionsSettings): bigint =>
-  settings.giftLimits?.perCustomerMonthlyMinor ?? 0n;
+/** What may be given without a second admin. A Market without gift limits allows nothing. */
+const limitsOf = (settings: PromotionsSettings): PersonLimits => ({
+  one: settings.giftLimits?.perCustomerMonthlyMinor ?? 0n,
+  together: settings.giftLimits?.monthlyPerStaffMinor ?? 0n,
+});
 
-/** The status of the platform's promotion after an admin made (`before` null) or changed it. */
-export function statusAfterAdminWrite(
-  settings: PromotionsSettings,
-  before: PromotionRecord | null,
-  after: PromotionDraft,
-): PromotionStatus {
-  const isWaiting = before?.status === 'PENDING_APPROVAL';
-  if (needsSecondAdmin(isWaiting ? null : before, after, limitOf(settings))) {
-    return 'PENDING_APPROVAL';
-  }
-  return before === null || isWaiting ? 'ACTIVE' : before.status;
-}
+/** Nobody can have used it with real money: it is new, it waits, or it is a running test. */
+export const canStillWait = (before: PromotionRecord | null): boolean =>
+  before === null ||
+  before.status === 'PENDING_APPROVAL' ||
+  (before.testMode && before.status === 'ACTIVE');
 
-/** Keeps the entries in step with what was just stored, in the unit that stored it. */
-export async function recordSecondAdminWait(
+/**
+ * What the platform's promotion can give one buyer, when an admin's write needs a second admin; null
+ * when it does not. Counts under a lock on the admin who made it, so that two promotions made at once
+ * cannot each miss the other.
+ */
+export async function worthToApprove(
   deps: PromotionsDependencies,
   context: CallContext,
   settings: PromotionsSettings,
   before: PromotionRecord | null,
-  after: PromotionRecord,
+  after: PromotionDraft,
+  madeBy: Id<'Account'>,
+  now: Temporal.Instant,
+): Promise<PersonWorth | null> {
+  const { market } = context;
+  const own = personWorthOf(after);
+  if (own === 0n) return null;
+  const running = before === null || canStillWait(before) ? null : before;
+  if (running !== null && !givesMore(running, after)) return null;
+  // A platform promotion always has a budget (checkDraft), which bounds the worth.
+  if (own === null) throw new Error('A platform promotion without a budget cannot be weighed.');
+
+  const limits = limitsOf(settings);
+  await deps.promotionApprovals.lockMaker(market, madeBy, now);
+  const monthStart = now
+    .toZonedDateTimeISO(settings.timeZone)
+    .with({ day: 1 })
+    .startOfDay()
+    .toInstant();
+  const made = await deps.promotions.listGivenAlone(market, madeBy, monthStart);
+  const others = made.filter((promotion) => promotion.id !== before?.id);
+  const usedAgain = running !== null && givesUsesBack(running, after) ? [running.id] : [];
+  const received = await deps.redemptions.mostForOneCustomer(market, [
+    ...others.map((promotion) => promotion.id),
+    ...usedAgain,
+  ]);
+  const worthMinor = usedAgain.reduce((sum, id) => sum + (received.get(id) ?? 0n), own);
+  const togetherMinor = others.reduce(
+    (sum, other) => sum + countedWorthOf(other, received.get(other.id) ?? 0n, limits.one),
+    worthMinor,
+  );
+  const worth = { worthMinor, togetherMinor };
+  return isAboveLimits(worth, limits) ? worth : null;
+}
+
+/** The status of a promotion that {@link canStillWait} after an admin wrote it. */
+export const statusAfterAdminWrite = (toApprove: PersonWorth | null): PromotionStatus =>
+  toApprove === null ? 'ACTIVE' : 'PENDING_APPROVAL';
+
+/**
+ * Keeps the entries in step with what an admin just wrote, in the same unit: the one that waited is
+ * closed, and a new one is made when there is something to approve.
+ */
+export async function recordSecondAdminWait(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+  promotion: PromotionRecord,
+  toApprove: PersonWorth | null,
+  raisedBudgetMinor: bigint | null,
   requestedBy: Id<'Account'>,
   now: Temporal.Instant,
 ): Promise<void> {
-  if (before?.status === 'PENDING_APPROVAL') {
-    await deps.promotionApprovals.replaceOpen(context.market, after.id, now);
-  }
-  if (after.status !== 'PENDING_APPROVAL') return;
-  const worthMinor = personWorthOf(after);
-  // A platform promotion always has a budget (checkDraft), which bounds the worth.
-  if (worthMinor === null) throw new Error('A platform promotion without a budget cannot wait.');
+  const { market } = context;
+  const open = await deps.promotionApprovals.openOf(market, promotion.id);
+  // The clock was read before the lock, so the entry may be a moment younger.
+  const at = open === null ? now : notBefore(now, open.requestedAt);
+  if (open !== null) await deps.promotionApprovals.replaceOpen(market, promotion.id, at);
+  if (toApprove === null) return;
+  const limits = limitsOf(settings);
+  const { currency } = promotion;
   const entry: PromotionApprovalRecord = {
     id: deps.ids.next<'PromotionApproval'>(),
-    promotionId: after.id,
-    worthMinor,
-    limitMinor: limitOf(settings),
-    currency: after.currency,
+    promotionId: promotion.id,
+    ...toApprove,
+    limitMinor: limits.one,
+    togetherLimitMinor: limits.together,
+    raisedBudgetMinor,
+    currency,
     status: 'PENDING',
     requestedBy,
-    requestedAt: now,
+    requestedAt: at,
     decidedBy: null,
     decidedAt: null,
   };
-  await deps.promotionApprovals.insert(context.market, entry);
+  await deps.promotionApprovals.insert(market, entry);
   await deps.audit.record(
     context,
-    PromotionApprovalRequested.entry(after.id, {
+    PromotionApprovalRequested.entry(promotion.id, {
       after: {
         approvalId: entry.id,
-        worthForOneBuyer: auditMoney(entry.worthMinor, entry.currency)!,
-        limit: auditMoney(entry.limitMinor, entry.currency)!,
+        worthForOneBuyer: auditMoney(entry.worthMinor, currency)!,
+        limit: auditMoney(entry.limitMinor, currency)!,
+        worthTogether: auditMoney(entry.togetherMinor, currency)!,
+        limitTogether: auditMoney(entry.togetherLimitMinor, currency)!,
+        raisedBudget: auditMoney(raisedBudgetMinor, currency),
       },
     }),
   );
 }
+
+const notBefore = (now: Temporal.Instant, other: Temporal.Instant): Temporal.Instant =>
+  Temporal.Instant.compare(now, other) < 0 ? other : now;
 
 export interface DecidedPromotion {
   readonly promotionId: Id<'Promotion'>;
@@ -120,7 +186,7 @@ async function decidable(
   if (promotion === null) return err({ code: 'promotions.not-found' });
   // Read again under the lock: decided or changed since is not decided on.
   const entry = await deps.promotionApprovals.openOf(context.market, promotion.id);
-  if (entry?.id !== id || promotion.status !== 'PENDING_APPROVAL') {
+  if (entry?.id !== id) {
     return err({ code: 'promotions.invalid-state' });
   }
   const asked = await deps.promotionApprovals.requestersSinceApproval(context.market, promotion.id);
@@ -129,7 +195,8 @@ async function decidable(
 }
 
 /**
- * A second admin approves the promotion as it stands, and it is live (from its start). Always needs a
+ * A second admin approves the promotion as it stands, and it is live (from its start), or the larger
+ * budget of one that runs already, whose state then stays. Always needs a
  * fresh two-step code for this one entry, and nobody who changed the promotion since it was approved
  * last may give it.
  */
@@ -170,14 +237,41 @@ export async function approvePromotion(
       couponApprovalSubject('promotion', id, entry.worthMinor),
     );
     if (!proof.ok) return proof;
-    await deps.promotionApprovals.decide(market, id, 'APPROVED', adminId, now);
-    await deps.promotions.update(market, { ...promotion, status: 'ACTIVE', updatedAt: now });
+    await deps.promotionApprovals.decide(
+      market,
+      id,
+      'APPROVED',
+      adminId,
+      notBefore(now, entry.requestedAt),
+    );
+    const after: PromotionRecord =
+      entry.raisedBudgetMinor === null
+        ? { ...promotion, status: 'ACTIVE', updatedAt: now }
+        : { ...promotion, budgetMinor: entry.raisedBudgetMinor, updatedAt: now };
+    await deps.promotions.update(market, after);
+    if (entry.raisedBudgetMinor !== null) {
+      // A larger budget on a co-funded campaign widens what the opted-in sellers share in.
+      if (sellerTermsChanged(promotion, after)) {
+        await withdrawOptIns(deps, context, promotion.id, now, adminId);
+      }
+      await deps.audit.record(
+        context,
+        PromotionBudgetChanged.entry(promotion.id, {
+          before: { budget: auditMoney(promotion.budgetMinor, promotion.currency) },
+          after: {
+            budget: auditMoney(after.budgetMinor, after.currency),
+            stepUpSessionId: proof.value.sessionId,
+            stepUpVerifiedAt: proof.value.verifiedAt,
+          },
+        }),
+      );
+    }
     await deps.audit.record(
       context,
       PromotionApproved.entry(promotion.id, {
         before: { status: auditCode(promotion.status) },
         after: {
-          status: 'active',
+          status: auditCode(after.status),
           approvalId: id,
           requestedBy: entry.requestedBy,
           worthForOneBuyer: auditMoney(entry.worthMinor, entry.currency)!,
@@ -186,11 +280,14 @@ export async function approvePromotion(
         },
       }),
     );
-    return ok({ promotionId: promotion.id, status: 'ACTIVE' });
+    return ok({ promotionId: promotion.id, status: after.status });
   });
 }
 
-/** A second admin declines the promotion: it is stopped for good. */
+/**
+ * A second admin declines: a promotion that waited is stopped for good, and one that runs keeps the
+ * budget it has.
+ */
 export async function declinePromotion(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -206,20 +303,29 @@ export async function declinePromotion(
     const found = await decidable(deps, context, adminId, id);
     if (!found.ok) return found;
     const { entry, promotion } = found.value;
-    await deps.promotionApprovals.decide(context.market, id, 'DECLINED', adminId, now);
-    await deps.promotions.update(context.market, {
-      ...promotion,
-      status: 'REJECTED',
-      priorApproved: false,
-      updatedAt: now,
-    });
+    await deps.promotionApprovals.decide(
+      context.market,
+      id,
+      'DECLINED',
+      adminId,
+      notBefore(now, entry.requestedAt),
+    );
+    const status = entry.raisedBudgetMinor === null ? 'REJECTED' : promotion.status;
+    if (entry.raisedBudgetMinor === null) {
+      await deps.promotions.update(context.market, {
+        ...promotion,
+        status,
+        priorApproved: false,
+        updatedAt: now,
+      });
+    }
     await deps.audit.record(
       context,
       PromotionApprovalDeclined.entry(promotion.id, {
         before: { status: auditCode(promotion.status) },
-        after: { status: 'rejected', approvalId: id, requestedBy: entry.requestedBy },
+        after: { status: auditCode(status), approvalId: id, requestedBy: entry.requestedBy },
       }),
     );
-    return ok({ promotionId: promotion.id, status: 'REJECTED' });
+    return ok({ promotionId: promotion.id, status });
   });
 }

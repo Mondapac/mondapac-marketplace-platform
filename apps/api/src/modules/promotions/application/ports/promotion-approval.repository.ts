@@ -6,6 +6,11 @@ import type { PromotionApprovalRecord } from '../../domain/person-worth';
  * here is called with the row of the promotion locked, so a promotion has one waiting entry at most.
  */
 export interface PromotionApprovalRepository {
+  /**
+   * Makes the unit wait for any other one that counts what the same admin's promotions give, until
+   * that one ends. Always after the row of the promotion.
+   */
+  lockMaker(market: MarketContext, madeBy: Id<'Account'>, now: Temporal.Instant): Promise<void>;
   /** Closes the entry that waits, if there is one: the promotion was changed. */
   replaceOpen(
     market: MarketContext,
