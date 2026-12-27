@@ -245,6 +245,10 @@ sticky; an `active` older than `maxResultAge` counts as `not-performed` for manu
 (then a recorded `manual-register-check` is needed) and blocks the automatic approval (AC 33).
 Enforced on the server, never only in the page (Hassan L3).
 
+**What the reviewer is shown** (2026-12-27): while revision N waits, the state is measured against N, by the
+same test as the guard: the result N was sent with, or a later one, is `active`; any other is `stale`. The
+submission itself raises the file's version, so the file is the measure only while nothing waits.
+
 ### 3.5 Shop slug: (none) → `held` → `retired`; `held` → (released)
 Held by T1's rule. An admin change retires the old slug for ever (brief s7) only if it was ever
 public, that is held while its seller had an approved revision; an admin change on a seller that

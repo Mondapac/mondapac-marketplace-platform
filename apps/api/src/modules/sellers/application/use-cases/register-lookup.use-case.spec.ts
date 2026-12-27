@@ -925,6 +925,46 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         expect(read.ok && read.value.registerResult).toBeNull();
       });
 
+      it('stays active once the seller submits: the submission moves the file, not its content', async () => {
+        const [number, other] = activeNumbers(code, 2);
+        const t = setUp(code);
+        const { sellerId, context } = seller(t, code);
+        await save(t, context, number);
+        const index = indexOf(t, code, number!);
+        const checked = (await t.registerChecks.find(market(code), sellerId, index))!;
+        t.clock.set(START.add({ hours: 1 }));
+        const key = `${code}|${sellerId}`;
+        const state = t.files.stored.get(key)!;
+        t.files.stored.set(key, {
+          ...state,
+          lastChangedAt: t.clock.now(),
+          version: state.version + 1,
+        });
+        const submit = (identifierIndex: typeof index) =>
+          t.revisions.force(market(code), {
+            id: t.ids.next<'BusinessFileRevision'>(),
+            sellerId,
+            status: 'pending',
+            identifierIndex,
+            createdAt: t.clock.now(),
+            register: { outcome: 'active', mismatches: [], checkedAt: checked.checkedAt },
+          } as unknown as BusinessFileRevision);
+
+        // A submission of another number says nothing about this one.
+        submit(indexOf(t, code, other!));
+        const another = await t.review.execute(reviewer(t, code), { sellerId });
+        expect(another.ok && another.value).toMatchObject({ state: 'stale', blocksApproval: true });
+
+        t.revisions.rows.clear();
+        submit(index);
+        const view = await t.review.execute(reviewer(t, code), { sellerId });
+        expect(view.ok && view.value).toMatchObject({
+          state: 'active',
+          staleReason: null,
+          blocksApproval: false,
+        });
+      });
+
       it('is stale when a name is saved while the register call is waiting (the race)', async () => {
         const [number] = activeNumbers(code, 1);
         const t = setUp(code);

@@ -14,7 +14,9 @@ import {
   type RegisterMismatch,
   type RegisterState,
 } from '../../domain/register-check';
+import { registerStandingOfPending, type RegisterStanding } from '../../domain/review-check';
 import type { AccessUnavailable } from '../draft/draft-support';
+import { sameIndex } from '../tax-registration/tax-standing';
 import type { FileNotFound } from '../draft/draft-view';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import type { RegisterCheckRepository } from '../ports/register-check.repository';
@@ -137,7 +139,13 @@ export class ReviewRegisterCheckRead extends UseCase<
           const registerNameStored =
             file.state.draft.businessNameFromRegister ||
             (await revisions.findWithRegisterName(market, sellerId)).length > 0;
+          const pending = await revisions.findPending(market, sellerId);
           return ok({
+            // Only a submission of this very number: the result is another one's otherwise.
+            submitted:
+              pending !== null && sameIndex(pending.identifierIndex, index)
+                ? { snapshot: pending.register, submittedAt: pending.createdAt }
+                : null,
             registerNameStored,
             identifierSaved: index !== null,
             check,
@@ -149,22 +157,25 @@ export class ReviewRegisterCheckRead extends UseCase<
       );
       if (!read.ok) return err({ code: 'access.unavailable' });
       if (read.value === null) return err({ code: 'file.not-found' });
-      const { identifierSaved, registerNameStored, check, changedAt, fileVersion } = read.value;
+      const { identifierSaved, registerNameStored, submitted, check, changedAt, fileVersion } =
+        read.value;
       const now = clock.now();
-      const state =
-        settings.kind === 'configured'
-          ? registerStateOf(check, now, settings.maxResultAgeDays, changedAt, fileVersion)
-          : 'not-performed';
+      const { state, staleReason } = ((): RegisterStanding => {
+        if (settings.kind !== 'configured') return { state: 'not-performed', staleReason: null };
+        const maxAge = settings.maxResultAgeDays;
+        if (submitted !== null) return registerStandingOfPending(check, submitted, now, maxAge);
+        return {
+          state: registerStateOf(check, now, maxAge, changedAt, fileVersion),
+          staleReason: staleReasonOf(check, now, maxAge, changedAt, fileVersion),
+        };
+      })();
       return ok({
         lookup: settings.kind === 'configured' ? 'configured' : 'none',
         identifierSaved,
         registerNameStored,
         state,
         mismatches: state === 'active' && check !== null ? check.mismatches : [],
-        staleReason:
-          state === 'stale' && settings.kind === 'configured'
-            ? staleReasonOf(check, now, settings.maxResultAgeDays, changedAt, fileVersion)
-            : null,
+        staleReason,
         checkedAt: state === 'not-performed' || check === null ? null : check.checkedAt.toString(),
         checkedBy: state === 'not-performed' || check === null ? null : check.checkedBy.kind,
         blocksSubmit: blocksSubmit(state),

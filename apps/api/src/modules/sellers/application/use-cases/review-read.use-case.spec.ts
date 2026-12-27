@@ -726,6 +726,28 @@ describe.each(['AU', 'ZZ'] as const)('review.read in Market %s', (code) => {
       });
     });
 
+    it('shows the result the submission was sent with, and its differences, as current', async () => {
+      const checkedAt = START.subtract({ minutes: 10 });
+      await addRevision('onboarding', 1, CONTENT, {
+        register: { outcome: 'active', mismatches: ['business-name'], checkedAt },
+      });
+      const by = { kind: 'reviewer', accountId: ids.next<'Account'>() } as const;
+      checks.rows.set(
+        `${market.marketId}|${sellerId}|${Buffer.from(index).toString('hex')}`,
+        // Compared at another version of the file than the one the submission left behind.
+        registerCheckAfter(null, 'active', ['business-name'], checkedAt, by, 99),
+      );
+
+      const result = await useCase().execute(admin(), { sellerId });
+
+      expect(result.ok && result.value.register).toMatchObject({
+        state: 'active',
+        staleReason: null,
+        mismatches: ['business-name'],
+        blocksApproval: false,
+      });
+    });
+
     it('reports a Market with no register as lookup none and blocking', async () => {
       await addRevision('onboarding', 1);
       policy.set(code, { kind: 'none' });
