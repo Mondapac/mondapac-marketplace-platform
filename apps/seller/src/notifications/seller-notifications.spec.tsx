@@ -213,7 +213,10 @@ describe('SellerNotifications of a commission change', () => {
 
   it.each([
     ['order-disputed', /^A buyer's bank disputed the payment of an order\. Its money is on hold$/],
-    ['order-dispute-reminder', /^Reminder: we need your answer about a disputed payment\./],
+    [
+      'order-dispute-reminder',
+      /^Reminder: we need your answer about a disputed payment\. Contact us about this order$/,
+    ],
   ] as const)('words %s and opens its order', async (kind, words) => {
     const item = notice(NEW, { kind: `seller.${kind}`, params: { sellerOrderId: ORDER } });
     counts = [{ unread: 1, newest: item }];

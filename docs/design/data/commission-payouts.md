@@ -388,6 +388,18 @@ One row per decision about a Market's commission value. Nothing here is in force
   (`evidence_due_by`, `seller_lead_days`) and works out the deadline of each group; no new index, a seller has few open disputes.
 - The migration back is refused once a version of `dispute-lead-days` exists: the older code would show other dates.
 
+### 3.18 `dispute_owners`, `dispute_notes`, `dispute_reminders` (accounting PR 3.1; migration 20261225193000)
+- **`dispute_owners`**: PK `(market_id, dispute_id)`; `owner_account_id` null once removed, `version` for optimistic saves, who and when.
+  The only one of the three that is updated. Index `(market_id, owner_account_id)` for the owner filter of the list.
+- **`dispute_notes`**: insert-only. `kind` is `note` or `seller-answer`; a CHECK ties a seller order to an answer and none to a note.
+  `body_ciphertext` is sealed under the buyer's subject key, and a CHECK of its shape refuses a text in clear. The erasure of the buyer
+  destroys the key, so the text is gone while the row, its author and its time stay.
+- **`dispute_reminders`**: insert-only; the latest row of a seller order gives the 24-hour wait, read and written under a lock on the case.
+- All three have a foreign key to `dispute_cases`, so a plain `TRUNCATE` of the cases is refused.
+- In the same migration `notifications.buyer_order_mails`: one row per order email handed to the mail provider (event id, order, seller
+  order, kind, instant; no address and no text), written in the same `runOnce` as the send. Older orders have no rows.
+- The migration back drops the four tables: notes, answers and email records are lost. Roll forward once they are used.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |
@@ -395,7 +407,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 | Seller or customer names, emails, addresses, phone numbers | Ids only; the BFF composes names (PD12) |
 | Bank details, connected-account refs, provider refs | `payments` (ids only: `transferExecutionId`, `bankPayoutId`, fee and dispute ids) |
 | Seller tax numbers (ABN) | `sellers` / `ordering` invoices; only the issuer's own number on statements |
-| Free text, notes | Reason codes (W9) |
+| Free text, notes | Reason codes (W9). One exception: `dispute_notes` (3.18), sealed under the buyer's subject key |
 | A balance column or editable balance | Aggregation over `journal_entries` (PD2) |
 | An `eligible` flag | Derived from `eligible_at`, holds and state (D 4.5) |
 | Amounts in events | Facades and C-P's HTTP reads (Ali A-3) |

@@ -3,6 +3,7 @@ export const adminRest = [
     label: 'Accounting',
     icon: 'wallet',
     items: [
+      'admin/accounting/disputes',
       'admin/accounting/find-the-order',
       'admin/accounting/store-credit',
       'admin/accounting/saved-filters',
