@@ -1195,7 +1195,7 @@ limit zero). Above one of them a second admin decides:
   a batch of codes can all go to one person. Zero in test mode, for a promotion everybody gets without a
   code, and for a seller's own money.
 - **When it is asked:** when a promotion is made, and when a change gives one buyer more: a larger worth, more
-  uses (what one buyer got already then comes on top), the end of a test, or a run that goes on after it
+  uses, or a larger budget where the budget was the bound (what one buyer got already then comes on top), the end of a test, or a run that goes on after it
   ended (for the limit of all together). Any
   other edit asks nobody, so a limit lowered later stops nothing that runs. Making more codes raises
   nothing: the promotion bounds one buyer.

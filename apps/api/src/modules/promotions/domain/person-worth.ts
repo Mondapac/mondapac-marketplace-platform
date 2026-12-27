@@ -31,6 +31,21 @@ const least = (...values: readonly (bigint | null)[]): bigint | null =>
 /** How often one buyer can use it; null is without a limit. */
 const usesOf = (terms: WorthTerms): number | null => terms.maxUsesPerCustomer ?? terms.maxTotalUses;
 
+/** Every use one buyer has, at its full value; null when nothing but the budget bounds it. */
+function allUsesOf(terms: WorthTerms): bigint | null {
+  const perUse = least(perUseOf(terms), terms.maxPerOrderMinor);
+  // Without a limit for each customer, one buyer can use it as often as there are uses.
+  const uses = usesOf(terms);
+  return perUse === null || uses === null ? null : perUse * BigInt(uses);
+}
+
+/** The platform's part, rounded up: a part of a cent above the limit is above the limit. */
+function ofPlatform(terms: WorthTerms, amount: bigint | null): bigint | null {
+  const share = BigInt(platformShareBps(terms.funding, terms.platformSplitBps));
+  if (share === 0n) return 0n;
+  return amount === null ? null : (amount * share + 9_999n) / 10_000n;
+}
+
 /**
  * The most of the platform's money one buyer can get from the promotion: every use that buyer has at
  * its full value, and never more than the whole budget (raising the budget is weighed again).
@@ -39,24 +54,29 @@ const usesOf = (terms: WorthTerms): number | null => terms.maxUsesPerCustomer ??
 export function personWorthOf(terms: WorthTerms): bigint | null {
   if (terms.testMode) return 0n;
   if (!worksLikeGift(terms)) return 0n;
-  const share = BigInt(platformShareBps(terms.funding, terms.platformSplitBps));
-  if (share === 0n) return 0n;
-  const perUse = least(perUseOf(terms), terms.maxPerOrderMinor);
-  // Without a limit for each customer, one buyer can use it as often as there are uses.
-  const uses = usesOf(terms);
-  const worth = least(
-    perUse === null || uses === null ? null : perUse * BigInt(uses),
-    terms.budgetMinor,
-  );
-  // Rounded up: a part of a cent above the limit is above the limit.
-  return worth === null ? null : (worth * share + 9_999n) / 10_000n;
+  return ofPlatform(terms, least(allUsesOf(terms), terms.budgetMinor));
 }
 
-/** The buyer who used it before has uses again: what they got then comes on top of the new worth. */
+/**
+ * Whether a buyer who used it up can use it again: more uses, or a larger budget where the budget was
+ * what bounded one buyer. What they got before then comes on top of the new worth.
+ */
 export function givesUsesBack(before: WorthTerms, after: WorthTerms): boolean {
   const was = usesOf(before);
   const now = usesOf(after);
-  return was !== null && (now === null || now > was);
+  if (was !== null && (now === null || now > was)) return true;
+  const { budgetMinor } = before;
+  if (budgetMinor === null) return false;
+  const all = allUsesOf(before);
+  return (
+    (all === null || all > budgetMinor) &&
+    (after.budgetMinor === null || after.budgetMinor > budgetMinor)
+  );
+}
+
+/** The new worth with what one buyer got before on top; the budget holds for both together. */
+export function worthWithReceived(after: WorthTerms, own: bigint, receivedMinor: bigint): bigint {
+  return least(own + receivedMinor, ofPlatform(after, after.budgetMinor)) ?? own + receivedMinor;
 }
 
 /** Whether it works like a gift: a code, or an offer for a group made by hand. */

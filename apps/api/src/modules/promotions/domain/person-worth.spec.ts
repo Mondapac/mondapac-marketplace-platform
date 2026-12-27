@@ -83,6 +83,13 @@ describe('when a second admin is needed', () => {
       true,
     ],
     ['uses without a limit', terms(), terms({ ...fixed(1n), maxUsesPerCustomer: null }), true],
+    ['a larger budget where the uses bound it', terms(), terms({ budgetMinor: 200_000n }), false],
+    [
+      'a larger budget for smaller uses, where the budget bound it',
+      terms({ maxUsesPerCustomer: 10, budgetMinor: 500n }),
+      terms({ ...fixed(50n), maxUsesPerCustomer: 10, budgetMinor: 1_000n }),
+      true,
+    ],
     ['the end of a test', terms({ testMode: true }), terms(), true],
     ['a test', terms(), terms({ testMode: true, maxUsesPerCustomer: 9 }), false],
     ['no bound any more', terms(), open, true],

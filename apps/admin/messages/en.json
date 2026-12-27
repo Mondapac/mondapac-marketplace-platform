@@ -39371,6 +39371,7 @@
         "until-budget": "It keeps running with a budget of {budget}. After approval the budget is {raised}.",
         "title-budget": "A larger budget waits for a second admin",
         "asked": "Last changed by {who} on {when}.",
+        "asked-budget": "Requested by {who} on {when}.",
         "unnamed": "an admin",
         "own": "You made or changed it, so another Platform Administrator has to decide. Or lower what one buyer can get: set a discount cap, uses per customer or a budget.",
         "own-budget": "You asked for it, so another Platform Administrator has to decide.",

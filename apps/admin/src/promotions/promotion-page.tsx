@@ -338,7 +338,7 @@ export function PromotionPage({
                     budget: money(budgetMinor),
                     raised: raisedBudget,
                   })}{' '}
-              {td('approval.asked', {
+              {td(raisedBudget === null ? 'approval.asked' : 'approval.asked-budget', {
                 who: openApproval.requestedByLabel ?? td('approval.unnamed'),
                 when: formatInstantInZone(openApproval.requestedAt, locale, zone),
               })}

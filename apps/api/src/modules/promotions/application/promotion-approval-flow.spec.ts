@@ -434,6 +434,32 @@ describe.each([['AU'], ['ZZ']] as const)(
       expect((await edited(promotionId, twice)).status).toBe('ACTIVE');
     });
 
+    it('counts what a buyer got already when a larger budget lets them go on', async () => {
+      const many = { maxUsesPerCustomer: 10 };
+      const { id: promotionId } = await created({
+        ...within,
+        ...many,
+        budgetMinor: String(LIMIT),
+      });
+      const smaller = {
+        ...many,
+        reward: { kind: 'FIXED', amountMinor: String(LIMIT / 10n) },
+        budgetMinor: String(LIMIT * 2n),
+      };
+      redemptions.rows.push({
+        promotionId,
+        customerAccountId: BUYER,
+        status: 'CONFIRMED',
+        platformShare: LIMIT,
+      } as unknown as (typeof redemptions.rows)[number]);
+      expect(await edit(promotionId, smaller)).toEqual(REFUSED);
+      // A larger budget of a code whose uses bound it gives one buyer nothing more.
+      const plain = await created({ ...within, code: 'PLAIN' });
+      redemptions.rows.push({ ...redemptions.rows[0]!, promotionId: plain.id });
+      const budget = { promotionId: plain.id, budgetMinor: String(LIMIT * 50n) };
+      expect(value(await setBudget(deps, admin, budget)).budgetMinor).toBe(LIMIT * 50n);
+    });
+
     it('keeps the test mode and the hand-made group of one that ran', async () => {
       const fixed = (path: string) => ({
         ok: false,

@@ -14,6 +14,7 @@ import {
   isAboveLimits,
   personWorthOf,
   worksLikeGift,
+  worthWithReceived,
   type PersonLimits,
   type PersonWorth,
   type PromotionApprovalRecord,
@@ -91,15 +92,16 @@ export async function worthToApprove(
     .toInstant();
   const made = await deps.promotions.listGivenAlone(market, madeBy, monthStart);
   const others = made.filter((promotion) => promotion.id !== before?.id);
-  const usedAgain = running !== null && givesUsesBack(running, after) ? [running.id] : [];
+  const usedAgain = running !== null && givesUsesBack(running, after) ? running.id : null;
   const received = await deps.redemptions.mostForOneCustomer(market, [
     // Only what counts for less than the limit of one can count for more by what was received.
     ...others
       .filter((promotion) => (personWorthOf(promotion) ?? limits.one) < limits.one)
       .map((promotion) => promotion.id),
-    ...usedAgain,
+    ...(usedAgain === null ? [] : [usedAgain]),
   ]);
-  const worthMinor = usedAgain.reduce((sum, id) => sum + (received.get(id) ?? 0n), own);
+  const worthMinor =
+    usedAgain === null ? own : worthWithReceived(after, own, received.get(usedAgain) ?? 0n);
   const togetherMinor = others.reduce(
     (sum, other) => sum + countedWorthOf(other, received.get(other.id) ?? 0n, limits.one),
     worthMinor,
