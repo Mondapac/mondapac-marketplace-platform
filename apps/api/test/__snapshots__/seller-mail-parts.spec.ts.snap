@@ -1115,7 +1115,7 @@ C
 
 exports[`store.tax-difference-closed:no-day-no-page is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "3538cc630251f51ebba6a57dfe22dd7bb511fa54c4157f5992673d40276b1e45",
+  "htmlSha256": "402e5419ef2b63a15aed57e9de6e776735057579315ef2ce40f05da033458f67",
   "subject": "Please check your GST status",
   "text": "MONDAPAC
 --------------------------------------------
@@ -1124,7 +1124,7 @@ Please check your GST status
 
 The business register shows a different GST status from the one you gave us.
 
-Buyers can't buy from your store now, until your GST status is settled. The orders you already have go on as always.
+Buyers can't buy from your store now. Your seller panel says what is missing. The orders you already have go on as always.
 
 Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
 

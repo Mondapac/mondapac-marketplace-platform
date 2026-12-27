@@ -7,11 +7,12 @@ import {
   recheckBatchSize,
   recheckCoversAll,
 } from '../../domain/register-recheck';
-import { lookupPlanOf, reserveMarketBudget } from '../register/register-lookup';
+import { logAnswer, lookupPlanOf, reserveMarketBudget } from '../register/register-lookup';
 import {
   askAboutTarget,
   openTarget,
   relookupTargetOf,
+  type OpenedTarget,
   type RegisterRelookupDependencies,
 } from '../register/register-relookup';
 import type { TaxCheckReader } from '../ports/tax-check.reader';
@@ -130,6 +131,7 @@ export class RecheckRegisters extends UseCase<void, RecheckedRegisters, never> {
           if (checked.error.code !== 'conflict.stale') {
             this.failed(context, sellerId, checked.error.code);
             counts.failed += 1;
+            await this.logTry(context, opened.value.run);
           }
           continue;
         }
@@ -154,6 +156,25 @@ export class RecheckRegisters extends UseCase<void, RecheckedRegisters, never> {
     });
     if (!read.ok) throw new Error('recheck-registers: the read unit failed');
     return read.value;
+  }
+
+  /**
+   * The call was made and nothing of it was kept: the log says so, as a call without an answer. Without
+   * it the seller would be the first in line again an hour later, for ever.
+   */
+  private async logTry(context: CallContext, run: OpenedTarget['run']): Promise<void> {
+    const { unitOfWork, clock } = this.deps;
+    const nothing = {
+      outcome: 'unavailable',
+      tax: { registered: null, registeredFrom: null },
+    } as const;
+    try {
+      await unitOfWork.run(context.market, async () =>
+        ok(await logAnswer(this.deps, context.market, run, nothing, clock.now())),
+      );
+    } catch {
+      this.failed(context, run.sellerId, 'try-not-logged');
+    }
   }
 
   private failed(context: CallContext, sellerId: Id<'Seller'>, code: string): void {

@@ -221,6 +221,11 @@ describe('GST card', () => {
       expect(screen.getByText('Business number not active')).toBeTruthy();
       cleanup();
     }
+    // Also for a seller without a GST answer, with the way to ask again.
+    mount(view({ answer: null, periods: [], checks: [check('cancelled')] }));
+    expect(screen.getByText('Business number not active')).toBeTruthy();
+    expect(button('Check ABN now')).toBeTruthy();
+    cleanup();
     mount(view({ answer: settled, checks: [check('active'), check('cancelled')] }));
     expect(screen.queryByText('Business number not active')).toBeNull();
   });

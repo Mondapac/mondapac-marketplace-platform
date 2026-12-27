@@ -70,6 +70,6 @@ Mina's store is approved, and she is registered for GST. The register could not 
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| **Check ABN now** is not there | This market has no register lookup, or the seller has no GST answer | Select **Confirm with evidence**, or **Record status** when there is no answer |
+| **Check ABN now** is not there | This market has no register lookup | Select **Confirm with evidence**, or **Record status** when there is no answer |
 | "The register couldn't be reached." | The register does not answer now | Try later, or confirm with evidence |
 | You confirmed the status and buyers still cannot buy | The store may be closed for another reason, such as a suspension | Look at the state of the seller at the top of its page |

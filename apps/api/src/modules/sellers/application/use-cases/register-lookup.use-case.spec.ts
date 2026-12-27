@@ -1819,6 +1819,22 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           expect(t.counters.top('lookup.market')).toBe(1);
         });
 
+        it('logs a call whose answer could not be stored, so that the seller waits its turn', async () => {
+          const { t, sellers } = await due(1, saying(true));
+          const [one] = sellers;
+          const index = indexOf(t, code, one!.number);
+          t.relookupDeps.taxControls.differenceDays = () => Promise.reject(new Error('down'));
+          expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 1, stopped: null });
+          expect(await t.registerChecks.latestLog(market(code), one!.sellerId, index, 1)).toEqual([
+            expect.objectContaining({
+              outcome: 'unavailable',
+              checkedBy: { kind: 'job', accountId: null },
+            }),
+          ]);
+          expect((await one!.standing())?.difference ?? null).toBeNull();
+          expect(t.outbox.events).toEqual([]);
+        });
+
         it('asks nobody once the hour has done its part', async () => {
           const { t } = await due(1, saying(false));
           t.taxChecks.load = { approved: 10, askedLastHour: 1, askedLastDay: 1 };

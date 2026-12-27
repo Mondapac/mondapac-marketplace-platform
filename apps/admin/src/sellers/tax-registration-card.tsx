@@ -119,7 +119,7 @@ export function TaxRegistrationCard({
             {t('confirm')}
           </Button>
         ) : null}
-        {approved && view.lookup === 'configured' && answer !== null ? (
+        {approved && view.lookup === 'configured' ? (
           <Button variant="secondary" loading={checking} onClick={() => void check()}>
             {t('check-now')}
           </Button>
@@ -152,13 +152,13 @@ export function TaxRegistrationCard({
           <Banner tone={note.critical ? 'critical' : 'attention'}>{note.text}</Banner>
         )}
         <Buying buying={view?.buying ?? null} />
+        {view === null ? null : <InactiveNumber view={view} />}
         {view === null ? (
           <LoadError message={t('unavailable')} retryLabel={t('retry')} className="p-0" />
         ) : answer === null ? (
           <p className="m-0 text-fg-muted">{t(`none.${view.stage}`)}</p>
         ) : (
           <>
-            <InactiveNumber view={view} />
             <Difference
               answer={answer}
               buying={view.buying ?? null}
