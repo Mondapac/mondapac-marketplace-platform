@@ -1,13 +1,17 @@
 import { useRef, useState } from 'react';
-import type { ApiResult } from '../api/client.ts';
+import type { ApiFailure, ApiResult } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall, type ProofSubject } from '../step-up/step-up.tsx';
 import { taxProblemOf } from './errors.ts';
 
 /**
  * One call of a dialog at a time, with the two-step code asked for when the API needs it. A refusal,
- * a wrong code or a closed code dialog leaves the form as it is; `problem` is a key of `tax.error`.
+ * a wrong code or a closed code dialog leaves the form as it is; `problem` is what `problemOf` makes
+ * of the failure, by default a key of `tax.error`.
  */
-export function useTaxCall(csrfToken: string) {
+export function useTaxCall(
+  csrfToken: string,
+  problemOf: (failure: ApiFailure) => string = taxProblemOf,
+) {
   const call = useGuardedCall();
   const [pending, setPending] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -34,7 +38,7 @@ export function useTaxCall(csrfToken: string) {
     if (result.ok) return result.body;
     if (isStepUpCancelled(result)) return null;
     if (result.failure.status === 401) window.location.assign('/session-ended');
-    else setProblem(taxProblemOf(result.failure));
+    else setProblem(problemOf(result.failure));
     return null;
   }
 

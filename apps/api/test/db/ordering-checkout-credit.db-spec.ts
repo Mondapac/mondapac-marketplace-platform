@@ -44,6 +44,7 @@ import { SetWalletStatus } from '../../src/modules/wallet/application/use-cases/
 import { ReturnCredit } from '../../src/modules/wallet/application/use-cases/return-credit.use-case';
 import { WALLET_AUDIT_ACTIONS } from '../../src/modules/wallet/domain/audit';
 import { WALLET_EVENTS } from '../../src/modules/wallet/domain/events';
+import { startingLimitsReader } from '../../src/modules/wallet/application/testing/starting-limits';
 import { ConfigWalletPolicy } from '../../src/modules/wallet/infrastructure/config-wallet-policy';
 import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastructure/prisma-market-setting.repository';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
@@ -136,6 +137,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       outbox: new RecordingModuleOutbox(WALLET_EVENTS),
       settings: new PrismaMarketSettingRepository(db.service),
       policy: new ConfigWalletPolicy(markets),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
       review: new RecordingReview(),
       audit: { record: () => Promise.resolve() },
       ids,
@@ -208,7 +210,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
     }
     const policy = testOrderingPolicy(markets);
     // No Market may switch it on yet (its config is refused at start-up).
-    policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: 1500n });
+    policy.storeCredit = () => ({ minimumCardMinor: 50n });
+    const limits = { confirmAbove: 1500n };
     const gateway = new FakeGateway();
     gateway.intentPrefix = `pi_${accountId.replaceAll('-', '')}_`;
     // A ciphertext the order store accepts.
@@ -224,6 +227,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       audit: NO_AUDIT,
       gateway,
       wallet: {
+        ownSpendConfirmLimit: () => Promise.resolve(ok(amount(limits.confirmAbove))),
         ownSpendableCredit: (c) => new OwnSpendableCredit(gate, wallet).execute(c, {}),
         holdOwnCredit: (c, r) => new HoldOwnCredit(gate, wallet).execute(c, r),
         releaseOwnCredit: (c, r) => new ReleaseOwnCredit(gate, wallet).execute(c, r),
@@ -272,6 +276,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       inventory,
       events,
       guard,
+      limits,
       cart,
       policy,
       /** What is left of the buyer's promo credit and of their credit from refunds. */
@@ -538,7 +543,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
 
   it('gives an order up when another cart was paid meanwhile and both pass the limit of a day', async () => {
     const buyer = await buyerWith(2n * TOTAL);
-    buyer.policy.storeCredit = () => ({ minimumCardMinor: 50n, confirmAboveMinor: TOTAL });
+    buyer.limits.confirmAbove = TOTAL;
     const first = buyer.cart.lines;
     const other = first.map((line) => ({ ...line, variantId: ids.next<'Variant'>() }));
     const check = buyer.guard.creditSpendCheck.bind(buyer.guard);

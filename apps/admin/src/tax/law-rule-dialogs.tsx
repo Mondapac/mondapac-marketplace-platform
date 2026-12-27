@@ -125,19 +125,25 @@ export function LawRuleChangeDialog({
 
   const problemOf = (i: number): string | undefined => {
     const field = rule.fields[i]!;
-    if (values[i] === null) {
+    const value = values[i]!;
+    if (value === null) {
       if ('options' in field) return t('option-required');
-      return kindOf(field.name) === 'month'
-        ? t('month-required')
+      const kind = kindOf(field.name);
+      return kind === 'month' || kind === 'time'
+        ? t(`${kind}-required`)
         : t('value-invalid', {
             min: valueText(field.name, field.min),
             max: valueText(field.name, field.max),
           });
     }
-    // The buyer is named on invoices that exist: the second limit is never below the first.
-    return field.name === 'buyerDetailsMinor' && values[0] !== null && values[i]! < values[0]!
-      ? t('value-order', { name: fieldName(rule.fields[0]!.name) })
-      : undefined;
+    // What the server refuses about a value beside the one before it.
+    const before = values[i - 1];
+    if (before === null || before === undefined) return undefined;
+    const name = fieldName(rule.fields[i - 1]!.name);
+    if (field.name === 'buyerDetailsMinor' && value < before) return t('value-order', { name });
+    if (field.name === 'minDaysAtPrice' && value > before) return t('value-above', { name });
+    if (field.name === 'quietUntil' && value === before) return t('time-same', { name });
+    return undefined;
   };
   const same = from !== null && rule.fields.every((field, i) => values[i] === from[field.name]);
   const dayProblem =
@@ -229,7 +235,7 @@ export function LawRuleChangeDialog({
           {rule.fields.map((field, i) => {
             const shared = {
               label: t(`field.${field.name}.label`, { currency }),
-              help: t(`field.${field.name}.help`),
+              help: t(`field.${field.name}.help`, { place: placeOf(timeZone) }),
               value: typed[i]!,
               error: tried ? problemOf(i) : undefined,
               onChange: (event: { readonly target: { readonly value: string } }) =>
@@ -267,7 +273,9 @@ export function LawRuleChangeDialog({
               <TextField
                 key={field.name}
                 {...shared}
-                inputMode={kindOf(field.name) === 'amount' ? 'decimal' : 'numeric'}
+                {...(kindOf(field.name) === 'time'
+                  ? { type: 'time' }
+                  : { inputMode: kindOf(field.name) === 'amount' ? 'decimal' : 'numeric' })}
                 autoComplete="off"
                 dir="ltr"
               />

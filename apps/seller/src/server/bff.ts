@@ -73,6 +73,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // way to the goal when another shop brought it.
     'marketing/seller/referrals',
     'marketing/seller/referral',
+    // The extra points the shop gives and pays for (loyalty, marketing plan PR 6.8).
+    'loyalty/seller/shop-points',
     // The seller's own promotions (query: `type`, `limit`): the exclusive discount and cashback are two of them.
     'promotions/seller/promotions',
     // The Discounts super list with its tab counts and its export as a file, and what the form of a
@@ -178,6 +180,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'certification/seller/certificates',
   ]),
   PUT: new Set([
+    // The extra points the shop gives and pays for, off included (loyalty, marketing plan PR 6.8).
+    'loyalty/seller/shop-points',
     // The signed-in member's own display name (profile).
     'identity/seller/profile/display-name',
     // The signed-in member's own time zone and language (profile).

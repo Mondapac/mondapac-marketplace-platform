@@ -170,7 +170,7 @@ function TermsEditor({
   const check = cost.state.kind === 'ready' ? cost.state.check : null;
   const dirty = !isSameTerms(form, saved);
   const guard = useEditorLeaveGuard(dirty, t('title'));
-  const normalRate = percentOf(maxRateBps ?? 0, locale);
+  const normalRate = maxRateBps === null ? null : percentOf(maxRateBps, locale);
 
   // After a publish that failed, the first wrong field takes the focus.
   useEffect(() => {
@@ -195,7 +195,7 @@ function TermsEditor({
     const code = refused[field] ?? (attempts > 0 || touched.has(field) ? local[field] : undefined);
     return code === undefined
       ? undefined
-      : tf(`error.${code}`, { example: exampleAmount(currency), rate: normalRate });
+      : tf(`error.${code}`, { example: exampleAmount(currency), rate: normalRate ?? '' });
   };
   const text = (field: 'goal' | 'goalDays' | 'yearlyLimit') => ({
     value: form[field],

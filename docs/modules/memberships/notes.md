@@ -148,9 +148,10 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   (`applies_to_members`). It is refused when the new version is worse in anything than a version that
   a member still holds. A rejected review does not take the better version from them before their
   period ends.
-- **Notice.** A change that is worse for members of a program that is on starts at least 30 calendar
-  days ahead in the program's zone, when the plan is the default or has members. An unknown change
-  counts as worse and as better. Nothing tells the members yet (FE-20261224-membership-change-notices).
+- **Notice.** A change that is worse for members of a program that is on starts at least the days of the law and
+  tax rule `plan-notice` ahead (ADR-0076, 14 to 365; it starts with 30), calendar days in the program's zone, when the plan is the default or has members. An unknown change
+  counts as worse and as better. The schedule keeps the days it was decided with (`plan_schedules.notice_days`), so a
+  later change of the rule never refuses its start; an unreadable rule answers `memberships.unavailable`. Nothing tells the members yet (FE-20261224-membership-change-notices).
 - **Second person.** A publish in a program that is on, when it lowers a condition, raises a benefit
   or changes a price or a rate, opens a review in System requests (`memberships.plan-publish`), and so
   does turning a program on (`memberships.program-status`). Both take effect at once; a rejected review
@@ -393,7 +394,7 @@ On the buyer site (`apps/web/src/account/club`):
 - FE-20261224-membership-evaluate-buyer-account-check: refuse an erased account in `EvaluateBuyer`
   before a pass or a grant calls it.
 - FE-20261224-membership-members-due-index: an index for the hourly review when the table grows.
-- FE-20261224-membership-change-notices: tell members 30 days before a change that is worse for them.
+- FE-20261224-membership-change-notices: tell members the days of the rule before a change that is worse for them.
 - FE-20261224-membership-schedule-alerts: tell admins when a scheduled publish did not start.
 - FE-20261207-membership-override-ending-reminder: a reminder before an override ends.
 - FE-20261224-club-counted-orders-retention: delete counted orders older than the longest period.

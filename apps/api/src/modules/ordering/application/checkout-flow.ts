@@ -138,6 +138,7 @@ export interface OrderingDependencies {
     | 'releaseHold'
     | 'returnCredit'
     | 'ownSpendableCredit'
+    | 'ownSpendConfirmLimit'
     | 'holdOwnCredit'
     | 'releaseOwnCredit'
   >;
@@ -1026,6 +1027,8 @@ export async function placeOrder<T>(
     cancelledAt: null,
     version: 1,
     taxStrategyId: prices.taxStrategyId,
+    platformRegistered: prices.ownRegistration.registered,
+    platformRegistrationPeriodId: prices.ownRegistration.periodId,
     ...(prices.platformDiscountTax === null
       ? {}
       : { platformDiscountTax: prices.platformDiscountTax }),

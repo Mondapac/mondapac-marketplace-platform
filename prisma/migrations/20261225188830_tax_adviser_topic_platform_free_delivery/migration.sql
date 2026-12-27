@@ -8,4 +8,4 @@ ALTER TABLE "tax"."adviser_answers"
   ADD CONSTRAINT "adviser_answers_topic_check" CHECK ("topic" IN (
     'own-registration', 'unregistered-sellers', 'tax-invoice', 'adjustment-document', 'commission',
     'delivery', 'platform-discounts', 'platform-free-delivery', 'gifts-and-credit', 'costs',
-    'accounting-method'));
+    'accounting-method', 'seller-points'));

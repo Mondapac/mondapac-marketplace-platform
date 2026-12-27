@@ -32,6 +32,7 @@ export const TOPICS = [
   'gifts-and-credit',
   'costs',
   'accounting-method',
+  'seller-points',
 ] as const;
 export type Topic = (typeof TOPICS)[number];
 
@@ -83,7 +84,7 @@ export interface AdviserAnswers {
 }
 
 /** Closed even when confirmed, until all they open is settled (`TOPICS_ON_HOLD` of the API). */
-export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-free-delivery'];
+export const TOPICS_ON_HOLD: readonly Topic[] = ['platform-free-delivery', 'seller-points'];
 
 /** Only an answer that says the plan is right opens its topic. */
 export const isOpen = (state: TopicState): boolean => state === 'answered' || state === 'in-use';

@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { MARKET_COMMISSION_SETTINGS } from './market-commission-change';
 import { TERMS_CHANGE_REASONS } from './payout-terms';
 import { HOLD_REASONS, RELEASE_REASONS } from './payout-hold';
 import type { RewardCloseReason, RewardSourcePart } from './commission-reward';
@@ -283,6 +284,60 @@ export const CommissionRewardsClosed = defineAuditAction({
   },
 });
 
+/** The audit target type of one dated version of a Market commission value (ADR-0077). */
+export const MARKET_COMMISSION_VERSION_TARGET = 'commission-payouts.market-commission-version';
+
+/** The numbers of a value as audited; all null: no lower commission. */
+const commissionValue = {
+  rateBps: auditField.optional(auditField.integer()),
+  reductionBps: auditField.optional(auditField.integer()),
+  floorBps: auditField.optional(auditField.integer()),
+  months: auditField.optional(auditField.integer()),
+};
+/** An admin decided with a two-step code given for exactly this change; the reason stays in the row. */
+const commissionDecision = {
+  setting: auditField.enumOf(MARKET_COMMISSION_SETTINGS),
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin scheduled a new value; `worseForSellers` says which notice it needed. */
+export const MarketCommissionScheduled = defineAuditAction({
+  action: 'commission-payouts.market-commission.schedule',
+  targetType: MARKET_COMMISSION_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { ...commissionValue, supersedesId: auditField.id() },
+  after: {
+    ...commissionValue,
+    ...commissionDecision,
+    startsAt: auditField.instant(),
+    noticeHours: auditField.integer(),
+    worseForSellers: auditField.boolean(),
+  },
+});
+
+/** An admin cancelled a scheduled value before its start. */
+export const MarketCommissionCancelled = defineAuditAction({
+  action: 'commission-payouts.market-commission.cancel',
+  targetType: MARKET_COMMISSION_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { ...commissionValue, startsAt: auditField.instant() },
+  after: commissionDecision,
+});
+
+/** A scheduled value came into force; written by a job shortly after its start. */
+export const MarketCommissionStarted = defineAuditAction({
+  action: 'commission-payouts.market-commission.start',
+  targetType: MARKET_COMMISSION_VERSION_TARGET,
+  actors: ['system'],
+  after: {
+    ...commissionValue,
+    setting: auditField.enumOf(MARKET_COMMISSION_SETTINGS),
+    startsAt: auditField.instant(),
+  },
+});
+
 export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   CommissionRateSet,
   CommissionRateCleared,
@@ -298,4 +353,7 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   PayoutSplitStopped,
   CommissionRewardGranted,
   CommissionRewardsClosed,
+  MarketCommissionScheduled,
+  MarketCommissionCancelled,
+  MarketCommissionStarted,
 ] as const;

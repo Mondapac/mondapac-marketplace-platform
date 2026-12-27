@@ -30,6 +30,11 @@ import {
   type PointsEndReminderRepository,
 } from '../application/ports/points-end-reminder.repository';
 import { PrismaPointsEndReminderRepository } from './prisma-points-end-reminder.repository';
+import {
+  COMMISSION_CHANGE_NOTICE_REPOSITORY,
+  type CommissionChangeNoticeRepository,
+} from '../application/ports/commission-change-notice.repository';
+import { PrismaCommissionChangeNoticeRepository } from './prisma-commission-change-notice.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -90,6 +95,12 @@ import {
 import { PrismaMailTextRepository } from './prisma-mail-text.repository';
 import { MAIL_TEST_LIMIT, type MailTestLimit } from '../application/ports/mail-test-limit';
 import { SubjectMailTestLimit } from './subject-mail-test-limit';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  MARKETING_MAIL_RULES,
+  type MarketingMailRules,
+} from '../application/ports/marketing-mail-rules';
+import { FacadeMarketingMailRules } from './facade-marketing-mail-rules';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
 import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
 import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
@@ -157,6 +168,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     useFactory: (counters: SubjectRateLimits): MailTestLimit => new SubjectMailTestLimit(counters),
   },
   {
+    provide: COMMISSION_CHANGE_NOTICE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionChangeNoticeRepository =>
+      new PrismaCommissionChangeNoticeRepository(prisma),
+  },
+  {
     provide: POINTS_CHANGE_NOTICE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PointsChangeNoticeRepository =>
@@ -220,6 +237,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     provide: PUSH_TRANSPORT,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): PushTransport => new WebPushTransport(config.webPush),
+  },
+  {
+    provide: MARKETING_MAIL_RULES,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): MarketingMailRules =>
+      new FacadeMarketingMailRules(settings),
   },
   {
     provide: NOTIFICATIONS_POLICY,

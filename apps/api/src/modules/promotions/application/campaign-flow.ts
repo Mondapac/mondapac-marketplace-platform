@@ -395,7 +395,7 @@ export async function previewSellerPayout(
   let wasPrice: { readonly eligible: boolean } | null = null;
   if (unit !== null) {
     // The product is not named here, so every sale of the seller counts: never a yes too many.
-    const [eligible = false] = await soldLongEnoughAt(deps, context, settings, [
+    const [eligible = false] = await soldLongEnoughAt(deps, context, [
       {
         unit: { ...unit, sellerId: seller.sellerId, productId: null },
         price: { amount: price.value, currency: settings.currency },

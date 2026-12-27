@@ -18,8 +18,9 @@ refund or panel work is in this package.
 - `PROMOTIONS_FACADE` with `quote` (rule `system`) and `wasPricesEligible` (rule `anonymous`).
   Neither is an HTTP route.
 - Market config `promotions` (AU and the ZZ fixture): line discount cap, seller maximum, step-up
-  amount, free-shipping default, new-seller days, prior-approval threshold, was-price window
-  and the first-order defaults.
+  amount, free-shipping default, new-seller days, prior-approval threshold and
+  the first-order defaults. Its `wasPrice` is only the starting value of the law and tax rule `was-price` (ADR-0076),
+  which the was-price check reads through `WAS_PRICE_RULES`; unreadable, no earlier price is eligible.
 
 ## The switch is runtime
 

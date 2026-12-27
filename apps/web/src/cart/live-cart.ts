@@ -113,6 +113,7 @@ function lowStockOf(value: unknown): number | undefined {
 
 interface Display {
   readonly name: string;
+  readonly productId?: string;
   readonly imageUrl?: string;
 }
 
@@ -130,6 +131,7 @@ function displayOf(value: unknown, photo: PhotoUrl | null): Display | null {
       : undefined;
   return {
     name: label === null ? name : `${name}, ${label}`,
+    ...(productId === null ? {} : { productId }),
     ...(imageUrl === undefined ? {} : { imageUrl }),
   };
 }
@@ -158,6 +160,7 @@ function itemOf(
   return {
     name: display.name,
     sellerId,
+    ...(display.productId === undefined ? {} : { productId: display.productId }),
     ...(sellerName === null ? {} : { sellerName }),
     // The department of the line's category; unknown falls back to the general icon.
     category: departmentOf(line.display, departments),

@@ -9,7 +9,7 @@ Three marketing mails that go out by themselves. john approved their texts on 25
 | `win-back`      | 60 to 67 days after the last paid order. No discount in it for now                                                                                                                                    | the last order |
 
 All three need the customer's consent to `offers` and leave through `sendMarketingMail`: consent asked
-again at the send, two marketing mails a week, quiet hours, an identified sender, the unsubscribe link
+again at the send, the most marketing messages, quiet hours, an identified sender, the unsubscribe link
 (marketing-mail-limits.md). What cannot be told (orders not known, a discount that cannot be read) is no
 mail, or a mail without the promise.
 

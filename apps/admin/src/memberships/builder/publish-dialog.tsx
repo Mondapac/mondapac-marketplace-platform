@@ -97,7 +97,7 @@ export function PublishDialog({
     const code = refused?.fields.find((field) => field.path === path)?.code;
     if (code === undefined) return undefined;
     return p.has(`time-error.${code}` as 'time-error.too-soon')
-      ? p(`time-error.${code}` as 'time-error.too-soon')
+      ? p(`time-error.${code}` as 'time-error.notice', { days: ready?.noticeDays ?? 0 })
       : te('invalid');
   };
   const reasonWrong = reason.trim() === '' || [...reason.trim()].length > REASON_MAX;
@@ -218,6 +218,7 @@ export function PublishDialog({
               {p('notice', {
                 when: instantInZone(ready.earliestStart, locale, ready.timeZone),
                 audience: program.audience,
+                days: ready.noticeDays,
               })}
             </Banner>
           )}

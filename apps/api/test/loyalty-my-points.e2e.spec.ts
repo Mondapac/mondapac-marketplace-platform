@@ -28,6 +28,8 @@ const [REWARD, REDEMPTION, KEY, GOLD] = [uuid(1), uuid(2), uuid(3), uuid(4)];
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
+const SHOP = '01990000-0000-7000-8000-0000000005e1';
+
 describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) => {
   let app: NestExpressApplication | undefined;
   const apps = new SharedTestApps();
@@ -218,8 +220,9 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
       currency: 'AUD',
       divisor: 10_000n,
       rates: [{ fromMinor: 0n, rate: 150 }],
+      shops: [{ sellerId: SHOP, perMajor: 2, productIds: null }],
     });
-    const shown = await call('get', 'mine/earning');
+    const shown = await call('get', `mine/earning?shops=${SHOP}`);
     expect([shown.status, shown.body]).toEqual([
       200,
       {
@@ -227,10 +230,12 @@ describe.each(TEST_MARKETS)("a buyer's points over HTTP in market %s", (code) =>
         currency: 'AUD',
         divisor: '10000',
         rates: [{ fromMinor: '0', rate: 150 }],
+        shops: [{ sellerId: SHOP, perMajor: 2, productIds: null }],
       },
     ]);
     expect(shown.headers['cache-control']).toBe('no-store');
-    expect(calls).toEqual([{ name: 'earning', input: {} }]);
+    expect(calls).toEqual([{ name: 'earning', input: { shops: SHOP } }]);
+    expect((await call('get', 'mine/earning?shop=x')).status).toBe(400);
     next = err({ code: 'loyalty.unavailable' });
     expect((await call('get', 'mine/earning')).status).toBe(503);
   });

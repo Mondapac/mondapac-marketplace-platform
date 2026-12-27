@@ -161,13 +161,14 @@ sale and refund".
   opens something not settled yet stays closed although its answer is confirmed, and the page says "On hold". Today
   `platform-free-delivery`: the adviser did not answer how GST counts on a delivery that Mondapac pays, and checkout has no
   rule for it. The PR that takes the topic off both lists makes sure of that answer and builds the rule; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
-  recording it.
+  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
+  back real payments (ADR-0073 decision 4.5).
 - **Before the release that split the topic** (free delivery on its own): no Market may hold a recorded, confirmed
   answer on `platform-discounts` in `tax.adviser_answers`, or discounts open while old workers still run. Record it after
   every API node and worker runs the release.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
 - **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
-  `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
+  `accounting-method`, `seller-points`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.
 - **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
   `tax.purge-adviser-letters` deletes a letter no answer took, and the content of one whose last answer ended longer ago
@@ -181,3 +182,17 @@ sale and refund".
   2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
 - **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
   how the invoice shows it, for example with Mondapac's part of the price on a line of its own.
+
+## Mondapac's own GST status (tax section PR 1.8, ADR-0073 decision 6, 27 Dec 2026)
+
+- **Table.** `tax.own_registrations`: dated periods, registered or not registered; no period in force means unknown. At most
+  one draft per Market. No migration or seed writes a period, and it is never a setting.
+- **Changes.** Prepare without a code; record and withdraw with a reason and a two-step code. The orders a decision
+  touches are counted again at each decision; when they cannot be counted, the decision is refused (`tax.unavailable`).
+  Audit rows, logs and events never hold the reason. No event is published.
+- **Orders.** Checkout freezes Mondapac's status, period and version on the order. A later correction changes no order.
+- **Payouts.** Real payouts wait while the status is unknown (`OwnTaxStatusPrerequisite`); test payouts go on.
+- **Delivery.** The GST on delivery is the version's rate in all three states (ADR-0073, note of 27 December 2026).
+- **Release.** Migrations first, then every API and worker node, then the admin panel. Record the first status only when
+  every node is new: an old node would place orders without it. After that, rolling back the order columns is refused.
+- **For PR 3.4:** freeze the commission's rate beside the status; `own-registration` and `commission` must both be open.
