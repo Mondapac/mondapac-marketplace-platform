@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
+  LateTransfer,
   PayoutPage,
   PayoutRepository,
   PayoutWithItems,
@@ -120,6 +121,9 @@ const afterCursor = (page: PayoutPage) =>
           { createdAt: toDate(page.after.createdAt), id: { lt: page.after.id } },
         ],
       };
+
+/** The journal kinds the application writes; the others come from triggers on the payout. */
+export const LATE_KINDS = ['transfer-after-abandon', 'late-transfer-returned'] as const;
 
 const NEWEST_FIRST = [{ createdAt: 'desc' as const }, { id: 'desc' as const }];
 
@@ -318,6 +322,11 @@ export class PrismaPayoutRepository implements PayoutRepository {
       where: { marketId: market.marketId, sellerId, state: { in: [...COUNTED_STATES] } },
       select: { id: true, state: true, nettedMinor: true },
     });
+    const late = await tx.commissionPayoutsPayoutPosting.groupBy({
+      by: ['currency'],
+      where: { marketId: market.marketId, sellerId, kind: { in: [...LATE_KINDS] } },
+      _sum: { receivableMinor: true },
+    });
     const countedIds = new Set(counted.map((payout) => payout.id));
     const itemAmounts = new Map<Id<'SellerOrder'>, bigint>();
     const takenAmounts = new Map<Id<'SellerOrder'>, bigint>();
@@ -330,8 +339,89 @@ export class PrismaPayoutRepository implements PayoutRepository {
       itemAmounts,
       takenAmounts,
       nettedTotal: counted.reduce((sum, payout) => sum + payout.nettedMinor, 0n),
+      lateTransfers: new Map(late.map((row) => [row.currency, row._sum.receivableMinor ?? 0n])),
       hasPaid: counted.some((payout) => payout.state === 'paid'),
     };
+  }
+
+  async findLateTransfer(
+    market: MarketContext,
+    payoutId: Id<'Payout'>,
+  ): Promise<LateTransfer | null> {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayoutPosting.findMany({
+      where: { marketId: market.marketId, payoutId, kind: { in: [...LATE_KINDS] } },
+    });
+    const arrived = rows.find((row) => row.kind === 'transfer-after-abandon');
+    if (arrived === undefined || arrived.transferExecutionId === null) return null;
+    const returns = rows.filter((row) => row.kind === 'late-transfer-returned');
+    return {
+      transferExecutionId: arrived.transferExecutionId,
+      amount: arrived.receivableMinor,
+      returned: returns.reduce((sum, row) => sum + row.cashMinor, 0n),
+      returns: returns.length,
+      postedAt: toInstant(arrived.postedAt),
+    };
+  }
+
+  async postLateTransfer(
+    market: MarketContext,
+    payout: Payout,
+    transferExecutionId: string,
+    at: Temporal.Instant,
+  ) {
+    await this.postLate(market, payout, {
+      kind: 'transfer-after-abandon',
+      seq: 1,
+      receivable: payout.transfer,
+      transferExecutionId,
+      at,
+    });
+  }
+
+  async postLateReturn(
+    market: MarketContext,
+    payout: Payout,
+    late: LateTransfer,
+    amount: bigint,
+    at: Temporal.Instant,
+  ) {
+    await this.postLate(market, payout, {
+      kind: 'late-transfer-returned',
+      seq: late.returns + 1,
+      receivable: -amount,
+      transferExecutionId: late.transferExecutionId,
+      at,
+    });
+  }
+
+  private async postLate(
+    market: MarketContext,
+    payout: Payout,
+    posting: {
+      readonly kind: (typeof LATE_KINDS)[number];
+      readonly seq: number;
+      readonly receivable: bigint;
+      readonly transferExecutionId: string;
+      readonly at: Temporal.Instant;
+    },
+  ) {
+    await this.prisma.tx(market).commissionPayoutsPayoutPosting.create({
+      data: {
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        payoutId: payout.id,
+        sellerId: payout.sellerId,
+        currency: payout.currency,
+        kind: posting.kind,
+        seq: posting.seq,
+        payableMinor: 0n,
+        inTransitMinor: 0n,
+        receivableMinor: posting.receivable,
+        cashMinor: -posting.receivable,
+        transferExecutionId: posting.transferExecutionId,
+        postedAt: toDate(posting.at),
+      },
+    });
   }
 
   async listByState(market: MarketContext, states: readonly PayoutState[], limit: number) {
@@ -341,6 +431,31 @@ export class PrismaPayoutRepository implements PayoutRepository {
       take: limit,
     });
     return rows.map(toPayout);
+  }
+
+  async listApprovedBySlot(market: MarketContext, limit: number) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: { marketId: market.marketId, state: 'approved' },
+      orderBy: [{ slotAt: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toPayout);
+  }
+
+  async findNewest(market: MarketContext, sellerId: Id<'Seller'>) {
+    const row = await this.prisma.tx(market).commissionPayoutsPayout.findFirst({
+      where: { marketId: market.marketId, sellerId },
+      orderBy: NEWEST_FIRST,
+    });
+    return row === null ? null : toPayout(row);
+  }
+
+  async sumInstructing(market: MarketContext, currency: string) {
+    const sum = await this.prisma.tx(market).commissionPayoutsPayout.aggregate({
+      where: { marketId: market.marketId, state: 'instructing', currency },
+      _sum: { transferMinor: true },
+    });
+    return sum._sum.transferMinor ?? 0n;
   }
 
   async list(

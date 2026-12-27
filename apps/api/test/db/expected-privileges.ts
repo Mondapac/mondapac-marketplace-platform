@@ -852,6 +852,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
+    // Its start is recorded once and stays.
+    'commission_payouts.market_commission_starts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
     // moves with the movements, which are insert-only; a source closes and a hold settles once.
     'commission_payouts.commission_reward_sources': {
@@ -943,6 +948,23 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.payout_items': { table: ['INSERT', 'SELECT'], columnUpdate: ['freed_at'] },
+    'commission_payouts.payout_funding_checks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'available_minor',
+        'checked_at',
+        'needed_minor',
+        'outcome',
+        'pending_minor',
+        'refused_at',
+        'short_alerted_at',
+        'unreadable_alerted_at',
+        'waiting_count',
+        'waiting_minor',
+      ],
+    },
+    // The journal of payout money (accounting 1.2): added to and read only.
+    'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -974,6 +996,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['reason_code', 'status', 'updated_at', 'updated_by_account_id', 'version'],
     },
+    // Commission and money settings PR 6: a version is written once, then approved, cancelled or announced.
+    'wallet.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'announced_at',
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
+    'wallet.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Admin credit (package 2a): a request is written once and decided once; a day row is
     // written once and then only locked. Neither is ever deleted (a trigger refuses it).
     'wallet.admin_credit_requests': {
@@ -1891,6 +1927,20 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'tax.adviser_letters': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: ['purged_at'] },
+    // Tax: a period of Mondapac's own registration is inserted or removed as a draft, recorded and ended.
+    'tax.own_registrations': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'ended_at',
+        'ended_by',
+        'record_reason',
+        'recorded_at',
+        'recorded_by',
+        'status',
+        'version',
+        'withdraw_reason',
+      ],
+    },
     // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
     'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a
@@ -2318,6 +2368,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'loyalty.correction_months': { table: ['INSERT', 'SELECT'], columnUpdate: ['points'] },
     'loyalty.liability_alerts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'loyalty.redemption_switches': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Marketing PR 6.8: prices, terms and charges are append-only; a charge is only marked as posted.
+    'loyalty.shop_prices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'loyalty.shop_points': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['reversed', 'settled_at', 'state'],
+    },
+    'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {
@@ -2728,6 +2786,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // Marketing PR 6.2: one row per buyer and version of the points program; only the attempts and the
     // sent instant are updated; deleted by retention after 500 days.
     'notifications.points_change_notices': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
+    },
+    // Commission settings PR 2 (ADR-0077): one row per seller, change and moment, the same way.
+    'notifications.commission_change_notices': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['attempts', 'next_try_at', 'sent_at'],
     },

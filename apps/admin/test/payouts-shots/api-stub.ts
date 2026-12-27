@@ -65,6 +65,7 @@ function detail(payoutId: string) {
     accountReadiness: payoutId === id(101) ? 'not-ready' : 'ready',
     lastBankChangeAt: '2026-11-02T03:00:00Z',
     bankChangeKnown: true,
+    lateTransfer: null,
     limits: {
       perTransfer: aud('500000'),
       todayTotal: aud('1500000'),
@@ -76,6 +77,24 @@ function detail(payoutId: string) {
 }
 
 export const splitPayout = detail(id(106)) as PayoutDetail;
+
+/** Payout 00000105 was given up as not sent, and its transfer went out after all. */
+const late = (returned: string, credit: string, accountUnderReview: boolean): PayoutDetail =>
+  ({
+    ...detail(id(105)),
+    lateTransfer: {
+      amount: aud('391725'),
+      postedAt: '2026-11-19T04:20:00Z',
+      returned: aud(returned),
+      sellerCredit: aud(credit),
+      accountUnderReview,
+    },
+  }) as PayoutDetail;
+export const latePayouts: Record<string, PayoutDetail> = {
+  '?late': late('0', '0', false),
+  '?late-account': late('0', '0', true),
+  '?late-credit': late('391725', '128000', false),
+};
 
 export function callApi(_method: string, path: string) {
   if (path.startsWith('commission-payouts/admin/payouts?')) {

@@ -577,6 +577,42 @@ export const MAILS = {
       sentWhen: 'once, a week after the approval when there is no product yet',
     },
   ),
+  'notifications.seller-commission-rate-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-commission-rate-change'],
+    {
+      name: 'Commission change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: '30 days or more before the commission goes up',
+    },
+  ),
+  'notifications.seller-commission-rate-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-commission-rate-kept'],
+    {
+      name: 'Commission change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a commission change the seller was told about is cancelled',
+    },
+  ),
+  'notifications.seller-exclusive-commission-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-exclusive-commission-change'],
+    {
+      name: 'Exclusive customer commission change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: '30 days or more before the commission for new exclusive customers gets worse',
+    },
+  ),
+  'notifications.seller-exclusive-commission-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-exclusive-commission-kept'],
+    {
+      name: 'Exclusive customer change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a change for exclusive customers the seller was told about is cancelled',
+    },
+  ),
   'catalog.brand-proposal.approved': sellerTyped(CATALOG_MAILS['catalog.brand-proposal.approved'], {
     name: 'Brand approved',
     topic: 'products',
@@ -861,7 +897,7 @@ export const registeredMailId = (id: string): RegisteredMailId | null =>
 
 /**
  * The mails with typed parts whose texts have translation keys: those to a customer. The account mails of
- * `identity` are sent in the Market's language until email texts plan PR 1.4.
+ * `identity` read them through `MAIL_TRANSLATIONS`.
  */
 export const TRANSLATED_MAILS = {
   ...ORDER_MAILS,

@@ -1,5 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type {
+  FundingCheck,
+  FundingCheckUpdate,
+  PayoutFundingRepository,
+} from '../../src/modules/commission-payouts/application/ports/payout-funding.repository';
 import type { LedgerRepository } from '../../src/modules/commission-payouts/application/ports/ledger.repository';
 import type {
   AbandonAnswer,
@@ -7,12 +12,16 @@ import type {
   PaymentsPayouts,
   PayoutPolicy,
   PayoutPrerequisites,
+  PrerequisiteAnswer,
   PermitAnswer,
+  PlatformBalance,
   SellerPayoutAccess,
   SellerZone,
+  StoredTransfer,
   TransferLookup,
 } from '../../src/modules/commission-payouts/application/ports/payout-gateways';
 import type {
+  LateTransfer,
   PayoutPage,
   PayoutRepository,
   PayoutWithItems,
@@ -42,6 +51,8 @@ const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.ma
 export class MemoryPayouts implements PayoutRepository {
   readonly rows = new Map<string, Payout>();
   readonly itemRows = new Map<string, readonly PayoutItem[]>();
+  /** The late transfers of the journal, by payout. */
+  readonly lateRows = new Map<string, LateTransfer>();
   /** Counts `change` calls that lost the compare-and-set. */
   lostChanges = 0;
 
@@ -175,7 +186,55 @@ export class MemoryPayouts implements PayoutRepository {
         if (counted) takenAmounts.set(item.sellerOrderId, item.amount);
       }
     }
-    return Promise.resolve({ itemAmounts, takenAmounts, nettedTotal, hasPaid });
+    const lateTransfers = new Map<string, bigint>();
+    for (const [k, late] of this.lateRows.entries()) {
+      const payout = this.rows.get(k)!;
+      if (!inMarket(market, k) || payout.sellerId !== sellerId) continue;
+      const owed = lateTransfers.get(payout.currency) ?? 0n;
+      lateTransfers.set(payout.currency, owed + late.amount - late.returned);
+    }
+    return Promise.resolve({ itemAmounts, takenAmounts, nettedTotal, lateTransfers, hasPaid });
+  }
+  findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>) {
+    return Promise.resolve(this.lateRows.get(key(market, payoutId)) ?? null);
+  }
+  postLateTransfer(
+    market: MarketContext,
+    payout: Payout,
+    transferExecutionId: string,
+    at: Temporal.Instant,
+  ) {
+    const k = key(market, payout.id);
+    if (this.rows.get(k)?.state !== 'not-sent' || this.lateRows.has(k)) {
+      throw new Error('payout_postings: not a late transfer of a payout that was not sent');
+    }
+    this.lateRows.set(k, {
+      transferExecutionId,
+      amount: payout.transfer,
+      returned: 0n,
+      returns: 0,
+      postedAt: at,
+    });
+    return Promise.resolve();
+  }
+  postLateReturn(market: MarketContext, payout: Payout, late: LateTransfer, amount: bigint) {
+    const k = key(market, payout.id);
+    const stored = this.lateRows.get(k);
+    if (
+      stored === undefined ||
+      stored.transferExecutionId !== late.transferExecutionId ||
+      stored.returns !== late.returns ||
+      amount <= 0n ||
+      stored.returned + amount > stored.amount
+    ) {
+      throw new Error('payout_postings: not a return of this late transfer');
+    }
+    this.lateRows.set(k, {
+      ...stored,
+      returned: stored.returned + amount,
+      returns: stored.returns + 1,
+    });
+    return Promise.resolve();
   }
   listByState(market: MarketContext, states: readonly PayoutState[], limit: number) {
     return Promise.resolve(
@@ -188,6 +247,36 @@ export class MemoryPayouts implements PayoutRepository {
             a.id.localeCompare(b.id),
         )
         .slice(0, limit),
+    );
+  }
+  listApprovedBySlot(market: MarketContext, limit: number) {
+    const at = (instant: Temporal.Instant) => instant.epochMilliseconds;
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(([k, row]) => inMarket(market, k) && row.state === 'approved')
+        .map(([, row]) => row)
+        .sort(
+          (a, b) =>
+            at(a.slotAt) - at(b.slotAt) ||
+            at(a.createdAt) - at(b.createdAt) ||
+            a.id.localeCompare(b.id),
+        )
+        .slice(0, limit),
+    );
+  }
+  findNewest(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(
+      this.newestFirst(this.of(market, sellerId), { limit: 1, after: null })[0] ?? null,
+    );
+  }
+  sumInstructing(market: MarketContext, currency: string) {
+    return Promise.resolve(
+      [...this.rows.entries()]
+        .filter(
+          ([k, row]) =>
+            inMarket(market, k) && row.state === 'instructing' && row.currency === currency,
+        )
+        .reduce((sum, [, row]) => sum + row.transfer, 0n),
     );
   }
   list(market: MarketContext, filter: { readonly state: PayoutState | null }, page: PayoutPage) {
@@ -296,7 +385,7 @@ export class ScriptedAccess implements SellerPayoutAccess {
 }
 
 export class ScriptedPrerequisites implements PayoutPrerequisites {
-  answer: 'ok' | 'second-factor-required' | 'unavailable' = 'ok';
+  answer: PrerequisiteAnswer = 'ok';
   check() {
     return Promise.resolve(this.answer);
   }
@@ -314,8 +403,16 @@ export interface PermitCall extends InstructCall {
   readonly proofSubject: string;
 }
 
+/** The currency of each test Market. */
+export const MARKET_CURRENCIES: Readonly<Record<string, string>> = { AU: 'AUD', ZZ: 'JPY' };
+
 /** payments as the payout code sees it: ready accounts, a scripted answer to each call, a log. */
 export class ScriptedPayments implements PaymentsPayouts {
+  constructor(
+    private readonly currencyOf: (market: MarketContext) => string = (market) =>
+      MARKET_CURRENCIES[market.marketId]!,
+    private readonly now: () => Temporal.Instant = () => Temporal.Instant.fromEpochMilliseconds(0),
+  ) {}
   readonly ready = new Set<string>();
   readonly instructed: InstructCall[] = [];
   readonly abandoned: string[] = [];
@@ -327,6 +424,8 @@ export class ScriptedPayments implements PaymentsPayouts {
   readonly accountChanges = new Map<string, Temporal.Instant>();
   accountChangeUnavailable = false;
   readonly transfers = new Map<string, TransferLookup>();
+  /** The stored transfers by their own id, for the ones no payout holds. */
+  readonly stored = new Map<string, StoredTransfer>();
   unavailable = false;
   instructAnswer: InstructAnswer | 'unavailable' = { kind: 'accepted', transferExecutionId: '' };
   abandonAnswer: AbandonAnswer | 'unavailable' = { kind: 'abandoned' };
@@ -347,6 +446,18 @@ export class ScriptedPayments implements PaymentsPayouts {
       currency: request.currency,
     });
     return Promise.resolve(this.instructAnswer);
+  }
+  /** What the platform has at Stripe: enough for everything unless a test says otherwise. */
+  balance: { readonly availableMinor: bigint; readonly pendingMinor: bigint } | 'unavailable' = {
+    availableMinor: 1_000_000_000n,
+    pendingMinor: 0n,
+  };
+  balanceReads = 0;
+  platformBalance({ market }: CallContext): Promise<PlatformBalance | 'unavailable'> {
+    this.balanceReads += 1;
+    if (this.balance === 'unavailable') return Promise.resolve('unavailable' as const);
+    const readAt = this.now();
+    return Promise.resolve({ ...this.balance, currency: this.currencyOf(market), readAt });
   }
   permitAboveLimit(_context: CallContext, request: PermitCall) {
     this.permitted.push({ ...request });
@@ -377,9 +488,34 @@ export class ScriptedPayments implements PaymentsPayouts {
       ),
     );
   }
+  transferOf(_context: CallContext, transferExecutionId: string) {
+    if (this.lookupUnavailable) return Promise.resolve('unavailable' as const);
+    return Promise.resolve(this.stored.get(transferExecutionId) ?? null);
+  }
   abandon(_context: CallContext, instructionKey: string) {
     this.abandoned.push(instructionKey);
     return Promise.resolve(this.abandonAnswer);
+  }
+}
+
+/** The funding checks, keyed like the table by Market and currency. */
+export class MemoryPayoutFunding implements PayoutFundingRepository {
+  readonly rows = new Map<string, FundingCheck>();
+  find(market: MarketContext, currency: string) {
+    return Promise.resolve(this.rows.get(key(market, currency)) ?? null);
+  }
+  save(market: MarketContext, { refusedAt, ...check }: FundingCheckUpdate) {
+    const stored = this.rows.get(key(market, check.currency));
+    this.rows.set(key(market, check.currency), {
+      ...check,
+      refusedAt: refusedAt ?? stored?.refusedAt ?? null,
+    });
+    return Promise.resolve();
+  }
+  noteRefusal(market: MarketContext, currency: string, at: Temporal.Instant) {
+    const stored = this.rows.get(key(market, currency));
+    if (stored !== undefined) this.rows.set(key(market, currency), { ...stored, refusedAt: at });
+    return Promise.resolve();
   }
 }
 

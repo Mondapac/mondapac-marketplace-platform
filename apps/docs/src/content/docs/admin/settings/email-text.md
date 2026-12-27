@@ -1,7 +1,7 @@
 ---
 title: Change the text of an email
 description: Write your own words for an email, look at it as its reader does, publish it and go back to an earlier text.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/emails/[mail]
   - admin:/settings/emails/open/[textId]

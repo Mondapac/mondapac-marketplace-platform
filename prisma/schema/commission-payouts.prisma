@@ -52,9 +52,27 @@ model CommissionPayoutsMarketCommissionVersion {
 
   follows   CommissionPayoutsMarketCommissionVersion?  @relation("MarketCommissionChain", fields: [marketId, setting, supersedesId], references: [marketId, setting, id], map: "market_commission_versions_supersedes_fkey", onDelete: Restrict, onUpdate: Restrict)
   followers CommissionPayoutsMarketCommissionVersion[] @relation("MarketCommissionChain")
+  start     CommissionPayoutsMarketCommissionStart?
 
   @@unique([marketId, setting, id])
+  /// The target of the foreign key of `market_commission_starts`, which carries the Market (PM6).
+  @@unique([marketId, id])
   @@map("market_commission_versions")
+  @@schema("commission_payouts")
+}
+
+/// The start of a version was recorded (commission settings PR 2): the audit row and the event of a start
+/// are written once, in the unit of this row. It never decides which value holds.
+model CommissionPayoutsMarketCommissionStart {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  versionId  String   @map("version_id") @db.Uuid
+  tenantId   String   @map("tenant_id")
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  version CommissionPayoutsMarketCommissionVersion @relation(fields: [marketId, versionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, versionId])
+  @@map("market_commission_starts")
   @@schema("commission_payouts")
 }
 
@@ -64,6 +82,8 @@ model CommissionPayoutsMarketCommissionVersion {
 /// `dispute-reinstate` a credit (only allowed by the CHECK so far). `cashback-seller` is a debit:
 /// the cashback a seller funded for its exclusive customer (customers phase 4c);
 /// `refund-cashback-seller` is a credit: what a refund took back of it (phase 4c-2).
+/// `seller-points` and `seller-points-tax` are debits: what the seller pays for its extra points, and
+/// the tax on it (ADR-0081); `refund-seller-points` and `refund-seller-points-tax` give it back.
 /// `commission-tax` is a debit, the tax on the platform's commission, and `refund-commission-tax` a
 /// credit, what a refund gave back of it (ADR-0073; read only, nothing writes them yet). Insert-only: a trigger refuses
 /// UPDATE, DELETE and TRUNCATE and the application role holds only SELECT and INSERT. A
@@ -77,11 +97,12 @@ model CommissionPayoutsLedgerEntry {
   /// ordering ids (plain, no foreign key across schemas).
   orderId       String   @map("order_id") @db.Uuid
   sellerOrderId String   @map("seller_order_id") @db.Uuid
-  /// Null for `shipping`, `refund-shipping`, the dispute kinds and the two cashback kinds only (CHECK).
+  /// Null for `shipping`, `refund-shipping`, the dispute kinds, the two cashback kinds and the four points kinds only (CHECK).
   orderLineId   String?  @map("order_line_id") @db.Uuid
   /// sale, shipping, commission, refund-sale, refund-shipping, refund-commission, dispute-debit,
-  /// dispute-reinstate, cashback-seller, refund-cashback-seller, commission-tax or
-  /// refund-commission-tax (CHECK).
+  /// dispute-reinstate, cashback-seller, refund-cashback-seller, commission-tax,
+  /// refund-commission-tax, seller-points, seller-points-tax, refund-seller-points or
+  /// refund-seller-points-tax (CHECK).
   kind          String
   /// Minor units of `currency`, never negative (CHECK); the kind gives the direction.
   amount        BigInt
@@ -105,7 +126,7 @@ model CommissionPayoutsLedgerEntry {
   /// WHERE reward_amount IS NOT NULL (migration 20261225185500, CONCURRENTLY) serves its cost.
   rewardAmount  BigInt?  @map("reward_amount")
   /// The refund (or dispute) a reversal row comes from, or the promotions credit of a
-  /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, a plain id; null for sale, shipping,
+  /// `cashback-seller` row, or the promotions clawback of a `refund-cashback-seller` row, or loyalty's charge of a points row, a plain id; null for sale, shipping,
   /// commission and commission-tax and not null for every other kind (CHECK).
   sourceId      String?  @map("source_id") @db.Uuid
   /// When the fact happened (the payment confirmed the order).
@@ -118,6 +139,8 @@ model CommissionPayoutsLedgerEntry {
   @@index([marketId, sellerId, recordedAt(sort: Desc), id(sort: Desc)])
   @@index([marketId, orderId], map: "ledger_entries_market_id_order_id_idx")
   @@index([marketId, sellerOrderId])
+  /// The whole Market by time: the preview of a commission change, and the accounting lists.
+  @@index([marketId, recordedAt(sort: Desc), id(sort: Desc)])
   @@map("ledger_entries")
   @@schema("commission_payouts")
 }
@@ -518,7 +541,8 @@ model CommissionPayoutsPayout {
   /// with the approval, on a part that holds a single seller order worth more than the limit.
   aboveLimitReason      String?   @map("above_limit_reason")
 
-  items CommissionPayoutsPayoutItem[]
+  items    CommissionPayoutsPayoutItem[]
+  postings CommissionPayoutsPayoutPosting[]
 
   @@unique([marketId, id, sellerId, currency], map: "payouts_market_id_id_seller_id_currency_key")
   @@index([marketId, state, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_state_created_at_id_idx")
@@ -526,6 +550,39 @@ model CommissionPayoutsPayout {
   @@index([marketId, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_created_at_id_idx")
   @@index([marketId, instructingAt], map: "payouts_market_id_instructing_at_idx")
   @@map("payouts")
+  @@schema("commission_payouts")
+}
+
+/// The journal of payout money (accounting 1.2): one balanced row for each time the money of a
+/// payout moves between what is owed to the seller, what is in transit, what the seller owes and the
+/// platform's cash. A debit is positive, a credit negative. Triggers on `payouts` write the kinds
+/// of the payout's own states; the application writes only a transfer that arrived after its payout
+/// ended as not sent, and what Stripe took back of it. Insert-only. The CHECKs, the guard, the
+/// partial indexes and the grants are hand-written in the migration.
+model CommissionPayoutsPayoutPosting {
+  marketId            String   @map("market_id") @db.VarChar(8)
+  payoutId            String   @map("payout_id") @db.Uuid
+  /// payout-instructed | payout-netting | payout-unwound | transfer-settled |
+  /// transfer-after-abandon | late-transfer-returned (CHECK).
+  kind                String
+  /// 1, except for the second and later returns of one late transfer.
+  seq                 Int      @db.SmallInt
+  tenantId            String   @map("tenant_id")
+  sellerId            String   @map("seller_id") @db.Uuid
+  currency            String   @db.Char(3)
+  payableMinor        BigInt   @map("payable_minor")
+  inTransitMinor      BigInt   @map("in_transit_minor")
+  /// Only the two late kinds are a debt no other record knows; the netting kinds repeat what the
+  /// payout says, so the sum of this column over all kinds is not what a seller owes.
+  receivableMinor     BigInt   @map("receivable_minor")
+  cashMinor           BigInt   @map("cash_minor")
+  transferExecutionId String?  @map("transfer_execution_id") @db.Uuid
+  postedAt            DateTime @map("posted_at") @db.Timestamptz(6)
+
+  payout CommissionPayoutsPayout @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: NoAction, onUpdate: NoAction, map: "payout_postings_payout_fkey")
+
+  @@id([marketId, payoutId, kind, seq])
+  @@map("payout_postings")
   @@schema("commission_payouts")
 }
 
@@ -547,6 +604,31 @@ model CommissionPayoutsPayoutItem {
 
   @@id([marketId, payoutId, sellerOrderId])
   @@map("payout_items")
+  @@schema("commission_payouts")
+}
+
+/// What the last payout run found about the platform's Stripe balance, one row per Market and currency
+/// (accounting 1.1). Overwritten by each run; never deleted.
+model CommissionPayoutsPayoutFundingCheck {
+  marketId            String    @map("market_id") @db.VarChar(8)
+  currency            String    @db.Char(3)
+  tenantId            String    @map("tenant_id")
+  checkedAt           DateTime  @map("checked_at") @db.Timestamptz(6)
+  /// enough, short or unreadable (CHECK).
+  outcome             String
+  /// Null exactly when the balance could not be read; below zero when the platform owes Stripe.
+  availableMinor      BigInt?   @map("available_minor")
+  pendingMinor        BigInt?   @map("pending_minor")
+  neededMinor         BigInt    @map("needed_minor")
+  waitingMinor        BigInt    @map("waiting_minor")
+  waitingCount        Int       @map("waiting_count")
+  /// When Stripe last refused a transfer for lack of balance: the runs after it pause.
+  refusedAt           DateTime? @map("refused_at") @db.Timestamptz(6)
+  shortAlertedAt      DateTime? @map("short_alerted_at") @db.Timestamptz(6)
+  unreadableAlertedAt DateTime? @map("unreadable_alerted_at") @db.Timestamptz(6)
+
+  @@id([marketId, currency])
+  @@map("payout_funding_checks")
   @@schema("commission_payouts")
 }
 

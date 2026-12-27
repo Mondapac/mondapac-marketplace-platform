@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { LedgerKind } from '../../src/modules/commission-payouts/domain/ledger';
-import { openPayout } from '../../src/modules/commission-payouts/domain/payout';
+import { moveTo, openPayout } from '../../src/modules/commission-payouts/domain/payout';
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaHeldMoneyReader } from '../../src/modules/commission-payouts/infrastructure/prisma-held-money.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -199,5 +199,38 @@ describe.each(TEST_MARKETS)('the Held money reads in market %s (database)', (cod
       new Set([due.sellerOrderId]),
     );
     expect((await read(other, () => reader.sellerOrdersOf(other, taken.orderId))).size).toBe(0);
+  });
+
+  it('counts a transfer that arrived after its payout was given up as owed, as the run does', async () => {
+    const s = seller();
+    const open = order();
+    await entry(s, open, 'sale', 900n);
+    const payouts = new PrismaPayoutRepository(db.service);
+    const items = [{ sellerOrderId: randomUUID() as Id<'SellerOrder'>, amount: 300n }];
+    const payout = openPayout({
+      id: randomUUID() as Id<'Payout'>,
+      sellerId: s,
+      currency: CURRENCY[code],
+      items,
+      netted: 0n,
+      approvalMode: 'AUTO',
+      firstPayout: false,
+      minimum: 1n,
+      slotAt: T0,
+      now: T0,
+    });
+    const ended = moveTo(payout, 'not-sent', T0.add({ minutes: 5 }), {
+      outcomeCode: 'payout-unwound',
+    });
+    await run(market, () => payouts.insert(market, payout, items));
+    await run(market, () => payouts.change(market, payout, ended));
+    await run(market, () =>
+      payouts.postLateTransfer(market, ended, randomUUID(), T0.add({ minutes: 10 })),
+    );
+    const money = await read(market, () => reader.sellerMoney(market, [s], CURRENCY[code]));
+    expect(money.get(s)).toEqual({
+      open: [{ sellerOrderId: open.sellerOrderId, net: 900n, eligibleAt: null }],
+      receivable: 300n,
+    });
   });
 });

@@ -27,8 +27,8 @@ The job `notifications.points-end-reminders` (every 15 minutes, `SendPointsEndRe
 sentences with the conditions are locked. `points`, `months` and their `-one` forms are phrases. When a text is missing in the
 buyer's language, the whole mail is English.
 
-The owner approved the text on 26 December 2026, before its second paragraph was made stricter ("place and pay
-for", "if you have enough points"). **They still have to confirm that paragraph** before `loyalty.enabled`.
+The owner approved the final text, its stricter second paragraph included ("place and pay for", "if you have
+enough points"), on 26 December 2026.
 
 ## Deploy
 

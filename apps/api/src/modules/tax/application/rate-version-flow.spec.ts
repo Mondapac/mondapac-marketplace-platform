@@ -122,6 +122,8 @@ describe.each([['AU'], ['ZZ']] as const)('rate versions in market %s', (code) =>
       versions,
       policy: new ConfigTaxPolicy(markets),
       registrations: { at: () => Promise.reject(new Error('not asked here')) },
+      ownRegistrations: {} as TaxDependencies['ownRegistrations'],
+      placedOrders: { countIn: () => Promise.reject(new Error('not asked here')) },
       adminNames: { namesOf: () => Promise.resolve(new Map([[ADMIN, 'Sara']])) },
       stepUp,
       secondAdmin: taxControls,

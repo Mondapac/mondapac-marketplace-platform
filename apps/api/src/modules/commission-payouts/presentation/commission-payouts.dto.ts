@@ -76,9 +76,16 @@ class LedgerTotalsBody {
   refundedCommissionTax!: string;
   @ApiProperty({
     description:
+      'Minor units; what the seller paid for its extra points, less what refunds gave back.',
+  })
+  sellerPoints!: string;
+  @ApiProperty({ description: 'Minor units; the tax on that, less what refunds gave back.' })
+  sellerPointsTax!: string;
+  @ApiProperty({
+    description:
       'Minor units, may be negative: sales + shipping − commission − refunded sales − refunded ' +
       'shipping + refunded commission − dispute debits + dispute reinstated − seller cashback − ' +
-      'commission tax + refunded commission tax.',
+      'commission tax + refunded commission tax − seller points − seller points tax.',
   })
   balance!: string;
 }
@@ -96,14 +103,15 @@ class LedgerEntryBody {
     type: Number,
     description:
       'Commission and refund-commission: the commission rate. Commission-tax and ' +
-      'refund-commission-tax: the tax rate. Null on every other kind.',
+      'refund-commission-tax, seller-points-tax and refund-seller-points-tax: the tax rate. Null on ' +
+      'every other kind.',
   })
   rateBps!: number | null;
   @ApiProperty({
     nullable: true,
     type: String,
     description:
-      'Commission and refund-commission: the line amount without GST (for a reversal, the part reversed). Commission-tax and refund-commission-tax: the commission the tax applies to. In minor units; null on every other kind.',
+      'Commission and refund-commission: the line amount without GST (for a reversal, the part reversed). Commission-tax and refund-commission-tax: the commission the tax applies to. Seller-points-tax and refund-seller-points-tax: the charge for extra points, or the part given back. In minor units; null on every other kind.',
   })
   baseAmount!: string | null;
   @ApiProperty({
@@ -118,7 +126,7 @@ class LedgerEntryBody {
     nullable: true,
     type: String,
     description:
-      'The refund (or dispute) a reversal row comes from; null for sale, shipping, commission and commission-tax.',
+      'The refund (or dispute) a reversal row comes from, or the charge for extra points; null for sale, shipping, commission and commission-tax.',
   })
   sourceId!: string | null;
   @ApiProperty({ format: 'date-time' }) occurredAt!: string;
@@ -166,6 +174,8 @@ export const ledgerBody = (view: LedgerView): LedgerBody => ({
     sellerCashback: view.totals.sellerCashback.toString(),
     commissionTax: view.totals.commissionTax.toString(),
     refundedCommissionTax: view.totals.refundedCommissionTax.toString(),
+    sellerPoints: view.totals.sellerPoints.toString(),
+    sellerPointsTax: view.totals.sellerPointsTax.toString(),
     balance: view.totals.balance.toString(),
   },
   entries: view.entries.map((entry) => ({

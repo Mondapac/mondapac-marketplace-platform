@@ -61,6 +61,7 @@ import type {
   TransferLimits,
 } from '../../src/modules/payments/application/ports/payments-policy';
 import type {
+  PlatformBalance,
   StripeTransferGateway,
   TransferCreateAnswer,
   TransferReadFailure,
@@ -1153,6 +1154,12 @@ export class MemoryTransferStore implements TransferStore {
     const row = this.rows.get(this.key(market, instructionKey));
     return Promise.resolve(row === undefined ? null : stripMarket(row));
   }
+  findById(market: MarketContext, id: string) {
+    const row = [...this.rows.values()].find(
+      (candidate) => candidate.market === market.marketId && candidate.id === id,
+    );
+    return Promise.resolve(row === undefined ? null : stripMarket(row));
+  }
   /** The number of `findManyByKey` statements, to prove a batch is one. */
   manyReads = 0;
   findManyByKey(market: MarketContext, instructionKeys: readonly string[]) {
@@ -1314,5 +1321,13 @@ export class FakeTransferGateway implements StripeTransferGateway {
   readTransfer(transferId: string) {
     this.reads.push(transferId);
     return Promise.resolve(this.readAnswer);
+  }
+  readonly balances: string[] = [];
+  balanceAnswer: Result<PlatformBalance, TransferReadFailure> = err({
+    code: 'payment.provider-unavailable',
+  });
+  readBalance(currency: string) {
+    this.balances.push(currency);
+    return Promise.resolve(this.balanceAnswer);
   }
 }

@@ -50,7 +50,9 @@ export type {
   InstructTransferRequest,
   PayoutReadiness,
   PaymentsFacade,
+  PlatformBalanceResult,
   TransferByKeyResult,
+  TransferOfResult,
   TransferRefusalCode,
   TransferState,
 } from './payments.facade';

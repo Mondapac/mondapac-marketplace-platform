@@ -101,9 +101,11 @@ import {
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
+import { PlatformBalanceQuery } from './application/use-cases/platform-balance.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
+import { TransferOfQuery } from './application/use-cases/transfer-of.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';
 import {
@@ -313,7 +315,9 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(DisputeOfQuery),
     useCaseProvider(InstructTransfer),
     useCaseProvider(TransferByKeyQuery),
+    useCaseProvider(TransferOfQuery),
     useCaseProvider(AbandonTransfer),
+    useCaseProvider(PlatformBalanceQuery),
     useCaseProvider(ResolveTransfers),
     useCaseProvider(DisputesOfOrderQuery),
     useCaseProvider(CompareOrderCard),
@@ -456,6 +460,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         DisputesOfOrderQuery,
         CompareOrderCard,
         OpenDisputeAmong,
+        PlatformBalanceQuery,
+        TransferOfQuery,
       ],
       useFactory: (
         readiness: PayoutReadinessQuery,
@@ -466,6 +472,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         orderDisputes: DisputesOfOrderQuery,
         cards: CompareOrderCard,
         openDisputes: OpenDisputeAmong,
+        balance: PlatformBalanceQuery,
+        transfer: TransferOfQuery,
       ) =>
         new PaymentsFacadeImplementation(
           readiness,
@@ -476,6 +484,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
           orderDisputes,
           cards,
           openDisputes,
+          balance,
+          transfer,
         ),
     },
     {

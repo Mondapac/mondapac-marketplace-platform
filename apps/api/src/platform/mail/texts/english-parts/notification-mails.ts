@@ -161,6 +161,118 @@ export const MAIL_PARTS = {
     ],
     SIGN_IN,
   ),
+  // A change of the Market's commission (ADR-0077). The promise of when it starts and which orders it
+  // touches is locked; the reason of the admin is never in it.
+  'notifications.seller-commission-rate-change': account(
+    [
+      subject("Mondapac's commission changes on {day}", kept('day')),
+      heading('Commission change'),
+      condition(
+        paragraph(
+          'opening',
+          'What changes, and when',
+          'From {start}, the commission on your sales goes from {before} to {after}.',
+          kept('start', 'before', 'after'),
+        ),
+      ),
+      condition(
+        paragraph(
+          'orders',
+          'Which orders it is for',
+          'The new rate is for orders placed from that moment. Orders placed before it keep the rate they were placed with.',
+        ),
+      ),
+      fact('before', 'Commission now', 'before'),
+      fact('after', 'New commission', 'after', 'line'),
+      fact('start', 'Starts', 'start', 'line'),
+      nextStep('Nothing to do. You can see the commission of each order on the Earnings page.'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      day: '1 March 2027',
+      start: '1 March 2027, 00:00 Brisbane time',
+      before: '15%',
+      after: '16%',
+    },
+  ),
+  'notifications.seller-commission-rate-kept': account(
+    [
+      subject('The commission change on {day} is cancelled', kept('day')),
+      heading('Your commission stays the same'),
+      condition(
+        paragraph(
+          'opening',
+          'What was cancelled',
+          "We told you that the commission on your sales would change on {day}. That change won't happen: the commission stays {before}.",
+          kept('day', 'before'),
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    { ...SIGN_IN, day: '1 March 2027', before: '15%' },
+  ),
+  'notifications.seller-exclusive-commission-change': account(
+    [
+      subject('Commission for exclusive customers changes on {day}', kept('day')),
+      heading('Commission for your exclusive customers'),
+      condition(
+        paragraph(
+          'opening',
+          'What changes, and when',
+          'From {start}, the lower commission on orders of your exclusive customers changes.',
+          kept('start'),
+        ),
+      ),
+      condition(
+        paragraph(
+          'customers',
+          'Which customers it is for',
+          'The new terms are for customers who become your exclusive customers from that moment. Customers you already have keep the terms they joined with.',
+        ),
+      ),
+      fact('before', 'Now', 'before'),
+      fact('after', 'New', 'after', 'line'),
+      fact('start', 'Starts', 'start', 'line'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      day: '1 March 2027',
+      start: '1 March 2027, 00:00 Brisbane time',
+      before: '50% off the rate, not below 3%, for 12 months',
+      after: '40% off the rate, not below 3%, for 12 months',
+    },
+  ),
+  'notifications.seller-exclusive-commission-kept': account(
+    [
+      subject('The exclusive customer change on {day} is cancelled', kept('day')),
+      heading('Nothing changes for your exclusive customers'),
+      condition(
+        paragraph(
+          'opening',
+          'What was cancelled',
+          "We told you that the commission for your exclusive customers would change on {day}. That change won't happen.",
+          kept('day'),
+        ),
+      ),
+      fact('before', 'The terms stay', 'before'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      day: '1 March 2027',
+      before: '50% off the rate, not below 3%, for 12 months',
+    },
+  ),
   // Counts only: no seller, Offer or product data, and no link.
   'notifications.offer-queue-backlog-alert': account(
     [

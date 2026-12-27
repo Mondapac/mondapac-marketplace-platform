@@ -394,7 +394,8 @@ for all; the kinds a customer already chose are respected either way (marketing 
 works. The server also needs its Web Push keys (`WEB_PUSH_VAPID_*`).
 `marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
 in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
-a Market without this section sends no marketing mail at all (marketing plan PR 5.3).
+a Market without this section sends no marketing mail at all (marketing plan PR 5.3). **A starting value only**
+(ADR-0076), like `promotions.wasPrice`: once an admin changed the rule on Settings > Rules, it is not read.
 `sellerMissingDetailsPage`: the seller panel's Products page the "Email sellers" mail of the
 attributes report links to (same URL rules; the mail adds `?filter=missing-details`). A Market
 without it sends no such mail (attributes package A4-4).

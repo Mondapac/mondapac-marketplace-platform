@@ -462,6 +462,10 @@ const KIND_LABELS: Readonly<Record<LedgerKind, string>> = Object.freeze({
   'refund-cashback-seller': 'Cashback returned',
   'commission-tax': 'Tax on commission',
   'refund-commission-tax': 'Tax on commission returned',
+  'seller-points': 'Extra points for buyers',
+  'seller-points-tax': 'Tax on extra points',
+  'refund-seller-points': 'Extra points returned',
+  'refund-seller-points-tax': 'Tax on extra points returned',
 });
 
 const LEDGER_BASE_HEADERS = [

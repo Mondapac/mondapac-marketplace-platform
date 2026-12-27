@@ -104,7 +104,8 @@
       "buyerMonthPoints": 3000,
       "staffMonthPoints": 5000,
       "maxPoints": 50000
-    }
+    },
+    "shopPoints": { "enabled": true, "maxPerMajor": 3, "startPricePer100Minor": 10 }
   },
   "marketing": {
     "budgetStepUpMinor": 300000,

@@ -20,8 +20,19 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed|transfer-after-abandon|seller-owed)",
         "sellerId": "id"
+      }
+    },
+    {
+      "type": "commission-payouts.payout.funding-alert",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": {
+        "reason": "enumOf(balance-short|balance-unreadable)"
       }
     },
     {
@@ -207,6 +218,18 @@
       "severity": "s3"
     },
     {
+      "action": "commission-payouts.market-commission.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.market-commission.start",
+      "severity": "s2"
+    },
+    {
       "action": "identity.account-role.assigned",
       "severity": "s2"
     },
@@ -319,6 +342,14 @@
       "severity": "s2"
     },
     {
+      "action": "tax.own-registration.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.own-registration.withdraw",
+      "severity": "s2"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },
@@ -332,6 +363,18 @@
     },
     {
       "action": "tax.strategy.deactivate",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.approved",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.cancelled",
+      "severity": "s2"
+    },
+    {
+      "action": "wallet.limit.requested",
       "severity": "s2"
     },
     {

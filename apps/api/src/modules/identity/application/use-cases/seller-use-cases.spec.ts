@@ -26,7 +26,7 @@ import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
 } from '../../../../../test/support/test-config';
-import { NO_EDITED_MAIL_TEXTS } from '../../../../../test/support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from '../../../../../test/support/mail-texts';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type {
@@ -96,6 +96,7 @@ const composer = new CatalogueMailComposer(
   markets,
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 const keys: ThrottleKeys = {
   account: (market, population, email) => Buffer.from(`${market.marketId}|${population}|${email}`),
@@ -373,7 +374,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // `legal.seller-acceptance.view` is left out: only the review page shows the record, and the
     // Viewer cannot open it (seller sign-up journey PR 2.4b).
     // `notifications.mail-text.view` is left out for the 40-key cap too (FE-20261226-viewer-role-email-texts).
+    // `commission-payouts.market-commission.view` is left out as finance data and for the 40-key cap: the
+    // sums behind a change of the commission (commission settings PR 2).
     const DECRYPTING_VIEW_KEYS = [
+      'commission-payouts.market-commission.view',
       'notifications.mail-text.view',
       'legal.seller-acceptance.view',
       'shipping.courier-invoice.view',
@@ -1463,6 +1467,10 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         ['identity.credit-confirmation-mail', 'identity.credit-confirmation-requested.v1'],
         // Buyer sign-in phase 1: the sign-in code mail, to the address that asked for it.
         ['identity.email-sign-in-code-mail', 'identity.email-sign-in-code-requested.v1'],
+        [
+          'identity.email-sign-in-code-mail-in-language',
+          'identity.email-sign-in-code-requested.v2',
+        ],
         // ADR-0071 decision 6: the seller sign-up code mail, to the address that asked for it.
         ['identity.seller-sign-up-code-mail', 'identity.seller-sign-up-code-requested.v1'],
         // Slice 9: the result mails of the decisions go to the Seller Owner, not to reviewers.
@@ -1471,7 +1479,9 @@ describe.each(TEST_MARKETS)('seller account and limited sign-in in market %s (sl
         ['identity.seller-suspended-mail', 'identity.seller-access-suspended.v1'],
         ['identity.seller-reinstated-mail', 'identity.seller-access-reinstated.v1'],
         ['identity.link-mail', 'identity.one-time-link-requested.v1'],
+        ['identity.link-mail-in-language', 'identity.one-time-link-requested.v2'],
         ['identity.existing-account-mail', 'identity.sign-up-repeated.v1'],
+        ['identity.existing-account-mail-in-language', 'identity.sign-up-repeated.v2'],
         ['identity.welcome-mail', 'identity.seller-registered.v1'],
         ['identity.invitation-mail', 'identity.invitation-issued.v1'],
         // Agents B1 part 3a: the agent invitation mail, to the invited address.

@@ -1,11 +1,11 @@
-import type { MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Population, Temporal } from '@mondapac/shared-kernel';
 import type { MailDocument } from '../../../../platform/mail/layout/mail-document';
 import type { RegisteredMailId } from '../../../../platform/mail/texts/mail-registry';
 
 /**
  * The mails of `identity` in slices 3 to 9 and R-3 (identity design 9; `ux.md` 5, E1 to E8, E11 to
  * E14, E16, E17). What
- * varies is data; the words come from the module's locale files, in the Market's default locale.
+ * varies is data; the words are the mail's typed parts, in the reader's language where it has one.
  */
 export type IdentityMail =
   | {
@@ -224,6 +224,18 @@ export interface ComposedMail {
   /** The mail as typed parts. */
   readonly document: MailDocument;
   readonly family: IdentityMailFamily;
+  /** The language of the text when it is not the Market's: `lang` and direction of the HTML part. */
+  readonly language?: string;
+}
+
+/**
+ * Who reads a customer mail (email texts plan PR 1.4). `language` is the page's for a mail that a
+ * visitor asked for, and the one kept on the account for any other; null means none was named.
+ */
+export interface MailReader {
+  /** The system actor's context of the delivery, to read the translations with. */
+  readonly context: CallContext;
+  readonly language: string | null;
 }
 
 /**
@@ -233,7 +245,12 @@ export interface ComposedMail {
  * Reads the edited texts in force (ADR-0075), so it is called outside a unit of work.
  */
 export interface IdentityMailComposer {
-  compose(market: MarketContext, mail: IdentityMail): Promise<ComposedMail>;
+  /**
+   * In the language of `reader` when the Market publishes it and every part of the mail has an approved
+   * translation of the words in force; else whole in the Market's language, else in English. Only
+   * customer mails have a reader's language: the panels' mails ignore `reader`.
+   */
+  compose(market: MarketContext, mail: IdentityMail, reader?: MailReader): Promise<ComposedMail>;
 }
 
 /** Nest token of the {@link IdentityMailComposer}. */

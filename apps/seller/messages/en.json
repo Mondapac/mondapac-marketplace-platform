@@ -182,6 +182,8 @@
     "inviteCustomersWords": "invite link, QR code, share, sign-ups",
     "exclusivePerks": "Exclusive perks",
     "exclusivePerksWords": "cashback, exclusive discount, lower commission, loyalty, reward",
+    "extraPoints": "Extra points",
+    "extraPointsWords": "loyalty points, bonus points, reward buyers, points on products",
     "referSeller": "Refer a seller",
     "referSellerWords": "refer a shop, invite a store, referral, invite code, reward"
   },
@@ -353,6 +355,7 @@
           "payouts-paused": "Payouts paused",
           "zone-missing": "Store time zone not set",
           "second-factor-required": "Two-step sign-in needed",
+          "business-id-recheck": "Business number being checked",
           "unknown": "Not on its way yet"
         }
       },
@@ -5150,7 +5153,9 @@
       "disputes": "Disputes",
       "seller-cashback": "Cashback to exclusive customers",
       "commission-tax": "Tax on commission",
-      "refunded-commission-tax": "Tax on commission returned"
+      "refunded-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points"
     },
     "col": {
       "when": "Date",
@@ -5170,7 +5175,11 @@
       "cashback-seller": "Cashback to exclusive customers",
       "refund-cashback-seller": "Cashback returned",
       "commission-tax": "Tax on commission",
-      "refund-commission-tax": "Tax on commission returned"
+      "refund-commission-tax": "Tax on commission returned",
+      "seller-points": "Extra points for buyers",
+      "seller-points-tax": "Tax on extra points",
+      "refund-seller-points": "Extra points returned",
+      "refund-seller-points-tax": "Tax on extra points returned"
     },
     "more": "Load more",
     "more-failed": "More rows could not be loaded. Try again.",
@@ -6002,6 +6011,8 @@
       "review-restored": "A <strong>customer review</strong> of one of your products is visible again",
       "delivery-problem": "A customer said <strong>an order did not arrive in good order</strong>",
       "food-facts-confirmation-due": "Are the <strong>food facts</strong> of a product still correct? Please check them",
+      "commission-rate-changed": "{moment, select, scheduled {From {day}, your <strong>commission</strong> changes from {from} to {to}} cancelled {The <strong>commission</strong> change on {day} is cancelled. It stays {from}} started {Your <strong>commission</strong> is now {to}. It was {from}} other {Your <strong>commission</strong> changed}}",
+      "exclusive-commission-changed": "{moment, select, scheduled {From {day}, the <strong>commission for new exclusive customers</strong> changes. Your exclusive customers of today keep their terms} cancelled {The change of the <strong>commission for exclusive customers</strong> on {day} is cancelled} started {The <strong>terms for new exclusive customers</strong> are better now} other {The <strong>commission for exclusive customers</strong> changed}}",
       "other": "You have a new notification"
     },
     "category": {
@@ -6013,6 +6024,7 @@
       "prices": "Prices",
       "reviews": "Reviews",
       "account": "Account",
+      "earnings": "Earnings",
       "other": "Other"
     },
     "empty": {
@@ -6712,6 +6724,7 @@
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
         "zone-missing": "Your store's time zone is not set, so payouts cannot be scheduled yet.",
         "second-factor-required": "The store owner needs two-step sign-in on before payouts can be sent.",
+        "business-id-recheck": "We are checking your business number again before we send your payout. Contact support if this takes more than a few days.",
         "unknown": "Your next payout is not on its way yet."
       },
       "block-short": {
@@ -6721,7 +6734,8 @@
         "cooling-off": "Bank account changed recently",
         "payouts-paused": "Payouts paused",
         "zone-missing": "Store time zone not set",
-        "second-factor-required": "Two-step sign-in needed"
+        "second-factor-required": "Two-step sign-in needed",
+        "business-id-recheck": "Business number being checked"
       }
     },
     "held": {
@@ -8270,6 +8284,25 @@
           "A team member sees the discount and the cashback with access to promotions, and the commission with access to earnings."
         ],
         "related": []
+      },
+      "extra-points": {
+        "title": "Extra points",
+        "about": "Buyers get more points on your products, and you pay for those points.",
+        "good": [
+          "You pay when an order can no longer be returned, not when it is placed.",
+          "You keep the price you saved with, until you save again.",
+          "Turning it off counts for new orders. Earlier orders keep their extra points."
+        ],
+        "related": [
+          {
+            "label": "Discounts",
+            "href": "/discounts"
+          },
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
       },
       "refer-a-seller": {
         "title": "Refer a seller",
@@ -10232,6 +10265,61 @@
         "not-eligible": "Your store can't use this invite code. Clear this field to go on.",
         "unavailable": "We can't check invite codes right now. Save again: we try once more, and you go on either way. You can add the code until your store is approved."
       }
+    }
+  },
+  "extra-points": {
+    "title": "Extra points",
+    "no-access": {
+      "title": "Extra points are not available",
+      "body": "Shops cannot give extra points now, or your role cannot open this page."
+    },
+    "loading": "Loading your extra points",
+    "failed": "Couldn’t load your extra points.",
+    "closed": "Shops cannot give extra points now. Buyers get none on new orders. If you leave yours on, it starts again at the price you saved with when shops can give them again. You can turn it off now.",
+    "reload": "Load again",
+    "give": {
+      "title": "What buyers get",
+      "on": "Give extra points",
+      "on-help": "Buyers get them on top of the points from Mondapac, and you pay for them. Counts for orders placed after you save.",
+      "per": "Extra points for each {amount}",
+      "points": "{count, plural, one {# point} other {# points}}",
+      "products": "On which products",
+      "all": "All my products",
+      "chosen": "Chosen products",
+      "field": "Products",
+      "chosen-help": "Up to {max, number} products.",
+      "none-chosen": "Choose at least one product, or choose All my products.",
+      "no-products": "{count, plural, one {# chosen product. You need access to offers to change it.} other {# chosen products. You need access to offers to change them.}}"
+    },
+    "cost": {
+      "title": "What it costs you",
+      "old-price": "You pay {agreed} for 100 points, the price when you last saved. The price is now {now}. It counts for you once you save again.",
+      "new-price": "Saving also changes your price for 100 points from {agreed} to {now}.",
+      "pay-only": "You pay",
+      "price": "Price of 100 points, without tax",
+      "points": "Extra points on a sale of {goods}",
+      "pay": "The extra points, before tax",
+      "tax": "Tax on top",
+      "all": "You pay in total",
+      "rule": {
+        "when": "You pay when the order can no longer be returned. It is taken from your payouts, usually the one for that order, but not always.",
+        "refund": "If you refund goods later, you get back what you paid for the extra points on them.",
+        "kept": "Your price for 100 points stays the same until you save again.",
+        "unused": "Points that a buyer never uses are not paid back.",
+        "new-orders": "A change counts for new orders only. Orders placed before keep the points and the price they had.",
+        "less": "Delivery and what a buyer pays with store credit earn no extra points. Nor does what your own team buys in your shop."
+      }
+    },
+    "save": "Save",
+    "save-price": "Save at the new price",
+    "saved": "Extra points saved",
+    "saved-off": "Extra points turned off",
+    "problem": {
+      "changed": "The price or your extra points just changed. Load again and check them before you save.",
+      "closed": "Shops cannot give extra points now. Nothing was saved.",
+      "check": "Choose fewer points or other products. Nothing was saved.",
+      "denied": "Your role cannot change this.",
+      "generic": "Something went wrong. Nothing was saved."
     }
   }
 }

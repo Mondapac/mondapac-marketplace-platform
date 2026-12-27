@@ -32,7 +32,11 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
         refundedSellerOrderIds: refused,
         purchaseHistory: refused,
       },
-      { sellerOrderRelease: refused, sellerOrdersLostToDisputes: refused },
+      {
+        sellerOrderRelease: refused,
+        sellerOrdersLostToDisputes: refused,
+        recordSellerPoints: refused,
+      },
       {
         customerAccountExists: refused,
         customerOwnSellers: refused,
@@ -42,6 +46,7 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
       { buyerPlanAt: () => Promise.resolve({ state: 'unknown' }) },
       {
         offerPrimaryCategories: refused,
+        offerSellUnits: refused,
         categoryTree: () => Promise.resolve(err({ code: 'catalog.categories-unavailable' })),
       },
       { hasDeliveryAddress: refused },
@@ -60,6 +65,19 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
       () => peers.orders(context, window, null),
       () => peers.refunded(context, window, null),
       () => peers.lostSince(context, AT),
+      () => peers.productsOf(context, [id<'Offer'>(4)]),
+      () =>
+        peers.chargeShop(context, {
+          chargeId: id<'LoyaltyShopCharge'>(5),
+          kind: 'CHARGE',
+          orderId: ORDER,
+          sellerOrderId: PART,
+          sellerId: id<'Seller'>(6),
+          amount: 80n,
+          currency: 'AUD',
+          taxRateBps: 1000,
+          at: AT,
+        }),
     ]) {
       await expect(ask()).rejects.toThrow(/^loyalty: no answer to /);
     }
@@ -78,7 +96,11 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
           refundedSellerOrderIds: unused,
           purchaseHistory: unused,
         },
-        { sellerOrderRelease: unused, sellerOrdersLostToDisputes: unused },
+        {
+          sellerOrderRelease: unused,
+          sellerOrdersLostToDisputes: unused,
+          recordSellerPoints: unused,
+        },
         {
           customerAccountExists: unused,
           customerOwnSellers: unused,
@@ -87,6 +109,7 @@ describe.each(['AU', 'ZZ'])('the edges of the points of a purchase in market %s'
         },
         { buyerPlanAt: unused },
         {
+          offerSellUnits: unused,
           offerPrimaryCategories: () =>
             Promise.resolve(
               ok(

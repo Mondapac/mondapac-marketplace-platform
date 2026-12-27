@@ -2,11 +2,8 @@ import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import type { PayoutDependencies } from '../payout-dependencies';
-import {
-  applyTransferChange,
-  type TransferEventFailure,
-  type TransferEventOutcome,
-} from '../payout-reconcile-flow';
+import { applyTransferChange } from '../payout-reconcile-flow';
+import type { TransferEventFailure, TransferEventOutcome } from '../transfer-event';
 
 interface Input {
   readonly delivery: EventDelivery;
@@ -17,7 +14,8 @@ interface Input {
 /**
  * `commission-payouts.apply-transfer-change`, from the subscription of the same name on
  * `payments.transfer-changed.v1`: the payout follows what payments now holds for its key
- * (executed: PAID; failed: FAILED). Rule `system`.
+ * (executed: PAID; failed: FAILED). A transfer that arrived after its payout was given up is posted
+ * as money the seller owes. Rule `system`.
  */
 export class ApplyTransferChange extends UseCase<
   Input,

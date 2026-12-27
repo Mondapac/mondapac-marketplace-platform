@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-push-consent-shown-limits",
+  "area": "users",
+  "title": "Keep the limits a buyer saw with the consent to phone notifications",
+  "desc": "The words beside the switch name the limits in force, or none when the rule cannot be read, and both are recorded as phone-1. Record which text and which version of the rule was shown, refuse an outdated one, and decide with the owner whether buyers who agreed must be told when the limits get looser.",
+  "src": "Security review of PR 2604 (R3), docs/modules/notifications/customer-push.md",
+  "date": "2026-12-26",
+  "trig": "Before notifications.customerPush is turned on in any Market",
+  "prio": "پایین",
+  "status": "موکول"
+}

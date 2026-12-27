@@ -11,13 +11,14 @@ import {
   earningOf,
   forgetEarning,
   pointsFor,
+  shopPointsFor,
   type Earning,
 } from '../src/account/rewards/earning-api.ts';
 import { EarnPoints } from '../src/account/rewards/earn-points.tsx';
 import { pointsOf } from '../src/account/rewards/points-api.ts';
 import { RewardsPage } from '../src/account/rewards/rewards-page.tsx';
 import { forgetWallet } from '../src/account/wallet-api.ts';
-import { goodsOf, type CartView } from '../src/cart/cart.ts';
+import { goodsOf, shopGoodsOf, type CartView } from '../src/cart/cart.ts';
 import { StoreProvider } from '../src/shell/store-context.tsx';
 import { isSessionPathAllowed } from '../src/storefront/session-relay.ts';
 import { loadAccount } from '../src/storefront/source.ts';
@@ -731,13 +732,83 @@ describe('what a purchase gives', () => {
     expect(goodsOf(view([])).amount).toBe(8000);
   });
 
+  const [SHOP, OTHER, HONEY, FLOUR] = [11, 12, 13, 14].map(uuid) as [
+    string,
+    string,
+    string,
+    string,
+  ];
+  const gives = [
+    { sellerId: SHOP, perMajor: 2, productIds: null },
+    { sellerId: OTHER, perMajor: 1, productIds: [HONEY] },
+  ];
+
+  it('adds what each shop gives on its own goods, rounded down for each shop', () => {
+    const aud = earningOf({ ...body, shops: gives })!;
+    const goods = [
+      { sellerId: SHOP, amount: 1099 },
+      { sellerId: SHOP, productId: FLOUR, amount: 150 },
+      { sellerId: OTHER, productId: HONEY, amount: 599 },
+      { sellerId: OTHER, productId: FLOUR, amount: 5000 },
+      { sellerId: OTHER, amount: 5000 },
+      { sellerId: uuid(15), amount: 5000 },
+    ];
+    expect(shopPointsFor(aud, goods)).toBe(24 + 5);
+    expect(shopPointsFor({ ...aud, divisor: 100n }, [{ sellerId: SHOP, amount: 80 }])).toBe(160);
+    expect(shopPointsFor(earningOf(body)!, goods)).toBe(0);
+    for (const wrong of [
+      {},
+      [{ sellerId: SHOP, perMajor: 1.5, productIds: null }],
+      [{ perMajor: 1 }],
+    ])
+      expect(earningOf({ ...body, shops: wrong })).toBeUndefined();
+  });
+
+  it('shares the discounts over the lines of the cart', () => {
+    const view = {
+      items: { amount: 10_000, currency: 'AUD' },
+      discount: { amount: 1000, currency: 'AUD' },
+      discountLines: [],
+      groups: [
+        {
+          seller: { id: SHOP, name: 'Shop' },
+          lines: [
+            { item: { productId: HONEY }, total: { amount: 7500, currency: 'AUD' } },
+            { item: {}, total: { amount: 2500, currency: 'AUD' } },
+          ],
+        },
+      ],
+    } as unknown as CartView;
+    expect(shopGoodsOf(view)).toEqual([
+      { sellerId: SHOP, productId: HONEY, amount: 6750 },
+      { sellerId: SHOP, productId: undefined, amount: 2250 },
+    ]);
+  });
+
+  it('says how many of them the shop gives', async () => {
+    answers[`${EARNING}?shops=${SHOP}`] = { status: 200, body: { ...body, shops: gives } };
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider live initialLiveCart={null}>
+          <EarnPoints
+            goods={{ amount: 2000, currency: 'AUD' }}
+            shops={[{ sellerId: SHOP, productId: HONEY, amount: 2000 }]}
+            place="product"
+          />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    await screen.findByText('About 40 of them are extra from this shop.');
+    expect(document.body.textContent).toContain('Mondapoint: about 70 points');
+  });
+
   const line = (signedIn = true) =>
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
         <StoreProvider live={signedIn} initialLiveCart={null}>
-          <EarnPoints goods={{ amount: 8000, currency: 'AUD' }} place="cart" />
-          <EarnPoints goods={{ amount: 2000, currency: 'AUD' }} place="product" />
-          <EarnPoints goods={{ amount: 2000, currency: 'NZD' }} place="product" />
+          <EarnPoints goods={{ amount: 8000, currency: 'AUD' }} shops={[]} place="cart" />
+          <EarnPoints goods={{ amount: 2000, currency: 'AUD' }} shops={[]} place="product" />
+          <EarnPoints goods={{ amount: 2000, currency: 'NZD' }} shops={[]} place="product" />
         </StoreProvider>
       </NextIntlClientProvider>,
     );

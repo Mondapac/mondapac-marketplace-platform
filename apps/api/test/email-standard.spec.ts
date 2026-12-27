@@ -6,6 +6,7 @@
 //
 // EMAIL_PREVIEW_DIR=<dir> writes each laid-out mail (.html and .txt) there, for review in a
 // browser or a mail client.
+import { commissionChangeMails } from './support/commission-change-samples';
 import { mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
@@ -92,7 +93,7 @@ import { pointsChangeMail } from '../src/modules/notifications/application/point
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
-import { NO_EDITED_MAIL_TEXTS } from './support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from './support/mail-texts';
 import {
   TEST_LOCALE_CONFIG_DIRS,
   TEST_MARKET_CONFIG_DIRS,
@@ -106,6 +107,7 @@ const composer = new CatalogueMailComposer(
   markets,
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 const ORDER_URL = 'https://www.mondapac.com.au/account/orders/0193a1b2-c3d4';
 const LINK_URL = 'https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN';
@@ -175,6 +177,7 @@ function noticeSamples(): Sample[] {
     firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
     payoutAccountReminderMail({ panelUrl }, NO_EDITED_TEXTS),
     noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
+    ...Object.values(commissionChangeMails(panelUrl)),
     offerQueueBacklogMail(
       { reason: 'both', limits: { count: 50, hours: 24 }, count: 51, hours: 30, marketId: 'AU' },
       NO_EDITED_TEXTS,

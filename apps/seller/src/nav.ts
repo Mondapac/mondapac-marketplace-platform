@@ -8,6 +8,7 @@ import {
 } from './customers/types.ts';
 import { DISCOUNTS_HREF, DISCOUNTS_MANAGE } from './discounts/types.ts';
 import { PAYOUT_ACCOUNT_PATH, PAYOUT_VIEW_PERMISSION } from './payout/types.ts';
+import { EXTRA_POINTS_HREF, SHOP_POINTS_PERMISSION } from './extra-points/types.ts';
 import { REFER_SELLER_HREF, SELLER_REFERRAL_PERMISSION } from './referrals/types.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
 import { STORE_HOURS_HREF, STORE_HOURS_VIEW_PERMISSION } from './store-hours/types.ts';
@@ -118,6 +119,16 @@ export const sellerNav: NavConfig = {
       // The discount and cashback cards need the promotions key, the commission card the earnings
       // key; each card hides on its own key.
       anyOf: PERKS_VIEW_PERMISSIONS,
+    },
+    {
+      id: 's_extra_points',
+      icon: 'star',
+      labelKey: 'nav.extraPoints',
+      keywordsKey: 'nav.extraPointsWords',
+      href: EXTRA_POINTS_HREF,
+      group: 'marketing',
+      // Taken from the session while shops cannot give extra points (extra-points-switch.ts).
+      anyOf: [SHOP_POINTS_PERMISSION],
     },
     {
       id: 's_refer_seller',

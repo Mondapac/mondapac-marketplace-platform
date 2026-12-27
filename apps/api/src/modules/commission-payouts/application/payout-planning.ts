@@ -1,14 +1,15 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import { receivableOf } from '../domain/held-money';
 import { planPayout, type PlannerItem, type PlannerResult } from '../domain/payout-planner';
 import type { BlockReason, PayoutItem } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
+import type { SellerOrderNet } from './ports/ledger.repository';
+import type { SellerPayoutPosition } from './ports/payout.repository';
 
 // Working out what one seller would be paid (package 6d; G2 4.5, 4.7 step 2). The items are the
 // seller's delivered seller orders that are worth something now and are in no payout that has not
 // ended without paying; the receivable is what the seller owes the platform. Both come from this
-// module's own tables: the ledger (what each seller order is worth), the payouts (what was taken)
-// and the eligibility anchors (when each becomes eligible).
+// module's own tables: the ledger (what each seller order is worth), the payouts (what was taken),
+// the journal (transfers that arrived late) and the eligibility anchors (when each becomes eligible).
 
 export const HOLDS_READ_LIMIT = 1000;
 
@@ -21,6 +22,26 @@ export interface SellerPlan {
   readonly hasPaid: boolean;
   /** What the seller owes the platform now, minor units. */
   readonly receivable: bigint;
+}
+
+/**
+ * Who owes whom, beside the seller orders still to be paid: `receivable` is what the seller owes the
+ * platform (seller orders paid for more than they are worth now, and late transfers) less what
+ * payouts have already kept back; `credit` is what they kept back too much, which the platform owes
+ * the seller. At most one of the two is above zero.
+ */
+export function settlementOf(
+  nets: readonly SellerOrderNet[],
+  position: Pick<SellerPayoutPosition, 'takenAmounts' | 'nettedTotal' | 'lateTransfers'>,
+  currency: string,
+): { readonly receivable: bigint; readonly credit: bigint } {
+  let owed = position.lateTransfers.get(currency) ?? 0n;
+  for (const { sellerOrderId, net } of nets) {
+    const shortfall = (position.takenAmounts.get(sellerOrderId) ?? 0n) - net;
+    if (shortfall > 0n) owed += shortfall;
+  }
+  const open = owed - position.nettedTotal;
+  return open > 0n ? { receivable: open, credit: 0n } : { receivable: 0n, credit: -open };
 }
 
 /**
@@ -38,7 +59,7 @@ export async function planSeller(
   const nets = await deps.ledger.netBySellerOrder(market, sellerId, currency);
   const position = await deps.payouts.position(market, sellerId);
 
-  const receivable = receivableOf(nets, position.takenAmounts, position.nettedTotal);
+  const { receivable } = settlementOf(nets, position, currency);
 
   const candidates = nets.filter(
     ({ sellerOrderId, net }) => net > 0n && !position.itemAmounts.has(sellerOrderId),
@@ -89,9 +110,10 @@ export type GateAnswer =
 
 /**
  * The checks that must pass before money goes to the seller (design 4.6): the seller may sell
- * (approved, not suspended), Stripe can pay the seller's account, and the prerequisites that have
- * a source. Every answer comes from another module, so none of this runs inside a unit; an answer
- * that is not a clear one is `unavailable` and nothing is decided on it.
+ * (approved, not suspended), Stripe can pay the seller's account, the seller owner is protected by a
+ * second factor, and the register confirms the business number. Every answer comes from another
+ * module, so none of this runs inside a unit; an answer that is not a clear one is `unavailable` and
+ * nothing is decided on it.
  */
 export async function gateSeller(
   deps: PayoutDependencies,
@@ -107,11 +129,16 @@ export async function gateSeller(
   if (ready.get(sellerId) !== true) return { kind: 'blocked', reason: 'account-not-ready' };
 
   const prerequisites = await deps.prerequisites.check(context, sellerId);
-  if (prerequisites === 'unavailable') return { kind: 'unavailable' };
-  if (prerequisites === 'second-factor-required') {
-    return { kind: 'blocked', reason: 'second-factor-required' };
+  switch (prerequisites) {
+    case 'ok':
+      return { kind: 'open' };
+    case 'second-factor-required':
+    case 'business-id-recheck':
+      return { kind: 'blocked', reason: prerequisites };
+    default:
+      // `unavailable`, and any answer this code does not know: only a clear `ok` opens the gate.
+      return { kind: 'unavailable' };
   }
-  return { kind: 'open' };
 }
 
 /** The start of "today" in the Market's zone, for the day's total against the alert level. */

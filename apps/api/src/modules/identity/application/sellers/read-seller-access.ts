@@ -27,6 +27,24 @@ export interface SellerAccessOfDependencies {
   readonly sellerAccess: SellerAccessRepository;
 }
 
+/** The ids of one call, each once: at most {@link MAX_SELLER_IDS}, all well formed, or refused whole. */
+export function parseSellerIds(
+  sellerIds: readonly string[],
+): Result<ReadonlySet<Id<'Seller'>>, SellerAccessOfFailure> {
+  if (!Array.isArray(sellerIds) || sellerIds.length > MAX_SELLER_IDS) {
+    return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'length' }] });
+  }
+  const ids = new Set<Id<'Seller'>>();
+  for (const value of sellerIds as readonly unknown[]) {
+    const parsed = typeof value === 'string' ? parseId<'Seller'>(value) : null;
+    if (parsed === null || !parsed.ok) {
+      return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] });
+    }
+    ids.add(parsed.value);
+  }
+  return ok(ids);
+}
+
 /**
  * The read behind `sellerAccessOf` (identity design 8.1, 8.3; ADR-0022), shared by its two use
  * cases (`anonymous` for request actors, `system` for handlers). One read-only unit. Only
@@ -40,17 +58,9 @@ export async function readSellerAccess(
   context: CallContext,
   sellerIds: readonly string[],
 ): Promise<Result<readonly SellerAccessSummary[], SellerAccessOfFailure>> {
-  if (!Array.isArray(sellerIds) || sellerIds.length > MAX_SELLER_IDS) {
-    return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'length' }] });
-  }
-  const ids = new Set<Id<'Seller'>>();
-  for (const value of sellerIds as readonly unknown[]) {
-    const parsed = typeof value === 'string' ? parseId<'Seller'>(value) : null;
-    if (parsed === null || !parsed.ok) {
-      return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] });
-    }
-    ids.add(parsed.value);
-  }
+  const parsed = parseSellerIds(sellerIds);
+  if (!parsed.ok) return parsed;
+  const ids = parsed.value;
   if (ids.size === 0) return ok([]);
   const { market } = context;
   const read = await deps.unitOfWork.run(

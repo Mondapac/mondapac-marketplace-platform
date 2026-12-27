@@ -1,5 +1,5 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -16,6 +16,7 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { SellerRegistration, TaxSupplier } from '../contracts/tax.facade';
+import type { OwnPeriod } from '../domain/own-registration';
 import { ConfigTaxPolicy } from '../infrastructure/config-tax-policy';
 import type { SellerRegistrations } from './ports/seller-registrations';
 import type { TaxDependencies } from './tax-dependencies';
@@ -36,6 +37,17 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const ADMIN = id<'Account'>(0xad);
 const VERSION = id<'TaxStrategy'>(0xd1);
+
+/** Mondapac's own period in force; null: unknown. */
+class MemoryOwnRegistration {
+  period: OwnPeriod | null = null;
+  down = false;
+  readonly asked: Temporal.Instant[] = [];
+  inForceAt(_market: MarketContext, instant: Temporal.Instant): Promise<OwnPeriod | null> {
+    this.asked.push(instant);
+    return this.down ? Promise.reject(new Error('down')) : Promise.resolve(this.period);
+  }
+}
 
 /** `sellers` as tax sees it: a seller without an entry has no period; null = the read failed. */
 class MemoryRegistrations implements SellerRegistrations {
@@ -90,6 +102,7 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
   let versions: MemoryRateVersions;
   let deps: TaxDependencies;
   let registrations: MemoryRegistrations;
+  let own: MemoryOwnRegistration;
 
   beforeEach(() => {
     versions = new MemoryRateVersions();
@@ -105,9 +118,11 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
       }
     };
     registrations = new MemoryRegistrations(() => inUnit);
+    own = new MemoryOwnRegistration();
     deps = {
       unitOfWork,
       registrations,
+      ownRegistrations: own,
       versions,
       policy: new ConfigTaxPolicy(markets),
       clock,
@@ -280,6 +295,33 @@ describe.each([['AU'], ['ZZ']] as const)('the tax of lines in market %s', (code)
       expect(await calculate([line(1n)])).toEqual(
         err({ code: 'tax.seller-registration-unavailable' }),
       );
+    });
+  });
+
+  describe("Mondapac's own registration", () => {
+    const PERIOD = id<'TaxOwnRegistration'>(0xe1);
+    const delivery = line(1100n, null, { kind: 'platform' });
+
+    it('answers unknown, yes or no with its period, and the rate of the delivery never moves', async () => {
+      const seen: unknown[] = [];
+      for (const registered of [null, true, false]) {
+        own.period = registered === null ? null : { id: PERIOD, registered, startsAt: T0 };
+        const answer = await calculate([delivery, line(1100n, standard)]);
+        if (!answer.ok) throw new Error('calculate failed');
+        seen.push(answer.value.own);
+        expect(answer.value.lines.map((l) => l.rateBps)).toEqual([builtIn, builtIn]);
+      }
+      expect(seen).toEqual([
+        { registered: null, periodId: null },
+        { registered: true, periodId: PERIOD },
+        { registered: false, periodId: PERIOD },
+      ]);
+      expect(own.asked).toEqual([T0, T0, T0]);
+    });
+
+    it('refuses the whole calculation when it cannot be read, and never answers "unknown"', async () => {
+      own.down = true;
+      expect(await calculate([delivery])).toEqual(err({ code: 'tax.unavailable' }));
     });
   });
 

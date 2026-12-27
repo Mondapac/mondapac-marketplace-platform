@@ -1,7 +1,7 @@
 ---
 title: Earnings
 description: Follow your money from the sale to the payout.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - seller:/earnings
 sources:
@@ -57,6 +57,10 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 - <i class="i-arrow-left"></i> **Refund in progress:** it is held until the refund is finished.
 - <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery.
 
+## When Mondapac changes the commission
+
+If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. If your store has its own agreed rate, a change of the general rate does not touch it.
+
 ## Give the numbers to your accountant
 
 Under **Payout history**, tick the payouts, or none for the whole list, then select **Bulk action** and **Export…**. Or invite your accountant to your team with the role **Bookkeeper**. See [Team and roles](/seller/settings/team/).
@@ -82,4 +86,5 @@ Your own commission is on the page of each offer. If tax is added to the commiss
 | "Your payout is waiting for a check by Mondapac."                   | We check the first payout of every store, and large payouts | Wait. We contact you if we need something                                   |
 | "You changed your bank account recently."                           | Payouts wait for a time after a change, to protect you | Wait until the day shown. If you did not change it, contact Mondapac at once     |
 | "The store owner needs two-step sign-in on before payouts can be sent." | The owner's account is not protected yet         | The owner turns it on under [Security](/seller/settings/profile-and-security/)     |
+| "We are checking your business number again before we send your payout." | We have no recent answer from the business register that your ABN is active. This check is off by default: see [Payout account](/seller/accounting/payout-account/) | Check that your ABN is active in the business register. If this takes more than a few days, contact Mondapac |
 | A payout with the status **Failed**                                 | The bank did not accept it                           | We contact you. Check your bank account on Stripe                                  |

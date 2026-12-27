@@ -12,7 +12,14 @@ export const LAW_RULE_SCHEDULE_ACTION = 'settings.law-rule.schedule';
 export const LAW_RULE_CANCEL_ACTION = 'settings.law-rule.cancel';
 
 export type LawRuleCode =
-  'invoice-limits' | 'tax-year' | 'tax-status-evidence' | 'platform-discount-tax';
+  | 'invoice-limits'
+  | 'tax-year'
+  | 'tax-status-evidence'
+  | 'platform-discount-tax'
+  | 'was-price'
+  | 'marketing-mail'
+  | 'points-notice'
+  | 'plan-notice';
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
 export type LawRuleValues = Readonly<Record<string, number | string>>;
 

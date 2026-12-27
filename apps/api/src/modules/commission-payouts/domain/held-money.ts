@@ -91,20 +91,6 @@ export interface HeldFacts {
   readonly now: Temporal.Instant;
 }
 
-/** What the seller owes: orders worth less than what was paid for them, less what was taken back. */
-export function receivableOf(
-  nets: readonly { readonly sellerOrderId: Id<'SellerOrder'>; readonly net: bigint }[],
-  takenAmounts: ReadonlyMap<Id<'SellerOrder'>, bigint>,
-  nettedTotal: bigint,
-): bigint {
-  let owed = 0n;
-  for (const { sellerOrderId, net } of nets) {
-    const shortfall = (takenAmounts.get(sellerOrderId) ?? 0n) - net;
-    if (shortfall > 0n) owed += shortfall;
-  }
-  return owed > nettedTotal ? owed - nettedTotal : 0n;
-}
-
 const isDue = (
   money: OpenMoney,
   now: Temporal.Instant,

@@ -187,15 +187,15 @@ describe('the start of a change', () => {
   const zone = 'Australia/Sydney';
   it('leaves 60 whole days and one for sending when it takes something away', () => {
     // 61 times 24 hours after 20:00 in Sydney, over the end of daylight saving: the next midnight.
-    const day = earliestWorseStart(AT, zone);
+    const day = earliestWorseStart(AT, zone, 60);
     expect(day.toString()).toBe('2027-05-02');
     const start = day.toZonedDateTime(zone).toInstant();
     expect(start.since(AT).total('hours')).toBeGreaterThanOrEqual(61 * 24);
-    expect(readStart(day.toString(), { worse: true, missions: false }, AT, zone)).toEqual({
+    expect(readStart(day.toString(), { worse: true, missions: false }, AT, zone, 60)).toEqual({
       at: start,
     });
     const refused = (raw: unknown, worse: boolean) =>
-      readStart(raw, { worse, missions: false }, AT, zone);
+      readStart(raw, { worse, missions: false }, AT, zone, 60);
     const issue = (code: string) => ({ issue: { path: 'startsOn', code } });
     expect(refused('2027-05-01', true)).toEqual(issue('notice'));
     expect(refused(null, true)).toEqual(issue('notice'));
@@ -216,18 +216,20 @@ describe('the start of a change of the missions', () => {
   const issue = (code: string) => ({ issue: { path: 'startsOn', code } });
 
   it('begins a month, and leaves the notice time when buyers lose something else too', () => {
-    expect(earliestStart({ worse: false, missions: false }, AT, zone)).toBeNull();
-    expect(earliestStart(missions, AT, zone)?.toString()).toBe('2027-04-01');
-    expect(earliestStart({ worse: true, missions: true }, AT, zone)?.toString()).toBe('2027-06-01');
+    expect(earliestStart({ worse: false, missions: false }, AT, zone, 60)).toBeNull();
+    expect(earliestStart(missions, AT, zone, 60)?.toString()).toBe('2027-04-01');
+    expect(earliestStart({ worse: true, missions: true }, AT, zone, 60)?.toString()).toBe(
+      '2027-06-01',
+    );
     // On the last day of a month, the next day begins one.
     const last = Temporal.Instant.from('2027-03-31T09:00:00Z');
-    expect(earliestStart(missions, last, zone)?.toString()).toBe('2027-04-01');
-    expect(readStart(null, missions, AT, zone)).toEqual(issue('month-start'));
-    expect(readStart('2027-04-02', missions, AT, zone)).toEqual(issue('month-start'));
-    expect(readStart('2027-05-02', { worse: true, missions: true }, AT, zone)).toEqual(
+    expect(earliestStart(missions, last, zone, 60)?.toString()).toBe('2027-04-01');
+    expect(readStart(null, missions, AT, zone, 60)).toEqual(issue('month-start'));
+    expect(readStart('2027-04-02', missions, AT, zone, 60)).toEqual(issue('month-start'));
+    expect(readStart('2027-05-02', { worse: true, missions: true }, AT, zone, 60)).toEqual(
       issue('month-start'),
     );
-    expect(readStart('2027-04-01', missions, AT, zone)).toEqual({
+    expect(readStart('2027-04-01', missions, AT, zone, 60)).toEqual({
       at: Temporal.PlainDate.from('2027-04-01').toZonedDateTime(zone).toInstant(),
     });
   });

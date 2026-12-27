@@ -184,6 +184,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/rate-versions',
     // The tax adviser's answers, read again after a change (tax; protected key).
     'tax/admin/adviser-answers',
+    // Mondapac's own GST registration on that page, read again after a change (tax; protected key).
+    'tax/admin/own-registrations',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
     // The law and tax rules (settings), read again after a change (protected key).
@@ -221,6 +223,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // server and again after a decision. The export of the list as a file: the chosen ids or the
     // list's own query.
     'commission-payouts/admin/disputes',
+    // The commission of the Market, read again after a change (commission-payouts; protected key).
+    'commission-payouts/admin/market-commission',
     'commission-payouts/admin/disputes/export',
     // The held prices as a super list (pricing; query: `view`, `kind`, `change`, `q`, `sellerId`,
     // `from`, `to`, `minAmount`, `maxAmount`, `sort`, `direction`, `paging`, `page`, `pageSize`) and
@@ -346,6 +350,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-settings/history',
     'shipping/admin/fleet-selection/history',
     'wallet/admin/settings/history',
+    // The dated limits and times of the wallet, and their latest changes.
+    'wallet/admin/limits',
+    'wallet/admin/limits/history',
     // The promotions settings page (promotions): the Market switch, the first-order discount and
     // free delivery (its switch, amounts and service areas), read again after a save.
     'promotions/admin/settings',
@@ -385,6 +392,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'promotions/admin/referrals/export',
     // The points program: its rates, rewards and name, and its versions (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program',
+    // What shops pay for the extra points they give (PR 6.8; loyalty.program.view).
+    'loyalty/admin/shop-points',
     'loyalty/admin/program/versions',
     // The members of the program and what is owed in points (marketing plan PR 6.6; protected key
     // loyalty.member.view for the members, loyalty.program.view for the report).
@@ -620,6 +629,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   PUT: new Set([
     // The name of the points (loyalty, marketing plan PR 6.2).
     'loyalty/admin/program/name',
+    // That price, with a fresh two-step code (PR 6.8; loyalty.program.publish).
+    'loyalty/admin/shop-points',
     // The amount owed from which the pages warn (PR 6.6; loyalty.program.publish).
     'loyalty/admin/liability/alert',
     // One automatic email to customers switched on (asks a fresh two-step code) or off, with the
@@ -965,8 +976,13 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An answer of the tax adviser, prepared, and its letter (a larger body) (tax; protected key).
     'tax/admin/adviser-answers',
     'tax/admin/adviser-letters',
+    // A change of Mondapac's own GST registration, prepared (tax; protected key).
+    'tax/admin/own-registrations',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
+    // A change of the Market's commission: what it does, and scheduling it with a two-step code.
+    'commission-payouts/admin/market-commission/preview',
+    'commission-payouts/admin/market-commission/versions',
     // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
     'settings/admin/law-rules/preview',
     'settings/admin/law-rules/versions',
@@ -1002,6 +1018,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
     'wallet/admin/credits',
+    // Another value for a limit or time of the wallet; the code opens this one change only.
+    'wallet/admin/limits',
     // A fresh two-step code for one admin action (identity).
     'identity/admin/step-up/verify',
     // A new blog post, as a draft (blog).
@@ -1442,6 +1460,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/adviser-answers/:id/discard',
     'tax/admin/adviser-answers/:id/record',
     'tax/admin/adviser-answers/:id/withdraw',
+    // Discard a prepared change of Mondapac's own GST registration, record it, or withdraw the last one
+    // (tax): the last two ask for a two-step code of that row.
+    'tax/admin/own-registrations/:id/discard',
+    'tax/admin/own-registrations/:id/record',
+    'tax/admin/own-registrations/:id/withdraw',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
@@ -1512,8 +1535,13 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Approve or cancel a change of a limit of the wallet, behind a code for that change.
+    'wallet/admin/limits/:id/approve',
+    'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+    // Cancel a change of the Market's commission before its start, behind a two-step code.
+    'commission-payouts/admin/market-commission/versions/:id/cancel',
     // Approve a seller payout that waits (commission-payouts), behind a two-step code; the body
     // echoes the transfer amount the admin saw.
     'commission-payouts/admin/payouts/:id/approve',
@@ -3561,7 +3589,7 @@ const UUID_LIST_200 =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i;
 /** The filters of the seller page's ledger list: the API validates them again. */
 const LEDGER_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
-  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller|refund-cashback-seller|commission-tax|refund-commission-tax)$/,
+  kind: /^(sale|shipping|commission|refund-sale|refund-shipping|refund-commission|dispute-debit|dispute-reinstate|cashback-seller|refund-cashback-seller|commission-tax|refund-commission-tax|seller-points|seller-points-tax|refund-seller-points|refund-seller-points-tax)$/,
   side: /^(credit|debit)$/,
   // An order or seller order id.
   q: UUID,

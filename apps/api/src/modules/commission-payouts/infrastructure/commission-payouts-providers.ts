@@ -27,9 +27,14 @@ import {
   MarketCommissionReader,
 } from '../application/market-commission-reader';
 import {
+  COMMISSION_PREVIEW_READER,
   MARKET_COMMISSION_REPOSITORY,
+  type CommissionPreviewReader,
   type MarketCommissionRepository,
 } from '../application/ports/market-commission.repository';
+import { SAFETY_LIMITS, type SafetyLimitsReader } from '../application/ports/safety-limits';
+import { ConfigSafetyLimits } from './config-safety-limits';
+import { PrismaCommissionPreviewReader } from './prisma-commission-preview.reader';
 import {
   COMMISSION_POLICY,
   type CommissionPolicy,
@@ -78,6 +83,10 @@ import {
 import { PROVIDER_MODE } from '../application/ports/provider-mode';
 import type { ProviderMode } from '../domain/provider-mode';
 import {
+  PAYOUT_FUNDING_REPOSITORY,
+  type PayoutFundingRepository,
+} from '../application/ports/payout-funding.repository';
+import {
   PAYOUT_POLICY,
   PAYOUT_PREREQUISITES,
   SELLER_PAYOUT_ACCESS,
@@ -106,10 +115,20 @@ import {
 } from '../application/ports/seller-page-list.reader';
 import { PrismaSellerPageListReader } from './prisma-seller-page-list.reader';
 import { ConfigPayoutPolicy } from './config-payout-policy';
+import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repository';
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
-import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
+import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
+import { isLiveStripeKey } from './live-stripe-key';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from '../../identity/contracts/seller-owner-second-factor.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from '../../sellers/contracts/seller-business-recheck.contract';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
@@ -118,6 +137,11 @@ import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
+import {
+  OWN_TAX_STATUS_FACADE,
+  type OwnTaxStatusFacade,
+} from '../../tax/contracts/own-tax-status.contract';
+import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
@@ -183,6 +207,17 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MarketCommissionRepository =>
       new PrismaMarketCommissionRepository(prisma),
+  },
+  {
+    provide: COMMISSION_PREVIEW_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionPreviewReader =>
+      new PrismaCommissionPreviewReader(prisma),
+  },
+  {
+    provide: SAFETY_LIMITS,
+    inject: [MarketRegistry],
+    useFactory: (markets: MarketRegistry): SafetyLimitsReader => new ConfigSafetyLimits(markets),
   },
   {
     provide: MARKET_COMMISSION_READER,
@@ -285,6 +320,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new PrismaPayoutCursorRepository(prisma),
   },
   {
+    provide: PAYOUT_FUNDING_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutFundingRepository =>
+      new PrismaPayoutFundingRepository(prisma),
+  },
+  {
     provide: PAYOUT_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): PayoutPolicy => new ConfigPayoutPolicy(markets),
@@ -297,9 +338,23 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): PayoutPrerequisites =>
-      new UnwiredPayoutPrerequisites(isLiveStripeKey(config.stripeSecretKey)),
+    inject: [
+      SELLER_OWNER_SECOND_FACTOR,
+      SELLER_BUSINESS_RECHECK,
+      APP_CONFIG,
+      OWN_TAX_STATUS_FACADE,
+    ],
+    // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
+    useFactory: (
+      owners: SellerOwnerSecondFactorReader,
+      businesses: SellerBusinessRecheckReader,
+      config: AppConfig,
+      tax: OwnTaxStatusFacade,
+    ): PayoutPrerequisites => {
+      const live = isLiveStripeKey(config.stripeSecretKey);
+      const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
+      return new OwnTaxStatusPrerequisite(live, tax, seller);
+    },
   },
   {
     provide: PROVIDER_MODE,

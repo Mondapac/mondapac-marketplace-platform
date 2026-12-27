@@ -1,10 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { settlementOf } from '../application/payout-planning';
 import type { HeldMoneyReader } from '../application/ports/held-money.reader';
 import {
   BLOCKED_REASONS,
-  receivableOf,
   type BlockedReason,
   type OpenMoney,
   type SellerMoney,
@@ -12,6 +12,7 @@ import {
 import { isCredit, LEDGER_KINDS, type LedgerKind } from '../domain/ledger';
 import { COUNTED_STATES } from '../domain/payout';
 import { toRecord } from './prisma-payout-hold.repository';
+import { LATE_KINDS } from './prisma-payout.repository';
 
 /** Sellers read at once: a seller's ledger is read whole, as the payout run reads it. */
 const SELLER_CHUNK = 50;
@@ -88,6 +89,12 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
         where: { marketId, sellerId, state: { in: [...COUNTED_STATES] } },
         select: { id: true, sellerId: true, nettedMinor: true },
       });
+      const late = await tx.commissionPayoutsPayoutPosting.groupBy({
+        by: ['sellerId'],
+        where: { marketId, sellerId, currency, kind: { in: [...LATE_KINDS] } },
+        _sum: { receivableMinor: true },
+      });
+      const lateBySeller = new Map(late.map((row) => [row.sellerId, row._sum.receivableMinor]));
 
       const nets = new Map<string, Map<OrderId, bigint>>(chunk.map((id) => [id, new Map()]));
       netsOf(
@@ -132,11 +139,15 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
             net,
             eligibleAt: eligibleAt.get(sellerOrderId) ?? null,
           })),
-          receivable: receivableOf(
+          receivable: settlementOf(
             own.map(([sellerOrderId, net]) => ({ sellerOrderId, net })),
-            taken,
-            netted.get(id) ?? 0n,
-          ),
+            {
+              takenAmounts: taken,
+              nettedTotal: netted.get(id) ?? 0n,
+              lateTransfers: new Map([[currency, lateBySeller.get(id) ?? 0n]]),
+            },
+            currency,
+          ).receivable,
         });
       }
     }

@@ -97,6 +97,7 @@ export const OUTCOME_CODES = [
   'voided.access',
   'voided.account-not-ready',
   'voided.second-factor',
+  'voided.business-id-recheck',
   /** The Market's limit per transfer is not the one the split (or the approval) was made for. */
   'voided.limit-changed',
   /** The seller's payout account changed after the approval of a split. */
@@ -105,6 +106,21 @@ export const OUTCOME_CODES = [
   'voided.split-stopped',
 ] as const;
 export type OutcomeCode = (typeof OUTCOME_CODES)[number];
+
+/** payments' refusal of a transfer the platform's Stripe balance does not cover. */
+export const BALANCE_TOO_LOW = 'payments.transfer.insufficient-platform-balance';
+
+/**
+ * Whether the slot of this payout still waits for a payout: it was not sent, for a reason that is
+ * not the seller's own, or it was cancelled after its approval, perhaps after days of waiting for
+ * money. The run makes a new payout for the same slot, and not a week later. A split that stopped
+ * has rules of its own (`followSplit`).
+ */
+export const leavesSlotOpen = (payout: Payout): boolean =>
+  payout.split === null &&
+  ((payout.state === 'not-sent' &&
+    (payout.outcomeCode === BALANCE_TOO_LOW || payout.outcomeCode === 'payout-unwound')) ||
+    (payout.state === 'voided' && payout.approval !== null));
 
 export interface PayoutItem {
   readonly sellerOrderId: Id<'SellerOrder'>;
@@ -399,6 +415,7 @@ export const BLOCK_REASONS = [
   'payouts-paused',
   'zone-missing',
   'second-factor-required',
+  'business-id-recheck',
 ] as const;
 export type BlockReason = (typeof BLOCK_REASONS)[number];
 
@@ -422,3 +439,10 @@ export function blockReasonOfRefusal(code: string): BlockReason {
       return 'payouts-paused';
   }
 }
+
+/**
+ * What the last payout run found: every payout could go (`enough`), some wait for money (`short`),
+ * or the platform's balance could not be read (`unreadable`), and then nothing was sent.
+ */
+export const FUNDING_OUTCOMES = ['enough', 'short', 'unreadable'] as const;
+export type FundingOutcome = (typeof FUNDING_OUTCOMES)[number];
