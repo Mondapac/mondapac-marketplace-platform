@@ -14,11 +14,12 @@ import { useTranslations } from 'next-intl';
 import { useId, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
-import { connectionService } from './services.ts';
+import { connectionService, ownService } from './services.ts';
 import {
   connectionPath,
   CONNECTIONS_STEP_UP,
   holdsUnusedKey,
+  waitsForAccount,
   type Command,
   type Connection,
   type ConnectionField,
@@ -150,7 +151,9 @@ export function ReplaceDialog({
             />
           );
         })}
-        <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+        <p className="m-0 text-sm text-fg-muted">
+          {t(connection.needsAccount ? 'account.next' : 'code-next')}
+        </p>
       </form>
     </Dialog>
   );
@@ -194,8 +197,8 @@ interface CommandDialogProps {
   readonly connection: Connection;
   readonly csrfToken: string;
   readonly onClose: () => void;
-  /** Something changed: the page reads the connection again. */
-  readonly onDone: () => Promise<void>;
+  /** Something changed: the page reads the connection again; null when it could not. */
+  readonly onDone: () => Promise<Connection | null>;
   readonly onOutdated: () => void;
 }
 
@@ -219,8 +222,9 @@ export function RestoreDialog({
     connection,
     csrfToken,
     async () => {
-      await onDone();
-      toast.success(t('restore.done'));
+      const now = await onDone();
+      const waits = now !== null && waitsForAccount(now);
+      toast.success(t(waits ? 'restore.done-account' : 'restore.done'));
     },
     onOutdated,
   );
@@ -298,7 +302,7 @@ export function ConfirmAccountDialog({
   return (
     <Dialog
       open
-      title={t('account.dialog', { service: t(`${words}.name`) })}
+      title={t('account.dialog')}
       onClose={() => {
         if (!pending) onClose();
       }}
@@ -325,6 +329,8 @@ export function ConfirmAccountDialog({
           {hint === null ? t('account.which-plain') : t('account.which', { hint })}
         </p>
         <p className="m-0">{t(`${words}.account-why`)}</p>
+        <p className="m-0">{t('account.unsure')}</p>
+        <ProviderLink service={connection.service} to="get-key" />
         {connection.inUse === 'on' ? <p className="m-0">{t('account.starts')}</p> : null}
         <ConnectionProblemBanner
           problem={problem}
@@ -364,7 +370,9 @@ export function RemoveDialog({
   // A key of the server was never in the panel, so there is nothing here to bring back or delete.
   const fromServer =
     connection.source === 'server' || (holdsUnusedKey(connection) && connection.version === 0);
+  const notUsedHere = !onlyPrevious && connection.reason === 'not-offered';
   const [how, setHow] = useState<'remove' | 'leaked'>(onlyPrevious ? 'leaked' : 'remove');
+  const own = ownService(connection.service);
   const name = t(`service.${connection.service}.name`);
   const { send, pending, problem } = useConnectionCommand(
     connection,
@@ -372,7 +380,9 @@ export function RemoveDialog({
     async () => {
       await onDone();
       toast.success(
-        t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`),
+        t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`, {
+          own,
+        }),
       );
     },
     onOutdated,
@@ -385,11 +395,13 @@ export function RemoveDialog({
       rowName={name}
       body={
         <div className="flex flex-col gap-3">
-          <p className="m-0">
-            {onlyPrevious
-              ? t('remove.previous-body', { service: name })
-              : t(`service.${connection.service}.without`)}
-          </p>
+          {notUsedHere ? null : (
+            <p className="m-0">
+              {onlyPrevious
+                ? t('remove.previous-body', { service: name, own })
+                : t(`service.${connection.service}.without`)}
+            </p>
+          )}
           {onlyPrevious ? null : (
             <RadioGroup
               legend={t('remove.why')}
@@ -401,13 +413,20 @@ export function RemoveDialog({
                 {
                   value: 'remove',
                   label: t('remove.plain'),
-                  help: t(fromServer ? 'remove.plain-server' : 'remove.plain-help'),
+                  help: t(
+                    fromServer
+                      ? 'remove.plain-server'
+                      : notUsedHere
+                        ? 'remove.plain-unused'
+                        : 'remove.plain-help',
+                  ),
                 },
                 {
                   value: 'leaked',
                   label: t('remove.leaked'),
                   help: t(fromServer ? 'remove.leaked-server' : 'remove.leaked-help', {
                     service: name,
+                    own,
                   }),
                 },
               ]}

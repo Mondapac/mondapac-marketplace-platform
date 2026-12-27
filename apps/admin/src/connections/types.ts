@@ -60,6 +60,10 @@ export interface Connection {
   readonly subjects: Readonly<Record<Command, string>>;
 }
 
+/** A new or restored key that waits: the admin still has to confirm its account. */
+export const waitsForAccount = ({ source, accountConfirmed }: Connection): boolean =>
+  source === 'panel' && accountConfirmed === false;
+
 /** A saved key that is not used, because this server cannot read it or does not use the service. */
 export const holdsUnusedKey = ({ source, reason, lastAction }: Connection): boolean =>
   source === 'none' &&

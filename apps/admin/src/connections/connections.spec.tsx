@@ -373,7 +373,7 @@ describe('a service with a key', () => {
       ...{ blockedBy: 'settings.connection-not-offered', restorableUntil: null },
     });
     expect(screen.getByText('Not used here')).toBeTruthy();
-    expect(screen.getByText(/doesn't use ABN Lookup, so no key can be saved/)).toBeTruthy();
+    expect(screen.getByText(/doesn't use ABN Lookup\. There is still a key for it/)).toBeTruthy();
     expect(screen.getAllByRole('button').map(({ textContent }) => textContent)).toEqual([
       'Remove key',
     ]);
@@ -470,14 +470,14 @@ describe('a service whose account an admin confirms', () => {
   };
 
   it('says that the key waits, and confirms it only with the box ticked and a two-step code', async () => {
-    answers({ ...AI, version: 3, accountConfirmed: true });
+    answers({ ...AI, version: 3, accountConfirmed: true, lastAction: 'confirmed' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
     mount(AI);
-    expect(screen.getAllByText('Confirm the account')).toHaveLength(2);
-    expect(screen.getByText(/can't use it until you confirm whose account/)).toBeTruthy();
+    expect(screen.getByText('Account not confirmed')).toBeTruthy();
+    expect(screen.getByText(/confirm that it belongs to Mondapac's own account/)).toBeTruthy();
     press('Confirm account');
     const dialog = screen.getByRole('dialog', {
-      name: 'Confirm the account of the Claude on Amazon Bedrock key?',
+      name: 'Confirm the account of this key?',
     });
     expect(within(dialog).getByText('This is about the key that ends in 41c7.')).toBeTruthy();
     press('Confirm account', dialog);
@@ -498,18 +498,37 @@ describe('a service whose account an admin confirms', () => {
       { actionKey: 'settings.connections.change', subject: 's-confirm' },
     );
     expect(screen.getByText('Working')).toBeTruthy();
-    expect(screen.queryByText('Confirm the account')).toBeNull();
+    expect(screen.queryByText('Account not confirmed')).toBeNull();
+    // Who confirmed is not who saved the key.
+    expect(screen.getByText('Account confirmed')).toBeTruthy();
   });
 
   it('says before the confirmation that AI features start using the key', () => {
     mount({ ...AI, inUse: 'on' });
     press('Confirm account');
-    expect(screen.getByText(/They start using this key as soon as you confirm/)).toBeTruthy();
+    expect(screen.getByText(/They can use this key as soon as you confirm/)).toBeTruthy();
     press('Cancel', screen.getByRole('dialog'));
     cleanup();
     mount({ ...AI, inUse: 'off' });
     press('Confirm account');
-    expect(screen.queryByText(/They start using this key/)).toBeNull();
+    expect(screen.queryByText(/They can use this key/)).toBeNull();
+  });
+
+  it('says after a restore that the account comes next', async () => {
+    answers({ ...AI, version: 4, lastAction: 'restored' });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
+    mount({ ...AI, version: 3, accountConfirmed: true });
+    press('Restore');
+    press('Restore key', screen.getByRole('dialog'));
+    await expectToast('Key restored. Now confirm the account.');
+  });
+
+  it('names nobody to cancel a leaked key of our own model but the team that runs it', () => {
+    const own = { ...AI, service: 'mondapac-intelligence', source: 'none', accountConfirmed: null };
+    mount({ ...own, reason: 'removed', lastAction: 'leaked' } as Connection);
+    expect(
+      screen.getByText(/Ask the team that runs the model to cancel it\. Then add/),
+    ).toBeTruthy();
   });
 
   it('takes away a key of the server for a service that is not used here', () => {
@@ -528,15 +547,18 @@ describe('a service whose account an admin confirms', () => {
   it('says before a replacement and a restore that the service stops until then', () => {
     mount({ ...AI, accountConfirmed: true });
     press('Replace key');
-    expect(screen.getByText(/not used until you confirm whose account/)).toBeTruthy();
+    expect(
+      screen.getByText(/can't be used until you confirm the account of the new key/),
+    ).toBeTruthy();
     press('Cancel', screen.getByRole('dialog'));
     press('Restore');
-    expect(screen.getByText(/If its account was never confirmed/)).toBeTruthy();
+    expect(screen.getByText(/You may have to confirm its account again/)).toBeTruthy();
   });
 
   it('shows the waiting key without a button to an admin who may only look', () => {
     mount(AI, false);
-    expect(screen.getAllByText('Confirm the account')).toHaveLength(2);
+    expect(screen.getByText('Account not confirmed')).toBeTruthy();
+    expect(screen.getByText(/An admin who can change connections must confirm/)).toBeTruthy();
     expect(screen.queryAllByRole('button')).toEqual([]);
   });
 
@@ -545,7 +567,7 @@ describe('a service whose account an admin confirms', () => {
     mount({ ...OWN, fields: [{ code: 'api-key', kind: 'secret', hint: null }] });
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Test and save' })).toBeNull();
-    expect(screen.getByText(/After that, you confirm whose account/)).toBeTruthy();
+    expect(screen.getByText(/After that, confirm that the key belongs/)).toBeTruthy();
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
       '/settings/ai-gateway',
     ]);

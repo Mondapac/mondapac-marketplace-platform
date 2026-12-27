@@ -32,7 +32,7 @@ Some features ask an outside service for information. The service gives us a key
 1. Select the service.
 2. Paste the key.
 3. Select **Test and save**. We ask the service one question with the key.
-4. Enter your two-step code. The key is saved, and used from then on.
+4. Enter your two-step code. The key is saved. ABN Lookup uses it from then on. An AI key first needs its account confirmed.
 
 The key of **Mondapac Intelligence** can't be tested yet, so its button says **Save**.
 
@@ -45,7 +45,7 @@ A key that the service refuses is not saved. If the service does not answer, not
 A saved AI key is not used yet. The rules on keeping and using what customers write belong to one account, and a key does not show whose account it is. So we ask you.
 
 1. Look up where the key was made. It must be Mondapac's own account.
-2. Open the service. At the top it says **Confirm the account**.
+2. Open the service. At the top it says **This key is not used yet**.
 3. Select **Confirm account**, tick the box and select **Confirm account** again.
 4. Enter your two-step code.
 
@@ -65,7 +65,7 @@ The other way round works too: a service can be on without a key. Then nothing i
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
-| **Confirm the account** | An AI key is saved and waits for you. It is not used yet |
+| **Account not confirmed** | An AI key is saved and waits for you. It is not used yet |
 | **Not used here** | This server may not use the service. You can only remove the key |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
@@ -75,7 +75,7 @@ The other way round works too: a service can be on without a key. Then nothing i
 
 ## Replace a key
 
-Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. After an AI key, confirm the account of the new one. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
+Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. If it is an AI key, confirm the account of the new one. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**. An AI key that you restore may need its account confirmed again.
 
 ## Remove a key
 
@@ -107,5 +107,5 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
-| "This server can't keep a key that moves real money or reaches real customers" | A test computer keeps test keys only. The keys of Claude on Amazon Bedrock and Mondapac Intelligence are for the live site | Save it on the live site |
+| "This server keeps test keys only. Save this key on the live site." | A test computer keeps test keys only. The keys of Claude on Amazon Bedrock and Mondapac Intelligence are for the live site | Save it on the live site |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

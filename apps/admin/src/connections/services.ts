@@ -31,5 +31,9 @@ export const CONNECTION_SERVICES = [
   { code: 'mondapac-intelligence', switchHref: '/settings/ai-gateway' },
 ] as const satisfies readonly ConnectionServiceInfo[];
 
+/** For texts that say where to cancel a key: `yes` for a service of our own, which has no site. */
+export const ownService = (code: string): 'yes' | 'no' =>
+  connectionService(code)?.providerUrl === undefined ? 'yes' : 'no';
+
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>
   CONNECTION_SERVICES.find((service) => service.code === code);
