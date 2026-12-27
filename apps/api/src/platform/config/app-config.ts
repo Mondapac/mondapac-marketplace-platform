@@ -29,12 +29,13 @@ const marketCode = z.string().transform((value, context) => {
 
 const WEBHOOK_SECRET = 'whsec_[A-Za-z0-9+/=_]{8,200}';
 const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
-const API_KEY = '[A-Za-z0-9_-]{20,500}';
+/** Also the pattern of the key when it is entered on the Connections page (ADR-0080), as the next two. */
+export const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
-const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
+export const BEDROCK_KEY = '[A-Za-z0-9+/=_-]{20,2000}';
 /** The in-house route's key: at least 32 characters, so a short shared secret is refused. */
-const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
+export const IN_HOUSE_KEY = '[A-Za-z0-9+/=_-]{32,500}';
 const MARKET_VALUE = (value: string): string => `[A-Z][A-Z0-9_]{1,7}=${value}`;
 /** A carrier key or webhook secret: long enough to be guessed by no one, in a URL-safe alphabet. */
 const CARRIER_SECRET = '[A-Za-z0-9_-]{24,200}';
@@ -43,6 +44,9 @@ const FLEET_ID = '[A-Za-z0-9_-]{8,100}';
 
 /** A Zoom2u API key (a bearer token): printable token characters, 20 to 500 of them. */
 const ZOOM2U_KEY = '[A-Za-z0-9._~+/-]{20,500}';
+
+/** A Mapbox access token: public (`pk.`) or secret (`sk.`). */
+export const MAPBOX_SEARCH_TOKEN = /^[ps]k\.[A-Za-z0-9._-]{20,400}$/;
 
 /** An access key of the ABN Lookup web services: the GUID the register emails after registration. */
 const ABR_GUID = '[0-9A-Fa-f]{8}(-[0-9A-Fa-f]{4}){3}-[0-9A-Fa-f]{12}';
@@ -351,6 +355,16 @@ const envSchema = z.object({
       new RegExp(`^${MARKET_VALUE(ABR_GUID)}(,${MARKET_VALUE(ABR_GUID)})*$`),
       'must be MARKET=GUID pairs separated by commas',
     )
+    .optional(),
+  // The Mapbox token of the address search (buyer site and seller setup, ADR-0080). Counts only until
+  // one was saved on Settings > Connections. Empty or unset: people type the address. A server secret,
+  // never echoed.
+  MAPBOX_SEARCH_TOKEN: z
+    .string()
+    .trim()
+    .refine((value) => value === '' || MAPBOX_SEARCH_TOKEN.test(value), {
+      message: 'must be a Mapbox token (pk. or sk.)',
+    })
     .optional(),
   // The external fleet DoorDash Drive: its developer id, signing key id and signing secret
   // (base64url, decoded to the HMAC key of the per-request JWT), each as MARKET=value pairs
@@ -868,6 +882,8 @@ export interface AppConfig {
   readonly abrLookup: Readonly<{
     accessKeys: Readonly<Record<string, string>>;
   }>;
+  /** The server's own Mapbox token of the address search, or null. A secret: read by its connection alone. */
+  readonly mapboxSearchToken: string | null;
   /**
    * The DoorDash Drive credentials of each hosted Market (`DOORDASH_DEVELOPER_ID`,
    * `DOORDASH_KEY_ID`, `DOORDASH_SIGNING_SECRET`). Holds secrets: read by shipping's DoorDash
@@ -1724,6 +1740,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     }),
     zoom2u: Object.freeze({ apiKeys: zoom2uKeys.values }),
     abrLookup: Object.freeze({ accessKeys: abrKeys.values }),
+    mapboxSearchToken: parsed.data.MAPBOX_SEARCH_TOKEN || null,
     doordashDrive: Object.freeze({
       developerIds: doordashDevelopers.values,
       keyIds: doordashKeys.values,

@@ -180,7 +180,16 @@ export interface AdminNoticeParams {
    * admin.push-delivery-failing (with `reason`): the push service that takes no notifications;
    * admin.connection-changed (with `action`): the outside service.
    */
-  readonly service?: PushService | 'abn-lookup';
+  readonly service?:
+    | PushService
+    | 'google-sign-in'
+    | 'facebook-sign-in'
+    | 'abn-lookup'
+    | 'mapbox-maps'
+    | 'mapbox-search'
+    | 'claude-bedrock'
+    | 'claude-anthropic'
+    | 'mondapac-intelligence';
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */
@@ -192,7 +201,15 @@ export interface AdminNoticeParams {
   /** admin.mail-text-changed: the row of the email's text, and what happened to it. */
   readonly textId?: string;
   readonly action?:
-    'published' | 'reset' | 'all-reset' | 'saved' | 'replaced' | 'restored' | 'removed' | 'leaked';
+    | 'published'
+    | 'reset'
+    | 'all-reset'
+    | 'saved'
+    | 'replaced'
+    | 'restored'
+    | 'removed'
+    | 'leaked'
+    | 'confirmed';
   /** admin.wallet-limit-changed: the number of the wallet; admin.commission-change: the setting. */
   readonly setting?: string;
   /** admin.wallet-limit-changed: what happened to the number. */

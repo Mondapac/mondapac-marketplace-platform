@@ -4,6 +4,7 @@ import { APP_CONFIG } from '../config/config.module';
 import { HostedMarketContexts } from '../languages/hosted-market-contexts';
 import { PersistenceModule } from '../persistence/persistence.module';
 import { UNIT_OF_WORK, type UnitOfWork } from '../unit-of-work/unit-of-work';
+import { CONNECTION_FETCH, ConnectionTester, type ConnectionFetch } from './connection-check';
 import { connectionKeyWrapperFor } from './connection-key-wrapper';
 import { ConnectionCatalogue } from './connection-service';
 import { CONNECTION_STORE, type ConnectionStore } from './connection-store';
@@ -54,8 +55,17 @@ import { CONNECTION_SERVICES } from './services';
         config: AppConfig,
       ) => new LiveConnections({ catalogue, store, vault, unitOfWork, hosted, config }),
     },
+    {
+      provide: CONNECTION_FETCH,
+      useValue: ((url, init) => fetch(url, init)) satisfies ConnectionFetch,
+    },
+    {
+      provide: ConnectionTester,
+      inject: [CONNECTION_FETCH],
+      useFactory: (fetchImpl: ConnectionFetch) => new ConnectionTester(fetchImpl),
+    },
     { provide: CONNECTIONS, useExisting: LiveConnections },
   ],
-  exports: [CONNECTIONS, ConnectionCatalogue, ConnectionVault, LiveConnections],
+  exports: [CONNECTIONS, ConnectionCatalogue, ConnectionTester, ConnectionVault, LiveConnections],
 })
 export class ConnectionsModule {}

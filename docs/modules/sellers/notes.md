@@ -281,11 +281,16 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 
 - `infrastructure/register-lookups/abr.ts` asks ABN Lookup's JSON service by ABN: one GET to a host
   fixed in code, 5 s, 64 KiB, no redirect, no retry. The quotas are the existing ones of the caller.
-- **Off by default.** AU stays on `none`. It is on for a Market only with `adapter: "abr"` and an
-  `ABR_LOOKUP_GUID` for that Market; named without the key, the stack starts, warns once
-  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`. The change that sets AU to `abr` also takes
+- **Off by default.** AU names `abr` since Connections PR 2, but it asks only with both the switch "Check ABNs
+  automatically" (Settings > Seller sign-up, setting `seller-register-lookup`, off until an admin turns it on) and a
+  key (Settings > Connections, or `ABR_LOOKUP_GUID` while the panel has no row). Without either the Market behaves as
+  with `none`. Both are read at each use, so neither needs a restart. Whoever turns the switch on also takes
   "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
   out of the two help pages about the GST status.
+- **Off does not forget.** With the switch off or the key taken away nothing new is asked, but a stored "not found" or
+  "cancelled" still refuses the submission and the approval, also beside a manual "active", and both pages show it. An
+  earlier "active" then only serves the GST comparison: a reviewer checks by hand. To clear a wrong negative, switch the check on and
+  ask the register again, or the seller enters another number.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
   `indirectTaxRegisteredFrom`, for PR 2.2 (below) and the GST comparison.
 - Only "No records found" (the text of the register's Exceptions page) means "not found", because
@@ -302,8 +307,8 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   missing means no. It is separate from the adapter and from the key. While it is off, or the Market has no key, the
   seller types the name as before and a reviewer checks by hand.
 - **The key is asked on every request.** `MarketConfigRegisterLookupPolicy.settingsOf` asks `registerAccessKeyed` each
-  time, so a key that is registered later works without a restart once its source is a live one. Today the source is
-  still `ABR_LOOKUP_GUID`, read at boot. Nothing else in `sellers` depends on when the key arrives.
+  time, so a key that is registered later works without a restart: its source is the port `CONNECTIONS` (ADR-0080)
+  since Connections PR 2. Nothing else in `sellers` depends on when the key arrives.
 - **Shown.** `my-file.save-identifier` answers `registerName` (name and kind of entity) for an active number, to the
   Seller Owner only, never in an acting-as session. A name the field would refuse (too long, a blocked word) is not
   shown. The name is stored nowhere at that point: `register_checks.shown_name_hash` keeps a keyed hash of it.
@@ -627,21 +632,12 @@ Panel only: no API change, no migration.
 
 ## The address search of the setup (seller sign-up PR 1.6, 2026-12-26)
 
-- **Screens:** `ux.md` 3.1b. The search is the buyer site's (Mapbox Geocoding); the URLs, the mapping and the limiter
-  moved to `packages/panel-server` (`mapbox.ts`, `rate-limit.ts`), which both apps use.
-- **Routes of the panel server, not of the API:** `POST /api/address-search/search` and `/keep`
-  (`apps/seller/src/server/address-search.ts`). A POST, so what is typed stays out of access logs. Same-origin and a
-  live seller session (asked from the API each time) come before any call to Mapbox.
-- **Limits, per account:** 60 searches a minute and 500 a day; 5 picks a minute and 40 a day. Per process: 600 and 60 a
-  minute, 20,000 and 2,000 a day; what an account's own limit refuses is not counted there. In memory, so several
-  instances each allow them; the usage alert in the Mapbox account is the guard over all.
-- **What may be stored:** a search answer may not be kept. A picked address is asked again with `permanent=true`, and
-  only that answer goes into the fields, if it is the same street and postcode.
-- **Mapbox gets** the typed text and the country. Never the seller's network address, name, account or browser.
+- **Screens:** `ux.md` 3.1b.
+- **Since Connections PR 5b (2026-12-27) the API searches,** not the panel's server: `shipping/seller-address-search`
+  (`docs/modules/shipping/address-search.md`: limits, what may be stored, the token). The panel asks it through the relay.
+- **What may be stored:** a search answer may not be kept. A picked address is asked again as the storable answer, and
+  only that one goes into the fields, if it is the same street and postcode.
 - **The area line** is `GET sellers/onboarding-area` through the relay, without the session cookie.
-- **Switch:** `MAPBOX_SEARCH_TOKEN` and `MAPBOX_COUNTRIES` of the panel (`SELLER_MAPBOX_*` in production), a token of its
-  own; a public token (`pk.`) with the default scopes is enough. **Set the usage alert in the Mapbox account before
-  the token.** Empty: no search, and the page is a form to type in. A malformed value stops the panel at start-up.
 
 ## When a seller reached each setup step (seller sign-up PR 4.2, 2026-12-26)
 

@@ -13,6 +13,7 @@ import {
   ApiParam,
   ApiServiceUnavailableResponse,
   ApiTags,
+  ApiTooManyRequestsResponse,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
@@ -24,10 +25,12 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ApplyConnectionDraft } from '../application/use-cases/apply-connection-draft.use-case';
+import { ConfirmConnectionAccount } from '../application/use-cases/confirm-connection-account.use-case';
 import { DraftConnection } from '../application/use-cases/draft-connection.use-case';
 import { MarkConnectionLeaked } from '../application/use-cases/mark-connection-leaked.use-case';
 import { RemoveConnection } from '../application/use-cases/remove-connection.use-case';
 import { RestoreConnection } from '../application/use-cases/restore-connection.use-case';
+import { TestConnection } from '../application/use-cases/test-connection.use-case';
 import { ViewConnectionHistory } from '../application/use-cases/view-connection-history.use-case';
 import { ViewConnections } from '../application/use-cases/view-connections.use-case';
 import {
@@ -39,6 +42,8 @@ import {
   connectionsBody,
   DraftConnectionRequest,
   DraftedConnectionBody,
+  RestoreConnectionRequest,
+  TestedConnectionBody,
   draftedConnectionBody,
 } from './connections.dto';
 import { closedBody, refusal } from './http-answers';
@@ -64,6 +69,10 @@ const UNAVAILABLE = {
   ...ERROR,
   description: 'access.unavailable or settings.connections-unavailable (the key service)',
 };
+const TESTS_USED_UP = {
+  ...ERROR,
+  description: 'settings.connection-tests-used-up (details.retryAfterSeconds)',
+};
 const STEP_UP =
   'Needs settings.connections.manage (protected) and a fresh two-step code given for the ' +
   "service's `subjects` value of this action (action settings.connections.change); refused in an " +
@@ -88,6 +97,8 @@ export class AdminConnectionsController {
     private readonly restoreService: RestoreConnection,
     private readonly removeService: RemoveConnection,
     private readonly markLeaked: MarkConnectionLeaked,
+    private readonly testValues: TestConnection,
+    private readonly confirmAccount: ConfirmConnectionAccount,
   ) {}
 
   @Get()
@@ -96,7 +107,7 @@ export class AdminConnectionsController {
     summary: 'The Connections page (admin)',
     description:
       'Needs settings.connections.view. Each outside service, where its values come from and the ' +
-      'last four characters where they may be shown. Never a value.',
+      'last four characters where they may be shown. Only a `public` value is given whole.',
   })
   @ApiOkResponse({ type: ConnectionsBody })
   @ApiUnauthorizedResponse(UNAUTHORIZED)
@@ -133,13 +144,50 @@ export class AdminConnectionsController {
     );
   }
 
+  @Post(':service/test')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Ask the outside service whether it accepts the key in use (admin)',
+    description:
+      'Needs settings.connections.manage (protected); refused in an acting-as session. One harmless ' +
+      'request to a fixed address; it changes nothing but the last check on the page. At most 10 ' +
+      'tests an hour per admin and service, 30 per service, saves and restores included.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(SERVICE)
+  @ApiOkResponse({ type: TestedConnectionBody })
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'settings.connection-nothing-to-test or settings.connection-not-testable',
+  })
+  @ApiTooManyRequestsResponse(TESTS_USED_UP)
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  test(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('service') service: string,
+    @Body() body: unknown,
+  ): Promise<TestedConnectionBody> {
+    return this.#answer(
+      'settings.test-connection-route',
+      context,
+      closedBody(request, body, []),
+      () => this.testValues.execute(context, { service }),
+    );
+  }
+
   @Post(':service/drafts')
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Enter the values of a connection (admin)',
     description:
       'Needs settings.connections.manage (protected); refused in an acting-as session. The values ' +
-      'are sealed and wait 15 minutes for the two-step code of `subject`; nothing is in force yet. ' +
+      'are tested first: what the service refuses is not stored. They are sealed and wait 15 ' +
+      'minutes for the two-step code of `subject`; nothing is in force yet. ' +
       'It ends the open draft of the same service. Audited without the values.',
   })
   @ApiHeader(CSRF)
@@ -154,8 +202,10 @@ export class AdminConnectionsController {
     ...ERROR,
     description:
       'settings.conflict, settings.connections-no-key-store, settings.connection-high-risk (this ' +
-      'server may not keep such a key) or settings.connection-shared-by-markets',
+      'server may not keep such a key), settings.connection-shared-by-markets, ' +
+      'settings.connection-refused or settings.connection-no-answer (send acceptUnchecked to go on)',
   })
+  @ApiTooManyRequestsResponse(TESTS_USED_UP)
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async draft(
     @Call() context: CallContext,
@@ -167,12 +217,13 @@ export class AdminConnectionsController {
       await this.#answer(
         'settings.draft-connection-route',
         context,
-        closedBody(request, body, ['values', 'expectedVersion']),
+        closedBody(request, body, ['values', 'expectedVersion', 'acceptUnchecked']),
         () =>
           this.draftValues.execute(context, {
             service,
             values: body.values,
             expectedVersion: body.expectedVersion,
+            acceptUnchecked: body.acceptUnchecked,
           }),
       ),
     );
@@ -219,11 +270,11 @@ export class AdminConnectionsController {
   @Header('Cache-Control', 'no-store')
   @ApiOperation({
     summary: 'Bring back the values before the last change (admin)',
-    description: `Within 24 hours of that change; restoring does not make the time longer. ${STEP_UP}`,
+    description: `Within 24 hours of that change; restoring does not make the time longer. The values are tested first. ${STEP_UP}`,
   })
   @ApiHeader(CSRF)
   @ApiParam(SERVICE)
-  @ApiBody({ type: ConnectionCommandRequest })
+  @ApiBody({ type: RestoreConnectionRequest })
   @ApiOkResponse({ type: ChangedConnectionBody })
   @ApiBadRequestResponse(INVALID)
   @ApiUnauthorizedResponse(UNAUTHORIZED)
@@ -231,8 +282,11 @@ export class AdminConnectionsController {
   @ApiNotFoundResponse(NOT_FOUND)
   @ApiConflictResponse({
     ...ERROR,
-    description: 'settings.conflict or settings.connection-nothing-to-restore',
+    description:
+      'settings.conflict, settings.connection-nothing-to-restore, settings.connection-refused or ' +
+      'settings.connection-no-answer (send acceptUnchecked to go on)',
   })
+  @ApiTooManyRequestsResponse(TESTS_USED_UP)
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   restore(
     @Call() context: CallContext,
@@ -240,8 +294,16 @@ export class AdminConnectionsController {
     @Param('service') service: string,
     @Body() body: Record<string, unknown>,
   ): Promise<ChangedConnectionBody> {
-    return this.#command('settings.restore-connection-route', context, request, body, () =>
-      this.restoreService.execute(context, { service, expectedVersion: body.expectedVersion }),
+    return this.#answer(
+      'settings.restore-connection-route',
+      context,
+      closedBody(request, body, ['expectedVersion', 'acceptUnchecked']),
+      () =>
+        this.restoreService.execute(context, {
+          service,
+          expectedVersion: body.expectedVersion,
+          acceptUnchecked: body.acceptUnchecked,
+        }),
     );
   }
 
@@ -308,6 +370,40 @@ export class AdminConnectionsController {
   ): Promise<ChangedConnectionBody> {
     return this.#command('settings.mark-connection-leaked-route', context, request, body, () =>
       this.markLeaked.execute(context, { service, expectedVersion: body.expectedVersion }),
+    );
+  }
+
+  @Post(':service/confirm')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: "Confirm that a connection's key belongs to Mondapac's own account (admin)",
+    description:
+      'For the services that ask for it (`needsAccount`): until then the service cannot use the ' +
+      `key, and every new key asks again. It switches nothing on. ${STEP_UP}`,
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(SERVICE)
+  @ApiBody({ type: ConnectionCommandRequest })
+  @ApiOkResponse({ type: ChangedConnectionBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'settings.conflict, settings.connection-nothing-to-confirm or settings.connection-not-offered',
+  })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  confirm(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('service') service: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<ChangedConnectionBody> {
+    return this.#command('settings.confirm-connection-account-route', context, request, body, () =>
+      this.confirmAccount.execute(context, { service, expectedVersion: body.expectedVersion }),
     );
   }
 

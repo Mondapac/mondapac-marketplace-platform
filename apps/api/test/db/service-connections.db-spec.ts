@@ -18,10 +18,11 @@ import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 const T0 = Temporal.Instant.from('2026-12-27T01:00:00Z');
 const [CHECK, UNIQUE, RESTRICT, NO_PRIVILEGE] = ['23514', '23505', '23001', '42501'];
 const FOREIGN_KEY = '23503';
-const [VALUES, CONNECTIONS, HISTORY] = [
+const [VALUES, CONNECTIONS, HISTORY, CHECKS] = [
   'platform.service_connection_values',
   'platform.service_connections',
   'platform.service_connection_history',
+  'platform.service_connection_checks',
 ];
 
 describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
@@ -74,7 +75,11 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
   const change = async (
     action: ConnectionAction,
     currentValueId: Id<'ServiceConnectionValue'> | null,
-    options: { version?: number; previous?: Id<'ServiceConnectionValue'> | null } = {},
+    options: {
+      version?: number;
+      previous?: Id<'ServiceConnectionValue'> | null;
+      confirmed?: Id<'ServiceConnectionValue'> | null;
+    } = {},
   ) => {
     const before = await inUnit(() => store.find(market, service));
     const previousValueId =
@@ -85,6 +90,10 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
           ...{ id: before?.id ?? ids.next<'ServiceConnection'>(), service, scope: 'market' },
           version: options.version ?? (before?.version ?? 0) + 1,
           ...{ lastAction: action, currentValueId, previousValueId, updatedAt: T0 },
+          confirmedValueId:
+            options.confirmed === undefined
+              ? (before?.confirmedValueId ?? null)
+              : options.confirmed,
           updatedBy: ADMIN,
         },
         previousExpiresAt: previousValueId === null ? null : T0.add({ hours: 24 }),
@@ -130,6 +139,53 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     expect(await inUnit(() => store.history(market, service, 1))).toHaveLength(1);
   });
 
+  it('confirms the account of the set in force only, and only by a confirmation', async () => {
+    const first = await addDraft();
+    // No set is confirmed by being saved, and no service begins with a confirmation.
+    for (const action of ['saved', 'confirmed']) {
+      await refused(
+        app,
+        `INSERT INTO ${CONNECTIONS} (market_id, tenant_id, id, service, scope, version, current_value_id,
+           confirmed_value_id, last_action, updated_at, updated_by_account_id)
+         VALUES ($1, $6, gen_random_uuid(), $2, 'market', 1, $3, $3, $4, now(), $5)`,
+        [market.marketId, service, first, action, ADMIN, market.tenantId],
+        RESTRICT,
+      );
+    }
+    await change('saved', first);
+    const second = await addDraft({ seenVersion: 1 });
+    await change('replaced', second);
+    const update = (set: string, sqlstate: string) =>
+      refused(
+        app,
+        `UPDATE ${CONNECTIONS} SET version = version + 1, ${set}
+         WHERE market_id = $1 AND service = $2`,
+        [market.marketId, service],
+        sqlstate,
+      );
+    // Not beside another change, not without a set or for another one, and no set moves with it.
+    await update("last_action = 'restored', confirmed_value_id = current_value_id", RESTRICT);
+    await update("last_action = 'confirmed'", CHECK);
+    await update("last_action = 'confirmed', confirmed_value_id = previous_value_id", CHECK);
+    await update(
+      `last_action = 'confirmed', confirmed_value_id = previous_value_id,
+       current_value_id = previous_value_id, previous_value_id = current_value_id`,
+      RESTRICT,
+    );
+    await change('confirmed', second, { previous: first, confirmed: second });
+    const third = await addDraft({ seenVersion: 3 });
+    await change('replaced', third);
+    // Restoring the confirmed set needs no second confirmation.
+    await change('restored', second);
+    expect(await inUnit(() => store.find(market, service))).toMatchObject({
+      ...{ version: 5, currentValueId: second, confirmedValueId: second },
+    });
+    const history = await inUnit(() => store.history(market, service, 10));
+    expect(history.map(({ action }) => action)).toEqual([
+      ...['restored', 'replaced', 'confirmed', 'replaced', 'saved'],
+    ]);
+  });
+
   it('keeps one open draft per service', async () => {
     const first = await addDraft();
     const second = await addDraft();
@@ -143,6 +199,7 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     const record = {
       ...{ id: ids.next<'ServiceConnection'>(), service, scope: 'market' as const, version: 1 },
       ...{ lastAction: 'saved' as const, currentValueId: first, previousValueId: null },
+      confirmedValueId: null,
       ...{ updatedAt: T0, updatedBy: ADMIN },
     };
     const answer = await db.unitOfWork.run<never, { readonly code: 'lost' }>(market, async () => {
@@ -242,6 +299,48 @@ describe.each(TEST_MARKETS)('connections in market %s (database)', (code) => {
     expect(rows).toEqual([
       { wrapped_key: null, wrapping_key_id: null, sealed_fields: null, erased: true },
     ]);
+  });
+
+  it('keeps the last test of each set and of the value of the server, also when two are written at once', async () => {
+    const mine = await addDraft();
+    const check = (
+      valueId: Id<'ServiceConnectionValue'> | null,
+      outcome: 'working' | 'refused' | 'no-answer',
+      where = market,
+    ) =>
+      inUnit(
+        () =>
+          store.saveCheck(where, ids.next<'ServiceConnectionCheck'>(), {
+            ...{ service, valueId, outcome, checkedAt: T0, checkedBy: ADMIN },
+          }),
+        where,
+      );
+    const kept = async (where = market) =>
+      (await inUnit(() => store.checks(where, [mine]), where))
+        .filter((row) => row.service === service)
+        .map(({ valueId, outcome }) => [valueId, outcome]);
+    await Promise.all([check(mine, 'no-answer'), check(mine, 'no-answer')]);
+    await check(mine, 'working');
+    await check(null, 'no-answer');
+    await check(null, 'refused');
+    expect(await kept()).toEqual(
+      expect.arrayContaining([
+        [mine, 'working'],
+        [null, 'refused'],
+      ]),
+    );
+    expect(await kept()).toHaveLength(2);
+    // Another Market sees none of it, and cannot keep a test of this Market's set.
+    expect(await kept(other)).toEqual([]);
+    await expect(check(mine, 'working', other)).rejects.toThrow();
+    // Nor one of another service's set.
+    const strange = await addDraft({ service: `${service}-b` });
+    await expect(check(strange, 'working')).rejects.toThrow();
+    // The application changes the outcome only, and deletes nothing.
+    const where = `WHERE service = $1`;
+    await refused(app, `UPDATE ${CHECKS} SET value_id = NULL ${where}`, [service], NO_PRIVILEGE);
+    await refused(app, `UPDATE ${CHECKS} SET outcome = 'fine' ${where}`, [service], CHECK);
+    await refused(app, `DELETE FROM ${CHECKS} ${where}`, [service], NO_PRIVILEGE);
   });
 
   it('shows nothing of another Market', async () => {

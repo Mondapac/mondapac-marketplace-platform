@@ -404,6 +404,7 @@
     },
     "registerLookup": {
       "adapter": "fake",
+      "enabled": true,
       "manualLinkTemplate": "https://register.example.test/lookup/{identifier}",
       "maxResultAgeDays": 7,
       "perAccountLimit": 2,

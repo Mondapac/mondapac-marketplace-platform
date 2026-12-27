@@ -578,8 +578,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 ## Connections: keys of outside services (ADR-0080, PR 1, 2026-12-27)
 
 - The store, the sealing and the reader port are `platform/connections`; permissions, use cases, audit, event and routes are here.
-  **No page yet** (PR 2). First service: `abn-lookup`; sellers still read `ABR_LOOKUP_GUID` until PR 2, so a key saved now
-  changes nothing.
+  Page: `apps/admin/src/connections` (PR 2, below). First service: `abn-lookup`, read by sellers through `CONNECTIONS`.
 - Routes `settings/admin/connections`: the list, the history of a service, a draft, apply, restore, remove, leaked. Keys
   `settings.connections.view` and `settings.connections.manage`, both protected.
 - **Off by default:** without `CONNECTION_KEY_WRAPPER` nothing can be saved (`settings.connections-no-key-store`).
@@ -595,11 +594,95 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   a worker of the release before drops the notice of a change. So add or change keys only after every node runs this one. The
   same holds for each service added later.
 - A draft, an apply and a command take the lock `settings.lock-connection` (class 1716) before they read.
-- A service for the whole site cannot be saved or restored on a stack with two Markets, but it can be taken away.
-- A new service: a file in `platform/connections/services/`, its code in `CONNECTION_SERVICE_CODES` here and in
-  `notifications`, the panel's notice type and text, and the two catalogue snapshots. A test compares the three lists on
+- A service for the whole site cannot be saved or restored on a stack with two Markets. A stored set can be taken away; the server's own value cannot.
+- A new service: a file in `platform/connections/services/` (with a `probe`, when it can be tested), its code in
+  `CONNECTION_SERVICE_CODES` here and in `notifications`, its switch in the map of `settings.module.ts` when it has one,
+  an entry in `apps/admin/src/connections/services.ts`, its words under `connections.service.<code>`, the panel's notice
+  type and text, its row in the help page `apps/docs/.../admin/settings/connections.md`, and the two catalogue snapshots. A test compares the three lists on
   the server only; the panel's text falls back to "an outside service". A field added to a service makes its saved sets
   unreadable: they are entered again.
+
+### The page and the test (PR 2, 2026-12-27)
+
+- **A test** is one request of the service's `probe`: https, a fixed host, no redirect, 5 s, 64 KiB, no retry. The log says the
+  service and the outcome only. `POST .../<service>/test` tests the key in use; a draft and a restore are tested first.
+- **Outcomes:** `working`, `refused`, `no-answer`. A refused key is never stored (409 `settings.connection-refused`). With no
+  answer nothing is stored either (409 `settings.connection-no-answer`), unless the request says `acceptUnchecked: true`.
+- **Limits:** 10 tests an hour for one admin and service, 30 for one Market and service, counted apart for "Test
+  connection" and for saving or restoring, so that the button never blocks a new key. They do not use up the sellers'
+  register budget. A test that failed counts too.
+- `platform.service_connection_checks` holds the last outcome of each set, and one of the server's own value. No value, no
+  answer of the service.
+- **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
+  page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
+  `sellers.registerLookup.enabled` of the Market file.
+- **Which Markets:** a service says in `usedIn` whether a Market's configuration names it (ABN Lookup: the adapter `abr`).
+  Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
+- The last test of the server's own value counts only since this process started, because the value may be another one now.
+- The audit rows `drafted` and `changed` say in `test` whether the values passed a test, had no answer, or were not tested.
+
+### Google and Facebook sign-in (PR 3, 2026-12-27)
+
+- Services `google-sign-in` and `facebook-sign-in`, both for the whole site. Identity asks `CONNECTIONS` at every use
+  (`identity/infrastructure/social/provider-clients.ts`) and keeps nothing, so a new key works at once. Without a saved
+  set the environment values work as before. A saved set that cannot be read counts as no client, never as the environment.
+- Google's Client ID and Facebook's App ID are fields of the kind `public`: shown in full, and changed with the same two-step code.
+- `callbackAddress` of a service is the address an admin enters at the provider. It comes from the Market file and the
+  answer carries it as `callback`; `callback.address` is null when the Market has none, and the method stays hidden then.
+- The switch shown is the one of Buyer sign-in. **Google is on by default**, so its first key shows the button; Facebook is off.
+- **The test** asks the token endpoint of Google with a refresh token that does not exist (`invalid_client` = refused,
+  `invalid_grant` = working) and asks Facebook for an app token. The refusal of Google was seen for real; the other
+  answers come from the documents of the providers (FE-20261227-connections-sign-in-real-key-trial).
+- Another App ID breaks every Facebook link, because Facebook's user ids belong to one app
+  (FE-20261227-connections-facebook-old-links). The page warns about it before the change.
+
+### Mapbox maps (PR 5a, 2026-12-27)
+
+- Service `mapbox-maps`, for the whole site: a public token for the buyer site, one for the admin panel, and three styles with a
+  standard value. Every field is `public` (shown whole). An `sk.` token does not fit the form. The test asks Mapbox's Tokens API
+  about each token; it does not say whether a token allows our addresses.
+- The API holds no Mapbox token of its own: `MAPBOX_MAP_*` and `PANEL_MAPBOX_*` live with the site and the panel. So the page says
+  "Not set" while the server's tokens are in use, and its text says that they may be.
+- `GET shipping/map-key` (anonymous, the site token and style only) and `GET dashboard/admin/seller-map/street-map` (the keys of the
+  seller map, the panel token and styles). Both answer `panel`, `server` (nothing was ever saved: use your own environment) or
+  `off` (taken away, unreadable, not read yet, or the Market's `mapboxEnabled` is off). A read that fails is `off` too.
+- The site's proxy and page share one read for 8 seconds. The panel's proxy reads once and hands the page the answer.
+- A site token equal to the site's own `MAPBOX_SEARCH_TOKEN` is not sent to a browser (log `storefront.map-key.refused`). Since
+  PR 5b a save compares the tokens of the maps and of the search (`apartFrom`, below).
+- **Release:** the API first, then the site and the panel. The other way round the maps are plain until the API follows.
+
+### Mapbox address search (PR 5b, 2026-12-27)
+
+- Service `mapbox-search`, for the whole site: one `secret` token (`pk.` or `sk.`). The search moved from the buyer site and the seller
+  panel into the API (`docs/modules/shipping/address-search.md`), so neither holds or gets a token.
+- The page of the design had a field for the countries. There is none: the country is that of the Market's own addresses
+  (`customers.address.countryCode`), so it cannot be set wrong.
+- `apartFrom`: this service and `mapbox-maps` may not share a value, in either direction (field code `used-elsewhere`). A map's
+  token is in every browser. Compared with what the other one uses here and now, when a set is entered,
+  applied and restored. Two changes in the same instant on both services can pass each other, and a set of the other service
+  that this server cannot open is not compared (FE-20261227-connections-apart-unreadable).
+- The server's own value is `MAPBOX_SEARCH_TOKEN` of the API (`SELLER_MAPBOX_SEARCH_TOKEN` in `.env.production`).
+
+### The AI keys and the confirmation of an account (PR 4, 2026-12-27)
+
+- Services `claude-bedrock`, `claude-anthropic`, `mondapac-intelligence` (`services/ai-routes.ts`), one key per Market. The model
+  entry point asks for the key at each call (`ROUTE_CONNECTIONS` in `platform/ai/model-gateway.ts`).
+- **AI stays off.** A key lifts none of the router's conditions; `model-choices.spec` proves it on the checked-in catalogue.
+- **`accountConfirmation`** on a service: a new set answers `none`, reason `unconfirmed`, until `POST .../<service>/confirm`
+  (subject `confirm:<service>:<version>`, action `confirmed`). It is `service_connections.confirmed_value_id`; it counts while it
+  equals the current set. The page shows such a set as `source: panel` with `accountConfirmed: false`.
+- **`offered`** on a service: false makes it unused, the server's own value too, hides it here when there is
+  nothing to take away, and refuses every change but remove and leaked
+  (`settings.connection-not-offered`). `claude-anthropic` is offered only where `AI_TEST_ROUTES` names its route.
+- **Tests:** Anthropic lists one model name; Bedrock counts the tokens of one word. Neither runs a model. 401 is refused; anything
+  else than the expected answer says nothing about the key. Our own model has no test yet
+  (FE-20261227-connections-in-house-key-test); `tested: false` tells the page not to promise one.
+- **On or off** of the three is computed (`AiModelChoices.routeInUse`): no emergency stop, a capability that is on, and a
+  usable route of that kind among its models, without asking for the key: it says On when a new key would be used at once.
+- A form refuses the known beginnings of the other provider's keys (`sk-ant-`, `ABSK`, `bedrock-api-key-`), so that a key pasted in
+  the wrong form is not sent to a stranger for its test.
+- Roll-back: the release before reads the environment for these services. Take a removed or leaked key out of it first.
+- The pilot's `file` driver keeps only the Anthropic test key; the other two are high risk and need `kms`.
 
 ## Law and tax rules (ADR-0076, 2026-12-26)
 

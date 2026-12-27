@@ -29,7 +29,12 @@ import {
 } from '../../domain/business-file-revision';
 import { reviewDueAt, type ReviewAnswerRule } from '../../domain/review-due-time';
 import { submitLimitsWith, SUBMIT_LIMITS } from '../../domain/rate-limits';
-import { blocksSubmit, registerStateOf, type RegisterCheck } from '../../domain/register-check';
+import {
+  blocksSubmit,
+  registerStateOf,
+  registerStateWithoutLookup,
+  type RegisterCheck,
+} from '../../domain/register-check';
 import type { Sealed, SealedField } from '../../domain/sealed';
 import type { DraftPart } from '../../domain/seller-file';
 import { parseShopSlug } from '../../domain/shop-slug';
@@ -290,9 +295,9 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
           const latest = await revisions.findLatest(market, owner.sellerId);
           const index = file.state.draft.identifier?.index ?? null;
           const existing =
-            plan !== null && index !== null
-              ? await this.deps.registerChecks.find(market, owner.sellerId, index)
-              : null;
+            index === null
+              ? null
+              : await this.deps.registerChecks.find(market, owner.sellerId, index);
           return ok({ file, pending, latest, existing });
         },
         { readOnly: true },
@@ -413,6 +418,9 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
     // asked now, under the quotas of a save.
     const index = place.identifierIndex;
     let reusedCheckedAt: Temporal.Instant | null = null;
+    if (plan === null && index !== null && blocksSubmit(registerStateWithoutLookup(existing))) {
+      return err({ code: 'identifier.not-matched' });
+    }
     if (plan !== null && index !== null && identifier !== null) {
       const now = clock.now();
       // An unchanged draft (same keyed content hash as the latest revision, whose snapshot relied
@@ -622,8 +630,12 @@ export class MyFileSubmit extends UseCase<MyFileSubmitInput, MyFileSubmitted, My
         checkedAt: null,
       };
       const index = judged.place.identifierIndex;
+      const check =
+        index === null ? null : await this.deps.registerChecks.find(market, owner.sellerId, index);
+      if (judged.plan === null && blocksSubmit(registerStateWithoutLookup(check))) {
+        return err({ code: 'identifier.not-matched' });
+      }
       if (judged.plan !== null && index !== null) {
-        const check = await this.deps.registerChecks.find(market, owner.sellerId, index);
         // The row judged reusable is reused only if it is still that very row.
         const reuse =
           check !== null &&

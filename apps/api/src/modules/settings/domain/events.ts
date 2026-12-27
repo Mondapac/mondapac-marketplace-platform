@@ -53,7 +53,16 @@ export const BlockedWordsChanged = defineEvent({
 });
 
 /** The outside services of the Connections page (ADR-0080); connections.spec checks the catalogue. */
-export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
+export const CONNECTION_SERVICE_CODES = [
+  'google-sign-in',
+  'facebook-sign-in',
+  'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
+  'claude-bedrock',
+  'claude-anthropic',
+  'mondapac-intelligence',
+] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [
   'saved',
@@ -61,6 +70,7 @@ export const CONNECTION_CHANGE_ACTIONS = [
   'restored',
   'removed',
   'leaked',
+  'confirmed',
 ] as const;
 
 /**

@@ -143,6 +143,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The buyer reports a mistake in a product's diet and allergen facts (body `{ productId,
     // reason }`; diet and allergen plan section 8).
     'catalog/food-facts/reports',
+    // The address search of Deliver to: what was typed, and the suburb at a pin. A guest asks these
+    // too, so they cross with no cookie (scope 'none').
+    'shipping/address-search/places',
+    'shipping/address-search/suburb',
+    // The street address at a pin, and a picked address in the form that may be saved: a signed-in
+    // buyer alone.
+    'shipping/address-search/address',
+    'shipping/address-search/keep',
     // Showcases shown or clicked on the page (showcases phase 5): aggregate counts only. Crosses
     // with no cookie at all (scope 'none'); the API reads none either.
     'engagement/showcases',
@@ -433,6 +441,9 @@ export const isReviewPhotoUpload = (method: string, path: readonly string[]): bo
   path[3] === 'photos';
 /** How long the API may take to answer before the relay gives up. */
 export const RELAY_TIMEOUT_MS = 5000;
+/** An address search asks the outside service once or twice in a row, 4 s each at most. */
+export const ADDRESS_SEARCH_TIMEOUT_MS = 9_000;
+const ADDRESS_SEARCH = 'shipping/address-search/';
 /**
  * Pay waits longer (BUG-041): the API calls Stripe up to three times on it, each
  * with its own 10 s limit, before it answers. Given up after 5 s, a payment that was still
@@ -578,6 +589,8 @@ const COOKIELESS_TARGETS: ReadonlySet<string> = new Set([
   'engagement/sliders',
   'engagement/popups',
   'engagement/sign-up-steps',
+  'shipping/address-search/places',
+  'shipping/address-search/suburb',
 ]);
 
 /** The `name=value` pairs of a Cookie header. */
@@ -938,7 +951,9 @@ export async function relaySession(
                 ? PHOTO_TIMEOUT_MS
                 : ONE_TAP_ASKS.has(target)
                   ? ONE_TAP_TIMEOUT_MS
-                  : RELAY_TIMEOUT_MS,
+                  : target.startsWith(ADDRESS_SEARCH)
+                    ? ADDRESS_SEARCH_TIMEOUT_MS
+                    : RELAY_TIMEOUT_MS,
       ),
     });
   } catch {

@@ -2,7 +2,7 @@ import { createHmac } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext, Result } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../../../../platform/config/app-config';
+import type { Connections } from '../../../../platform/connections/connections';
 import type { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type {
   CredentialIdentity,
@@ -12,6 +12,7 @@ import type {
   SignInProviderName,
   SignInProviders,
 } from '../../application/ports/sign-in-providers';
+import { providerClientOf } from './provider-clients';
 import {
   decodeJson,
   isRecord,
@@ -40,8 +41,8 @@ const USER_ID = /^[0-9]{1,64}$/;
 
 /**
  * {@link SignInProviders} for Facebook Login: the authorisation-code flow with PKCE (S256) and a
- * nonce. Facebook is configured for a Market when the server holds its app (`AppConfig`) and the
- * Market names its redirect URI (`identity.socialSignIn.facebook.redirectUri`).
+ * nonce. Facebook is configured for a Market when its app is set
+ * (Settings > Connections, or the server's environment) and the Market names its redirect URI (`identity.socialSignIn.facebook.redirectUri`).
  *
  * Who signed in is proven twice, both over TLS with Facebook itself: `debug_token`, called as the
  * app, says the access token is valid, was made for this app and names the user; and the ID token
@@ -55,16 +56,13 @@ const USER_ID = /^[0-9]{1,64}$/;
  */
 export class FacebookSignInProvider implements SignInProviders {
   readonly #logger = new Logger('FacebookSignInProvider');
-  readonly #client: ProviderClient | null;
 
   constructor(
     private readonly markets: MarketRegistry,
-    config: Pick<AppConfig, 'facebookSignIn'>,
+    private readonly connections: Connections,
     private readonly clock: Clock,
     private readonly fetchImpl: FetchLike = providerFetch,
-  ) {
-    this.#client = config.facebookSignIn;
-  }
+  ) {}
 
   configured(market: MarketContext): readonly SignInProviderName[] {
     return this.#settings(market, 'facebook') === null ? [] : ['facebook'];
@@ -188,9 +186,11 @@ export class FacebookSignInProvider implements SignInProviders {
     market: MarketContext,
     provider: SignInProviderName,
   ): { readonly client: ProviderClient; readonly redirectUri: string } | null {
-    if (provider !== 'facebook' || this.#client === null) return null;
+    if (provider !== 'facebook') return null;
+    const client = providerClientOf(this.connections, market, provider);
+    if (client === null) return null;
     const redirectUri = this.markets.get(market.marketId).identity.socialSignIn?.facebook
       ?.redirectUri;
-    return redirectUri === undefined ? null : { client: this.#client, redirectUri };
+    return redirectUri === undefined ? null : { client, redirectUri };
   }
 }

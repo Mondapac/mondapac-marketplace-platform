@@ -616,7 +616,7 @@ export function clientCalls(app: string): {
 /** `${id ?? ''}`: the empty stand-in of a part that is there when the call is made. */
 const withStandIns = (target: string): string => target.replace(/\/(?=\/|$)/gu, `/${HOLE}`);
 
-/** Values for a run-time part of a path: an id, a page or slot key, a language, a number, a plan, a year. */
+/** Values for a run-time part of a path: an id, a page or slot key, a language, a number, a plan, a year, a service. */
 const SAMPLES = [
   '0190a000-0000-7000-8000-000000000001',
   'main',
@@ -626,6 +626,7 @@ const SAMPLES = [
   'starter',
   'ordering.order.confirmation',
   '2027',
+  'abn-lookup',
 ];
 
 /** Every way to fill the run-time parts of a path with the sample values. */

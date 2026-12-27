@@ -292,13 +292,23 @@ export const AI_IN_HOUSE_ROLLBACK_REASON_CODES = ['errors', 'guard'] as const;
  */
 export const ADMIN_CONNECTION_CHANGED = 'admin.connection-changed';
 /** settings' codes; settings' connections.spec checks they match its event. */
-export const CONNECTION_SERVICE_CODES = ['abn-lookup'] as const;
+export const CONNECTION_SERVICE_CODES = [
+  'google-sign-in',
+  'facebook-sign-in',
+  'abn-lookup',
+  'mapbox-maps',
+  'mapbox-search',
+  'claude-bedrock',
+  'claude-anthropic',
+  'mondapac-intelligence',
+] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',
   'replaced',
   'restored',
   'removed',
   'leaked',
+  'confirmed',
 ] as const;
 
 /**

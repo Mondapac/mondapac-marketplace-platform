@@ -3,16 +3,26 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { AnalyticsPageContext } from '../../../../src/analytics/analytics-page.tsx';
 import AnalyticsSellerMapPage from './page.tsx';
 
-// The seller map on the server: the Mapbox token goes to the browser only where the Market's switch
-// is on (ADR-0074, decision 3.4).
+// The seller map on the server: the browser gets the street map the proxy wrote the page's policy for,
+// and nothing else (ADR-0074, decision 3.4; ADR-0080).
 
-const TOKEN = { token: 'pk.x', lightStyle: 'l', darkStyle: 'd' };
-const mocks = vi.hoisted(() => ({ get: vi.fn() }));
+const MAP = {
+  token: `pk.${'a'.repeat(40)}`,
+  lightStyle: 'mapbox://styles/a/light',
+  darkStyle: 'mapbox://styles/a/dark',
+};
+const mocks = vi.hoisted(() => ({ get: vi.fn(), streetMap: null as string | null }));
 vi.mock('next/headers', () => ({
-  headers: () => Promise.resolve(new Headers({ host: 'admin.zz.test' })),
+  headers: () =>
+    Promise.resolve(
+      new Headers({
+        host: 'admin.zz.test',
+        ...(mocks.streetMap === null ? {} : { 'x-mp-street-map': mocks.streetMap }),
+      }),
+    ),
 }));
 vi.mock('../../../../src/server/server-fetch.ts', () => ({ serverGet: mocks.get }));
-vi.mock('../../../../src/server/config.ts', () => ({ panelConfig: () => ({ sellerMap: TOKEN }) }));
+vi.mock('../../../../src/server/config.ts', () => ({ panelConfig: () => ({}) }));
 vi.mock('../../../../src/server/bff.ts', () => ({ panelHostFor: () => ({ marketId: 'ZZ' }) }));
 vi.mock('../../../../src/seller-map/seller-map-page.tsx', () => ({ SellerMapPage: () => null }));
 vi.mock('../../../../src/analytics/analytics-page.tsx', () => ({
@@ -44,12 +54,18 @@ async function sent(): Promise<Props> {
 beforeEach(() => mocks.get.mockReset());
 
 describe('the seller map page on the server', () => {
-  it.each([
-    ['on', { kind: 'ok', body: { mapboxEnabled: true, regions: [] } }, TOKEN],
-    ['off', { kind: 'ok', body: { mapboxEnabled: false, regions: [] } }, null],
-    ['not readable', { kind: 'unavailable' }, null],
-  ])('with the switch %s', async (_name, read, mapbox) => {
-    mocks.get.mockResolvedValue(read);
+  it.each<[string, string | null, object | null]>([
+    ['the street map of the proxy', JSON.stringify(MAP), MAP],
+    ['the plain map without one', null, null],
+    [
+      'the plain map for a secret token',
+      JSON.stringify({ ...MAP, token: `sk.${'a'.repeat(40)}` }),
+      null,
+    ],
+    ['the plain map for something else', 'nonsense', null],
+  ])('draws %s, also when the filters cannot be read', async (_name, header, mapbox) => {
+    mocks.get.mockResolvedValue({ kind: 'unavailable' });
+    mocks.streetMap = header;
     expect(await sent()).toMatchObject({
       mapbox,
       marketId: 'ZZ',

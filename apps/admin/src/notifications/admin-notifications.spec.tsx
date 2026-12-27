@@ -576,10 +576,14 @@ describe('AdminNotifications email text notice', () => {
 });
 
 describe('AdminNotifications connection notice', () => {
-  it('names the service and the change, and links nowhere', async () => {
+  it.each([
+    ['google-sign-in', 'Google sign-in'],
+    ['facebook-sign-in', 'Facebook sign-in'],
+    ['abn-lookup', 'ABN Lookup'],
+  ] as const)('names the service and the change, and opens it: %s', async (service, name) => {
     const item = notice(NEW, {
       kind: 'admin.connection-changed',
-      params: { service: 'abn-lookup', action: 'replaced' },
+      params: { service, action: 'replaced' },
     });
     counts = [{ unread: 1, newest: item }];
     call.mockImplementation((method, path) =>
@@ -591,9 +595,9 @@ describe('AdminNotifications connection notice', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
-    const row = (await screen.findByText('ABN Lookup')).closest('li')!;
-    expect(row.textContent).toContain('The key of ABN Lookup was replaced');
-    expect(row.querySelector('a')).toBeNull();
+    const row = (await screen.findByText(name)).closest('li')!;
+    expect(row.textContent).toContain(`The key of ${name} was replaced`);
+    expect(row.querySelector('a')?.getAttribute('href')).toBe(`/settings/connections/${service}`);
   });
 
   it('shows the bell to an admin who may see the connections', () => {

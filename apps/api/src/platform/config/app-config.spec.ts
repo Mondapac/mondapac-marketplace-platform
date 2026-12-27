@@ -49,6 +49,7 @@ describe('loadAppConfig', () => {
       databasePoolMax: 10,
       rateLimitStore: { store: 'postgres' },
       mailCatcherUrl: null,
+      mapboxSearchToken: null,
       objectStore: null,
       keyWrapper: { driver: 'local' },
       connectionKeyWrapper: { driver: 'none' },
@@ -755,6 +756,27 @@ describe('loadAppConfig', () => {
         expect((error as Error).message).not.toContain(KEY);
       }
     });
+  });
+
+  it('takes one Mapbox token for the address search, and never quotes a wrong one', () => {
+    const load = (value?: string) =>
+      loadAppConfig({
+        HOSTED_MARKETS: 'AU',
+        ...(value !== undefined && { MAPBOX_SEARCH_TOKEN: value }),
+      });
+    const token = `sk.${'t'.repeat(30)}`;
+    expect(load(` ${token} `).mapboxSearchToken).toBe(token);
+    expect([load().mapboxSearchToken, load('').mapboxSearchToken]).toEqual([null, null]);
+    for (const wrong of ['tk.canary-canary-canary-canary', 'pk.canary', `${token} canary`]) {
+      let message = '';
+      try {
+        load(wrong);
+      } catch (error) {
+        message = String(error);
+      }
+      expect(message).toContain('MAPBOX_SEARCH_TOKEN');
+      expect(message).not.toMatch(/canary|ttt/);
+    }
   });
 
   describe('the business register access key (per Market)', () => {

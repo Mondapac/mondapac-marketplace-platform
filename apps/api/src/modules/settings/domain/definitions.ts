@@ -1211,10 +1211,18 @@ export const SELLER_SIGN_UP_VALUES = ['off', 'on'] as const;
  * application is submitted; an application that waits already keeps its own time.
  */
 export const SELLER_ANSWER_DAYS_CODE = 'seller-application-answer-days';
+/**
+ * Whether the Market asks its business register about a seller's business number (Connections PR 2).
+ * A Market without a row uses its own config value (`sellers.registerLookup.enabled`, off when
+ * absent). It has no effect without the register's key; off, a reviewer checks by hand. `sellers`
+ * reads it through the platform's `LiveBusinessRegisterSwitch`.
+ */
+export const SELLER_REGISTER_LOOKUP_CODE = 'seller-register-lookup';
 /** The Seller sign-up page (Settings › Sellers). */
 export const SELLER_SIGN_UP_CODES: readonly string[] = [
   SELLER_SIGN_UP_CODE,
   SELLER_ANSWER_DAYS_CODE,
+  SELLER_REGISTER_LOOKUP_CODE,
 ];
 
 /**
@@ -2537,6 +2545,13 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: '2',
     // Shown, so that an admin can save over it; the strict read promises no time.
     safeValue: '2',
+  },
+  {
+    code: SELLER_REGISTER_LOOKUP_CODE,
+    label: 'Check business numbers with the register',
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
   },
 ]);
 

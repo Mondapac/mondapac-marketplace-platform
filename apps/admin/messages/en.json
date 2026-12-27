@@ -113,7 +113,9 @@
       "type-approval-rule-words": "certificate, type, approve, single admin, activate, halal",
       "mega-menu-enabled": "Show the mega menu in the header",
       "mega-menu-enabled-words": "header, bar, navigation, turn on",
-      "mega-menu-default": "Default mega menu"
+      "mega-menu-default": "Default mega menu",
+      "seller-register-lookup": "Check ABNs automatically",
+      "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off"
     },
     "empty-hint": "Check the spelling or try a shorter word.",
     "page": {
@@ -3100,7 +3102,7 @@
       },
       "register": {
         "title": "Business register",
-        "none": "This market has no register lookup. A reviewer records a manual check.",
+        "none": "Automatic register checks are off. A reviewer records a manual check.",
         "state": "Register check",
         "checked": "Last checked",
         "mismatches": "Differences",
@@ -11537,7 +11539,8 @@
         "messages": "Messages",
         "ai": "AI",
         "privacy": "Privacy & data",
-        "people": "Team & access"
+        "people": "Team & access",
+        "integrations": "Integrations"
       },
       "link": {
         "support": "Support contact",
@@ -11583,7 +11586,8 @@
         "photo-studio": "Photo studio",
         "seo": "SEO",
         "site-search": "Site search",
-        "mega-menu": "Mega menu"
+        "mega-menu": "Mega menu",
+        "connections": "Connections"
       },
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
@@ -11621,6 +11625,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
+        "connections": "integrations,API keys,keys,secrets,outside services,Google,Facebook,client ID,client secret,app ID,app secret,ABN Lookup,GUID,AI,Claude,Bedrock,Anthropic,test connection",
         "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
@@ -11668,11 +11673,13 @@
         "photo-studio": "Turn the photo studio on or off, set how product photos look, and switch the cutout engine",
         "seo": "How the buyer site appears in search results and when a link is shared: names, descriptions, the share picture, the site icon and page templates",
         "site-search": "What the search of the buyer site offers: the popular words and categories",
-        "mega-menu": "The bar of topics under the header: on or off, and the default menu."
+        "mega-menu": "The bar of topics under the header: on or off, and the default menu.",
+        "connections": "Keys of the outside services the platform uses"
       }
     },
     "sub": {
-      "back": "Back to Settings"
+      "back": "Back to Settings",
+      "back-to": "Back to {page}"
     },
     "menu": {
       "label": "Settings menu",
@@ -11703,7 +11710,7 @@
         "spend-today": "Spend today",
         "spend-month": "Spend this month",
         "not-measured": "Recorded once buyers have chatted",
-        "not-configured": "The assistant is switched on, but buyers do not see it yet: the server is missing the model API key. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
+        "not-configured": "The assistant is switched on, but buyers do not see it yet: it has no model key that can be used. An admin adds or confirms one in Settings, Connections. Buyers also need a model chosen for the chat task type in the AI Gateway settings.",
         "conversations-today": "Conversations today",
         "last-auto-off": "Last automatic switch-off",
         "cost-per-conversation": "Average cost per conversation",
@@ -18059,7 +18066,7 @@
       "slider-alert": "{alert, select, ending_soon {A slide of a <strong>slider</strong> on the site ends within 3 days} link_broken {A slide of a <strong>slider</strong> on the site has a link that no longer opens, so buyers do not see it} no_phone_picture {A slide of a published <strong>slider</strong> has no phone picture} no_live_slide {A page shows a <strong>slider</strong> that has no slide to show now} other {A <strong>slider</strong> needs your attention}}",
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
-      "connection-changed": "The key of {service, select, abn_lookup {<strong>ABN Lookup</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} other {changed}}. If nobody in your team meant it, check who can change connections",
+      "connection-changed": "The key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
@@ -30154,6 +30161,16 @@
       "label": "Business days to answer an application",
       "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
+    },
+    "register": {
+      "section": "ABN checks",
+      "intro": "Sellers never wait for this check.",
+      "label": "Check ABNs automatically",
+      "help": "Asks ABN Lookup about each seller's ABN. When off, reviewers check each ABN by hand.",
+      "on": "On",
+      "off": "Off",
+      "no-key": "The ABN Lookup key is not set, so nothing is checked yet.",
+      "open-connection": "Open ABN Lookup connection"
     }
   },
   "variants": {
@@ -36499,6 +36516,39 @@
             "href": "/customers/groups"
           }
         ]
+      },
+      "settings-connections": {
+        "title": "Connections",
+        "about": "The keys of the outside services the platform uses, such as ABN Lookup, and whether each one works.",
+        "good": [
+          "A saved key is never shown again, only its last four characters.",
+          "A new key is tested before it is saved. If it is refused, the old one keeps working.",
+          "Saving a key does not turn the service on. Its switch is on the page named in the list.",
+          "Every change asks for a fresh two-step code, and the other admins who can see this page get a notice.",
+          "\"From server\" means the key is set on the server. Once you save a key here, only the one saved here counts."
+        ],
+        "related": [
+          {
+            "label": "Seller sign-up",
+            "href": "/settings/seller-sign-up"
+          }
+        ]
+      },
+      "settings-connections-service": {
+        "title": "One connection",
+        "about": "Add, test, replace, restore or remove the key of one outside service.",
+        "good": [
+          "Test connection asks the service one harmless question. It changes nothing.",
+          "\"Did not answer\" does not mean the key is wrong. Try again later.",
+          "After you replace or remove a key, you can restore the previous one for 24 hours.",
+          "If a key leaked, choose Remove key, then \"It leaked\". Cancel the key at the service too."
+        ],
+        "related": [
+          {
+            "label": "Connections",
+            "href": "/settings/connections"
+          }
+        ]
       }
     },
     "tabbed": {
@@ -37176,6 +37226,7 @@
       "on": "On",
       "off": "Off"
     },
+    "open-connection": "Open {method} key",
     "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
     "setup": {
       "ready": "Ready",
@@ -37196,12 +37247,12 @@
     "google": {
       "label": "Google",
       "help": "Shows \"Continue with Google\" on the sign-up and log-in pages.",
-      "missing": "Not set up: the Google keys are missing on the server. Buyers can't use it until they are added."
+      "missing": "Not set up: the Google key or this market's redirect address is missing. Buyers can't use it until it is set up."
     },
     "facebook": {
       "label": "Facebook",
       "help": "Shows \"Continue with Facebook\" on the sign-up and log-in pages. Facebook gives us no email, so the first time, buyers log in or sign up with their email, then connect Facebook.",
-      "missing": "Not set up: the Facebook keys are missing on the server. Buyers can't use it until they are added."
+      "missing": "Not set up: the Facebook key or this market's redirect address is missing. Buyers can't use it until it is set up."
     },
     "error": {
       "invalid": "This change isn't allowed. Reload the page and try again.",
@@ -45295,6 +45346,416 @@
         "title": "Amounts by seller are not used now",
         "body": "Free delivery is earned on the whole order, so the amount of the buyer’s area applies. You can still prepare the sellers.",
         "action": "Open amounts by area"
+      }
+    }
+  },
+  "connections": {
+    "title": "Connections",
+    "permission-view": "Connections: view",
+    "load-failed": "The connections could not be loaded.",
+    "reload-failed": "This page may be out of date. Reload it to see what is saved now.",
+    "changed-by-someone": "Someone changed this first. The page now shows what is saved. Check it, then try again.",
+    "view-only": {
+      "title": "View only",
+      "body": "You can see these connections but not change them."
+    },
+    "column": {
+      "service": "Service",
+      "status": "Status",
+      "last-check": "Last check",
+      "in-use": "On or off"
+    },
+    "status": {
+      "not-set": "Not set",
+      "unreadable": "Key can't be read",
+      "not-offered": "Not used here",
+      "not-confirmed": "Account not confirmed",
+      "not-checked": "Not checked",
+      "working": "Working",
+      "refused": "Key refused"
+    },
+    "from-server": "From server",
+    "in-use": {
+      "on": "On",
+      "off": "Off",
+      "always": "Always on"
+    },
+    "in-use-help": "Saving a key does not turn this on.",
+    "check": {
+      "never": "Never",
+      "no-test": "Can't be tested yet",
+      "working": "{at}. {service} answered.",
+      "refused": "{at}. {service} refused the key.",
+      "no-answer": "{at}. {service} did not answer."
+    },
+    "section": {
+      "key": "Key",
+      "keys": "Keys"
+    },
+    "market": "Market",
+    "ends-in": "Ends in {hint}",
+    "copy": "Copy",
+    "copy-value": "Copy {field}",
+    "copied": "Copied.",
+    "copy-failed": "Could not copy. Select the text and copy it by hand.",
+    "optional": "Leave blank for the standard one.",
+    "on-server": "Set on the server",
+    "not-secret": "Not secret.",
+    "tick-to-go-on": "Tick the box to go on.",
+    "saved-hidden": "Saved, never shown",
+    "saved": "Saved",
+    "saved-by": "{at} by {who}",
+    "someone": "An admin",
+    "saved-toast": "Key saved.",
+    "saved-toast-account": "Key saved. Now confirm the account.",
+    "previous": "Previous key",
+    "previous-hint": "Previous key, ends in {hint}",
+    "previous-help": "Kept until {at}, then deleted.",
+    "test-connection": "Test connection",
+    "testing": "Testing…",
+    "saving": "Saving…",
+    "test": {
+      "working": "{service} answered. The key works.",
+      "refused": "{service} refused the key. It is still saved. Replace it with a new one.",
+      "no-answer": "{service} did not answer, so we don't know if the key works. Try again later."
+    },
+    "test-and-save": "Test and save",
+    "save": "Save",
+    "save-unchecked": "Save without a test",
+    "code-next": "Next, we ask for your two-step code.",
+    "cancel": "Cancel",
+    "show": "Show",
+    "hide": "Hide",
+    "new-tab": "(opens in a new tab)",
+    "starting": "The server is still loading this key. Reload the page in a moment.",
+    "unreadable": "This server can't read the saved key, so {service} is not used. Enter the key again. If it happens again, ask a developer.",
+    "account": {
+      "title": "This key is not used yet",
+      "body": "First, confirm that it {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}.",
+      "body-view": "An admin who can change connections must confirm its account first.",
+      "open": "Confirm account",
+      "dialog": "Confirm the account of this key?",
+      "unsure": "Not sure? Cancel, then remove the key.",
+      "waits": "On, but this key is not used until its account is confirmed.",
+      "which": "This is about the key that ends in {hint}.",
+      "which-plain": "This is about the saved key.",
+      "starts": "AI features are on. They can use this key as soon as you confirm.",
+      "confirm": "Confirm account",
+      "required": "Check where the key was made, then tick the box.",
+      "done": "Account confirmed.",
+      "next": "Next, we ask for your two-step code. After that, confirm that the key {own, select, yes {is for Mondapac's own model server} other {belongs to Mondapac's own account}}."
+    },
+    "leaked": {
+      "title": "This key was marked as leaked",
+      "body": "It is no longer used here. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it where it was made too.}} Then add a new one."
+    },
+    "replace": {
+      "open": "Replace key",
+      "title": "Replace the {service} key",
+      "body": "The key in use works until the new one is saved.",
+      "waiting": "The new key replaces the saved one. This service can't be used until you confirm the account of the new key.",
+      "server": "The server's key is used until the new one is saved. After that, only the key saved here counts.",
+      "account": "After that, this service can't be used until you confirm the account of the new key.",
+      "blank": "Leave blank to keep the saved one."
+    },
+    "restore": {
+      "open": "Restore",
+      "title": "Restore the previous {service} key?",
+      "body": "The key that ends in {before} replaces the key that ends in {now}.",
+      "body-removed": "The key that ends in {before} is used again.",
+      "body-plain": "The previous key is used again.",
+      "test-first": "We test it first.",
+      "account": "You may have to confirm its account again. Until you do, this service can't be used.",
+      "confirm": "Restore key",
+      "unchecked": "Restore without a test",
+      "done": "Key restored.",
+      "done-account": "Key restored. Now confirm the account."
+    },
+    "remove": {
+      "open": "Remove key",
+      "title": "Remove the {service} key?",
+      "why": "What happened?",
+      "plain": "I don't need it",
+      "plain-help": "The key can be restored for 24 hours.",
+      "plain-unused": "The key is deleted after 24 hours. It can't be restored on this server.",
+      "plain-server": "The server's key stays ignored until you save a key here.",
+      "leaked": "It leaked",
+      "leaked-help": "Deletes this key and the previous one now. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}",
+      "leaked-server": "The panel stops using this key now. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it where it was made, and ask a developer to delete it from the server.}}",
+      "previous-title": "Delete the previous {service} key?",
+      "previous-body": "Do this if the key leaked. It can't be restored after this. {own, select, yes {Ask the team that runs the model to cancel it.} other {Then cancel the key where it was made too.}}",
+      "previous-confirm": "Delete now",
+      "confirm": "Remove key",
+      "done-remove": "Key removed.",
+      "done-leaked": "Key deleted. {own, select, yes {Ask the team that runs the model to cancel it.} other {Cancel it at the service too.}}",
+      "done-leaked-server": "Key no longer used here. {own, select, yes {Ask the team that runs the model to cancel it, and a developer to delete it from the server.} other {Cancel it at the service, and ask a developer to delete it from the server.}}"
+    },
+    "history": {
+      "title": "History",
+      "when": "When",
+      "who": "Who",
+      "what": "What",
+      "empty": "No changes yet.",
+      "failed": "The history could not be loaded.",
+      "retry": "Try again",
+      "action": {
+        "saved": "Key added",
+        "replaced": "Key replaced",
+        "restored": "Previous key restored",
+        "removed": "Key removed",
+        "leaked": "Key marked as leaked",
+        "confirmed": "Account confirmed"
+      }
+    },
+    "field-error": {
+      "required": "Enter the {field}.",
+      "format": "This doesn't look like a valid {field}. Check it and try again.",
+      "too-long": "This is too long for a {field}.",
+      "unchanged": "This key is already saved.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Make another one in Mapbox.",
+      "refused": "Key refused. Nothing was saved. Check the {field} and try again.",
+      "other-account": "Enter the {field} of the new app."
+    },
+    "error": {
+      "invalid": "This change isn't allowed. Check what you entered.",
+      "conflict": "Someone changed this first. Check what is saved now, then try again.",
+      "refused": "{service} refused the key. Nothing was changed.",
+      "no-answer": "{service} did not answer, so we could not test the key. Nothing was changed.",
+      "tests-used-up": "Too many tests. Try again in {minutes, plural, one {# minute} other {# minutes}}.",
+      "nothing-to-restore": "The previous key was already deleted.",
+      "used-elsewhere": "Mapbox maps and Mapbox address search can't share a token. Nothing was changed.",
+      "too-late": "The key you entered was not saved in time. Press the button again.",
+      "high-risk": "This server keeps test keys only. Save this key on the live site.",
+      "no-key-store": "This server isn't set up to keep keys yet. Ask a developer to set the encryption key.",
+      "shared-by-markets": "Several markets share this key, so it can only be set on the server.",
+      "not-offered": "This server doesn't use {service}, so no key can be saved for it.",
+      "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
+      "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
+      "denied": "You don't have permission to change connections.",
+      "acting-as": "You can't change connections while acting as someone else.",
+      "csrf": "Your session expired. Reload the page.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The service isn't available right now. Try again.",
+      "unknown": "Something went wrong. Try again."
+    },
+    "service": {
+      "google-sign-in": {
+        "name": "Google sign-in",
+        "about": "Lets buyers sign up and log in with their Google account.",
+        "without": "Without a key, buyers don't see \"Continue with Google\". They can still log in with their email.",
+        "switch": "Continue with Google",
+        "switch-page": "Buyer sign-in",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Google\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Google\"."
+        },
+        "get-key": "Create a client at Google",
+        "cancel-key": "Delete the client secret at Google",
+        "refused": "Google refused the key. Nothing was changed. Check the Client ID and Client secret, then try again.",
+        "callback": {
+          "label": "Redirect address",
+          "help": "Add this address to the Google client, under Authorized redirect URIs.",
+          "missing": "This market has no redirect address yet, so buyers can't use Google. Ask a developer to add it."
+        },
+        "field": {
+          "client-id": {
+            "label": "Client ID",
+            "new": "New Client ID",
+            "help": "In Google Cloud, under Clients. It ends in .apps.googleusercontent.com.",
+            "placeholder": "Paste the Client ID"
+          },
+          "client-secret": {
+            "label": "Client secret",
+            "new": "New Client secret",
+            "help": "Google shows it once, when you create it.",
+            "placeholder": "Paste the Client secret"
+          }
+        }
+      },
+      "facebook-sign-in": {
+        "name": "Facebook sign-in",
+        "about": "Lets buyers log in with their Facebook account.",
+        "without": "Without a key, buyers don't see \"Continue with Facebook\". They can still log in with their email.",
+        "switch": "Continue with Facebook",
+        "switch-page": "Buyer sign-in",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Facebook\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Facebook\"."
+        },
+        "get-key": "Open your app at Meta",
+        "cancel-key": "Reset the App secret at Meta",
+        "refused": "Facebook refused the key. Nothing was changed. Check the App ID and App secret, then try again.",
+        "pinned": {
+          "replaced": {
+            "warning": "This is a different Facebook app. Buyers who connected Facebook with the old app can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "restored": {
+            "warning": "The previous key is for a different Facebook app. Buyers who connected Facebook with the app in use now can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "unknown": {
+            "warning": "Use the same App ID as before. With a different one, buyers who connected Facebook before can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I checked the App ID."
+          }
+        },
+        "callback": {
+          "label": "Redirect address",
+          "help": "Add this address to the Facebook app, under Valid OAuth Redirect URIs.",
+          "missing": "This market has no redirect address yet, so buyers can't use Facebook. Ask a developer to add it."
+        },
+        "field": {
+          "app-id": {
+            "label": "App ID",
+            "new": "New App ID",
+            "help": "The number at the top of the app's page at Meta.",
+            "placeholder": "Paste the App ID"
+          },
+          "app-secret": {
+            "label": "App secret",
+            "new": "New App secret",
+            "help": "In the app's settings at Meta, under Basic.",
+            "placeholder": "Paste the App secret"
+          }
+        }
+      },
+      "abn-lookup": {
+        "name": "ABN Lookup",
+        "about": "Checks a seller's ABN and business name in the Australian Business Register.",
+        "without": "Without a key, reviewers check each ABN by hand.",
+        "switch": "Check ABNs automatically",
+        "switch-page": "Seller sign-up",
+        "on-without-key": "On, but nothing is checked until you add a key. Checks start when it is saved.",
+        "get-key": "Get a GUID from ABN Lookup",
+        "cancel-key": "Cancel the key at ABN Lookup",
+        "field": {
+          "guid": {
+            "label": "Authentication GUID",
+            "new": "New Authentication GUID",
+            "help": "You get it by email after you register with ABN Lookup.",
+            "placeholder": "Paste the GUID"
+          }
+        }
+      },
+      "mapbox-maps": {
+        "name": "Mapbox maps",
+        "about": "Draws the streets under two maps: Deliver to on the buyer site, and Seller map in this panel.",
+        "without": "Without tokens, both maps are drawn without streets.",
+        "not-set": "No token is saved here yet. If the server has its own tokens, the maps use those. If not, they are drawn without streets.",
+        "refused": "Mapbox refused at least one of the two tokens. Nothing was changed.",
+        "get-key": "Get the tokens from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "site-token": {
+            "label": "Buyer site token",
+            "new": "New buyer site token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of the buyer site.",
+            "placeholder": "pk."
+          },
+          "panel-token": {
+            "label": "Admin panel token",
+            "new": "New admin panel token",
+            "help": "A public token. It starts with pk. In Mapbox, limit it to the address of this panel. It can be the same token if that one allows both addresses.",
+            "placeholder": "pk."
+          },
+          "site-style": {
+            "label": "Buyer site style",
+            "new": "New buyer site style",
+            "help": "The look of the map. Leave blank for the standard one, Mapbox Streets.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-light-style": {
+            "label": "Admin panel style, light",
+            "new": "New admin panel style, light",
+            "help": "Leave blank for the standard one, Mapbox Light.",
+            "placeholder": "mapbox://styles/"
+          },
+          "panel-dark-style": {
+            "label": "Admin panel style, dark",
+            "new": "New admin panel style, dark",
+            "help": "Leave blank for the standard one, Mapbox Dark.",
+            "placeholder": "mapbox://styles/"
+          }
+        }
+      },
+      "mapbox-search": {
+        "name": "Mapbox address search",
+        "about": "Finds the address while a buyer or a seller types it.",
+        "without": "Without a token, buyers can't search or move the pin under Deliver to, and its map has no streets. In address forms, buyers and sellers type the whole address.",
+        "get-key": "Get the token from Mapbox",
+        "cancel-key": "Delete the token at Mapbox",
+        "field": {
+          "token": {
+            "label": "Search token",
+            "new": "New search token",
+            "help": "It starts with pk. or sk. Make a token for the search alone, without URL restrictions. Don't use the token of a map.",
+            "placeholder": "Paste the token"
+          }
+        }
+      },
+      "claude-bedrock": {
+        "name": "Claude on Amazon Bedrock",
+        "about": "Lets AI features use Claude on Amazon's servers in Sydney.",
+        "without": "Without a key, AI features can't use Claude in Sydney.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "get-key": "Open Amazon Bedrock",
+        "cancel-key": "Cancel the key at Amazon Bedrock",
+        "account": "This key was made in Mondapac's own AWS account.",
+        "account-why": "If the key is from another account, Amazon could keep what customers write.",
+        "field": {
+          "api-key": {
+            "label": "Bedrock API key",
+            "new": "New Bedrock API key",
+            "help": "It is made in Mondapac's AWS account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "claude-anthropic": {
+        "name": "Claude at Anthropic",
+        "about": "Lets this test server use Claude at Anthropic. For invented text only, never what customers write.",
+        "without": "Without a key, this test server can't use Claude at Anthropic. It is for invented text only, never what customers write.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "get-key": "Open the Claude Console",
+        "cancel-key": "Cancel the key in the Claude Console",
+        "account": "This key was made in Mondapac's own Anthropic account.",
+        "account-why": "If the key is from another account, someone else pays for it and can see how we use it.",
+        "field": {
+          "api-key": {
+            "label": "Anthropic API key",
+            "new": "New Anthropic API key",
+            "help": "It is made in Mondapac's Anthropic account.",
+            "placeholder": "Paste the key"
+          }
+        }
+      },
+      "mondapac-intelligence": {
+        "name": "Mondapac Intelligence",
+        "about": "Lets AI features use Mondapac's own model.",
+        "without": "Without a key, AI features can't use Mondapac's own model.",
+        "switch": "AI features",
+        "switch-page": "AI Gateway",
+        "on-without-key": "On, but AI features can't use this until you add a key and confirm its account.",
+        "account": "This key was made for Mondapac's own model server.",
+        "account-why": "If the key is for another server, what customers write could leave Mondapac.",
+        "field": {
+          "api-key": {
+            "label": "Model server key",
+            "new": "New model server key",
+            "help": "You get it from the team that runs the model.",
+            "placeholder": "Paste the key"
+          }
+        }
       }
     }
   },

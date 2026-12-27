@@ -18,6 +18,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { connectionHref } from '../connections/types.ts';
 import { SettingsConflictView } from '../settings/conflict-view.tsx';
 import {
   isNoteFailure,
@@ -31,6 +32,7 @@ import {
   ANSWER_DAYS_BOUNDS,
   ANSWER_DAYS_CODE,
   answerDaysOf,
+  REGISTER_CODE,
   SELLER_SIGN_UP_CODE,
   SELLER_SIGN_UP_PATH,
   sellerSignUpAnswerOf,
@@ -41,19 +43,24 @@ interface Draft {
   readonly open: boolean;
   /** As typed. */
   readonly days: string;
+  readonly register: boolean;
 }
 
 const DAYS_ID = 'setting-answer-days';
 const toDraft = (answer: SellerSignUpAnswer): Draft => ({
   open: answer.open,
   days: answer.answerDays?.value ?? '',
+  register: answer.register?.on ?? false,
 });
 /** Moves with either setting; each is saved from its own version. */
 const versionOf = (answer: SellerSignUpAnswer) =>
-  answer.version + (answer.answerDays?.version ?? 0);
+  answer.version + (answer.answerDays?.version ?? 0) + (answer.register?.version ?? 0);
 const daysMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
   saved.answerDays !== null &&
   (answerDaysOf(draft.days) ?? draft.days.trim()) !== saved.answerDays.value;
+
+const registerMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
+  saved.register !== null && draft.register !== saved.register.on;
 
 async function read(): Promise<SellerSignUpAnswer | null> {
   const fresh = await callApi<unknown>('GET', SELLER_SIGN_UP_PATH);
@@ -67,21 +74,26 @@ async function read(): Promise<SellerSignUpAnswer | null> {
 const rebased = (before: SellerSignUpAnswer, draft: Draft, now: SellerSignUpAnswer): Draft => ({
   open: draft.open === before.open ? now.open : draft.open,
   days: daysMoved(before, draft) ? draft.days : toDraft(now).days,
+  register: registerMoved(before, draft) ? draft.register : toDraft(now).register,
 });
 
 /**
  * Settings › Sellers › Seller sign-up: whether people can create a seller account themselves in the
- * Market, and within how many business days their application is answered (seller sign-up journey PRs
- * 0.4 and 2.4a). Every change asks for a fresh two-step code. The answer drives the
+ * Market, within how many business days their application is answered (seller sign-up journey PRs 0.4
+ * and 2.4a), and whether the business register is asked by itself (Connections PR 2; its key is on
+ * Settings › Connections). Every change asks for a fresh two-step code. The answer drives the
  * screen, nothing is optimistic; a stale version keeps what this admin changed and compares it with
  * what is saved now (the hub's conflict view).
  */
 export function SellerSignUpPanel({
   initial,
+  registerKeySet = null,
   canManage,
   csrfToken,
 }: {
   readonly initial: SellerSignUpAnswer;
+  /** Whether the register's key is set; null when this admin may not see the connections. */
+  readonly registerKeySet?: boolean | null;
   readonly canManage: boolean;
   readonly csrfToken: string;
 }) {
@@ -92,6 +104,7 @@ export function SellerSignUpPanel({
   const [note, setNote] = useState('');
   const [noteError, setNoteError] = useState<'required' | 'rejected' | null>(null);
   const sentForReview = useSentForReview();
+  const onOff = (on: boolean) => t(`${P}.register.${on ? 'on' : 'off'}`);
   const label = (open: boolean) => t(`${P}.${open ? 'open' : 'closed'}`);
   const form = useSettingsForm<SellerSignUpAnswer, Draft>({
     initial,
@@ -120,6 +133,16 @@ export function SellerSignUpPanel({
               label: t(`${P}.answer-days.label`),
               saved: saved.answerDays!.value,
               yours: draft.days.trim(),
+            },
+          ]
+        : []),
+      ...(registerMoved(saved, draft)
+        ? [
+            {
+              key: REGISTER_CODE,
+              label: t(`${P}.register.label`),
+              saved: onOff(saved.register!.on),
+              yours: onOff(draft.register),
             },
           ]
         : []),
@@ -186,6 +209,15 @@ export function SellerSignUpPanel({
                   },
                 ]
               : []),
+            ...(registerMoved(latest, form.draft)
+              ? [
+                  {
+                    code: REGISTER_CODE,
+                    value: form.draft.register ? 'on' : 'off',
+                    expectedVersion: latest.register!.version,
+                  },
+                ]
+              : []),
           ],
           ...(sent === null ? {} : { note: sent }),
         },
@@ -193,8 +225,9 @@ export function SellerSignUpPanel({
       );
       if (answer.ok) {
         for (const row of answer.body.settings ?? []) sentForReview({ request: row.request });
-        // The answer names only what was sent; someone may have changed the other setting meanwhile.
-        const partly = latest.answerDays !== null && answer.body.settings?.length !== 2;
+        // The answer names only what was sent; someone may have changed another setting meanwhile.
+        const all = 1 + (latest.answerDays === null ? 0 : 1) + (latest.register === null ? 0 : 1);
+        const partly = answer.body.settings?.length !== all;
         return {
           status: 'saved',
           saved:
@@ -320,6 +353,38 @@ export function SellerSignUpPanel({
               }}
               onBlur={() => live.touch(ANSWER_DAYS_CODE)}
             />
+          </SettingRow>
+        </SettingsSection>
+      )}
+      {latest.register === null ? null : (
+        <SettingsSection title={t(`${P}.register.section`)} description={t(`${P}.register.intro`)}>
+          <SettingRow
+            settingId={REGISTER_CODE}
+            label={t(`${P}.register.label`)}
+            help={t(`${P}.register.help`)}
+            changed={registerMoved(form.saved, form.draft)}
+            disabled={!canManage}
+          >
+            <div className="flex flex-col items-start gap-2">
+              <SettingSwitch
+                name="registerLookup"
+                onText={onOff(true)}
+                offText={onOff(false)}
+                checked={form.draft.register}
+                onCheckedChange={(register) => form.setDraft((draft) => ({ ...draft, register }))}
+              />
+              {registerKeySet === false ? (
+                <p className="m-0 text-sm text-fg-muted">
+                  {t(`${P}.register.no-key`)}{' '}
+                  <a
+                    className="font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
+                    href={connectionHref('abn-lookup')}
+                  >
+                    {t(`${P}.register.open-connection`)}
+                  </a>
+                </p>
+              ) : null}
+            </div>
           </SettingRow>
         </SettingsSection>
       )}

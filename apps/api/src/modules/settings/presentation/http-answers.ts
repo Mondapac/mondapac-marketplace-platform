@@ -19,10 +19,17 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-draft-not-found': 404,
   'settings.connection-nothing-to-restore': 409,
   'settings.connection-nothing-to-remove': 409,
+  'settings.connection-nothing-to-confirm': 409,
+  'settings.connection-not-offered': 409,
   'settings.connections-no-key-store': 409,
   'settings.connection-high-risk': 409,
   'settings.connection-shared-by-markets': 409,
   'settings.connections-unavailable': 503,
+  'settings.connection-refused': 409,
+  'settings.connection-no-answer': 409,
+  'settings.connection-not-testable': 409,
+  'settings.connection-nothing-to-test': 409,
+  'settings.connection-tests-used-up': 429,
   // Law and tax rules (ADR-0076).
   'tax.second-admin-no-step': 409,
   'settings.law-rule-not-found': 404,
@@ -109,6 +116,9 @@ export function refusal(
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   if (typeof error.actionKey === 'string') {
     return fail(status, error.code, { actionKey: error.actionKey });
+  }
+  if (typeof error.retryAfterSeconds === 'number') {
+    return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }
   return fail(status, error.code);
 }

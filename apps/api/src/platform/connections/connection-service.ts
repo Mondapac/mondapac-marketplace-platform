@@ -1,5 +1,7 @@
 import type { MarketId } from '@mondapac/shared-kernel';
+import type { ConnectionProbe } from './connection-probe';
 import type { AppConfig } from '../config/app-config';
+import type { MarketConfig } from '../market-config/market-config';
 
 /**
  * Who shares a service's keys (ADR-0080 decision 4): `market`, each Market has its own; `site`, one
@@ -9,15 +11,18 @@ export type ConnectionScope = 'site' | 'market';
 
 /**
  * How a field is shown after it was saved: a `secret` and an `identifier` by its last four characters,
- * a `password` not at all. None is ever answered whole.
+ * a `password` not at all. Only a `public` value is answered whole: one that every visitor's browser
+ * gets anyway, or that names nothing worth hiding.
  */
-export type ConnectionFieldKind = 'secret' | 'identifier' | 'password';
+export type ConnectionFieldKind = 'secret' | 'identifier' | 'password' | 'public';
 
 export interface ConnectionField {
   readonly code: string;
   readonly kind: ConnectionFieldKind;
   /** The whole value; anchored, so nothing else gets in (no line break, no space). */
   readonly pattern: RegExp;
+  /** What a first save uses when the field is left blank; without one the field is required. */
+  readonly fallback?: string;
 }
 
 export interface ConnectionFieldIssue {
@@ -37,10 +42,15 @@ export interface ConnectionService {
   /** Lower case letters, digits and hyphens, at most 40; stored, so it never changes. */
   readonly code: string;
   readonly scope: ConnectionScope;
-  /** Every field is required: a service has a whole set of values or none. */
+  /** A service has a whole set of values or none: every field is entered or has its fallback. */
   readonly fields: readonly ConnectionField[];
   /** Rules between the fields (two secrets that must differ); the patterns are checked before. */
   readonly check?: (values: PlainConnectionValues) => readonly ConnectionFieldIssue[];
+  /**
+   * The code of another service that may never share a value with this one. Said by both: a value that is
+   * public in one and a secret in the other would no longer be a secret.
+   */
+  readonly apartFrom?: string;
   /**
    * Whether these values move real money, reach real people or read real buyers' data. Refused where
    * the wrapping key is a file on the computer (ADR-0080 decision 3).
@@ -51,6 +61,31 @@ export interface ConnectionService {
    * the service once.
    */
   readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
+  /**
+   * The Market's own address that has to be registered with the service (a redirect or webhook
+   * address), shown on the page to copy; null: the Market has none yet. Absent for a service that
+   * needs none.
+   */
+  readonly callbackAddress?: (market: MarketConfig) => string | null;
+  /**
+   * Whether the Market's own configuration names this service (its register, a courier it uses). Not
+   * used: the panel does not offer it there, but a key stored before can still be taken away. Absent:
+   * every Market uses it.
+   */
+  readonly usedIn?: (market: MarketConfig) => boolean;
+  /** How the values are tested; absent for a service that cannot be asked without a side effect. */
+  readonly probe?: ConnectionProbe;
+  /**
+   * Whether this server may use the service at all; absent: always. Where it may not, nothing can be
+   * saved for it and a stored set counts as none, but it can still be taken away.
+   */
+  readonly offered?: (config: AppConfig) => boolean;
+  /**
+   * True: a set entered in the panel stays off until an admin confirms that it belongs to Mondapac's
+   * own account at the provider, the one whose terms were checked (ADR-0080 decision 8). Every new set
+   * needs its own confirmation. The server's own value was checked by whoever put it there.
+   */
+  readonly accountConfirmation?: true;
 }
 
 const SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/;
@@ -71,7 +106,10 @@ export class ConnectionCatalogue {
         map.has(service.code) ||
         fields.length === 0 ||
         new Set(fields).size !== fields.length ||
-        !fields.every((code) => FIELD_CODE.test(code))
+        !fields.every((code) => FIELD_CODE.test(code)) ||
+        !service.fields.every(
+          ({ fallback, pattern }) => fallback === undefined || pattern.test(fallback),
+        )
       ) {
         throw new Error(`The connection "${service.code}" is not declared well`);
       }
@@ -103,6 +141,25 @@ export function connectionIssues(
   }
   return issues.length > 0 ? issues : (service.check?.(values) ?? []);
 }
+
+/** The fields whose value the service it stays apart from (`apartFrom`) uses right now. */
+export function connectionClashes(
+  service: ConnectionService,
+  values: PlainConnectionValues,
+  usedByOther: ReadonlySet<string>,
+): readonly ConnectionFieldIssue[] {
+  return service.fields
+    .filter(({ code }) => usedByOther.has(values[code]!))
+    .map(({ code }) => ({ path: code, code: 'used-elsewhere' }));
+}
+
+/** The fallback of each field that has one: what a first save starts from. */
+export const connectionFallbacks = (service: ConnectionService): PlainConnectionValues =>
+  Object.fromEntries(
+    service.fields.flatMap(({ code, fallback }) =>
+      fallback === undefined ? [] : [[code, fallback]],
+    ),
+  );
 
 /** The shortest value whose last four characters say nothing useful about the rest. */
 const HINT_FROM = 12;

@@ -8,6 +8,7 @@ import {
   SIGN_IN_METHODS_VIEW_PERMISSION,
   signInMethodsOf,
 } from '../../../../src/buyer-sign-in/types.ts';
+import { CONNECTIONS_VIEW_PERMISSION } from '../../../../src/connections/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
@@ -62,6 +63,7 @@ export default async function BuyerSignInPage() {
     <BuyerSignInPanel
       initial={answer}
       canManage={permissionKeys.includes(SIGN_IN_METHODS_MANAGE_PERMISSION)}
+      canSeeConnections={permissionKeys.includes(CONNECTIONS_VIEW_PERMISSION)}
       csrfToken={csrfToken}
     />,
   );

@@ -24,6 +24,8 @@ import {
 } from '../application/ports/work-queue-count.reader';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
+import { LiveBusinessRegisterSwitch } from '../../../platform/market-config/business-register-switch';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   SERVICE_AREA_READER,
@@ -716,22 +718,30 @@ export const sellerProviders: readonly FactoryProvider[] = [
     // The start-up check of design 4.2 (Hassan L3): a hosted Market naming a register adapter this
     // environment does not have throws here, so the Region Stack does not start.
     provide: REGISTER_LOOKUP_POLICY,
-    inject: [MarketRegistry, APP_CONFIG],
-    useFactory: (markets: MarketRegistry, config: AppConfig): RegisterLookupPolicy =>
-      new MarketConfigRegisterLookupPolicy(
-        markets,
-        availableRegisterAdapterCodes(config),
-        registerAccessKeyed(config),
-      ),
+    inject: [MarketRegistry, APP_CONFIG, LiveBusinessRegisterSwitch, CONNECTIONS],
+    useFactory: (
+      markets: MarketRegistry,
+      config: AppConfig,
+      register: LiveBusinessRegisterSwitch,
+      connections: Connections,
+    ): RegisterLookupPolicy =>
+      new MarketConfigRegisterLookupPolicy(markets, availableRegisterAdapterCodes(config), {
+        on: (marketId) => register.isOn(marketId),
+        keyed: registerAccessKeyed(connections),
+      }),
   },
   {
     // The adapters of this environment: the `fake` only where a development or test start is
-    // explicit (it answers from a table and refuses production); `abr` with the access keys of
-    // the Markets that have one (slice 4b).
+    // explicit (it answers from a table and refuses production); `abr` with the access key each
+    // Market has on Settings > Connections (ADR-0080).
     provide: BUSINESS_REGISTER_LOOKUPS,
-    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG],
-    useFactory: (policy: RegisterLookupPolicy, config: AppConfig): BusinessRegisterLookups =>
-      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config)),
+    inject: [REGISTER_LOOKUP_POLICY, APP_CONFIG, CONNECTIONS],
+    useFactory: (
+      policy: RegisterLookupPolicy,
+      config: AppConfig,
+      connections: Connections,
+    ): BusinessRegisterLookups =>
+      new MarketConfigRegisterLookups(policy, registerAdaptersOf(config, connections)),
   },
   {
     provide: REGISTERED_SELLER_SOURCE,

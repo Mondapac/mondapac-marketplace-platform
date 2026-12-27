@@ -9,6 +9,8 @@ import {
   MissingClientAddressError,
   signForRequest,
 } from '@mondapac/panel-server/signer';
+import { CONNECTION_SERVICES } from '../connections/services.ts';
+import { connectionPath, CONNECTIONS_PATH } from '../connections/types.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -587,6 +589,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/ai-models/in-house',
     // The Offer review policy (settings; keys settings.offer-review.view / .manage).
     'settings/admin/offer-review',
+    // The Connections page and the changes of each service it knows (settings; keys
+    // settings.connections.view / .manage).
+    CONNECTIONS_PATH,
+    ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
     // The Food data page (settings; keys settings.food-data.view / .manage).
@@ -797,6 +803,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   ]),
   DELETE: new Set([]),
   POST: new Set([
+    // A key of an outside service (settings; protected key settings.connections.manage): tested,
+    // entered as a draft, brought back, taken away, its account confirmed. Each change but the test and the draft asks for a
+    // fresh two-step code; a draft is put in force by its id (see ALLOWED_WITH_ID).
+    ...CONNECTION_SERVICES.flatMap(({ code }) =>
+      (['test', 'drafts', 'restore', 'remove', 'leaked', 'confirm'] as const).map((action) =>
+        connectionPath(code, action),
+      ),
+    ),
     // A new platform promotion, and a cart to try one on before it is saved (marketing plan PR 0.4).
     // A budget above the Market limit asks a fresh two-step code.
     'promotions/admin/promotions',
@@ -1122,6 +1136,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
  */
 const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
   POST: [
+    // Entered values of an outside service put in force (settings; see the POST paths above).
+    `${CONNECTIONS_PATH}/drafts/:id/apply`,
     // The unique codes of a promotion, answered once as a CSV file; platform money above the Market
     // limit asks a fresh two-step code (promotions, marketing plan PR 0.4).
     'promotions/admin/promotions/:id/batch-codes',

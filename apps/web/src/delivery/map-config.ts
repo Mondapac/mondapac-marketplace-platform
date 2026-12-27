@@ -1,5 +1,6 @@
-// The Deliver to modal's real map (ADR-0048): Mapbox GL JS in the buyer's browser, with a public
-// token of its own. The address search keeps its server-only token (MAPBOX_SEARCH_TOKEN); this
+// The site's own configuration of the Deliver to modal's real map (ADR-0048), used only until an admin
+// saves a token on Settings > Connections (./map-key-source.ts): Mapbox GL JS in the buyer's browser,
+// with a public token of its own. The address search keeps its server-only token (MAPBOX_SEARCH_TOKEN); this
 // one is sent to every browser that opens the modal, so it must be a public (pk.) token with only
 // the styles and tiles scopes, restricted by URL to the site's hosts in the Mapbox account.
 
@@ -46,16 +47,4 @@ let cached: { readonly config: MapConfig | null } | undefined;
 export function mapConfig(): MapConfig | null {
   cached ??= { config: parseMapConfig(process.env) };
   return cached.config;
-}
-
-/**
- * Whether the map is configured, for the policy: a malformed configuration (start-up already
- * refused it) reads as off, so the Content-Security-Policy stays strict.
- */
-export function mapIsOn(): boolean {
-  try {
-    return mapConfig() !== null;
-  } catch {
-    return false;
-  }
 }

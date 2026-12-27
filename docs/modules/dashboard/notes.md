@@ -1014,8 +1014,8 @@ Architecture, keys and privacy rules: ADR-0074. No page and no endpoint yet; the
   the picture; Mapbox is a still picture that follows (`interactive: false`). It fails or takes over 15 s: the plain map and a notice.
 - **The page scrolls over the map**: one finger is the page's and two move the map; the wheel zooms only with Ctrl or Cmd held,
   or once the map has the focus.
-- **The Mapbox token** leaves the server only when `mapboxEnabled` of `GET dashboard/admin/seller-map/filters` is true, read by the
-  page on the server within 2 s. Off or not readable: the plain map.
+- **The Mapbox token** comes from `GET dashboard/admin/seller-map/street-map` (`off` while the Market's `mapboxEnabled` is off), read by the
+  proxy within 2 s, which writes the policy from it and hands it to the page. Off or not readable: the plain map.
 - **While a new period or activity loads** the old figures are dimmed, and their links still open what they counted.
 - **Why N are not selling** (`whyNotSelling` of the totals): the first that holds of no product on sale, paused by the store, approved under 14
   days ago, on sale without an order. `noProduct` and `noOrder` need `catalog.product.view` too, checked by

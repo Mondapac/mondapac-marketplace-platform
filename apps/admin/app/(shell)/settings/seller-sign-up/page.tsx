@@ -8,6 +8,11 @@ import {
   SELLER_SIGN_UP_VIEW_PERMISSION,
   sellerSignUpAnswerOf,
 } from '../../../../src/seller-sign-up-setting/types.ts';
+import {
+  CONNECTIONS_PATH,
+  CONNECTIONS_VIEW_PERMISSION,
+  connectionsOf,
+} from '../../../../src/connections/types.ts';
 import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
@@ -58,9 +63,18 @@ export default async function SellerSignUpSettingsPage() {
       </SettingsPage>,
     );
   }
+  // Only for an admin who may see it; a read that fails says nothing about the key.
+  const connections = permissionKeys.includes(CONNECTIONS_VIEW_PERMISSION)
+    ? await serverGet<unknown>(CONNECTIONS_PATH)
+    : null;
+  const lookup =
+    connections?.kind === 'ok'
+      ? connectionsOf(connections.body)?.find(({ service }) => service === 'abn-lookup')
+      : undefined;
   return shell(
     <SellerSignUpPanel
       initial={answer}
+      registerKeySet={lookup === undefined ? null : lookup.source !== 'none'}
       canManage={permissionKeys.includes(SELLER_SIGN_UP_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,

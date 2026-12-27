@@ -209,7 +209,7 @@ number so the partner team can work in parallel (G6).
 - Saver mode reads the Market's month counter (held, which includes spent) against its month cap;
   the saver model goes first only when it is usable and cheaper than the first model.
 - The second adapter is the same Messages adapter with Bedrock's regional host and a Bedrock API key
-  as a bearer token (`AI_BEDROCK_API_KEY`). The provider-reported region check is deferred
+  as a bearer token (`AI_BEDROCK_API_KEY`, or the key of Settings > Connections). The provider-reported region check is deferred
   (FE-20261125-ai-gateway-region-check); Bedrock prices are first-party list prices until Kazem
   records Bedrock's (FE-20261125-ai-gateway-bedrock-price).
 
@@ -842,10 +842,12 @@ settings/admin/ai-models/usage` (view key `settings.ai-gateway.view`, no query, 
 
 ## 9. Security (Hassan)
 
-- **Keys** live in the environment's secret manager, one per provider and Market, plus separate keys
-  for the fallback route and the partner endpoint. Never in the database, a log, the panel or the
-  browser. Keys are read at boot today, so a key rotation needs a server restart, not a release
-  (reload without restart: FE-234).
+- **Keys**, one per route and Market, come from **Settings > Connections** (sealed in the database, ADR-0080)
+  or, while that page never held the route, from the environment's secret manager. Never in a log, and
+  never sent back to a browser. The gateway asks for the key at each call, so a saved key, a
+  removal and a leak count on every server within 15 seconds, without a restart. A key entered in the
+  panel is used only after an admin confirmed that it belongs to Mondapac's own account. A new
+  value in the environment still needs a restart.
 - **Personal data.** The control is each capability's field allow-list: no payment, identity,
   address or phone data reaches a model (R2, ADR-0019 decision 3). Masking today catches only
   emails and digit runs of 8 or more, and runs only on the buyer's typed text. It moves to
@@ -989,7 +991,6 @@ the guarded `prisma.tx(market)` client. Each table has an explicit GRANT and `do
 | FE-231                                              | Connect the in-house model behind the gateway, shadow then percent rollout                                        |
 | FE-232                                              | Sentence-by-sentence streaming, each sentence checked before it is sent                                           |
 | FE-233                                              | Answer cache, only for answers built from help-centre text alone, per Market                                      |
-| FE-234                                              | Key reload without a server restart                                                                               |
 | FE-235                                              | A design of its own for the admin assistant                                                                       |
 | FE-20261125-ai-gateway-budget-alerts                | Admin notice at 80 % and 100 % of an AI budget cap (G2 counts and refuses only)                                   |
 | FE-20261125-ai-gateway-ops-alerts                   | Kazem's alerts: error rate, circuit breaker, spend at 80 %                                                        |

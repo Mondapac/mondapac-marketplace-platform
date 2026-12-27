@@ -34,6 +34,7 @@ export const adminRest = [
       'admin/settings/tax-settings',
       'admin/settings/adviser-answers',
       'admin/settings/commission-and-payouts',
+      'admin/settings/connections',
       'admin/settings/customer-wallet',
       'admin/settings/emails',
       'admin/settings/email-text',

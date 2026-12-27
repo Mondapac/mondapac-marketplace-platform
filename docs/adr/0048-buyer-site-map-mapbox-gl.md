@@ -2,7 +2,8 @@
 
 **Status:** Accepted — 2026-11-11, cto decision for the "Deliver to" location tool (owner request
 of 11 Nov 2026: finish the tool). Recorded at build time.
-**Amended by:** ADR-0074 (2026-12-25; the admin panel's seller map follows the same rules on one page, with its own token)
+**Amended by:** ADR-0074 (2026-12-25; the admin panel's seller map follows the same rules on one page, with its own token), ADR-0080 (2026-12-27; the token and the style can be saved in the admin
+panel, Settings > Connections. `MAPBOX_MAP_*` count only until a token was saved there once)
 **Relates to:** ADR-0002 (Market dimension), ADR-0005 (ServiceArea rollout), ADR-0033 (Next.js
 base), the storefront CSP (`apps/web/src/security/storefront-csp.ts`).
 

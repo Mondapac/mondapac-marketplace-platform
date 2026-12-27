@@ -8,7 +8,7 @@ import type { ConnectionCatalogue, ConnectionService } from './connection-servic
 import type { ConnectionRecord, ConnectionStore } from './connection-store';
 import { ConnectionValues } from './connection-values';
 import { ConnectionUnreadableError, type ConnectionVault } from './connection-vault';
-import type { ConnectionState, Connections } from './connections';
+import type { ConnectionOffReason, ConnectionState, Connections } from './connections';
 
 /**
  * How often each process reads the versions of the stored connections (one small read per Market). A
@@ -74,6 +74,7 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
     }
     // Without every read, a stored removal could be missed: off, not the server's value.
     if (reads.includes(undefined)) return none('starting');
+    if (service.offered?.(this.deps.config) === false) return none('not-offered');
     const values = service.serverValues(this.deps.config, marketId);
     if (values === null) return none('not-set');
     return {
@@ -137,6 +138,17 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       if (known?.version === version) next.set(service.code, known);
       else if (valueId === null) {
         next.set(service.code, { version, valueId, state: none('removed', revisionOf(record)) });
+      } else if (service.offered?.(this.deps.config) === false) {
+        next.set(service.code, {
+          ...{ version, valueId },
+          state: none('not-offered', revisionOf(record)),
+        });
+      } else if (service.accountConfirmation === true && record.confirmedValueId !== valueId) {
+        // Closed at once, and not opened: the key before it is not used either.
+        next.set(service.code, {
+          ...{ version, valueId },
+          state: none('unconfirmed', revisionOf(record)),
+        });
       } else {
         next.set(service.code, meanwhile(record, known, 'starting'));
         moved.push(async () => {
@@ -216,7 +228,8 @@ function meanwhile(
     : { version: 0, valueId: null, state: none(reason, revisionOf(record)) };
 }
 
-const none = (
-  reason: 'not-set' | 'removed' | 'unreadable' | 'starting',
-  revision: string = reason,
-): ConnectionState => ({ source: 'none', revision, reason });
+const none = (reason: ConnectionOffReason, revision: string = reason): ConnectionState => ({
+  source: 'none',
+  revision,
+  reason,
+});

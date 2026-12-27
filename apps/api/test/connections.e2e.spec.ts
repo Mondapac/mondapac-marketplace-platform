@@ -15,9 +15,19 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { EraseExpiredConnections } from '../src/modules/settings/application/use-cases/erase-expired-connections.use-case';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../src/modules/settings/contracts/step-up';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
+import { ModelGateway } from '../src/platform/ai/model-gateway';
 import { CLOCK } from '../src/platform/clock/clock.module';
+import {
+  CONNECTION_FETCH,
+  type ConnectionFetch,
+} from '../src/platform/connections/connection-check';
+import { ConnectionCatalogue } from '../src/platform/connections/connection-service';
 import { CONNECTION_STORE } from '../src/platform/connections/connection-store';
 import { CONNECTIONS, type Connections } from '../src/platform/connections/connections';
+import { CONNECTION_SERVICES } from '../src/platform/connections/services';
+import { ABN_LOOKUP_CONNECTION } from '../src/platform/connections/services/abn-lookup';
+import { MarketRegistry } from '../src/platform/market-config/market-registry';
+import { HostedMarketContexts } from '../src/platform/languages/hosted-market-contexts';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../src/platform/unit-of-work/unit-of-work';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
@@ -44,6 +54,11 @@ const [FIRST, SECOND] = [
 ];
 /** A key pasted into the wrong field, or in a form the service does not take. */
 const WRONG = 'canary-7f3e-not-a-guid';
+const SITE_ID = '123456789012-madeup.apps.googleusercontent.com';
+const SITE_SECRET = 'canary-secret-made-up-for-tests';
+
+/** Stands in for a key of an AI route; the provider is a stand-in too. */
+const AI_KEY = 'canary-ai-key-0123456789-e2e-41c7';
 
 const keyFile = path.join(mkdtempSync(path.join(tmpdir(), 'connections-')), 'key.txt');
 const wrappingKey = randomBytes(32).toString('base64url');
@@ -59,6 +74,26 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
   let clock: FixedClock;
   let store: MemoryConnectionStore;
   let answers: unknown[];
+  /** The outside service: the GUIDs it was asked about, and what it says. */
+  let asked: (string | null)[];
+  let register: 'working' | 'refused' | 'down';
+  const outside: ConnectionFetch = (url, { headers }) => {
+    if (url.startsWith('https://api.mapbox.com/tokens/v2?')) {
+      return Promise.resolve(new Response('{"code":"TokenValid"}'));
+    }
+    if (new URL(url).host === 'api.anthropic.com') {
+      asked.push(headers['x-api-key'] ?? null);
+      return Promise.resolve(new Response(JSON.stringify({ data: [] })));
+    }
+    asked.push(new URL(url).searchParams.get('guid'));
+    // An error of the client can quote the address, and the address holds the key.
+    if (register === 'down') return Promise.reject(new Error(`no route to ${url}`));
+    const answer =
+      register === 'working'
+        ? { Abn: '51824753556', Message: '' }
+        : { Abn: '', Message: 'The GUID entered is not recognised as a Registered Party' };
+    return Promise.resolve(new Response(`callback(${JSON.stringify(answer)})`));
+  };
 
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
 
@@ -78,12 +113,17 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     clock = new FixedClock(START);
     store = new MemoryConnectionStore();
     answers = [];
+    asked = [];
+    register = 'working';
     ({ app, logLines } = await apps.get('connections', {
       panelOrigins: true,
       env: {
         NODE_ENV: 'test',
+        // One Market: a service for the whole site cannot be saved where two share it.
+        HOSTED_MARKETS: code,
         CONNECTION_KEY_WRAPPER: 'file',
         CONNECTION_KEY_FILE: keyFile,
+        AI_TEST_ROUTES: 'anthropic-api',
       },
       override: (builder) =>
         fakes
@@ -92,6 +132,17 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
           .useValue(current(() => clock))
           .overrideProvider(UNIT_OF_WORK)
           .useValue(rollingBack)
+          // ABN Lookup belongs to AU; here it stands for any service, in both Markets.
+          .overrideProvider(ConnectionCatalogue)
+          .useValue(
+            new ConnectionCatalogue(
+              CONNECTION_SERVICES.map((service) =>
+                service === ABN_LOOKUP_CONNECTION ? { ...service, usedIn: () => true } : service,
+              ),
+            ),
+          )
+          .overrideProvider(CONNECTION_FETCH)
+          .useValue(outside)
           .overrideProvider(CONNECTION_STORE)
           .useValue(current(() => store)),
     }));
@@ -194,7 +245,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     };
     const command = async (name: 'restore' | 'remove' | 'leaked') => {
       const page = await call('get', '', headers);
-      const [row] = (page.body as { services: { version: number; subjects: never }[] }).services;
+      const row = (
+        page.body as { services: { service: string; version: number; subjects: never }[] }
+      ).services.find(({ service }) => service === 'abn-lookup');
       prove(session, row!.subjects[name]);
       const done = await call('post', `/abn-lookup/${name}`, headers, {
         expectedVersion: row!.version,
@@ -213,13 +266,37 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     expect(page.body).toMatchObject({
       storage: 'file',
       services: [
+        { service: 'google-sign-in', version: 0, source: 'none' },
+        { service: 'facebook-sign-in', version: 0, source: 'none' },
         {
           ...{ service: 'abn-lookup', version: 2, source: 'panel', lastAction: 'replaced' },
-          fields: [{ code: 'guid', kind: 'secret', hint: '89cd' }],
+          fields: [{ code: 'guid', kind: 'secret', hint: '89cd', value: null, optional: false }],
           restorableUntil: START.add({ hours: 24 }).toString(),
         },
+        { service: 'mapbox-maps', source: 'none' },
+        { service: 'mapbox-search', source: 'none' },
+        { service: 'claude-bedrock', source: 'none', reason: 'not-set' },
+        { service: 'claude-anthropic', source: 'none', reason: 'not-set' },
+        { service: 'mondapac-intelligence', source: 'none', reason: 'not-set' },
       ],
     });
+    // A test of the key in use, a refused key, and a service that is down.
+    const test = () => call('post', '/abn-lookup/test', headers);
+    const tested = await test();
+    expect([tested.status, tested.body]).toMatchObject([200, { outcome: 'working' }]);
+    expect(asked).toEqual([FIRST, SECOND, SECOND]);
+    const third = { values: { guid: FIRST }, expectedVersion: 2 };
+    for (const [state, code] of [
+      ['refused', 'settings.connection-refused'],
+      ['down', 'settings.connection-no-answer'],
+    ] as const) {
+      register = state;
+      const stopped = await call('post', '/abn-lookup/drafts', headers, third);
+      expect([stopped.status, stopped.body]).toMatchObject([409, { code }]);
+      expect((await test()).status).toBe(200);
+    }
+    register = 'working';
+
     await command('restore');
     expect(inUse()).toBe(FIRST);
     await command('remove');
@@ -260,7 +337,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     const seen = {
       ...{ answers, logLines, audits: fakes.audits, events: fakes.events, mails: fakes.mails },
       security: fakes.securityEvents,
-      stored: [[...store.sets.values()], [...store.records.values()], store.changes],
+      stored: [store.sets, store.records, store.changes, store.kept],
     };
     expect(fakes.audits.map(({ action }) => action)).toContain('settings.connection.changed');
     expect(logLines.some((line) => JSON.stringify(line).includes('connections.opened'))).toBe(true);
@@ -270,6 +347,211 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         expect([place, text.includes(secret)]).toEqual([place, false]);
       }
     }
+  });
+
+  it('refuses a key for the whole site while the stack hosts two Markets, and repeats none of it', async () => {
+    const { headers } = sessionOf(ADMIN, 4);
+    const both = TEST_MARKETS.map((one) => testMarketContext(one, PLATFORM_TENANT_ID));
+    const hosted = jest.spyOn(app.get(HostedMarketContexts), 'all').mockReturnValue(both);
+    for (const [service, values] of [
+      ['google-sign-in', { 'client-id': SITE_ID, 'client-secret': SITE_SECRET }],
+      ['facebook-sign-in', { 'app-id': '1234567890123456', 'app-secret': 'ab'.repeat(16) }],
+    ] as const) {
+      const drafted = await call('post', `/${service}/drafts`, headers, {
+        values,
+        expectedVersion: 0,
+      });
+      expect([service, drafted.status, drafted.body]).toMatchObject([
+        service,
+        409,
+        { code: 'settings.connection-shared-by-markets' },
+      ]);
+    }
+    hosted.mockRestore();
+    expect(store.sets.size).toBe(0);
+    expect(asked).toEqual([]);
+    const text = inspect([answers, logLines, fakes.audits], { depth: 20, maxStringLength: null });
+    expect(text.includes(SITE_SECRET)).toBe(false);
+    expect(text.includes('ab'.repeat(16))).toBe(false);
+  });
+
+  it('gives the site and the panel their own public map token, and none once it is taken away', async () => {
+    const { headers, session } = sessionOf(ADMIN, 4);
+    const [site, panel] = [`pk.site-${'s'.repeat(30)}`, `pk.panel-${'p'.repeat(30)}`];
+    // The site's server asks without a session.
+    const maps = async () => {
+      const get = (at: string, more: Record<string, string>) =>
+        request(app.getHttpServer())
+          .get(at)
+          .set({ 'x-market-id': code, ...more });
+      const forSite = await get('/shipping/map-key', {});
+      expect([forSite.status, forSite.headers['cache-control']]).toEqual([200, 'no-store']);
+      const admin = { ...panelHeaders(code, 'admin'), cookie: headers.cookie! };
+      const forPanel = await get('/dashboard/admin/seller-map/street-map', admin);
+      expect([forPanel.status, forPanel.headers['cache-control']]).toEqual([200, 'no-store']);
+      return [forSite.body, forPanel.body] as unknown[];
+    };
+    const none = { token: null, style: null, searchCountry: null };
+    const noStyles = { token: null, lightStyle: null, darkStyle: null };
+    const drawn = app.get(MarketRegistry).get(marketOf().marketId).sellerMap?.mapboxEnabled;
+    // Nothing was ever saved: each uses what its own server holds.
+    expect(await maps()).toEqual([
+      { state: 'server', ...none },
+      { state: drawn ? 'server' : 'off', ...noStyles },
+    ]);
+
+    const values = { 'site-token': site, 'panel-token': panel };
+    for (const secret of [`sk.${'s'.repeat(40)}`, `pk.${'s'.repeat(30)} x`]) {
+      const wrong = { values: { ...values, 'site-token': secret }, expectedVersion: 0 };
+      const refused = await call('post', '/mapbox-maps/drafts', headers, wrong);
+      expect([refused.status, refused.text.includes(secret)]).toEqual([400, false]);
+    }
+    const drafted = await call('post', '/mapbox-maps/drafts', headers, {
+      values,
+      expectedVersion: 0,
+    });
+    expect(drafted.status).toBe(201);
+    const draft = drafted.body as { id: string; subject: string };
+    prove(session, draft.subject);
+    expect((await call('post', `/drafts/${draft.id}/apply`, headers)).status).toBe(200);
+    expect(await maps()).toEqual([
+      {
+        ...{ state: 'panel', token: site, searchCountry: null },
+        style: 'mapbox://styles/mapbox/streets-v12',
+      },
+      drawn
+        ? {
+            ...{ state: 'panel', token: panel },
+            lightStyle: 'mapbox://styles/mapbox/light-v11',
+            darkStyle: 'mapbox://styles/mapbox/dark-v11',
+          }
+        : { state: 'off', ...noStyles },
+    ]);
+
+    const page = await call('get', '', headers);
+    const row = (
+      page.body as { services: { service: string; subjects: { leaked: string } }[] }
+    ).services.find(({ service }) => service === 'mapbox-maps');
+    prove(session, row!.subjects.leaked);
+    const leaked = await call('post', '/mapbox-maps/leaked', headers, { expectedVersion: 1 });
+    expect(leaked.status).toBe(200);
+    expect(await maps()).toEqual([
+      { state: 'off', ...none },
+      { state: 'off', ...noStyles },
+    ]);
+    const written = inspect([logLines, fakes.audits, fakes.events], { depth: 20 });
+    expect([written.includes(site), written.includes(panel)]).toEqual([false, false]);
+  });
+
+  it('keeps the token of the address search to itself, and apart from the tokens of the maps', async () => {
+    const { headers, session } = sessionOf(ADMIN, 5);
+    const enter = (service: string, values: object, expectedVersion: number) =>
+      call('post', `/${service}/drafts`, headers, { values, expectedVersion });
+    const apply = async (drafted: request.Response) => {
+      const draft = drafted.body as { id: string; subject: string };
+      prove(session, draft.subject);
+      const applied = await call('post', `/drafts/${draft.id}/apply`, headers);
+      return applied.status === 200 ? 200 : (applied.body as object);
+    };
+    const save = async (service: string, values: object, expectedVersion = 0) => {
+      const drafted = await enter(service, values, expectedVersion);
+      return drafted.status === 201 ? apply(drafted) : (drafted.body as object);
+    };
+    const country = async () => {
+      const answer = await request(app.getHttpServer())
+        .get('/shipping/map-key')
+        .set({ 'x-market-id': code });
+      answers.push([answer.status, answer.headers, answer.text]);
+      return (answer.body as { searchCountry: string | null }).searchCountry;
+    };
+    const [map, token] = [`pk.map-${'m'.repeat(30)}`, `pk.search-${'k'.repeat(30)}`];
+    const used = (field: string) => ({
+      statusCode: 400,
+      code: 'validation.failed',
+      details: { fields: [{ path: `values.${field}`, code: 'used-elsewhere' }] },
+    });
+    const maps = { 'site-token': map, 'panel-token': map };
+
+    expect(await country()).toBeNull();
+    expect(await save('mapbox-search', { token })).toBe(200);
+    // Every browser gets a map's token: neither may be the other.
+    expect(await save('mapbox-maps', { ...maps, 'panel-token': token })).toEqual(
+      used('panel-token'),
+    );
+    expect(await save('mapbox-maps', maps)).toBe(200);
+    const again = { values: { token: map }, expectedVersion: 1 };
+    expect((await call('post', '/mapbox-search/drafts', headers, again)).body).toEqual(
+      used('token'),
+    );
+    const own = app.get(MarketRegistry).get(marketOf().marketId).customers?.address?.countryCode;
+    expect(await country()).toBe(own?.toLowerCase() ?? null);
+    // Two sets entered while neither is in force: the second one stops when it is applied.
+    const next = `pk.next-${'n'.repeat(30)}`;
+    const [first, second] = [
+      await enter('mapbox-search', { token: next }, 1),
+      await enter('mapbox-maps', { 'site-token': next }, 1),
+    ];
+    expect([first.status, second.status]).toEqual([201, 201]);
+    expect(await apply(first)).toBe(200);
+    expect(await apply(second)).toEqual(used('site-token'));
+    // A restore, too: meanwhile a map took the token of before.
+    expect(await save('mapbox-maps', { 'site-token': token }, 1)).toBe(200);
+    prove(session, 'restore:mapbox-search:2');
+    const restored = await call('post', '/mapbox-search/restore', headers, { expectedVersion: 2 });
+    expect(restored.body).toEqual(used('token'));
+    const said = inspect([answers, logLines, fakes.audits, fakes.events], { depth: 20 });
+    expect([said.includes(token), said.includes(next)]).toEqual([false, false]);
+  });
+
+  it('keeps an AI key unused until its account is confirmed, switches nothing on, and shows it nowhere', async () => {
+    const { headers, session } = sessionOf(ADMIN, 4);
+    const models = app.get(ModelGateway);
+    const callable = () => models.callable(marketOf().marketId, 'anthropic-api');
+    const draft = (service: string, value: string, expectedVersion = 0) =>
+      call('post', `/${service}/drafts`, headers, {
+        values: { 'api-key': value },
+        expectedVersion,
+      });
+    const row = async () => {
+      const page = await call('get', '', headers);
+      return (page.body as { services: Record<string, unknown>[] }).services.find(
+        ({ service }) => service === 'claude-anthropic',
+      )!;
+    };
+    expect(callable()).toBe(false);
+    const drafted = await draft('claude-anthropic', AI_KEY);
+    expect(drafted.status).toBe(201);
+    expect(asked).toEqual([AI_KEY]);
+    const { id: draftId, subject } = drafted.body as { id: string; subject: string };
+    prove(session, subject);
+    expect((await call('post', `/drafts/${draftId}/apply`, headers)).status).toBe(200);
+    expect(await row()).toMatchObject({
+      ...{ source: 'panel', needsAccount: true, accountConfirmed: false, inUse: 'off' },
+      fields: [{ code: 'api-key', kind: 'secret', hint: AI_KEY.slice(-4) }],
+    });
+    expect(callable()).toBe(false);
+
+    const confirm = () =>
+      call('post', '/claude-anthropic/confirm', headers, { expectedVersion: 1 });
+    expect((await confirm()).status).toBe(403);
+    prove(session, ((await row()).subjects as { confirm: string }).confirm);
+    expect((await confirm()).body).toEqual({ service: 'claude-anthropic', version: 2 });
+    expect(callable()).toBe(true);
+    // The AI features have their own switches, and a key moves none of them.
+    expect(await row()).toMatchObject({ accountConfirmed: true, inUse: 'off' });
+
+    // A live route's key is not kept in a pilot's file.
+    const live = await draft('claude-bedrock', `${AI_KEY}-live`);
+    expect([live.status, live.body]).toMatchObject([
+      409,
+      { code: 'settings.connection-high-risk' },
+    ]);
+    const seen = {
+      ...{ answers, logLines, audits: fakes.audits, events: fakes.events, mails: fakes.mails },
+      stored: [store.sets, store.records, store.changes, store.kept],
+    };
+    const text = inspect(seen, { depth: 20, maxStringLength: null, maxArrayLength: null });
+    expect(text).not.toContain(AI_KEY);
   });
 
   it('asks for a session, the CSRF token and the protected permission', async () => {
@@ -284,6 +566,8 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       await call('get', '/abn-lookup/history', viewer),
       await call('post', '/abn-lookup/drafts', viewer, draft),
       await call('post', '/abn-lookup/leaked', viewer, { expectedVersion: 0 }),
+      await call('post', '/abn-lookup/test', viewer),
+      await call('post', '/claude-anthropic/confirm', viewer, { expectedVersion: 0 }),
       await call('post', `/drafts/${id(1)}/apply`, viewer),
     ]) {
       expect([answer.status, (answer.body as { code: string }).code]).toEqual([
@@ -292,6 +576,7 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
       ]);
     }
     expect(store.sets.size).toBe(0);
+    expect(asked).toEqual([]);
     expect((await call('post', '/stripe/drafts', headers, draft)).status).toBe(404);
   });
 });

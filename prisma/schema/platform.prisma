@@ -755,7 +755,9 @@ model ServiceConnectionValue {
 
   currentOf  ServiceConnection[]        @relation("ServiceConnectionCurrent")
   previousOf ServiceConnection[]        @relation("ServiceConnectionPrevious")
+  confirmedOf ServiceConnection[]       @relation("ServiceConnectionConfirmed")
   history    ServiceConnectionHistory[]
+  checks     ServiceConnectionCheck[]
 
   @@id([marketId, id])
   @@unique([marketId, service, id])
@@ -776,16 +778,19 @@ model ServiceConnection {
   /// site | market (CHECK).
   scope              String   @db.VarChar(8)
   version            Int
-  /// saved | replaced | restored | removed | leaked (CHECK).
+  /// saved | replaced | restored | removed | leaked | confirmed (CHECK).
   lastAction         String   @map("last_action") @db.VarChar(16)
   currentValueId     String?  @map("current_value_id") @db.Uuid
   /// What a restore brings back while it is neither erased nor past its end.
   previousValueId    String?  @map("previous_value_id") @db.Uuid
+  /// The last set whose account an admin confirmed; counts only while it is the current one (trigger).
+  confirmedValueId   String?  @map("confirmed_value_id") @db.Uuid
   updatedAt          DateTime @map("updated_at") @db.Timestamptz(6)
   updatedByAccountId String   @map("updated_by_account_id") @db.Uuid
 
   current  ServiceConnectionValue?    @relation("ServiceConnectionCurrent", fields: [marketId, service, currentValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_current_value_id_fkey")
   previous ServiceConnectionValue?    @relation("ServiceConnectionPrevious", fields: [marketId, service, previousValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_previous_value_id_fkey")
+  confirmed ServiceConnectionValue?   @relation("ServiceConnectionConfirmed", fields: [marketId, service, confirmedValueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connections_confirmed_value_id_fkey")
   history  ServiceConnectionHistory[]
 
   @@id([marketId, service])
@@ -810,5 +815,28 @@ model ServiceConnectionHistory {
 
   @@id([marketId, service, version])
   @@map("service_connection_history")
+  @@schema("platform")
+}
+
+/// The last test of one set of values of an outside service (ADR-0080), overwritten by the next. One row
+/// per set, and one for the server's own value (unique index, NULLS NOT DISTINCT). Never a value or an
+/// answer of the service.
+model ServiceConnectionCheck {
+  marketId           String   @map("market_id") @db.VarChar(8)
+  tenantId           String   @map("tenant_id")
+  id                 String   @db.Uuid
+  service            String   @db.VarChar(40)
+  /// Null: the server's own value.
+  valueId            String?  @map("value_id") @db.Uuid
+  /// working | refused | no-answer (CHECK).
+  outcome            String   @db.VarChar(16)
+  checkedAt          DateTime @map("checked_at") @db.Timestamptz(6)
+  checkedByAccountId String   @map("checked_by_account_id") @db.Uuid
+
+  value ServiceConnectionValue? @relation(fields: [marketId, service, valueId], references: [marketId, service, id], onDelete: Restrict, onUpdate: Restrict, map: "service_connection_checks_value_id_fkey")
+
+  @@id([marketId, id])
+  @@unique([marketId, service, valueId], map: "service_connection_checks_set_key")
+  @@map("service_connection_checks")
   @@schema("platform")
 }

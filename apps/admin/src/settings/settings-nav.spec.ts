@@ -67,6 +67,7 @@ describe('settings map', () => {
             '/settings/ai-models',
           ],
         ],
+        ['integrations', ['/settings/connections']],
         ['privacy', ['/settings/account-deletion', '/settings/ship-to-retention']],
         [
           'people',
@@ -181,10 +182,11 @@ describe('settings map', () => {
     expect(keys('business-details')).toEqual(['settings.business-details.view']);
     expect(keys('seller-sign-up')).toEqual(['settings.seller-sign-up.view']);
     expect(keys('food-data')).toEqual(['settings.food-data.view']);
+    expect(keys('connections')).toEqual(['settings.connections.view']);
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(46);
+    expect(settingsViewKeys).toHaveLength(47);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -212,6 +214,7 @@ describe('visibleSettings', () => {
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['messages', ['emails']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],
+      ['integrations', ['connections']],
       ['privacy', ['account-deletion', 'ship-to-retention']],
       ['people', ['admins', 'roles', 'review-policy', 'admin-alerts']],
     ]);

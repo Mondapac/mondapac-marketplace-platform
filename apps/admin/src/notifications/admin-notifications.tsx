@@ -19,6 +19,8 @@ import { onSellerMap } from '../seller-map/leave-map.tsx';
 import { useMemo, type MouseEvent, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { BUYER_SIGN_IN_HREF } from '../buyer-sign-in/types.ts';
+import { connectionService } from '../connections/services.ts';
+import { connectionHref, CONNECTIONS_HREF } from '../connections/types.ts';
 import { emailOfTextHref, EMAILS_HREF } from '../mail-texts/types.ts';
 import { COMMISSION_HREF } from '../commission-settings/types.ts';
 import { languageName } from '../shared/intl.ts';
@@ -188,6 +190,10 @@ function hrefOf(notice: AdminNotice): string | null {
     return '/settings/wallet';
   }
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
+  if (notice.kind === CONNECTION_CHANGED) {
+    const known = connectionService(notice.params.service ?? '');
+    return known === undefined ? CONNECTIONS_HREF : connectionHref(known.code);
+  }
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;

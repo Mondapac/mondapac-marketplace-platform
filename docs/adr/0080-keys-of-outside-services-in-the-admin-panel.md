@@ -9,7 +9,7 @@ stay out of the panel); ADR-0052 decision 3 ("keys never live in the database, a
 key may be stored sealed in the database and entered in the panel, but still never lives in a log and is never sent
 back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7 follows.
 **Applies, without a change:** ADR-0002, ADR-0003, ADR-0006 (outbox), ADR-0008 (boundaries), ADR-0009, ADR-0018.
-**Relates to:** FE-234 (a new AI key without a restart: comes with the AI services on this page, its PR 4),
+**Relates to:** FE-234 (a new AI key without a restart: done with the AI services on this page, its PR 4),
 `docs/modules/settings/notes.md` (Connections), `docs/design/data/platform.md` section 16,
 `docs/security/runbooks/connection-keys-kms.md`, `docs/security/runbooks/leaked-secret.md`.
 
@@ -51,10 +51,9 @@ back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7
 ### 4. Whole site or one Market
 A service says whether each Market has its own set or the whole stack shares one. A shared set is refused on a stack
 that hosts more than one Market: a permission of one Market must not change another's. That covers saving, confirming
-and restoring. Removing it or marking it as leaked is always possible, from the Market that holds the row; while no row
-exists, any Market can switch the environment's value off for all of them, and it cannot be saved again on that stack
-until the permission exists. So no `site` service is declared on such a stack before it. The rest waits for a permission of
-the whole stack (FE-20261227-connections-stack-permission).
+and restoring. Removing a stored set or marking it as leaked is always possible, from the Market that holds the row. While no
+row exists, the environment's value cannot be taken away there either (Connections PR 3): it would go off for all of
+them, and could not be saved again. The rest waits for a permission of the whole stack (FE-20261227-connections-stack-permission).
 
 ### 5. How a module reads it
 1. Through the port `CONNECTIONS`, in its adapter, **at each use**. Never kept in a constructor or a field.
@@ -65,6 +64,9 @@ the whole stack (FE-20261227-connections-stack-permission).
 4. When the database or the key service does not answer, what a process already holds stays in use and the read is tried
    again every 15 seconds. It does not stay when the store says that it was removed, marked as leaked, or is neither the
    set in force nor the one before it.
+
+5. The buyer site and the panel ask the API for a value their own pages need (the map tokens). They use what their own
+   environment holds only while the API says that nothing was ever saved; a failed read counts as "off", never as "not set".
 
 ### 6. Going back
 1. The set before the last change can be restored for 24 hours. Restoring does not make that time longer.
@@ -82,11 +84,28 @@ the whole stack (FE-20261227-connections-stack-permission).
    replaces, and only the admin who wrote it can use it. Restore, remove and "leaked" have a code of their own,
    bound to the service and its version. Refused in an acting-as session.
 3. A saved value is **never shown again**. Of a secret or an identifier the last four characters; of a password nothing.
+   The one exception is a field declared `public`: a value every visitor's browser gets anyway (a Mapbox map token, an
+   OAuth client id) or a plain setting. It is shown whole, with Copy.
 4. Every change is a history row, an audit row and a notice in the bell of the admins who may see the page. None of them, and
    no log, event or validation error, holds a value; the request log leaves out every part of this page's addresses that
    could be a pasted key. A test enters known values, runs every command and the clean-up job, and looks for them in the
    answers, logs, audit rows, events, mails and stored rows. No export, list or AI tool reads these tables: only
    `settings` and `platform/connections` may (boundary rules, `CONNECTION_TABLES`).
+
+### 8. The AI keys, and whose account a key belongs to
+*(Added 2026-12-27 with the AI services, Connections PR 4. Reviewers on that pull request.)*
+1. The keys of the three AI routes (ADR-0052) are services of this page, one per Market: `claude-bedrock`,
+   `claude-anthropic` and `mondapac-intelligence`. The AI Gateway asks for a key at each call, so a new one needs no restart.
+2. The terms that a route was checked for (no retention, no training) hold for **Mondapac's own account** at the provider,
+   and a key does not show whose it is. So a set entered in the panel stays unused until an admin confirms its account, with
+   a two-step code of its own. Every new set asks again, and the old one stops at once, not when the new one is confirmed.
+   Going back to a set that was confirmed last asks nothing more. The database accepts a confirmation only for the set in
+   force, and only as a step of its own.
+3. A value in the server's environment needs no confirmation: whoever put it there followed the runbook of the route.
+4. A service can say that this server may not use it at all (`offered`). Anthropic's own API is offered only where
+   `AI_TEST_ROUTES` names it (ADR-0058), so never in production. Its value in the environment does not count there either, and what is left can only be taken away.
+5. **A key lifts no other condition.** Data terms, regions, retirement day, evaluation, the switches and caps of the AI
+   Gateway, and `AI_KILL_SWITCH` decide as before. With the checked-in routes AI stays off, whatever is saved (a test says so).
 
 ## Consequences
 - The owner can add, replace or take away a key without a server or a release.
