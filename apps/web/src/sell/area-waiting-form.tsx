@@ -73,6 +73,7 @@ export function AreaWaitingForm({
     <form
       ref={form}
       className="sg-area-f sg-wait"
+      method="post"
       noValidate
       onSubmit={onSubmit}
       aria-labelledby={`${id}-title`}
