@@ -72,7 +72,7 @@ The preview uses made-up details, and its links do nothing.
 2. Select **Publish**. The window shows each part that changes, with the words of now and the new ones.
 3. If the email is sent in more than one language, choose what becomes of the translations:
    - **The meaning changed:** people who use another language get the English text until their translation is updated.
-   - **Small fix, same meaning:** they keep getting the translation of today. This is for a typing mistake or a better word. It is refused when a paragraph or a detail changed.
+   - **Small fix, same meaning:** they keep getting the translation of today. This is for a typing mistake or a better word. It is refused when a paragraph, a detail, a number or a word such as "not" changed.
 
    There is no choice after the default text of the email changed: then the translations always have to follow.
 4. Write a note if you like. It stays in the history for good, so write no personal data.
@@ -87,7 +87,7 @@ One admin can publish 10 times in an hour.
 Select **History**. On a narrow screen it is in **More actions**. Each version says who published it, when, what changed and the note. **Sent now** marks the one that people get.
 
 - **Restore an earlier text:** open the version and select **Restore…**. Its words become the draft. Look them over, then publish.
-- **Go back to the text of the platform:** open **More actions** and select **Reset to default…**. The default becomes the draft. Publish it to send it.
+- **Go back to the text of the platform:** open **More actions** and select **Reset to default…**. The default becomes the draft. Publish it to send it. The window asks about the translations here too. After **The meaning changed**, people who use another language get the English text until somebody approves the translation again under **Translations**, also when its words are the same as before.
 - **Drop a draft:** open **More actions** and select **Discard draft…**. It cannot be brought back.
 
 Restore and reset replace the draft you have. All three ask first, and none of them changes what people get.
@@ -103,12 +103,13 @@ The email about a shipped order opens with "Good news: a seller has shipped part
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Take out the web address, email address or phone number" | Fake emails use them, so ours never do. The button has the link | Delete the address |
+| "An email never asks for a code, a password or payment details" | Your sentence names one of them close to a word that asks for something, such as "send", "enter" or "email". The words may stand in the locked sentence beside yours | Say it without the name, for example "If you cannot sign in, start again on the sign-in page." |
 | "Put the detail back" | The email needs it, for example the order number | Select **Insert detail** |
 | "… saved this email first" | Another admin saved a draft while you were writing | Select **Compare**. **Save draft** puts your words in place of theirs. **Use their text** drops yours |
 | "The default text changed" | The platform's own text is different now | Select **Compare**, then **Keep my text**, or change your words |
 | "The edited text is not used" | The edited text does not fit the email any more, so the default is sent | Correct the marked parts and save |
 | **Publish** cannot be selected | There is no draft, or it is not saved, has mistakes, or says the same as the text of now | Read the line under the title |
-| "This is more than a small fix" | A paragraph or a detail changed, so the translations have to follow | Select **Publish** again: **The meaning changed** is chosen now |
+| "This is more than a small fix" | A paragraph, a detail, a number or a word such as "not" changed, so the translations have to follow | Select **Publish** again: **The meaning changed** is chosen now |
 | "You have published as many texts as one hour allows" | The limit is 10 in an hour. The draft stays | Wait until the time shown there |
 | "We could not tell whether it was published" | The connection failed before the answer came | Reload the page. **Edited** without **Draft** means that it was published |
 | "It was not published, because this email changed in the meantime" | Another admin changed it, or its default text changed | Look at the page as it is now, then publish again |
