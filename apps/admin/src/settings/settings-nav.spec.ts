@@ -185,7 +185,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(43);
+    expect(settingsViewKeys).toHaveLength(44);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
