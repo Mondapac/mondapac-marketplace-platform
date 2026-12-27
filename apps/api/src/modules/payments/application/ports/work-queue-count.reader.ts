@@ -7,6 +7,9 @@ import type { WorkQueueCount } from '../../../../platform/work-queue/work-queue-
  */
 export const FAILED_WEBHOOK_WINDOW_HOURS = 7 * 24;
 
+/** How long an event may wait before the queue counts it, in minutes. */
+export const FAILED_WEBHOOK_STALE_MINUTES = 60;
+
 export const PAYMENTS_WORK_QUEUE_COUNT_READER = Symbol('PAYMENTS_WORK_QUEUE_COUNT_READER');
 
 /**

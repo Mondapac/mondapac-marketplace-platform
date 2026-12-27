@@ -2,6 +2,7 @@ import { Logger } from '@nestjs/common';
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import { StripeEventNotApplied } from '../../../platform/security-events/security-event-catalogue';
 import type { PaymentFailure } from '../../ordering';
 import { PayoutChangeRecorded } from '../domain/audit';
 import { statusOf } from '../domain/connected-account';
@@ -15,6 +16,7 @@ import {
 import { decideHmac } from './external-account-check';
 import { alertHmacKeyMissing } from './transfer-alerts';
 import { isDisputeEventType } from '../domain/dispute';
+import { kindOfEvent } from '../domain/stripe-event-list';
 import { isTransferEventType } from '../domain/transfer';
 import { applyDisputeEvent } from './dispute-flow';
 import { applyTransferEvent } from './transfer-events';
@@ -22,18 +24,13 @@ import type { PaymentsDependencies } from './payments-dependencies';
 import {
   isAccountEventType,
   isCardPaymentEventType,
+  MAX_ATTEMPTS,
   type EventOutcome,
   type PendingEvent,
 } from './ports/stripe-event-inbox';
 
 /** Events applied per run; the next run takes the rest. */
 export const APPLY_BATCH = 25;
-/**
- * After this many started attempts an event is marked `failed` for an admin: at the end of the
- * last one when it did not succeed, or without applying it when a run finds it already taken this
- * many times (an event that kills the process on every attempt).
- */
-export const MAX_ATTEMPTS = 12;
 const FIRST_RETRY_SECONDS = 10;
 const LAST_RETRY_SECONDS = 3600;
 /**
@@ -317,6 +314,26 @@ async function applyOne(
   return 'ignored';
 }
 
+/**
+ * An event nobody applies any more tells the admins, in the unit that writes its outcome
+ * (accounting 1.5): given up, or a card payment that was refused, because an order may then wait
+ * with the money taken. The kind and the outcome only: the page Stripe events shows which one.
+ */
+async function alertNotApplied(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  event: PendingEvent,
+  outcome: EventOutcome,
+): Promise<void> {
+  if (outcome !== 'failed' && !(outcome === 'rejected' && isCardPaymentEventType(event.type))) {
+    return;
+  }
+  await deps.securityEvents.record(
+    context,
+    StripeEventNotApplied.event({ payload: { kind: kindOfEvent(event.type), outcome } }),
+  );
+}
+
 /** The log line of an event whose applying, or whose outcome's write, threw. */
 function logThrown(
   context: CallContext,
@@ -346,7 +363,8 @@ function logThrown(
  * the next attempt set), then applied; an error it throws is logged and counts as a retry, never
  * as `rejected` or `ignored`. So an event that throws, or kills the process, only moves itself
  * back in the queue, and after {@link MAX_ATTEMPTS} it is marked `failed` (also without applying
- * it, when a run finds it already taken that many times). Ordering's confirm and cancel are
+ * it, when a run finds it already taken that many times). An admin may put a failed event back
+ * (accounting 1.5): its tries are then counted from there. Ordering's confirm and cancel are
  * idempotent, so an event applied twice changes nothing the second time. Only a `claim` that
  * throws (the database is unreachable) stops the run, after logging the problems found so far.
  */
@@ -368,9 +386,12 @@ export async function applyStripeEvents(
   /** Writes the outcome of the attempt this run holds; false when it was not written. */
   const finish = async (event: PendingEvent, outcome: EventOutcome, attempts: number) => {
     try {
-      const done = await deps.unitOfWork.run<boolean, never>(market, async () =>
-        ok(await deps.inbox.finish(market, event.eventId, outcome, deps.clock.now(), attempts)),
-      );
+      const done = await deps.unitOfWork.run<boolean, never>(market, async () => {
+        const at = deps.clock.now();
+        const written = await deps.inbox.finish(market, event.eventId, outcome, at, attempts);
+        if (written) await alertNotApplied(deps, context, event, outcome);
+        return ok(written);
+      });
       return done.ok && done.value;
     } catch (error) {
       // Tried again after its delay; ordering is idempotent, so the outcome stays the same.
@@ -380,7 +401,9 @@ export async function applyStripeEvents(
     }
   };
   for (const event of due.value) {
-    if (event.attempts >= MAX_ATTEMPTS) {
+    // The attempts of this round only; `attempts` itself keeps growing, as the runs' fence.
+    const triesBefore = event.attempts - event.attemptsBase;
+    if (triesBefore >= MAX_ATTEMPTS) {
       // Taken that many times and never finished: it stopped every attempt half-way.
       if (await finish(event, 'failed', event.attempts)) {
         applied += 1;
@@ -389,6 +412,7 @@ export async function applyStripeEvents(
       continue;
     }
     const attempts = event.attempts + 1;
+    const tries = triesBefore + 1;
     let claimed: boolean;
     try {
       const taken = await deps.unitOfWork.run<boolean, never>(market, async () =>
@@ -397,7 +421,7 @@ export async function applyStripeEvents(
             market,
             event.eventId,
             event.attempts,
-            nextAttemptAfter(deps.clock.now(), attempts),
+            nextAttemptAfter(deps.clock.now(), tries),
           ),
         ),
       );
@@ -419,13 +443,13 @@ export async function applyStripeEvents(
     if (!claimed) continue;
     let result: Applied;
     try {
-      result = await applyOne(deps, context, event, attempts);
+      result = await applyOne(deps, context, event, tries);
     } catch (error) {
       threw += 1;
       logThrown(context, event, attempts, 'apply', error);
       result = 'retry';
     }
-    const outcome: Applied = result === 'retry' && attempts >= MAX_ATTEMPTS ? 'failed' : result;
+    const outcome: Applied = result === 'retry' && tries >= MAX_ATTEMPTS ? 'failed' : result;
     if (outcome === 'retry') {
       // Its next attempt was set when it was taken.
       retried += 1;

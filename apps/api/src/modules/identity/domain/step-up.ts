@@ -64,6 +64,7 @@ export const STEP_UP_ACTION_KEYS = [
   'ordering.refund-limits.change',
   'ordering.ship-to-retention.change',
   'payments.payout-account.change',
+  'payments.stripe-event.rerun',
   'pricing.price.change',
   'promotions.free-delivery.change',
   'promotions.platform-funding.approve',

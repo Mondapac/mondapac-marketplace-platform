@@ -6,6 +6,7 @@ import {
   FAILED_WEBHOOK_WINDOW_HOURS,
   type PaymentsWorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
+import { attentionWhere } from './prisma-stripe-event-list.store';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
@@ -34,13 +35,11 @@ export class PrismaPaymentsWorkQueueCountReader implements PaymentsWorkQueueCoun
     const events = this.prisma.tx(market).paymentsStripeEvent;
     const where = {
       marketId: market.marketId,
-      OR: [
-        { processedAt: null, receivedAt: { lt: toDate(staleBefore) } },
-        {
-          outcome: 'failed',
-          receivedAt: { gte: toDate(now.subtract({ hours: FAILED_WEBHOOK_WINDOW_HOURS })) },
-        },
-      ],
+      // The view Needs attention of the page Stripe events lists the very same events.
+      ...attentionWhere({
+        staleBefore,
+        failedSince: now.subtract({ hours: FAILED_WEBHOOK_WINDOW_HOURS }),
+      }),
     };
     const [all, overdue] = await Promise.all([
       events.aggregate({ where, _count: { _all: true }, _min: { receivedAt: true } }),

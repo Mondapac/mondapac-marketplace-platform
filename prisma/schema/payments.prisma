@@ -17,6 +17,9 @@ model PaymentsStripeEvent {
   /// How many attempts the worker started (claimed before applying, so an attempt that threw or
   /// died half-way counts too); 12 started attempts without an outcome mark it failed.
   attempts      Int
+  /// `attempts` when an admin last put the event back in the queue (accounting 1.5), else 0: the
+  /// tries of this round are `attempts - attempts_base`. Never above `attempts` (CHECK).
+  attemptsBase  Int       @default(0) @map("attempts_base")
   /// When the worker may try it next: set when an attempt is claimed, at least 60 s ahead.
   nextAttemptAt DateTime  @map("next_attempt_at") @db.Timestamptz(6)
   /// Set once, with the outcome, when the event is applied or given up.
@@ -25,11 +28,36 @@ model PaymentsStripeEvent {
   /// dispute-recorded or other-market (CHECK).
   outcome       String?
 
+  reruns PaymentsStripeEventRerun[]
+
   @@id([marketId, eventId])
   @@index([marketId, processedAt, nextAttemptAt])
   /// Hand-written partial index (migration 20261122130100): stripe_events_market_id_received_at_failed_idx
   /// on (market_id, received_at) WHERE outcome = 'failed', for the dashboard's failed-webhook count.
+  /// Two more for the admin list (migrations 20261225193520, 20261225193530), on (market_id,
+  /// received_at, event_id): stripe_events_market_id_received_at_rejected_idx WHERE outcome =
+  /// 'rejected' and stripe_events_market_id_received_at_rerun_idx WHERE attempts_base > 0.
   @@map("stripe_events")
+  @@schema("payments")
+}
+
+/// An admin put a failed Stripe event back in the queue (accounting 1.5): written once, never
+/// changed (a trigger). Its id is the target of the audit action `payments.stripe-event.rerun`.
+model PaymentsStripeEventRerun {
+  marketId       String   @map("market_id") @db.VarChar(8)
+  id             String   @db.Uuid
+  tenantId       String   @map("tenant_id")
+  eventId        String   @map("event_id")
+  /// `stripe_events.attempts` of the round that failed: one round is run again once (unique).
+  attemptsBefore Int      @map("attempts_before")
+  requestedBy    String   @map("requested_by") @db.Uuid
+  requestedAt    DateTime @map("requested_at") @db.Timestamptz(6)
+
+  event PaymentsStripeEvent @relation(fields: [marketId, eventId], references: [marketId, eventId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@unique([marketId, eventId, attemptsBefore])
+  @@map("stripe_event_reruns")
   @@schema("payments")
 }
 

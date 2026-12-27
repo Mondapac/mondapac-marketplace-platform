@@ -13,12 +13,12 @@ import type {
   WorkQueueCount,
   WorkQueueCountQuery,
 } from '../../../../platform/work-queue/work-queue-count';
-import { PAYMENTS_CUSTOMER_PAYMENT_VIEW } from '../../contracts/permissions';
+import { PAYMENTS_STRIPE_EVENT_VIEW } from '../../contracts/permissions';
 import type { PaymentsWorkQueueCountReader } from '../ports/work-queue-count.reader';
 
 /**
  * `payments.count-failed-webhooks` (dashboards upgrade, phase 1): The Stripe events not applied: waiting since before the age limit (stuck or retrying), or given up within the last 7 days (today queue). Overdue: received before the age limit. Ids only.
- * Rule: the key `payments.customer-payment.view`, platform admins only. One read-only unit.
+ * Rule: the key `payments.stripe-event.view`, platform admins only. One read-only unit.
  */
 export class CountFailedWebhooks extends UseCase<
   WorkQueueCountQuery,
@@ -27,7 +27,7 @@ export class CountFailedWebhooks extends UseCase<
 > {
   static override readonly access: AccessDeclaration = {
     name: 'payments.count-failed-webhooks',
-    rule: { kind: 'permissions', allOf: [PAYMENTS_CUSTOMER_PAYMENT_VIEW.key] },
+    rule: { kind: 'permissions', allOf: [PAYMENTS_STRIPE_EVENT_VIEW.key] },
   };
 
   constructor(

@@ -5,6 +5,7 @@ import { OrderPaymentStuck } from '../domain/events';
 import type { OrderState } from '../domain/order';
 import type { OrderingDependencies } from './checkout-flow';
 import { completePayment } from './payment-flow';
+import type { PaymentIntentState } from './ports/checkout-gateway';
 import type { CreditToFinish } from './ports/order.repository';
 
 const logger = new Logger('FinishCreditOrders');
@@ -26,6 +27,9 @@ export function finishWait(attempts: number): Temporal.Duration {
     minutes: Math.min(FIRST_WAIT_MINUTES * 2 ** doublings, LONGEST_WAIT_MINUTES),
   });
 }
+
+/** The states of a PaymentIntent whose money was taken. */
+const TAKEN: ReadonlySet<PaymentIntentState> = new Set(['taken', 'returned', 'part-returned']);
 
 /** What one run did. */
 export interface CreditOrdersFinished {
@@ -68,7 +72,8 @@ export async function finishCreditOrders(
       if (card === null || card.ok) {
         const done = await completePayment(deps, context, order, {
           paymentIntentId: intent,
-          captured: card !== null && card.value === 'taken',
+          // Also when it went back since: completePayment then ends the order or waits.
+          captured: card !== null && TAKEN.has(card.value),
           attempt: waiting.attempts + 1,
         });
         if (done.ok) outcome = done.value === 'voided' ? 'voided' : 'confirmed';

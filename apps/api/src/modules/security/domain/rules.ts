@@ -162,6 +162,7 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     types: [
       'payments.transfer.alert',
       'payments.dispute.unmatched',
+      'payments.stripe-event.not-applied',
       'commission-payouts.payout.alert',
       'commission-payouts.money-check.alert',
       'commission-payouts.dispute.order-mismatch',

@@ -35,6 +35,7 @@ export const LISTS_AUDIT_LIST_KEYS = [
   'admin.commission-payouts.seller-ledger',
   'admin.commission-payouts.seller-holds',
   'admin.payments.connected-accounts',
+  'admin.payments.stripe-events',
   'admin.wallet.credit-requests',
   'admin.memberships.members',
   'admin.loyalty.members',
