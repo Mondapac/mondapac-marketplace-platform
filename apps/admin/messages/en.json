@@ -1,7 +1,7 @@
 {
   "inbox-badges": {
     "label": "{waiting} waiting for you{overdue, plural, =0 {} other {, # overdue}}",
-    "disputes": "{waiting} due within 24 hours{overdue, plural, =0 {} other {, # overdue}}",
+    "disputes": "{waiting, plural, one {# dispute} other {# disputes}} due within 24 hours{overdue, plural, =0 {} other {, # of them overdue}}",
     "queues": "{count, plural, one {# queue needs} other {# queues need}} action"
   },
   "panel": {
@@ -29395,7 +29395,7 @@
       },
       "rule": {
         "admin-sign-in-after-failures": "Admin signed in after repeated failed attempts",
-        "payout-account-changes-burst": "Several seller payout accounts changed within an hour",
+        "payout-account-changes-burst": "Bank details changed on several seller accounts within an hour",
         "sign-in-failures-account": "Many failed sign-ins on one account",
         "sign-in-failures-ip": "Many failed sign-ins from one address",
         "admin-second-factor-failures": "Repeated wrong admin second-factor codes",

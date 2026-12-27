@@ -81,12 +81,12 @@ const withSearch = (current: Query, text: string): Query =>
     ? current
     : { ...current, q: text, cursors: [] };
 
-/** The `?sellerId=` of a link is only a start: removing its chip should not come back on reload. */
-function forgetSellerInUrl() {
+/** A filter of the link is only a start: once it is removed it should not come back on reload. */
+function forgetInUrl(name: 'sellerId' | 'due') {
   try {
     const url = new URL(window.location.href);
-    if (!url.searchParams.has('sellerId')) return;
-    url.searchParams.delete('sellerId');
+    if (!url.searchParams.has(name)) return;
+    url.searchParams.delete(name);
     window.history.replaceState(window.history.state, '', url);
   } catch {
     // The address bar is a convenience; the list works without it.
@@ -123,7 +123,7 @@ export function DisputesList({
   readonly zone: string;
   /** The CSRF token of the session, for saving and managing saved filters. */
   readonly csrfToken: string;
-  /** The view a link opens (`?status=`), All by default. */
+  /** The view a link opens (`?view=`), All by default. */
   readonly initialView?: View;
   /** The Evidence due filter a link opens (`?due=`); its chip can be removed like any other. */
   readonly initialDue?: DuePreset | null;
@@ -156,8 +156,13 @@ export function DisputesList({
     list,
     payloadOf: (shown) => payloadOf(shown, paging),
     queryOf,
-    onOpen: forgetSellerInUrl,
+    onOpen: () => forgetInUrl('sellerId'),
   });
+  // However the deadline of the link goes (its chip, the filter panel, a tab), the address drops it.
+  const dueKept = initialDue !== null && query.filters.evidenceDue === initialDue;
+  useEffect(() => {
+    if (!dueKept) forgetInUrl('due');
+  }, [dueKept]);
   // A change of what is listed starts on the first page with no cursor.
   const changeList = (patch: Partial<Query>) => change({ cursors: [], ...patch });
 
@@ -297,7 +302,7 @@ export function DisputesList({
   };
   const clearAll = () => {
     reset({ q: '', filters: {}, sellerId: null, cursors: [] });
-    forgetSellerInUrl();
+    forgetInUrl('sellerId');
   };
   const withoutFilter = (field: FilterField): Filters =>
     Object.fromEntries(Object.entries(query.filters).filter(([name]) => name !== field));
@@ -352,7 +357,7 @@ export function DisputesList({
             }),
             onRemove: () => {
               changeList({ sellerId: null });
-              forgetSellerInUrl();
+              forgetInUrl('sellerId');
             },
           },
         ]),

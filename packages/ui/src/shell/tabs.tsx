@@ -100,6 +100,8 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
     onSelect?.(target.id);
     document.getElementById(tabIdOf(panelId, target.id))?.focus();
   };
+  // The labels too: a count that arrives later widens the tabs and moves the current one.
+  const labels = items.map((item) => item.label).join('\n');
   const [fade, setFade] = useState({ start: false, end: false, rtl: false });
 
   useEffect(() => {
@@ -134,7 +136,7 @@ export function Tabs({ label, items, activeId, onSelect, panelId }: TabsProps) {
       element.removeEventListener('scroll', update);
       observer?.disconnect();
     };
-  }, [activeId, items.length]);
+  }, [activeId, labels]);
 
   // Arrows sit on the physical left and right; in a right-to-left row the start is the right.
   const hiddenLeft = fade.rtl ? fade.end : fade.start;

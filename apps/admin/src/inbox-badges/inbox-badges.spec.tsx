@@ -135,7 +135,7 @@ describe('Accounting menu items', () => {
       ),
     );
     expect(screen.getByTestId('disputes-words').textContent).toBe(
-      '3 due within 24 hours, 1 overdue',
+      '3 disputes due within 24 hours, 1 of them overdue',
     );
   });
 });
