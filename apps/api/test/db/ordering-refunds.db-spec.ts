@@ -73,7 +73,7 @@ import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/in
 import { PrismaEligibilityAnchorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
-import { PrismaPayoutTermsRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
@@ -141,6 +141,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -4018,19 +4019,25 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
     beforeEach(() => {
       announced = [];
       ledger = new PrismaLedgerRepository(db.service);
-      const termsOverrides = new PrismaPayoutTermsRepository(db.service);
+      const sellerSettings = new PrismaSellerSettingRepository(db.service);
+      const marketNumbers = new PrismaMarketCommissionRepository(db.service);
       const ledgerDeps: CommissionPayoutsDependencies = {
         unitOfWork: db.unitOfWork,
         rates: new PrismaSellerRateRepository(db.service),
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        commissionTax: new FakeCommissionTax(),
         marketCommission: new MarketCommissionReader(
           new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
-          new PrismaMarketCommissionRepository(db.service),
+          marketNumbers,
         ),
-        termsOverrides,
-        terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
+        sellerSettings,
+        terms: new PayoutTermsResolver(
+          new ConfigPayoutTermsPolicy(markets),
+          marketNumbers,
+          sellerSettings,
+        ),
         anchors: new PrismaEligibilityAnchorRepository(db.service),
         holds: new PrismaPayoutHoldRepository(db.service),
         disputes: { decisionsForSeller: () => Promise.resolve([]) },
@@ -4044,10 +4051,13 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
             return Promise.resolve();
           },
         },
+        authorisation: { check: () => Promise.reject(new Error('not used')) },
         stepUp: { consume: () => Promise.reject(new Error('not used')) },
+        names: { namesOf: () => Promise.reject(new Error('not used')) },
         audit,
         review: {
           openReview: () => Promise.reject(new Error('not used')),
+          closeReview: () => Promise.reject(new Error('not used')),
           areaPolicy: () => Promise.reject(new Error('not used')),
         },
         ids,
@@ -4064,6 +4074,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
           recordSellerOrderDelivered: () => Promise.reject(new Error('not used')),
           sellerLostDisputes: () => Promise.reject(new Error('not used')),
           ownCommissionOn: () => Promise.reject(new Error('not used')),
+          ownCommissionsOn: () => Promise.reject(new Error('not used')),
           recordSellerCashback: () => Promise.reject(new Error('not used')),
           sellerOrderPayoutAnchor: () => Promise.reject(new Error('not used')),
           recordSellerCashbackReturn: () => Promise.reject(new Error('not used')),

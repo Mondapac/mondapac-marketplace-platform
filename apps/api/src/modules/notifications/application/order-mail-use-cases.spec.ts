@@ -1,5 +1,5 @@
 import { followingDefaults } from '../../../../test/support/followed-texts';
-import { err, money, ok, parseId } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
@@ -55,6 +55,7 @@ const NOTICE: OrderNotice = {
   orderId: ORDER,
   reference: REFERENCE,
   accountId: ACCOUNT,
+  placedAt: Temporal.Instant.from('2026-10-17T10:00:00Z'),
   sellerOrders: [
     {
       sellerOrderId: id<'SellerOrder'>(0x21),

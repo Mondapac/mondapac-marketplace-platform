@@ -704,6 +704,7 @@ without the keys. No new key: a tile shows with the key of its own figure.
 | `highlight-customers`      | `customers`     | Viewers who paid (paid ÷ viewed)                      | `ordering.order.view`                                                  | `reporting.view-marketplace-viewers-who-paid`                                |
 | `highlight-marketing`      | `marketing`     | Marketing cost                                        | `commission-payouts.settlement.view` and `promotions.promotion.manage` | `reporting.view-marketplace-discount-cost`                                   |
 | `highlight-finance`        | `finance`       | Dispute rate                                          | `commission-payouts.dispute.view` and `ordering.order.view`            | `reporting.view-marketplace-paid-orders`, `commissionPayouts.disputesOpened` |
+| `highlight-tax` | `tax` | Mondapac's GST to pay; its income of 12 months while not registered | `reporting.tax-report.view` | `reporting.view-marketplace-own-tax` |
 
 - Each figure is the same number as its full card, with the same minimums: `not-enough-data` below 5
   orders (sales, marketing) or 20 viewers (customers); a null rate when nothing was shipped or paid,

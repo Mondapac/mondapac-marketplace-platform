@@ -59,6 +59,9 @@ export interface NotificationsPolicy {
    */
   pointsPage(market: MarketContext): string | null;
 
+  /** The storefront's Terms of use: the link of the mail about a new version. Null when unset. */
+  termsPage(market: MarketContext): string | null;
+
   /** The Market's cart reminder settings; null when it configures none (no reminder). */
   cartReminders(market: MarketContext): CartReminderSettings | null;
 

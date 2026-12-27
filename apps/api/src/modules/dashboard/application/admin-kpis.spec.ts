@@ -17,6 +17,7 @@ import { loadMarketConfigs } from '../../../platform/market-config/market-config
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type {
+  OwnTaxAnswer,
   DeliveryCostsAnswer,
   DiscountCostAnswer,
   FinanceAnswer,
@@ -575,6 +576,15 @@ const deliveryResult = highlight({
   previousDeliveries: 390,
   history: { finished: true, completeFrom: null },
 });
+const ownTax = highlight({
+  ...{ status: 'registered' as const, history: 'complete' as const, counted: null },
+  since: '2026-07-01' as never,
+  figures: {
+    ...{ rows: [], incomplete: true, waiting: 1, ordersWithUnknownFees: 0 },
+    deliveryTaxWhileNotRegistered: 0n,
+    ...{ feesInOtherCurrencies: 0, totals: { collected: 5_000n, paid: 6_200n, toPay: -1_200n } },
+  },
+});
 const paidOrders = highlight({
   current: { window: orderStatus.window, paid: 400 },
   previous: {
@@ -820,6 +830,10 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         asked.push('paid-orders');
         return Promise.resolve(ok(paidOrders));
       },
+      marketplaceOwnTax: () => {
+        asked.push('own-tax');
+        return Promise.resolve(ok(ownTax));
+      },
       // The "now" parts have their own answer (admin-now.spec.ts).
       marketplaceTodaySales: () => Promise.reject(new Error('not a KPI section')),
       marketplaceTodayOrders: () => Promise.reject(new Error('not a KPI section')),
@@ -898,6 +912,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         at: (a) => a.highlights?.finance,
         reads: ['disputes', 'disputes', 'paid-orders'],
       },
+      'highlight-tax': { at: (a) => a.highlights?.tax, reads: ['own-tax'] },
     };
     const NAMES = Object.keys(SECTIONS) as AdminKpiSectionName[];
     const HIGHLIGHTS = NAMES.filter((name) => name.startsWith('highlight-'));
@@ -1009,7 +1024,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
       expect(answer.topSellers?.status).toBe('ok');
     });
 
-    it('maps the eight highlights to one figure each, with its previous value', async () => {
+    it('maps the nine highlights to one figure each', async () => {
       const answer = await read(EVERY_KEY, HIGHLIGHTS);
       const money = (amountMinor: string) => ({ amountMinor, currency: 'AUD' });
       const body = adminKpisBody(answer);
@@ -1077,6 +1092,37 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
             change: { value: 10, direction: 'up', state: 'ok' },
           },
         },
+        tax: {
+          status: 'ok',
+          kpis: {
+            ...{ status: 'registered', history: 'complete', incomplete: true, waiting: 1 },
+            ...{ toPay: money('-1200'), income: null, limit: null, limitState: null },
+          },
+        },
+      });
+    });
+
+    it('shows no tax amount without a figure, and the income while not registered', async () => {
+      const tax = async (own: OwnTaxAnswer['highlight']) => {
+        facade.marketplaceOwnTax = () => Promise.resolve(ok(highlight(own)));
+        const body = adminKpisBody(await read(EVERY_KEY, ['highlight-tax']));
+        return body.highlights?.tax?.kpis;
+      };
+      const none = { toPay: null, income: null, limit: null };
+      expect(await tax({ status: 'unknown' })).toMatchObject({ ...none, history: null });
+      expect(await tax({ status: 'registered', history: 'running' })).toMatchObject(none);
+      expect(
+        await tax({
+          ...{ status: 'not-registered', history: 'complete', days: finance.period.current },
+          figures: null,
+          income: { income: 70n, refunded: 5n, limit: 80n, state: 'near' },
+        }),
+      ).toEqual({
+        ...{ status: 'not-registered', history: 'complete', toPay: null, incomplete: false },
+        waiting: 0,
+        income: { amountMinor: '70', currency: 'AUD' },
+        limit: { amountMinor: '80', currency: 'AUD' },
+        limitState: 'near',
       });
     });
 

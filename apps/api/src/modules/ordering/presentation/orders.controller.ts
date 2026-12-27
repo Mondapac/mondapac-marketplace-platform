@@ -49,7 +49,9 @@ import { CheckoutSummaryOf } from '../application/use-cases/checkout-summary.use
 import { ViewOrder } from '../application/use-cases/view-order.use-case';
 import { ViewPickupAddresses } from '../application/use-cases/view-pickup-addresses.use-case';
 import { ViewOwnSavings } from '../application/use-cases/view-own-savings.use-case';
+import { ViewOrderInvoices } from '../application/use-cases/view-order-invoices.use-case';
 import { ViewOrderDocument } from '../application/use-cases/view-order-document.use-case';
+import { InvoicesBody, invoicesBody } from './invoices.dto';
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { clientAddressFrom } from '../../../platform/http/client-address';
 import { clientOriginOf } from '../../../platform/rate-limit/client-origin';
@@ -116,6 +118,7 @@ export class OrdersController {
     private readonly countOwn: CountOwnOrders,
     private readonly viewSavings: ViewOwnSavings,
     private readonly documentOf: ViewOrderDocument,
+    private readonly invoicesOf: ViewOrderInvoices,
     private readonly regenerate: RegeneratePickupCode,
     private readonly cancelPart: CustomerCancelSellerOrder,
     private readonly pickupAddresses: ViewPickupAddresses,
@@ -580,13 +583,38 @@ export class OrdersController {
     return ownPickupAddressesBody(result.value);
   }
 
+  @Get(':orderId/invoices')
+  @ApiOperation({
+    summary: "The invoices of one of the customer's own orders",
+    description:
+      'Own orders only. One invoice per shop, for its goods, issued shortly after the payment while ' +
+      'invoices are open in the Market; an empty list when there is none.',
+  })
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiOkResponse({ type: InvoicesBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: "ordering.order-not-found (also another customer's order)",
+  })
+  async invoices(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.invoicesOf.execute(context, { orderId });
+    this.log('ordering.view-order-invoices-route', context, result.ok ? 'read' : result.error.code);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return invoicesBody(result.value);
+  }
+
   @Get(':orderId/document')
   @ApiOperation({
     summary: "The document of one of the customer's own paid orders",
     description:
-      'Own orders only. Built from the values frozen at placement. An order confirmation (no number) ' +
-      'while tax.invoice.enabled is off; on, 503 ordering.invoice-numbering-unavailable ' +
-      '(numbering not built).',
+      'Own orders only. Built from the values frozen at placement. An order confirmation (no number).',
   })
   @ApiParam({ name: 'orderId', format: 'uuid' })
   @ApiOkResponse({ type: OrderDocumentBody })
@@ -599,7 +627,7 @@ export class OrdersController {
   @ApiConflictResponse({ ...ERROR, description: 'ordering.document-not-available (not paid)' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
-    description: 'ordering.invoice-numbering-unavailable or access.unavailable',
+    description: 'access.unavailable',
   })
   async document(
     @Call() context: CallContext,

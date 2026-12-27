@@ -8,6 +8,7 @@ import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { AREA_SELLER_COUNTS } from '../src/modules/sellers/application/ports/area-seller-counts';
+import { AREA_WAITING_STORE } from '../src/modules/sellers/application/ports/area-waiting';
 import { SERVICE_AREA_SET_LOCK } from '../src/modules/sellers/application/ports/service-area-set-lock';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
@@ -68,7 +69,9 @@ describe('admin service area switches over HTTP (ADR-0060 phase 2)', () => {
             },
           })
           .overrideProvider(AREA_SELLER_COUNTS)
-          .useValue({ countsOf: () => Promise.resolve(new Map([['harbour', 3]])) }),
+          .useValue({ countsOf: () => Promise.resolve(new Map([['harbour', 3]])) })
+          .overrideProvider(AREA_WAITING_STORE)
+          .useValue({ waitingByPostcode: () => Promise.resolve(new Map([['7000', 2]])) }),
     }));
   }
 
@@ -216,8 +219,11 @@ describe('admin service area switches over HTTP (ADR-0060 phase 2)', () => {
             postcodes: ['4000-4009', '4205'],
             postcodeCount: 11,
             sellerCount: 3,
+            waitingCount: 0,
           },
         ],
+        // Numbers only: never who waits.
+        waitingOutside: { count: 2, postcodes: [{ postcode: '7000', count: 2 }] },
       });
 
       const changed = await put(code, 'harbour', sessionHeaders(code, ROOT, 2), {

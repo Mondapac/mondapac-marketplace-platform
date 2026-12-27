@@ -104,6 +104,26 @@ export const MAIL_PARTS = {
     ],
     { ...SIGN_IN, product: 'Loose black tea, 500 g' },
   ),
+  // An admin asked for it. It names no amount, no bank or Stripe detail and no missing document.
+  'notifications.seller-payout-account-reminder': account(
+    [
+      subject('Finish your payout account on Mondapac'),
+      heading('Your payout account needs attention'),
+      opening('Your payout account is not finished yet, so we cannot pay you.'),
+      nextStep('Open Payout account in your seller panel and follow the steps.'),
+      condition(
+        paragraph(
+          'bank-details',
+          'What we never ask for',
+          'We never ask for your bank details by email.',
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    SIGN_IN,
+  ),
   'notifications.seller-no-product-yet': account(
     [
       subject('Add your first product on Mondapac'),
@@ -251,6 +271,67 @@ export const MAIL_PARTS = {
       ...SIGN_IN,
       day: '1 March 2027',
       before: '50% off the rate, not below 3%, for 12 months',
+    },
+  ),
+  // A change of the payout terms, of the Market or of this seller (ADR-0077). What it is for is locked: the
+  // money of orders already placed keeps its date.
+  'notifications.seller-payout-terms-change': account(
+    [
+      subject('Your payout terms change on {day}', kept('day')),
+      heading('Payout terms change'),
+      condition(
+        paragraph(
+          'opening',
+          'What changes, and when',
+          'From {start}, one of the terms of your payouts changes.',
+          kept('start'),
+        ),
+      ),
+      fact('what', 'What changes', 'what'),
+      fact('before', 'Now', 'before', 'line'),
+      fact('after', 'New', 'after', 'line'),
+      { ...fact('later', 'After that', 'later', 'line'), optional: true },
+      fact('start', 'Starts', 'start', 'line'),
+      fact('applies', 'Applies to', 'applies', 'line'),
+      nextStep('Nothing to do. You can see your payouts and their dates on the Earnings page.'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      day: '1 March 2027',
+      start: '1 March 2027, 00:00 Brisbane time',
+      what: 'Days we hold your money after a courier delivery',
+      before: '7 days',
+      after: '14 days',
+      later: '10 days from 1 May 2027',
+      applies: 'Orders placed from that moment. Earlier orders keep their terms.',
+    },
+  ),
+  'notifications.seller-payout-terms-kept': account(
+    [
+      subject('The payout change on {day} is cancelled', kept('day')),
+      heading('Your payout terms stay the same'),
+      condition(
+        paragraph(
+          'opening',
+          'What was cancelled',
+          "We told you that one of the terms of your payouts would change on {day}. That change won't happen.",
+          kept('day'),
+        ),
+      ),
+      fact('what', 'What stays', 'what'),
+      fact('before', 'It stays', 'before', 'line'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      day: '1 March 2027',
+      what: 'Days we hold your money after a courier delivery',
+      before: '7 days',
     },
   ),
   // Counts only: no seller, Offer or product data, and no link.

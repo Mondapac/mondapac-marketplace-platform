@@ -2691,6 +2691,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       buyerPays: 8000n,
       commissionRateBps: 1500,
       commission: 1091n,
+      ...{ commissionTaxRateBps: 1000, commissionTaxIncluded: false, commissionTax: 109n },
       sellerReceives: 6909n,
       taxRateEstimated: true,
       approval: 'NEW_SELLER',
@@ -2702,6 +2703,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     expect(calls.at(-1)).toEqual({ name: 'own-preview', input: body });
     expect(sample.body).toMatchObject({
       goodsMinor: '10000',
+      commissionTaxRateBps: 1000,
+      commissionTaxIncluded: false,
+      commissionTaxMinor: '109',
       sellerReceivesMinor: '6909',
       approval: 'NEW_SELLER',
     });
@@ -2766,6 +2770,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       taxRateBps: 1000,
       taxRateEstimated: true,
       commission: 864n,
+      ...{ commissionTaxRateBps: 1000, commissionTaxIncluded: false, commissionTax: 86n },
       sellerGets: 7772n,
       sellerReceives: 8636n,
       sellerReceivesWithout: 9091n,
@@ -2826,6 +2831,9 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         commissionRateBps: 1000,
         commissionBaseMinor: '8636',
         commissionMinor: '864',
+        commissionTaxRateBps: 1000,
+        commissionTaxIncluded: false,
+        commissionTaxMinor: '86',
         sellerGetsMinor: '7772',
         sellerReceivesMinor: '8636',
         sellerReceivesWithoutMinor: '9091',

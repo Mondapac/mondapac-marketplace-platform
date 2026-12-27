@@ -87,16 +87,26 @@ describe.each(['AU', 'ZZ'] as const)('promotions seller commission reads in mark
           source: 'market' as const,
           taxRateBps: 0,
           commissionBase: 1590n,
-          commission: 239n,
-          sellerReceives: 1351n,
+          ...{
+            commission: 239n,
+            commissionTaxRateBps: 1000,
+            commissionTaxIncluded: true,
+            commissionTax: 24n,
+          },
+          sellerReceives: 1327n,
         }),
       );
     });
     expect(await reads.commissionOn(context, 1590n, true, 0)).toEqual({
       rateBps: 1500,
       commissionBase: 1590n,
-      commission: 239n,
-      sellerReceives: 1351n,
+      ...{
+        commission: 239n,
+        commissionTaxRateBps: 1000,
+        commissionTaxIncluded: true,
+        commissionTax: 24n,
+      },
+      sellerReceives: 1327n,
     });
     expect(calls).toEqual([[context, { amount: 1590n, taxInclusive: true, taxRateBps: 0 }]]);
     const refused = over(categories(new Map()), rates([0]), () =>

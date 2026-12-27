@@ -362,6 +362,21 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts locks in market %s', (c
     expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
   });
 
+  it('locks every payout cursor in seller id order, keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: 3 }]);
+    const name = 'commission-payouts.lock-payout-cursors';
+    expect(await runNamedStatement(runner, market, name, {})).toEqual([{ locked: 3 }]);
+    expect(seen[0]!.sql).toMatch(/ORDER BY c\.seller_id\s+FOR UPDATE OF c/);
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId]);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+    await expect(
+      runNamedStatement(runnerAnswering([]).runner, market, name, {}),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+  });
+
   it('takes the seller rewards advisory lock keyed on the unit Market and tenant', async () => {
     const { runner, seen } = runnerAnswering([{ locked: true }]);
     const rows = await runNamedStatement(runner, market, 'commission-payouts.lock-seller-rewards', {

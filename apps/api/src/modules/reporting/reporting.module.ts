@@ -198,6 +198,7 @@ import { ExportDeliveryReport } from './application/use-cases/export-delivery-re
 import { ViewDeliveryReport } from './application/use-cases/view-delivery-report.use-case';
 import { ViewMarketplaceDeliveryCosts } from './application/use-cases/view-marketplace-delivery-costs.use-case';
 import { FacadeDeliveryReportLabels } from './infrastructure/facade-delivery-report-labels';
+import { TaxReportController } from './presentation/tax-report.controller';
 import { DeliveryReportController } from './presentation/delivery-report.controller';
 import {
   SELLER_SETUP_PROGRESS,
@@ -317,6 +318,20 @@ import { REPORTING_AUDIT_ACTIONS } from './domain/audit';
 import { AdminReportsController } from './presentation/admin-reports.controller';
 import { FacadeReportSources } from './infrastructure/facade-report-sources';
 import { reportingProviders } from './infrastructure/reporting-providers';
+import { ownTaxProviders } from './infrastructure/own-tax-providers';
+import { taxReportProviders } from './infrastructure/tax-report-providers';
+import { ViewMarketplaceOwnTax } from './application/use-cases/view-marketplace-own-tax.use-case';
+import { REPORTING_LISTS } from './application/saved-filters/list-definitions';
+import { ListsModule, registerLists } from '../lists';
+import { TaxModule } from '../tax';
+import { registrationWarningProviders } from './infrastructure/registration-warning-providers';
+import {
+  REGISTRATION_WARNING_SOURCES,
+  type RegistrationWarningSources,
+} from './application/ports/registration-warning-sources';
+import { SELLER_TAX_READER, type SellerTaxReader } from './application/ports/seller-tax-reader';
+import { ViewSellerRegistrationWarning } from './application/use-cases/view-seller-registration-warning.use-case';
+import { SellerRegistrationWarningController } from './presentation/seller-registration-warning.controller';
 import { ReportingKpiFacadeImplementation } from './presentation/reporting-kpi.facade';
 import { backfillHistoryJob } from './presentation/jobs/backfill-history.job';
 import { SellerKpisController } from './presentation/seller-kpis.controller';
@@ -379,16 +394,24 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     MarketingModule,
     LoyaltyModule,
     IdentityModule,
+    TaxModule,
+    ListsModule,
   ],
   controllers: [
     SellerKpisController,
+    SellerRegistrationWarningController,
     AdminReportsController,
     DeliveryReportController,
     DeliveriesController,
+    TaxReportController,
     CampaignReportController,
   ],
   providers: [
     ...reportingProviders,
+    ...registrationWarningProviders,
+    ...ownTaxProviders,
+    ...taxReportProviders,
+    registerLists('reporting', REPORTING_LISTS),
     PersistenceModule.auditWriterFor('reporting'),
     registerAuditActions('reporting', REPORTING_AUDIT_ACTIONS),
     registerPermissions('reporting', REPORTING_PERMISSIONS),
@@ -452,6 +475,26 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           zone,
           clock,
         } satisfies ViewSellerKpisDependencies),
+    },
+    // The warning near the tax registration limit (tax section PR 4.2).
+    {
+      provide: ViewSellerRegistrationWarning,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        SELLER_TAX_READER,
+        REGISTRATION_WARNING_SOURCES,
+        MARKET_ZONE,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: SellerTaxReader,
+        sources: RegistrationWarningSources,
+        zone: MarketZone,
+        clock: Clock,
+      ) => new ViewSellerRegistrationWarning(gate, { unitOfWork, reader, sources, zone, clock }),
     },
     // Monthly target and seller goal (dashboards v2, phase 2).
     {
@@ -1366,6 +1409,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ViewMarketplaceSellerOrders,
         ViewMarketplaceSellerSales,
         ViewMarketplaceSellerSignUps,
+        ViewMarketplaceOwnTax,
         MARKET_ZONE,
         CLOCK,
       ],
@@ -1405,6 +1449,7 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         sellerOrders: ViewMarketplaceSellerOrders,
         sellerSales: ViewMarketplaceSellerSales,
         sellerSignUps: ViewMarketplaceSellerSignUps,
+        ownTax: ViewMarketplaceOwnTax,
         zone: MarketZone,
         clock: Clock,
       ) =>
@@ -1424,7 +1469,15 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
           discountCost,
           abandonedCarts,
           deliveryCosts,
-          { onTimeRate, activeSellers, viewersWhoPaid, topCategory, deliveryResult, paidOrders },
+          {
+            onTimeRate,
+            activeSellers,
+            viewersWhoPaid,
+            topCategory,
+            deliveryResult,
+            paidOrders,
+            ownTax,
+          },
           { breakdown: netRevenueBreakdown, commission },
           { sales: todaySales, orders: todayOrders },
           {

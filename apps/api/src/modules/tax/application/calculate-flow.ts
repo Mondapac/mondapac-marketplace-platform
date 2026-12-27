@@ -8,6 +8,7 @@ import type {
 } from '../contracts/tax.facade';
 import { computeLineTax, supplyRateFor } from '../domain/line-tax';
 import { isActingAsSession } from './acting-as';
+import { commissionTaxTerms } from './commission-tax-terms';
 import { ownRegistrationAt } from './own-registration-flow';
 import { ratesInForce } from './rates-in-force';
 import type { TaxDependencies } from './tax-dependencies';
@@ -83,6 +84,8 @@ export async function calculateTax(
   const { versionId, rates } = inForce.value;
   const own = await ownRegistrationAt(deps, context, now);
   if (!own.ok) return own;
+  const commission = await commissionTaxTerms(deps, context, own.value.registered, rates);
+  if (!commission.ok) return commission;
   return ok({
     strategyId: versionId,
     lines: lines.map(({ supplier, categoryCode, ...line }) =>
@@ -102,6 +105,7 @@ export async function calculateTax(
     ),
     registrations,
     own: own.value,
+    commission: commission.value,
   });
 }
 

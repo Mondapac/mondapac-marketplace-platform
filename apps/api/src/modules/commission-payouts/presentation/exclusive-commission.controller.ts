@@ -39,6 +39,15 @@ class ExclusiveRuleBody {
   exclusiveRateBps!: number;
   @ApiProperty({ description: 'Months after a customer joined that the lower rate applies.' })
   months!: number;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'The tax rate on the commission in force now, basis points; null when none applies.',
+  })
+  commissionTaxRateBps!: number | null;
+  @ApiProperty({ description: 'That tax is inside the rate of the commission, not added to it.' })
+  commissionTaxIncluded!: boolean;
 }
 
 class SavingsMonthBody {

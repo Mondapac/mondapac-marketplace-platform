@@ -4,11 +4,9 @@ import type { OrderCustomerView } from './order-views';
 import type { RefundReason } from './refund';
 
 // The admin Invoices list (panel menu v2, Sales > Invoices; a super list, CLAUDE.md rule 14).
-// Owner decision 2026-11-15 (12:58Z): until numbered tax invoices exist (gap-free numbering waits
-// for the tax adviser, AG-11), the page lists the documents the platform already issues: the
-// order confirmation of each paid seller order, and the credit note of each succeeded refund.
-// Neither is called a tax invoice and neither has a number (`documentNumber` stays null); the
-// rows become numbered invoices and adjustment notes once numbering is built. Read only.
+// Owner decision 2026-11-15 (12:58Z): the page lists the order confirmation of each paid seller order
+// and the credit note of each succeeded refund. Neither is called a tax invoice; a confirmation also
+// names the number of the invoice that was issued for its seller order (tax 3.1). Read only.
 
 /** The two kinds of document, one tab each. */
 export const DOCUMENT_KINDS = ['order-confirmation', 'credit-note'] as const;
@@ -82,6 +80,11 @@ export interface DocumentListRecord {
    * credit note; both tax included (the fee plus its tax where the price excluded it).
    */
   readonly shipping: Money;
+  /**
+   * The number of the invoice issued for the seller order of a confirmation, in the seller's own
+   * series; null without one, and on a credit note.
+   */
+  readonly documentNumber: string | null;
   /** Credit notes only: the refund and its reason. */
   readonly refundId: Id<'Refund'> | null;
   readonly refundReason: RefundReason | null;
@@ -93,8 +96,6 @@ export interface DocumentKindCounts {
 }
 
 export interface DocumentListRow extends DocumentListRecord {
-  /** Always null until gap-free numbering exists (AG-11). */
-  readonly documentNumber: null;
   readonly storeName: string | null;
   /** PERSONAL DATA; null without the customer key or when the lookup failed. */
   readonly customer: OrderCustomerView | null;

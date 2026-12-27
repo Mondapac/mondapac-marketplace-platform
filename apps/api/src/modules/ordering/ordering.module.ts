@@ -232,6 +232,25 @@ import { DeliveredSellerOrderFactsQuery } from './application/use-cases/delivere
 import { OwnOrderStatuses } from './application/use-cases/own-order-statuses.use-case';
 import { CountOwnOrders } from './application/use-cases/count-own-orders.use-case';
 import { ListOrders } from './application/use-cases/list-orders.use-case';
+import { PlanInvoices } from './application/use-cases/plan-invoices.use-case';
+import { IssueInvoices } from './application/use-cases/issue-invoices.use-case';
+import { PlanAdjustmentNotes } from './application/use-cases/plan-adjustment-notes.use-case';
+import { IssueAdjustmentNotes } from './application/use-cases/issue-adjustment-notes.use-case';
+import { ADJUSTMENT_NOTE_REPOSITORY } from './application/ports/adjustment-notes';
+import { ViewOrderInvoices } from './application/use-cases/view-order-invoices.use-case';
+import { AdminViewOrderInvoices } from './application/use-cases/admin-view-order-invoices.use-case';
+import { SellerViewOrderInvoices } from './application/use-cases/seller-view-order-invoices.use-case';
+import type { InvoicingDependencies } from './application/invoicing-flow';
+import {
+  INVOICE_GATE,
+  INVOICE_LIMITS,
+  INVOICE_PARTIES_CIPHER,
+  INVOICE_PEOPLE,
+  INVOICE_REPOSITORY,
+} from './application/ports/invoicing';
+import { issueAdjustmentNotesJob } from './presentation/jobs/issue-adjustment-notes.job';
+import { issueInvoicesJob } from './presentation/jobs/issue-invoices.job';
+import { invoiceSubscriptions } from './presentation/subscribers/invoice.subscriptions';
 import { RecordLedger } from './application/use-cases/record-ledger.use-case';
 import { RecordRefundLedger } from './application/use-cases/record-refund-ledger.use-case';
 import { RecordShipments } from './application/use-cases/record-shipments.use-case';
@@ -463,6 +482,24 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['storeSchedules', STORE_SCHEDULES],
 ];
 
+/** What the use cases of the invoices and of the notes of refunds need (tax 3.1 and 3.2). */
+const INVOICING_PORTS: readonly [keyof InvoicingDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['orders', ORDER_REPOSITORY],
+  ['invoices', INVOICE_REPOSITORY],
+  ['notes', ADJUSTMENT_NOTE_REPOSITORY],
+  ['refunds', REFUND_REPOSITORY],
+  ['gate', INVOICE_GATE],
+  ['limits', INVOICE_LIMITS],
+  ['people', INVOICE_PEOPLE],
+  ['cipher', INVOICE_PARTIES_CIPHER],
+  ['labels', ORDER_LABELS],
+  ['sellerZones', SELLER_ZONES],
+  ['shipTo', SHIP_TO_CIPHER],
+  ['ids', ID_GENERATOR],
+  ['clock', CLOCK],
+];
+
 /** What the Sales list exports need beside their list's reader. */
 const EXPORT_PORTS = [ORDER_LABELS, CLOCK, SHEET_WRITER, MARKET_ZONES] as const;
 type ExportPorts = [OrderLabels, Clock, SheetWriter, MarketZones];
@@ -691,20 +728,19 @@ function savedViewProvider<U>(
   };
 }
 
-/** Every ordering use case shares one dependency object, built from the same ports. */
-function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
-  return {
+/** A use case with one dependency object, built from the given ports. */
+const providerOf =
+  <D>(ports: readonly [keyof D, InjectionToken][]) =>
+  <U>(type: new (gate: UseCaseGate, deps: D) => U): FactoryProvider<U> => ({
     provide: type,
-    inject: [USE_CASE_GATE, ...PORTS.map(([, token]) => token)],
+    inject: [USE_CASE_GATE, ...ports.map(([, token]) => token)],
     useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
-      new type(
-        gate,
-        Object.fromEntries(
-          PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as OrderingDependencies,
-      ),
-  };
-}
+      new type(gate, Object.fromEntries(ports.map(([name], i) => [name, values[i]])) as D),
+  });
+
+/** Every ordering use case shares one dependency object, built from the same ports. */
+const useCaseProvider = providerOf<OrderingDependencies>(PORTS);
+const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
 
 /**
  * Ordering (docs/design/domain/ordering.md, simplified for speed mode; Phase 5 package 1): the
@@ -802,6 +838,23 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // Marketing 3.1c: an order store credit pays in full is confirmed.
     registerSubscriptionsFrom('ordering', [ConfirmCreditOrder], (confirm: ConfirmCreditOrder) =>
       creditOrderSubscriptions(confirm),
+    ),
+    // Tax 3.1 and 3.2: a paid order gets its invoices, a refund of an invoiced sale its note.
+    registerSubscriptionsFrom(
+      'ordering',
+      [PlanInvoices, PlanAdjustmentNotes],
+      (plan: PlanInvoices, planNotes: PlanAdjustmentNotes) => invoiceSubscriptions(plan, planNotes),
+    ),
+    ...[
+      PlanInvoices,
+      IssueInvoices,
+      PlanAdjustmentNotes,
+      IssueAdjustmentNotes,
+      ViewOrderInvoices,
+      AdminViewOrderInvoices,
+      SellerViewOrderInvoices,
+    ].map((type) =>
+      invoicingProvider(type as new (gate: UseCaseGate, deps: InvoicingDependencies) => unknown),
     ),
     registerPermissions('ordering', ORDERING_PERMISSIONS),
     registerStepUpActions('ordering', ORDERING_STEP_UP_ACTIONS),
@@ -1860,6 +1913,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         CancelUnreadyOrders,
         CancelUncollectedPickups,
         FinishCreditOrders,
+        IssueInvoices,
+        IssueAdjustmentNotes,
       ],
       (
         shipments: RecordShipments,
@@ -1876,6 +1931,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cancelUnready: CancelUnreadyOrders,
         cancelUncollected: CancelUncollectedPickups,
         finishCredit: FinishCreditOrders,
+        invoices: IssueInvoices,
+        notes: IssueAdjustmentNotes,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1891,6 +1948,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         cancelUnreadyOrdersJob(cancelUnready),
         cancelUncollectedPickupsJob(cancelUncollected),
         finishCreditOrdersJob(finishCredit),
+        issueInvoicesJob(invoices),
+        issueAdjustmentNotesJob(notes),
       ],
     ),
   ],

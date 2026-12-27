@@ -1,6 +1,10 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
-import { exclusiveRateBps } from '../domain/commission';
+import {
+  commissionTaxWords,
+  exclusiveRateBps,
+  type CommissionTaxWords,
+} from '../domain/commission';
 import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { sellerIdOf } from './rate-flow';
@@ -16,7 +20,7 @@ export type ExclusiveCommissionFailure =
 /** The months of savings shown: this month and the 11 before it. */
 export const SAVINGS_MONTHS = 12;
 
-export interface ExclusiveCommissionRuleView {
+export interface ExclusiveCommissionRuleView extends CommissionTaxWords {
   /** The seller's rate in force now: its own if an admin set one, else the Market's. */
   readonly standardRateBps: number;
   /** The rate the lines of a customer who joins it now carry (never above `standardRateBps`). */
@@ -94,6 +98,9 @@ export async function viewOwnExclusiveCommission(
   const zone = settings.timeZone;
   const now = deps.clock.now();
   const windows = savingsMonths(now, zone);
+  // Read before the unit: `tax` opens its own.
+  const terms = await deps.commissionTax.termsInForce(context);
+  if (terms === 'unavailable') return err({ code: 'commission-payouts.rate-unavailable' });
   return deps.unitOfWork.run<ExclusiveCommissionView, ExclusiveCommissionFailure>(
     context.market,
     async () => {
@@ -114,6 +121,7 @@ export async function viewOwnExclusiveCommission(
                 standardRateBps: standard,
                 exclusiveRateBps: exclusiveRateBps(standard, rule),
                 months: rule.months,
+                ...commissionTaxWords(terms),
               },
         zone,
         months: windows.map(({ month }, index) => ({

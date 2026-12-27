@@ -4,6 +4,7 @@ import { Banner, Button, Card, DataList, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRef, useState } from 'react';
 import { callApi } from '../../api/client.ts';
+import { commissionRows } from '../../price/commission-rows.ts';
 import { formatMinor, minorOf } from '../../price/money.ts';
 import { numberFormat } from '../../shared/intl.ts';
 import { DISCOUNTS_PREVIEW_PATH, type FormOptions } from '../types.ts';
@@ -17,6 +18,9 @@ export interface SampleSale {
   readonly buyerPaysMinor: string;
   readonly commissionRateBps: number;
   readonly commissionMinor: string;
+  readonly commissionTaxRateBps: number | null;
+  readonly commissionTaxIncluded: boolean;
+  readonly commissionTaxMinor: string;
   readonly sellerReceivesMinor: string;
   readonly taxRateEstimated: boolean;
   readonly approval: 'NEW_SELLER' | 'HIGH_DISCOUNT' | null;
@@ -251,10 +255,10 @@ export function SampleSaleCard({
                 { label: t('row.goods'), value: money(sale.goodsMinor) },
                 { label: t('row.discount'), value: minus(sale.discountMinor) },
                 { label: t('row.buyer'), value: money(sale.buyerPaysMinor) },
-                {
-                  label: t('row.commission', { rate: percent(sale.commissionRateBps) }),
-                  value: minus(sale.commissionMinor),
-                },
+                ...commissionRows(sale).map((row) => ({
+                  label: t(`row.${row.key}`, { rate: percent(row.rateBps) }),
+                  value: minus(row.minor),
+                })),
                 {
                   label: t('row.receive'),
                   value: money(sale.sellerReceivesMinor),

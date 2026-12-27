@@ -544,11 +544,11 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 
 - Page Settings > Tax settings, `/settings/tax`; `GET` and `PUT settings/admin/tax`. Keys `settings.tax.view` and
   `settings.tax.manage`, both protected.
-- Saved with the Save bar and reviewed like other settings of the marketplace area: `tax-seller-threshold`
-  (`<currency>:<minor units>` or `none`; starts at the Market's `tax.sellerThresholdMinor`),
-  `tax-seller-warning-percent` (50 to 100, starts at 80) and `tax-report-period` (`month` or `quarter`).
-  **Nothing reads these three yet**: the page says so. The PR that sends the warning or builds the reports takes
-  that sentence out.
+- Saved with the Save bar and reviewed like other settings of the marketplace area: `tax-report-period` (`month` or
+  `quarter`). **Nothing reads it yet**: the page says so. The PR that builds the reports takes that sentence out.
+- `tax-seller-threshold` and `tax-seller-warning-percent` are **gone** (tax section PR 4.2). They took effect at once and
+  nothing read them; the law and tax rule `seller-registration-warning` replaced them. A row an admin saved before stays
+  in the table and does nothing: set the rule if its number was not the starting one. The audit keeps both names for the old entries.
 - Shown with them: the month the tax year starts in, from the law and tax rule in force (below).
 - Two controls, never accepted by the `PUT`: `tax-difference-days` (0 to 30, starts at 14; a value that is not
   allowed counts as 0) and `tax-second-admin` (starts off; an unreadable or odd value counts as on). They change
@@ -728,9 +728,13 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `POST /versions/:versionId/cancel`, `POST /holds`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
-  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `seller-registration-warning`, the notice on
+  the seller's dashboard (`reporting`); `invoice-limits`, the invoices of
+  `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
-  `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. Each reads through a port of its own,
+  `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. `seller-terms-acceptance` is read by `sellers`
+  (its starting value asks nobody; unreadable, nobody is asked and no seller is stopped or opened), `buyer-terms-notice` by `notifications` (its starting value
+  tells nobody; unreadable, nothing is sent). Each reads through a port of its own,
   before its unit. When a rule is missing or cannot be read, no earlier price shows, no marketing message leaves, and
   nothing is published that would need the notice. `marketing-mail` allows 1 or 2 messages, because
   `notifications.marketing_mail_slots` keeps two instants (FE-20261226-marketing-messages-more-than-two).
@@ -745,7 +749,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   key in `law-rule-sources.contract.spec.ts`. Its limits are there against slips of the keyboard.
 - **Never** add a field to a rule or narrow a limit: stored rows, cancelled ones too, would fail the CHECK, and the
   trigger refuses to change them. Use a new rule. A changed `platform-discount-tax` also needs the seller page
-  `marketing/campaigns.md` ("GST on a shared discount") put right. The `down.sql` of a migration that adds a rule refuses while rows of
+  `marketing/campaigns.md` ("GST on a shared discount") put right, and a changed `commission-tax` the seller page
+  `accounting/earnings.md` ("GST on the commission"). The `down.sql` of a migration that adds a rule refuses while rows of
   that rule exist.
 - A clean-up asks for its period again before every batch (`RETENTION_PERIODS`, `platform/retention`), never inside a unit.
   `toDeleteBy` answers null when there is no rule, it is on legal hold, or either cannot be read: then nothing is deleted

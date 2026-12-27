@@ -96,7 +96,9 @@ const lastParams = () => {
   return Object.fromEntries(new URL(`http://x/${urls[urls.length - 1]!}`).searchParams);
 };
 
-function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted') {
+const NO_ACCESS = { followUp: false, sellers: false, payouts: false, heldMoney: false };
+
+function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted', access = NO_ACCESS) {
   return render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <AccountsList
@@ -105,6 +107,7 @@ function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted') {
         marketId="AU"
         zone={BRISBANE}
         csrfToken="csrf-1"
+        access={access}
         {...(view === undefined ? {} : { initialView: view })}
       />
     </NextIntlClientProvider>,
@@ -682,5 +685,38 @@ describe('Seller accounts list: saved filters', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Save filter…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Save this filter' });
     expect(dialog.textContent).toContain('Not saved: the search text.');
+  });
+});
+
+describe('Seller accounts list: check, remind and links', () => {
+  const ALL = { followUp: true, sellers: true, payouts: true, heldMoney: true };
+  const menu = async () => {
+    fireEvent.click(await screen.findByRole('button', { name: /^Actions for/ }));
+    return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);
+  };
+  const LINKS = ['Open seller', 'Open payouts', 'Open held money'];
+
+  it.each<[string, Partial<AccountListRow>, string[]]>([
+    [
+      'restricted with details due',
+      { status: 'restricted', requirementsDue: 2 },
+      ['Check now', 'Remind seller'],
+    ],
+    ['not started', { status: 'not-started' }, ['Remind seller']],
+    ['checked by Stripe', { status: 'pending' }, ['Check now']],
+    ['enabled', { status: 'enabled', requirementsDue: 1 }, ['Check now']],
+    ['rejected', { status: 'rejected', requirementsDue: 1 }, ['Check now']],
+  ])('offers what helps: %s', async (_name, over, actions) => {
+    serve(() => pageOf([row(over)]));
+    mount('pages', undefined, ALL);
+    expect(await menu()).toEqual(['Open', ...actions, ...LINKS]);
+  });
+
+  it('opens the held money of the seller', async () => {
+    serve(() => pageOf([row()]));
+    mount('pages', undefined, ALL);
+    await menu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Open held money' }));
+    expect(push).toHaveBeenCalledWith(`/held-money?sellerId=${SELLER}`);
   });
 });

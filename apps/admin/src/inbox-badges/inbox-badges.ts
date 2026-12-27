@@ -45,6 +45,7 @@ export const INBOX_QUEUE_KEYS = [
   'catalog.product.view',
   'pricing.price-hold.view',
   'ordering.order.view',
+  'commission-payouts.settlement.view',
   'commission-payouts.payout.view',
   'commission-payouts.dispute.view',
   'wallet.credit.view',
@@ -64,6 +65,7 @@ export const INBOX_BADGE_SOURCES = [
   'shipments',
   'orders',
   'payouts',
+  'held-money',
   'disputes',
   'store-credit',
   'money-checks',
@@ -78,6 +80,7 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   'inbox-price-holds': ['pricing.price-holds'],
   // Accounting: each page's own work, from the same read.
   payouts: ['commission-payouts.payouts-to-approve'],
+  'held-money': ['commission-payouts.payout-holds'],
   disputes: ['commission-payouts.disputes-due'],
   'store-credit': ['wallet.credit-requests'],
   'money-checks': ['commission-payouts.money-differences'],

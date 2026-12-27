@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-seller-registration-warning-by-email",
+  "area": "seller",
+  "title": "Email the warning near the GST registration limit",
+  "desc": "The warning near the GST registration limit shows on the seller's dashboard only. A seller who does not open the panel does not see it. An email once per crossing needs a daily job, a stored record of what was sent (a sign of the seller's turnover, so with a deletion time) and an approved text.",
+  "src": "docs/modules/reporting/notes.md, The warning near the registration limit (tax section PR 4.2)",
+  "date": "2026-12-27",
+  "trig": "The first sellers without GST registration sell, or the owner asks for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

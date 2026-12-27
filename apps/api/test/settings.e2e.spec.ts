@@ -871,9 +871,7 @@ describe.each(TEST_MARKETS)('settings over HTTP in market %s', (code) => {
     const settings = [{ ...LIST[0], code: 'tax-report-period', value: 'quarter' }];
     next = ok({
       settings,
-      facts: {
-        ...{ currency: 'AUD', yearStartMonth: 7, sellerThresholdMinor: 1 },
-      },
+      facts: { currency: 'AUD', yearStartMonth: 7 },
       proposals: [{ ...proposal, proposedAt: START }],
       secondAdmins: 1,
     });

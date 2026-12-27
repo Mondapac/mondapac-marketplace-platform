@@ -51,6 +51,9 @@ const files = [
     .map((name) => path.join(src, 'payouts', 'holds', name)),
   // The orders of one payout.
   path.join(src, 'payouts', 'orders', 'payout-orders.tsx'),
+  ...readdirSync(path.join(src, 'held-money'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'held-money', name)),
   path.join(src, 'commission', 'ledger-card.tsx'),
   ...readdirSync(path.join(src, 'commission', 'ledger'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
@@ -190,11 +193,10 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET commission-payouts/admin/payouts/:id',
         'POST commission-payouts/admin/payouts/:id/approve',
         'GET commission-payouts/admin/sellers/:id/payout-terms',
-        'PUT commission-payouts/admin/sellers/:id/payout-terms',
-        'DELETE commission-payouts/admin/sellers/:id/payout-terms',
         'GET commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/sellers/:id/payout-holds',
         'POST commission-payouts/admin/payout-holds/:id/release',
+        'GET commission-payouts/admin/held-money',
         'GET commission-payouts/admin/sellers/:id/ledger',
         'POST identity/admin/step-up/verify',
         'POST catalog/admin/offer-changes/:id/approve',

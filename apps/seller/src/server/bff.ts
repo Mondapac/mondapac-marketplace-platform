@@ -307,6 +307,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/seller-address-search/streets',
     'shipping/seller-address-search/keep',
     'sellers/my-file/submit',
+    // The owner accepts a new version of the Seller terms (Settings › Seller terms).
+    'sellers/own-terms-request/accept',
     'sellers/my-file/withdraw',
     'sellers/my-file/register-name/confirm',
     // Report a change of the GST status, and take an open report back (its id is in the body).

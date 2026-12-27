@@ -253,6 +253,20 @@ export const PickupDetailsReadForCarrier = defineAuditAction({
 });
 
 /**
+ * The legal name, the store name and the business identifier of a seller were read for the invoice of
+ * one paid seller order (tax 3.1). One row per read; a refused row means nothing is returned.
+ */
+export const IdentityReadForInvoice = defineAuditAction({
+  action: 'sellers.business-identity.read-for-invoice',
+  targetType: SELLER_TARGET,
+  actors: ['system'],
+  after: {
+    revisionId: auditField.id(),
+    sellerOrderId: auditField.id(),
+  },
+});
+
+/**
  * A buyer opened the page of a paid pickup order and was shown the shop's operating address
  * (seller panel upgrade 0.2). One row per read, in a unit of the read; a refused row means nothing
  * is returned. Ids only, never the address: `revisionId` names the approved revision read,
@@ -744,6 +758,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   StoreProfileSaved,
   StoreImageChanged,
   PickupDetailsReadForCarrier,
+  IdentityReadForInvoice,
   PickupAddressReadByBuyer,
   BlogAccessChanged,
   CategoryProposalsChanged,

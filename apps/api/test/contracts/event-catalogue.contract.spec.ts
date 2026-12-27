@@ -138,6 +138,10 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'commission-payouts.release-cancelled-rewards',
       // Phase 5 package 8b: dispute effects from payments' dispute events.
       'commission-payouts.sync-dispute',
+      // Lawyer 24: the version of the Terms a buyer signs up with, or orders under, is kept.
+      'customers.buyer-terms-order-paid',
+      'customers.buyer-terms-registered',
+      'customers.buyer-terms-signed-up-again',
       // Customers admin email change (Hassan L2): a requested deletion cancels a pending sign-in email change.
       'customers.email-change-on-admin-deletion',
       'customers.email-change-on-deletion',
@@ -254,6 +258,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-seller-file-notice',
       'notifications.admin-seller-refund-limit-notice',
       'notifications.admin-seller-review-alert-notice',
+      // Commission settings PR 3: a decision about one seller's payout terms.
+      'notifications.admin-seller-setting-notice',
       // Slider PR 4.2: a slider on the site that needs attention rings the bell.
       'notifications.admin-slider-alert-notice',
       'notifications.admin-system-request-overdue-notice',
@@ -277,6 +283,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.order-confirmation-mail',
       'notifications.order-ready-mail',
       'notifications.order-shipped-mail',
+      'notifications.payout-account-reminder-mail',
       // Whose phones stay after a sign-out, a removal or a change of role, password or access.
       'notifications.push-account-disabled',
       'notifications.push-member-removed',
@@ -333,6 +340,9 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.cancel-carrier-after-refund',
       // Marketing 3.1c: an order store credit pays in full is confirmed.
       'ordering.confirm-credit-order',
+      // Tax 3.1: a paid order gets its invoices.
+      'ordering.plan-adjustment-notes',
+      'ordering.plan-invoices',
       'ordering.record-carrier-progress',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',
@@ -436,6 +446,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.application-receipt-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
+      // Seller sign-up journey PR 1.4: the mail that confirms an address of the waiting list.
+      'sellers.area-waiting-confirmation',
       // Seller sign-up journey PR 2.3 (ADR-0071 decision 1.7): a reviewer asked for changes.
       'sellers.changes-requested-mail',
       'sellers.close-decision-approved',
@@ -451,6 +463,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.recheck-cultures-on-issuer-deactivated',
       // Tax section PR 1.2: the business register gives another answer than the seller.
       'sellers.tax-difference-mail',
+      // Lawyer's answer 10: a new version of the Seller terms waits for the seller.
+      'sellers.terms-mail',
       // Footer management phase 1: the published footer's words go to translation.
       // Brands upgrade PR 2.2: sliders, showcases and brand page menus follow a merge and its Undo.
       'storefront.move-brand-references',
@@ -470,6 +484,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'storefront.sync-slider-texts',
     ]);
     expect(subscriptions.subscribersOf('ordering.order-paid.v1')).toEqual([
+      'customers.buyer-terms-order-paid',
       'customers.read-model-order-paid',
       'customers.seller-customers-order-paid',
       'customers.timeline-order-paid',
@@ -478,6 +493,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.order-confirmation-mail',
       'notifications.seller-new-order-mail',
       'notifications.seller-order-notice',
+      'ordering.plan-invoices',
       'payments.enqueue-fee-read',
       'promotions.confirm-redemptions',
       'reporting.delivery-cost-paid',
@@ -518,6 +534,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'memberships.count-order-on-refund',
       'notifications.item-unavailable-refund-mail',
       'ordering.cancel-carrier-after-refund',
+      'ordering.plan-adjustment-notes',
       'promotions.claw-back-on-refund',
       'reporting.delivery-cost-refunded',
       'reporting.net-revenue-refunded',
@@ -563,6 +580,7 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'identity.seller-sign-up-code-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v1')).toEqual([
+      'customers.buyer-terms-signed-up-again',
       'identity.existing-account-mail',
     ]);
     expect(subscriptions.subscribersOf('identity.sign-up-repeated.v2')).toEqual([

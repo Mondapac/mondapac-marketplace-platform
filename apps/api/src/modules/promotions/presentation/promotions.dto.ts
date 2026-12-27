@@ -680,11 +680,22 @@ export class SellerPayoutPreviewBody {
   })
   commissionBaseMinor!: string;
   @ApiProperty({ type: String }) commissionMinor!: string;
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description:
+      'The tax rate on the commission in force now, basis points; null when none applies.',
+  })
+  commissionTaxRateBps!: number | null;
+  @ApiProperty({ description: 'That tax is inside the rate of the commission, not added to it.' })
+  commissionTaxIncluded!: boolean;
+  @ApiProperty({ type: String, description: 'That tax on this commission; `0` without one.' })
+  commissionTaxMinor!: string;
   @ApiProperty({ type: String, description: 'Before delivery and GST.' }) sellerGetsMinor!: string;
   @ApiProperty({
     type: String,
     description:
-      'What the ledger credits the seller for the sale, before delivery: the price less the seller-funded part, less the commission. It includes the GST the seller owes when prices include tax.',
+      'What the ledger credits the seller for the sale, before delivery: the price less the seller-funded part, less the commission and its tax. It includes the GST the seller owes when prices include tax.',
   })
   sellerReceivesMinor!: string;
   @ApiProperty({
@@ -1139,6 +1150,9 @@ export const sellerPayoutPreviewBody = (
   commissionRateBps: view.commissionRateBps,
   commissionBaseMinor: minor(view.commissionBase),
   commissionMinor: minor(view.commission),
+  commissionTaxRateBps: view.commissionTaxRateBps,
+  commissionTaxIncluded: view.commissionTaxIncluded,
+  commissionTaxMinor: minor(view.commissionTax),
   sellerGetsMinor: minor(view.sellerGets),
   sellerReceivesMinor: minor(view.sellerReceives),
   sellerReceivesWithoutMinor: minor(view.sellerReceivesWithout),

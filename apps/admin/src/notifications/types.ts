@@ -30,6 +30,7 @@ export const WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
 export const MAIL_TEXT_CHANGED = 'admin.mail-text-changed';
 export const CONNECTION_CHANGED = 'admin.connection-changed';
 export const COMMISSION_CHANGE = 'admin.commission-change';
+export const SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
 export const WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
 export const CANCELS_HELD = 'admin.cancels-held';
@@ -108,6 +109,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'marketing.campaign.view',
   'wallet.settings.view',
   'commission-payouts.market-commission.manage',
+  'commission-payouts.payout-terms.edit',
   'settings.order-alerts.view',
   'settings.order-acceptance.view',
   'system-requests.people.review',
@@ -205,7 +207,7 @@ export interface AdminNoticeParams {
     | 'removed'
     | 'leaked'
     | 'confirmed';
-  /** admin.wallet-limit-changed: the number of the wallet; admin.commission-change: the setting. */
+  /** admin.wallet-limit-changed: the number of the wallet; the commission kinds: the setting. */
   readonly setting?: string;
   /** admin.wallet-limit-changed: what happened to the number. */
   readonly news?: string;
@@ -219,7 +221,7 @@ export interface AdminNoticeParams {
   readonly step?: 'refund' | 'payment';
   /** admin.law-rule-risk: the rule whose risky change was scheduled. */
   readonly rule?: LawRuleCode;
-  /** admin.commission-change and admin.law-rule-risk: what was decided; a rule has no `started`. */
+  /** The commission kinds and admin.law-rule-risk: what was decided; only a Market value has `started`. */
   readonly decision?: 'scheduled' | 'cancelled' | 'started';
   /** admin.language-turned-off: the buyer language a senior admin turned off. */
   readonly language?: PlatformLanguageCode;

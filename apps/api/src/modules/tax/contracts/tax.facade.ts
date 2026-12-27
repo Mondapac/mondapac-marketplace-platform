@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { CommissionTaxTerms } from '../domain/commission-tax';
 
 export type TaxFailure =
   | AccessDenied
@@ -63,6 +64,11 @@ export interface TaxAnswer {
   readonly registrations: ReadonlyMap<Id<'Seller'>, SellerRegistration>;
   /** Mondapac's own registration at the same instant, for the caller to freeze. */
   readonly own: OwnRegistration;
+  /**
+   * The tax on Mondapac's commission of an order placed now, for the caller to freeze. Null: none.
+   * The ledger later uses exactly this, never the rate, the rule or the status of that day.
+   */
+  readonly commission: CommissionTaxTerms | null;
 }
 
 /** The rate of each asked tax category under the rates in force (see `categoryRates`). */

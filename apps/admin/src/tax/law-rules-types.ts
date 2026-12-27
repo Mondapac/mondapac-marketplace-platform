@@ -20,6 +20,7 @@ export const LAW_RULE_APPROVE_ACTION = 'settings.law-rule.approve';
 export type RetentionRuleCode =
   | 'tax-status-evidence'
   | 'seller-applications'
+  | 'area-waiting-list'
   | 'email-mark'
   | 'sign-in-records'
   | 'unverified-accounts'
@@ -29,10 +30,14 @@ export type LawRuleCode =
   | 'invoice-limits'
   | 'tax-year'
   | 'platform-discount-tax'
+  | 'commission-tax'
   | 'was-price'
   | 'marketing-mail'
   | 'points-notice'
   | 'plan-notice'
+  | 'seller-registration-warning'
+  | 'seller-terms-acceptance'
+  | 'buyer-terms-notice'
   | RetentionRuleCode;
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */
 export type LawRuleValues = Readonly<Record<string, number | string>>;

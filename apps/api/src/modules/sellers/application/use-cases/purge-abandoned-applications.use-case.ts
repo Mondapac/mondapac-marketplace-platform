@@ -70,14 +70,16 @@ export interface PurgedApplications {
  * actor, one Market per run: deletes the applications of sellers that were never approved once the
  * months of the law rule `seller-applications` (ADR-0076) have passed since the last work on them.
  * **Without a period, on hold, or in a Market that has not switched the purge on, nothing is purged.**
- * The period is read again before every single purge.
+ * The period is read again before every single purge. An application with GST evidence stays while the
+ * rule `tax-status-evidence` is on hold or cannot be read.
  *
  * It never touches a seller that is approved, suspended, waiting for a decision or being decided, one
  * `identity` does not know, or one with anything beyond a draft in `catalog`, `pricing` or `certification`. Work
  * on a draft, a certificate, an opening hour or a picture counts as work on the application, and so does a new application
  * after a rejection, a member that joined or an invitation. A module that cannot answer
  * ends the run: nothing is deleted on a guess. Each seller has a unit of its own, which claims the file
- * and checks again; whatever the seller did meanwhile wins. The other modules delete their part from
+ * and checks again; a change of the application itself meanwhile wins. What another module records
+ * between its answer and this unit is lost (docs/modules/sellers/notes.md). The other modules delete their part from
  * `sellers.seller-file-purged.v1`. Files are deleted after the unit; the daily sweep of store pictures
  * takes what a crash left, and a tax evidence object cannot be opened without its row.
  */
@@ -110,6 +112,7 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
   ): Promise<void> {
     const { market } = context;
     const now = this.deps.clock.now();
+    const { evidenceHeld } = retention;
     const before = cutoffOf(now, Math.min(retention.unfinished, retention.rejected));
     let after: AbandonedApplication | null = null;
     for (let read = 0; read < PURGE_APPLICATIONS_MAX_PAGES; read += 1) {
@@ -121,7 +124,12 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
         market,
         async () =>
           ok(
-            await this.deps.abandoned.page(market, { before, now }, place, PURGE_APPLICATIONS_PAGE),
+            await this.deps.abandoned.page(
+              market,
+              { before, now, evidenceHeld },
+              place,
+              PURGE_APPLICATIONS_PAGE,
+            ),
           ),
         { readOnly: true },
       );
@@ -146,7 +154,7 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
           done.kept += 1;
           continue;
         }
-        const outcome = await this.#purge(context, application, reason, kept[reason], now);
+        const outcome = await this.#purge(context, application, reason, kept, now);
         done[outcome === 'purged' ? reason : outcome] += 1;
       }
       if (page.value.length < PURGE_APPLICATIONS_PAGE) return;
@@ -207,23 +215,22 @@ export class PurgeAbandonedApplications extends UseCase<void, PurgedApplications
     context: CallContext,
     application: AbandonedApplication,
     reason: PurgeReason,
-    keptMonths: number,
+    kept: ApplicationRetention,
     now: Temporal.Instant,
   ): Promise<'purged' | 'kept' | 'failed'> {
     const { market, correlationId } = context;
     const { sellerId } = application;
     const { deps } = this;
+    const keptMonths = kept[reason];
     try {
       const unit = await deps.unitOfWork.run<PurgedApplication, 'changed'>(
         market,
         async () => {
-          const purged = await deps.abandoned.purge(
-            market,
-            application,
-            reason,
-            cutoffOf(now, keptMonths),
+          const purged = await deps.abandoned.purge(market, application, reason, {
+            before: cutoffOf(now, keptMonths),
             now,
-          );
+            evidenceHeld: kept.evidenceHeld,
+          });
           // The refusal rolls the claim back: the seller finds the file as it was.
           if (purged === null) return { ok: false, error: 'changed' };
           await deps.audit.record(

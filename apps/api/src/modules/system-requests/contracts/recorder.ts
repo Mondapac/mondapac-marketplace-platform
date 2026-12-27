@@ -5,6 +5,7 @@ export {
   SYSTEM_ACTION_PROPOSER,
   SYSTEM_REQUEST_RECORDER,
   type AppliedChange,
+  type CancelledChange,
   type ProposedChange,
   type ProposeFailure,
   type RecordedRequest,

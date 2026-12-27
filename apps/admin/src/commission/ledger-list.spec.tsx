@@ -275,7 +275,7 @@ describe('Ledger list: page numbers', () => {
     serve(() => pageOf([row()]));
     mount();
     await firstRow();
-    expect(screen.queryByText('Tax on commission')).toBeNull();
+    expect(screen.queryByText('GST on commission')).toBeNull();
     cleanup();
     for (const currency of ['AUD', 'JPY']) {
       serve(() =>
@@ -294,15 +294,15 @@ describe('Ledger list: page numbers', () => {
       mount({ currency });
       await firstRow();
       for (const [label, value] of [
-        ['Tax on commission', currency === 'AUD' ? /\$5\.00/ : /(?<![\d,.])500(?![\d,.])/],
-        ['Tax on commission returned', currency === 'AUD' ? /\$2\.00/ : /(?<![\d,.])200(?![\d,.])/],
+        ['GST on commission', currency === 'AUD' ? /\$5\.00/ : /(?<![\d,.])500(?![\d,.])/],
+        ['GST on commission returned', currency === 'AUD' ? /\$2\.00/ : /(?<![\d,.])200(?![\d,.])/],
       ] as const) {
         const term = screen.getAllByText(label).find((node) => node.tagName === 'DT');
         expect(term?.nextElementSibling?.textContent).toMatch(value);
       }
       const table = within(screen.getByRole('table'));
-      expect(table.getByText('Tax on commission')).toBeTruthy();
-      expect(table.getByText('Tax on commission returned')).toBeTruthy();
+      expect(table.getByText('GST on commission')).toBeTruthy();
+      expect(table.getByText('GST on commission returned')).toBeTruthy();
       expect(table.getByText('Cashback returned')).toBeTruthy();
       expect(table.getAllByText(/^−/)).toHaveLength(1);
       cleanup();

@@ -154,7 +154,7 @@ describe('PeriodSwitch', () => {
   it('names the preset being shown while the pickers are open', () => {
     shown({ id: '7d' });
     fireEvent.click(screen.getByRole('radio', { name: 'custom' }));
-    expect(screen.getByText('Showing 7 days until you apply.')).toBeTruthy();
+    expect(screen.getByText('Showing 7d until you apply.')).toBeTruthy();
   });
 
   it('puts a refusal that belongs to neither day under the pair, never the API path', () => {

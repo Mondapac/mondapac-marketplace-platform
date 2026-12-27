@@ -42,6 +42,14 @@ const choice = async (page) => {
   await page.getByRole('radio', { name: /after Mondapac/ }).check();
   await page.getByLabel('Start day').fill('2027-02-01');
 };
+const terms = async (page) => {
+  await page.getByRole('button', { name: 'Change Sellers accept new Seller terms' }).click();
+  await page.getByRole('radio', { name: /then stop their sales/ }).check();
+};
+const buyerTerms = async (page) => {
+  await page.getByRole('button', { name: 'Change Tell buyers about new Terms of use' }).click();
+  await page.getByRole('radio', { name: /Send an email/ }).check();
+};
 const menu = (item) => async (page) => {
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -78,6 +86,8 @@ const shots = [
   ['check', 'new', check],
   ['early', 'early', check],
   ['choice', 'new', choice],
+  ['terms', 'new', terms],
+  ['buyer-terms', 'new', buyerTerms],
   [
     'choice-check',
     'new',
@@ -85,6 +95,13 @@ const shots = [
       await choice(page);
       await page.getByRole('button', { name: 'Check change' }).click();
       await page.getByText('What changes').waitFor();
+    },
+  ],
+  [
+    'commission',
+    'new',
+    async (page) => {
+      await page.getByRole('button', { name: 'Change GST on commission' }).click();
     },
   ],
   [

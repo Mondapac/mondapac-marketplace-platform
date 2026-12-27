@@ -272,6 +272,7 @@ import { ViewLiveSlides } from './application/use-cases/view-live-slides.use-cas
 import { ViewLiveShowcasesSystem } from './application/use-cases/view-live-showcases-system.use-case';
 import { LiveShowcasesToCheck } from './application/use-cases/live-showcases-to-check.use-case';
 import { RecordShowcaseHealth } from './application/use-cases/record-showcase-health.use-case';
+import { ViewLegalPageVersionSystem } from './application/use-cases/view-legal-page-version-system.use-case';
 import { ViewLegalPageVersion } from './application/use-cases/view-legal-page-version.use-case';
 import { ViewServedPlacements } from './application/use-cases/view-served-placements.use-case';
 import { ViewStorefrontSlideOrder } from './application/use-cases/view-slide-order.use-case';
@@ -974,6 +975,7 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       ReorderStorefrontSlides,
       SubmitStorefrontSlide,
       ViewLegalPageVersion,
+      ViewLegalPageVersionSystem,
       ViewServedPlacements,
       ViewLiveShowcases,
       ViewLiveShowcasesSystem,
@@ -1200,12 +1202,22 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
     },
     {
       provide: LEGAL_PAGE_VERSIONS_REGISTRATION,
-      inject: [LEGAL_PAGE_VERSIONS, ViewLegalPageVersion],
-      useFactory: (registry: LegalPageVersionsRegistry, view: ViewLegalPageVersion) => {
+      inject: [LEGAL_PAGE_VERSIONS, ViewLegalPageVersion, ViewLegalPageVersionSystem],
+      useFactory: (
+        registry: LegalPageVersionsRegistry,
+        view: ViewLegalPageVersion,
+        viewAsSystem: ViewLegalPageVersionSystem,
+      ) => {
         registry.register({
           publishedVersion: async (context, key) => {
-            const version = await view.execute(context, { key });
+            const reader = context.actor.kind === 'system' ? viewAsSystem : view;
+            const version = await reader.execute(context, { key });
             // Not "none is published": legal answers that it cannot say now.
+            if (!version.ok) throw new Error(`storefront: ${version.error.code}`);
+            return version.value;
+          },
+          versionReadAt: async (context, key, at) => {
+            const version = await viewAsSystem.execute(context, { key, at });
             if (!version.ok) throw new Error(`storefront: ${version.error.code}`);
             return version.value;
           },

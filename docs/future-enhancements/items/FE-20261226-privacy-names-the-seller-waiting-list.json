@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-privacy-names-the-seller-waiting-list",
+  "area": "seller",
+  "title": "Name the seller waiting list in the Privacy policy",
+  "desc": "The Privacy draft needs a sentence on the seller waiting list: the email address and postcode a person leaves on the sell page, used for one email when the area opens to sellers, deleted after it, after 48 hours without confirmation, or after the period of the law rule area-waiting-list (12 months to start with).",
+  "src": "docs/modules/sellers/notes.md, The waiting list of closed areas (seller sign-up PR 1.4)",
+  "date": "2026-12-26",
+  "trig": "Before seller sign-up opens to the public",
+  "prio": "بالا",
+  "status": "موکول"
+}

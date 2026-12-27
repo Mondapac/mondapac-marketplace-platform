@@ -201,6 +201,28 @@ model NotificationsCommissionChangeNotice {
   @@schema("notifications")
 }
 
+/// Which customer was told about which new version of the Terms of use (lawyer's answer 24): an
+/// attempt is taken before the send, `sent_at` closes it. Ids, counts and instants: no address, no
+/// content. Kept: it shows that the change was announced. CHECKs and grants are in the migration.
+model NotificationsTermsNotice {
+  marketId    String    @map("market_id") @db.VarChar(8)
+  /// The version of the page `terms` in `storefront` (a plain number, no foreign key).
+  versionNo   Int       @map("version_no")
+  /// The customer's account (a plain id, no foreign key).
+  accountId   String    @map("account_id") @db.Uuid
+  tenantId    String    @map("tenant_id")
+  attempts    Int       @db.SmallInt
+  nextTryAt   DateTime  @map("next_try_at") @db.Timestamptz(6)
+  /// The day the mail names, from which the version applies to this customer.
+  appliesFrom DateTime  @map("applies_from") @db.Date
+  sentAt      DateTime? @map("sent_at") @db.Timestamptz(6)
+  createdAt   DateTime  @map("created_at") @db.Timestamptz(6)
+
+  @@id([marketId, versionNo, accountId])
+  @@map("terms_notices")
+  @@schema("notifications")
+}
+
 /// One reminder to one buyer that unused points end (marketing PR 6.7): an attempt is taken before the
 /// send, `sent_at` closes it. Ids, counts and instants: no address, no content. Deleted 90 days after
 /// that end. The CHECKs and the grants are hand-written in the migration.

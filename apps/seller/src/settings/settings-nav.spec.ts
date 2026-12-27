@@ -19,6 +19,7 @@ describe('seller settings map', () => {
             '/settings/stock-locations',
             '/settings/order-alerts',
             '/settings/certificates',
+            '/settings/seller-terms',
             '/settings/gst',
           ],
         ],
@@ -73,7 +74,9 @@ describe('seller settings map', () => {
     expect(view('certificates')).toEqual(['certification.own-certificate.view']);
     expect(manage('certificates')).toEqual(['certification.own-certificate.manage']);
     expect(view('gst-status')).toEqual(['sellers.business-identity.edit']);
-    expect(settingsViewKeys).toHaveLength(8);
+    expect(view('seller-terms')).toEqual(['legal.seller-terms.accept']);
+    expect(manage('seller-terms')).toEqual(['legal.seller-terms.accept']);
+    expect(settingsViewKeys).toHaveLength(9);
   });
 
   it('opens only the certificates before approval (FL1): every other page is setup-gated', () => {

@@ -71,9 +71,9 @@ import {
   type PayoutTermsPolicy,
 } from '../application/ports/payout-terms-policy';
 import {
-  PAYOUT_TERMS_REPOSITORY,
-  type PayoutTermsRepository,
-} from '../application/ports/payout-terms.repository';
+  SELLER_SETTING_REPOSITORY,
+  type SellerSettingRepository,
+} from '../application/ports/seller-setting.repository';
 import { PAYOUT_TERMS_RESOLVER, PayoutTermsResolver } from '../application/payout-terms-resolver';
 import {
   DISPUTE_REPOSITORY,
@@ -111,6 +111,8 @@ import {
   ADMIN_PAYOUT_LIST_READER,
   type AdminPayoutListReader,
 } from '../application/ports/admin-payout-list.reader';
+import { HELD_MONEY_READER, type HeldMoneyReader } from '../application/ports/held-money.reader';
+import { PrismaHeldMoneyReader } from './prisma-held-money.reader';
 import { STORE_NAME_SEARCH, type StoreNameSearch } from '../application/ports/store-name-search';
 import {
   ADMIN_DISPUTE_LIST_READER,
@@ -141,7 +143,16 @@ import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
-import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
+import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
+import { isLiveStripeKey } from './live-stripe-key';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from '../../identity/contracts/seller-owner-second-factor.contract';
+import {
+  SELLER_BUSINESS_RECHECK,
+  type SellerBusinessRecheckReader,
+} from '../../sellers/contracts/seller-business-recheck.contract';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
@@ -152,12 +163,18 @@ import {
   OWN_TAX_STATUS_FACADE,
   type OwnTaxStatusFacade,
 } from '../../tax/contracts/own-tax-status.contract';
+import {
+  COMMISSION_TAX_FACADE,
+  type CommissionTaxFacade,
+} from '../../tax/contracts/commission-tax.contract';
+import { COMMISSION_TAX_RULES, type CommissionTaxRules } from '../application/ports/commission-tax';
+import { FacadeCommissionTax } from './facade-commission-tax';
 import { OwnTaxStatusPrerequisite } from './own-tax-status-prerequisite';
 import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
-import { PrismaPayoutTermsRepository } from './prisma-payout-terms.repository';
+import { PrismaSellerSettingRepository } from './prisma-seller-setting.repository';
 import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
 import { PrismaSellerRateRepository } from './prisma-seller-rate.repository';
@@ -237,10 +254,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new MarketCommissionReader(policy, stored),
   },
   {
-    provide: PAYOUT_TERMS_REPOSITORY,
+    provide: SELLER_SETTING_REPOSITORY,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): PayoutTermsRepository =>
-      new PrismaPayoutTermsRepository(prisma),
+    useFactory: (prisma: PrismaService): SellerSettingRepository =>
+      new PrismaSellerSettingRepository(prisma),
   },
   {
     provide: ELIGIBILITY_ANCHOR_REPOSITORY,
@@ -262,9 +279,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_TERMS_RESOLVER,
-    inject: [PAYOUT_TERMS_POLICY, PAYOUT_TERMS_REPOSITORY],
-    useFactory: (policy: PayoutTermsPolicy, overrides: PayoutTermsRepository) =>
-      new PayoutTermsResolver(policy, overrides),
+    inject: [PAYOUT_TERMS_POLICY, MARKET_COMMISSION_REPOSITORY, SELLER_SETTING_REPOSITORY],
+    useFactory: (
+      policy: PayoutTermsPolicy,
+      market: MarketCommissionRepository,
+      sellers: SellerSettingRepository,
+    ) => new PayoutTermsResolver(policy, market, sellers),
   },
   {
     provide: DISPUTE_REPOSITORY,
@@ -291,6 +311,11 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AdminPayoutListReader =>
       new PrismaAdminPayoutListReader(prisma),
+  },
+  {
+    provide: HELD_MONEY_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): HeldMoneyReader => new PrismaHeldMoneyReader(prisma),
   },
   {
     provide: ADMIN_DISPUTE_LIST_READER,
@@ -370,12 +395,29 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
       new SellersSellerPayoutAccess(sellers),
   },
   {
+    provide: COMMISSION_TAX_RULES,
+    inject: [COMMISSION_TAX_FACADE],
+    useFactory: (tax: CommissionTaxFacade): CommissionTaxRules => new FacadeCommissionTax(tax),
+  },
+  {
     provide: PAYOUT_PREREQUISITES,
-    inject: [CONNECTIONS, OWN_TAX_STATUS_FACADE],
-    useFactory: (connections: Connections, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+    inject: [
+      SELLER_OWNER_SECOND_FACTOR,
+      SELLER_BUSINESS_RECHECK,
+      CONNECTIONS,
+      OWN_TAX_STATUS_FACADE,
+    ],
+    // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
+    useFactory: (
+      owners: SellerOwnerSecondFactorReader,
+      businesses: SellerBusinessRecheckReader,
+      connections: Connections,
+      tax: OwnTaxStatusFacade,
+    ): PayoutPrerequisites => {
       const { secretKey } = stripeKeysFrom(connections);
       const live = () => isLiveStripeKey(secretKey());
-      return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
+      const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
+      return new OwnTaxStatusPrerequisite(live, tax, seller);
     },
   },
   {

@@ -187,11 +187,20 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
 - `tax.platformDiscountEffect` (ADR-0073, addendum of 2026-12-26): `does-not-reduce` or `reduces`, whether a discount that
   Mondapac pays lowers the seller's taxable amount. Also a starting value only, of the rule `platform-discount-tax`.
   Left out, and with no rule set by an admin, checkout refuses an order with such a discount.
+- `tax.sellerRegistrationWarning` (optional; ADR-0073 decision 6, tax section PR 4.2): when a seller who is not registered
+  for tax is told that its sales come near the limit to register: `thresholdMinor` (sales in 12 months without tax, minor
+  units), `warnFromPercent` (50 to 100), `refunds` (`not-subtracted` or `subtracted`) and `projectionDays` (30 to 365, the
+  last days the next 12 months are worked out from). Left out, nobody is told. **A starting value only**, as above.
 - `applicationRetention` (optional; ADR-0071): how many whole months without any work the application of a seller
   that was never approved is kept: `unfinishedMonths` and `rejectedMonths`, each 1 to 84 (AU 6 and 12). A starting
-  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that. **It is
-  `false` in every Market.** What must be true first: docs/modules/sellers/notes.md, "The purge of abandoned
-  applications".
+  value only, as above. `purge` says whether `sellers.purge-abandoned-files` deletes them after that, for good.
+  **It is `true` in AU and ZZ.** It also opens drafting before approval: without the clean-up nothing would ever
+  delete what a seller that is never approved saved. What must be true before another Market sets it:
+  docs/modules/sellers/notes.md, "The purge of abandoned applications".
+- `areaWaitingList` (optional; seller sign-up journey PR 1.4): the storefront pages the mails of the sellers' waiting
+  list open, `listPage` (`/sell/waiting-list`) and `signUpPage` (`/sell`), whole URLs of the Market's storefront
+  origin. Left out, the Market has no waiting list and its routes answer 503. How long an address is kept is the
+  law rule `area-waiting-list` (ADR-0076), 12 months to start with.
 - `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".

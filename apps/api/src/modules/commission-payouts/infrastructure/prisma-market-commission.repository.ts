@@ -16,6 +16,8 @@ import {
   type MarketCommissionValue,
   type MarketCommissionVersion,
 } from '../domain/market-commission-change';
+import { isPayoutSetting, PAYOUT_SETTINGS, type PayoutSetting } from '../domain/payout-settings';
+import { datedNumbers } from './prisma-seller-setting.repository';
 
 type Row = CommissionPayoutsMarketCommissionVersion;
 
@@ -44,10 +46,25 @@ const toInstant = (at: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(at.getTime());
 const toDate = (at: Temporal.Instant): Date => new Date(at.epochMilliseconds);
 
-const VALUE_OF: Readonly<Record<MarketCommissionSetting, (row: Row) => MarketCommissionValue>> = {
+const numberOf = ({ number }: Pick<Row, 'number'>): number => {
+  if (number === null) throw damaged();
+  return Number(number);
+};
+
+const VALUE_OF: Readonly<
+  Record<Exclude<MarketCommissionSetting, PayoutSetting>, (row: Row) => MarketCommissionValue>
+> = {
   'general-rate': (row) => ({ rateBps: rateOf(row) }),
   'exclusive-customer': ruleOf,
   'dispute-lead-days': (row) => ({ leadDays: leadDaysOf(row) }),
+};
+const valueOf = (setting: MarketCommissionSetting, row: Row): MarketCommissionValue =>
+  isPayoutSetting(setting) ? { number: numberOf(row) } : VALUE_OF[setting](row);
+
+/** The columns of a value; the ones it does not have stay null. */
+const storedValue = (value: MarketCommissionValue) => {
+  if (value === null) return {};
+  return 'number' in value ? { number: BigInt(value.number) } : value;
 };
 
 const dated = <T>(row: Row, valueOf: (row: Row) => T): DatedValue<T> => ({
@@ -61,7 +78,7 @@ function toVersion(row: Row): MarketCommissionVersion {
   return {
     id: row.id as Id<'MarketCommissionVersion'>,
     setting,
-    value: VALUE_OF[setting](row),
+    value: valueOf(setting, row),
     startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
     supersedesId: row.supersedesId as Id<'MarketCommissionVersion'> | null,
     createdAt: toInstant(row.createdAt),
@@ -94,6 +111,18 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
       generalRate: of('general-rate').map((row) => dated(row, rateOf)),
       exclusiveRule: of('exclusive-customer').map((row) => dated(row, ruleOf)),
     };
+  }
+
+  async payoutNumbers(market: MarketContext) {
+    const rows = await this.prisma.tx(market).commissionPayoutsMarketCommissionVersion.findMany({
+      where: {
+        marketId: market.marketId,
+        cancelledAt: null,
+        setting: { in: [...PAYOUT_SETTINGS] },
+      },
+      select: { setting: true, startsAt: true, number: true },
+    });
+    return datedNumbers(rows, (index) => numberOf(rows[index]!));
   }
 
   async disputeLeadDays(market: MarketContext) {
@@ -135,7 +164,7 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
           marketId: market.marketId,
           tenantId: market.tenantId,
           setting,
-          ...(value ?? {}),
+          ...storedValue(value),
           startsAt: startsAt === null ? null : toDate(startsAt),
           supersedesId: version.supersedesId,
           createdAt: toDate(version.createdAt),

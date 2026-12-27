@@ -370,6 +370,7 @@ An admin's change of a registration (tax section PR 0.5) adds five tables, all u
 | `tax_evidence_files` | One row per file: object key, sealed data key, hash, type, size. A row a change names is never deleted; only `purged_at` is set once, when its retention ends | `SELECT, INSERT, DELETE`, `UPDATE (change_id, purged_at)` |
 | `tax_reports` | What an approved seller says about its own registration (tax section 4.1): the answer, the day it gave, how it ended. No effect by itself. One open row per seller (`tax_reports_one_open_key`). Kept with the file: only approved sellers have rows, so the purge of abandoned applications never meets one, and it holds no direct identifier | `SELECT, INSERT`, `UPDATE (status, refusal, closed_at, version)` |
 | `buying_gate_states` (PR 0.6) | Per approved seller the reason the last sweep saw, or none, to know when to tell `search`. No direct identifier, but `not-registered` with a seller id says something of a sole trader: an erasure must clear `closed_reason` or drop the row | `SELECT, INSERT`, `UPDATE` of the state columns |
+| `terms_requests` (lawyer's answer 10, 2026-12-27) | One row per request to accept a new version of the Seller terms, one open per seller: version, last day, whether sales stop, when it was told and how it ended. Approved sellers only, so the purge never meets one. Kept with the seller's acceptances as proof that it was asked; no direct identifier, so an erasure leaves it | `SELECT, INSERT`, `UPDATE` of the stamps, `stops` and `version`; no `DELETE` |
 
 - Half-open ranges: a period that ends at the instant the next one starts is accepted; an overlap
   is refused (measured, 12). The equality on `market_id` and `seller_id` inside a GiST index needs
@@ -623,6 +624,30 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
   a store. A row that ran out keeps `ended_at` null until the next change; readers test the time.
 - The file purge deletes these rows before their file, children first (10.2).
 
+### 3.16 `sellers.area_waiting_entries` (seller sign-up journey PR 1.4)
+
+People who asked for one email when Mondapac takes sellers at their postcode. No account, no seller. Behaviour in
+`docs/modules/sellers/notes.md`, "The waiting list of closed areas".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `id` | `uuid` | no | PK, version 7; also the subject id of the row's own key |
+| `market_id`, `tenant_id` | | no | |
+| `email_ciphertext` | `text` | no | The address, sealed (label `sellers.area-waiting-entry.email`); CHECK: no `@` in it |
+| `email_index` | `bytea` | no | HMAC-SHA-256 of Market and address under a key derived from the sellers stack secret; 32 bytes |
+| `postcode` | `text` | no | Clear: public, and what the admin counts and the job reads go by. Not the area, because areas are redrawn |
+| `consent_version` | `text` | no | Which text the person agreed to |
+| `created_at`, `confirmed_at` | `timestamptz(6)` | `confirmed_at`: yes | Unconfirmed: nobody proved the address yet |
+| `mail_attempts`, `next_mail_at` | `smallint`, `timestamptz(6)` | `next_mail_at`: yes | The tries of the one mail; CHECK: only for a confirmed row |
+
+- Unique `(market_id, email_index)` where confirmed: one place per address. Unconfirmed rows may repeat, so a request never tells or
+  changes what another person did with the address. Confirming deletes the older confirmed row in the same unit.
+- Indexes: `(market_id, created_at)` for the 48-hour clean-up; `(market_id, postcode)` where confirmed for the counts and the mails. The
+  clean-up by `confirmed_at` has no index and reads the confirmed rows of the Market once an hour. We expect 10³ to 10⁴; the caps allow
+  about 183,000 in 12 months. Above about 50,000 add a partial `(market_id, confirmed_at)`.
+- Grants: SELECT, INSERT, DELETE, and UPDATE of `confirmed_at`, `mail_attempts` and `next_mail_at` only.
+- Every delete destroys the key of the row (`platform.subject_keys` keeps the destroyed key's row, as for every subject: at most 183,000 a year in a Market).
+
 ## 4. Encryption at rest and the keyed index
 
 ### 4.1 What is clear, what is encrypted (D 8.1, T2 option B)
@@ -642,8 +667,8 @@ FK is RESTRICT. A store that never saved has no row and follows the Market's hou
 | Time zone, ServiceArea code, scheme code, states, kinds, outcomes, flags, booleans, type codes, ids, instants | Everywhere | Clear (D 8.1) |
 
 The key belongs to `identity` (it creates the seller's key with `SellerAccess`, D 8.1; ID-data 3.2).
-`sellers` never calls `createKey` or `destroyKey`, holds no key material and has no table of its
-own for keys. Every encrypted value of one seller uses the same subject (the seller id), so one
+Except for the rows of `area_waiting_entries`, each with its own key (3.16), `sellers` never calls
+`createKey` or `destroyKey`. It holds no key material and has no table of its own for keys. Every encrypted value of one seller uses the same subject (the seller id), so one
 `destroyKey` makes all of them unreadable at once (ADR-0009 decision 6).
 
 ### 4.2 Labels (PF 4 row 3; constants in `modules/sellers/infrastructure/`)
@@ -1028,8 +1053,9 @@ ORDER BY last_changed_at, seller_id LIMIT 100
 ```
 
 served by the partial index of A4. The months are the law rule `seller-applications` (ADR-0076) and are read again
-before each seller. Until a Market sets `sellers.applicationRetention.purge` the job reads and deletes nothing, and so it does
-without a rule, on legal hold, and when either cannot be read.
+before each seller. In a Market that does not set `sellers.applicationRetention.purge` the job reads and deletes nothing,
+and so it does without a rule, on legal hold, and when either cannot be read. While the rule `tax-status-evidence` is on
+hold or cannot be read, the selection and the re-check also ask for no row in `tax_evidence_files`.
 The use case then asks `identity`, `catalog`, `pricing` and `certification`, outside any unit (D 8.4): for the page, and again
 for the one seller just before its unit. A run reads at most 100 pages, purges at most 50 sellers and stops
 after 200 faults, which are counted apart: neither kept nor broken files hide the ones behind them.
@@ -1109,6 +1135,7 @@ run twice and at once: the second runner's claim changes no row.
 | `identity.seller_sign_up_journeys` | Times and ids; gone after 35 days by its own job |
 | `catalog`: the master of a photo an admin took down | The evidence of the takedown, never served; a takedown on a draft of a never-approved seller is the only case |
 | `identity`: the marked `seller_access` row, its decisions and its `reapply_allowances` | Ids and codes; the key of the reasons is destroyed (R-9) |
+| `area_waiting_entries` | Not a row of the seller: an address without an account, joined to no seller. It has its own end: 48 hours, the one mail, or the rule `area-waiting-list` (3.16) |
 | Backups | The data counts as erased once backup retention has passed (ADR-0009 decision 6) |
 
 The `identity` side (closing the accounts and `SellerAccess`, destroying the key) is not lost if the
@@ -1130,6 +1157,7 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 
 | Rows | Rule |
 |---|---|
+| `area_waiting_entries` | Hourly `sellers.purge-area-waiting`: unconfirmed for 48 hours; confirmed longer ago than the law rule `area-waiting-list` (12 months to start with), unless it is on hold. `sellers.notify-opened-areas` deletes each row after its mail |
 | Rate-counter rows | Hourly `sellers.purge-expired`: window started more than 48 hours ago |
 | Withdrawn, rejected, superseded and changes-requested revisions of an approved seller, with their changes requests | Kept: ADR-0009 decision 7 prunes "unpublished drafts after a configurable period", and no period is set. Open (14, O6) |
 | Store profile revisions | Kept (each was published; ADR-0009 decision 7) |
@@ -1150,6 +1178,7 @@ Erasure either clears `approved_revision_id` in the same unit that destroys the 
 | `tax_registration_periods`, `contact_detail_history` | A few per seller | None needed |
 | `store_profile_revisions` | Tens per seller, each up to tens of kilobytes of ciphertext (TOAST) | Save rate limit of D 6.5; revisit at 10⁶ rows |
 | `rate_counters` | A few rows per active account and file per window; under attack one per origin tried, for 48 hours | Hourly purge |
+| `area_waiting_entries` | At most 500 new rows a day in a Market (`waiting.market`); 10³ to 10⁴ confirmed | 48 hours, the mail, the law rule (10.5) |
 | `outbox` | About 10 to 30 events per seller over onboarding, plus admin actions | Kept as identity's (P 6.5) |
 
 Nothing here approaches partitioning. `seller_files` is the update-heavy table (every draft save,

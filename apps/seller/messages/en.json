@@ -119,7 +119,9 @@
       "certificates": "Certificates",
       "certificates-words": "halal certificate, certification, renew certificate, badge",
       "gst-status": "GST status",
-      "gst-status-words": "tax, GST registration, registered for GST, ABN, business register"
+      "gst-status-words": "tax, GST registration, registered for GST, ABN, business register",
+      "seller-terms": "Seller terms",
+      "seller-terms-words": "agreement, contract, legal, accept terms, new version, rules"
     },
     "empty-hint": "Check the spelling or try a shorter word."
   },
@@ -334,7 +336,7 @@
         "what": "What is {name}?",
         "sales": "Gross sales: goods of paid orders with GST, before refunds. Delivery fees are not included. Days are counted in your Market time.",
         "orders": "The number of your orders that were paid in the period. Orders later cancelled are still counted.",
-        "earnings": "What you keep from your sales after commission, refunds and cashback you fund, without GST. It comes from your earnings ledger and is shown once a week of ledger records is in.",
+        "earnings": "What you keep from your sales after commission, any GST on that commission, refunds and cashback you fund, without the GST of your sales. It comes from your earnings ledger and is shown once a week of ledger records is in.",
         "payout": "The estimated amount of your next payout and the day it is looked at. It can change before payout day if an order is refunded or disputed.",
         "categories": "Your categories ranked by net sales: goods of paid orders with GST after refunds, so the figures can be lower than Sales. Products are not ranked yet.",
         "goal": "Your sales with GST this calendar month (Market time) against your own goal. The month does not follow the period above. The forecast is an estimate: your sales so far divided by the time passed, times the length of the month. It shows from the 4th. Only you see your goal."
@@ -357,6 +359,7 @@
           "payouts-paused": "Payouts paused",
           "zone-missing": "Store time zone not set",
           "second-factor-required": "Two-step sign-in needed",
+          "business-id-recheck": "Business number being checked",
           "unknown": "Not on its way yet"
         }
       },
@@ -539,6 +542,65 @@
     "contact": "Email {email}",
     "subject": "GST status of my store",
     "page": "Open GST status"
+  },
+  "registration-warning": {
+    "title": {
+      "reached": "Your Mondapac sales have reached the GST registration limit of {limit}",
+      "near": "Your Mondapac sales are close to the GST registration limit of {limit}",
+      "expected": "Your Mondapac sales may get close to the GST registration limit of {limit}, or pass it, in the next 12 months"
+    },
+    "rule": "A business usually has to register for GST when its sales in 12 months, without GST, are {limit} or more. The tax office looks at the last 12 months and also at the next 12 months.",
+    "last": "Last 12 months: <strong>{amount}</strong>",
+    "next": "Next 12 months, if you keep selling as in the last {days} days: about <strong>{amount}</strong>",
+    "counted": "These are your Mondapac sales without GST. Refunds and cancelled orders are not taken off, so the real amount can be lower.",
+    "counted-after-refunds": "These are your Mondapac sales without GST, after refunds and cancelled orders.",
+    "elsewhere": "The limit is for all sales of your business, so add what you sell in other places.",
+    "advice": "This is information, not tax advice. Ask your accountant or the tax office whether you have to register, and by when.",
+    "store": "This notice changes nothing in your store or your orders. If you are already registered for GST, email us a document that shows it.",
+    "contact": "Email {email}",
+    "subject": "GST registration of my store"
+  },
+  "seller-terms": {
+    "title": "Seller terms",
+    "version": "Version {version}",
+    "nothing": "These are the terms between you and Mondapac. There is nothing for you to accept right now.",
+    "english-only": "The Seller terms are available in English only.",
+    "accepted": "You accepted version {version}",
+    "accept": {
+      "title": "Accept these terms",
+      "tick": "I have read version {version} of the Seller terms and I agree to them",
+      "action": "Accept",
+      "missing": "Tick the box to accept the terms."
+    },
+    "problem": {
+      "outdated": "We published a newer version while this page was open. Read it, then tick the box again.",
+      "unavailable": "The terms can't be accepted right now. Try again later.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "other": "Something went wrong, and nothing was accepted. Try again."
+    },
+    "notice": {
+      "asked": "Accept the new Seller terms by {date}",
+      "asked-late": "The new Seller terms are not accepted yet",
+      "asked-body": "We published a new version of the Seller terms. The store owner needs to read and accept it.",
+      "asked-body-stops": "We published a new version of the Seller terms. The store owner needs to read and accept it. If the owner has not accepted it by the end of that day, buyers can't buy from your store until it is accepted.",
+      "stopped": "Buyers can't buy from your store: Seller terms not accepted",
+      "stopped-body": "The new Seller terms were not accepted in time. Buyers can't buy from your store until the store owner accepts them.",
+      "still": "Orders you already have go on as usual, and you are still paid for them.",
+      "ask-owner": "Only the store owner can accept the terms. Please ask them to sign in and do it.",
+      "open": "Read and accept",
+      "owner": {
+        "asked-body": "We published a new version of the Seller terms. Please read and accept it.",
+        "asked-body-stops": "We published a new version of the Seller terms. Please read and accept it. If you have not accepted it by the end of that day, buyers can't buy from your store until you do.",
+        "stopped-body": "You did not accept the new Seller terms in time. Buyers can't buy from your store until you accept them."
+      },
+      "go-to-accept": "Go to accept"
+    },
+    "no-access": {
+      "title": "Only the store owner can open this page",
+      "body": "The store owner reads and accepts the Seller terms here."
+    },
+    "accepted-body": "There is nothing more to do.",
+    "accepted-open": "Buyers can buy from your store again."
   },
   "tasks": {
     "title": "Today's tasks",
@@ -4255,8 +4317,9 @@
         "customer-pays": "Customer pays",
         "special": "Special · ends {ends}",
         "typed": "The price you typed, not saved yet",
-        "commission": "Platform commission",
+        "commission": "Commission",
         "commission-value": "− {amount}",
+        "commission-tax": "GST on commission",
         "you-receive": "You receive (est.)",
         "you-receive-value": "≈ {amount}",
         "note": "The most the commission can be. Your payout statement has the final amount.",
@@ -4817,6 +4880,47 @@
       "many-skipped": "{count, plural, one {# order was left out: it was sent or refunded in full.} other {# orders were left out: they were sent or refunded in full.}}",
       "many-unreadable": "{count, plural, one {# order could not be read just now.} other {# orders could not be read just now.}} Reload this page to try again."
     },
+    "invoice": {
+      "tax-title": "Tax invoice",
+      "plain-title": "Invoice",
+      "back": "Back to order",
+      "print": "Print or save as PDF",
+      "none": "This order has no invoice.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "order": "Order",
+      "seller": "Seller",
+      "buyer": "Buyer",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "with-notes-title": "Invoice and refunds",
+      "note": {
+        "tax-title": "Adjustment note",
+        "plain-title": "Refund note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "explanation": "The items below were refunded. This note lowers the total of invoice {invoice} by {amount}.",
+        "platform-paid": "Part that Mondapac had paid",
+        "buyer-refunded": "Refunded to the buyer for these items",
+        "delivery": "{amount} was also refunded for the delivery. Mondapac supplies the delivery, so it is not on this note."
+      },
+      "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "item": "Item",
+      "quantity": "Qty",
+      "unit-price": "Unit price",
+      "discount": "Discount",
+      "gst": "GST",
+      "amount": "Amount",
+      "total": "Total",
+      "total-with-gst": "Total (including GST)",
+      "gst-included": "GST in this total",
+      "platform-paid": "Paid by Mondapac",
+      "buyer-paid": "Paid by the buyer for these items",
+      "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
+      "issued-by": "Issued by Mondapac on behalf of the seller.",
+      "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
+      "open": "View invoice",
+      "buyer-withheld": "Only the buyer's own copy shows their name."
+    },
     "unavailable": {
       "card": "Cannot supply an item?",
       "hint": "If you cannot send some units, mark them unavailable. The customer is refunded straight away and the refund comes out of your earnings.",
@@ -5174,10 +5278,10 @@
       "refunded-commission": "Commission returned",
       "disputes": "Disputes",
       "seller-cashback": "Cashback to exclusive customers",
-      "commission-tax": "Tax on commission",
-      "refunded-commission-tax": "Tax on commission returned",
+      "commission-tax": "GST on commission",
+      "refunded-commission-tax": "GST on commission returned",
       "seller-points": "Extra points for buyers",
-      "seller-points-tax": "Tax on extra points"
+      "seller-points-tax": "GST on extra points"
     },
     "col": {
       "when": "Date",
@@ -5196,12 +5300,12 @@
       "dispute-reinstate": "Dispute: amount returned",
       "cashback-seller": "Cashback to exclusive customers",
       "refund-cashback-seller": "Cashback returned",
-      "commission-tax": "Tax on commission",
-      "refund-commission-tax": "Tax on commission returned",
+      "commission-tax": "GST on commission",
+      "refund-commission-tax": "GST on commission returned",
       "seller-points": "Extra points for buyers",
-      "seller-points-tax": "Tax on extra points",
+      "seller-points-tax": "GST on extra points",
       "refund-seller-points": "Extra points returned",
-      "refund-seller-points-tax": "Tax on extra points returned"
+      "refund-seller-points-tax": "GST on extra points returned"
     },
     "more": "Load more",
     "more-failed": "More rows could not be loaded. Try again.",
@@ -6039,8 +6143,15 @@
       "food-facts-confirmation-due": "Are the <strong>food facts</strong> of a product still correct? Please check them",
       "commission-rate-changed": "{moment, select, scheduled {From {day}, your <strong>commission</strong> changes from {from} to {to}} cancelled {The <strong>commission</strong> change on {day} is cancelled. It stays {from}} started {Your <strong>commission</strong> is now {to}. It was {from}} other {Your <strong>commission</strong> changed}}",
       "exclusive-commission-changed": "{moment, select, scheduled {From {day}, the <strong>commission for new exclusive customers</strong> changes. Your exclusive customers of today keep their terms} cancelled {The change of the <strong>commission for exclusive customers</strong> on {day} is cancelled} started {The <strong>terms for new exclusive customers</strong> are better now} other {The <strong>commission for exclusive customers</strong> changed}}",
+      "payout-setting-changed": "{moment, select, scheduled {From {day}, new <strong>{term}</strong>: {to} instead of {from}} cancelled {The change of your <strong>{term}</strong> on {day} is cancelled. It stays: {from}} started {New <strong>{term}</strong> since {day}: {to} instead of {from}} other {Your <strong>{term}</strong> changed}}",
+      "smallest-payout-changed": "{moment, select, scheduled {From {day}, your <strong>smallest payout</strong> is {way, select, higher {higher} other {lower}}} cancelled {The change of your <strong>smallest payout</strong> on {day} is cancelled. It stays as it is} started {Your <strong>smallest payout</strong> is {way, select, higher {higher} other {lower}} since {day}} other {Your <strong>smallest payout</strong> changed}}",
       "dispute-deadline-changed": "The <strong>time to contact us about a disputed payment</strong> {change, select, earlier {is shorter} later {is longer} other {changed}} for disputes opened from {day}. Open disputes keep the date they have",
       "other": "You have a new notification"
+    },
+    "payout-term": {
+      "name": "{setting, select, payout_days {payout days} payout_time {payout time} payout_hold_carrier {hold after a courier delivery} payout_hold_seller_click {hold after you mark an order as delivered} payout_approval {approval of payouts} other {payout terms}}",
+      "hold": "{days, plural, one {# day} other {# days}}",
+      "approval": "{by, select, us {we approve each payout} other {automatic}}"
     },
     "category": {
       "orders": "Orders",
@@ -6853,6 +6964,7 @@
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
         "zone-missing": "Your store's time zone is not set, so payouts cannot be scheduled yet.",
         "second-factor-required": "The store owner needs two-step sign-in on before payouts can be sent.",
+        "business-id-recheck": "We are checking your business number again before we send your payout. Contact support if this takes more than a few days.",
         "unknown": "Your next payout is not on its way yet."
       },
       "block-short": {
@@ -6862,7 +6974,8 @@
         "cooling-off": "Bank account changed recently",
         "payouts-paused": "Payouts paused",
         "zone-missing": "Store time zone not set",
-        "second-factor-required": "Two-step sign-in needed"
+        "second-factor-required": "Two-step sign-in needed",
+        "business-id-recheck": "Business number being checked"
       }
     },
     "held": {
@@ -7304,7 +7417,8 @@
         "order-alerts": "Order alerts",
         "team": "Members",
         "certificates": "Certificates",
-        "gst-status": "GST status"
+        "gst-status": "GST status",
+        "seller-terms": "Seller terms"
       }
     },
     "load-error": {
@@ -7973,6 +8087,7 @@
         "title": "Special commission rate",
         "loading": "Loading commission…",
         "rule": "Your commission on exclusive customers is {rate}% instead of {standard}% for {n, plural, one {# month} other {# months}} from each customer's sign-up.",
+        "rule-gst": "{how, select, included {These rates include GST.} other {GST of {rate}% is added to the commission.}}",
         "this-month": "Savings this month",
         "last-12": "Savings in the last 12 months",
         "zone": "Months are counted in {zone}. A negative month means commission was given back after refunds.",
@@ -8164,6 +8279,21 @@
           {
             "label": "Packing slips",
             "href": "/orders/packing-slips"
+          }
+        ]
+      },
+      "orders-sellerOrderId-invoice": {
+        "title": "Invoice",
+        "about": "The invoice Mondapac issued in your name for this order.",
+        "good": [
+          "The buyer has this invoice in their account. Their copy can also show their name.",
+          "The delivery is not in the sums: Mondapac supplies it.",
+          "An invoice never changes. Every refund of items gets a note of its own, after the invoice."
+        ],
+        "related": [
+          {
+            "label": "Orders",
+            "href": "/orders"
           }
         ]
       },
@@ -8682,6 +8812,17 @@
           "You don't need a certificate to send your seller application.",
           "Available to you lists the certificates you can apply for. Open one to see its requirements before you start.",
           "If we haven't approved an issuer for your certificate yet, you can suggest one when you add it."
+        ],
+        "related": []
+      },
+      "settings-seller-terms": {
+        "title": "Seller terms",
+        "about": "The terms between you and Mondapac, and where the store owner accepts a new version.",
+        "good": [
+          "You can read the terms here at any time. They are available in English only.",
+          "When we ask you to accept a new version, the email and the notice on the Dashboard name the last day.",
+          "Only the store owner can accept the terms.",
+          "If your sales stop because a new version was not accepted, they open again as soon as the owner accepts it. Orders you already have go on as usual, and you are still paid for them."
         ],
         "related": []
       },
@@ -10277,6 +10418,8 @@
         "discount": "Discount",
         "buyer": "Buyer pays",
         "commission": "Commission ({rate})",
+        "commission-included": "Commission ({rate}, GST included)",
+        "commission-tax": "GST on commission ({rate})",
         "receive": "You receive"
       },
       "error": {
@@ -10417,6 +10560,8 @@
         "price": "Price",
         "you-pay": "You pay of the discount",
         "commission": "Commission ({rate})",
+        "commission-included": "Commission ({rate}, GST included)",
+        "commission-tax": "GST on commission ({rate})",
         "receive": "You receive",
         "without": "You receive without the campaign",
         "buyer": "Buyer pays",

@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Invoice } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import {
   ORDER_VIEW_PERMISSION,
@@ -59,6 +60,8 @@ export type OrderDetailPage =
       readonly notes: readonly SellerNote[] | null;
       /** The order timeline, oldest first; null when it did not load. */
       readonly activity: readonly ActivityEvent[] | null;
+      /** Whether an invoice was issued for the order (tax 3.1); false when it cannot be read. */
+      readonly hasInvoice: boolean;
     }
   | { readonly kind: 'no-access'; readonly session: SellerSession }
   | { readonly kind: 'not-found'; readonly session: SellerSession }
@@ -73,7 +76,7 @@ export async function loadOrderDetailPage(sellerOrderId: string): Promise<OrderD
   if (!session.permissionKeys.includes(ORDER_VIEW_PERMISSION)) {
     return { kind: 'no-access', session };
   }
-  const [result, disputes, notes, activity] = await Promise.all([
+  const [result, disputes, notes, activity, invoices] = await Promise.all([
     serverGet<SellerOrderView>(`ordering/seller/orders/${sellerOrderId}`),
     loadOwnDisputes(),
     serverGet<{ readonly notes: readonly SellerNote[] }>(
@@ -82,6 +85,7 @@ export async function loadOrderDetailPage(sellerOrderId: string): Promise<OrderD
     serverGet<{ readonly events: readonly ActivityEvent[] }>(
       `ordering/seller/orders/${sellerOrderId}/activity`,
     ),
+    serverGet<InvoicesAnswer>(`ordering/seller/orders/${sellerOrderId}/invoices`),
   ]);
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'not-found') return { kind: 'not-found', session };
@@ -96,7 +100,31 @@ export async function loadOrderDetailPage(sellerOrderId: string): Promise<OrderD
     // The notes and the timeline are extras: when they cannot be read the order still shows.
     notes: notes.kind === 'ok' ? notes.body.notes : null,
     activity: activity.kind === 'ok' ? activity.body.events : null,
+    hasInvoice: invoices.kind === 'ok' && (invoices.body.invoices?.length ?? 0) > 0,
   };
+}
+
+interface InvoicesAnswer {
+  readonly invoices: readonly Invoice[];
+}
+
+export type InvoicePage =
+  | { readonly kind: 'ok'; readonly invoice: Invoice }
+  | { readonly kind: 'no-access' | 'none' | 'unavailable' };
+
+/** The invoice of one paid order; another shop's order answers `none`, like one without an invoice. */
+export async function loadInvoicePage(sellerOrderId: string): Promise<InvoicePage> {
+  const gate = await requireSession();
+  if (gate.kind === 'unavailable') return { kind: 'unavailable' };
+  const { session } = gate;
+  if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+  if (!session.permissionKeys.includes(ORDER_VIEW_PERMISSION)) return { kind: 'no-access' };
+  const read = await serverGet<InvoicesAnswer>(`ordering/seller/orders/${sellerOrderId}/invoices`);
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  if (read.kind === 'not-found') return { kind: 'none' };
+  if (read.kind !== 'ok') return { kind: 'unavailable' };
+  const invoice = read.body.invoices[0];
+  return invoice === undefined ? { kind: 'none' } : { kind: 'ok', invoice };
 }
 
 /** At most this many orders on one printed set of slips (the list's selection limit). */

@@ -4,7 +4,9 @@ import {
   chainAt,
   changeReason,
   directionsOf,
+  directionOf,
   earliestDay,
+  fieldsOf,
   hasStarted,
   isTooFar,
   isWorseForSellers,
@@ -13,6 +15,7 @@ import {
   previewSales,
   sameValue,
   startOfDay,
+  type MarketCommissionSetting,
   type MarketCommissionVersion,
 } from './market-commission-change';
 
@@ -22,17 +25,18 @@ import {
 const RULE = { reductionBps: 5000, floorBps: 300, months: 12 };
 const at = (iso: string) => Temporal.Instant.from(iso);
 const BRISBANE = 'Australia/Brisbane';
+const CAP = 100_000;
+const parse = (setting: MarketCommissionSetting, raw: unknown) =>
+  parseCommissionValue(fieldsOf(setting, CAP), raw);
 
 describe('a commission value an admin asks for', () => {
   it('takes exactly the numbers of its setting, in their limits', () => {
-    expect(parseCommissionValue('general-rate', { rateBps: 0 }).value).toEqual({ rateBps: 0 });
-    expect(parseCommissionValue('general-rate', { rateBps: 3000 }).value).toEqual({
+    expect(parse('general-rate', { rateBps: 0 }).value).toEqual({ rateBps: 0 });
+    expect(parse('general-rate', { rateBps: 3000 }).value).toEqual({
       rateBps: 3000,
     });
-    expect(parseCommissionValue('exclusive-customer', RULE).value).toEqual(RULE);
-    expect(parseCommissionValue('dispute-lead-days', { leadDays: 14 }).value).toEqual({
-      leadDays: 14,
-    });
+    expect(parse('exclusive-customer', RULE).value).toEqual(RULE);
+    expect(parse('dispute-lead-days', { leadDays: 14 }).value).toEqual({ leadDays: 14 });
   });
 
   it.each([
@@ -47,11 +51,19 @@ describe('a commission value an admin asks for', () => {
     ['exclusive-customer', { ...RULE, reductionBps: 10_001 }, ['value.reductionBps']],
     ['exclusive-customer', { ...RULE, months: 61 }, ['value.months']],
     ['exclusive-customer', { reductionBps: 5000 }, ['value.floorBps', 'value.months']],
+    ['payout-hold-carrier', { number: 6 }, ['value.number']],
+    ['payout-hold-carrier', { number: 61 }, ['value.number']],
+    ['payout-minimum', { number: CAP + 1 }, ['value.number']],
+    ['payout-minimum', { number: 0 }, ['value.number']],
+    ['payout-days', { number: 0 }, ['value.number']],
+    ['payout-days', { number: 128 }, ['value.number']],
+    ['payout-time', { number: 1440 }, ['value.number']],
+    ['payout-approval', { number: 2 }, ['value.number']],
     ['dispute-lead-days', { leadDays: 0 }, ['value.leadDays']],
     ['dispute-lead-days', { leadDays: 15 }, ['value.leadDays']],
     ['dispute-lead-days', { leadDays: 3, rateBps: 1500 }, ['value']],
   ] as const)('refuses %s %j', (setting, raw, paths) => {
-    const parsed = parseCommissionValue(setting, raw);
+    const parsed = parse(setting, raw);
     expect(parsed.value).toBeNull();
     expect(parsed.issues?.map(({ path }) => path)).toEqual(paths);
   });
@@ -74,10 +86,9 @@ describe('a commission value an admin asks for', () => {
       { field: 'floorBps', direction: 'same' },
       { field: 'months', direction: 'worse' },
     ]);
-    const notice = (after: typeof RULE) =>
-      noticeHoursOf(directionsOf('exclusive-customer', RULE, after));
-    expect(notice(mixed)).toBe(720);
-    expect(notice({ ...RULE, reductionBps: 6000 })).toBe(72);
+    expect(noticeHoursOf(directionOf('exclusive-customer', RULE, mixed))).toBe(720);
+    expect(noticeHoursOf('better')).toBe(72);
+    expect(noticeHoursOf('neutral')).toBe(0);
     expect(isWorseForSellers('exclusive-customer', null, RULE)).toBe(false);
     expect(isWorseForSellers('exclusive-customer', RULE, null)).toBe(true);
     expect(sameValue('exclusive-customer', RULE, { ...RULE })).toBe(true);
@@ -88,7 +99,7 @@ describe('a commission value an admin asks for', () => {
       const [before, after] = [{ leadDays: 3 }, { leadDays }];
       const directions = directionsOf('dispute-lead-days', before, after);
       expect(directions).toEqual([{ field: 'leadDays', direction: 'neutral' }]);
-      expect(noticeHoursOf(directions)).toBe(0);
+      expect(noticeHoursOf(directionOf('dispute-lead-days', before, after))).toBe(0);
       expect(isWorseForSellers('dispute-lead-days', before, after)).toBe(false);
     }
     expect(sameValue('dispute-lead-days', { leadDays: 3 }, { leadDays: 3 })).toBe(true);

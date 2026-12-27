@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { visibleNavItems } from '@mondapac/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -35,6 +35,8 @@ const wrap = (node: React.ReactNode) => (
 beforeEach(() => call.mockReset());
 afterEach(cleanup);
 
+const NONE = { followUp: false, sellers: false, payouts: false, heldMoney: false };
+
 describe('connected account detail', () => {
   const detail = (over: Partial<ConnectedAccountDetail> = {}): ConnectedAccountDetail => ({
     ...row({ requirementsDue: 1, requirementsPastDue: true }),
@@ -46,7 +48,7 @@ describe('connected account detail', () => {
   });
 
   it('shows the fields and the change history', () => {
-    render(wrap(<AccountDetail account={detail()} />));
+    render(wrap(<AccountDetail account={detail()} csrfToken="c" access={NONE} />));
     expect(screen.getByRole('heading', { name: 'Cedar Lane Halal Meats' })).toBeTruthy();
     expect(screen.getByText('Requirements past due')).toBeTruthy();
     const items = screen.getAllByRole('listitem').map((li) => li.textContent);
@@ -54,8 +56,56 @@ describe('connected account detail', () => {
     expect(items[1]).toContain('First bank account added');
   });
 
+  it('checks the account now, shows what it read and says so', async () => {
+    const ready = detail({ status: 'enabled', ready: true, requirementsDue: 0 });
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { outcome: 'checked', bankCompared: true, account: ready },
+    });
+    const access = { followUp: true, sellers: true, payouts: true, heldMoney: true };
+    render(
+      wrap(
+        <AccountDetail
+          account={detail({ status: 'restricted', ready: false })}
+          csrfToken="c"
+          access={access}
+        />,
+      ),
+    );
+    const id = encodeURIComponent(ready.sellerId);
+    expect(
+      within(screen.getByRole('navigation', { name: 'Links of this seller' }))
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      `/sellers/${id}`,
+      `/payouts?sellerId=${id}&status=all`,
+      `/held-money?sellerId=${id}`,
+    ]);
+    expect(screen.getByRole('button', { name: 'Remind seller' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText('Enabled')).toBeTruthy();
+    // Nothing is left for the seller to do.
+    expect(screen.queryByRole('button', { name: 'Remind seller' })).toBeNull();
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `payments/admin/connected-accounts/${id}/check`,
+      undefined,
+      'c',
+    );
+  });
+
   it('says so when nothing changed', () => {
-    render(wrap(<AccountDetail account={detail({ changes: [], sellerName: null })} />));
+    render(
+      wrap(
+        <AccountDetail
+          account={detail({ changes: [], sellerName: null })}
+          csrfToken="c"
+          access={NONE}
+        />,
+      ),
+    );
     expect(screen.getByText('No changes recorded.')).toBeTruthy();
     expect(screen.getByRole('heading', { name: 'Unnamed seller' })).toBeTruthy();
   });

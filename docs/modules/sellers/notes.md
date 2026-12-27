@@ -257,6 +257,42 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   name is FE-20261225-sell-area-check-suburb. The benefit "You set your own delivery" was removed: in AU an
   admin sets a seller's delivery methods.
 
+## The waiting list of closed areas (seller sign-up PR 1.4, 2026-12-26)
+
+Under a "not yet" of the postcode check a visitor can leave an address and gets **one** mail when sellers are taken at
+that postcode. Then the row goes. Table: data design 3.16. Security conditions: Hassan 6 of the journey's review.
+
+- **Routes**, all rule `anonymous`, population customer, strict per-origin class `anonymous-identity`, `no-store`:
+  `POST /sellers/area-waiting-list` (`{ email, postcode, consentVersion }`, answers `accepted` or `open`), and `/link`, `/confirm`,
+  `/leave` with `{ token }`. The token is in the body and, on the site, in the URL fragment, so it reaches no log. Neither the address,
+  the postcode nor the token is logged.
+- **Nobody learns whether an address is known.** Every request makes a new unconfirmed row and one mail; a row that exists stays until
+  the new one is confirmed. Over the cap of an address the answer is still `accepted`, and no mail goes out.
+- **Caps** per 24 hours, counted in this order, each in its own unit: 10 a place, 3 a mailbox (`+tags` count together), 500 a Market (alert
+  at 80%). Accepted (Hassan): on a day when the Market's 500 are used up, a mailbox with three requests that day gets `accepted` where
+  another gets 429. That shows requests of the day, never who is on the list.
+- **Confirming needs a press.** Mail scanners open links, so opening the page only reads. The token is `w1.<id>.<HMAC>`, always the same for a
+  row and not stored; the Market is in the HMAC. The same link leaves the list. A link that is over, used up or invented answers `gone`.
+- **What a person agreed to** is stored as a version (`AREA_WAITING_CONSENT_VERSIONS`). The words are `sell.waiting.consent` of the buyer
+  site; its test pins the words to the version. They name no number of months, because the period is a setting.
+- **The mail is found by a job, not by an event** (`sellers.notify-opened-areas`, every 10 minutes). The brief named an event of the switch. The
+  job reads which waiting postcodes take sellers *now*, so it also covers a postcode added to an open area, a new area and seller sign-up
+  that opens later. It sends only while the Market's seller sign-up is open, because the mail says "you can sign up".
+- **Once.** A row is claimed (`mail_attempts`, `next_mail_at`) before its mail and deleted after it, 100 a run. A crash between the two can send a
+  second mail 15 minutes later. A mail that fails is tried six times over about four days; then the row goes with an error log
+  (`sellers.notify-opened-areas.given-up`).
+- **Clean-up** `sellers.purge-area-waiting`, every hour: unconfirmed after 48 hours; confirmed after the months of the law rule
+  `area-waiting-list` (ADR-0076; 12 to start with, 1 to 36), asked before each batch. A legal hold keeps the confirmed rows only from this
+  clean-up: unconfirmed rows still go, a person can still leave, and the row still goes after its mail.
+- **Admins see numbers, never addresses:** `GET sellers/admin/service-areas/switches` answers `waitingCount` for each area, as the areas are drawn now, and
+  `waitingOutside` with the ten postcodes most people wait in outside every area. The window that turns an area's sign-up on says how many
+  people get the mail.
+- **Off** in a Market without `sellers.areaWaitingList`, and while the Market's seller sign-up is closed: no form, and a request answers
+  503. The links of mails sent before go on working, so a person can always leave.
+- Before sign-up opens to the public: the Privacy policy names the list (FE-20261226-privacy-names-the-seller-waiting-list).
+- Not built: the same mail for a seller who signed up already and waits as `outside-service-area`
+  (FE-20261226-area-open-mail-for-signed-up-sellers).
+
 ## The choice of activities is mandatory, and the reason of a rejection (seller sign-up PR 0.2, 2026-12-25)
 
 - The draft part `activity` (the seller's own choice, `seller_activity_requests`) is mandatory for a first
@@ -421,10 +457,9 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
 - **The zone.** A waiting seller's hours are in the zone of the application it sent last (`ownZoneOf`). Every
   other reader uses the approved zone only, so these hours, the text and the logo reach nobody before the
   approval, and are simply there after it.
-- **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
-  is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
-  refusal stays until a Market has a retention period (the conditions in
-  `docs/modules/catalog/notes.md` for drafts and their prices are met).
+- **Open since 2026-12-27** in every Market whose purge is on (`sellers.applicationRetention.purge`, below): without it
+  nothing would ever delete what a seller that is never approved saved. `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes it on
+  a stack without a release: a waiting seller then sees only two-step sign-in, and what it saved stays.
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
@@ -439,17 +474,15 @@ Panel only: no API change, no migration.
   sent us" take the place of the steps. Every other status keeps the steps. Rules in `ux.md` 3.1b.
 - **What is open.** The panel has no switch of its own (`apps/seller/src/server/prepare-store.ts`). It reads the hours, the store
   profile and the product options, and leaves out what the API refuses. So with
-  `SELLER_DRAFTING_BEFORE_APPROVAL` off, as in every deployed environment today, only two-step sign-in shows.
+  drafting closed only two-step sign-in shows.
 - **Menu and search.** A pending seller's menu shows Seller account, Products, Opening hours and Store profile, each
   only while open, also after a withdrawal or a request for changes. The answer of the store profile stands for the
   products too. These are two short reads on each page of a pending seller, none for any other seller. A read that
   fails or takes over 1.5 s hides its item; the waiting page then says that it could not check.
-- **When PR 0.6b lifts the switch:** remove the two "Off by default" notes in `apps/docs` (`seller/get-started/submit.md`,
-  `setup-steps.md`).
 
 ## The purge of abandoned applications (ADR-0071; seller sign-up PR 0.6b, 2026-12-26)
 
-- **Off.** `sellers.purge-abandoned-files` runs every six hours and deletes nothing until a Market sets
+- **On in AU since 2026-12-27.** `sellers.purge-abandoned-files` runs every six hours in a Market that sets
   `sellers.applicationRetention.purge` to `true` in `config/markets`. How long is the law rule `seller-applications` on
   Settings > Rules (ADR-0076): 6 months unfinished and 12 months rejected to start with, counsel's answer of 2026-12-26. It
   is asked again before each seller, so a legal hold stops a run under way. Design: domain design 8.4, data design 10.
@@ -462,12 +495,22 @@ Panel only: no API change, no migration.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
-- **Before a Market is switched on:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); FE-20261226-purge-applications-keeps-held-evidence; and the words
-  of the rule (`law-rules.rule.seller-applications` in the admin panel, and its page in `apps/docs`), which say that
-  the clean-up is off. Also close the gap between the purge asking `identity` for the last activity and its delete:
+- **Holds.** A hold on `seller-applications` stops all of it. While `tax-status-evidence` is on hold or cannot be read, an
+  application with a GST evidence file stays, whole. Both are asked again before each seller. An upload that was never
+  used for a change is no evidence yet: its own sweep deletes it after a day, also on hold.
+  A hold stops the next seller, not one already marked as purged: the deletions in the other modules (products, prices,
+  certificates, lists, terms, accounts) follow from the event and finish, so that no half of an application is left.
+- **Emergency stop, without a release:** put `seller-applications` on legal hold (Settings > Rules).
+  `SELLER_DRAFTING_BEFORE_APPROVAL=off` closes drafting only; the purge goes on.
+- **Before the first release with `purge: true`, AU included, and before another Market:** migrate, then stop every older
+  worker and API node before a new worker starts, unless they all run main of 2026-12-27 (`0cf94e27`) or later. An older node has no subscriber for
+  the event: the application would be gone and its drafts, prices, certificates or accounts would stay.
+- **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
+- **Still open:** the gap between the purge asking `identity` for the last activity and its delete:
   an invitation, or one more application (R-7), that an admin records in between is lost with the file, and the
-  owner may already have the mail (Hassan, PR 2652).
+  owner may already have the mail (Hassan, PR 2652). Now that drafting is open to waiting sellers, a product draft, a price
+  or a certificate saved in that gap is lost too. Accepted for the merge: the gap is short, only a never-approved seller silent for
+  months is reached, and the same address can apply again. Later `identity` refuses both once the purge has marked the seller.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
@@ -686,6 +729,34 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   every node and both panels run decision 3.8. The words of the warning are approved by john (26 Dec 2026); no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.
 
+## New Seller terms (lawyer's answer 10, 2026-12-27)
+
+- **The rule** `seller-terms-acceptance` (ADR-0076; `not-asked`, `remind-only` or `stop-sales`, 30 days, a reminder 7 days before) says
+  what a new version of the Seller terms asks of approved sellers. It starts as `not-asked` in every Market: a release asks and stops nobody.
+- **The request** is a row of `sellers.terms_requests`, one open per seller (unique index). What the seller was told (version, day, zone)
+  never changes; only the stamps of the reminder, the stop and the end do. `due_at` is the start of the day after the last day, in the
+  seller's zone. Rules in `domain/terms-request.ts`.
+- **The job** `sellers.ask-seller-terms`, every 15 minutes per Market, compares every approved seller with what `legal` knows of the published
+  version. It tells at most 500 sellers a run; the rest wait, and their days start when they are asked. Each telling is
+  `sellers.terms-notice-due.v1` in the unit of its stamp; `sellers.send-terms-mail` writes the mail to the owner from the state at that moment.
+- **The stop is read live.** `sellingEligibility` compares `due_at` with the clock and the rule (reason `terms-not-accepted`), so a milder
+  rule or an acceptance opens the seller at once, without the job. It does not depend on the switch of the GST gate. `approved` stays
+  true, so payouts and orders go on. The sweep of the buying gate tells `search`.
+- **Only a seller that was told is stopped.** The mail that asks stamps `told_at` in the unit that marks its delivery; without it nothing
+  reminds or stops, and after two days the seller is asked again with all its days. A mail that would leave on a later day than the request
+  (in the seller's zone) is not sent, because the days would be short: the same second request follows. The admin's card says so. An approved seller without
+  an owner to mail is never stopped, and leaves one closed row every two days.
+- **A newer version** replaces an open request with fresh days, but a request that already stopped the seller hands its past `due_at` on.
+- **Faults.** The rule cannot be read: a request of a buyer does not stop anybody (logged), the system twin gets `sellers.unavailable`, and
+  the job fails and changes nothing. No published page: open requests are closed.
+- **Who accepts:** the Seller Owner only (`legal.seller-terms.accept`), at Settings > Seller terms. Every member sees the notice on Home.
+- **Terms the panel cannot draw** (a picture) let nobody accept, while the days run: the page editor warns, but nothing refuses to publish them
+  (`FE-20261227-seller-terms-refuse-unreadable`). Settle it before `stop-sales`.
+- **Watch the log** `sellers.buying-gate.terms-rule-failed`: while it lasts, stopped sellers sell to buyers again.
+- **Before the rule asks anybody:** john approves the mails (`sellers.seller-terms.*`). Before `stop-sales`: publish the Seller terms without
+  "The stop of sales is not in use yet." (section 12 of the seed), and let sellers accept that version.
+- **Release.** Migration, API and worker on every node, then both panels.
+
 ## The seller reports a change of its GST status (tax section PR 4.1, ADR-0073 decision 2.6, 2026-12-27)
 
 - **Page.** Seller panel, Settings, GST status (`/settings/gst`): the answer in force, its state, and one report. Seller Owner only
@@ -711,3 +782,11 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   `sellers.limit_locks`; hard bounds in `domain/minimum-order.ts` and in a CHECK.
 - Seeing it needs `sellers.seller.view`; changing it needs the protected key `sellers.minimum-order-limit.manage`.
 - A seller's saved minimum above a lowered limit stays and keeps working; the limit is checked when a seller saves one.
+
+## The business number before a payout (accounting 1.7, 2026-12-27)
+
+- `SELLER_BUSINESS_RECHECK.businessRechecksOf` (rule `system`, only for the payout run) reads the stored register answers
+  about the number of the APPROVED revision; it asks the register nothing. Rules: `domain/business-recheck.ts`.
+- An "active" answer counts for two rounds of the monthly check, 60 days at most, so a seller is not held on the days
+  the monthly check needs to get round. A definite negative counts at any age until a later "active".
+- `no-register` when the Market has no register; the payout side decides what that means.

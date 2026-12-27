@@ -9,6 +9,10 @@ import { ListSellerAccessDecisions } from '../../src/modules/identity/applicatio
 import { SellerAccountSummaries } from '../../src/modules/identity/application/use-cases/seller-account-summaries.use-case';
 import { SellerIdsByState } from '../../src/modules/identity/application/use-cases/seller-ids-by-state.use-case';
 import { SELLER_ACCESS_CONTRACT } from '../../src/modules/identity/contracts/seller-access.contract';
+import { SellerOwnersSecondFactor } from '../../src/modules/identity/application/use-cases/seller-owners-second-factor.use-case';
+import { SELLER_OWNER_SECOND_FACTOR } from '../../src/modules/identity/contracts/seller-owner-second-factor.contract';
+import { BusinessRecheckQuery } from '../../src/modules/sellers/application/use-cases/business-recheck.use-case';
+import { SELLER_BUSINESS_RECHECK } from '../../src/modules/sellers/contracts/seller-business-recheck.contract';
 import { SELLER_TAX_REGISTRATION } from '../../src/modules/sellers/contracts/seller-tax-registration.contract';
 import { SellerTaxRegistration } from '../../src/modules/sellers/application/use-cases/seller-tax-registration.use-case';
 import { TAX_FACADE, TAX_PREVIEW_FACADE } from '../../src/modules/tax';
@@ -162,6 +166,21 @@ describe('anonymous and system use cases are not reachable over HTTP', () => {
     expect(offenders).toEqual([]);
     expect(
       allowed.filter((entry) => entry.name.startsWith('sellers.approved-seller-zones')),
+    ).toEqual([]);
+  });
+
+  it('never lets a controller depend on the two payout prerequisites (accounting 1.7)', () => {
+    const forbidden = new Set<unknown>([
+      SellerOwnersSecondFactor,
+      SELLER_OWNER_SECOND_FACTOR,
+      BusinessRecheckQuery,
+      SELLER_BUSINESS_RECHECK,
+    ]);
+
+    expect(
+      controllers()
+        .filter(({ dependencies }) => dependencies.some((dependency) => forbidden.has(dependency)))
+        .map(({ name }) => name),
     ).toEqual([]);
   });
 

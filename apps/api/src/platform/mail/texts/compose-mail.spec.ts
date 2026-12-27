@@ -455,6 +455,10 @@ it.each([
   ['win-back', {}],
   ['points-change', { 'until-then': 'condition', 'button-note': 'shared' }],
   [
+    'terms-change',
+    { opening: 'condition', 'nothing-to-do': 'condition', 'not-agreed': 'condition' },
+  ],
+  [
     'credit-settled',
     {
       subject: 'safety',

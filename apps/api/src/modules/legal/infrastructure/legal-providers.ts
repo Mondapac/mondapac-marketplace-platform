@@ -1,6 +1,10 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import {
+  BUYER_TERMS_REPOSITORY,
+  type BuyerTermsRepository,
+} from '../application/ports/buyer-terms.repository';
 import { CONSENT_POLICY, type ConsentPolicy } from '../application/ports/consent-policy';
 import {
   MARKETING_CONSENT_REPOSITORY,
@@ -16,6 +20,7 @@ import {
 } from '../contracts/legal-page-versions';
 import { ConfigConsentPolicy } from './config-consent-policy';
 import { PageVersionsRegistry } from './legal-page-versions-registry';
+import { PrismaBuyerTermsRepository } from './prisma-buyer-terms.repository';
 import { PrismaMarketingConsentRepository } from './prisma-marketing-consent.repository';
 import { PrismaSellerAcceptanceRepository } from './prisma-seller-acceptance.repository';
 
@@ -37,6 +42,12 @@ export const legalProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SellerAcceptanceRepository =>
       new PrismaSellerAcceptanceRepository(prisma),
+  },
+  {
+    provide: BUYER_TERMS_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BuyerTermsRepository =>
+      new PrismaBuyerTermsRepository(prisma),
   },
   {
     provide: LEGAL_PAGE_VERSIONS,

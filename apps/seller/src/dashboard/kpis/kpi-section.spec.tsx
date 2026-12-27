@@ -168,7 +168,11 @@ describe('the seller KPI cards', () => {
     expect(button.getAttribute('aria-expanded')).toBe('false');
     fireEvent.click(button);
     expect(button.getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByText(/after commission, refunds and cashback you fund/)).toBeTruthy();
+    expect(
+      screen.getByText(
+        /after commission, any GST on that commission, refunds and cashback you fund/,
+      ),
+    ).toBeTruthy();
   });
 });
 

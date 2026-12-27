@@ -142,6 +142,12 @@ each the number on that chip of the Orders list. The chip and the count share on
   (`prisma migrate resolve --rolled-back <the migration>`) and deploy again. The migrations are
   `20261225186770_ordering_seller_orders_open_to_ship_index` and `20261225186780_ordering_seller_orders_shipped_index`.
 
+## The tax on the commission (27 Dec 2026, tax section PR 3.4)
+
+- Checkout freezes `TaxAnswer.commission` on the order (`commission_tax_rate_bps`, `commission_tax_method`), or leaves both null: such an order
+  never gets a tax on its commission later. The two tax calls of a checkout must agree on it, or no order opens.
+- The ledger facts of a paid seller order carry it (`commissionTax`). Nothing else reads it. Rule and reason: ADR-0073, note on PR 3.4.
+
 ## The tax of a discounted line (26 Dec 2026)
 
 - A goods line is taxed on its price less the **seller's** share of the discount. The share Mondapac pays lowers it only where the Market's

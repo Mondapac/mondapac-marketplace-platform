@@ -1,11 +1,11 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { BuyingGateState, BuyingGateStateRepository } from '../application/ports/buying-gate';
-import { BUYING_CLOSED_REASONS, type BuyingClosedReason } from '../domain/buying-gate';
+import { BUYING_GATE_REASONS, type BuyingGateReason } from '../domain/buying-gate';
 
-function reasonOf(value: string | null): BuyingClosedReason | null {
+function reasonOf(value: string | null): BuyingGateReason | null {
   if (value === null) return null;
-  const reason = BUYING_CLOSED_REASONS.find((known) => known === value);
+  const reason = BUYING_GATE_REASONS.find((known) => known === value);
   if (reason === undefined) throw new Error('sellers buying gate: an invalid reason is stored');
   return reason;
 }

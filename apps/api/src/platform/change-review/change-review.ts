@@ -43,9 +43,18 @@ export interface AppliedChange {
   readonly subjectKind: string;
   /** Which item of the kind changed (a setting code, a role id, ...); `[A-Za-z0-9._:-]`, 128 at most. */
   readonly subjectRef: string;
-  /** The values before and after the change (see `isChangeReviewValues`; never a secret). */
+  /**
+   * The values before and after the change (see `isChangeReviewValues`; never a secret). A module that
+   * cancels changes puts the change's `id` in `after`: {@link SystemRequestRecorder.closeReview} finds it by that.
+   */
   readonly before: ChangeReviewValues;
   readonly after: ChangeReviewValues;
+  /**
+   * The admin did not make this change: they cancelled a later one, and this value stays. They can neither
+   * decide the request nor withdraw it, because a withdrawal would undo what others decided. It is stored
+   * as `keptValue` in `after`, a name no module may use for a field of its own.
+   */
+  readonly kept?: true;
   /**
    * The admin's note from the save dialog, as received: checked here (1 to 500 characters), and
    * only when the area is reviewed in the Market (pass whatever the request carried, even none).
@@ -69,6 +78,16 @@ export interface ProposedChange {
   readonly after: ChangeReviewValues;
   readonly note: unknown;
   readonly risk?: ChangeReviewRisk;
+}
+
+/** A change the owning module cancelled before it started (see {@link SystemRequestRecorder.closeReview}). */
+export interface CancelledChange {
+  readonly subjectKind: string;
+  readonly subjectRef: string;
+  /** The `id` in the change's `after`. */
+  readonly changeId: string;
+  /** Why it was cancelled, checked by the caller (1 to 500 characters). */
+  readonly reason: string;
 }
 
 export interface RecordedRequest {
@@ -120,6 +139,16 @@ export interface SystemRequestRecorder {
   ): Promise<Result<RecordedRequest | null, RecordFailure>>;
 
   /**
+   * The owning module took back a change that had not started yet, by its own cancel action: closes the
+   * review of that change and makes the requests it superseded the subject's latest again, as a withdrawal
+   * in System requests does. Without it an author could bury a change under one they cancel. Runs inside
+   * the caller's open unit, as `openReview` does. Answers false when no open request holds the change
+   * (approved already, or never opened): what the subject holds now may then have no open review, and the
+   * caller decides whether it needs one.
+   */
+  closeReview(context: CallContext, change: CancelledChange): Promise<boolean>;
+
+  /**
    * Whether the area is reviewed in the context's Market and at which risk: the page asks for a
    * note on save only when it is. Opens a read-only unit of its own (never inside the caller's);
    * a store that cannot be read answers the area's default.
@@ -167,15 +196,19 @@ export const SYSTEM_ACTION_PROPOSER = Symbol('SYSTEM_ACTION_PROPOSER');
  * - `gone`: the subject no longer exists, nothing was written;
  * - `not-permitted`: the deciding admin may not make this change in the owning module (for
  *   example a revert that would switch AI back on without the AI setting's own key), nothing
- *   was written.
+ *   was written;
+ * - `starting`: the change comes into force within minutes and can no longer be stopped before it,
+ *   nothing was written: decide once it started.
  */
-export type RevertOutcome = 'reverted' | 'changed-since' | 'gone' | 'not-permitted';
+export type RevertOutcome = 'reverted' | 'changed-since' | 'gone' | 'not-permitted' | 'starting';
 
 export interface RevertRequest {
   readonly requestId: Id<'SystemRequest'>;
   readonly subjectRef: string;
   readonly before: ChangeReviewValues;
   readonly after: ChangeReviewValues;
+  /** As {@link AppliedChange.kept}: `after` is a value that stays, `before` the one it had replaced. */
+  readonly kept?: true;
 }
 
 /**

@@ -73,9 +73,11 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 - <i class="i-arrow-left"></i> **Refund in progress:** it is held until the refund is finished.
 - <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery.
 
-## When Mondapac changes the commission
+## When Mondapac changes the commission or your payouts
 
 If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. If your store has its own agreed rate, a change of the general rate does not touch it.
+
+The same is true for your payouts: the payout days and time, the smallest payout, how long your money is held, and whether we check each payout. We tell you at least 30 days before you are paid on fewer days, from a higher smallest payout, or after a longer hold. A new holding period is only for orders placed after it starts. Other changes, such as another payout time, you see in **Notifications** when they start.
 
 ## Give the numbers to your accountant
 
@@ -91,7 +93,15 @@ Under **Payout history**, tick the payouts, or none for the whole list, then sel
 
 One jar in the order arrived broken, and Mondapac refunds the customer $20.00. The ledger adds a refund of − $20.00 and gives back the commission on it, $2.00. You keep $72.00.
 
-Your own commission is on the page of each offer. If tax is added to the commission, the ledger shows it as its own line, **Tax on commission**. After an order is ready you cannot refund it yourself: contact Mondapac.
+Your own commission is on the page of each offer. See the next part for GST on it. After an order is ready you cannot refund it yourself: contact Mondapac.
+
+## GST on the commission
+
+This is off by default. It starts on the day Mondapac is registered for GST, and only for orders placed from then on.
+
+GST is then added to the commission, also when your store is not registered for GST. With 15% commission on a sale of $100.00 before GST, the commission is $15.00 and the GST on it is $1.50, so $16.50 is taken. The ledger shows two lines, **Commission** and **GST on commission**. When a customer is refunded, you get back both: **Commission returned** and **GST on commission returned**.
+
+You see it before you sell, too: in **What you receive** on the page of an offer, and in the sample sales of your discounts and of Mondapac's campaigns, as two lines, for example **Commission (15%)** and **GST on commission (10%)**.
 
 ## If something goes wrong
 
@@ -102,4 +112,5 @@ Your own commission is on the page of each offer. If tax is added to the commiss
 | "Your payout is waiting for a check by Mondapac."                   | We check the first payout of every store, and large payouts | Wait. We contact you if we need something                                   |
 | "You changed your bank account recently."                           | Payouts wait for a time after a change, to protect you | Wait until the day shown. If you did not change it, contact Mondapac at once     |
 | "The store owner needs two-step sign-in on before payouts can be sent." | The owner's account is not protected yet         | The owner turns it on under [Security](/seller/settings/profile-and-security/)     |
+| "We are checking your business number again before we send your payout." | We have no recent answer from the business register that your ABN is active. This check is off by default: see [Payout account](/seller/accounting/payout-account/) | Check that your ABN is active in the business register. If this takes more than a few days, contact Mondapac |
 | A payout with the status **Failed**                                 | The bank did not accept it                           | We contact you. Check your bank account on Stripe                                  |

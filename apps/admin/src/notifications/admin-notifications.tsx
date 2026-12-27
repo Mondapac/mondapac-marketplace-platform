@@ -43,6 +43,7 @@ import {
   ORDER_CREDIT_STUCK,
   WALLET_BOOKS_MISMATCH,
   COMMISSION_CHANGE,
+  SELLER_SETTING_CHANGE,
   WALLET_LIMIT_CHANGED,
   CANCELS_HELD,
   EMAIL_CODE_CAP,
@@ -99,6 +100,7 @@ const LOOK: Readonly<
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [COMMISSION_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
+  [SELLER_SETTING_CHANGE]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [MAIL_TEXT_CHANGED]: { icon: 'alert-circle', tone: 'attention', category: 'emails' },
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
@@ -140,7 +142,7 @@ function hrefOf(notice: AdminNotice): string | null {
     return '/reviews';
   }
   if (
-    notice.kind === SELLER_REFUND_LIMIT_REACHED &&
+    (notice.kind === SELLER_REFUND_LIMIT_REACHED || notice.kind === SELLER_SETTING_CHANGE) &&
     notice.params.sellerId !== undefined &&
     UUID.test(notice.params.sellerId)
   ) {
@@ -398,12 +400,16 @@ export function AdminNotifications({
           action: (notice.params.action ?? 'other').replaceAll('-', '_'),
         });
       case COMMISSION_CHANGE:
-        return t.rich('kind.commission-change', {
-          strong,
-          decision: notice.params.decision ?? 'scheduled',
-          // ICU select keys take no dash.
-          setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
-        });
+      case SELLER_SETTING_CHANGE:
+        return t.rich(
+          `kind.${notice.kind === COMMISSION_CHANGE ? 'commission' : 'seller-setting'}-change`,
+          {
+            strong,
+            decision: notice.params.decision ?? 'scheduled',
+            // ICU select keys take no dash.
+            setting: (notice.params.setting ?? 'other').replaceAll('-', '_'),
+          },
+        );
       case EMAIL_CODE_CAP:
         return t.rich('kind.email-code-cap', {
           strong,

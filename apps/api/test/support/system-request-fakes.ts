@@ -2,6 +2,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type {
   AppliedChange,
+  CancelledChange,
   PolicyArea,
   ProposedChange,
   ProposeFailure,
@@ -24,6 +25,7 @@ import type {
  */
 export class RecordingReview implements SystemRequestRecorder, SystemActionProposer {
   readonly opened: AppliedChange[] = [];
+  readonly closed: CancelledChange[] = [];
   readonly proposed: ProposedChange[] = [];
   private readonly waiting = new Map<string, number>();
   readonly asked: PolicyArea[] = [];
@@ -40,6 +42,7 @@ export class RecordingReview implements SystemRequestRecorder, SystemActionPropo
   reset(): void {
     this.reviewed.clear();
     this.opened.length = 0;
+    this.closed.length = 0;
     this.proposed.length = 0;
     this.waiting.clear();
     this.asked.length = 0;
@@ -96,6 +99,15 @@ export class RecordingReview implements SystemRequestRecorder, SystemActionPropo
         reviewDueAt: Temporal.Instant.from('2026-11-08T10:00:00Z'),
       }),
     );
+  }
+
+  /** Closes the newest opened change with this id in its `after`, once. */
+  closeReview(_context: CallContext, change: CancelledChange): Promise<boolean> {
+    const open = this.opened.some(({ after }) => after.id === change.changeId);
+    const again = this.closed.some(({ changeId }) => changeId === change.changeId);
+    if (!open || again) return Promise.resolve(false);
+    this.closed.push(change);
+    return Promise.resolve(true);
   }
 
   openReview(

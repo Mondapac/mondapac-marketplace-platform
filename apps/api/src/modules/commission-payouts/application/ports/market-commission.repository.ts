@@ -1,6 +1,7 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { ExclusiveCommissionRule } from '../../domain/commission';
 import type { DatedValue } from '../../domain/market-commission';
+import type { DatedPayoutNumbers } from '../../domain/payout-settings';
 import type {
   CommissionedSales,
   MarketCommissionVersion,
@@ -19,6 +20,9 @@ export interface MarketCommissionRepository {
    * a checkout never waits for one.
    */
   versions(market: MarketContext): Promise<StoredMarketCommission>;
+
+  /** The same for the payout settings; an empty list means that setting was never changed. */
+  payoutNumbers(market: MarketContext): Promise<DatedPayoutNumbers<number>>;
 
   /** The same for the lead days of a seller's dispute deadline. */
   disputeLeadDays(market: MarketContext): Promise<readonly DatedValue<number>[]>;

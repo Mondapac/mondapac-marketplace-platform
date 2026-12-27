@@ -1,17 +1,15 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type {
-  AdminConsentState,
+  AdminCustomerConsent as Consent,
   CustomerConsentFailure,
 } from '../../contracts/customer-consent.facade';
 import { LEGAL_CUSTOMER_CONSENT_VIEW } from '../../contracts/permissions';
-import { readAdminCustomerConsent } from '../admin-customer-consent';
-import type { LegalDependencies } from '../legal-dependencies';
-
-type Consent = { readonly channels: readonly AdminConsentState[] };
+import { readAdminCustomerConsent, type AdminConsentDependencies } from '../admin-customer-consent';
 
 /**
- * `legal.admin-customer-consent`: one customer's current marketing consent per channel, for the
+ * `legal.admin-customer-consent`: one customer's current marketing consent per channel and the
+ * version of the Terms of use they accepted, for the
  * customer page (customers management phase 2b). Rule `permissions
  * [legal.customer-consent.view]`, a platform admin not acting as anyone. Facade only.
  */
@@ -27,7 +25,7 @@ export class AdminCustomerConsent extends UseCase<
 
   constructor(
     gate: UseCaseGate,
-    private readonly deps: LegalDependencies,
+    private readonly deps: AdminConsentDependencies,
   ) {
     super(gate);
   }

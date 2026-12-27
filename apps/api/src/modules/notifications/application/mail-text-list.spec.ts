@@ -275,8 +275,10 @@ describe.each(['AU', 'ZZ'] as const)('the list of the emails in market %s', (cod
   it('turns the pages with a total, or with Previous and Next', async () => {
     const first = await list({ pageSize: '40' });
     expect(first).toMatchObject({ page: 1, pageSize: 40, hasNext: true });
-    const last = await list({ pageSize: '40', page: '3', paging: 'prev-next' });
-    expect([last.total, last.hasNext, last.items.length]).toEqual([null, false, first.total! - 80]);
+    const pages = Math.ceil(first.total! / 40);
+    const last = await list({ pageSize: '40', page: String(pages), paging: 'prev-next' });
+    const left = first.total! - (pages - 1) * 40;
+    expect([last.total, last.hasNext, last.items.length]).toEqual([null, false, left]);
   });
 
   it('writes the list, or the chosen rows, in a file', async () => {

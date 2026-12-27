@@ -176,7 +176,9 @@ import { ListSellerAccounts } from './application/use-cases/list-seller-accounts
 import { SellerAccountSummaries } from './application/use-cases/seller-account-summaries.use-case';
 import { SellerAccessStates } from './application/use-cases/seller-access-states.use-case';
 import { SellerIdsByState } from './application/use-cases/seller-ids-by-state.use-case';
+import { SELLER_OWNER_SECURITY_READER } from './application/ports/seller-owner-security.reader';
 import { SELLER_ACCOUNT_READER } from './application/ports/seller-account-reader';
+import { sellerOwnerSecurityReaderProvider } from './infrastructure/sellers/prisma-seller-owner-security.reader';
 import { sellerAccountReaderProvider } from './infrastructure/sellers/prisma-seller-account-reader';
 import { DisableAdminAccount } from './application/use-cases/disable-admin-account.use-case';
 import { DisableCustomerAccount } from './application/use-cases/disable-customer-account.use-case';
@@ -238,6 +240,7 @@ import { DescribeSellerStatus } from './application/use-cases/describe-seller-st
 import { ListRegisteredSellers } from './application/use-cases/list-registered-sellers.use-case';
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
+import { CustomerNameOf } from './application/use-cases/customer-name-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
@@ -296,6 +299,7 @@ import { RequestSellerVerification } from './application/use-cases/request-selle
 import { ResetPassword } from './application/use-cases/reset-password.use-case';
 import { SeedRoles } from './application/use-cases/seed-roles.use-case';
 import { SellerAccessOf } from './application/use-cases/seller-access-of.use-case';
+import { SellerOwnersSecondFactor } from './application/use-cases/seller-owners-second-factor.use-case';
 import { SellerAccessOfSystem } from './application/use-cases/seller-access-of-system.use-case';
 import { SellerApprovedSpans } from './application/use-cases/seller-approved-spans.use-case';
 import { SellerApprovedSpansSystem } from './application/use-cases/seller-approved-spans-system.use-case';
@@ -379,6 +383,10 @@ import { MARKET_LANGUAGES, type MarketLanguages } from '../../platform/languages
 import { PANEL_LANGUAGES, type PanelLanguages } from '../../platform/languages/panel-languages';
 import { IDENTITY_PERMISSIONS, PLATFORM_ROLE_DELETE } from './contracts/permissions';
 import { SELLER_ACCESS_CONTRACT } from './contracts/seller-access.contract';
+import {
+  SELLER_OWNER_SECOND_FACTOR,
+  type SellerOwnerSecondFactorReader,
+} from './contracts/seller-owner-second-factor.contract';
 import { IDENTITY_AUDIT_ACTIONS } from './domain/audit';
 import { IDENTITY_EVENTS } from './domain/events';
 import {
@@ -447,6 +455,7 @@ const PORT = {
   accounts: ACCOUNT_REPOSITORY,
   adminAccounts: ADMIN_ACCOUNT_READER,
   sellerAccounts: SELLER_ACCOUNT_READER,
+  ownerSecurity: SELLER_OWNER_SECURITY_READER,
   sellerTeam: SELLER_TEAM_READER,
   sessions: SESSION_REPOSITORY,
   agentAccess: AGENT_ACCESS_READER,
@@ -817,6 +826,7 @@ function useCaseProvider<D, U>(
     ...creditConfirmationProviders,
     adminAccountReaderProvider,
     sellerAccountReaderProvider,
+    sellerOwnerSecurityReaderProvider,
     {
       provide: AUTHENTICATOR,
       inject: [UNIT_OF_WORK, SESSION_REPOSITORY, SESSION_TOKENS, CLOCK],
@@ -1612,6 +1622,7 @@ function useCaseProvider<D, U>(
       grants: true,
     }),
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
+    useCaseProvider(CustomerNameOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
     useCaseProvider(AdminAccountSettled, {
@@ -1700,6 +1711,7 @@ function useCaseProvider<D, U>(
       sellerAccess: true,
       decisions: true,
     }),
+    useCaseProvider(SellerOwnersSecondFactor, { unitOfWork: true, ownerSecurity: true }),
     useCaseProvider(ListRegisteredSellers, { unitOfWork: true, sellerAccess: true }),
     useCaseProvider(NotifyAccessReviewers, {
       unitOfWork: true,
@@ -2962,6 +2974,7 @@ function useCaseProvider<D, U>(
         ConfirmSellerSecondFactor,
         ContactEmailOf,
         CustomerLanguageOf,
+        CustomerNameOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         SettledPlatformAdmins,
@@ -3013,6 +3026,7 @@ function useCaseProvider<D, U>(
         confirmSellerSecondFactor: ConfirmSellerSecondFactor,
         contactEmailOf: ContactEmailOf,
         customerLanguageOf: CustomerLanguageOf,
+        customerNameOf: CustomerNameOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         settledPlatformAdmins: SettledPlatformAdmins,
@@ -3064,6 +3078,7 @@ function useCaseProvider<D, U>(
           confirmSellerSecondFactor,
           contactEmailOf,
           customerLanguageOf,
+          customerNameOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           settledPlatformAdmins,
@@ -3108,6 +3123,14 @@ function useCaseProvider<D, U>(
           adminSendCustomerPasswordReset,
           describeSocialSignIn,
         }),
+    },
+    // Only the payout adapter of commission-payouts may import this one (dependency-cruiser).
+    {
+      provide: SELLER_OWNER_SECOND_FACTOR,
+      inject: [SellerOwnersSecondFactor],
+      useFactory: (owners: SellerOwnersSecondFactor): SellerOwnerSecondFactorReader => ({
+        ownersSecured: (context, sellerIds) => owners.execute(context, { sellerIds }),
+      }),
     },
     {
       // The calls only `sellers` may consume (ADR-0022 decision 6): a token of their own,
@@ -3249,6 +3272,7 @@ function useCaseProvider<D, U>(
     JOB_CALL_CONTEXTS,
     IDENTITY_FACADE,
     SELLER_ACCESS_CONTRACT,
+    SELLER_OWNER_SECOND_FACTOR,
     STEP_UP_SOURCE,
     STEP_UP_CONSUMER_SOURCE,
     // Bound by settings' SignInSwitchesBindingModule (settings keeps the switches).

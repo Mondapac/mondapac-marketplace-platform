@@ -13,6 +13,7 @@ export interface PayoutCursor {
   readonly blockReason: BlockReason | null;
   readonly evaluatedAt: Temporal.Instant | null;
   readonly updatedAt: Temporal.Instant;
+  /** One more with every lock: a caller that read the cursor before sees that somebody was there. */
   readonly version: number;
 }
 
@@ -60,8 +61,17 @@ export interface PayoutCursorRepository {
     limit: number,
   ): Promise<readonly PayoutCursor[]>;
 
-  /** The seller's terms changed: the next slot is worked out again at the next run. */
-  invalidate(market: MarketContext, sellerId: Id<'Seller'>, now: Temporal.Instant): Promise<void>;
+  /**
+   * Other payout days or another time start at `startsAt`, for one seller or (null) the whole Market:
+   * nobody is looked at later than that. Takes the lock of each cursor first, so a run that worked out a
+   * slot from the schedule before finds its cursor moved and writes nothing.
+   */
+  lookAgainAt(
+    market: MarketContext,
+    sellerId: Id<'Seller'> | null,
+    startsAt: Temporal.Instant,
+    now: Temporal.Instant,
+  ): Promise<void>;
 }
 
 export const PAYOUT_CURSOR_REPOSITORY = Symbol('PAYOUT_CURSOR_REPOSITORY');

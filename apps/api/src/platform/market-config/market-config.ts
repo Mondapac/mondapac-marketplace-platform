@@ -938,7 +938,8 @@ function linkPagesOf(targets: object | undefined): string[] {
  */
 /**
  * `mailLayout.linkOrigins` holds the origin of every page the Market's mails link to (the
- * identity link pages and the notifications pages), so no real mail loses its button.
+ * identity link pages, the notifications pages and the sellers' waiting list), so no real mail loses its
+ * button.
  */
 function checkMailLinkOrigins(
   market: {
@@ -947,6 +948,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly sellers?:
+      { readonly areaWaitingList?: Readonly<Record<string, string>> | undefined } | undefined;
     readonly marketing?:
       { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
@@ -972,6 +975,7 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...Object.values(market.sellers?.areaWaitingList ?? {}),
     ...(market.marketing?.campaignEmails === undefined
       ? []
       : [market.marketing.campaignEmails.linkOrigin]),
@@ -1462,8 +1466,8 @@ const sellersSchema = z
      * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
      * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
      * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
-     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good; it stays off
-     * until its conditions are met (docs/modules/sellers/notes.md). Left out: no period and no purge.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good, and with it
+     * drafting before approval (conditions: docs/modules/sellers/notes.md). Left out: no period and neither.
      */
     applicationRetention: z
       .strictObject({
@@ -1472,6 +1476,12 @@ const sellersSchema = z
         purge: z.boolean(),
       })
       .optional(),
+    /**
+     * The pages the mails of the waiting list open (seller sign-up journey PR 1.4), on the storefront:
+     * `listPage` confirms an address or takes it off the list (`<page>#<token>`), `signUpPage` is where
+     * a seller signs up. Left out: the Market has no waiting list.
+     */
+    areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
@@ -2818,9 +2828,9 @@ const marketSchema = z
      * `refundCredit.enabled`: refunds with their tax reversal and credit note (tax step 3); off
      * (false or absent) until the registered tax agent confirms in writing and the owner turns it
      * on, so nothing reaches real money before.
-     * `invoice.enabled`: the order document is a numbered tax invoice (tax step 4); off (false or
-     * absent) it is an order confirmation without a number. Gap-free numbering is not built yet
-     * (AG-11), so switched on the document fails closed.
+     * `invoice.enabled`: each paid seller order gets a numbered invoice (tax 3.1), once the tax
+     * adviser's topic `tax-invoice` is open too. Off (false or absent) none is issued, and an order
+     * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.
@@ -2828,8 +2838,13 @@ const marketSchema = z
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
      * rule `platform-discount-tax` has a version in force. Absent: no rule, and an order with such a
      * discount is not placed.
-     * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
-     * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `commissionTaxMethod`: whether the tax on Mondapac's commission is added to it (`on-top`) or inside it
+     * (`included`), by the Market's tax adviser (ADR-0073 decision 7); it applies until the rule
+     * `commission-tax` has a version in force. Absent: no rule, and once Mondapac is registered and the
+     * adviser's answers are confirmed, no order is placed.
+     * `sellerRegistrationWarning`: when a seller who is not registered is told that its sales come near
+     * the limit to register (`thresholdMinor`, in minor units, sales of 12 months without tax). It
+     * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
      * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
      * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
@@ -2854,7 +2869,15 @@ const marketSchema = z
           .optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
-        sellerThresholdMinor: z.number().int().min(1).optional(),
+        commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
+        sellerRegistrationWarning: z
+          .strictObject({
+            thresholdMinor: z.number().int().min(1).max(1_000_000_000),
+            warnFromPercent: z.number().int().min(50).max(100),
+            refunds: z.enum(['not-subtracted', 'subtracted']),
+            projectionDays: z.number().int().min(30).max(365),
+          })
+          .optional(),
         adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),
@@ -2896,6 +2919,11 @@ const marketSchema = z
          * `loyalty.lossNoticeOn` needs it.
          */
         pointsPage: pageUrl.optional(),
+        /**
+         * The storefront's Terms of use, public: the link of the mail about a new version. The rule
+         * `buyer-terms-notice` (ADR-0076) exists only in a Market that has it.
+         */
+        termsPage: pageUrl.optional(),
         /**
          * Whether a customer chooses the kinds of marketing email in Settings (marketing plan
          * PR 5.1; read by `legal`). Off or absent: one choice for all kinds. Kinds a customer

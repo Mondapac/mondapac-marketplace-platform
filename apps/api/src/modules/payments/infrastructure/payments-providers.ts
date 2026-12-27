@@ -58,6 +58,16 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SHEET_WRITER, ExceljsSheetWriter, type SheetWriter } from '../../../platform/list-export';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import {
+  PAYOUT_ACCOUNT_REMINDER_STORE,
+  type PayoutAccountReminderStore,
+} from '../application/ports/payout-account-reminder-store';
+import { FOLLOW_UP_LIMITS_PORT, type FollowUpLimits } from '../application/ports/follow-up-limits';
+import { SELLER_STANDING, type SellerStanding } from '../application/ports/seller-standing';
+import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
+import { PrismaPayoutAccountReminderStore } from './prisma-payout-account-reminder-store';
+import { SellersSellerStanding } from './sellers-seller-standing';
+import { SubjectFollowUpLimits } from './subject-follow-up-limits';
 import { ConfigPaymentsPolicy } from './config-payments-policy';
 import { PrismaConnectedAccountListReader } from './prisma-connected-account-list.reader';
 import { SellersSellerNames } from './sellers-seller-names';
@@ -138,6 +148,23 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     provide: SELLER_NAMES,
     inject: [SELLERS_FACADE],
     useFactory: (sellers: SellersFacade): SellerNames => new SellersSellerNames(sellers),
+  },
+  {
+    provide: SELLER_STANDING,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerStanding => new SellersSellerStanding(sellers),
+  },
+  {
+    provide: FOLLOW_UP_LIMITS_PORT,
+    inject: [SubjectRateLimits],
+    useFactory: (counters: SubjectRateLimits): FollowUpLimits =>
+      new SubjectFollowUpLimits(counters),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_REMINDER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutAccountReminderStore =>
+      new PrismaPayoutAccountReminderStore(prisma),
   },
   {
     provide: SHEET_WRITER,
