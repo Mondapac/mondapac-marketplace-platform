@@ -646,7 +646,7 @@ export const SellerFilePurgedAudit = defineAuditAction({
   after: {
     reason: auditField.enumOf(['unfinished', 'rejected']),
     lastWorkAt: auditField.instant(),
-    keptDays: auditField.integer(),
+    keptMonths: auditField.integer(),
   },
 });
 

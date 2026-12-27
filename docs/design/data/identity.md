@@ -367,8 +367,8 @@ column added by that mini-review, not now.
 - Append-only for the application by privilege: `INSERT`, `SELECT` and `DELETE`, no `UPDATE`
   (section 7; H6). No trigger and no hash chain: unlike `audit_log` it has a retention, and the
   tamper-evident record of an admin's successful sign-in is its audit row (D 10.2).
-- **Retention: 90 days, with the full address** (H3). `identity.purge-expired` deletes `WHERE
-  market_id = $1 AND occurred_at < $now − 90 days`, one day of `occurred_at` per statement, on the
+- **Retention: the law rule `sign-in-records` (ADR-0076; 90 days to start with), with the full address** (H3). `identity.purge-expired` deletes `WHERE
+  market_id = $1 AND occurred_at < $now − the days of the rule`, one day of `occurred_at` per statement, on the
   index `(market_id, occurred_at)`. Safe to run twice and concurrently.
 - Index `(market_id, account_id, occurred_at)` (migration
   `20261016210000_identity_sign_in_records_account_index`): one account's records, newest first.

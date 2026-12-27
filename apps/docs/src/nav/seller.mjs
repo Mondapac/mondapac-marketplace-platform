@@ -7,6 +7,7 @@ export const seller = [
     icon: 'briefcase',
     items: pages('get-started', [
       'create-account',
+      'waiting-list',
       'setup-steps',
       'submit',
       'first-day',

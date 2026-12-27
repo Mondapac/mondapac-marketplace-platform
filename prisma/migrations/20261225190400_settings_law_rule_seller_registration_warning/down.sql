@@ -17,5 +17,7 @@ ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_seller_registration_warning_check",
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('invoice-limits', 'platform-discount-tax', 'tax-status-evidence', 'tax-year'));
+    "rule" IN ('area-waiting-list', 'behaviour', 'diet-reports', 'email-mark', 'invoice-limits',
+      'marketing-mail', 'plan-notice', 'platform-discount-tax', 'points-notice', 'seller-applications',
+      'sign-in-records', 'tax-status-evidence', 'tax-year', 'unverified-accounts', 'was-price'));
 COMMIT;

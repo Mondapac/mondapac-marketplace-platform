@@ -32,6 +32,7 @@ import {
 import { PROMOTIONS_MESSAGES_FACADE, PromotionsModule } from '../promotions';
 import { SELLERS_FACADE, SellersModule } from '../sellers';
 import { SETTINGS_FACADE, SettingsModule } from '../settings';
+import { MARKETING_MAIL_RULES } from './application/ports/marketing-mail-rules';
 import type { Clock } from '@mondapac/shared-kernel';
 import {
   changeActorSourceOf,
@@ -322,6 +323,7 @@ const MARKETING_PORTS: readonly [keyof MarketingDependencies, InjectionToken][] 
   ['tokens', UNSUBSCRIBE_TOKENS],
   ['clock', CLOCK],
   ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['rules', MARKETING_MAIL_RULES],
   ['sender', MAIL_SENDER_IDENTITY],
 ];
 
@@ -721,6 +723,7 @@ const CUSTOMER_PUSH_PORTS: readonly [keyof CustomerPushDependencies, InjectionTo
   ['transport', PUSH_TRANSPORT],
   ['legal', LEGAL_FACADE],
   ['policy', NOTIFICATIONS_POLICY],
+  ['rules', MARKETING_MAIL_RULES],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
 ];
@@ -750,6 +753,7 @@ const CAMPAIGN_PUSH_PORTS: readonly [keyof CampaignPushDependencies, InjectionTo
   ['policy', NOTIFICATIONS_POLICY],
   ['clock', CLOCK],
   ['slots', MARKETING_MAIL_SLOT_REPOSITORY],
+  ['rules', MARKETING_MAIL_RULES],
   ['customerDevices', CUSTOMER_PUSH_DEVICE_REPOSITORY],
   ['sealer', PUSH_SUBSCRIPTION_SEALER],
   ['push', PUSH_TRANSPORT],

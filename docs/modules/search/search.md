@@ -145,8 +145,9 @@ granted`). "For you": the Market's best sellers in the categories the shopper vi
   `{ amount: string, currency }`), `taxInclusive` and `specialEndsAt`. Never Cost.
 - **Was price:** `regularPrice` is a reference price shown struck through, so it is sent only when it
   is above the special, in its currency, and promotions' was-price rule allows it
-  (`PromotionsFacade.wasPricesEligible`, rule anonymous, called with the request's context; AU: the
-  unit sold at that price, and not on sale, on at least 28 of the last 90 days, Market settings). Otherwise it is
+  (`PromotionsFacade.wasPricesEligible`, rule anonymous, called with the request's context; the
+  unit sold at that price, and not on sale, on enough days of the window; both numbers are the rule
+  `was-price` on Settings > Rules, AU starts with 28 of 90). Otherwise it is
   `null` and the special is shown on its own. Promotions off, unavailable or failing is `null` too
   (fail closed), never 503; a refusal other than "promotions off" or a fault is logged
   (`search.was-price-check-failed`, codes only). Search never applies the rule itself (port

@@ -5,11 +5,12 @@ import type { AccessState } from '../../domain/seller-status';
 export const PURGE_REASONS = ['unfinished', 'rejected'] as const;
 export type PurgeReason = (typeof PURGE_REASONS)[number];
 
-/** Days a Market keeps an application of each kind after its last work; null keeps it for good. */
-export type ApplicationRetention = Readonly<Record<PurgeReason, number | null>>;
+/** Calendar months a Market keeps an application of each kind after its last work. */
+export type ApplicationRetention = Readonly<Record<PurgeReason, number>>;
 
 export interface ApplicationRetentionPolicy {
-  retentionOf(market: MarketContext): ApplicationRetention;
+  /** Null: purge nothing. In a unit of its own; asked again before every purge. */
+  retentionOf(context: CallContext): Promise<ApplicationRetention | null>;
 }
 
 /** A file that may be purged, as the selection read it. */

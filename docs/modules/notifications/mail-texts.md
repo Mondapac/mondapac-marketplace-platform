@@ -3,7 +3,7 @@
 Email texts plan PRs 0.1 and 0.3 (25 December 2026), 2.2, 2.3 and 2.4 (26 December 2026). Every mail the platform sends is in one
 registry. Every customer mail that `notifications` sends is cut into typed parts: 19 about orders, cart reminders and
 review requests (0.1), then the five automatic emails and the mail about the points program (0.3). So are the 15 mails
-of `catalog` to sellers (2.3), the nine of `certification` and the five of `sellers` (2.4), and
+of `catalog` to sellers (2.3), the nine of `certification` and the seven of `sellers` (2.4; two of them sign-up PR 1.4), and
 the eight of `notifications` to sellers, admins and support (2.2). So are the nine account and sign-in mails of a customer (1.2)
 and the 23 account mails of sellers, admins and agents (2.1). No text of a mail changed. PR 0.2 added
 the store of edited texts and the port that reads it (ADR-0075). PR 1.1 added the API to edit
@@ -13,7 +13,7 @@ Code: `apps/api/src/platform/mail/texts/`.
 
 ## The registry (`mail-registry.ts`)
 
-`MAILS` lists the 92 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
+`MAILS` lists the 94 mails with their id, recipient (`customer`, `seller`, `admin`, `agent`), topic, when they are
 sent, family, and their states when one mail says different things (for example the welcome mail
 of a seller with and without approval). Six security mails of admins and the mail that
 says that an email's text changed are `access: 'view-only'`.
@@ -98,7 +98,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
 - The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
 
-The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller-mails.ts`:
+The seven mails of `sellers` (PR 2.4, and `area-waiting-confirm` and `area-open` of seller sign-up PR 1.4) are composed in `sellers/application/seller-mails.ts`:
 
 - `application-receipt` has two states, `first` and `again`, each edited on its own.
 - Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
@@ -107,6 +107,8 @@ The five mails of `sellers` (PR 2.4) are composed in `sellers/application/seller
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
   The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
+- `area-waiting-confirm` and `area-open` go to a person without an account. Both have `paragraphs: 'fixed'`, and what we do with
+  the address (one email, then it is deleted; 48 hours) is locked (`condition`): it is what the person agreed to.
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.
 

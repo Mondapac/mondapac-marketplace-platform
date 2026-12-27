@@ -398,6 +398,7 @@ export const PUBLISH_CHECK: PublishCheck = {
   ],
   members: 58,
   everyoneElse: false,
+  noticeDays: 30,
   earliestStart: '2027-01-23T05:10:00Z',
   timeZone: 'Australia/Brisbane',
   canApplyToMembers: false,

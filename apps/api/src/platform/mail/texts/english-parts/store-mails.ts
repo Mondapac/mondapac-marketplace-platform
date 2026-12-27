@@ -95,6 +95,15 @@ const activities: readonly MailPart[] = [
     gap: 'line',
   },
 ];
+/** The button of a mail to somebody without an account: no sign-in, and never without its page. */
+const pageButton = (text: string, value: string): MailPart => ({
+  id: 'button',
+  type: 'button',
+  name: 'Button',
+  text,
+  value,
+  lock: null,
+});
 const activityDecision = (text: string): TextPart => ({
   ...condition(paragraph('decision', 'What was decided', text)),
   holdsNext: true,
@@ -199,6 +208,73 @@ export const MAIL_PARTS = {
       ),
     ],
     {},
+  ),
+  // The two mails of the waiting list (seller sign-up journey PR 1.4) go to people without an account.
+  // Locked: what they are asked, and what happens to their address.
+  'sellers.area-waiting-confirm': account(
+    [
+      subject('Confirm your email for the Mondapac seller waiting list'),
+      heading('Confirm your email'),
+      condition(
+        paragraph(
+          'request',
+          'What was asked for',
+          'Someone, hopefully you, asked us to email this address when Mondapac opens to sellers in postcode {postcode}.',
+          kept('postcode'),
+        ),
+      ),
+      condition(
+        paragraph(
+          'promise',
+          'What confirming means',
+          "Confirm your email and we'll send you one email when your area opens. We use your address only for that.",
+        ),
+      ),
+      pageButton('Confirm your email', 'link'),
+      condition(
+        paragraph(
+          'not-confirmed',
+          'What happens without it',
+          "The link confirms your email for 48 hours. If you don't confirm it, we delete your address and don't email you about this again.",
+        ),
+      ),
+      condition(
+        paragraph(
+          'leave',
+          'How to leave the list',
+          'Changed your mind later? Open the same link to take your address off the list.',
+        ),
+      ),
+      footerLine,
+    ],
+    {
+      postcode: '4119',
+      link: 'https://www.mondapac.com.au/sell/waiting-list#w1.sample',
+    },
+  ),
+  'sellers.area-open': account(
+    [
+      subject('Mondapac is open to sellers in postcode {postcode}', kept('postcode')),
+      heading("We're open in your area"),
+      condition(
+        paragraph(
+          'open',
+          'What has changed',
+          'Mondapac now takes sellers in postcode {postcode}. You can sign up and set up your store.',
+          kept('postcode'),
+        ),
+      ),
+      pageButton('Sign up to sell', 'signUpPage'),
+      condition(
+        paragraph(
+          'one-email',
+          'Why they got it, and what happens to the address',
+          "You asked us for this email. We won't email you about the waiting list again. Your address is no longer on it.",
+        ),
+      ),
+      footerLine,
+    ],
+    { postcode: '4119', signUpPage: 'https://www.mondapac.com.au/sell' },
   ),
 } as const satisfies Readonly<Record<string, MailTexts>>;
 

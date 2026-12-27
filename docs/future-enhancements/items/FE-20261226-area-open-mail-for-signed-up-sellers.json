@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-area-open-mail-for-signed-up-sellers",
+  "area": "seller",
+  "title": "Mail signed-up sellers when their area opens",
+  "desc": "The waiting list of seller sign-up PR 1.4 mails people without an account. A seller who signed up already and whose saved address is in a closed area (state outside-service-area) still learns it only on the next visit. Proposal E24: one mail per such seller, once, from the same job.",
+  "src": "docs/modules/sellers/ux.md 1.2 (E24), docs/design/domain/sellers.md 10",
+  "date": "2026-12-26",
+  "trig": "Before an area is opened after public sign-up has started",
+  "prio": "پایین",
+  "status": "موکول"
+}

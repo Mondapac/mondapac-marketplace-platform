@@ -359,7 +359,9 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   email change keeps the old address as a mark on the living account; the cut turns it into a one-way
   row). An address nobody confirmed leaves none, so nobody can mark somebody else. Accounts purged
   unverified leave none.
-- **How long.** `identity.erasedEmailMarkDays` of the Market (AU 730 days; a proposal of Hassan), cut
+- **How long.** The law rule `email-mark` (ADR-0076; it starts from `identity.erasedEmailMarkDays` of the Market, AU 730
+  days). A changed rule is for later erasures: a mark keeps the end it was written with. Without a rule no new mark is
+  written; when it cannot be read, the erasure waits. The end is cut
   back to the start of that month: the exact instant would lead to the erased account through its
   audit row. The hourly `identity.purge-expired` deletes the rest. **Before the first real erasure** a
   lawyer confirms the period and the privacy notice names the mark. The lawyer agreed to the 730 days (26 Dec 2026) and

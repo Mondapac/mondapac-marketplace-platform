@@ -17,7 +17,8 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { MemoryObjectStore } from '../../../../platform/storage/disk-object-store';
 import { FacadeSellerDraftWork } from '../../infrastructure/facade-seller-draft-work';
 import { LateBoundSellerDraftWork } from '../../infrastructure/late-bound-seller-draft-work';
-import { MarketConfigApplicationRetention } from '../../infrastructure/market-config-application-retention';
+import { FakeRetentionPeriods } from '../../../../../test/support/fake-retention-periods';
+import { RuleApplicationRetention } from '../../infrastructure/rule-application-retention';
 import type {
   AbandonedApplication,
   AbandonedApplicationStore,
@@ -42,6 +43,10 @@ import {
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
 const NOW = Temporal.Instant.from('2026-12-26T12:00:00Z');
 const daysAgo = (days: number) => NOW.subtract({ hours: 24 * days });
+/** On the UTC calendar: 26 June and 26 December of the years before. */
+const HALF_A_YEAR_AGO = Temporal.Instant.from('2026-06-26T12:00:00Z');
+const A_YEAR_AGO = Temporal.Instant.from('2025-12-26T12:00:00Z');
+const justBefore = (instant: Temporal.Instant) => instant.subtract({ milliseconds: 1 });
 const seller = (n: number) =>
   `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}` as Id<'Seller'>;
 
@@ -94,7 +99,7 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   let activity: Map<string, Temporal.Instant>;
   let asked: number[];
   let drafts: Map<Id<'Seller'>, DraftWork>;
-  let retention: ApplicationRetention;
+  let retention: ApplicationRetention | null;
   let accessFails: boolean;
   let draftsFail: boolean;
   let audit: InMemoryAuditTrail;
@@ -114,7 +119,7 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     activity = new Map();
     asked = [];
     drafts = new Map();
-    retention = { unfinished: 180, rejected: 365 };
+    retention = { unfinished: 6, rejected: 12 };
     accessFails = draftsFail = false;
     audit = new InMemoryAuditTrail(clock);
     outbox = new RecordingOutbox();
@@ -123,7 +128,7 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     useCase = new PurgeAbandonedApplications(gate, {
       unitOfWork: new FakeUnitOfWork(),
       abandoned: files,
-      retention: { retentionOf: () => retention },
+      retention: { retentionOf: () => Promise.resolve(retention) },
       standings: {
         standingsOf: (_context, ids) => {
           if (accessFails) return Promise.reject(new Error('identity'));
@@ -174,13 +179,15 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   };
   const nothing = { unfinished: 0, rejected: 0, kept: 0, failed: 0, accessNotErased: 0 };
 
-  // Reads the real Market files: it fails when a Market gets a period. Settle first what the notes of
-  // sellers list under "Before a Market gets a period" (certificates in review above all).
-  it('has no period in the checked-in Market files, and then reads and deletes nothing', async () => {
+  // Reads the real Market files: it fails when a Market switches the purge on. Settle first what the
+  // notes of sellers list under "Before a Market is switched on" (certificates in review above all).
+  it('is switched off in the checked-in Market files, and then reads and deletes nothing', async () => {
     add(1, 'pending', 5000);
     add(2, 'rejected', 5000);
-    retention = new MarketConfigApplicationRetention(markets).retentionOf(market);
-    expect(retention).toEqual({ unfinished: null, rejected: null });
+    const periods = new FakeRetentionPeriods();
+    retention = await new RuleApplicationRetention(markets, periods).retentionOf(system);
+    expect(retention).toBeNull();
+    expect(periods.asked).toEqual([]);
     expect(await run()).toEqual(nothing);
     expect(files.reads).toBe(0);
     expect(files.purged.size).toBe(0);
@@ -192,14 +199,14 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     add(4, 'rejected', 200);
     expect(await run()).toEqual({ ...nothing, unfinished: 1, rejected: 1, kept: 1 });
     expect([...files.purged]).toEqual([
-      [draft, { reason: 'unfinished', before: daysAgo(180).toString() }],
-      [rejected, { reason: 'rejected', before: daysAgo(365).toString() }],
+      [draft, { reason: 'unfinished', before: HALF_A_YEAR_AGO.toString() }],
+      [rejected, { reason: 'rejected', before: A_YEAR_AGO.toString() }],
     ]);
     expect(audit.entries).toEqual([
       expect.objectContaining({
         action: 'sellers.seller-file.purged',
         targetId: draft,
-        after: expect.objectContaining({ reason: 'unfinished', keptDays: 180 }) as unknown,
+        after: expect.objectContaining({ reason: 'unfinished', keptMonths: 6 }) as unknown,
       }),
       expect.objectContaining({ targetId: rejected }),
     ]);
@@ -211,12 +218,26 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     expect(discarded).toEqual([`${draft}/evidence`, `${rejected}/evidence`]);
   });
 
-  it('purges only the kind that has a period', async () => {
-    add(1, 'pending', 5000);
-    const rejected = add(2, 'rejected', 5000);
-    retention = { unfinished: null, rejected: 365 };
-    expect(await run()).toEqual({ ...nothing, rejected: 1, kept: 1 });
-    expect([...files.purged.keys()]).toEqual([rejected]);
+  it('takes its months from the law rule where the purge is on, and stops at a hold', async () => {
+    const on = {
+      get: () => ({ sellers: { applicationRetention: { purge: true } } }),
+    } as unknown as MarketRegistry;
+    const periods = new FakeRetentionPeriods();
+    const policy = new RuleApplicationRetention(on, periods);
+    expect(await policy.retentionOf(system)).toEqual({ unfinished: 6, rejected: 12 });
+    periods.held.add('seller-applications');
+    expect(await policy.retentionOf(system)).toBeNull();
+  });
+
+  it('asks for the period again before each deletion: a new hold stops the next one', async () => {
+    for (const n of [1, 2, 3]) add(n, 'pending');
+    const purge = files.purge;
+    files.purge = (...input) => {
+      retention = null;
+      return purge(...input);
+    };
+    expect(await run()).toEqual({ ...nothing, unfinished: 1 });
+    expect([...files.purged.keys()]).toEqual([seller(1)]);
   });
 
   it.each(['approved', 'suspended', null, 'a-new-state'])(
@@ -233,16 +254,16 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
     add(1, 'pending', 400, 10);
     drafts.set(add(2, 'pending'), { lastWorkAt: daysAgo(10), beyondDraft: false });
     // Exactly the period ago is not yet over it.
-    drafts.set(add(3, 'pending'), { lastWorkAt: daysAgo(180), beyondDraft: false });
-    drafts.set(add(4, 'pending'), { lastWorkAt: daysAgo(181), beyondDraft: false });
+    drafts.set(add(3, 'pending'), { lastWorkAt: HALF_A_YEAR_AGO, beyondDraft: false });
+    drafts.set(add(4, 'pending'), { lastWorkAt: justBefore(HALF_A_YEAR_AGO), beyondDraft: false });
     drafts.set(add(5, 'pending'), { lastWorkAt: null, beyondDraft: false });
     expect(await run()).toEqual({ ...nothing, unfinished: 2, kept: 3 });
     expect([...files.purged.keys()]).toEqual([seller(4), seller(5)]);
   });
 
   it('counts what identity knows as work: a new application, a new member, an invitation', async () => {
-    activity.set(add(1, 'pending'), daysAgo(180));
-    activity.set(add(2, 'pending'), daysAgo(181));
+    activity.set(add(1, 'pending'), HALF_A_YEAR_AGO);
+    activity.set(add(2, 'pending'), justBefore(HALF_A_YEAR_AGO));
     activity.set(add(3, 'rejected'), daysAgo(364));
     expect(await run()).toEqual({ ...nothing, unfinished: 1, kept: 2 });
     expect([...files.purged.keys()]).toEqual([seller(2)]);
@@ -311,7 +332,7 @@ describe.each(['AU', 'ZZ'] as const)('purge of abandoned applications in market 
   });
 
   it('reports an access that identity has not erased within a day, also without a period', async () => {
-    retention = { unfinished: null, rejected: null };
+    retention = null;
     files.late = 2;
     expect(await run()).toEqual({ ...nothing, accessNotErased: 2 });
     expect(logged).toHaveBeenCalledTimes(1);

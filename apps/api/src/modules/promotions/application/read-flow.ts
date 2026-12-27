@@ -256,7 +256,7 @@ export async function checkWasPrice(
       price: { amount: price.amountMinor, currency: price.currency },
     });
   }
-  const allowed = await soldLongEnoughAt(deps, context, settings, questions);
+  const allowed = await soldLongEnoughAt(deps, context, questions);
   const eligible = asks.map(() => false);
   asked.forEach((index, at) => (eligible[index] = allowed[at] === true));
   return ok(eligible);

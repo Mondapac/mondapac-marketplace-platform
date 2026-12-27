@@ -375,6 +375,10 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
+    "areaWaitingList": {
+      "listPage": "https://storefront.zz.test/sell/waiting-list",
+      "signUpPage": "https://storefront.zz.test/sell"
+    },
     "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,

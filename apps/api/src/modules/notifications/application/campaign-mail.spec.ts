@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import {
   identifiedSender,
+  marketingRules,
   MemoryMarketingMailSlots,
   NEVER_QUIET,
 } from '../../../../test/support/marketing-mail-fakes';
@@ -111,9 +112,8 @@ describe.each([['AU'], ['ZZ']] as const)('the mail of a campaign in market %s', 
           return Promise.resolve();
         },
       },
-      policy: Object.assign(Object.create(base) as ConfigNotificationsPolicy, {
-        marketingQuietHours: () => NEVER_QUIET,
-      }),
+      policy: base,
+      rules: marketingRules(() => NEVER_QUIET),
       tokens: new HmacUnsubscribeTokens(new Uint8Array(32).fill(3)),
       clock: new FixedClock(NOW),
       slots: new MemoryMarketingMailSlots(),
@@ -174,9 +174,7 @@ describe.each([['AU'], ['ZZ']] as const)('the mail of a campaign in market %s', 
     deps = {
       ...deps,
       sender: { isIdentified: () => Promise.resolve(false) },
-      policy: Object.assign(Object.create(deps.policy) as ConfigNotificationsPolicy, {
-        marketingQuietHours: () => null,
-      }),
+      rules: marketingRules(() => null),
     };
     expect(await sender().readiness(system, NOW)).toEqual({ senderReady: false, quiet: true });
     expect(await send()).toBe('held');

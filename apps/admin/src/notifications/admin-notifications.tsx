@@ -322,7 +322,7 @@ export function AdminNotifications({
           strong,
           // ICU select keys take no dash.
           rule: (notice.params.rule ?? 'other').replaceAll('-', '_'),
-          decision: notice.params.decision ?? 'scheduled',
+          decision: (notice.params.decision ?? 'scheduled').replaceAll('-', '_'),
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {

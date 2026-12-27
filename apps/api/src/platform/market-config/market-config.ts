@@ -491,8 +491,11 @@ const identitySchema = z
       account: throttleCounterSchema,
       origin: throttleCounterSchema,
     }),
-    /** Sign-in records are deleted this many days after the attempt (H3: 90). */
-    signInRecordRetentionDays: z.number().int().min(1).max(3650),
+    /**
+     * Sign-in records are deleted this many days after the attempt (H3: 90). This and the two periods
+     * below are the starting values of law rules (ADR-0076), with the limits of the rules.
+     */
+    signInRecordRetentionDays: z.number().int().min(30).max(730),
     /**
      * How long the one-way mark of an erased customer's address is kept, so that the same person
      * gets no second welcome or friend reward (marketing 3.2, R22). It ends at the start of the
@@ -934,7 +937,8 @@ function linkPagesOf(targets: object | undefined): string[] {
  */
 /**
  * `mailLayout.linkOrigins` holds the origin of every page the Market's mails link to (the
- * identity link pages and the notifications pages), so no real mail loses its button.
+ * identity link pages, the notifications pages and the sellers' waiting list), so no real mail loses its
+ * button.
  */
 function checkMailLinkOrigins(
   market: {
@@ -943,6 +947,8 @@ function checkMailLinkOrigins(
       readonly links: { readonly targets: Partial<Record<Population, object>> };
     };
     readonly notifications?: Readonly<Record<string, unknown>> | undefined;
+    readonly sellers?:
+      { readonly areaWaitingList?: Readonly<Record<string, string>> | undefined } | undefined;
     readonly marketing?:
       { readonly campaignEmails?: { readonly linkOrigin: string } | undefined } | undefined;
   },
@@ -968,6 +974,7 @@ function checkMailLinkOrigins(
           : [value],
       )
       .filter((value): value is string => typeof value === 'string' && /^https?:\/\//u.test(value)),
+    ...Object.values(market.sellers?.areaWaitingList ?? {}),
     ...(market.marketing?.campaignEmails === undefined
       ? []
       : [market.marketing.campaignEmails.linkOrigin]),
@@ -1442,17 +1449,25 @@ const sellersSchema = z
     taxEvidenceRetentionDays: z.number().int().min(1827).max(7305).optional(),
     /**
      * How long the application of a seller that was never approved is kept after its last change
-     * (sellers design 8.4; ADR-0071), before `sellers.purge-abandoned-files` deletes it for good.
-     * `unfinishedDays`: never sent, withdrawn, or sent back for changes. `rejectedDays`: finally
-     * rejected. A kind left out is never purged, and so is everything while the section is left out:
-     * the periods are a legal decision (docs/modules/sellers/notes.md). 30 days to 10 years.
+     * (sellers design 8.4; ADR-0071), until the law and tax rule `seller-applications` (ADR-0076) has a
+     * version in force. `unfinishedMonths`: never sent, withdrawn, or sent back for changes.
+     * `rejectedMonths`: finally rejected. 1 to 84, the limits of the rule.
+     * `purge` switches `sellers.purge-abandoned-files` on, which deletes them for good; it stays off
+     * until its conditions are met (docs/modules/sellers/notes.md). Left out: no period and no purge.
      */
     applicationRetention: z
       .strictObject({
-        unfinishedDays: z.number().int().min(30).max(3653).optional(),
-        rejectedDays: z.number().int().min(30).max(3653).optional(),
+        unfinishedMonths: z.number().int().min(1).max(84),
+        rejectedMonths: z.number().int().min(1).max(84),
+        purge: z.boolean(),
       })
       .optional(),
+    /**
+     * The pages the mails of the waiting list open (seller sign-up journey PR 1.4), on the storefront:
+     * `listPage` confirms an address or takes it off the list (`<page>#<token>`), `signUpPage` is where
+     * a seller signs up. Left out: the Market has no waiting list.
+     */
+    areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
      * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
@@ -2493,7 +2508,7 @@ const marketSchema = z
      * active fewer days than this, or a discount above this share, needs approval before the
      * promotion goes live (AU 30 days, 50 %). `wasPrice`: a struck-through earlier price is
      * allowed only if the product sold at that price on at least `minDaysAtPrice` of the last
-     * `windowDays` days (AU 28 of 90). `maxActivePromotionsPerSeller`: the most promotions one seller
+     * `windowDays` days (AU 28 of 90); a starting value only (ADR-0076). `maxActivePromotionsPerSeller`: the most promotions one seller
      * may have active or waiting for approval at once (AU 50), which also bounds what a quote reads. What the
      * tax adviser has not answered yet is not here: an admin records the answers in the panel
      * (`tax`, ADR-0073 decision 4). `giftWithPurchase` (absent means off): gifts with
@@ -2539,7 +2554,7 @@ const marketSchema = z
         newSellerDays: z.number().int().min(0).max(365),
         priorApprovalDiscountBps: z.number().int().min(1).max(10000),
         wasPrice: z.strictObject({
-          windowDays: z.number().int().min(1).max(365),
+          windowDays: z.number().int().min(30).max(365),
           minDaysAtPrice: z.number().int().min(1).max(365),
         }),
         giftWithPurchase: z.boolean().optional(),
@@ -2867,7 +2882,8 @@ const marketSchema = z
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from
-         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all.
+         * `quietFrom` until `quietUntil`. Without this section the Market sends none at all. A
+         * starting value only (ADR-0076).
          */
         marketingMail: z
           .strictObject({ quietFrom: clockTime, quietUntil: clockTime })

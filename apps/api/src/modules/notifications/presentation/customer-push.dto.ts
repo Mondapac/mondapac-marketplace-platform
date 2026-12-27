@@ -44,6 +44,26 @@ export class CustomerPushDeviceBody {
   current!: boolean;
 }
 
+class QuietHoursBody {
+  @ApiProperty({ description: '`HH:MM` in the time zone of the Market.' })
+  from!: string;
+  @ApiProperty({ description: '`HH:MM`; before `from` when the hours run past midnight.' })
+  until!: string;
+}
+
+export class MarketingLimitsBody {
+  @ApiProperty({
+    description: 'The most marketing messages in `windowDays` days, emails and notifications.',
+  })
+  perWindow!: number;
+  @ApiProperty()
+  windowDays!: number;
+  @ApiProperty({ description: 'The IANA name of the time zone of the Market.' })
+  timeZone!: string;
+  @ApiProperty({ type: QuietHoursBody, description: 'No marketing message leaves in these hours.' })
+  quiet!: QuietHoursBody;
+}
+
 export class OwnCustomerPushDevicesBody {
   @ApiProperty({
     nullable: true,
@@ -53,6 +73,12 @@ export class OwnCustomerPushDevicesBody {
   publicKey!: string | null;
   @ApiProperty({ description: 'The most devices one customer may turn on.' })
   limit!: number;
+  @ApiProperty({
+    type: MarketingLimitsBody,
+    nullable: true,
+    description: 'The limits to name beside the switch; null when there are none to name now.',
+  })
+  marketing!: MarketingLimitsBody | null;
   @ApiProperty({ description: 'Whether the customer agrees to marketing notifications now.' })
   granted!: boolean;
   @ApiProperty({ type: [CustomerPushDeviceBody], description: 'The own devices, newest first.' })

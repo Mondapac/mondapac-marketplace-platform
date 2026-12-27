@@ -1473,6 +1473,13 @@
     }
   },
   {
+    "type": "sellers.area-waiting-requested.v1",
+    "aggregateType": "area-waiting-entry",
+    "fields": {
+      "entryId": "id"
+    }
+  },
+  {
     "type": "sellers.handled-allergens-changed.v1",
     "aggregateType": "handled-allergens",
     "fields": {
@@ -1856,8 +1863,8 @@
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax|seller-registration-warning)",
-      "decision": "enumOf(scheduled|cancelled)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning)",
+      "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },
   {

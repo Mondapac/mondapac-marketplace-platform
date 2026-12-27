@@ -739,7 +739,8 @@
       "phone": {
         "title": "Notifications on this device",
         "offers": "Offers and news",
-        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most two marketing messages a week, emails included, and none at night. Turn it off here at any time.",
+        "body": "Get our offers, coupons and news on this phone or computer, even when the site is closed. We send at most {count, plural, one {# marketing message} other {# marketing messages}} in {days, plural, one {# day} other {# days}}, emails included, and none from {from} to {until} ({zone} time). Turn it off here at any time.",
+        "body-plain": "Get our offers, coupons and news on this phone or computer, even when the site is closed. Turn it off here at any time.",
         "others": "{count, plural, one {On for # other device.} other {On for # other devices.}}",
         "all-off": "Turn off on all devices",
         "done": {
@@ -2740,6 +2741,41 @@
       "unknown": "That doesn't look like a postcode. Check it and try again.",
       "throttled": "Too many checks. Please wait a minute and try again.",
       "failed": "We could not check this just now. Please try again. You can still create your account."
+    },
+    "waiting": {
+      "title": "Hear when we open in {postcode}",
+      "email": "Email",
+      "consent": "We'll email you a link to confirm your address. Then we'll email you once, when Mondapac opens to sellers in your area. We use your address only for that. We delete it after that email, if you don't confirm within 48 hours, or if your area stays closed for a long time. You can leave the list at any time with the link in our first email. <privacy>Privacy policy</privacy>",
+      "submit": "Email me when you open",
+      "pending": "Sending…",
+      "sent-title": "Check your email",
+      "sent": "We've sent a link to {email}. Open it within 48 hours to confirm your address. No email after a few minutes? Check your spam folder.",
+      "required": "Enter your email address.",
+      "format": "Enter an email address like name@example.com.",
+      "throttled": "Too many requests today. Please try again tomorrow.",
+      "failed": "We couldn't save this just now. Please try again.",
+      "link": {
+        "name": "Seller waiting list",
+        "checking": "Checking your link…",
+        "confirm-title": "Confirm your email",
+        "confirm-body": "Press the button and we'll email you once, when Mondapac opens to sellers in {postcode}.",
+        "confirm": "Confirm my email",
+        "confirming": "Confirming…",
+        "on-title": "You're on the waiting list",
+        "on-body": "We'll email you once, when Mondapac opens to sellers in {postcode}. To leave the list later, open the link in our email again.",
+        "leave": "Leave the list",
+        "leaving": "Leaving…",
+        "left-title": "You've left the waiting list",
+        "left-body": "We've deleted your address from the list. You can join again on the sell page.",
+        "gone-title": "This link no longer works",
+        "gone-body": "Your area may have opened, the address may have been taken off the list, or it wasn't confirmed within 48 hours. You can check your postcode again on the sell page.",
+        "missing-title": "Open the link in our email again",
+        "missing-body": "This page needs the full link from the email we sent you.",
+        "failed": "We couldn't do this just now. Please try again.",
+        "failed-title": "We couldn't check your link",
+        "retry": "Try again",
+        "sell-page": "Go to the sell page"
+      }
     },
     "benefits": {
       "certificate-title": "Certificate labels, checked by us",

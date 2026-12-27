@@ -5,7 +5,7 @@
   "desc": "The purge of abandoned applications (PR 0.6b) leaves rows in lists.saved_filters, lists.column_preferences, marketing.seller_sources and marketing.seller_referrals. A saved filter can hold text the person typed. Each module needs a handler of sellers.seller-file-purged.v1 that checks SELLER_PURGE_MARK, or a recorded reason why the row stays.",
   "src": "docs/design/data/sellers.md 10.3 (seller sign-up PR 0.6b)",
   "date": "2026-12-26",
-  "trig": "Before a Market gets a retention period (sellers.applicationRetention)",
+  "trig": "Before a Market switches that clean-up on (sellers.applicationRetention.purge)",
   "prio": "بالا",
   "status": "موکول"
 }
