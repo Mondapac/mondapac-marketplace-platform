@@ -97,6 +97,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -390,6 +391,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions: new PromotionsFacadeImplementation(

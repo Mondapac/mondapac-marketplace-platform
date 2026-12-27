@@ -345,6 +345,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'shipping/admin/delivery-settings/history',
     'shipping/admin/fleet-selection/history',
     'wallet/admin/settings/history',
+    // The dated limits and times of the wallet, and their latest changes.
+    'wallet/admin/limits',
+    'wallet/admin/limits/history',
     // The promotions settings page (promotions): the Market switch, the first-order discount and
     // free delivery (its switch, amounts and service areas), read again after a save.
     'promotions/admin/settings',
@@ -1004,6 +1007,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'storefront/admin/pages',
     // Admin store credit (wallet), behind a fresh two-step code.
     'wallet/admin/credits',
+    // Another value for a limit or time of the wallet; the code opens this one change only.
+    'wallet/admin/limits',
     // A fresh two-step code for one admin action (identity).
     'identity/admin/step-up/verify',
     // A new blog post, as a draft (blog).
@@ -1514,6 +1519,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Approve or cancel a change of a limit of the wallet, behind a code for that change.
+    'wallet/admin/limits/:id/approve',
+    'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
     // Cancel a change of the Market's commission before its start, behind a two-step code.

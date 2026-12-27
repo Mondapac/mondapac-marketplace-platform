@@ -4,18 +4,26 @@ import type {
   LawRulesView,
   LawRuleVersionView,
 } from '../application/use-cases/view-law-rules.use-case';
-import { LAW_RULE_NAMES, MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/law-rules';
+import {
+  LAW_RULE_NAMES,
+  LAW_RULE_OPTIONS,
+  MAX_REASON_LENGTH,
+  MIN_REASON_LENGTH,
+} from '../domain/law-rules';
 
-// Bodies of the law and tax rules routes (ADR-0076). Values are whole numbers by field name, amounts in
-// minor units of the Market's currency, instants UTC, days in the Market's time zone.
+// Bodies of the law and tax rules routes (ADR-0076). Values are whole numbers or one of a field's
+// options, by field name; amounts in minor units of the Market's currency, instants UTC, days in the
+// Market's time zone.
+
+type LawRuleValuesBody = Record<string, number | string>;
 
 const RULE = { enum: [...LAW_RULE_NAMES] };
 const VALUES = {
   type: Object,
-  additionalProperties: { type: 'number' },
+  additionalProperties: { oneOf: [{ type: 'number' }, { type: 'string' }] },
   example: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
   description: 'Every value of the rule, by field name.',
-} as const;
+};
 const NULLABLE_VALUES = { ...VALUES, nullable: true };
 const NULLABLE_ID = { format: 'uuid', type: String, nullable: true } as const;
 const NULLABLE_TIME = { format: 'date-time', type: String, nullable: true } as const;
@@ -28,13 +36,18 @@ const REASON = {
 
 export class LawRuleFieldBody {
   @ApiProperty() name!: string;
-  @ApiProperty() min!: number;
-  @ApiProperty() max!: number;
+  @ApiProperty({ required: false, description: 'With `max`, of a number.' }) min?: number;
+  @ApiProperty({ required: false }) max?: number;
+  @ApiProperty({
+    ...{ required: false, type: [String], enum: LAW_RULE_OPTIONS },
+    description: 'Of a choice, instead of `min` and `max`.',
+  })
+  options?: readonly string[];
 }
 
 export class LawRuleInForceBody {
   @ApiProperty({ ...NULLABLE_VALUES, description: 'Null: no such rule, or unreadable.' })
-  values!: Record<string, number> | null;
+  values!: LawRuleValuesBody | null;
   @ApiProperty({ description: 'The version in force is damaged.' }) unreadable!: boolean;
   @ApiProperty({ ...NULLABLE_ID, description: "Null: the Market's configuration." })
   versionId!: string | null;
@@ -59,7 +72,7 @@ export class LawRuleVersionBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty(RULE) rule!: string;
   @ApiProperty({ ...NULLABLE_VALUES, description: 'Null: damaged.' })
-  values!: Record<string, number> | null;
+  values!: LawRuleValuesBody | null;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ enum: ['scheduled', 'in-force', 'ended', 'cancelled'] }) state!: string;
   @ApiProperty() reason!: string;
@@ -84,7 +97,7 @@ export class LawRulesBody {
 
 export class LawRuleChangeRequest {
   @ApiProperty(RULE) rule!: string;
-  @ApiProperty(VALUES) values!: Record<string, number>;
+  @ApiProperty(VALUES) values!: LawRuleValuesBody;
   @ApiProperty({ description: 'True: as soon as it is confirmed. False: on `startsOn`.' })
   startsNow!: boolean;
   @ApiProperty({
@@ -107,8 +120,8 @@ export class CancelLawRuleRequest {
 export class LawRulePreviewBody {
   @ApiProperty(RULE) rule!: string;
   @ApiProperty({ ...NULLABLE_VALUES, description: 'What it takes over from.' })
-  before!: Record<string, number> | null;
-  @ApiProperty(VALUES) after!: Record<string, number>;
+  before!: LawRuleValuesBody | null;
+  @ApiProperty(VALUES) after!: LawRuleValuesBody;
   @ApiProperty({ ...NULLABLE_TIME, description: 'Null: at once.' }) startsAt!: string | null;
   @ApiProperty({ description: 'The notice this change needs, in hours; 0: none.' })
   noticeHours!: number;

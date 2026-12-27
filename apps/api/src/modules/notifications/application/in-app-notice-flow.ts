@@ -71,6 +71,7 @@ import {
   ADMIN_MAIL_TEXT_CHANGED,
   ADMIN_ORDER_CREDIT_STUCK,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_SLIDER_ALERT,
@@ -344,6 +345,11 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   // The admins who see the wallet switch of the Market see that its books disagree.
   [ADMIN_WALLET_BOOKS_MISMATCH]: {
     name: 'notifications.see-admin-wallet-books-notices',
+    rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
+  },
+  // The admins who see the wallet's numbers see that one changes (commission and money settings, PR 6).
+  [ADMIN_WALLET_LIMIT_CHANGED]: {
+    name: 'notifications.see-admin-wallet-limit-notices',
     rule: { kind: 'permissions', allOf: [WALLET_SETTINGS_VIEW.key] },
   },
   // The admins who see how buyers log in see that the emailed codes run out.

@@ -290,7 +290,12 @@ export const ADMIN_LANGUAGE_TURNED_OFF = 'admin.language-turned-off';
 export const ADMIN_LAW_RULE_RISK = 'admin.law-rule-risk';
 /** settings' rules; in-app-notice-use-cases.spec checks they match its event. */
 export const LAW_RULE_DECISIONS = ['scheduled', 'cancelled'] as const;
-export const LAW_RULE_CODES = ['invoice-limits', 'tax-year', 'tax-status-evidence'] as const;
+export const LAW_RULE_CODES = [
+  'invoice-limits',
+  'tax-year',
+  'tax-status-evidence',
+  'platform-discount-tax',
+] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [
   'en',
@@ -359,6 +364,30 @@ export const EMAIL_CODE_CAP_LEVEL_CODES = ['half', 'most', 'reached'] as const;
  * 3.1a2). How many only (at most 100); the error log has the wallet accounts and journals.
  */
 export const ADMIN_WALLET_BOOKS_MISMATCH = 'admin.wallet-books-mismatch';
+
+/**
+ * One of the store credit numbers (the most a customer may hold, the caps of an admin's credit, …) was
+ * changed, will change, waits for a second admin, or its change was cancelled (commission, payouts and
+ * money settings, PR 6). Codes only: never an amount, a reason or an admin.
+ */
+export const ADMIN_WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
+/** wallet's codes; in-app-notice-use-cases.spec checks they match wallet's event. */
+export const WALLET_LIMIT_SETTING_CODES = [
+  'balance-cap',
+  'promo-expiry-months',
+  'admin-issue-cap',
+  'admin-daily-cap',
+  'request-expiry-days',
+  'expiring-soon-days',
+  'spend-confirm-above',
+] as const;
+export const WALLET_LIMIT_NEWS_CODES = [
+  'waiting',
+  'scheduled',
+  'changed',
+  'cancelled',
+  'started',
+] as const;
 
 /**
  * The automatic cancels of unanswered orders stand still because sellers cannot answer: a store's
@@ -563,6 +592,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_SLIDER_ALERT
   | typeof ADMIN_CAMPAIGN_BUDGET_ALERT
   | typeof ADMIN_WALLET_BOOKS_MISMATCH
+  | typeof ADMIN_WALLET_LIMIT_CHANGED
   | typeof ADMIN_EMAIL_CODE_CAP
   | typeof ADMIN_CANCELS_HELD
   | typeof ADMIN_ORDER_CREDIT_STUCK
@@ -591,6 +621,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_SLIDER_ALERT,
   ADMIN_CAMPAIGN_BUDGET_ALERT,
   ADMIN_WALLET_BOOKS_MISMATCH,
+  ADMIN_WALLET_LIMIT_CHANGED,
   ADMIN_EMAIL_CODE_CAP,
   ADMIN_CANCELS_HELD,
   ADMIN_ORDER_CREDIT_STUCK,
@@ -762,6 +793,10 @@ const PARAM_SHAPES: Readonly<
     enums: { alert: CAMPAIGN_BUDGET_ALERT_CODES },
   },
   [ADMIN_WALLET_BOOKS_MISMATCH]: { ids: [], enums: {}, counts: ['mismatches'] },
+  [ADMIN_WALLET_LIMIT_CHANGED]: {
+    ids: [],
+    enums: { setting: WALLET_LIMIT_SETTING_CODES, news: WALLET_LIMIT_NEWS_CODES },
+  },
   [ADMIN_EMAIL_CODE_CAP]: {
     ids: [],
     enums: { share: EMAIL_CODE_CAP_SHARE_CODES, level: EMAIL_CODE_CAP_LEVEL_CODES },

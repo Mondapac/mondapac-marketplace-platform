@@ -15,15 +15,17 @@ export const monthName = (month: number, locale: string): string =>
   );
 
 /** A saved value as the text of its input. */
-export const inputText = (name: string, value: number, currency: string): string =>
+export const inputText = (name: string, value: number | string, currency: string): string =>
   kindOf(name) === 'amount' ? inputOf(String(value), currency) : String(value);
 
-/** What was typed as a whole number within the field's limits, or null. */
+/** What was typed as a whole number within the field's limits, or the option chosen; or null. */
 export function typedValue(
-  { name, min, max }: LawRuleField,
+  field: LawRuleField,
   text: string,
   currency: string,
-): number | null {
+): number | string | null {
+  if ('options' in field) return field.options.includes(text) ? text : null;
+  const { name, min, max } = field;
   const clean = text.trim().replaceAll(',', '');
   const value =
     kindOf(name) === 'amount'
@@ -38,7 +40,8 @@ export function typedValue(
 export function useRuleWords(currency: string) {
   const t = useTranslations('law-rules');
   const locale = useLocale();
-  const valueText = (name: string, value: number): string => {
+  const valueText = (name: string, value: number | string): string => {
+    if (typeof value === 'string') return t(`field.${name}.option.${value}`);
     if (kindOf(name) === 'amount') return formatMinor(String(value), currency, locale);
     if (kindOf(name) === 'month') return monthName(value, locale);
     return t('days', { count: value, number: numberFormat(locale).format(value) });

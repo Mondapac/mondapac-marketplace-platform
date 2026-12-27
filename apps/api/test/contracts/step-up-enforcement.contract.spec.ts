@@ -73,6 +73,9 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'sellers.tax-registration.change', // TaxRegistrationApply: every prepared change, for that draft at its version only
+  'wallet.limit.change', // changeLimit: every one, for that amount over that change only
+  'wallet.limit.approve', // approveLimit: every one, for that change only
+  'wallet.limit.cancel', // cancelLimit: every one, for that change only
   'wallet.credit.spend', // a buyer action (ADR-0066): IdentityFacade.creditSpendCheck, no decorator opens it
 ];
 

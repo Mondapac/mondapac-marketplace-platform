@@ -428,6 +428,7 @@ export const settingsGroups: readonly SettingsGroup[] = [
         id: 'wallet',
         labelKey: 'settings.hub.link.wallet',
         descriptionKey: 'settings.hub.about.wallet',
+        keywordsKey: 'settings.hub.words.wallet',
         href: '/settings/wallet',
         view: [SETTINGS_VIEW],
         manage: [SETTINGS_MANAGE],
