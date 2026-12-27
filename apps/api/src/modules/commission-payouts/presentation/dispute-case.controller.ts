@@ -169,7 +169,7 @@ export class AdminDisputeCasesController {
     description:
       'Needs commission-payouts.dispute.view. The notes, the delivery and the emails also need ' +
       'ordering.order.view: without it, or when a source fails, a part is not-loaded (never ' +
-      'missing). no-record: the order is older than the record of emails.',
+      'missing). no-record: no email is recorded, which does not prove that none was sent.',
   })
   @ApiParam(DISPUTE)
   @ApiOkResponse({ type: DisputeCaseWorkBody })

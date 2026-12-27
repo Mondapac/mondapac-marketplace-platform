@@ -16,7 +16,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
-import { testDatabaseUrl } from './test-database';
+import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 // Accounting PR 3.1 on PostgreSQL, as the application role, in both Market fixtures: the owner of a
 // dispute case under its version, the notes and answers that can never be changed or read in clear,
@@ -310,5 +310,15 @@ describe.each(TEST_MARKETS)('the work on a dispute case in market %s (database)'
     expect(
       await codeOf(sql.query(`UPDATE notifications.buyer_order_mails SET sent_at = now()`)),
     ).toBe(NO_PRIVILEGE);
+    // The owner role holds the privilege; the trigger stops it too.
+    const owner = new Client({ connectionString: ownerTestDatabaseUrl() });
+    await owner.connect();
+    try {
+      await expect(
+        owner.query(`UPDATE notifications.buyer_order_mails SET sent_at = now()`),
+      ).rejects.toThrow(/insert-only|append-only|not allowed|cannot/i);
+    } finally {
+      await owner.end();
+    }
   });
 });

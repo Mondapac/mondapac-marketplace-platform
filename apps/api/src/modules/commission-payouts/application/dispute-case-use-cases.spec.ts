@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -577,8 +578,14 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
         { state: 'not-needed', hasTracking: false },
       ]);
       expect(evidence.emails.state).toBe('no-record');
-      mails = new Error('notifications is down');
+      // The log holds the kind of the fault, never its text: it could name the buyer.
+      const logged = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      mails = new Error('no mail for jane@example.com');
       expect((await view()).evidence.emails.state).toBe('not-loaded');
+      expect(logged).toHaveBeenCalledTimes(1);
+      expect(logged.mock.calls[0]).toMatchObject([{ source: 'notifications', error: 'Error' }]);
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('jane');
+      logged.mockRestore();
       setCase({ closed: true, closedAt: T0, outcome: 'lost', status: 'lost', bucket: 'closed' });
       expect((await view()).evidence.answers).toMatchObject([
         { state: 'not-needed', canRecord: false, canRemind: false },

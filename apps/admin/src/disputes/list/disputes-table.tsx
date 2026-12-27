@@ -59,7 +59,7 @@ export function DisputesTable({
     switch (column) {
       case 'owner':
         return row.owner === null ? (
-          <span className="text-fg-muted">{t('owner.none')}</span>
+          <span className="whitespace-nowrap text-fg-muted">{t('owner.none')}</span>
         ) : (
           <bdi className="wrap-anywhere">
             {row.owner.name ?? t('another-admin', { id: shortId(row.owner.accountId) })}
