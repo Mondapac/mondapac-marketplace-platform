@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-reconcile-first-call-fenced-check",
+  "area": "orders",
+  "title": "Reconcile job: ask about earlier fenced payouts before its own first call",
+  "desc": "The payout run asks payments about every fenced payout of a seller before it sends. The reconcile job makes the first call for a payout whose call was lost, within minutes of the run's check, without asking again. It should use the same check (askAboutFenced) and wait while a transfer is in doubt.",
+  "src": "Accounting 1.6, review by Hassan (27 Dec 2026)",
+  "date": "2026-12-27",
+  "trig": "Before live payouts open",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -187,6 +187,10 @@ Design: `docs/design/domain/commission-payouts.md` 4.16, data 3.7. Migration `20
   cancelled (`voided.approval-expired`) and planned again; somebody has to approve it again. When many end at once,
   look at the Stripe balance first (above): they waited for money.
 - The first run after the deploy ends every approval that is already that old.
+- A seller for whom a payout was given up as not sent is asked about again before every payment. When its
+  transfer went out after all and is not posted, nothing is sent and `transfer-unmatched` comes every day:
+  look for the event `payments.transfer-changed.v1` that did not get through.
+- Before live payouts open: `FE-20261227-reconcile-first-call-fenced-check`.
 - The history is written by triggers. Nothing in the code writes it, and the application may not.
 - Run the migration while no payout run is due: payout writes wait for the backfill.
 - Deploy every API node and worker before the admin panel: the panel reads `history`.
