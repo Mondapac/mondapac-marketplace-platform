@@ -334,7 +334,7 @@ export function TakeBackDialog({
             />
             {/* Next to the amount that causes it, where a phone shows both. Always there, so that a
                 screen reader hears the text when it comes; a Banner would be a second live region. */}
-            <div role="status" className="empty:hidden">
+            <div role="status" className="empty:sr-only">
               {overLimit ? (
                 <p className="rounded-md border border-attention-bg bg-attention-bg px-4 py-3 text-sm text-attention-fg">
                   {t('take-back.over-limit')}
