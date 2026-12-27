@@ -5,6 +5,7 @@ import type {
   PaymentsPayouts,
   PermitAnswer,
   PlatformBalance,
+  StoredTransfer,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -42,6 +43,15 @@ export class LateBoundPaymentsPayouts implements PaymentsPayouts {
     return this.#bound === null
       ? Promise.resolve('unavailable')
       : this.#bound.lookup(context, instructionKeys);
+  }
+
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<StoredTransfer | null | 'unavailable'> {
+    return this.#bound === null
+      ? Promise.resolve('unavailable')
+      : this.#bound.transferOf(context, transferExecutionId);
   }
 
   abandon(context: CallContext, instructionKey: string): Promise<AbandonAnswer | 'unavailable'> {

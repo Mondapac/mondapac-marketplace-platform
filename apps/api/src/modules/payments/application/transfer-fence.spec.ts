@@ -112,6 +112,63 @@ describe.each([['AU'], ['ZZ']] as const)(
       });
     });
 
+    describe('transferOf', () => {
+      it('answers a transfer by its own id, with its key, seller and what was reversed', async () => {
+        await h.ready();
+        await h.useCases.instruct.execute(h.system, h.request());
+        const row = h.row()!;
+        h.transfers.rows.set(`${code}/${KEY}`, {
+          ...row,
+          market: code,
+          reversedMinor: 40n,
+        });
+
+        expect(await h.useCases.transferOf.execute(h.system, row.id)).toEqual(
+          ok({
+            instructionKey: KEY,
+            sellerId: SELLER,
+            state: 'executed',
+            transferExecutionId: row.id,
+            amount: { amount: AMOUNT, currency: facts.currency },
+            reversed: { amount: 40n, currency: facts.currency },
+            balanceTooLow: false,
+          }),
+        );
+        expect(h.transferGateway.lists).toHaveLength(0);
+        expect(h.transferGateway.reads).toHaveLength(0);
+      });
+
+      it('answers null for an unknown id and for one of another Market, and refuses a malformed id', async () => {
+        await h.ready();
+        await h.useCases.instruct.execute(h.system, h.request());
+        const row = h.row()!;
+        const unknown = '01990000-0000-7000-8000-00000000dead';
+        expect(await h.useCases.transferOf.execute(h.system, unknown)).toEqual(ok(null));
+        h.transfers.rows.set(`${code}/${KEY}`, { ...row, market: code === 'AU' ? 'ZZ' : 'AU' });
+        expect(await h.useCases.transferOf.execute(h.system, row.id)).toEqual(ok(null));
+        for (const bad of ['nope', 7, null]) {
+          expect(await h.useCases.transferOf.execute(h.system, bad as never)).toEqual(
+            err({ code: 'validation.failed' }),
+          );
+        }
+      });
+
+      it('shows a tombstone without a seller or an amount', async () => {
+        await abandon();
+        expect(await h.useCases.transferOf.execute(h.system, h.row()!.id)).toEqual(
+          ok({
+            instructionKey: KEY,
+            sellerId: null,
+            state: 'abandoned',
+            transferExecutionId: h.row()!.id,
+            amount: null,
+            reversed: null,
+            balanceTooLow: false,
+          }),
+        );
+      });
+    });
+
     describe('abandonTransfer', () => {
       it('refuses a malformed key', async () => {
         expect(await abandon('bad key')).toEqual(err({ code: 'validation.failed' }));
@@ -527,6 +584,7 @@ describe.each([['AU'], ['ZZ']] as const)(
           (uc: typeof h.useCases, c: never) => uc.instruct.execute(c, h.request() as never),
         ],
         ['byKey', (uc: typeof h.useCases, c: never) => uc.byKey.execute(c, [KEY] as never)],
+        ['transferOf', (uc: typeof h.useCases, c: never) => uc.transferOf.execute(c, KEY as never)],
         ['abandon', (uc: typeof h.useCases, c: never) => uc.abandon.execute(c, KEY as never)],
         ['resolve', (uc: typeof h.useCases, c: never) => uc.resolve.execute(c, {})],
       ])('%s refuses every caller but the system', async (_name, run) => {
@@ -548,14 +606,17 @@ describe.each([['AU'], ['ZZ']] as const)(
           undefined as never,
           undefined as never,
           undefined as never,
+          h.useCases.transferOf,
         );
 
         const sent = await facade.instructTransfer(h.system, h.request());
         const views = await facade.transferByKey(h.system, [KEY]);
+        const byId = await facade.transferOf(h.system, h.row()!.id);
         const abandoned = await facade.abandonTransfer(h.system, KEY);
 
         expect(sent.ok && sent.value.kind).toBe('accepted');
         expect(views.ok && views.value[0]!.state).toBe('executed');
+        expect(byId.ok && byId.value!.instructionKey).toBe(KEY);
         expect(abandoned.ok && abandoned.value.kind).toBe('already-sent');
         expect(OTHER_PAYOUT).not.toBe(PAYOUT);
       });

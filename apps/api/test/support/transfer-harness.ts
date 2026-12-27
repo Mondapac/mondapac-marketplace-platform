@@ -17,6 +17,7 @@ import { InstructTransfer } from '../../src/modules/payments/application/use-cas
 import { ReceiveStripeEvent } from '../../src/modules/payments/application/use-cases/receive-stripe-event.use-case';
 import { ResolveTransfers } from '../../src/modules/payments/application/use-cases/resolve-transfers.use-case';
 import { TransferByKeyQuery } from '../../src/modules/payments/application/use-cases/transfer-by-key.use-case';
+import { TransferOfQuery } from '../../src/modules/payments/application/use-cases/transfer-of.use-case';
 import type { AccountSnapshot } from '../../src/modules/payments/domain/connected-account';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
@@ -159,6 +160,7 @@ export function buildTransferHarness(
   const useCases = {
     instruct: new InstructTransfer(gate, deps),
     byKey: new TransferByKeyQuery(gate, deps),
+    transferOf: new TransferOfQuery(gate, deps),
     abandon: new AbandonTransfer(gate, deps),
     resolve: new ResolveTransfers(gate, deps),
     apply: new ApplyStripeEvents(gate, deps),

@@ -121,6 +121,12 @@ export interface PlatformBalanceResult {
   readonly readAt: Temporal.Instant;
 }
 
+/** One stored transfer by its own id, with the key it was asked for under and its seller. */
+export interface TransferOfResult extends TransferByKeyResult {
+  /** Null only for a tombstone. */
+  readonly sellerId: string | null;
+}
+
 export type AbandonTransferAnswer =
   | { readonly kind: 'abandoned'; readonly abandonedAt: Temporal.Instant }
   | { readonly kind: 'still-abandoned' }
@@ -196,6 +202,17 @@ export interface PaymentsFacade {
     context: CallContext,
   ): Promise<
     Result<PlatformBalanceResult, AccessDenied | { readonly code: 'payments.unavailable' }>
+  >;
+
+  /**
+   * The stored transfer that `payments.transfer-changed.v1` names, for a consumer that does not
+   * hold its id; null when this Market has none. No call to Stripe. Rule `system`.
+   */
+  transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<
+    Result<TransferOfResult | null, AccessDenied | { readonly code: 'validation.failed' }>
   >;
 
   /**

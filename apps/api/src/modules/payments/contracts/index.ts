@@ -41,6 +41,7 @@ export type {
   PaymentsFacade,
   PlatformBalanceResult,
   TransferByKeyResult,
+  TransferOfResult,
   TransferRefusalCode,
   TransferState,
 } from './payments.facade';

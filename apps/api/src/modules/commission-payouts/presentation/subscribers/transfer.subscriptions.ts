@@ -13,7 +13,9 @@ export const APPLY_TRANSFER_CHANGE_SUBSCRIBER = 'commission-payouts.apply-transf
  * event is a trigger only, so the decoded transfer id and the delivery go with the Market's
  * system-actor context to one `system` use case, which finds the payout, reads the transfer's
  * state by key and follows it. A refusal throws, so the delivery is retried and, after its last
- * attempt, dead-lettered with an alert; the reconcile job closes whatever is left.
+ * attempt, dead-lettered with an alert. The reconcile job closes what is left of a payout that is
+ * still on its way; it does not look at one that was given up as not sent, so a dead-lettered late
+ * transfer must be replayed (docs/design/domain/commission-payouts.md 4.14).
  */
 export function transferSubscriptions(apply: ApplyTransferChange): RegisteredSubscription[] {
   return [

@@ -11,6 +11,7 @@ import type {
   PaymentsPayouts,
   PermitAnswer,
   PlatformBalance,
+  StoredTransfer,
   TransferLookup,
 } from '../application/ports/payout-gateways';
 
@@ -113,6 +114,24 @@ export class PaymentsFacadePayouts implements PaymentsPayouts {
       availableMinor: available.amount,
       pendingMinor: pending.amount,
       readAt,
+    };
+  }
+
+  async transferOf(
+    context: CallContext,
+    transferExecutionId: string,
+  ): Promise<StoredTransfer | null | 'unavailable'> {
+    const result = await this.payments.transferOf(context, transferExecutionId);
+    if (!result.ok) return 'unavailable';
+    const row = result.value;
+    if (row === null) return null;
+    return {
+      instructionKey: row.instructionKey,
+      state: row.state,
+      sellerId: row.sellerId,
+      amountMinor: row.amount?.amount ?? null,
+      currency: row.amount?.currency ?? null,
+      reversedMinor: row.reversed?.amount ?? 0n,
     };
   }
 

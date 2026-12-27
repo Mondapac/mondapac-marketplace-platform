@@ -110,15 +110,15 @@ import type { PriceHistory } from '../../src/modules/promotions/application/port
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
-import { LockContendedError } from '../../src/modules/promotions/application/ports/promotion.repository';
-import type {
-  CriterionCounts,
-  LiveScope,
-  PromotionFilter,
-  PromotionRepository,
-  PromotionSearch,
-  StatusCriterion,
-  UsageRecord,
+import {
+  LockContendedError,
+  type CriterionCounts,
+  type LiveScope,
+  type PromotionFilter,
+  type PromotionRepository,
+  type PromotionSearch,
+  type StatusCriterion,
+  type UsageRecord,
 } from '../../src/modules/promotions/application/ports/promotion.repository';
 import type {
   FirstOrderSettings,
@@ -816,11 +816,15 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
+  /** Since when buyers could see every unit. */
+  since = Temporal.Instant.fromEpochMilliseconds(0);
   /** How many asks each call held. */
   readonly asked: number[] = [];
   daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
     this.asked.push(asks.length);
-    return Promise.resolve(asks.map(() => this.days));
+    return Promise.resolve(
+      asks.map(() => (this.days === null ? null : { days: this.days, since: this.since })),
+    );
   }
 }
 
@@ -873,8 +877,19 @@ export class FakeProductNames implements ProductNames {
   }
 }
 
+/** Every tax answer about the platform's money is in, whatever the Market of the test has. */
+export const everyTaxTopicOpen: PromotionsPolicy['openTopics'] = () =>
+  Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'] as const));
+
+/** Every tax answer about the platform's money is in, or none, as a test says while it runs. */
+export const taxTopicsWhile =
+  (answered: () => boolean): PromotionsPolicy['openTopics'] =>
+  (context) =>
+    answered() ? everyTaxTopicOpen(context) : Promise.resolve(new Set());
+
 /** The Market's own settings with gifts with purchase switched on. */
 export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  openTopics: (context) => policy.openTopics(context),
   settings: (market) => {
     const own = policy.settings(market);
     return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
@@ -883,6 +898,7 @@ export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy => ({
 
 /** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
 export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  openTopics: (context) => policy.openTopics(context),
   settings: (market) => {
     const own = policy.settings(market);
     return own === null
@@ -1389,6 +1405,7 @@ export class MemoryApologies implements ApologyRepository {
 
 /** The Market's policy with gift limits nobody reaches, for tests that are not about them. */
 export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy => ({
+  openTopics: (context) => policy.openTopics(context),
   settings: (market) => {
     const own = policy.settings(market);
     const giftLimits = {

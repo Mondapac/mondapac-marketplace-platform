@@ -8,6 +8,7 @@ import type { PlatformBalanceQuery } from '../application/use-cases/platform-bal
 import type { OpenDisputeAmong } from '../application/use-cases/open-dispute-among.use-case';
 import type { PayoutReadinessQuery } from '../application/use-cases/payout-readiness.use-case';
 import type { TransferByKeyQuery } from '../application/use-cases/transfer-by-key.use-case';
+import type { TransferOfQuery } from '../application/use-cases/transfer-of.use-case';
 import type { CardComparisonRequest, InstructTransferRequest, PaymentsFacade } from '../contracts';
 
 /** Passes the caller's `CallContext` unchanged to one use case, so the gate runs. */
@@ -22,6 +23,7 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
     private readonly cards: CompareOrderCard,
     private readonly openDisputes: OpenDisputeAmong,
     private readonly balance: PlatformBalanceQuery,
+    private readonly transfer: TransferOfQuery,
   ) {}
 
   payoutReadiness(context: CallContext, sellerIds: readonly string[]) {
@@ -38,6 +40,10 @@ export class PaymentsFacadeImplementation implements PaymentsFacade {
 
   transferByKey(context: CallContext, instructionKeys: readonly string[]) {
     return this.byKey.execute(context, instructionKeys);
+  }
+
+  transferOf(context: CallContext, transferExecutionId: string) {
+    return this.transfer.execute(context, transferExecutionId);
   }
 
   abandonTransfer(context: CallContext, instructionKey: string) {

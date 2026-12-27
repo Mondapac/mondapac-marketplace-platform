@@ -16,9 +16,11 @@ import type {
   PlatformBalance,
   SellerPayoutAccess,
   SellerZone,
+  StoredTransfer,
   TransferLookup,
 } from '../../src/modules/commission-payouts/application/ports/payout-gateways';
 import type {
+  LateTransfer,
   PayoutPage,
   PayoutRepository,
   PayoutWithItems,
@@ -48,6 +50,8 @@ const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.ma
 export class MemoryPayouts implements PayoutRepository {
   readonly rows = new Map<string, Payout>();
   readonly itemRows = new Map<string, readonly PayoutItem[]>();
+  /** The late transfers of the journal, by payout. */
+  readonly lateRows = new Map<string, LateTransfer>();
   /** Counts `change` calls that lost the compare-and-set. */
   lostChanges = 0;
 
@@ -181,7 +185,55 @@ export class MemoryPayouts implements PayoutRepository {
         if (counted) takenAmounts.set(item.sellerOrderId, item.amount);
       }
     }
-    return Promise.resolve({ itemAmounts, takenAmounts, nettedTotal, hasPaid });
+    const lateTransfers = new Map<string, bigint>();
+    for (const [k, late] of this.lateRows.entries()) {
+      const payout = this.rows.get(k)!;
+      if (!inMarket(market, k) || payout.sellerId !== sellerId) continue;
+      const owed = lateTransfers.get(payout.currency) ?? 0n;
+      lateTransfers.set(payout.currency, owed + late.amount - late.returned);
+    }
+    return Promise.resolve({ itemAmounts, takenAmounts, nettedTotal, lateTransfers, hasPaid });
+  }
+  findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>) {
+    return Promise.resolve(this.lateRows.get(key(market, payoutId)) ?? null);
+  }
+  postLateTransfer(
+    market: MarketContext,
+    payout: Payout,
+    transferExecutionId: string,
+    at: Temporal.Instant,
+  ) {
+    const k = key(market, payout.id);
+    if (this.rows.get(k)?.state !== 'not-sent' || this.lateRows.has(k)) {
+      throw new Error('payout_postings: not a late transfer of a payout that was not sent');
+    }
+    this.lateRows.set(k, {
+      transferExecutionId,
+      amount: payout.transfer,
+      returned: 0n,
+      returns: 0,
+      postedAt: at,
+    });
+    return Promise.resolve();
+  }
+  postLateReturn(market: MarketContext, payout: Payout, late: LateTransfer, amount: bigint) {
+    const k = key(market, payout.id);
+    const stored = this.lateRows.get(k);
+    if (
+      stored === undefined ||
+      stored.transferExecutionId !== late.transferExecutionId ||
+      stored.returns !== late.returns ||
+      amount <= 0n ||
+      stored.returned + amount > stored.amount
+    ) {
+      throw new Error('payout_postings: not a return of this late transfer');
+    }
+    this.lateRows.set(k, {
+      ...stored,
+      returned: stored.returned + amount,
+      returns: stored.returns + 1,
+    });
+    return Promise.resolve();
   }
   listByState(market: MarketContext, states: readonly PayoutState[], limit: number) {
     return Promise.resolve(
@@ -371,6 +423,8 @@ export class ScriptedPayments implements PaymentsPayouts {
   readonly accountChanges = new Map<string, Temporal.Instant>();
   accountChangeUnavailable = false;
   readonly transfers = new Map<string, TransferLookup>();
+  /** The stored transfers by their own id, for the ones no payout holds. */
+  readonly stored = new Map<string, StoredTransfer>();
   unavailable = false;
   instructAnswer: InstructAnswer | 'unavailable' = { kind: 'accepted', transferExecutionId: '' };
   abandonAnswer: AbandonAnswer | 'unavailable' = { kind: 'abandoned' };
@@ -432,6 +486,10 @@ export class ScriptedPayments implements PaymentsPayouts {
           },
       ),
     );
+  }
+  transferOf(_context: CallContext, transferExecutionId: string) {
+    if (this.lookupUnavailable) return Promise.resolve('unavailable' as const);
+    return Promise.resolve(this.stored.get(transferExecutionId) ?? null);
   }
   abandon(_context: CallContext, instructionKey: string) {
     this.abandoned.push(instructionKey);

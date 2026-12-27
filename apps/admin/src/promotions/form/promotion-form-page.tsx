@@ -52,6 +52,7 @@ import {
   type PromotionDetail,
 } from '../types.ts';
 import {
+  isTestOnly,
   MAX_SELLERS,
   MAX_TIERS,
   MAX_ZONES,
@@ -318,7 +319,7 @@ export function PromotionFormPage({
     <div className="flex flex-col gap-4" ref={body}>
       <BackLink href={back} label={tf(editing ? 'back-one' : 'back')} />
       <PageHeader title={title} />
-      {options.testModeOnly ? <Banner tone="info">{tf('test-mode-only')}</Banner> : null}
+      {isTestOnly(options, type) ? <Banner tone="info">{tf('test-mode-only')}</Banner> : null}
       <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,1fr)_24rem]">
         <form
           id="promotion-form"
@@ -692,7 +693,7 @@ export function PromotionFormPage({
                 {tf(type === 'FREE_SHIPPING' ? 'pays.limit-delivery' : 'pays.limit')}
               </p>
             )}
-            {options.testModeOnly ? null : (
+            {isTestOnly(options, type) ? null : (
               <SwitchRow
                 label={tf('test-mode.label')}
                 help={tf('test-mode.help')}

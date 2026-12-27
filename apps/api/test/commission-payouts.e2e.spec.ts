@@ -1077,6 +1077,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
           {
@@ -1112,6 +1113,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [
           {

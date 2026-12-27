@@ -1,4 +1,5 @@
 import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { MAX_DOCUMENT_BYTES, type DocumentRefusal } from '../../../../platform/documents/document';
 import type { TaxEvidenceType } from '../../domain/tax-registration-change';
 import type { SellerKeyDestroyed } from './seller-file-cipher';
 
@@ -6,24 +7,14 @@ import type { SellerKeyDestroyed } from './seller-file-cipher';
 // the seller's key, scanned before anything is kept, and gone after the Market's retention period.
 
 /** The largest upload: 5 MiB. */
-export const MAX_TAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+export const MAX_TAX_EVIDENCE_BYTES = MAX_DOCUMENT_BYTES;
 /** Files one change may carry (CHECK tax_registration_drafts_evidence_check). */
 export const MAX_TAX_EVIDENCE_FILES = 5;
 /** A file that no change took is removed after this. */
 export const UNUSED_TAX_EVIDENCE_HOURS = 24;
 
 /** Why a file was not accepted: codes only. */
-export type TaxEvidenceRefusal = {
-  readonly code:
-    | 'file.unsupported-type'
-    | 'file.too-large'
-    | 'file.too-many-pixels'
-    | 'file.unreadable'
-    | 'file.password-protected'
-    | 'file.busy'
-    | 'file.infected'
-    | 'file.scan-unavailable';
-};
+export type TaxEvidenceRefusal = DocumentRefusal;
 
 /** Type by content, malware scan (no scanner or no clean answer: refused), pictures written anew. */
 export interface TaxEvidenceIntake {

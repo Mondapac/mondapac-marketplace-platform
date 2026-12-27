@@ -24,6 +24,7 @@ import {
   ScriptedPayments,
   ScriptedPrerequisites,
 } from '../../../../test/support/commission-payouts-payout-fakes';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
@@ -38,7 +39,7 @@ import { ReconcileInstructions } from './use-cases/reconcile-instructions.use-ca
 import { RunPayouts } from './use-cases/run-payouts.use-case';
 import { ViewPayoutFunding } from './use-cases/view-payout-funding.use-case';
 
-// The platform's Stripe balance and the payouts (accounting 1.1; design 4.14), on both Market
+// The platform's Stripe balance and the payouts (accounting 1.1; design 4.15), on both Market
 // fixtures. The balance is read once in a run; what it does not cover waits in the order of the
 // slots, nothing is cut, and what cannot be read sends nothing.
 
@@ -108,7 +109,7 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       payoutPolicy: new FixedPayoutPolicy(
         { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
         MARKET_CURRENCIES,

@@ -7,7 +7,7 @@ import type { FundingOutcome } from '../domain/payout';
 import type { FundingCheck } from './ports/payout-funding.repository';
 import type { PlatformBalance } from './ports/payout-gateways';
 
-// The platform's Stripe balance and the payouts of one run (accounting 1.1; design 4.14). Stripe
+// The platform's Stripe balance and the payouts of one run (accounting 1.1; design 4.15). Stripe
 // refuses a transfer the balance does not cover and does not try it again, so the run reads the
 // balance first and sends only what it covers. What does not fit waits; no payout is ever cut.
 

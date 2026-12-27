@@ -931,6 +931,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'waiting_minor',
       ],
     },
+    // The journal of payout money (accounting 1.2): added to and read only.
+    'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
@@ -1859,6 +1861,21 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['touched_at'],
     },
+    // Tax: an adviser's answer is prepared, recorded or removed, and ends; its letter is only emptied.
+    'tax.adviser_answers': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [
+        'ended_at',
+        'ended_by',
+        'record_reason',
+        'recorded_at',
+        'recorded_by',
+        'status',
+        'version',
+        'withdraw_reason',
+      ],
+    },
+    'tax.adviser_letters': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: ['purged_at'] },
     // Tax: the row an admin's write locks first, so the changes of one Market's versions serialise.
     'tax.rate_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
     // Tax: a rate version is inserted, changed or removed as a draft, scheduled and cancelled; a

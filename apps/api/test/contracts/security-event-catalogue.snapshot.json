@@ -20,7 +20,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed)",
+        "reason": "enumOf(zone-missing|approval-waiting|transfer-refused|transfer-unmatched|part-waiting|run-failed|reconcile-failed|transfer-after-abandon|seller-owed)",
         "sellerId": "id"
       }
     },
@@ -319,6 +319,14 @@
     },
     {
       "action": "payments.transfer-permit.granted",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.withdraw",
       "severity": "s2"
     },
     {

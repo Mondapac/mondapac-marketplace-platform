@@ -332,6 +332,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX payout_items_market_id_seller_id_unfreed_idx ON commission_payouts.payout_items USING btree (market_id, seller_id) WHERE (freed_at IS NULL)',
   'commission_payouts.payout_items_market_id_seller_order_id_unfreed_key':
     'CREATE UNIQUE INDEX payout_items_market_id_seller_order_id_unfreed_key ON commission_payouts.payout_items USING btree (market_id, seller_order_id) WHERE (freed_at IS NULL)',
+  // Accounting 1.2: what a seller owes from late transfers, and one posting for each transfer.
+  'commission_payouts.payout_postings_market_id_seller_id_late_idx':
+    "CREATE INDEX payout_postings_market_id_seller_id_late_idx ON commission_payouts.payout_postings USING btree (market_id, seller_id) INCLUDE (currency, receivable_minor) WHERE (kind = ANY (ARRAY['transfer-after-abandon'::text, 'late-transfer-returned'::text]))",
+  'commission_payouts.payout_postings_market_id_transfer_execution_id_key':
+    "CREATE UNIQUE INDEX payout_postings_market_id_transfer_execution_id_key ON commission_payouts.payout_postings USING btree (market_id, transfer_execution_id) WHERE (kind = ANY (ARRAY['transfer-settled'::text, 'transfer-after-abandon'::text]))",
   'commission_payouts.payouts_market_id_open_idx':
     "CREATE INDEX payouts_market_id_open_idx ON commission_payouts.payouts USING btree (market_id, state, state_changed_at, id) WHERE (state = ANY (ARRAY['pending'::text, 'awaiting-approval'::text, 'approved'::text, 'instructing'::text, 'instructed'::text]))",
   'commission_payouts.payouts_market_id_seller_id_live_key':
@@ -757,6 +762,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX sliders_active_slot_key ON storefront.sliders USING btree (market_id, slot) WHERE (archived_at IS NULL)',
   'storefront.slider_versions_published_idx':
     "CREATE INDEX slider_versions_published_idx ON storefront.slider_versions USING btree (market_id, slider_id, version DESC) WHERE ((kind)::text = 'published'::text)",
+  // One prepared and one recorded answer of the tax adviser per topic (ADR-0073 decision 4).
+  'tax.adviser_answers_market_id_topic_draft_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_draft_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'draft'::text)",
+  'tax.adviser_answers_market_id_topic_recorded_key':
+    "CREATE UNIQUE INDEX adviser_answers_market_id_topic_recorded_key ON tax.adviser_answers USING btree (market_id, topic) WHERE (status = 'recorded'::text)",
   // One uncancelled version per start of a Market; the read at checkout uses it too (ADR-0073).
   'tax.tax_strategies_market_id_starts_at_scheduled_key':
     "CREATE UNIQUE INDEX tax_strategies_market_id_starts_at_scheduled_key ON tax.tax_strategies USING btree (market_id, starts_at) NULLS NOT DISTINCT WHERE (status = 'scheduled'::text)",

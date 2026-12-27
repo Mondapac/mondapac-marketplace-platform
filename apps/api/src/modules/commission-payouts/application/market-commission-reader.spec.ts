@@ -5,6 +5,7 @@ import { MarketRegistry } from '../../../platform/market-config/market-registry'
 import { ConfigCommissionPolicy } from '../infrastructure/config-commission-policy';
 import { MarketCommissionReader } from './market-commission-reader';
 import { MemoryMarketCommission } from '../../../../test/support/commission-payouts-fakes';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import {
   TEST_MARKET_CONFIG_DIRS,
   TEST_MARKET_IDS,
@@ -16,7 +17,7 @@ const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TE
 describe.each(TEST_MARKETS)('market commission reader in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const config = markets.get(market.marketId).commissionPayouts!;
-  const policy = new ConfigCommissionPolicy(markets);
+  const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
 
   it('answers the Market file while nothing was changed', async () => {
     const read = await new MarketCommissionReader(policy, new MemoryMarketCommission()).read(

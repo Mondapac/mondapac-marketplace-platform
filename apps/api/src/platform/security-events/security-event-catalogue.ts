@@ -282,6 +282,10 @@ export const PayoutAlert = defineSecurityEvent({
       'part-waiting',
       'run-failed',
       'reconcile-failed',
+      // A transfer arrived after its payout was given up as not sent (accounting 1.2).
+      'transfer-after-abandon',
+      // Payouts kept back more than the seller owes: the platform owes the seller money.
+      'seller-owed',
     ] as const),
   },
 });
@@ -397,6 +401,8 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['identity.seller-member.signed-out', 's4'],
   ['identity.seller-step-up-policy.changed', 's3'],
   ['wallet.market-status.changed', 's2'],
+  ['tax.adviser-answer.record', 's2'],
+  ['tax.adviser-answer.withdraw', 's2'],
   ['tax.rate-version.schedule', 's2'],
   ['tax.rate-version.cancel', 's2'],
   ['tax.strategy.activate', 's2'],

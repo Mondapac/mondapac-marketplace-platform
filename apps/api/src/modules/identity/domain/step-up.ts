@@ -99,6 +99,8 @@ export const STEP_UP_ACTION_KEYS = [
   'storefront.seo.change-protected',
   'system-requests.policy.change',
   'system-requests.request.decide-high',
+  'tax.adviser-answer.record',
+  'tax.adviser-answer.withdraw',
   'tax.rate-version.cancel',
   'tax.rate-version.schedule',
   'wallet.credit.approve',

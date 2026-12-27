@@ -21,6 +21,7 @@ import { InMemoryMembers } from './testing/in-memory-members';
 import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { PurchaseLedger } from './testing/purchase-ledger';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // What the store's pages may know of a program (build PR 1.4), in both Market fixtures: the public
 // sees live versions of a program that is on and nothing else; drafts need an admin who may read
@@ -72,7 +73,7 @@ describe.each([['AU'], ['ZZ']] as const)('programs on the store pages in market 
     const clock = new FixedClock(T0);
     builder = new InMemoryPlanBuilder();
     mayReadPlans = true;
-    const marketFacts = new ConfigMarketFacts(markets);
+    const marketFacts = new ConfigMarketFacts(markets, new FakeTaxTopics());
     currency = marketFacts.of(market).currency;
     deps = {
       unitOfWork: new FakeUnitOfWork(),
