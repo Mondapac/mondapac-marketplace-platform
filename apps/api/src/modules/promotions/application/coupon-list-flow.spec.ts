@@ -116,6 +116,7 @@ describe.each([['AU'], ['ZZ']] as const)('the list of coupons in market %s', (co
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,

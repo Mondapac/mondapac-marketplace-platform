@@ -22,6 +22,14 @@ import {
 import { PrismaReleasedSalesReader } from './prisma-released-sales.reader';
 import { PrismaLedgerReportReader } from './prisma-ledger-report.reader';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
+import {
+  MARKET_COMMISSION_READER,
+  MarketCommissionReader,
+} from '../application/market-commission-reader';
+import {
+  MARKET_COMMISSION_REPOSITORY,
+  type MarketCommissionRepository,
+} from '../application/ports/market-commission.repository';
 import { COMMISSION_POLICY, type CommissionPolicy } from '../application/ports/commission-policy';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
@@ -103,6 +111,7 @@ import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
 import { PrismaPayoutTermsRepository } from './prisma-payout-terms.repository';
+import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
 import { PrismaSellerRateRepository } from './prisma-seller-rate.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
@@ -153,6 +162,18 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: COMMISSION_POLICY,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): CommissionPolicy => new ConfigCommissionPolicy(markets),
+  },
+  {
+    provide: MARKET_COMMISSION_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MarketCommissionRepository =>
+      new PrismaMarketCommissionRepository(prisma),
+  },
+  {
+    provide: MARKET_COMMISSION_READER,
+    inject: [COMMISSION_POLICY, MARKET_COMMISSION_REPOSITORY],
+    useFactory: (policy: CommissionPolicy, stored: MarketCommissionRepository) =>
+      new MarketCommissionReader(policy, stored),
   },
   {
     provide: PAYOUT_TERMS_REPOSITORY,
