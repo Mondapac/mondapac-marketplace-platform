@@ -375,7 +375,7 @@ describe('admin seller review page', () => {
         }),
       }),
     );
-    expect(screen.getByText(/no register lookup/)).toBeTruthy();
+    expect(screen.getByText(/checks are off/)).toBeTruthy();
   });
 
   it('renders seller-written text as text, and unknown states as Unknown', async () => {
