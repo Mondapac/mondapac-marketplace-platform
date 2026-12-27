@@ -98,7 +98,7 @@ export function RegisterNameCard({
         body={
           <>
             <p>{t('confirm.body')}</p>
-            {waiting ? <p>{t('confirm.waiting')}</p> : null}
+            {waiting ? <p className="mt-2">{t('confirm.waiting')}</p> : null}
           </>
         }
         rowName=""

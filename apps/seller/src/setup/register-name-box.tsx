@@ -59,7 +59,13 @@ export function RegisterNameBox({
             <Button variant="secondary" softDisabled={disabled} onClick={onChangeNumber}>
               {t('change-number', { identifierLabel })}
             </Button>
-            <Button variant="secondary" softDisabled={disabled} onClick={onNameDiffers}>
+            <Button
+              variant="secondary"
+              // Its label takes two lines in a narrow column.
+              className="h-auto! min-h-(--mp-size-control) py-1.5"
+              softDisabled={disabled}
+              onClick={onNameDiffers}
+            >
               {t('name-differs', { identifierLabel })}
             </Button>
           </>
