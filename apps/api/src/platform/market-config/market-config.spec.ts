@@ -2035,7 +2035,7 @@ describe('loadMarketConfigs', () => {
       [
         'tax evidence kept for less than a year',
         (c: typeof SELLERS) =>
-          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 364),
+          void ((c as { taxEvidenceRetentionDays?: number }).taxEvidenceRetentionDays = 1826),
         /taxEvidenceRetentionDays/,
       ],
       [

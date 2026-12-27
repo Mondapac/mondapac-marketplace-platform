@@ -315,6 +315,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers 4b follow-up: the seller's savings by month read only the rows with a saving.
   'commission_payouts.ledger_entries_market_id_seller_id_occurred_at_saving_idx':
     'CREATE INDEX ledger_entries_market_id_seller_id_occurred_at_saving_idx ON commission_payouts.ledger_entries USING btree (market_id, seller_id, occurred_at) WHERE (saved_amount IS NOT NULL)',
+  // ADR-0077: one first version of a commission setting, one uncancelled follower of a version.
+  'commission_payouts.market_commission_versions_first_key':
+    'CREATE UNIQUE INDEX market_commission_versions_first_key ON commission_payouts.market_commission_versions USING btree (market_id, setting) WHERE (starts_at IS NULL)',
+  'commission_payouts.market_commission_versions_supersedes_key':
+    'CREATE UNIQUE INDEX market_commission_versions_supersedes_key ON commission_payouts.market_commission_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON commission_payouts.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'commission_payouts.payout_holds_active_seller_idx':
@@ -660,6 +665,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // AI Gateway G6e2: the relay's claim index of settings.outbox (the in-house rollback notice).
   'settings.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON settings.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // ADR-0076: the live versions of a rule are one chain, and no two start together.
+  'settings.law_rule_versions_live_follows_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_follows_key ON settings.law_rule_versions USING btree (market_id, rule, follows_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
+  'settings.law_rule_versions_live_starts_at_key':
+    'CREATE UNIQUE INDEX law_rule_versions_live_starts_at_key ON settings.law_rule_versions USING btree (market_id, rule, starts_at) WHERE (cancelled_at IS NULL)',
   // Tax section PR 1.1: one open proposal per Market and protected tax setting.
   'settings.tax_setting_proposals_open_key':
     "CREATE UNIQUE INDEX tax_setting_proposals_open_key ON settings.tax_setting_proposals USING btree (market_id, code) WHERE ((state)::text = 'open'::text)",

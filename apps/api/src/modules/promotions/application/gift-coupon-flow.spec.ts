@@ -128,6 +128,7 @@ describe.each([['AU'], ['ZZ']] as const)('gift coupon limits in market %s', (cod
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,

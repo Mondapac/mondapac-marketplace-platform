@@ -219,6 +219,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...p3,

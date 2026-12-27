@@ -25,6 +25,7 @@ import { OrderingModule } from './ordering';
 import { PaymentsModule } from './payments';
 import { CommissionPayoutsModule } from './commission-payouts';
 import { CommissionPayoutsDisputesModule } from './commission-payouts/disputes-binding.module';
+import { CommissionPayoutsUsualCommissionModule } from './commission-payouts/usual-commission-binding.module';
 import { MarketingPaymentsModule } from './marketing/payments-binding.module';
 import { MembershipsOrderEventsModule } from './memberships/memberships-order-events.module';
 import { PromotionsOrderEventsModule } from './promotions/promotions-order-events.module';
@@ -135,6 +136,7 @@ export const BINDING_MODULES = [
   CustomersReadModelsModule,
   CustomersSectionsModule,
   CommissionPayoutsDisputesModule,
+  CommissionPayoutsUsualCommissionModule,
   MarketingPaymentsModule,
   PromotionsOrderEventsModule,
   MembershipsOrderEventsModule,

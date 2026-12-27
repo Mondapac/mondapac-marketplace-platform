@@ -17,6 +17,8 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { PaidSellerOrder, RefundedSellerOrder } from '../contracts';
+import { MarketCommissionReader } from './market-commission-reader';
+import { ViewGeneralCommissionRate } from './use-cases/view-general-commission-rate.use-case';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from '../domain/audit';
 import {
   commissionBase,
@@ -35,7 +37,10 @@ import {
   type LedgerEntry,
   type LedgerKind,
 } from '../domain/ledger';
-import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
+import {
+  MemoryMarketCommission,
+  payoutStores,
+} from '../../../../test/support/commission-payouts-fakes';
 import type { MemoryDisputeDecisions } from '../../../../test/support/commission-payouts-fakes';
 import { FakeSellerNames } from '../../../../test/support/commission-payouts-dispute-fakes';
 import { sellerPageDepsOf } from '../../../../test/support/commission-payouts-seller-page-fakes';
@@ -325,8 +330,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   let known: Set<string>;
   let deps: CommissionPayoutsDependencies;
   let review: RecordingReview;
+  let versions: MemoryMarketCommission;
 
   beforeEach(() => {
+    versions = new MemoryMarketCommission();
     review = new RecordingReview();
     rates = new MemoryRates();
     ledger = new MemoryLedger();
@@ -337,6 +344,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       rates,
       ledger,
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      marketCommission: new MarketCommissionReader(
+        new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        versions,
+      ),
       ...payoutStores(new ConfigPayoutTermsPolicy(markets)),
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) => Promise.resolve(known.has(sellerId)),
@@ -667,16 +678,74 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       );
     });
 
+    it('takes a new general rate from its start on, and says until when the one before it holds', async () => {
+      const start = clock.now().add({ hours: 1 });
+      versions.stored = {
+        generalRate: [
+          { startsAt: null, value: 1400 },
+          { startsAt: start, value: 1700 },
+        ],
+        exclusiveRule: [],
+      };
+      await setRate(SELLER_B, 900);
+      const both = async (now: Temporal.Instant) => {
+        const read = await new CommissionRates(gate, {
+          ...deps,
+          clock: { now: () => now },
+        }).execute(customer, { sellerIds: [SELLER_A, SELLER_B] });
+        if (!read.ok) throw new Error(read.error.code);
+        return [read.value.get(SELLER_A), read.value.get(SELLER_B)];
+      };
+      const own = { rateBps: 900, standardRateBps: 900, source: 'seller', reason: 'standard' };
+      const market = { source: 'market', reason: 'standard' };
+      expect(await both(start.subtract({ milliseconds: 1 }))).toEqual([
+        { ...market, rateBps: 1400, standardRateBps: 1400, validUntil: start },
+        own,
+      ]);
+      expect(await both(start)).toEqual([{ ...market, rateBps: 1700, standardRateBps: 1700 }, own]);
+      expect(await new ViewGeneralCommissionRate(gate, deps).execute(admin)).toEqual(ok(1400));
+      expect(await new ViewGeneralCommissionRate(gate, deps).execute(sellerA)).toEqual(
+        err({ code: 'access.denied' }),
+      );
+    });
+
+    it('keeps the exclusive rule of the day the customer joined', async () => {
+      const changed = clock.now().subtract({ hours: 24 });
+      versions.stored = {
+        generalRate: [{ startsAt: null, value: 2000 }],
+        exclusiveRule: [
+          { startsAt: null, value: { reductionBps: 5000, floorBps: 0, months: 12 } },
+          { startsAt: changed, value: { reductionBps: 1000, floorBps: 0, months: 12 } },
+        ],
+      };
+      const rateOf = async (since: Temporal.Instant) => {
+        const read = await readFor([SELLER_A], { sellerId: SELLER_A, since });
+        return read.ok ? read.value.get(SELLER_A)?.rateBps : read.error;
+      };
+      expect(await rateOf(changed.subtract({ milliseconds: 1 }))).toBe(1000);
+      expect(await rateOf(changed)).toBe(1800);
+    });
+
+    it('answers no rate from damaged versions', async () => {
+      versions.stored = {
+        generalRate: [{ startsAt: clock.now().add({ hours: 1 }), value: 1700 }],
+        exclusiveRule: [],
+      };
+      await expect(readRates([SELLER_A])).rejects.toThrow(
+        'commission-payouts.market-commission-invalid',
+      );
+    });
+
     it('has no lower rate in a Market without the setting', async () => {
       const withoutRule = {
         ...deps,
-        policy: {
-          settings: (m: MarketContext) => {
-            const own = new ConfigCommissionPolicy(markets, new FakeTaxTopics()).settings(m);
-            return own === null ? null : { ...own, exclusiveCustomer: null };
+        marketCommission: new MarketCommissionReader(
+          {
+            settings: () => null,
+            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
           },
-          rewardsOpen: () => Promise.resolve(true),
-        },
+          versions,
+        ),
       };
       expect(
         await new CommissionRates(gate, withoutRule).execute(customer, {
@@ -1306,13 +1375,13 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       });
       const withoutRule = {
         ...deps,
-        policy: {
-          settings: (m: MarketContext) => {
-            const own = new ConfigCommissionPolicy(markets, new FakeTaxTopics()).settings(m);
-            return own === null ? null : { ...own, exclusiveCustomer: null };
+        marketCommission: new MarketCommissionReader(
+          {
+            settings: () => null,
+            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
           },
-          rewardsOpen: () => Promise.resolve(true),
-        },
+          versions,
+        ),
       };
       expect(
         await new ViewOwnExclusiveCommission(gate, withoutRule).execute(sellerA, {}),

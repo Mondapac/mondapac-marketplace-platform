@@ -1580,7 +1580,8 @@ the median time from the stage before: started, email proven, business, store, a
 
 ## Discounts Mondapac pays, and the seller's tax (26 Dec 2026)
 
-The seller's taxable amount keeps the discount that Mondapac pays (ADR-0073, addendum of 2026-12-26). For $33.00 with $8.00 paid by
+The seller's taxable amount keeps the discount that Mondapac pays (ADR-0073, addendum of 2026-12-26), under the rule frozen on the
+order; with the rule `reduces` the facts hold what the buyer paid. For $33.00 with $8.00 paid by
 Mondapac:
 
 - **`seller_tax_facts`** counts $33.00 as taxable with $3.00 of tax: the four parts hold what the buyer paid **plus** Mondapac's part of the

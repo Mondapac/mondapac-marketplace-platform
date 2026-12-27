@@ -186,6 +186,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/adviser-answers',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
+    // The law and tax rules (settings), read again after a change (protected key).
+    'settings/admin/law-rules',
     'catalog/admin/category-tax/readiness',
     'catalog/admin/product-tax-differences/readiness',
     // The tax categories "Correct tax" offers (protected key `catalog.tax-category.override`).
@@ -962,6 +964,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/adviser-letters',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
+    // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
+    'settings/admin/law-rules/preview',
+    'settings/admin/law-rules/versions',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -1437,6 +1442,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
+    'settings/admin/law-rules/versions/:id/cancel',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).

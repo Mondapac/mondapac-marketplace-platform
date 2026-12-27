@@ -802,12 +802,14 @@ module.exports = {
         "pricing and promotions (a seller's previews) and cart (the included tax, for display), and " +
         'the readers of the adviser topics, in their listed files only. ' +
         'Its use cases are not behind a permission, so a new caller is a decision with a security ' +
-        'review (docs/design/domain/tax.md 5.2, condition a of H1; ADR-0073).',
+        'review (docs/design/domain/tax.md 5.2, condition a of H1; ADR-0073). The binding ' +
+        'file of commission-payouts only gives tax its usual commission and calls nothing of tax (ADR-0077).',
       severity: 'error',
       from: {
         path: '^src/',
         pathNot: [
           '^src/modules/(tax|ordering|pricing|promotions|cart)/',
+          '^src/modules/commission-payouts/usual-commission-binding\\.module\\.ts$',
           '^src/modules/index\\.ts$',
           ...TAX_TOPICS_READERS,
         ],

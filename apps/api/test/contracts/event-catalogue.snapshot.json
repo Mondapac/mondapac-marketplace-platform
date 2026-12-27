@@ -1853,6 +1853,14 @@
     }
   },
   {
+    "type": "settings.law-rule-risk-decided.v1",
+    "aggregateType": "law-rule-version",
+    "fields": {
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|platform-discount-tax)",
+      "decision": "enumOf(scheduled|cancelled)"
+    }
+  },
+  {
     "type": "catalog.topic-changed.v1",
     "aggregateType": "topic",
     "fields": {

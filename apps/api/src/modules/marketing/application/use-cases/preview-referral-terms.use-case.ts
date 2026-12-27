@@ -24,6 +24,6 @@ export class PreviewReferralTerms extends UseCase<Input, ReferralTermsCost, Mark
   }
 
   protected handle(context: CallContext, input: Input) {
-    return Promise.resolve(previewReferralTerms(this.deps, context, input));
+    return previewReferralTerms(this.deps, context, input);
   }
 }

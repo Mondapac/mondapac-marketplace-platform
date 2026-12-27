@@ -85,6 +85,8 @@ export const STEP_UP_ACTION_KEYS = [
   'settings.business-details.change',
   'settings.content.change',
   'settings.food-data.change',
+  'settings.law-rule.cancel',
+  'settings.law-rule.schedule',
   'settings.offer-review-emergency-stop.change',
   'settings.offer-review.change',
   'settings.order-acceptance.change',

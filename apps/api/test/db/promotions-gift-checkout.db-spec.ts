@@ -64,6 +64,7 @@ import {
   FakeShipToCipher,
   FakeStoreSchedules,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   MemoryOrders,
   MemoryPickupCodes,
@@ -149,6 +150,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
@@ -247,6 +249,7 @@ describe.each(TEST_MARKETS)('a gift with purchase at checkout in market %s (db)'
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories(code === 'AU' ? 'taxable' : 'zz_standard'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products,
       promotions: new PromotionsFacadeImplementation(
         make(QuoteDiscounts),

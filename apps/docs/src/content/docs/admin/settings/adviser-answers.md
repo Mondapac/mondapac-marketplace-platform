@@ -13,7 +13,7 @@ sources:
 
 Some parts of Mondapac wait until a tax adviser confirms that the tax on them is right. There are eleven topics. Each one has its own lock, and every lock starts closed.
 
-- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Adviser answers** under **Money & tax**.
+- <i class="i-sliders"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Adviser answers** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. To record or withdraw an answer you also need two-step verification.
 
 ## Ask the adviser
