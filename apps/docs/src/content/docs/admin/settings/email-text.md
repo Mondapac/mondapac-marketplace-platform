@@ -33,7 +33,7 @@ What you save is a **draft**. People keep getting the text of today until the dr
 2. Look at the **Preview**. It follows what you type. On a narrow screen, select **Preview** at the top.
 3. Correct what is marked in red under a field. You can save a draft with mistakes, but not test or publish it. A line that starts with "Warning" is advice: it stops nothing.
 4. Select **Save draft**.
-5. Select **Send me a test** to get the email in your own inbox. The test has the words you saved last.
+5. Select **Send me a test** to get the email in your own inbox. On a narrow screen it is in **More actions**. The test has the words you saved last.
 
 ### Details that are different for each reader
 
@@ -72,13 +72,13 @@ The preview uses made-up details, and its links do nothing.
 2. Select **Publish**. The window shows each part that changes, with the words of now and the new ones.
 3. If the email is sent in more than one language, choose what becomes of the translations:
    - **The meaning changed:** people who use another language get the English text until their translation is updated.
-   - **Small fix, same meaning:** they keep getting the translation of today. This is for a typing mistake or a better word. It is refused when a paragraph, a detail, a number or a word such as "not" changed.
+   - **Small fix, same meaning:** they keep getting the translation of today. This is for a typing mistake or a better word. It is refused when you add, remove or move a paragraph, or change a detail, a number or a word such as "not".
 
    There is no choice after the default text of the email changed: then the translations always have to follow.
 4. Write a note if you like. It stays in the history for good, so write no personal data.
 5. Select **Publish** and enter your two-step code. The code is for this email and these words only.
 
-Emails have the new text within about 15 seconds. Emails already sent do not change. The platform sends an email and a notice about it to the admins who may publish, you too, and the history keeps every change. If your Market asks a second admin to look at such changes, the text is still in force at once, and the other admin finds it in **System requests**.
+Emails use the new text within about 15 seconds. Emails already sent do not change. The platform sends an email and a notice about it to the admins who may publish, you too, and the history keeps every change. If your Market asks a second admin to look at such changes, the text is still in force at once, and the other admin finds it in **System requests**.
 
 One admin can publish 10 times in an hour.
 
@@ -103,13 +103,13 @@ The email about a shipped order opens with "Good news: a seller has shipped part
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Take out the web address, email address or phone number" | Fake emails use them, so ours never do. The button has the link | Delete the address |
-| "An email never asks for a code, a password or payment details" | Your sentence names one of them close to a word that asks for something, such as "send", "enter" or "email". The words may stand in the locked sentence beside yours | Say it without the name, for example "If you cannot sign in, start again on the sign-in page." |
+| "This reads like asking for a code, a password or payment details" | Your sentence names one of them close to a word that asks for something, such as "send", "enter" or "email", or asks for "it" in an email about a code or a password. The other words may stand in the locked sentence beside yours | Say it in another way, for example "If you cannot sign in, start again on the sign-in page." |
 | "Put the detail back" | The email needs it, for example the order number | Select **Insert detail** |
 | "… saved this email first" | Another admin saved a draft while you were writing | Select **Compare**. **Save draft** puts your words in place of theirs. **Use their text** drops yours |
 | "The default text changed" | The platform's own text is different now | Select **Compare**, then **Keep my text**, or change your words |
 | "The edited text is not used" | The edited text does not fit the email any more, so the default is sent | Correct the marked parts and save |
 | **Publish** cannot be selected | There is no draft, or it is not saved, has mistakes, or says the same as the text of now | Read the line under the title |
-| "This is more than a small fix" | A paragraph, a detail, a number or a word such as "not" changed, so the translations have to follow | Select **Publish** again: **The meaning changed** is chosen now |
+| "This is more than a small fix" | A paragraph was added, removed or moved, or a detail, a number or a word such as "not" changed, so the translations have to follow | Select **Publish** again: **The meaning changed** is chosen now |
 | "You have published as many texts as one hour allows" | The limit is 10 in an hour. The draft stays | Wait until the time shown there |
 | "We could not tell whether it was published" | The connection failed before the answer came | Reload the page. **Edited** without **Draft** means that it was published |
 | "It was not published, because this email changed in the meantime" | Another admin changed it, or its default text changed | Look at the page as it is now, then publish again |

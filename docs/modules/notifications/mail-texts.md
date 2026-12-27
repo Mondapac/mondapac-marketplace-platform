@@ -493,12 +493,14 @@ staging address.
 2. All workers, then all API nodes. PR 1.4 needs this order, see above.
 3. The admin panel, with `PANEL_STOREFRONT_ORIGIN` set to the one plain address of the buyer site, and the buyer site.
 4. Give the publish permission by hand to the admins who need it. Only Platform Administrator has it at first.
-5. On staging, once: edit, test, publish and return one buyer, one security (view only) and one seller mail, with the logo in the preview.
+5. On staging, once, with `editing` on in the staging copy of the Market file only (`MARKET_CONFIG_DIR`): edit, test, publish and return one buyer
+   and one seller mail, and preview and test one security mail (they are view only), with the logo in the preview.
 6. Last, `notifications.mailTexts.editing` to `true` in the Market's file, in a PR of its own that also removes `offByDefault` from
    `apps/docs/src/content/docs/admin/settings/email-text.md`.
 
 **Rollback:** set `editing` to `false`. That alone does not take a published text back: use "Return all emails to default", which works while
-editing is off, wait 15 seconds, then roll back the buyer site, the panel, the API and the workers (drain the `v2` events first, see above).
+editing is off. Wait 15 seconds, and until the outbox of `notifications` and its deliveries are empty: the translations go back to the default
+English through them. Then roll back the buyer site, the panel, the API and the workers (drain the `v2` events first, see above).
 
 Before a second language is published in a Market: FE-20261226-emails-list-missing-translations and
 FE-20261227-security-mail-line-in-market-language.
