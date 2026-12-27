@@ -184,6 +184,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'tax/admin/rate-versions',
     // The tax adviser's answers, read again after a change (tax; protected key).
     'tax/admin/adviser-answers',
+    // Mondapac's own GST registration on that page, read again after a change (tax; protected key).
+    'tax/admin/own-registrations',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
     // The law and tax rules (settings), read again after a change (protected key).
@@ -970,6 +972,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // An answer of the tax adviser, prepared, and its letter (a larger body) (tax; protected key).
     'tax/admin/adviser-answers',
     'tax/admin/adviser-letters',
+    // A change of Mondapac's own GST registration, prepared (tax; protected key).
+    'tax/admin/own-registrations',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
     // A change of the Market's commission: what it does, and scheduling it with a two-step code.
@@ -1452,6 +1456,11 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/adviser-answers/:id/discard',
     'tax/admin/adviser-answers/:id/record',
     'tax/admin/adviser-answers/:id/withdraw',
+    // Discard a prepared change of Mondapac's own GST registration, record it, or withdraw the last one
+    // (tax): the last two ask for a two-step code of that row.
+    'tax/admin/own-registrations/:id/discard',
+    'tax/admin/own-registrations/:id/record',
+    'tax/admin/own-registrations/:id/withdraw',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',

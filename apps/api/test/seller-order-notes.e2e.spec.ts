@@ -133,6 +133,8 @@ describe.each(TEST_MARKETS)('seller notes and order activity over HTTP in market
     cancelledAt: null,
     version: 2,
     taxStrategyId: null,
+    platformRegistered: null,
+    platformRegistrationPeriodId: null,
     shipToSealed: null,
     sellerOrders: [sellerOrder(MINE, SELLER), sellerOrder(THEIRS, OTHER_SELLER, { readyAt: null })],
     lines: [],

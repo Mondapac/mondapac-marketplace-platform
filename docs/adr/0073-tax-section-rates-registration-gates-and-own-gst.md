@@ -378,3 +378,14 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    confirmed only once that is answered.
 8. **A side effect.** Cashback and referral rewards count the goods without their frozen tax. For the example that base
    is now $30.00, the price without GST, and no longer $30.73. How cashback works is not changed.
+
+## Note of 27 December 2026 (PR 1.8, Mondapac's own GST status)
+1. **Decision 5.4 changes for "not registered".** The adviser answered that the GST on delivery is not zero while
+   Mondapac is unregistered (question 26), without a method. So the version's delivery rate applies in all three
+   states, as before this PR, until the method is known. This is settled before real payments start.
+2. **Decision 6.4 is built on the order.** One checkout freezes one status, one period and one version on
+   `ordering.orders`; all three are null when unknown. The commission's rate (7.3) is added by PR 3.4.
+3. **A correction asks for a reason and a two-step code, not for an evidence file.** Decision 2.7, which decision 6.1
+   names, asks for evidence as it does for a seller. This is the author's decision, not put to the owner: Mondapac holds its own registration record, and the owner made the
+   adviser's letter optional for the same page. A file can be added later without changing a recorded period.
+4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).
