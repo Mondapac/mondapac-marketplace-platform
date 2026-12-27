@@ -73,6 +73,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 - `rates` costs one more small read for each checkout. The table grows by a row for each decision.
 - PR 3 and PR 4 add their Market settings (payout terms, dispute days) as new values of `setting`. Each new column must be null in
   every other setting, so the value check is written again as a whole. The read then asks for the settings it needs.
+- PR 4 is built (4.14): the lead days of a seller's dispute deadline. A dispute keeps the value of the day it was opened on its own row.
+  `versions` reads the two rate settings only, so that no other setting can stop a checkout.
 - A **seller's** dated values (own terms, own rate) get a table of their own with the same rules, never a `seller_id` here: the first
   version is one per Market, and a foreign key with a null seller would not be checked.
 - A migration back is refused once a version exists: it would lose the decisions.

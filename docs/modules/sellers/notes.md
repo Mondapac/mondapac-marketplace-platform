@@ -411,8 +411,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
   is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
-  refusal stays until a Market has a retention period and the other conditions in
-  `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+  refusal stays until a Market has a retention period (the conditions in
+  `docs/modules/catalog/notes.md` for drafts and their prices are met).
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
@@ -443,16 +443,17 @@ Panel only: no API change, no migration.
   is asked again before each seller, so a legal hold stops a run under way. Design: domain design 8.4, data design 10.
 - **What it covers.** Everything `sellers` holds of a seller that was never approved: the application with every
   submission and changes request, checks, tax answer and evidence, hours, status, order alerts, store text and
-  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, the
-  accepted terms, and the accounts and keys in `identity`. The person can sign up again with the same address.
+  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, certificates
+  and requests for a missing issuer with their files, the SKU and condition texts of deleted
+  Offers, saved filters and column choices of lists, the accepted terms, and the accounts and keys in `identity`.
+  The person can sign up again with the same address.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
 - **Before a Market is switched on:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
-  certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
-  FE-20261226-purge-offer-shell-text; FE-20261226-purge-applications-keeps-held-evidence; and the words of the rule (`law-rules.rule.seller-applications` in the admin panel,
-  and its page in `apps/docs`), which say that the clean-up is off.
+  subscriber, and its backfill meets the trigger); FE-20261226-purge-applications-keeps-held-evidence; and the words
+  of the rule (`law-rules.rule.seller-applications` in the admin panel, and its page in `apps/docs`), which say that
+  the clean-up is off.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.

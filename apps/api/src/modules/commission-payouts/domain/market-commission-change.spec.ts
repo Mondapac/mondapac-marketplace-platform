@@ -30,6 +30,9 @@ describe('a commission value an admin asks for', () => {
       rateBps: 3000,
     });
     expect(parseCommissionValue('exclusive-customer', RULE).value).toEqual(RULE);
+    expect(parseCommissionValue('dispute-lead-days', { leadDays: 14 }).value).toEqual({
+      leadDays: 14,
+    });
   });
 
   it.each([
@@ -44,6 +47,9 @@ describe('a commission value an admin asks for', () => {
     ['exclusive-customer', { ...RULE, reductionBps: 10_001 }, ['value.reductionBps']],
     ['exclusive-customer', { ...RULE, months: 61 }, ['value.months']],
     ['exclusive-customer', { reductionBps: 5000 }, ['value.floorBps', 'value.months']],
+    ['dispute-lead-days', { leadDays: 0 }, ['value.leadDays']],
+    ['dispute-lead-days', { leadDays: 15 }, ['value.leadDays']],
+    ['dispute-lead-days', { leadDays: 3, rateBps: 1500 }, ['value']],
   ] as const)('refuses %s %j', (setting, raw, paths) => {
     const parsed = parseCommissionValue(setting, raw);
     expect(parsed.value).toBeNull();
@@ -68,11 +74,25 @@ describe('a commission value an admin asks for', () => {
       { field: 'floorBps', direction: 'same' },
       { field: 'months', direction: 'worse' },
     ]);
-    expect(noticeHoursOf(isWorseForSellers('exclusive-customer', RULE, mixed))).toBe(720);
-    expect(noticeHoursOf(false)).toBe(72);
+    const notice = (after: typeof RULE) =>
+      noticeHoursOf(directionsOf('exclusive-customer', RULE, after));
+    expect(notice(mixed)).toBe(720);
+    expect(notice({ ...RULE, reductionBps: 6000 })).toBe(72);
     expect(isWorseForSellers('exclusive-customer', null, RULE)).toBe(false);
     expect(isWorseForSellers('exclusive-customer', RULE, null)).toBe(true);
     expect(sameValue('exclusive-customer', RULE, { ...RULE })).toBe(true);
+  });
+
+  it('is neither worse nor better for the lead days of disputes, and waits for nothing', () => {
+    for (const leadDays of [1, 5, 14]) {
+      const [before, after] = [{ leadDays: 3 }, { leadDays }];
+      const directions = directionsOf('dispute-lead-days', before, after);
+      expect(directions).toEqual([{ field: 'leadDays', direction: 'neutral' }]);
+      expect(noticeHoursOf(directions)).toBe(0);
+      expect(isWorseForSellers('dispute-lead-days', before, after)).toBe(false);
+    }
+    expect(sameValue('dispute-lead-days', { leadDays: 3 }, { leadDays: 3 })).toBe(true);
+    expect(sameValue('dispute-lead-days', { leadDays: 3 }, { leadDays: 4 })).toBe(false);
   });
 });
 
@@ -92,6 +112,8 @@ describe('when a change starts', () => {
     // Two minutes more than the notice are kept for the decision itself.
     expect(day(72, '2027-01-10T13:58:00Z')).toBe('2027-01-14');
     expect(day(72, '2027-01-10T13:58:01Z')).toBe('2027-01-15');
+    // Without a notice: the next midnight.
+    expect(day(0, '2027-01-10T02:00:00Z')).toBe('2027-01-11');
   });
 
   it('is at most a year ahead, and can be stopped until two minutes before', () => {

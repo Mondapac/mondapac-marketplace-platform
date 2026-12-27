@@ -119,7 +119,7 @@ export async function dueAnnouncements(
           if (!isWorse(version) || replaced) continue;
           moment = 'cancelled';
         } else {
-          // Something worse is told before its start, something better after it.
+          // Something worse is told before its start, anything else after it.
           if (isWorse(version) === hasStarted(version, now)) continue;
           moment = isWorse(version) ? 'scheduled' : 'started';
         }

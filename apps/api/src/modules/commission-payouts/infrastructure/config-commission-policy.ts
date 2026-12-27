@@ -28,6 +28,7 @@ export class ConfigCommissionPolicy implements CommissionPolicy, CommissionRewar
     return {
       generalRateBps: settings.defaultRateBps,
       exclusiveRule: settings.exclusiveCustomer ?? null,
+      disputeLeadDays: settings.sellerDisputeLeadDays,
     };
   }
 
@@ -39,7 +40,6 @@ export class ConfigCommissionPolicy implements CommissionPolicy, CommissionRewar
       provisionalTaxRateBps: settings.provisionalTaxRateBps,
       currency: config.defaultCurrency,
       timeZone: config.timezone,
-      sellerDisputeLeadDays: settings.sellerDisputeLeadDays,
     };
   }
 }

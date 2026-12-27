@@ -12,7 +12,7 @@ Part of [incident-response.md](../incident-response.md).
 
 ## Severity
 
-S2 for a fraud warning or suspect orders. S1 for payout accounts of several sellers changed within one hour, or fraud running at scale. S1 incident commander: Ali. Business decision: john.
+S2 for a fraud warning or suspect orders. S1 for bank details changed on several seller accounts within one hour, or fraud running at scale. S1 incident commander: Ali. Business decision: john.
 
 ## Automatic actions
 
@@ -37,7 +37,7 @@ Every emergency action writes an audit event with actor, reason and target (app 
 ## Verification
 
 1. Fraudulent orders held or refunded as decided; no new suspicious payments for 24 hours.
-2. Payout accounts match the sellers' confirmed details.
+2. The bank details on the seller accounts match the sellers' confirmed details.
 3. Dispute list reviewed; evidence submitted before each deadline.
 4. Switches that were turned off are turned on again only by the person who ordered them off, with a note.
 

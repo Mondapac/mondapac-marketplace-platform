@@ -1049,6 +1049,7 @@ model CatalogOfferSellUnit {
   updatedAt  DateTime              @map("updated_at") @db.Timestamptz(6)
   offer      CatalogOffer          @relation(fields: [marketId, offerId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
   variant    CatalogProductVariant @relation(fields: [marketId, productId, variantId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)
+  switches   CatalogOfferSellUnitSwitch[]
 
   @@id([marketId, offerId, variantId])
   @@unique([marketId, id])
@@ -1058,9 +1059,29 @@ model CatalogOfferSellUnit {
   @@schema("catalog")
 }
 
+/// The history of a sell unit's `selling` switch, for promotions' was-price rule: one row per real
+/// change, written by a trigger on `offer_sell_units` in the unit of the change (hand-written). No
+/// row means selling all the time. Insert-only, by privilege.
+model CatalogOfferSellUnitSwitch {
+  marketId    String               @map("market_id") @db.VarChar(8)
+  tenantId    String               @map("tenant_id")
+  offerId     String               @map("offer_id") @db.Uuid
+  variantId   String               @map("variant_id") @db.Uuid
+  /// The version of the sell-unit row that made the change: the order of the changes.
+  unitVersion Int                  @map("unit_version")
+  /// The state from `changedAt` on.
+  selling     Boolean
+  changedAt   DateTime             @map("changed_at") @db.Timestamptz(6)
+  unit        CatalogOfferSellUnit @relation(fields: [marketId, offerId, variantId], references: [marketId, offerId, variantId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId, variantId, unitVersion])
+  @@map("offer_sell_unit_switches")
+  @@schema("catalog")
+}
+
 /// The history of an Offer (V4; data design 3.14): one row per Offer change, with a snapshot of
-/// the Offer after it. Insert-only (CA3): SELECT and INSERT for the application, and triggers
-/// refuse UPDATE, DELETE and TRUNCATE for every role. A tag-only change has no row here.
+/// the Offer after it. Insert-only (CA3): triggers refuse UPDATE and TRUNCATE for every role, and a
+/// DELETE except for a seller of `purged_sellers`. A tag-only change has no row here.
 model CatalogOfferHistory {
   id                   String       @id @db.Uuid
   marketId             String       @map("market_id") @db.VarChar(8)
@@ -3405,5 +3426,21 @@ model CatalogProductLink {
   /// The foreign key to the linked product, read when that product is checked.
   @@index([marketId, linkedProductId])
   @@map("product_links")
+  @@schema("catalog")
+}
+
+/// A seller whose application was purged before it was ever approved (sellers design 8.4; data design
+/// 10.1). The only thing that lets the history of an Offer be deleted, and only of this seller's Offers.
+/// Insert-only; the guard refuses a seller with anything but discarded drafts. The CHECKs, the triggers
+/// and the grants are hand-written.
+model CatalogPurgedSeller {
+  sellerId     String   @id @map("seller_id") @db.Uuid
+  marketId     String   @map("market_id") @db.VarChar(8)
+  tenantId     String   @map("tenant_id")
+  purgedAt     DateTime @map("purged_at") @db.Timestamptz(6)
+  /// sellers' event id, for tracing.
+  causeEventId String   @map("cause_event_id") @db.Uuid
+
+  @@map("purged_sellers")
   @@schema("catalog")
 }

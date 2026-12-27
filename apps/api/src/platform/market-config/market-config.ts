@@ -2328,7 +2328,8 @@ const marketSchema = z
      * `reductionBps` of itself (AU 5000 = half), never below `floorBps` (AU 300 = 3 %) and never
      * above the rate in force, for `months` after the customer joined (AU 12). Without it there is
      * no lower commission.
-     * `sellerDisputeLeadDays` (seller panel upgrade 0.4): the deadline a seller is given on a
+     * `sellerDisputeLeadDays` (seller panel upgrade 0.4; the first value of an admin's setting,
+     * ADR-0077): the deadline a seller is given on a
      * payment dispute is this many whole days before the bank's own date (AU 3), 1 to 14, so it
      * is never the bank's date.
      */

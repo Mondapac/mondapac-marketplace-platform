@@ -324,6 +324,7 @@ import { SELL_UNIT_LABELS_READER } from './application/ports/sell-unit-labels.re
 import { SellUnitLabelsQuery } from './application/use-cases/sell-unit-labels.use-case';
 import { OFFER_NAMES_READER } from './application/ports/offer-names.reader';
 import { OfferNamesSystemQuery } from './application/use-cases/offer-names-system.use-case';
+import { ON_SALE_SPANS_READER } from './application/ports/on-sale-spans.reader';
 import { OFFER_SELL_UNITS_READER } from './application/ports/offer-sell-units.reader';
 import { MembershipsModule } from '../memberships';
 import { SELLER_PURGE_MARK, SellersModule } from '../sellers';
@@ -360,6 +361,8 @@ import { OfferSearchFactsQuery } from './application/use-cases/offer-search-fact
 import { PublishedOfferIdsQuery } from './application/use-cases/published-offer-ids.use-case';
 import { OfferSellUnitsSystemQuery } from './application/use-cases/offer-sell-units-system.use-case';
 import { OfferSellUnitsQuery } from './application/use-cases/offer-sell-units.use-case';
+import { OnSaleSpansSystemQuery } from './application/use-cases/on-sale-spans-system.use-case';
+import { OnSaleSpansQuery } from './application/use-cases/on-sale-spans.use-case';
 import { SeedCategoryTree } from './application/use-cases/seed-category-tree.use-case';
 import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
 import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
@@ -414,6 +417,7 @@ import { dietReportRetentionCounterProvider } from './infrastructure/diet-report
 import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
 import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
 import { SELLER_DRAFTS_READER } from './application/ports/seller-drafts.reader';
+import { SELLER_OFFER_TEXTS } from './application/ports/seller-offer-texts';
 import { PurgeSellerDrafts } from './application/use-cases/purge-seller-drafts.use-case';
 import { SellerDraftWorkQuery } from './application/use-cases/seller-draft-work.use-case';
 import {
@@ -1064,6 +1068,7 @@ const PORT = {
   submit: SubmitProduct,
   addSizes: AddSizes,
   reader: OFFER_SELL_UNITS_READER,
+  onSaleSpansReader: ON_SALE_SPANS_READER,
   searchReader: OFFER_SEARCH_FACTS_READER,
   platformSearchReader: PLATFORM_PRODUCT_SEARCH_READER,
   filterReader: SEARCH_FILTER_READER,
@@ -1078,6 +1083,7 @@ const PORT = {
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
   sellersWithProductsReader: SELLERS_WITH_PRODUCTS_READER,
   sellerDrafts: SELLER_DRAFTS_READER,
+  sellerOfferTexts: SELLER_OFFER_TEXTS,
   productLinkingReader: PRODUCT_LINKING_READER,
   productGroupsReader: PRODUCT_GROUPS_READER,
   productCardsReader: PUBLISHED_PRODUCT_CARDS_READER,
@@ -3694,6 +3700,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       purgeMark: true,
       sellerDrafts: true,
+      sellerOfferTexts: true,
       products: true,
       offers: true,
       offerFinder: true,
@@ -5006,6 +5013,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     }),
     useCaseProvider(OfferSellUnitsQuery, { unitOfWork: true, reader: true }),
     useCaseProvider(OfferSellUnitsSystemQuery, { unitOfWork: true, reader: true }),
+    useCaseProvider(OnSaleSpansQuery, { unitOfWork: true, onSaleSpansReader: true }),
+    useCaseProvider(OnSaleSpansSystemQuery, { unitOfWork: true, onSaleSpansReader: true }),
     useCaseProvider(OfferNamesSystemQuery, { unitOfWork: true, namesReader: true }),
     useCaseProvider(SellUnitLabelsQuery, { unitOfWork: true, labelsReader: true }),
     useCaseProvider(OfferTaxCategoriesQuery, { unitOfWork: true, taxCategoriesReader: true }),
@@ -5138,6 +5147,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       inject: [
         OfferSellUnitsQuery,
         OfferSellUnitsSystemQuery,
+        OnSaleSpansQuery,
+        OnSaleSpansSystemQuery,
         OfferNamesSystemQuery,
         SellUnitLabelsQuery,
         OfferTaxCategoriesQuery,
@@ -5168,6 +5179,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       useFactory: (
         offerSellUnits: OfferSellUnitsQuery,
         offerSellUnitsSystem: OfferSellUnitsSystemQuery,
+        onSaleSpans: OnSaleSpansQuery,
+        onSaleSpansSystem: OnSaleSpansSystemQuery,
         offerNamesSystem: OfferNamesSystemQuery,
         sellUnitLabels: SellUnitLabelsQuery,
         offerTaxCategories: OfferTaxCategoriesQuery,
@@ -5198,6 +5211,8 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         new CatalogFacadeImplementation({
           offerSellUnits,
           offerSellUnitsSystem,
+          onSaleSpans,
+          onSaleSpansSystem,
           offerNamesSystem,
           sellUnitLabels,
           offerTaxCategories,

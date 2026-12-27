@@ -4,7 +4,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { CommissionPolicy } from './ports/commission-policy';
+import type { MarketCommissionReader } from './market-commission-reader';
 import type { DisputeSource, OrderPaymentLookup } from './ports/dispute-source';
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
@@ -13,6 +13,7 @@ import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { SellerPayoutAccess } from './ports/payout-gateways';
 import type { AdminNames } from './ports/admin-names';
 import type { OrderLabels } from './ports/order-labels';
+import type { ProviderMode } from '../domain/provider-mode';
 import type { SellerNames } from './ports/seller-names';
 
 /** What the dispute use cases need (package 8b); built from the same ports as the others. */
@@ -29,8 +30,10 @@ export interface DisputeDependencies {
   /** Ordering's references of the orders on an admin page. */
   readonly orderLabels: OrderLabels;
   readonly adminNames: AdminNames;
+  /** Which mode of Stripe the platform runs in, for the case's link to Stripe's Dashboard. */
+  readonly providerMode: ProviderMode;
   /** The Market's lead days and the seller's zone: the seller's own deadline on a dispute. */
-  readonly policy: CommissionPolicy;
+  readonly marketCommission: Pick<MarketCommissionReader, 'disputeLeadDays'>;
   readonly access: Pick<SellerPayoutAccess, 'zones'>;
   readonly outbox: OutboxWriter;
   readonly securityEvents: SecurityEvents;

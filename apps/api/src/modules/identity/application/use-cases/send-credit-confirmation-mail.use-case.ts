@@ -85,7 +85,11 @@ export class SendCreditConfirmationMail extends UseCase<
         return ok(
           account === null || account.state.status !== 'active' || !account.isEmailVerified
             ? null
-            : { request, to: account.state.email.typed },
+            : {
+                request,
+                to: account.state.email.typed,
+                language: account.state.locale ?? null,
+              },
         );
       },
       { readOnly: true },
@@ -100,16 +104,20 @@ export class SendCreditConfirmationMail extends UseCase<
       if (!marked.ok) throw new Error('send-credit-confirmation-mail: the inbox unit failed');
       return this.done(context, input, 'credit-code-mail.skipped');
     }
-    const { request, to } = loaded.value;
+    const { request, to, language } = loaded.value;
 
     const minted = this.deps.creditCodes.mint(market, codeId);
-    const composed = await this.deps.composer.compose(market, {
-      template: 'credit-confirmation-code',
-      population: 'customer',
-      code: minted.code,
-      lifetimeMinutes: Math.max(1, Math.round(policy.code.challenge.lifetimeSeconds / 60)),
-      requestedAt: request.createdAt,
-    });
+    const composed = await this.deps.composer.compose(
+      market,
+      {
+        template: 'credit-confirmation-code',
+        population: 'customer',
+        code: minted.code,
+        lifetimeMinutes: Math.max(1, Math.round(policy.code.challenge.lifetimeSeconds / 60)),
+        requestedAt: request.createdAt,
+      },
+      { context, language },
+    );
     await this.deps.transport.send({
       ...composed,
       to,

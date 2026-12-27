@@ -94,7 +94,7 @@ import { pointsChangeMail } from '../src/modules/notifications/application/point
 import { composeEmailText } from '../src/modules/marketing/application/campaign-email-text';
 import { CAMPAIGN_EMAIL_KINDS } from '../src/modules/marketing/domain/campaign-email';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
-import { NO_EDITED_MAIL_TEXTS } from './support/mail-texts';
+import { NO_EDITED_MAIL_TEXTS, NO_MAIL_TRANSLATIONS } from './support/mail-texts';
 import {
   TEST_LOCALE_CONFIG_DIRS,
   TEST_MARKET_CONFIG_DIRS,
@@ -108,6 +108,7 @@ const composer = new CatalogueMailComposer(
   markets,
   loadLocaleCatalogues(TEST_LOCALE_CONFIG_DIRS),
   NO_EDITED_MAIL_TEXTS,
+  NO_MAIL_TRANSLATIONS,
 );
 const ORDER_URL = 'https://www.mondapac.com.au/account/orders/0193a1b2-c3d4';
 const LINK_URL = 'https://www.mondapac.com.au/account/confirm-email#ml1_TOKEN';

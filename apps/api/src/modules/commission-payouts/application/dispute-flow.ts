@@ -37,7 +37,8 @@ import {
 } from '../domain/seller-dispute';
 import type { LedgerEntry } from '../domain/ledger';
 import type { DisputeDependencies } from './dispute-dependencies';
-import { sellerDeadlineRule } from './seller-deadline-rule';
+import type { ProviderMode } from '../domain/provider-mode';
+import { firstLeadDays, leadDaysOfNewDispute, sellerDeadlineZone } from './seller-deadline-rule';
 import { spendStepUp, type StepUpFailure } from './step-up';
 import type { ProviderDispute } from './ports/dispute-source';
 import type { SellerOrderRef } from './ports/dispute.repository';
@@ -163,7 +164,14 @@ export async function syncDispute(
       const sellerOrders = await deps.disputes.sellerOrdersOfOrder(market, orderId);
       const sellerOrderIds = sellerOrders.map((s) => s.sellerOrderId);
       const decisions = decisionsBySellerOrder(await deps.disputes.decisionsOf(market, disputeId));
-      const next = caseOf(read, disputeId, orderId, stored, now, sellerOrderIds, decisions);
+      const sellerLeadDays =
+        stored === null
+          ? await leadDaysOfNewDispute(deps, context, read.openedAt)
+          : stored.sellerLeadDays;
+      const next: DisputeCase = {
+        ...caseOf(read, disputeId, orderId, stored, now, sellerOrderIds, decisions),
+        sellerLeadDays,
+      };
       if (stored === null) {
         if (!(await deps.disputes.insert(market, next))) await deps.disputes.refresh(market, next);
       } else {
@@ -225,7 +233,7 @@ function caseOf(
   now: Temporal.Instant,
   sellerOrderIds: readonly Id<'SellerOrder'>[],
   decisions: ReadonlyMap<Id<'SellerOrder'>, SellerOrderDecision>,
-): DisputeCase {
+): Omit<DisputeCase, 'sellerLeadDays'> {
   const state = {
     status: read.status,
     closed: read.closed,
@@ -427,6 +435,7 @@ export interface DisputeDetailView {
   /** `MP-7K3D-9QXA`; null when the admin may not see orders or it cannot be read. */
   readonly orderReference: string | null;
   readonly providerDisputeId: string;
+  readonly providerMode: ProviderMode;
   readonly amount: MoneyView;
   readonly status: DisputeCase['status'];
   readonly inquiry: boolean;
@@ -563,6 +572,7 @@ export async function viewDispute(
     orderId: c.orderId,
     orderReference: labels.orders.get(c.orderId) ?? null,
     providerDisputeId: c.providerDisputeId,
+    providerMode: deps.providerMode,
     amount: moneyView(c.amount),
     status: c.status,
     inquiry: c.inquiry,
@@ -813,6 +823,7 @@ const OWN_HOLD_LIMIT = 100;
 interface OwnDisputeRead {
   readonly view: Omit<OwnDisputeView, 'sellerDeadline'>;
   readonly evidenceDueBy: Temporal.Instant | null;
+  readonly leadDays: number | null;
 }
 
 /** The second key of the seller's read: the repaid amount, the reason category and the deadline. */
@@ -860,6 +871,9 @@ export async function listOwnDisputes(
       );
       const caseById = new Map(cases.map((c) => [c.disputeId as string, c]));
       const decisions = await deps.disputes.decisionsForSeller(context.market, sellerId);
+      const first = cases.some((c) => c.sellerLeadDays === null)
+        ? await firstLeadDays(deps, context)
+        : null;
       const views: OwnDisputeRead[] = [];
       for (const hold of holds) {
         const c = caseById.get(hold.sourceRef);
@@ -880,6 +894,7 @@ export async function listOwnDisputes(
           },
           evidenceDueBy:
             open && mayViewDetails && c.bucket === 'needs-response' ? c.evidenceDueBy : null,
+          leadDays: c.sellerLeadDays ?? first,
         });
       }
       return ok(views);
@@ -888,14 +903,16 @@ export async function listOwnDisputes(
   );
   if (!read.ok) return read;
   // After the unit (the zone is read from `sellers`), and only when there is a date to turn.
-  const rule = read.value.some((row) => row.evidenceDueBy !== null)
-    ? await sellerDeadlineRule(deps, context, sellerId)
-    : null;
+  const zone = read.value.some((row) => row.evidenceDueBy !== null)
+    ? await sellerDeadlineZone(deps, context, sellerId)
+    : 'UTC';
   return ok(
-    read.value.map(({ view, evidenceDueBy }) => ({
+    read.value.map(({ view, evidenceDueBy, leadDays }) => ({
       ...view,
       sellerDeadline:
-        evidenceDueBy === null || rule === null ? null : sellerDisputeDeadline(evidenceDueBy, rule),
+        evidenceDueBy === null || leadDays === null
+          ? null
+          : sellerDisputeDeadline(evidenceDueBy, { leadDays, zone }),
     })),
   );
 }

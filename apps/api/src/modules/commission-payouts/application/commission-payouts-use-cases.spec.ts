@@ -751,7 +751,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
@@ -1387,7 +1391,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         marketCommission: new MarketCommissionReader(
           {
             settings: () => null,
-            firstValues: () => ({ generalRateBps: marketRate, exclusiveRule: null }),
+            firstValues: () => ({
+              generalRateBps: marketRate,
+              exclusiveRule: null,
+              disputeLeadDays: 3,
+            }),
           },
           versions,
         ),
