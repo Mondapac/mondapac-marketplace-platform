@@ -159,7 +159,10 @@ export function ConnectionPanel({
   const has = source !== 'none';
   const { reason } = connection;
   const canEnter = canManage && connection.blockedBy === null && reason !== 'starting';
-  const canRemove = canManage && (has || reason === 'unreadable');
+  // A server's value that several Markets share stays: nobody could set it again here.
+  const sharedOnServer =
+    source === 'server' && connection.blockedBy === 'settings.connection-shared-by-markets';
+  const canRemove = canManage && !sharedOnServer && (has || reason === 'unreadable');
   const inUseHelp =
     connection.inUse === 'off'
       ? t('in-use-help')

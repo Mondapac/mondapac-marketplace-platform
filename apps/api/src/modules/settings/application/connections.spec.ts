@@ -551,6 +551,22 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect(inUse()).toBe('removed');
   });
 
+  it("leaves the server's value for the whole site in use while more than one Market is hosted", async () => {
+    const values = { guid: GUID(8), word: WORD };
+    const site: ConnectionService = { ...SERVICE, scope: 'site', serverValues: () => values };
+    build({ service: site, both: true });
+    for (const command of ['remove', 'leaked'] as const) {
+      expect(await confirmed(command)).toMatchObject(
+        refused('settings.connection-shared-by-markets'),
+      );
+    }
+    expect(inUse()).toBe(GUID(8));
+    // With one Market it can be taken away, as before.
+    build({ service: site });
+    expect((await confirmed('remove')).ok).toBe(true);
+    expect(inUse()).toBe('removed');
+  });
+
   it('changes nothing while the key service does not answer', async () => {
     await save(1);
     keysDown = true;

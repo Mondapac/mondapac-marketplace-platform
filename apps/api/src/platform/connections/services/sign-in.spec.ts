@@ -71,6 +71,7 @@ describe('the keys of buyer sign-in', () => {
 
   it.each<[string, [number, unknown] | Error, string]>([
     ['an unknown client or a wrong secret', [401, { error: 'invalid_client' }], 'refused'],
+    ['a deleted client', [401, { error: 'deleted_client' }], 'refused'],
     ['another error', [400, { error: 'invalid_request' }], 'no-answer'],
     ['a policy of the client', [400, { error: 'unauthorized_client' }], 'no-answer'],
     ['an outage', [503, 'Service Unavailable'], 'no-answer'],

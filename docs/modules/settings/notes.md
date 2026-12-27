@@ -592,7 +592,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   a worker of the release before drops the notice of a change. So add or change keys only after every node runs this one. The
   same holds for each service added later.
 - A draft, an apply and a command take the lock `settings.lock-connection` (class 1716) before they read.
-- A service for the whole site cannot be saved or restored on a stack with two Markets, but it can be taken away.
+- A service for the whole site cannot be saved or restored on a stack with two Markets. A stored set can be taken away; the server's own value cannot.
 - A new service: a file in `platform/connections/services/` (with a `probe`, when it can be tested), its code in
   `CONNECTION_SERVICE_CODES` here and in `notifications`, its switch in the map of `settings.module.ts` when it has one,
   an entry in `apps/admin/src/connections/services.ts`, its words under `connections.service.<code>`, the panel's notice

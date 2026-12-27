@@ -175,12 +175,16 @@ function restorable(
 const pointersOf = (record: ConnectionRecord): readonly Id<'ServiceConnectionValue'>[] =>
   [record.currentValueId, record.previousValueId].filter((id) => id !== null);
 
+/** One set of keys for more than one Market: an admin of one Market must not change it for another. */
+const isSharedByMarkets = (deps: ConnectionsDependencies, service: ConnectionService): boolean =>
+  service.scope === 'site' && deps.hosted.all().length > 1;
+
 /** Why this server keeps nothing for the service, whatever the values are. */
 function blockOf(
   deps: ConnectionsDependencies,
   service: ConnectionService,
 ): ConnectionBlock | null {
-  if (service.scope === 'site' && deps.hosted.all().length > 1) {
+  if (isSharedByMarkets(deps, service)) {
     return 'settings.connection-shared-by-markets';
   }
   return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
@@ -781,7 +785,7 @@ export async function runConnectionCommand(
   if (!Number.isSafeInteger(seen) || (seen as number) < 0) {
     return invalid('expectedVersion', 'type');
   }
-  // Nothing stands in the way of taking a key away, not even a missing wrapping key.
+  // Nothing stands in the way of taking a stored key away, not even a missing wrapping key.
   if (command === 'restore') {
     if (!isUsedIn(deps, market, service)) return err({ code: 'settings.connection-not-found' });
     const block = blockOf(deps, service);
@@ -816,6 +820,10 @@ export async function runConnectionCommand(
         // A leaked key is taken out as long as it is stored, also when its restore time has passed.
         const stored =
           record?.previousValueId != null && values.get(record.previousValueId)?.sealed != null;
+        // With no row, taking away the server's value would switch it off for every Market, for good.
+        if (record === null && onServer && isSharedByMarkets(deps, service)) {
+          return err({ code: 'settings.connection-shared-by-markets' });
+        }
         const something =
           currentValueId !== null ||
           (record === null && onServer) ||

@@ -555,6 +555,15 @@ describe('the keys of buyer sign-in', () => {
     expect(screen.getByText(WARNING)).toBeTruthy();
   });
 
+  it('offers no Remove for a server key that several Markets share', () => {
+    const server: Connection = { ...FACEBOOK, version: 0, source: 'server', restorableUntil: null };
+    mount(server);
+    expect(screen.getByRole('button', { name: 'Remove key' })).toBeTruthy();
+    cleanup();
+    mount({ ...server, blockedBy: 'settings.connection-shared-by-markets' });
+    expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull();
+  });
+
   it('says that a method which is on appears as soon as the key is saved', () => {
     mount({ ...NONE, inUse: 'on' });
     expect(screen.getByText(/They see it as soon as the key is saved/)).toBeTruthy();

@@ -44,6 +44,8 @@ After a buyer signs in at Google or Facebook, they come back to our site at one 
 2. Beside **Redirect address**, select **Copy**.
 3. Paste it at Google under **Authorized redirect URIs**, or at Meta under **Valid OAuth Redirect URIs**. It must be exactly the same.
 
+A test version of the platform needs its own Google client and its own Facebook app. Never paste the keys of the real site there.
+
 **Test and save** does not check this address. After saving, sign in once on the site yourself.
 
 ## Saving a key does not switch anything on

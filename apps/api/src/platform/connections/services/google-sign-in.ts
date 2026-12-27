@@ -25,7 +25,7 @@ const probe: ConnectionProbe = async (values, ask) => {
     }).toString(),
   });
   const error = answer === null ? undefined : parsedRecord(answer.text)?.error;
-  if (error === 'invalid_client') return 'refused';
+  if (error === 'invalid_client' || error === 'deleted_client') return 'refused';
   return error === 'invalid_grant' ? 'working' : 'no-answer';
 };
 
