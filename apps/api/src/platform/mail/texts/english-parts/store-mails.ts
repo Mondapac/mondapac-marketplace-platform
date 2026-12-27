@@ -110,6 +110,41 @@ const activityDecision = (text: string): TextPart => ({
 });
 const ACTIVITIES = { mainActivity: 'Grocery', otherActivities: 'Butcher, Bakery' };
 
+/**
+ * A new version of the Seller terms (lawyer's answer 10): the days a seller has and what happens after them
+ * are what the terms promise, so they are locked with the subject and the heading that name them.
+ */
+const sellerTerms = (words: {
+  readonly subject: string;
+  readonly heading: string;
+  readonly opening: string;
+  readonly effect: string;
+  readonly button: string;
+  readonly namesDay?: false;
+}): MailTexts => {
+  const day = words.namesDay === false ? undefined : kept('lastDay');
+  return account(
+    [
+      condition(subject(words.subject)),
+      condition(heading(words.heading)),
+      condition(paragraph('decision', 'What has changed', words.opening)),
+      condition(
+        paragraph('effect', 'What happens if the seller does not accept', words.effect, day),
+      ),
+      nextStep(
+        'Sign in as the owner of the store, open Settings > Seller terms, read the terms and accept them.',
+      ),
+      ...signInButton(words.button),
+      ...applicationEnd,
+    ],
+    {
+      ...SIGN_IN,
+      ...(day === undefined ? {} : { lastDay: 'Tuesday 26 January (AEST)' }),
+    },
+  );
+};
+const ORDERS_GO_ON = 'Orders you already have go on as usual, and you are still paid for them.';
+
 export const MAIL_PARTS = {
   'sellers.changes-requested': account(
     [
@@ -290,6 +325,54 @@ export const STATE_PARTS = {
       subject: 'We have your Mondapac seller application again',
       heading: 'We have your application again',
       thanks: 'Thank you for submitting your seller application again.',
+    }),
+  },
+  'sellers.seller-terms': {
+    asked: sellerTerms({
+      subject: 'Please accept the new Mondapac Seller terms',
+      heading: 'Please accept the new Seller terms',
+      opening: 'We have published a new version of the Seller terms, and we need you to accept it.',
+      effect: 'Please accept by the end of {lastDay}.',
+      button: 'Read and accept',
+    }),
+    'asked-stops': sellerTerms({
+      subject: 'Please accept the new Mondapac Seller terms',
+      heading: 'Please accept the new Seller terms',
+      opening: 'We have published a new version of the Seller terms, and we need you to accept it.',
+      effect: `Please accept by the end of {lastDay}. After that, buyers can't buy your products until you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+    }),
+    'asked-while-stopped': sellerTerms({
+      subject: 'The Mondapac Seller terms have changed again',
+      heading: 'The Seller terms have changed again',
+      opening:
+        'We have published another version of the Seller terms. Your sales are still stopped, because you have not accepted the new terms.',
+      effect: `Buyers can buy your products again as soon as you accept the latest version. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+      namesDay: false,
+    }),
+    reminder: sellerTerms({
+      subject: 'Reminder: please accept the new Mondapac Seller terms',
+      heading: 'You have not accepted the new Seller terms yet',
+      opening: 'There is a new version of the Seller terms, and we still need you to accept it.',
+      effect: 'Please accept by the end of {lastDay}.',
+      button: 'Read and accept',
+    }),
+    'reminder-stops': sellerTerms({
+      subject: 'Your Mondapac sales will stop soon: accept the new Seller terms',
+      heading: 'Accept the new Seller terms to keep selling',
+      opening: 'There is a new version of the Seller terms, and you have not accepted it yet.',
+      effect: `Please accept by the end of {lastDay}. After that, buyers can't buy your products until you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+    }),
+    stopped: sellerTerms({
+      subject: 'Your Mondapac sales have stopped',
+      heading: 'Your sales have stopped',
+      opening:
+        "Buyers can't buy your products now, because you did not accept the new Seller terms in time.",
+      effect: `Your sales start again as soon as you accept. ${ORDERS_GO_ON}`,
+      button: 'Read and accept',
+      namesDay: false,
     }),
   },
 } as const satisfies Readonly<Record<string, Readonly<Record<string, MailTexts>>>>;

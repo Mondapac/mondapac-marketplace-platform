@@ -20,6 +20,8 @@ import type { SellerAcceptanceDependencies } from './seller-acceptance-flow';
 import { InMemorySellerAcceptances } from './testing/in-memory-seller-acceptances';
 import { AcceptSellerDocuments } from './use-cases/accept-seller-documents.use-case';
 import { AdminSellerAcceptance } from './use-cases/admin-seller-acceptance.use-case';
+import { AcceptSellerTerms } from './use-cases/accept-seller-terms.use-case';
+import { SellerTermsAcceptedBy } from './use-cases/seller-terms-accepted-by.use-case';
 import { EraseSellerAcceptances } from './use-cases/erase-seller-acceptances.use-case';
 import { ViewSellerDocuments } from './use-cases/view-seller-documents.use-case';
 
@@ -99,6 +101,8 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
       new AcceptSellerDocuments(gate, deps),
       new AdminSellerAcceptance(gate, deps),
       new EraseSellerAcceptances(gate, deps),
+      new AcceptSellerTerms(gate, deps),
+      new SellerTermsAcceptedBy(gate, deps),
     );
   });
 
@@ -207,6 +211,46 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
     expect(await read(SELLER, [])).toEqual(none);
   });
 
+  it('records a new version of the terms alone, and answers who accepted it', async () => {
+    const system = testCallContext(market, 'system', 'acc-system-abcd');
+    const other = id<'Seller'>(0x52);
+    await facade.acceptSellerDocuments(owner, NOW);
+    await facade.acceptSellerDocuments(as('seller', OWNER, other), NOW);
+    published = version(4);
+    clock.set(LATER);
+    const acceptedBy = () => facade.sellerTermsAcceptedBy(system, [SELLER, other]);
+    expect(await acceptedBy()).toEqual({ ok: true, value: { versionNo: 4, accepted: new Set() } });
+
+    expect(await facade.acceptSellerTerms(owner, { sellerTerms: 3 })).toEqual({
+      ok: false,
+      error: { code: 'terms.outdated', document: 'seller-terms', currentVersionNo: 4 },
+    });
+    const first = await facade.acceptSellerTerms(owner, { sellerTerms: 4 });
+    expect(first).toMatchObject({
+      ok: true,
+      value: { versionNo: 4, acceptedAt: LATER, acceptedBy: OWNER },
+    });
+    expect(await facade.acceptSellerTerms(as('seller', id(0xa2)), { sellerTerms: 4 })).toEqual(
+      first,
+    );
+    expect(store.rows.map((row) => `${row.document} ${row.versionNo}`).slice(4)).toEqual([
+      'seller-terms 4',
+    ]);
+    expect(await acceptedBy()).toEqual({
+      ok: true,
+      value: { versionNo: 4, accepted: new Set([SELLER]) },
+    });
+
+    published = null;
+    expect(await acceptedBy()).toEqual({ ok: true, value: null });
+    expect(await facade.acceptSellerTerms(owner, { sellerTerms: 4 })).toMatchObject({ ok: false });
+    readFails = true;
+    expect(await acceptedBy()).toEqual({ ok: false, error: { code: 'terms.unavailable' } });
+    for (const caller of [owner, as('admin'), as('customer')]) {
+      expect((await facade.sellerTermsAcceptedBy(caller, [SELLER])).ok).toBe(false);
+    }
+  });
+
   it('refuses a version whose text changed without a new number', async () => {
     await facade.acceptSellerDocuments(owner, NOW);
     published = { ...version(3), textHash: hash('9') };
@@ -225,6 +269,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
     for (const caller of [acting(owner), acting(as('admin'))]) {
       expect((await facade.currentSellerDocuments(caller)).ok).toBe(false);
       expect((await facade.acceptSellerDocuments(caller, NOW)).ok).toBe(false);
+      expect((await facade.acceptSellerTerms(caller, { sellerTerms: 3 })).ok).toBe(false);
       expect((await facade.sellerAcceptanceOf(caller, { sellerId: SELLER, ids: [] })).ok).toBe(
         false,
       );
@@ -266,6 +311,7 @@ describe.each([['AU'], ['ZZ']] as const)('seller acceptance in market %s', (code
     expect((await facade.sellerAcceptanceOf(owner, { sellerId: SELLER, ids: [] })).ok).toBe(false);
     allowed = false;
     expect((await facade.acceptSellerDocuments(owner, NOW)).ok).toBe(false);
+    expect((await facade.acceptSellerTerms(owner, { sellerTerms: 3 })).ok).toBe(false);
     expect((await facade.sellerAcceptanceOf(as('admin'), { sellerId: SELLER, ids: [] })).ok).toBe(
       false,
     );

@@ -15,8 +15,9 @@ const ONCE_APPROVED = ['approved', 'superseded'];
 /**
  * {@link SellingFactsRepository} on `sellers.seller_files`, `business_file_revisions`,
  * `admin_flags` and `seller_admin_settings`. The approved pointer is the authority (data design
- * 3.1); then the revisions it names and the open conflict flags. Three snapshots are safe: an
- * approved revision never changes (A18), and a flag raised between the reads is seen by the next
+ * 3.1); then the revisions it names, the open conflict flags and the open requests to accept the Seller
+ * terms. The snapshots are safe: an
+ * approved revision never changes (A18), and a flag or a request raised between the reads is seen by the next
  * call (nothing is cached).
  */
 export class PrismaSellingFactsRepository implements SellingFactsRepository {
@@ -57,6 +58,24 @@ export class PrismaSellingFactsRepository implements SellingFactsRepository {
       },
       select: { sellerId: true },
     });
+    // At most one open request per seller (a partial unique index).
+    const terms = await tx.sellersTermsRequest.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: withPointer },
+        stops: true,
+        toldAt: { not: null },
+        acceptedAt: null,
+        closedAt: null,
+      },
+      select: { sellerId: true, dueAt: true },
+    });
+    const termsDue = new Map(
+      terms.map((row) => [
+        row.sellerId,
+        Temporal.Instant.fromEpochMilliseconds(row.dueAt.getTime()),
+      ]),
+    );
     const conflicted = new Set(flags.map((row) => row.sellerId));
     const byRevision = new Map(revisions.map((row) => [row.id, row]));
     const facts = new Map<Id<'Seller'>, ApprovedSellingFacts>();
@@ -69,6 +88,7 @@ export class PrismaSellingFactsRepository implements SellingFactsRepository {
         hasIdentifier: row.identifierIndex !== null,
         operatingTimezone: row.operatingTimezone,
         openClaimConflict: conflicted.has(pointer.sellerId),
+        termsDueAt: termsDue.get(pointer.sellerId) ?? null,
       });
     }
     return facts;

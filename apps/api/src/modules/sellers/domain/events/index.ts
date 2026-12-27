@@ -198,6 +198,21 @@ export const SellerBuyingGateChanged = defineEvent({
 });
 
 /**
+ * A seller is to be told about a new version of the Seller terms: that it is asked to accept it, that
+ * its days are nearly over, or that its sales have stopped (lawyer's answer 10). Ids only: the handler
+ * reads the request again. The aggregate is the request and its version. Consumer: sellers (the mail).
+ */
+export const SellerTermsNoticeDue = defineEvent({
+  type: 'sellers.terms-notice-due.v1',
+  aggregateType: 'seller-terms-request',
+  payload: {
+    requestId: eventField.id(),
+    sellerId: eventField.id(),
+    notice: eventField.enumOf(['asked', 'reminder', 'stopped'] as const),
+  },
+});
+
+/**
  * The application of a seller that was never approved was purged (sellers design 8.4; seller sign-up
  * PR 0.6b): the file and everything `sellers` held of it is gone for good. Whoever holds a draft, a
  * price, an acceptance or an account of this seller deletes it now. The seller id only.
@@ -239,6 +254,7 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   SellerCultureStatusChanged,
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
+  SellerTermsNoticeDue,
   SellerFilePurged,
   AreaWaitingRequested,
 ];

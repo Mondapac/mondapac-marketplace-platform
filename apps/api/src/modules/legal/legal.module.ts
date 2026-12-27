@@ -12,6 +12,8 @@ import { MARKETING_CONSENT_REPOSITORY } from './application/ports/marketing-cons
 import { SELLER_ACCEPTANCE_REPOSITORY } from './application/ports/seller-acceptance.repository';
 import type { SellerAcceptanceDependencies } from './application/seller-acceptance-flow';
 import { AcceptSellerDocuments } from './application/use-cases/accept-seller-documents.use-case';
+import { AcceptSellerTerms } from './application/use-cases/accept-seller-terms.use-case';
+import { SellerTermsAcceptedBy } from './application/use-cases/seller-terms-accepted-by.use-case';
 import { EraseSellerAcceptances } from './application/use-cases/erase-seller-acceptances.use-case';
 import { AdminSellerAcceptance } from './application/use-cases/admin-seller-acceptance.use-case';
 import { ViewSellerDocuments } from './application/use-cases/view-seller-documents.use-case';
@@ -129,6 +131,8 @@ function sellerAcceptanceProvider<U>(
     sellerAcceptanceProvider(AcceptSellerDocuments),
     sellerAcceptanceProvider(AdminSellerAcceptance),
     sellerAcceptanceProvider(EraseSellerAcceptances),
+    sellerAcceptanceProvider(AcceptSellerTerms),
+    sellerAcceptanceProvider(SellerTermsAcceptedBy),
     {
       provide: SELLER_ACCEPTANCE_FACADE,
       inject: [
@@ -136,13 +140,25 @@ function sellerAcceptanceProvider<U>(
         AcceptSellerDocuments,
         AdminSellerAcceptance,
         EraseSellerAcceptances,
+        AcceptSellerTerms,
+        SellerTermsAcceptedBy,
       ],
       useFactory: (
         view: ViewSellerDocuments,
         accept: AcceptSellerDocuments,
         admin: AdminSellerAcceptance,
         erase: EraseSellerAcceptances,
-      ) => new SellerAcceptanceFacadeImplementation(view, accept, admin, erase),
+        acceptTerms: AcceptSellerTerms,
+        acceptedBy: SellerTermsAcceptedBy,
+      ) =>
+        new SellerAcceptanceFacadeImplementation(
+          view,
+          accept,
+          admin,
+          erase,
+          acceptTerms,
+          acceptedBy,
+        ),
     },
     {
       provide: LEGAL_FACADE,

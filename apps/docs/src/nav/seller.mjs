@@ -79,6 +79,7 @@ export const seller = [
       'order-alerts',
       'team',
       'certificates',
+      'seller-terms',
       'profile-and-security',
     ]),
   },

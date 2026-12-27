@@ -219,6 +219,14 @@ import { RuleApplicationRetention } from './rule-application-retention';
 import { PrismaAbandonedApplicationStore } from './prisma-abandoned-application.store';
 import { LateBoundSellerPlacedOrders } from './late-bound-seller-placed-orders';
 import { RuleTaxEvidencePolicy } from './rule-tax-evidence-policy';
+import {
+  TERMS_ACCEPTANCE_POLICY,
+  TERMS_REQUEST_REPOSITORY,
+  type TermsAcceptancePolicy,
+  type TermsRequestRepository,
+} from '../application/ports/terms-requests';
+import { FacadeTermsAcceptancePolicy } from './facade-terms-acceptance-policy';
+import { PrismaTermsRequestRepository } from './prisma-terms-request.repository';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
 import { PrismaTaxRegistrationStore } from './prisma-tax-registration.store';
 import { SubjectKeyTaxEvidenceVault, SubjectKeyTaxReasonCipher } from './subject-key-tax-evidence';
@@ -610,6 +618,18 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): BuyingGateStateRepository =>
       new PrismaBuyingGateStateRepository(prisma),
+  },
+  {
+    provide: TERMS_ACCEPTANCE_POLICY,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): TermsAcceptancePolicy =>
+      new FacadeTermsAcceptancePolicy(settings),
+  },
+  {
+    provide: TERMS_REQUEST_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): TermsRequestRepository =>
+      new PrismaTermsRequestRepository(prisma),
   },
   {
     provide: BUYING_GATE_POLICY,

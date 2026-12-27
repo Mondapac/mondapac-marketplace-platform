@@ -4375,6 +4375,24 @@
       },
       "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
     },
+    "seller-terms": {
+      "title": "New Seller terms",
+      "unavailable": "The state of the Seller terms could not be loaded.",
+      "retry": "Try again",
+      "state": {
+        "none": "Nothing asked",
+        "asked": "Waiting for the seller",
+        "stopped": "Sales stopped"
+      },
+      "asked": "Asked to accept version {version} on {date}.",
+      "reminder": "The last day is {date}. Nothing stops after it.",
+      "stops": "The last day is {date}. After it, buyers can't buy from this seller until the store owner accepts.",
+      "stopped": "Buyers can't buy from this seller. The last day to accept was {date}. Selling starts again as soon as the store owner accepts.",
+      "accepted": "Accepted version {version} on {date}.",
+      "late": "The last day was {date}. The seller has not accepted yet. Its sales go on.",
+      "late-not-told": "The last day was {date}. Sales go on, because the store owner has not been emailed.",
+      "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner."
+    },
     "tax": {
       "title": "GST",
       "check-now": "Check ABN now",
@@ -10338,8 +10356,10 @@
           "price-body": "This number will not change when the plan changes. Prices, rates and benefits already come from the program, so it is safer to take it out of the text."
         },
         "seller-terms": {
-          "title": "Sellers can't apply if you publish these terms",
-          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture."
+          "title": "Sellers can't apply or accept if you publish these terms",
+          "body": "The seller panel shows only text and questions. Remove the parts below before you publish. In \"Image and text\" you can remove just the picture. If the rule \"Sellers accept new Seller terms\" stops sales, stores that cannot accept lose their sales too.",
+          "new-version": "Every version you publish is a new version for sellers",
+          "new-version-body": "Also after a small correction. Whether sellers are asked to accept it, and what happens if they don't, is set under Settings > Law & tax > Rules."
         }
       },
       "settings": {
@@ -11723,7 +11743,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,seller warning,registration limit,75000",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,seller warning,registration limit,75000,Seller terms,accept terms,stop sales",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -28106,6 +28126,14 @@
         "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing.",
         "effect": "From the start, sellers see the notice by the new values. No email is sent.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before sellers see it. The earliest it can start is {day}."
+      },
+      "seller-terms-acceptance": {
+        "name": "Sellers accept new Seller terms",
+        "about": "What happens when you publish a new version of the Seller terms. The starting value asks nobody.",
+        "effect-not-asked": "Sellers are no longer asked. Stores stopped by this rule can sell again at once.",
+        "effect-remind-only": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. Stores stopped by this rule can sell again at once.",
+        "effect-stop-sales": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. If a seller does not accept in time, buyers can't buy from it.",
+        "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -28252,6 +28280,31 @@
         "name": "Days used to estimate the next 12 months",
         "label": "Days used to estimate the next 12 months",
         "help": "We take the sales of these last days and work out a year at the same pace. The tax adviser has not confirmed this number."
+      },
+      "whenNew": {
+        "name": "When a new version is published",
+        "label": "When a new version is published",
+        "help": "This also counts for the version that is published now. Every version you publish counts as new, also a small correction. Only the store owner can accept.",
+        "option": {
+          "not-asked": "Ask nobody",
+          "remind-only": "Ask and remind sellers",
+          "stop-sales": "Ask sellers, then stop their sales"
+        },
+        "option-help": {
+          "not-asked": "Sellers are not told, and nothing stops.",
+          "remind-only": "Sellers get an email and a notice. Nothing stops.",
+          "stop-sales": "When the days are over, buyers can't buy from a seller who has not accepted. Orders already placed go on."
+        }
+      },
+      "acceptDays": {
+        "name": "Days to accept",
+        "label": "Days to accept",
+        "help": "Full days after the day a seller is asked, in the seller's own time zone. The Seller terms promise at least 30."
+      },
+      "reminderDays": {
+        "name": "Reminder before the end",
+        "label": "Reminder before the end (days)",
+        "help": "One reminder email goes out this many days before the last day ends."
       }
     },
     "messages": "{count, plural, one {{number} message} other {{number} messages}}",

@@ -37,15 +37,24 @@ export function SellerTermsWarning({
         (!TEXT_MODULES.includes(module) ||
           (module === 'image-text' && (config['image'] ?? null) !== null)),
     );
-  if (blocking.length === 0) return null;
-  return (
-    <Banner tone="critical" title={t('title')}>
-      <p>{t('body')}</p>
-      <ul className="mt-1 list-disc ps-5">
-        {blocking.map(({ id, module }) => (
-          <li key={id}>{moduleName(module)}</li>
-        ))}
-      </ul>
+  // Every published version counts as new for the rule `seller-terms-acceptance` (ADR-0076).
+  const note = (
+    <Banner tone="info" title={t('new-version')}>
+      <p>{t('new-version-body')}</p>
     </Banner>
+  );
+  if (blocking.length === 0) return note;
+  return (
+    <>
+      <Banner tone="critical" title={t('title')}>
+        <p>{t('body')}</p>
+        <ul className="mt-1 list-disc ps-5">
+          {blocking.map(({ id, module }) => (
+            <li key={id}>{moduleName(module)}</li>
+          ))}
+        </ul>
+      </Banner>
+      {note}
+    </>
   );
 }

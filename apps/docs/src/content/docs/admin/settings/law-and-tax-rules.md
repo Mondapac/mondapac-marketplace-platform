@@ -39,6 +39,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
 | **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
 | **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard** |
+| **Sellers accept new Seller terms** | Whether sellers are asked to accept a new version of the Seller terms, in how many days, and whether their sales stop after that | Not yet: the starting value asks nobody. See [New Seller terms](/admin/sellers/new-seller-terms/) |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
 
@@ -115,6 +116,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |
 | Changes the warning near the GST registration limit | 3 days after you decide it |
+| Asks sellers to accept new Seller terms where nobody was asked, stops sales where nothing stopped, or gives fewer days to accept | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.

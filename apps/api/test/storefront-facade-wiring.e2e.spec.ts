@@ -1,4 +1,4 @@
-import { ok } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import { anonymousActor } from '@mondapac/shared-kernel/contexts';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
@@ -64,9 +64,12 @@ describe('storefront facade wiring', () => {
     const visitor = testCallContext(market, anonymousActor(market));
     expect(await pages.publishedVersion(visitor, 'seller-terms')).toBeNull();
     expect(read).toHaveBeenCalledTimes(1);
+    // The jobs that ask sellers to accept a new version run as the system.
+    const system = testCallContext(market, 'system');
+    expect(await pages.publishedVersion(system, 'seller-terms')).toBeNull();
+    expect(read).toHaveBeenCalledTimes(2);
     // A refusal is an error for legal, never "no terms are published".
-    await expect(
-      pages.publishedVersion(testCallContext(market, 'system'), 'seller-terms'),
-    ).rejects.toThrow('access.denied');
+    read.mockResolvedValue(err({ code: 'database.down' }));
+    await expect(pages.publishedVersion(system, 'seller-terms')).rejects.toThrow('database.down');
   });
 });

@@ -835,6 +835,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     'tax_registration_changes',
     'tax_registration_drafts',
     'tax_registration_periods',
+    'terms_requests',
   ];
 
   /** One more deleted Offer on a product: `$1` id, `$2` Market, `$3` seller, `$4` product. */

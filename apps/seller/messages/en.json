@@ -117,7 +117,9 @@
       "order-alerts-device-words": "mute, volume, sound off, test sound, silence, ring",
       "team-members": "Team members",
       "certificates": "Certificates",
-      "certificates-words": "halal certificate, certification, renew certificate, badge"
+      "certificates-words": "halal certificate, certification, renew certificate, badge",
+      "seller-terms": "Seller terms",
+      "seller-terms-words": "agreement, contract, legal, accept terms, new version, rules"
     },
     "empty-hint": "Check the spelling or try a shorter word."
   },
@@ -553,6 +555,48 @@
     "store": "This notice changes nothing in your store or your orders. If you are already registered for GST, email us a document that shows it.",
     "contact": "Email {email}",
     "subject": "GST registration of my store"
+  },
+  "seller-terms": {
+    "title": "Seller terms",
+    "version": "Version {version}",
+    "nothing": "These are the terms between you and Mondapac. There is nothing for you to accept right now.",
+    "english-only": "The Seller terms are available in English only.",
+    "accepted": "You accepted version {version}",
+    "accept": {
+      "title": "Accept these terms",
+      "tick": "I have read version {version} of the Seller terms and I agree to them",
+      "action": "Accept",
+      "missing": "Tick the box to accept the terms."
+    },
+    "problem": {
+      "outdated": "We published a newer version while this page was open. Read it, then tick the box again.",
+      "unavailable": "The terms can't be accepted right now. Try again later.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "other": "Something went wrong, and nothing was accepted. Try again."
+    },
+    "notice": {
+      "asked": "Accept the new Seller terms by {date}",
+      "asked-late": "The new Seller terms are not accepted yet",
+      "asked-body": "We published a new version of the Seller terms. The store owner needs to read and accept it.",
+      "asked-body-stops": "We published a new version of the Seller terms. The store owner needs to read and accept it. If the owner has not accepted it by the end of that day, buyers can't buy from your store until it is accepted.",
+      "stopped": "Buyers can't buy from your store: Seller terms not accepted",
+      "stopped-body": "The new Seller terms were not accepted in time. Buyers can't buy from your store until the store owner accepts them.",
+      "still": "Orders you already have go on as usual, and you are still paid for them.",
+      "ask-owner": "Only the store owner can accept the terms. Please ask them to sign in and do it.",
+      "open": "Read and accept",
+      "owner": {
+        "asked-body": "We published a new version of the Seller terms. Please read and accept it.",
+        "asked-body-stops": "We published a new version of the Seller terms. Please read and accept it. If you have not accepted it by the end of that day, buyers can't buy from your store until you do.",
+        "stopped-body": "You did not accept the new Seller terms in time. Buyers can't buy from your store until you accept them."
+      },
+      "go-to-accept": "Go to accept"
+    },
+    "no-access": {
+      "title": "Only the store owner can open this page",
+      "body": "The store owner reads and accepts the Seller terms here."
+    },
+    "accepted-body": "There is nothing more to do.",
+    "accepted-open": "Buyers can buy from your store again."
   },
   "tasks": {
     "title": "Today's tasks",
@@ -7035,7 +7079,8 @@
         "stock-locations": "Stock locations",
         "order-alerts": "Order alerts",
         "team": "Members",
-        "certificates": "Certificates"
+        "certificates": "Certificates",
+        "seller-terms": "Seller terms"
       }
     },
     "load-error": {

@@ -302,6 +302,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/seller/change-password',
     'sellers/my-file/slug-check',
     'sellers/my-file/submit',
+    // The owner accepts a new version of the Seller terms (Settings › Seller terms).
+    'sellers/own-terms-request/accept',
     'sellers/my-file/withdraw',
     // Ask for another set of business activities; nothing changes until an admin approves.
     'sellers/own-activity-requests',

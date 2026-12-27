@@ -608,6 +608,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: ['changed_at', 'closed_reason', 'version'],
     },
+    // Requests to accept the Seller terms (lawyer's answer 10): what the seller was told never changes.
+    'sellers.terms_requests': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'accepted_at',
+        'closed_at',
+        'reminded_at',
+        'stopped_notice_at',
+        'stops',
+        'told_at',
+        'version',
+      ],
+    },
     'sellers.tax_registration_standings': {
       table: ['DELETE', 'INSERT', 'SELECT'],
       columnUpdate: [

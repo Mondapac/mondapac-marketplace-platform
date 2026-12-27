@@ -14,6 +14,8 @@ const POINTS_NOTICE_DAYS = 60;
 const PLAN_NOTICE_DAYS = 30;
 /** Marketing messages to one customer in a week, all kinds together (marketing plan PR 5.3). */
 const MARKETING_MAILS = { maxMessages: 2, perDays: 7 };
+/** Nobody is asked until an admin decides so; then the days the Seller terms promise. */
+const SELLER_TERMS = { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 } as const;
 
 /** Where the law and tax rules of a Market start from (ADR-0076): its configuration. */
 export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): LawRuleMarket {
@@ -65,6 +67,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'points-notice': loyalty === undefined ? null : { days: POINTS_NOTICE_DAYS },
       'plan-notice': { days: PLAN_NOTICE_DAYS },
       'seller-registration-warning': warning ?? null,
+      'seller-terms-acceptance': SELLER_TERMS,
     },
   };
 }

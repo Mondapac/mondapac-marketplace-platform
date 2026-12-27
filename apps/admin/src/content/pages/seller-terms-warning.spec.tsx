@@ -31,7 +31,7 @@ function mount(key: string, body: readonly Placement[], layout: unknown = null) 
     </NextIntlClientProvider>,
   );
 }
-const TITLE = "Sellers can't apply if you publish these terms";
+const TITLE = "Sellers can't apply or accept if you publish these terms";
 
 describe('the warning of the Seller terms page', () => {
   it('names a picture and every part the seller panel cannot draw', () => {
@@ -60,5 +60,14 @@ describe('the warning of the Seller terms page', () => {
       body: [{ id: 's', shown: false, columns: [{ modules: [hidden.id] }] }],
     });
     expect(screen.queryByText(TITLE)).toBeNull();
+  });
+
+  it('says on that page only that every published version is new for the sellers', () => {
+    const NOTE = 'Every version you publish is a new version for sellers';
+    mount('seller-terms', [placed('text-block')]);
+    expect(screen.getByText(NOTE)).toBeTruthy();
+    cleanup();
+    mount('terms', [placed('text-block')]);
+    expect(screen.queryByText(NOTE)).toBeNull();
   });
 });

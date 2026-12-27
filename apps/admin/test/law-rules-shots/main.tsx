@@ -235,6 +235,19 @@ const page: LawRules = {
       lastId: null,
       hold: null,
     },
+    {
+      rule: 'seller-terms-acceptance',
+      fields: [
+        { name: 'whenNew', options: ['not-asked', 'remind-only', 'stop-sales'] },
+        { name: 'acceptDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 },
+      },
+      lastId: null,
+    },
   ],
   versions: history,
   holds: history.length > 0 ? holds : [],
