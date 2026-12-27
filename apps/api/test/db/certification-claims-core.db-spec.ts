@@ -49,14 +49,33 @@ const COVERED_BY_SELLER_CERTIFICATE_SPEC = [
   // Certification slice 15 part 2: covered by certification-product-documents.db-spec.ts.
   'product_revision_documents',
   'product_revision_review_checks',
+  // Seller sign-up: covered by sellers-purge-abandoned.db-spec.ts.
+  'purged_sellers',
 ];
+
+/**
+ * The tables whose rows go with a purged seller (data design 10.4): append-only like the others, but
+ * the row trigger lets a DELETE through for a seller of `purged_sellers`. Table to trigger function.
+ */
+const DELETED_ONLY_WHEN_PURGED: Readonly<Record<string, string>> = {
+  issuer_request_documents: 'seller_row_guard',
+  seller_certification_history: 'certificate_row_guard',
+  seller_certification_submissions: 'seller_row_guard',
+  seller_issuer_confirmations: 'submission_row_guard',
+  seller_submission_answers: 'submission_row_guard',
+  seller_submission_decisions: 'submission_row_guard',
+  seller_submission_documents: 'seller_row_guard',
+  submission_review_checks: 'submission_row_guard',
+  submission_scope_readings: 'submission_row_guard',
+};
 
 function insertOnlyTables(): string[] {
   return Object.entries(EXPECTED_PRIVILEGES.tables)
     .filter(
       ([name, grant]) =>
         name.startsWith('certification.') &&
-        grant.table.join() === 'INSERT,SELECT' &&
+        (grant.table.join() === 'INSERT,SELECT' ||
+          name.slice('certification.'.length) in DELETED_ONLY_WHEN_PURGED) &&
         grant.columnUpdate.length === 0 &&
         ![
           'certification.outbox',
@@ -140,9 +159,21 @@ it('has exactly the row and the statement trigger on every insert-only table of 
       ],
       [
         'issuer_requests',
+        'issuer_requests_delete_only_when_purged',
+        11,
+        'certification.seller_row_guard',
+      ],
+      [
+        'issuer_requests',
         'issuer_requests_insert_open',
         7,
         'certification.issuer_requests_guard_insert',
+      ],
+      [
+        'issuer_requests',
+        'issuer_requests_never_after_purge',
+        5,
+        'certification.never_after_purge',
       ],
       [
         'product_certification_draft_documents',
@@ -156,6 +187,7 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         7,
         'certification.product_document_link_clean',
       ],
+      ['purged_sellers', 'purged_sellers_never_approved', 7, 'certification.purged_sellers_guard'],
       [
         'relaxation_proposals',
         'relaxation_proposals_one_way',
@@ -167,6 +199,12 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         'seller_certification_draft_documents_clean',
         7,
         'certification.document_link_clean',
+      ],
+      [
+        'seller_certifications',
+        'seller_certifications_never_after_purge',
+        5,
+        'certification.never_after_purge',
       ],
       [
         'seller_submission_documents',
@@ -240,7 +278,12 @@ it('has exactly the row and the statement trigger on every insert-only table of 
         (byTable.get(table) ?? []).map((r) => [r.tgname, r.tgtype, r.tgenabled, r.fn]),
       ).toEqual([
         [`${table}_no_truncate`, STATEMENT_TRUNCATE, 'O', 'certification.reject_mutation'],
-        [`${table}_no_update_delete`, ROW_UPDATE_DELETE, 'O', 'certification.reject_mutation'],
+        [
+          `${table}_no_update_delete`,
+          ROW_UPDATE_DELETE,
+          'O',
+          `certification.${DELETED_ONLY_WHEN_PURGED[table] ?? 'reject_mutation'}`,
+        ],
       ]);
     }
   } finally {
@@ -1272,7 +1315,7 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
     ).toBe('23503');
   });
 
-  it('keeps revisions, submissions and decisions insert-only: 42501 for the application, 23001 for the owner', async () => {
+  it('keeps revisions, submissions and decisions append-only for the application and the owner', async () => {
     const { typeId, revisionId } = await type();
     const cert = await certificate(typeId);
     const sub = await submission(cert, typeId, revisionId);
@@ -1335,7 +1378,9 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
       expect(
         await sqlState(sql, `UPDATE certification.${table} SET market_id = market_id WHERE false`),
       ).toBe('42501');
-      expect(await sqlState(sql, `DELETE FROM certification.${table} WHERE false`)).toBe('42501');
+      expect(await sqlState(sql, `DELETE FROM certification.${table} WHERE false`)).toBe(
+        table in DELETED_ONLY_WHEN_PURGED ? null : '42501',
+      );
       expect(await sqlState(sql, `TRUNCATE certification.${table} CASCADE`)).toBe('42501');
       // On a real row, so that the row trigger fires (a WHERE false would never reach it). The
       // tables of the seller-certificate slice hold no row here; their own spec covers them, and
@@ -1355,11 +1400,13 @@ describe.each(TEST_MARKETS)('certification claims core in market %s (database)',
           [market.marketId],
         ),
       ).toBe('23001');
-      expect(
-        await sqlState(owner, `DELETE FROM certification.${table} WHERE market_id = $1`, [
-          market.marketId,
-        ]),
-      ).toBe('23001');
+      for (const client of table in DELETED_ONLY_WHEN_PURGED ? [owner, sql] : [owner]) {
+        expect(
+          await sqlState(client, `DELETE FROM certification.${table} WHERE market_id = $1`, [
+            market.marketId,
+          ]),
+        ).toBe('23001');
+      }
       expect(await sqlState(owner, `TRUNCATE certification.${table} CASCADE`)).toBe('23001');
     }
     const kept = await sql.query<{ n: number }>(

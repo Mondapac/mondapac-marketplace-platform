@@ -24,6 +24,7 @@ import { InMemoryMemberships } from './testing/in-memory-memberships';
 import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { PurchaseLedger } from './testing/purchase-ledger';
 import { SeedSellerPlans } from './use-cases/seed-seller-plans.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Moving the three seller plans to the plan builder (ADR-0063 decision 6) changes no seller's
 // entitlements: for every combination of a plan row, no row, an override and a broken stored value,
@@ -84,7 +85,7 @@ describe.each([['AU'], ['ZZ']] as const)('the move of the seller plans in market
       planBuilder: builder,
       members: new InMemoryMembers(),
       purchases: new PurchaseLedger(),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: (_c, ids) => Promise.resolve(new Map(ids.map((s) => [s, s]))) },
       audit: {
         record: (_context: CallContext, entry: AuditEntry) => {

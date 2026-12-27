@@ -16,7 +16,12 @@ import { SavedFilterDelete } from './application/use-cases/saved-filter-delete.u
 import { SavedFilterUpdate } from './application/use-cases/saved-filter-update.use-case';
 import { SavedFiltersList } from './application/use-cases/saved-filters-list.use-case';
 import { SavedFiltersReorder } from './application/use-cases/saved-filters-reorder.use-case';
-import { COLUMN_PREFERENCE_STORE, LIST_REGISTRATION, SAVED_FILTER_STORE } from './contracts';
+import {
+  COLUMN_PREFERENCE_STORE,
+  LIST_REGISTRATION,
+  SAVED_FILTER_STORE,
+  SELLER_LIST_ERASER,
+} from './contracts';
 import { LISTS_AUDIT_ACTIONS } from './domain/audit';
 import { listsProviders } from './infrastructure/lists-providers';
 import { AdminColumnPreferenceController } from './presentation/column-preference.controller';
@@ -159,6 +164,6 @@ function columnUseCase<D, U>(
     columnUseCase(SellerColumnPreferenceSave, ['clock', 'ids']),
     columnUseCase(SellerColumnPreferenceReset, []),
   ],
-  exports: [SAVED_FILTER_STORE, COLUMN_PREFERENCE_STORE, LIST_REGISTRATION],
+  exports: [SAVED_FILTER_STORE, COLUMN_PREFERENCE_STORE, LIST_REGISTRATION, SELLER_LIST_ERASER],
 })
 export class ListsModule {}

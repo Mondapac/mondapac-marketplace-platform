@@ -1516,20 +1516,23 @@ FE-20261222-related-products-picked-follow-match.
 - **Nothing is public.** A draft has no revision, so the site, search, feeds and the review queue, which
   read published or pending revisions, never see it. One admin number does: the impact of retiring an
   attribute counts every working copy, also these, because the change would touch them.
-- **Future items.** FE-20261225-platform-discard-keeps-draft-content, FE-20261225-offer-delete-frees-variant-skus,
-  FE-20261225-copied-photo-hint-skips-waiting-sellers (a condition of the switch while the studio is on).
+- **The copied-photo hint** never names a draft: its photos are left out as the possible original, whoever owns
+  it, because a waiting seller's draft is private. The hint is written once, when a photo is checked:
+  FE-20261226-copied-photo-hint-after-draft.
+- **Future items.** FE-20261225-platform-discard-keeps-draft-content, FE-20261225-offer-delete-frees-variant-skus.
 - **Its price (PR 3.1c)** belongs to `pricing` (docs/design/domain/pricing.md 2.4): the regular price of an
   Offer never published, read and set through `GET .../prices` and `PUT .../regular-price`. The panel opens
   `/offers/:id/prices` from the Status card of the draft. The purge of
-  an abandoned application deletes these price series too (PR 0.6b). Before the switch goes on: a retention
-  period, FE-20261225-price-review-flag-of-drafts-before-approval and
-  FE-20261225-was-price-counts-unpublished-days.
+  an abandoned application deletes these price series too (PR 0.6b). Its review flag reaches the post-publication
+  list when the Offer is published, and its days on a draft never count for a was-price (`publishedSince` of
+  `offerSellUnits`). Before the switch goes on: a retention period.
 - **After a rejection** the drafts stay readable and cannot be changed or deleted until the purge.
 - **The purge (PR 0.6b).** `catalog.purge-seller-drafts` listens to `sellers.seller-file-purged.v1`, asks `sellers` for the lasting mark and discards every draft
   of the seller as `own-product.delete` does, each in its own unit, with its photos; a product discarded before loses
   what was left of its content. It never touches a product that was submitted. `sellerDraftWork` (system only) tells
   the purge when the seller last worked on a product and whether anything is beyond a draft. The rows of discarded
-  products and deleted Offers stay; what they still hold: FE-20261226-purge-offer-shell-text.
+  products and deleted Offers stay, but their SKU and condition text are overwritten and the Offer history is
+  deleted, under the mark `catalog.purged_sellers` (data design 10.1).
 - **Tests.** `test/db/catalog-own-product-drafts.db-spec.ts` (cap under concurrency, delete) and "product
   drafts" in `test/db/sellers-store-profile-http.db-spec.ts` (every state of the seller over HTTP).
 

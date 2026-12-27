@@ -4249,6 +4249,11 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'wallet/admin/credit-requests'],
     ['GET', 'wallet/admin/credit-requests/export'],
     ['POST', 'wallet/admin/credits'],
+    ['GET', 'wallet/admin/limits'],
+    ['GET', 'wallet/admin/limits/history'],
+    ['POST', 'wallet/admin/limits'],
+    ['POST', `wallet/admin/limits/${id}/approve`],
+    ['POST', `wallet/admin/limits/${id}/cancel`],
     ['POST', 'identity/admin/step-up/verify'],
     ['GET', `wallet/admin/customers/${id}`],
     ['POST', `wallet/admin/credit-requests/${id}/approve`],
@@ -4392,6 +4397,8 @@ describe('relay of the wallet and step-up routes', () => {
   it.each([
     ['DELETE', 'wallet/admin/settings'],
     ['POST', 'wallet/admin/settings'],
+    ['PUT', 'wallet/admin/limits'],
+    ['GET', `wallet/admin/limits/${id}`],
     ['POST', 'promotions/admin/settings'],
     ['DELETE', 'promotions/admin/first-order'],
     ['POST', 'promotions/admin/free-delivery'],
@@ -7842,6 +7849,25 @@ describe('relay of the language publish gate (languages, phase 10)', () => {
         .status,
     ).toBe(403);
     expect(upstream).not.toHaveBeenCalled();
+  });
+
+  it('relays the tax adviser answers, and lets a letter carry 5 MiB as base64 (tax PR 1.7)', async () => {
+    const id = '0190a000-0000-7000-8000-000000000001';
+    const answers = 'tax/admin/adviser-answers';
+    const letters = 'tax/admin/adviser-letters';
+    const upstream = upstreamOk();
+    const post = async (target: string, body: string) =>
+      (await relay(config, send(target, body), path(target), upstream)).status;
+    for (const step of ['', '/discard', '/record', '/withdraw']) {
+      expect(await post(step === '' ? answers : `${answers}/${id}${step}`, '{}')).toBe(200);
+    }
+    for (const target of [`${answers}/${id}`, `${answers}/nope/record`, `${letters}/${id}`]) {
+      expect(await post(target, '{}')).toBe(404);
+    }
+    const large = JSON.stringify({ file: 'A'.repeat(7 * 1024 * 1024) });
+    expect(await post(letters, large)).toBe(200);
+    expect(await post(letters, JSON.stringify({ file: 'A'.repeat(7_300 * 1024) }))).toBe(413);
+    expect(await post(answers, large)).toBe(413);
   });
 
   it('lets the evidence of a GST change carry 5 MiB as base64, and its draft 16 KB', async () => {

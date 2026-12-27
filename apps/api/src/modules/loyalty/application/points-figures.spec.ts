@@ -6,6 +6,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -31,7 +32,7 @@ const uuid = <K extends string>(n: number) =>
 
 describe.each(['AU', 'ZZ'])('the figures of the points program in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const own = new ConfigLoyaltyPolicy(markets).program(market)!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(market)!;
   const caller = (population: 'admin' | 'customer') =>
     testCallContext(
       market,
@@ -52,11 +53,11 @@ describe.each(['AU', 'ZZ'])('the figures of the points program in market %s', (c
   let asked: unknown[];
   let deps: MembersDependencies;
   beforeEach(() => {
-    settings = { ...own, enabled: true, taxConfirmed: true, lossNoticeOn: true };
+    settings = { ...own, enabled: true, lossNoticeOn: true };
     [switchedOn, members, asked] = [true, 2, []];
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      policy: { program: () => settings },
+      policy: { program: () => settings, taxConfirmed: () => Promise.resolve(true) },
       clock: new FixedClock(T0),
       corrections: new InMemoryCorrections(),
       programs: {

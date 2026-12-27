@@ -35,7 +35,7 @@ import { isActingAs } from './step-up';
 
 // Commission rewards (marketing plan PR 3.6): given and cancelled by the module that decides who
 // earned them, held for an order at checkout, used when the order is in the ledger, given back when
-// it is cancelled or refunded. Whether the tax on them is settled (`rewardsAllowed`) is asked when
+// it is cancelled or refunded. Whether the tax on them is settled (`rewardsOpen`) is asked when
 // one is given, quoted and held; what an order holds already is always finished.
 
 const logger = new Logger('CommissionRewards');
@@ -105,6 +105,9 @@ export async function grantRewards(
   }
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
+  // A fault is no answer: the caller tries again.
+  const rewardsOpen = await deps.policy.rewardsOpen(context).catch(() => null);
+  if (rewardsOpen === null) return err({ code: 'commission-payouts.rate-unavailable' });
   const { market } = context;
   const now = deps.clock.now();
   return deps.unitOfWork.run<'granted', RewardFailure>(market, async () => {
@@ -113,7 +116,7 @@ export async function grantRewards(
     const missing = grants.filter((grant) => !given.has(grant.part));
     if (closed) return err({ code: 'commission-payouts.reward-source-closed' });
     if (missing.length === 0) return ok('granted' as const);
-    if (!settings.rewardsAllowed) return err({ code: 'commission-payouts.rewards-off' });
+    if (!rewardsOpen) return err({ code: 'commission-payouts.rewards-off' });
     // Other sources may give the same shops a lower rate now: one after the other, so that each
     // starts where the last one ends.
     await deps.rewards.lockRates(
@@ -250,7 +253,8 @@ export async function holdRewards(
   const wanted = (sellerOrders as readonly RewardedSellerOrder[]).filter((one) =>
     one.lines.some((line) => line.quotedReward > 0n),
   );
-  if (wanted.length === 0 || !settings.rewardsAllowed) return ok({ heldMinor: 0n });
+  if (wanted.length === 0) return ok({ heldMinor: 0n });
+  if (!(await deps.policy.rewardsOpen(context).catch(() => false))) return ok({ heldMinor: 0n });
   const now = deps.clock.now();
   const ids = wanted.map((one) => one.sellerOrderId);
   return deps.unitOfWork.run<HeldCommissionRewards, RewardFailure>(

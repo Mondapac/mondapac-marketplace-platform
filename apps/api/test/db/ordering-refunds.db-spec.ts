@@ -114,6 +114,7 @@ import {
   FakeShipping,
   FakeShipToCipher,
   FakeTax,
+  FakePlatformDiscountTax,
   FakeTaxCategories,
   FakeAttemptLimits,
   FakePickupVault,
@@ -133,6 +134,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
   ids: null,
@@ -307,6 +309,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       commissionRewards: new FakeCommissionRewards(),
       tax: new FakeTax(),
       taxCategories: new FakeTaxCategories('taxable'),
+      platformDiscountTax: new FakePlatformDiscountTax(),
       products: new FakeOrderProducts(),
       orderSources: new FakeOrderSources(),
       promotions: new FakePromotions(),
@@ -3929,9 +3932,9 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         rates: new PrismaSellerRateRepository(db.service),
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
-        policy: new ConfigCommissionPolicy(markets),
+        policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         marketCommission: new MarketCommissionReader(
-          new ConfigCommissionPolicy(markets),
+          new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
           new PrismaMarketCommissionRepository(db.service),
         ),
         termsOverrides,
