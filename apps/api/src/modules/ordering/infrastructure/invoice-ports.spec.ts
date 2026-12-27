@@ -24,11 +24,23 @@ describe('TopicsInvoiceGate', () => {
     expect(await gate.isOpen(context)).toBe(open);
   });
 
+  it('opens the notes of refunds with their own topic and the same switch', async () => {
+    const open = (enabled: boolean, topic: 'tax-invoice' | 'adjustment-document') =>
+      new TopicsInvoiceGate(
+        { invoicesEnabled: () => enabled },
+        new FakeTaxTopics([topic]),
+      ).notesAreOpen(context);
+    expect(await open(true, 'adjustment-document')).toBe(true);
+    expect(await open(true, 'tax-invoice')).toBe(false);
+    expect(await open(false, 'adjustment-document')).toBe(false);
+  });
+
   it('throws when the topic cannot be read', async () => {
     const tax = new FakeTaxTopics();
     tax.down = true;
     const gate = new TopicsInvoiceGate({ invoicesEnabled: () => true }, tax);
     await expect(gate.isOpen(context)).rejects.toThrow();
+    await expect(gate.notesAreOpen(context)).rejects.toThrow();
   });
 });
 

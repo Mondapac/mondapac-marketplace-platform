@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Invoice } from '@mondapac/ui';
+import type { Invoice, InvoiceNote } from '@mondapac/ui';
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -41,6 +41,27 @@ const taxInvoice: Invoice = {
   tax: aud('300'),
   platformPaid: aud('800'),
   buyerPaid: aud('2500'),
+  delivery: aud('990'),
+  notes: [],
+};
+const note: InvoiceNote = {
+  noteId: 'n1',
+  documentNumber: 'ADJ-000003',
+  issuedOn: '2027-01-04',
+  lines: [
+    {
+      position: 1,
+      productName: 'Olive oil',
+      variantLabel: null,
+      quantity: 1,
+      tax: aud('300'),
+      total: aud('3300'),
+    },
+  ],
+  total: aud('3300'),
+  tax: aud('300'),
+  platformPaid: aud('800'),
+  buyerRefunded: aud('2500'),
   delivery: aud('990'),
 };
 const plain: Invoice = {
@@ -89,9 +110,39 @@ describe('the invoices of an order', () => {
     expect(paper.textContent).toContain('was not registered for GST');
   });
 
+  it('puts the note of a refund after its invoice, with the GST that is given back', () => {
+    show([{ ...taxInvoice, notes: [note] }]);
+    expect(screen.getByText(/Each refund has a note of its own/)).toBeTruthy();
+    const [first, paper] = screen.getAllByRole('region');
+    expect(first!.textContent).toContain('Tax invoice');
+    expect(paper).toBe(screen.getByRole('region', { name: 'Adjustment note ADJ-000003' }));
+    const sum = (label: string) => within(paper!).getByText(label).nextElementSibling?.textContent;
+    expect(sum('For invoice')).toContain('INV-000012');
+    expect(sum('Total (including GST)')).toContain('33.00');
+    expect(sum('GST in this total')).toContain('3.00');
+    expect(sum('Refunded to you for these items')).toContain('25.00');
+    expect(paper!.textContent).toMatch(/9\.90 was also refunded for your delivery/u);
+    expect(paper!.textContent).toContain('ABN 51 824 753 556');
+  });
+
+  it('calls the note of a plain invoice a refund note, without GST', () => {
+    const free = {
+      ...note,
+      tax: null,
+      platformPaid: aud('0'),
+      lines: note.lines.map((line) => ({ ...line, tax: null })),
+    };
+    show([{ ...plain, notes: [free] }]);
+    const paper = screen.getByRole('region', { name: 'Refund note ADJ-000003' });
+    expect(within(paper).queryByRole('columnheader', { name: 'GST' })).toBeNull();
+    expect(paper.textContent).not.toMatch(/adjustment|Paid by Mondapac/iu);
+  });
+
   it('says so when the invoices cannot be read', () => {
     show(null);
-    expect(screen.getByRole('status').textContent).toContain("can't show the invoices for this order");
+    expect(screen.getByRole('status').textContent).toContain(
+      "can't show the invoices for this order",
+    );
     expect(screen.queryByRole('button', { name: /Print/ })).toBeNull();
   });
 });

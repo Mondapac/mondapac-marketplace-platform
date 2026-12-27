@@ -14,9 +14,10 @@ import type { OrderLine, OrderState, SellerOrder } from './order';
 export const INVOICE_KINDS = ['tax-document', 'plain-document'] as const;
 export type InvoiceKind = (typeof INVOICE_KINDS)[number];
 
-/** A number series of a seller. */
+/** The number series of a seller: its invoices, and the notes of refunds (`adjustment-note.ts`). */
 export const INVOICE_SERIES = 'invoice';
-export type InvoiceSeries = typeof INVOICE_SERIES;
+export const ADJUSTMENT_SERIES = 'adjustment';
+export type InvoiceSeries = typeof INVOICE_SERIES | typeof ADJUSTMENT_SERIES;
 
 /** The number as people read it. The CHECK `invoices_document_number_check` repeats it. */
 export const documentNumberOf = (sequenceNumber: bigint): string =>

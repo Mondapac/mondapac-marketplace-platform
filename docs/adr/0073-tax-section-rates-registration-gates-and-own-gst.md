@@ -416,3 +416,26 @@ Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothi
    limit no name is kept; if the limit is lowered while an order waits and the account is erased meanwhile, its invoice needs a hand. Destroying that key at the end of
    the seven years is not built (FE-20261227-invoice-names-retention).
 9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers, also after the account was erased.
+
+## Note of 27 December 2026 (PR 3.2, adjustment and refund notes)
+Built from the adviser's final answers 13, 14, 16 and 21. Nothing is switched on.
+1. **One note per succeeded refund of goods of an invoiced seller order**, issued by a job about a minute after the refund, or right
+   after the invoice when the refund was quicker. No refund waits for it. A sale that was cancelled before its invoice gets
+   neither. Small refunds get one too (answer 13).
+2. **The kind follows the invoice**, not the seller's status today: "Adjustment note" to a tax invoice, "Refund note" without tax to a
+   plain one.
+3. **Two locks:** the Market's switch and the topic `adjustment-document`. While either is closed the refunds of invoiced orders wait
+   and lose nothing. A refund is planned without asking the switch: whoever has an invoice is owed its note.
+4. **Numbers.** A second series per seller, `ADJ-000001`, without a gap, by the same triggers as the invoices.
+5. **What it holds** (the adviser left the content open, so this is our cautious choice): the title, its number and day, the number and
+   day of its invoice, the same seller and buyer, the items and units with the tax that goes back, the sum and the tax in it, and one fixed
+   sentence of why. The reason that an admin or a seller chose for the refund is not on it: it can say something about the buyer.
+6. **The amounts are those of the refund**, as they were frozen with it; nothing is calculated again. Under `does-not-reduce` the part that
+   the platform had paid for the buyer comes back with the units, so the seller's sale falls by the whole price: an item of $33.00 of which the
+   platform paid $8.00 gives a note of $33.00 with GST $3.00, and "Refunded to the buyer" $25.00. A refund that does not fit
+   its invoice gets no note and is reported, never a guess.
+7. **The delivery** that the same refund gave back is mentioned and not in the sums (decision 5). A refund of the delivery alone gets no note:
+   the document belongs to FE-20261227-own-delivery-invoice.
+8. **Open, chosen carefully, to be confirmed by the adviser before the switch:** the deadline (ours is about a minute); and a
+   refund whose cost the platform bears. The adviser said "every refund", so it gets a note as well, although the seller keeps its
+   payout (FE-20261227-note-of-platform-borne-refund).

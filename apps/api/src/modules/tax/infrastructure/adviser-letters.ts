@@ -71,7 +71,7 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
     if (sellers !== undefined && sellers.taxRegistrationGate?.enforced !== false) {
       on.add('unregistered-sellers');
     }
-    if (tax?.invoice?.enabled === true) on.add('tax-invoice');
+    if (tax?.invoice?.enabled === true) on.add('tax-invoice').add('adjustment-document');
     return on;
   }
 

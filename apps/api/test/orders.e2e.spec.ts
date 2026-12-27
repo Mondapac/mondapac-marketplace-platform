@@ -94,7 +94,12 @@ import {
   MemoryAdminNotes,
   OrderingAuditWriter,
 } from './support/ordering-fakes';
-import { FakeInvoicePartiesCipher, MemoryInvoices } from './support/invoicing-fakes';
+import {
+  FakeInvoicePartiesCipher,
+  MemoryAdjustmentNotes,
+  MemoryInvoices,
+} from './support/invoicing-fakes';
+import { ADJUSTMENT_NOTE_REPOSITORY } from '../src/modules/ordering/application/ports/adjustment-notes';
 import {
   INVOICE_PARTIES_CIPHER,
   INVOICE_REPOSITORY,
@@ -261,6 +266,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
   let pickupCodes: MemoryPickupCodes;
   let notes: MemoryAdminNotes;
   let invoices: MemoryInvoices;
+  let refundNotes: MemoryAdjustmentNotes;
   let pickupVault: FakePickupVault;
   let refundLimits: MemoryRefundLimits;
   let shipToRetention: MemoryShipToRetention;
@@ -311,6 +317,7 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     pickupCodes = new MemoryPickupCodes();
     notes = new MemoryAdminNotes();
     invoices = new MemoryInvoices();
+    refundNotes = new MemoryAdjustmentNotes(invoices);
     pickupVault = new FakePickupVault();
     refundLimits = new MemoryRefundLimits();
     shipToRetention = new MemoryShipToRetention();
@@ -417,6 +424,8 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
           .useValue(current(() => ports.shipToCipher))
           .overrideProvider(INVOICE_REPOSITORY)
           .useValue(current(() => invoices))
+          .overrideProvider(ADJUSTMENT_NOTE_REPOSITORY)
+          .useValue(current(() => refundNotes))
           .overrideProvider(INVOICE_PARTIES_CIPHER)
           .useValue(new FakeInvoicePartiesCipher())
           .overrideProvider(ADMIN_ORDER_NOTE_REPOSITORY)
@@ -552,6 +561,25 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       gross: 3300n,
       tax: 300n,
       platformPaid: 800n,
+    });
+    refundNotes.rows.push({
+      id: id<'AdjustmentNote'>(0x9100),
+      invoiceId,
+      refundId: id<'Refund'>(0x9200),
+      sellerOrderId: seller!.id,
+      sellerId: seller!.sellerId,
+      sequenceNumber: 1n,
+      documentNumber: 'ADJ-000001',
+      issuedAt: START,
+      issuedOn: Temporal.PlainDate.from('2026-12-29'),
+      zone: 'Australia/Brisbane',
+      lines: [
+        { orderLineId: line.orderLineId, quantity: 1, gross: 3300n, tax: 300n, platformPaid: 800n },
+      ],
+      gross: 3300n,
+      tax: 300n,
+      platformPaid: 800n,
+      delivery: 990n,
     });
   }
   const checkout = (headers: Record<string, string>, body: unknown = { addressId: ADDRESS }) =>
@@ -1754,6 +1782,16 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
             total: { amount: '3300', currency },
             platformPaid: { amount: '800', currency },
             buyerPaid: { amount: '2500', currency },
+            notes: [
+              {
+                documentNumber: 'ADJ-000001',
+                issuedOn: '2026-12-29',
+                lines: [{ position: 1, tax: { amount: '300', currency } }],
+                total: { amount: '3300', currency },
+                buyerRefunded: { amount: '2500', currency },
+                delivery: { amount: '990', currency },
+              },
+            ],
           },
         ],
       });

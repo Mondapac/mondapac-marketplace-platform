@@ -14,17 +14,19 @@ import {
   MemoryOrders,
   testReference,
 } from '../../../../test/support/ordering-fakes';
-import { FakeInvoicePartiesCipher, MemoryInvoices } from '../../../../test/support/invoicing-fakes';
+import {
+  FakeInvoicePartiesCipher,
+  MemoryAdjustmentNotes,
+  MemoryInvoices,
+} from '../../../../test/support/invoicing-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import type { InvoiceParties } from '../domain/invoice';
+import type { Refund, RefundLine } from '../domain/refund';
 import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
+import { issueAdjustmentNotes, planAdjustmentNotes } from './adjustment-note-flow';
 import { anyInvoices, ownInvoices, ownSellerInvoices } from './invoice-read-flow';
-import {
-  INVOICE_STUCK_ATTEMPTS,
-  issueInvoices,
-  planInvoices,
-  type InvoicingDependencies,
-} from './invoicing-flow';
+import { issueInvoices, planInvoices, type InvoicingDependencies } from './invoicing-flow';
+import { DOCUMENT_STUCK_ATTEMPTS } from './document-tasks';
 import { orderUnitKey } from './ports/order-labels';
 
 // Invoices of paid orders (tax 3.1) in memory, on both Market fixtures: AU prices hold the tax, ZZ
@@ -61,7 +63,8 @@ describe.each([
   let invoices: MemoryInvoices;
   let labels: FakeLabels;
   let shipTo: FakeShipToCipher;
-  let gate: { switched: boolean; open: boolean | 'down' };
+  let notes: MemoryAdjustmentNotes;
+  let gate: { switched: boolean; open: boolean | 'down'; notes: boolean };
   let limitInForce: bigint | null;
   let people: {
     sellers: Map<string, InvoiceParties['seller'] | null>;
@@ -157,7 +160,8 @@ describe.each([
     invoices = new MemoryInvoices();
     labels = new FakeLabels();
     shipTo = new FakeShipToCipher();
-    gate = { switched: true, open: true };
+    notes = new MemoryAdjustmentNotes(invoices);
+    gate = { switched: true, open: true, notes: true };
     limitInForce = limit;
     const details = (name: string) => ({
       legalName: `${name} Pty Ltd`,
@@ -176,12 +180,15 @@ describe.each([
       unitOfWork: new FakeUnitOfWork(),
       orders,
       invoices,
+      notes,
+      refunds: notes,
       gate: {
         isSwitchedOn: () => gate.switched,
         isOpen: () =>
           gate.open === 'down'
             ? Promise.reject(new Error('down'))
             : Promise.resolve(gate.switched && gate.open),
+        notesAreOpen: () => Promise.resolve(gate.switched && gate.notes),
       },
       limits: { buyerNamedFrom: () => Promise.resolve(limitInForce) },
       people: {
@@ -458,11 +465,11 @@ describe.each([
     const code = 'ordering.invoice.seller-tax-number-missing';
     const sellerOrderId = order.sellerOrders[0]!.id;
     const waits: number[] = [];
-    for (let attempt = 1; attempt <= INVOICE_STUCK_ATTEMPTS + 1; attempt += 1) {
+    for (let attempt = 1; attempt <= DOCUMENT_STUCK_ATTEMPTS + 1; attempt += 1) {
       const { failed, stuck } = await issue();
       expect(failed).toEqual([{ sellerOrderId, code }]);
       expect(stuck).toEqual(
-        attempt === INVOICE_STUCK_ATTEMPTS ? [{ sellerOrderId, attempts: attempt, code }] : [],
+        attempt === DOCUMENT_STUCK_ATTEMPTS ? [{ sellerOrderId, attempts: attempt, code }] : [],
       );
       const { due } = invoices.tasks.get(sellerOrderId)!;
       waits.push(due.since(clock.now()).total('minutes'));
@@ -565,6 +572,183 @@ describe.each([
       value: [
         { seller: null, buyer: { state: 'removed', name: null }, documentNumber: 'INV-000001' },
       ],
+    });
+  });
+
+  describe('the note of a refund', () => {
+    /** A refund of `units` of the first line; `before` of its units were refunded earlier. */
+    async function refunded(
+      order: OrderState,
+      money: Pick<RefundLine, 'gross' | 'tax'>,
+      over: Partial<Refund> & { units?: number; before?: number } = {},
+    ) {
+      const { units = 1, before = 0, ...rest } = over;
+      const [of] = order.lines;
+      const refund = {
+        id: id<'Refund'>(0x700 + notes.refunds.length),
+        orderId: order.id,
+        sellerOrderId: of!.sellerOrderId,
+        sellerId: SELLER_A,
+        currency,
+        shipping: null,
+        state: 'succeeded',
+        lossBearer: 'seller',
+        lines: [
+          { orderLineId: of!.id, quantity: units, unitsBefore: before, lineQuantity: 1, ...money },
+        ],
+        ...rest,
+      } as unknown as Refund;
+      notes.refunds.push(refund);
+      await planAdjustmentNotes(deps, system, { sellerOrderId: refund.sellerOrderId });
+      return refund;
+    }
+    const issueNotes = async () => {
+      const result = await issueAdjustmentNotes(deps, system);
+      if (!result.ok) throw new Error('issueAdjustmentNotes never refuses');
+      return result.value;
+    };
+    const notesOf = async (order: OrderState) => {
+      const read = await ownInvoices(deps, as('customer'), BUYER, { orderId: order.id });
+      return read.ok ? read.value.flatMap((invoice) => invoice.notes) : [];
+    };
+    const whole = { gross: 3300n, tax: 300n };
+
+    it('lowers the invoiced sale by what was refunded and leaves the invoice as it was', async () => {
+      const order = await paid();
+      await issue();
+      const refund = await refunded(order, whole, {
+        shipping: { gross: 990n } as Refund['shipping'],
+      });
+
+      expect(await issueNotes()).toEqual({ issued: 1, failed: [], stuck: [] });
+
+      const read = await ownInvoices(deps, as('customer'), BUYER, { orderId: order.id });
+      expect(read).toMatchObject({
+        value: [
+          {
+            documentNumber: 'INV-000001',
+            total: { amount: 3300n },
+            notes: [
+              {
+                refundId: refund.id,
+                documentNumber: 'ADJ-000001',
+                issuedOn: Temporal.PlainDate.from('2026-12-28'),
+                lines: [{ position: 1, productName: 'Olive oil', quantity: 1, taxRateBps: 1000 }],
+                total: { amount: 3300n, currency },
+                tax: { amount: 300n },
+                buyerRefunded: { amount: 3300n },
+                delivery: { amount: 990n },
+              },
+            ],
+          },
+        ],
+      });
+      expect((await issueNotes()).issued).toBe(0);
+      const sellerOrderId = order.sellerOrders[0]!.id;
+      const shop = await ownSellerInvoices(deps, as('seller', SELLER_A), { sellerOrderId });
+      expect(shop).toMatchObject({ value: [{ notes: [{ documentNumber: 'ADJ-000001' }] }] });
+      const admin = await anyInvoices(deps, as('admin'), { orderId: order.id });
+      expect(admin).toMatchObject({ value: [{ notes: [{ documentNumber: 'ADJ-000001' }] }] });
+    });
+
+    it('is written for every refund, also a small one and one that the platform bears', async () => {
+      const lines = [line(1, { quantity: 3 })];
+      const order = await paid(lines);
+      await issue();
+      await refunded(order, { gross: 1100n, tax: 100n });
+      await refunded(order, { gross: 1100n, tax: 100n }, { before: 1, lossBearer: 'platform' });
+      expect((await issueNotes()).issued).toBe(2);
+      expect((await notesOf(order)).map((note) => note.documentNumber)).toEqual([
+        'ADJ-000001',
+        'ADJ-000002',
+      ]);
+    });
+
+    it('shows no tax beside a plain invoice', async () => {
+      const lines = [line(1, { taxRateBps: 0, taxAmount: 0n })];
+      const order = await paid(lines, [part(lines, { sellerRegistered: false })]);
+      await issue();
+      const gross = lines[0]!.lineAmount;
+      await refunded(order, { gross, tax: 0n });
+      await issueNotes();
+      expect(await notesOf(order)).toMatchObject([
+        { total: { amount: gross }, tax: null, lines: [{ tax: null }] },
+      ]);
+    });
+
+    it('takes back the platform’s part unit by unit, to the last cent', async () => {
+      // 3 units; the platform paid 800 of the sale, which three does not divide.
+      const lines = [line(1, { quantity: 3, discountAmount: 800n, discountPlatformShare: 800n })];
+      const order = await paid(lines, undefined, { platformDiscountTax: 'does-not-reduce' });
+      await issue();
+      for (const [before, gross] of [833n, 833n, 834n].entries()) {
+        await refunded(order, { gross, tax: 100n }, { before });
+      }
+      expect((await issueNotes()).issued).toBe(3);
+      const all = await notesOf(order);
+      expect(all.map((note) => note.platformPaid.amount)).toEqual([266n, 267n, 267n]);
+      expect(all.reduce((sum, note) => sum + note.total.amount, 0n)).toBe(3300n);
+      expect(all.map((note) => note.buyerRefunded.amount)).toEqual([833n, 833n, 834n]);
+    });
+
+    it('waits for the invoice, also when the refund was quicker than the payment’s tasks', async () => {
+      gate.switched = false;
+      const order = await paid();
+      gate.switched = true;
+      await refunded(order, whole);
+      expect(notes.tasks.size).toBe(0);
+      await planInvoices(deps, system, { orderId: order.id });
+      expect((await issueNotes()).issued).toBe(0);
+      await issue();
+      expect((await issueNotes()).issued).toBe(1);
+    });
+
+    it('is not written when the sale was cancelled before it had an invoice', async () => {
+      gate.open = false;
+      const order = await paid();
+      await refunded(order, whole);
+      const [seller] = order.sellerOrders;
+      orders.rows.set(order.id, { ...order, sellerOrders: [{ ...seller!, cancelledAt: T0 }] });
+      gate.open = true;
+      await issue();
+      expect(await issueNotes()).toEqual({ issued: 0, failed: [], stuck: [] });
+      expect([...notes.tasks.values()]).toMatchObject([{ state: 'not-needed' }]);
+    });
+
+    it('is not written for a refund of the delivery alone, or one that did not succeed', async () => {
+      const order = await paid();
+      await issue();
+      await refunded(order, whole, { lines: [], shipping: { gross: 990n } as Refund['shipping'] });
+      await refunded(order, whole, { state: 'failed' });
+      expect(notes.tasks.size).toBe(0);
+    });
+
+    it('waits while the adviser’s topic is closed or the switch is off, and loses nothing', async () => {
+      const order = await paid();
+      await issue();
+      gate.notes = false;
+      await refunded(order, whole);
+      expect((await issueNotes()).issued).toBe(0);
+      gate.notes = true;
+      gate.switched = false;
+      expect((await issueNotes()).issued).toBe(0);
+      gate.switched = true;
+      expect((await issueNotes()).issued).toBe(1);
+    });
+
+    it('is refused, reported and tried again when the refund does not fit the invoice', async () => {
+      const order = await paid();
+      await issue();
+      const { id: refundId } = await refunded(order, whole, { units: 2 });
+      const code = 'ordering.adjustment-note.amounts-unusable';
+      expect(await issueNotes()).toEqual({ issued: 0, failed: [{ refundId, code }], stuck: [] });
+      expect((await issueNotes()).failed).toEqual([]);
+      for (let attempt = 2; attempt <= DOCUMENT_STUCK_ATTEMPTS; attempt += 1) {
+        clock.set(notes.tasks.get(refundId)!.due);
+        const { stuck } = await issueNotes();
+        expect(stuck).toHaveLength(attempt === DOCUMENT_STUCK_ATTEMPTS ? 1 : 0);
+      }
+      expect(invoices.numbers.has(`${SELLER_A}|adjustment`)).toBe(false);
     });
   });
 });

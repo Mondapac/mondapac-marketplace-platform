@@ -10,7 +10,7 @@ offByDefault:
   before:
     - The tax adviser's answer on Tax invoices for sellers is recorded and confirmed under Adviser answers
     - The Seller terms with the clause that lets Mondapac issue invoices are published and accepted
-    - The refund documents (adjustment notes) are ready
+    - The tax adviser's answer on Refund documents is recorded and confirmed under Adviser answers
     - The GST status of every approved seller is known
 sources:
   - apps/web/messages/en.json#account.invoice
@@ -29,6 +29,14 @@ Every order you pay has an invoice, ready about a minute after the payment. If y
 - **Paid by Mondapac:** the part of a discount that Mondapac paid for you. **You paid for these items** is what the items cost you, without the delivery.
 - **Delivery:** the invoice mentions it, but it is not in the total. Mondapac supplies the delivery, not the seller.
 
+## When you get a refund
+
+Your invoice stays as it is. Each refund of items has a document of its own on the same page, after the invoice it belongs to, about a minute after the refund succeeded.
+
+- **Adjustment note** or **Refund note:** a tax invoice gets an adjustment note, with the GST that is given back. An invoice without GST gets a refund note.
+- **Refunded to you for these items:** what you got back, when Mondapac had paid a part of the price.
+- **Delivery:** when your delivery was refunded too, the document mentions it. A refund of the delivery alone has no document here.
+
 ## Print or save it
 
 1. Select **Print or save as PDF**.
@@ -39,4 +47,5 @@ Every order you pay has an invoice, ready about a minute after the payment. If y
 | What you see | Why | What to do |
 | --- | --- | --- |
 | No **View invoice** button | The invoice is not ready yet, or you paid before invoices began | Wait some minutes and reload the page. If it does not come, select **Get help with this order** |
+| No document for a refund | It is not ready yet, or the order has no invoice | Wait some minutes and reload the page. You see the refund itself on the page of the order |
 | Your name is wrong | An invoice shows your name on the day it was issued | Select **Get help with this order** |

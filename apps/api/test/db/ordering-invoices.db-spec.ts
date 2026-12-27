@@ -7,8 +7,16 @@ import {
   planInvoices,
   type InvoicingDependencies,
 } from '../../src/modules/ordering/application/invoicing-flow';
+import {
+  issueAdjustmentNotes,
+  planAdjustmentNotes,
+} from '../../src/modules/ordering/application/adjustment-note-flow';
+import type { AdjustmentNote } from '../../src/modules/ordering/domain/adjustment-note';
+import type { Refund } from '../../src/modules/ordering/domain/refund';
 import type { Invoice } from '../../src/modules/ordering/domain/invoice';
 import type { OrderState } from '../../src/modules/ordering/domain/order';
+import { PrismaAdjustmentNoteRepository } from '../../src/modules/ordering/infrastructure/prisma-adjustment-note.repository';
+import { PrismaRefundRepository } from '../../src/modules/ordering/infrastructure/prisma-refund.repository';
 import { PrismaInvoiceRepository } from '../../src/modules/ordering/infrastructure/prisma-invoice.repository';
 import { PrismaOrderRepository } from '../../src/modules/ordering/infrastructure/prisma-order.repository';
 import { SubjectKeyInvoicePartiesCipher } from '../../src/modules/ordering/infrastructure/subject-key-invoice-parties-cipher';
@@ -31,7 +39,7 @@ import {
 } from './persistence-support';
 import { ownerTestDatabaseUrl } from './test-database';
 
-// The invoices of paid orders on PostgreSQL (tax 3.1), as the application role, on both Market
+// The invoices of paid orders and the notes of refunds on PostgreSQL (tax 3.1 and 3.2), as the application role, on both Market
 // fixtures: numbers without a gap under concurrency and rollback, one invoice per seller order, the
 // names sealed, and rows that nobody changes. The rules themselves: application/invoicing.spec.ts.
 
@@ -49,6 +57,8 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
   let owner: Client;
   let orders: PrismaOrderRepository;
   let invoices: PrismaInvoiceRepository;
+  let notes: PrismaAdjustmentNoteRepository;
+  let refunds: PrismaRefundRepository;
   let deps: InvoicingDependencies;
 
   beforeAll(async () => {
@@ -57,11 +67,16 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
     await owner.connect();
     orders = new PrismaOrderRepository(db.service);
     invoices = new PrismaInvoiceRepository(db.service, ids);
+    notes = new PrismaAdjustmentNoteRepository(db.service);
+    refunds = new PrismaRefundRepository(db.service);
+    const yes = () => Promise.resolve(true);
     deps = {
       unitOfWork: db.unitOfWork,
       orders,
       invoices,
-      gate: { isSwitchedOn: () => true, isOpen: () => Promise.resolve(true) },
+      notes,
+      refunds,
+      gate: { isSwitchedOn: () => true, isOpen: yes, notesAreOpen: yes },
       limits: { buyerNamedFrom: () => Promise.resolve(1n) },
       people: {
         sellerOf: () =>
@@ -408,5 +423,181 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
     expect(await numbersOf(sellerId)).toEqual([]);
     clock.advance(Temporal.Duration.from({ minutes: 1 }));
     await issue();
+  });
+
+  describe('the notes of refunds', () => {
+    const unit = inclusive ? { gross: 1100n, tax: 100n } : { gross: 1265n, tax: 165n };
+    /** A refund of one of the 3 units that Stripe confirmed, after `before` others. */
+    async function refund(
+      order: { orderId: Id<'Order'>; sellerOrderId: Id<'SellerOrder'>; lineId: Id<'OrderLine'> },
+      sellerId: Id<'Seller'>,
+      before = 0,
+    ): Promise<Id<'Refund'>> {
+      const id = ids.next<'Refund'>();
+      const refund: Refund = {
+        id,
+        orderId: order.orderId,
+        sellerOrderId: order.sellerOrderId,
+        sellerId,
+        currency,
+        ...unit,
+        credit: 0n,
+        shipping: null,
+        reason: 'damaged',
+        lossBearer: 'seller',
+        lossReasonCode: null,
+        actor: { population: 'admin', accountId: ids.next<'Account'>() },
+        state: 'pending',
+        stripeIdempotencyKey: `refund-${id}`,
+        stripeRefundId: null,
+        cardSettledAt: null,
+        attempts: 0,
+        requestedAt: T0,
+        settledAt: null,
+        lines: [
+          {
+            orderLineId: order.lineId,
+            quantity: 1,
+            lineQuantity: 3,
+            unitsBefore: before,
+            ...unit,
+            taxRateBps: inclusive ? 1000 : 1500,
+            taxInclusive: inclusive,
+          },
+        ],
+      };
+      const taken = unit.gross * BigInt(before);
+      expect(await inUnit(market, () => refunds.reserve(market, refund, taken))).toBe('saved');
+      const note = { id: ids.next<'CreditNote'>(), issuedAt: T0 };
+      await inUnit(market, () =>
+        refunds.markSucceeded(market, refund, `re_${id.replaceAll('-', '')}`, note),
+      );
+      return id;
+    }
+    const plan = ({ sellerOrderId }: { sellerOrderId: Id<'SellerOrder'> }) =>
+      planAdjustmentNotes(deps, context, { sellerOrderId });
+    const issueNotes = (over: Partial<InvoicingDependencies> = {}) =>
+      issueAdjustmentNotes({ ...deps, ...over }, context);
+    const notesOf = async (sellerId: Id<'Seller'>) =>
+      (
+        await owner.query<{ document_number: string }>(
+          'SELECT document_number FROM ordering.adjustment_notes WHERE seller_id = $1 ORDER BY sequence_number',
+          [sellerId],
+        )
+      ).rows.map((row) => row.document_number);
+
+    it('numbers the notes of a seller in a series of their own, once each, and shows them whole', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await issue();
+      const first = await refund(order, sellerId);
+      expect(await plan(order)).toEqual(ok({ planned: 1 }));
+      expect(await plan(order)).toEqual(ok({ planned: 0 }));
+      for (const before of [1, 2]) {
+        await refund(order, sellerId, before);
+        await plan(order);
+      }
+      const runs = await Promise.all([issueNotes(), issueNotes()]);
+      expect(runs.flatMap((run) => (run.ok ? run.value.failed : []))).toEqual([]);
+      expect(await notesOf(sellerId)).toEqual(['ADJ-000001', 'ADJ-000002', 'ADJ-000003']);
+      expect(await numbersOf(sellerId)).toEqual(['INV-000001']);
+
+      const [invoice] = await inUnit(market, () => invoices.listOfOrder(market, order.orderId));
+      const read = await inUnit(market, () => notes.listOfInvoices(market, [invoice!.id]));
+      expect(read).toHaveLength(3);
+      expect(read.find((note) => note.refundId === first)).toMatchObject({
+        ...unit,
+        platformPaid: 0n,
+        delivery: 0n,
+        zone: invoice!.zone,
+        lines: [{ orderLineId: order.lineId, quantity: 1, ...unit }],
+      });
+      expect(await inUnit(other, () => notes.listOfInvoices(other, [invoice!.id]))).toEqual([]);
+    });
+
+    it('waits for the invoice, whose unit plans the notes of the refunds before it', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await refund(order, sellerId);
+      expect(await issueNotes()).toMatchObject({ value: { issued: 0, failed: [] } });
+      await issue();
+      expect(await issueNotes()).toMatchObject({ value: { issued: 1, failed: [] } });
+      expect(await notesOf(sellerId)).toEqual(['ADJ-000001']);
+    });
+
+    it('closes the task of a sale cancelled before its invoice', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      const refundId = await refund(order, sellerId);
+      await plan(order);
+      await expect(inUnit(market, () => notes.dropTask(market, refundId))).rejects.toThrow();
+      await owner.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+        [order.sellerOrderId, T0.toString()],
+      );
+      await issue();
+      expect(await issueNotes()).toMatchObject({ value: { issued: 0, failed: [] } });
+      const { rows } = await owner.query(
+        'SELECT state FROM ordering.adjustment_note_tasks WHERE refund_id = $1',
+        [refundId],
+      );
+      expect(rows).toEqual([{ state: 'not-needed' }]);
+      expect(await notesOf(sellerId)).toEqual([]);
+    });
+
+    it.each<[string, (note: AdjustmentNote) => AdjustmentNote]>([
+      ['whose sum differs from its lines', (note) => ({ ...note, gross: note.gross + 1n })],
+      [
+        'whose line differs from the refund',
+        (note) => ({
+          ...note,
+          tax: 0n,
+          lines: note.lines.map((line) => ({ ...line, tax: 0n })),
+        }),
+      ],
+      ['without a line of the refund', (note) => ({ ...note, gross: 0n, tax: 0n, lines: [] })],
+    ])('refuses a note %s, and gives its number back', async (_name, change) => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await issue();
+      const refundId = await refund(order, sellerId);
+      await plan(order);
+      const wrong = Object.create(notes) as PrismaAdjustmentNoteRepository;
+      wrong.issue = (at: MarketContext, note: AdjustmentNote) => notes.issue(at, change(note));
+      expect(await issueNotes({ notes: wrong })).toMatchObject({
+        value: {
+          issued: 0,
+          failed: [{ refundId, code: 'ordering.adjustment-note.unavailable' }],
+        },
+      });
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      expect(await issueNotes()).toMatchObject({ value: { issued: 1 } });
+      expect(await notesOf(sellerId)).toEqual(['ADJ-000001']);
+    });
+
+    it('lets nobody change, remove or renumber a note, or end its task without one', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const order = await due(sellerId);
+      await issue();
+      const refundId = await refund(order, sellerId);
+      await plan(order);
+      const refused = async (text: string) => {
+        await expect(owner.query(text, [refundId])).rejects.toMatchObject({ code: '23001' });
+      };
+      const endTask =
+        "UPDATE ordering.adjustment_note_tasks SET state = 'issued' WHERE refund_id = $1";
+      await refused(endTask);
+      await issueNotes();
+      await refused(
+        "UPDATE ordering.adjustment_note_tasks SET state = 'pending' WHERE refund_id = $1",
+      );
+      await refused('UPDATE ordering.adjustment_notes SET tax_amount = 0 WHERE refund_id = $1');
+      await refused('DELETE FROM ordering.adjustment_notes WHERE refund_id = $1');
+      await refused('UPDATE ordering.adjustment_note_lines SET quantity = 2 WHERE refund_id = $1');
+      await refused('DELETE FROM ordering.adjustment_note_lines WHERE refund_id = $1');
+      await expect(
+        inUnit(market, () => invoices.nextNumber(market, sellerId, 'adjustment')),
+      ).rejects.toThrow();
+    });
   });
 });

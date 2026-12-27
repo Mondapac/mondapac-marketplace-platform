@@ -1,8 +1,9 @@
 'use client';
 
-import type { Invoice } from '@mondapac/ui';
+import type { Invoice, InvoiceNote } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
+import { Fragment, type ReactNode } from 'react';
 import { formatMoney } from '../format/money.ts';
 import { ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -14,7 +15,7 @@ const isPositive = (value: Money): boolean => Number(value.amount) > 0;
 
 /**
  * The invoices of one order of the buyer, one per seller, laid out to print or to save as a PDF with
- * the browser (tax 3.1). `null`: they could not be read.
+ * the browser (tax 3.1), each followed by the notes of its refunds (tax 3.2). `null`: they could not be read.
  */
 export function OrderInvoices({
   orderId,
@@ -28,6 +29,7 @@ export function OrderInvoices({
   const t = useTranslations('account.invoice');
   const locale = useLocale();
   const count = invoices?.length ?? 1;
+  const refunded = invoices?.some((invoice) => invoice.notes.length > 0) ?? false;
   return (
     <AccountFrame title={t('title', { count, reference: ltr(reference, locale) })}>
       <div className="ac-acts">
@@ -48,9 +50,15 @@ export function OrderInvoices({
       ) : (
         <>
           {count > 1 ? <p className="ac-sub">{t('many')}</p> : null}
+          {refunded ? <p className="ac-sub">{t('with-notes')}</p> : null}
           <div className="ac-main inv-paper">
             {invoices.map((invoice) => (
-              <InvoicePaper key={invoice.invoiceId} invoice={invoice} />
+              <Fragment key={invoice.invoiceId}>
+                <InvoicePaper invoice={invoice} />
+                {invoice.notes.map((note) => (
+                  <NotePaper key={note.noteId} invoice={invoice} note={note} />
+                ))}
+              </Fragment>
             ))}
           </div>
         </>
@@ -59,31 +67,57 @@ export function OrderInvoices({
   );
 }
 
-function InvoicePaper({ invoice }: { readonly invoice: Invoice }) {
-  const t = useTranslations('account.invoice');
+function useMoney() {
   const locale = useLocale();
-  const day = useDay();
   const money = (value: Money) =>
     formatMoney({ amount: Number(value.amount), currency: value.currency }, locale);
-  const less = (value: Money) => ltr(`−${money(value)}`, locale);
-  const { seller, buyer, tax } = invoice;
-  const withTax = invoice.kind === 'tax-document' && tax !== null;
-  const discounted = invoice.lines.some((line) => isPositive(line.discount));
-  const id = `invoice-${invoice.invoiceId}`;
+  return { money, less: (value: Money) => ltr(`−${money(value)}`, locale) };
+}
+
+/** What an invoice and a note have in common: the title, the numbers and who sold and bought. */
+function Paper({
+  id,
+  title,
+  number,
+  issuedOn,
+  about,
+  invoice: { reference, seller, buyer },
+  children,
+}: {
+  readonly id: string;
+  readonly title: string;
+  readonly number: readonly [label: string, value: string];
+  readonly issuedOn: string;
+  /** The invoice that a note is about. */
+  readonly about?: Pick<Invoice, 'documentNumber' | 'issuedOn'>;
+  readonly invoice: Pick<Invoice, 'reference' | 'seller' | 'buyer'>;
+  readonly children: ReactNode;
+}) {
+  const t = useTranslations('account.invoice');
+  const day = useDay();
   return (
     <section className="ac-card inv" aria-labelledby={`${id} ${id}-number`}>
       <div className="inv-head">
-        <h2 id={id}>{t(withTax ? 'tax-title' : 'plain-title')}</h2>
+        <h2 id={id}>{title}</h2>
         <dl className="inv-facts">
-          <dt>{t('number')}</dt>
+          <dt>{number[0]}</dt>
           <dd>
-            <bdi id={`${id}-number`}>{invoice.documentNumber}</bdi>
+            <bdi id={`${id}-number`}>{number[1]}</bdi>
           </dd>
           <dt>{t('issued')}</dt>
-          <dd>{day(invoice.issuedOn)}</dd>
+          <dd>{day(issuedOn)}</dd>
+          {about === undefined ? null : (
+            <>
+              <dt>{t('note.invoice')}</dt>
+              <dd>
+                <bdi>{about.documentNumber}</bdi>
+                <span className="inv-sub">{day(about.issuedOn)}</span>
+              </dd>
+            </>
+          )}
           <dt>{t('order')}</dt>
           <dd>
-            <bdi>{invoice.reference}</bdi>
+            <bdi>{reference}</bdi>
           </dd>
         </dl>
       </div>
@@ -112,6 +146,25 @@ function InvoicePaper({ invoice }: { readonly invoice: Invoice }) {
           )}
         </div>
       )}
+      {children}
+    </section>
+  );
+}
+
+function InvoicePaper({ invoice }: { readonly invoice: Invoice }) {
+  const t = useTranslations('account.invoice');
+  const { money, less } = useMoney();
+  const { tax } = invoice;
+  const withTax = invoice.kind === 'tax-document' && tax !== null;
+  const discounted = invoice.lines.some((line) => isPositive(line.discount));
+  return (
+    <Paper
+      id={`invoice-${invoice.invoiceId}`}
+      title={t(withTax ? 'tax-title' : 'plain-title')}
+      number={[t('number'), invoice.documentNumber]}
+      issuedOn={invoice.issuedOn}
+      invoice={invoice}
+    >
       <div className="inv-scroll">
         <table>
           <thead>
@@ -198,6 +251,90 @@ function InvoicePaper({ invoice }: { readonly invoice: Invoice }) {
         ) : null}
         <p>{t('issued-by')}</p>
       </div>
-    </section>
+    </Paper>
+  );
+}
+
+/** The document of one refund of the invoice. */
+function NotePaper({ invoice, note }: { readonly invoice: Invoice; readonly note: InvoiceNote }) {
+  const t = useTranslations('account.invoice');
+  const { money, less } = useMoney();
+  const { tax } = note;
+  const withTax = invoice.kind === 'tax-document' && tax !== null;
+  return (
+    <Paper
+      id={`note-${note.noteId}`}
+      title={t(withTax ? 'note.tax-title' : 'note.plain-title')}
+      number={[t('note.number'), note.documentNumber]}
+      issuedOn={note.issuedOn}
+      about={invoice}
+      invoice={invoice}
+    >
+      <p>{t('note.explanation', { invoice: invoice.documentNumber })}</p>
+      <div className="inv-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">{t('item')}</th>
+              <th scope="col" className="inv-wide">
+                {t('quantity')}
+              </th>
+              {withTax ? (
+                <th scope="col" className="inv-wide">
+                  {t('gst')}
+                </th>
+              ) : null}
+              <th scope="col">{t('amount')}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {note.lines.map((line) => (
+              <tr key={line.position}>
+                <td>
+                  {line.productName}
+                  {line.variantLabel === null ? null : (
+                    <span className="inv-sub">{line.variantLabel}</span>
+                  )}
+                  <span className="inv-sub inv-narrow">{`${t('quantity')}: ${line.quantity}`}</span>
+                  {withTax && line.tax !== null ? (
+                    <span className="inv-sub inv-narrow">{`${t('gst')}: ${money(line.tax)}`}</span>
+                  ) : null}
+                </td>
+                <td className="inv-wide">{line.quantity}</td>
+                {withTax ? (
+                  <td className="inv-wide">{line.tax === null ? '-' : money(line.tax)}</td>
+                ) : null}
+                <td>{money(line.total)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <dl className="inv-sums">
+        <dt className="tot">{t(withTax ? 'total-with-gst' : 'total')}</dt>
+        <dd className="tot">{money(note.total)}</dd>
+        {withTax ? (
+          <>
+            <dt>{t('gst-included')}</dt>
+            <dd>{money(tax)}</dd>
+          </>
+        ) : null}
+        {isPositive(note.platformPaid) ? (
+          <>
+            <dt>{t('platform-paid')}</dt>
+            <dd>{less(note.platformPaid)}</dd>
+            <dt className="tot">{t('note.buyer-refunded')}</dt>
+            <dd className="tot">{money(note.buyerRefunded)}</dd>
+          </>
+        ) : null}
+      </dl>
+      <div className="inv-notes ac-sub">
+        {invoice.kind === 'plain-document' ? <p>{t('not-registered')}</p> : null}
+        {isPositive(note.delivery) ? (
+          <p>{t('note.delivery', { amount: money(note.delivery) })}</p>
+        ) : null}
+        <p>{t('issued-by')}</p>
+      </div>
+    </Paper>
   );
 }

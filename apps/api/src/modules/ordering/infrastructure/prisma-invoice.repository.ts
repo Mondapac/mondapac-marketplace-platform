@@ -3,8 +3,13 @@ import type { Id, IdGenerator, MarketContext } from '@mondapac/shared-kernel';
 import type { Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { InvoiceRepository, InvoiceTask } from '../application/ports/invoicing';
-import { buyerIsNamed, INVOICE_SERIES, type Invoice, type InvoiceKind } from '../domain/invoice';
-import type { InvoiceSeries } from '../domain/invoice';
+import {
+  buyerIsNamed,
+  INVOICE_SERIES,
+  type Invoice,
+  type InvoiceKind,
+  type InvoiceSeries,
+} from '../domain/invoice';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>

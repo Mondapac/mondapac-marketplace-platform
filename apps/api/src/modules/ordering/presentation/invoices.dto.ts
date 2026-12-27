@@ -46,6 +46,47 @@ class InvoiceLineBody {
   total!: MoneyView;
 }
 
+class AdjustmentNoteLineBody {
+  @ApiProperty({ description: 'The place of the line on the invoice.' }) position!: number;
+  @ApiProperty({ description: 'As it is on the invoice (seller text; escape it).' })
+  productName!: string;
+  @ApiProperty({ type: String, nullable: true }) variantLabel!: string | null;
+  @ApiProperty({ description: 'The units that were refunded.' }) quantity!: number;
+  @ApiProperty() taxRateBps!: number;
+  @ApiProperty({ type: MoneyView, nullable: true }) tax!: MoneyView | null;
+  @ApiProperty({ type: MoneyView, description: 'How much the sale is lowered, tax included.' })
+  total!: MoneyView;
+}
+
+class AdjustmentNoteBody {
+  @ApiProperty({ format: 'uuid' }) noteId!: string;
+  @ApiProperty({ format: 'uuid' }) refundId!: string;
+  @ApiProperty({ description: "The number in the seller's series of notes (`ADJ-000003`)." })
+  documentNumber!: string;
+  @ApiProperty({ format: 'date-time' }) issuedAt!: string;
+  @ApiProperty({ format: 'date', description: "The day on the note, on the seller's clock." })
+  issuedOn!: string;
+  @ApiProperty({ type: [AdjustmentNoteLineBody] }) lines!: AdjustmentNoteLineBody[];
+  @ApiProperty({ type: MoneyView, description: 'The sum of the lines, tax included.' })
+  total!: MoneyView;
+  @ApiProperty({ type: MoneyView, nullable: true, description: 'Null beside a plain invoice.' })
+  tax!: MoneyView | null;
+  @ApiProperty({
+    type: MoneyView,
+    description: 'The part of `total` that the platform had paid for the buyer; zero without one.',
+  })
+  platformPaid!: MoneyView;
+  @ApiProperty({ type: MoneyView, description: 'What the buyer got back for the goods.' })
+  buyerRefunded!: MoneyView;
+  @ApiProperty({
+    type: MoneyView,
+    description:
+      'The delivery that the same refund gave back. The platform supplies the delivery, so it is not ' +
+      'on this note.',
+  })
+  delivery!: MoneyView;
+}
+
 export class InvoiceBody {
   @ApiProperty({ format: 'uuid' }) invoiceId!: string;
   @ApiProperty({
@@ -89,6 +130,13 @@ export class InvoiceBody {
       'on this invoice.',
   })
   delivery!: MoneyView;
+  @ApiProperty({
+    type: [AdjustmentNoteBody],
+    description:
+      'The documents of the refunds of this invoice: an adjustment note each to a tax-document, a ' +
+      'refund note without tax to a plain-document.',
+  })
+  notes!: AdjustmentNoteBody[];
 }
 
 export class InvoicesBody {
@@ -126,5 +174,26 @@ export const invoicesBody = (invoices: readonly InvoiceView[]): InvoicesBody => 
     platformPaid: moneyBody(invoice.platformPaid),
     buyerPaid: moneyBody(invoice.buyerPaid),
     delivery: moneyBody(invoice.delivery),
+    notes: invoice.notes.map((note) => ({
+      noteId: note.noteId,
+      refundId: note.refundId,
+      documentNumber: note.documentNumber,
+      issuedAt: note.issuedAt.toString(),
+      issuedOn: note.issuedOn.toString(),
+      lines: note.lines.map((line) => ({
+        position: line.position,
+        productName: line.productName,
+        variantLabel: line.variantLabel,
+        quantity: line.quantity,
+        taxRateBps: line.taxRateBps,
+        tax: line.tax === null ? null : moneyBody(line.tax),
+        total: moneyBody(line.total),
+      })),
+      total: moneyBody(note.total),
+      tax: note.tax === null ? null : moneyBody(note.tax),
+      platformPaid: moneyBody(note.platformPaid),
+      buyerRefunded: moneyBody(note.buyerRefunded),
+      delivery: moneyBody(note.delivery),
+    })),
   })),
 });

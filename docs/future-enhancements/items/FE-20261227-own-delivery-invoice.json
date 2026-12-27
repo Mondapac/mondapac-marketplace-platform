@@ -2,7 +2,7 @@
   "id": "FE-20261227-own-delivery-invoice",
   "area": "orders",
   "title": "A document for the delivery that the platform supplies",
-  "desc": "The delivery of an order is the platform's own supply, so a seller's invoice (tax PR 3.1) only mentions it. The buyer gets no tax document for it yet. Issue one per order, in the platform's name and in a number series of its own, with the platform's GST status that ordering.orders froze (tax PR 1.8).",
+  "desc": "The delivery of an order is the platform's own supply, so a seller's invoice (tax PR 3.1) only mentions it. The buyer gets no tax document for it yet. Issue one per order, in the platform's name and in a number series of its own, with the platform's GST status that ordering.orders froze (tax PR 1.8), and a note for a refund of the delivery (tax PR 3.2 only mentions it).",
   "src": "tax PR 3.1",
   "date": "2026-12-27",
   "trig": "Before invoices are switched on, if the tax adviser asks for it; at the latest when a business buyer asks for the GST of a delivery",

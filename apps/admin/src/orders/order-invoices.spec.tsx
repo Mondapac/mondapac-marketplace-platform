@@ -42,6 +42,7 @@ const invoice = (currency: string, over: Partial<Invoice> = {}): Invoice => {
     platformPaid: money('800'),
     buyerPaid: money('2500'),
     delivery: money('990'),
+    notes: [],
     ...over,
   };
 };
@@ -63,7 +64,9 @@ describe('the invoices of an order', () => {
     expect(sum(sheet, 'Total (including GST)')?.replace(/\s/gu, ' ')).toBe(`${sign}33.00`);
     expect(sum(sheet, 'GST in this total')?.replace(/\s/gu, ' ')).toBe(`${sign}3.00`);
     expect(sum(sheet, 'Paid by Mondapac')?.replace(/\s/gu, ' ')).toContain(`${sign}8.00`);
-    expect(sum(sheet, 'Paid by the buyer for these items')?.replace(/\s/gu, ' ')).toBe(`${sign}25.00`);
+    expect(sum(sheet, 'Paid by the buyer for these items')?.replace(/\s/gu, ' ')).toBe(
+      `${sign}25.00`,
+    );
     expect(sheet.textContent).toContain('ABN 51 824 753 556');
     expect(sheet.textContent).toMatch(/The delivery \(.*9\.90\) is supplied by Mondapac/u);
     expect(within(sheet).queryByText('Buyer')).toBeNull();
@@ -86,6 +89,42 @@ describe('the invoices of an order', () => {
     expect(within(sheet).queryByText('GST in this total')).toBeNull();
     expect(sheet.textContent).toContain('was not registered for GST');
     expect(sheet.textContent).not.toContain('is supplied by Mondapac');
+  });
+
+  it('puts the note of a refund after its own invoice', () => {
+    const money = (amount: string) => ({ amount, currency: 'AUD' });
+    const note = {
+      noteId: 'n1',
+      documentNumber: 'ADJ-000003',
+      issuedOn: '2027-01-04',
+      lines: [
+        {
+          position: 1,
+          productName: 'Olive oil',
+          variantLabel: '500 ml',
+          quantity: 1,
+          tax: money('300'),
+          total: money('3300'),
+        },
+      ],
+      total: money('3300'),
+      tax: money('300'),
+      platformPaid: money('800'),
+      buyerRefunded: money('2500'),
+      delivery: money('990'),
+    };
+    show(
+      invoice('AUD', { notes: [note] }),
+      invoice('AUD', { invoiceId: 'i2', sellerOrderId: 's2' }),
+    );
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Invoices and refunds');
+    const sheet = screen.getByRole('article', { name: 'Adjustment note ADJ-000003' });
+    expect(screen.getAllByRole('article')[1]).toBe(sheet);
+    expect(sum(sheet, 'For invoice')).toBe('INV-00001228 Dec 2026');
+    expect(sum(sheet, 'Date of issue')).toBe('4 Jan 2027');
+    expect(sum(sheet, 'GST in this total')).toBe('$3.00');
+    expect(sum(sheet, 'Refunded to the buyer for these items')).toBe('$25.00');
+    expect(sheet.textContent).toMatch(/9\.90 was also refunded for the delivery/u);
   });
 
   it('names the buyer, or says that the name is hidden or removed', () => {

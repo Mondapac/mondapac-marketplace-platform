@@ -222,6 +222,9 @@ import { CountOwnOrders } from './application/use-cases/count-own-orders.use-cas
 import { ListOrders } from './application/use-cases/list-orders.use-case';
 import { PlanInvoices } from './application/use-cases/plan-invoices.use-case';
 import { IssueInvoices } from './application/use-cases/issue-invoices.use-case';
+import { PlanAdjustmentNotes } from './application/use-cases/plan-adjustment-notes.use-case';
+import { IssueAdjustmentNotes } from './application/use-cases/issue-adjustment-notes.use-case';
+import { ADJUSTMENT_NOTE_REPOSITORY } from './application/ports/adjustment-notes';
 import { ViewOrderInvoices } from './application/use-cases/view-order-invoices.use-case';
 import { AdminViewOrderInvoices } from './application/use-cases/admin-view-order-invoices.use-case';
 import { SellerViewOrderInvoices } from './application/use-cases/seller-view-order-invoices.use-case';
@@ -233,6 +236,7 @@ import {
   INVOICE_PEOPLE,
   INVOICE_REPOSITORY,
 } from './application/ports/invoicing';
+import { issueAdjustmentNotesJob } from './presentation/jobs/issue-adjustment-notes.job';
 import { issueInvoicesJob } from './presentation/jobs/issue-invoices.job';
 import { invoiceSubscriptions } from './presentation/subscribers/invoice.subscriptions';
 import { RecordLedger } from './application/use-cases/record-ledger.use-case';
@@ -459,11 +463,13 @@ const PORTS: readonly [keyof OrderingDependencies, InjectionToken][] = [
   ['storeSchedules', STORE_SCHEDULES],
 ];
 
-/** What the use cases of the invoices need (tax 3.1). */
+/** What the use cases of the invoices and of the notes of refunds need (tax 3.1 and 3.2). */
 const INVOICING_PORTS: readonly [keyof InvoicingDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['orders', ORDER_REPOSITORY],
   ['invoices', INVOICE_REPOSITORY],
+  ['notes', ADJUSTMENT_NOTE_REPOSITORY],
+  ['refunds', REFUND_REPOSITORY],
   ['gate', INVOICE_GATE],
   ['limits', INVOICE_LIMITS],
   ['people', INVOICE_PEOPLE],
@@ -783,13 +789,17 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
     registerSubscriptionsFrom('ordering', [ConfirmCreditOrder], (confirm: ConfirmCreditOrder) =>
       creditOrderSubscriptions(confirm),
     ),
-    // Tax 3.1: a paid order gets its invoices.
-    registerSubscriptionsFrom('ordering', [PlanInvoices], (plan: PlanInvoices) =>
-      invoiceSubscriptions(plan),
+    // Tax 3.1 and 3.2: a paid order gets its invoices, a refund of an invoiced sale its note.
+    registerSubscriptionsFrom(
+      'ordering',
+      [PlanInvoices, PlanAdjustmentNotes],
+      (plan: PlanInvoices, planNotes: PlanAdjustmentNotes) => invoiceSubscriptions(plan, planNotes),
     ),
     ...[
       PlanInvoices,
       IssueInvoices,
+      PlanAdjustmentNotes,
+      IssueAdjustmentNotes,
       ViewOrderInvoices,
       AdminViewOrderInvoices,
       SellerViewOrderInvoices,
@@ -1809,6 +1819,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         CancelUncollectedPickups,
         FinishCreditOrders,
         IssueInvoices,
+        IssueAdjustmentNotes,
       ],
       (
         shipments: RecordShipments,
@@ -1826,6 +1837,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         cancelUncollected: CancelUncollectedPickups,
         finishCredit: FinishCreditOrders,
         invoices: IssueInvoices,
+        notes: IssueAdjustmentNotes,
       ) => [
         recordShipmentsJob(shipments),
         recordLedgerJob(ledger),
@@ -1842,6 +1854,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         cancelUncollectedPickupsJob(cancelUncollected),
         finishCreditOrdersJob(finishCredit),
         issueInvoicesJob(invoices),
+        issueAdjustmentNotesJob(notes),
       ],
     ),
   ],

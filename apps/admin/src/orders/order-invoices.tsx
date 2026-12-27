@@ -1,4 +1,9 @@
-import { InvoiceSheet, type Invoice, type InvoiceSheetLabels } from '@mondapac/ui';
+import {
+  InvoiceNoteSheet,
+  InvoiceSheet,
+  type Invoice,
+  type InvoiceSheetLabels,
+} from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { DocumentActions } from './document-actions.tsx';
 
@@ -29,12 +34,21 @@ function useInvoiceLabels(): InvoiceSheetLabels {
     notRegistered: t('not-registered'),
     issuedBy: t('issued-by'),
     delivery: (amount) => t('delivery', { amount }),
+    note: {
+      taxTitle: t('note.tax-title'),
+      plainTitle: t('note.plain-title'),
+      number: t('note.number'),
+      invoice: t('note.invoice'),
+      explanation: (invoice) => t('note.explanation', { invoice }),
+      buyerRefunded: t('note.buyer-refunded'),
+      delivery: (amount) => t('note.delivery', { amount }),
+    },
   };
 }
 
 /**
  * The invoices of an order, one per seller, laid out to print: each starts a sheet of its own
- * (tax 3.1). The links of the order page's Documents card lead to a seller's part by its id.
+ * (tax 3.1), and after each the notes of its refunds (tax 3.2). The links of the order page's Documents card lead to a seller's part by its id.
  */
 export function OrderInvoicesView({
   orderId,
@@ -47,7 +61,8 @@ export function OrderInvoicesView({
   const t = useTranslations('orders.invoice');
   const labels = useInvoiceLabels();
   const locale = useLocale();
-  const many = invoices.length > 1;
+  const refunded = invoices.some((invoice) => invoice.notes.length > 0);
+  const many = invoices.length > 1 || refunded;
   const name = invoices[0]!.reference.replace(/-\d+$/u, '');
   return (
     <div className="print-only-document flex flex-col gap-4">
@@ -57,7 +72,7 @@ export function OrderInvoicesView({
         printLabel={t('print')}
         pdfLabel={t('pdf')}
         fileName={t('file-name', { reference: name })}
-        {...(many ? { title: t('many-title') } : {})}
+        {...(many ? { title: t(refunded ? 'with-notes-title' : 'many-title') } : {})}
       />
       {invoices.map((invoice) => (
         <div
@@ -71,6 +86,11 @@ export function OrderInvoicesView({
             locale={locale}
             heading={many ? 'h2' : 'h1'}
           />
+          {invoice.notes.map((note) => (
+            <div key={note.noteId} className="mt-4 print:mt-0 print:break-before-page">
+              <InvoiceNoteSheet invoice={invoice} note={note} labels={labels} locale={locale} />
+            </div>
+          ))}
         </div>
       ))}
     </div>

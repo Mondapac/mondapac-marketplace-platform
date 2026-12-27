@@ -69,6 +69,8 @@ export interface InvoiceGate {
    * cannot be read: a job tries again and never takes a fault for a "no".
    */
   isOpen(context: CallContext): Promise<boolean>;
+  /** The switch and the topic `adjustment-document`: the notes of refunds. Throws as `isOpen` does. */
+  notesAreOpen(context: CallContext): Promise<boolean>;
 }
 export const INVOICE_GATE = Symbol('ORDERING_INVOICE_GATE');
 

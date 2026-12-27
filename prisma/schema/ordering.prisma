@@ -411,6 +411,8 @@ model OrderingRefund {
   sellerOrder          OrderingSellerOrder  @relation(fields: [marketId, sellerOrderId, orderId, sellerId], references: [marketId, id, orderId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   lines                OrderingRefundLine[]
   creditNote           OrderingCreditNote?
+  adjustmentNoteTask   OrderingAdjustmentNoteTask?
+  adjustmentNote       OrderingAdjustmentNote?
 
   @@unique([marketId, id])
   /// The foreign-key target of the refund lines and the credit note.
@@ -442,6 +444,7 @@ model OrderingRefundLine {
   taxRateBps    Int               @map("tax_rate_bps")
   taxInclusive  Boolean           @map("tax_inclusive")
   refund        OrderingRefund    @relation(fields: [marketId, refundId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+  noteLines     OrderingAdjustmentNoteLine[]
   orderLine     OrderingOrderLine @relation(fields: [marketId, orderLineId, sellerOrderId, lineQuantity], references: [marketId, id, sellerOrderId, quantity], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, refundId, orderLineId])
@@ -452,8 +455,8 @@ model OrderingRefundLine {
 }
 
 /// The credit note of a refund Stripe made (ADR-0007 decision 11): written once, when the refund
-/// succeeds; never changed or deleted. Its lines are the refund's lines. Not yet a numbered
-/// adjustment note: gap-free numbering and the wording wait for the tax agent (AG-3, AG-11).
+/// succeeds; never changed or deleted. Its lines are the refund's lines. The
+/// platform's own record of any refund: the numbered document of an invoiced sale is OrderingAdjustmentNote.
 model OrderingCreditNote {
   id            String         @id @db.Uuid
   marketId      String         @map("market_id") @db.VarChar(8)
@@ -828,7 +831,7 @@ model OrderingInvoiceSequence {
   marketId   String @map("market_id") @db.VarChar(8)
   tenantId   String @map("tenant_id")
   sellerId   String @map("seller_id") @db.Uuid
-  /// invoice (CHECK).
+  /// invoice, or adjustment for the notes of refunds (CHECK).
   series     String
   lastNumber BigInt @map("last_number")
 
@@ -875,6 +878,7 @@ model OrderingInvoice {
   partiesSealed      String                @map("parties_sealed")
   sellerOrder        OrderingSellerOrder   @relation(fields: [marketId, sellerOrderId, orderId, sellerId], references: [marketId, id, orderId, sellerId], onDelete: Restrict, onUpdate: Restrict)
   lines              OrderingInvoiceLine[]
+  notes              OrderingAdjustmentNote[]
 
   @@unique([marketId, sellerId, series, sequenceNumber])
   /// One invoice per seller order.
@@ -912,8 +916,98 @@ model OrderingInvoiceLine {
   invoice            OrderingInvoice   @relation(fields: [marketId, invoiceId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
   orderLine          OrderingOrderLine @relation(fields: [marketId, orderLineId, sellerOrderId, quantity], references: [marketId, id, sellerOrderId, quantity], onDelete: Restrict, onUpdate: Restrict)
 
+  noteLines          OrderingAdjustmentNoteLine[]
+
   @@unique([marketId, invoiceId, position])
   @@unique([marketId, orderLineId])
   @@map("invoice_lines")
+  @@schema("ordering")
+}
+
+/// Tax 3.2 (ADR-0073, note of 27 Dec 2026): a succeeded refund of units of an invoiced seller order,
+/// whose note is still to be issued. Waits for the invoice and for the tax adviser's topic
+/// `adjustment-document`.
+model OrderingAdjustmentNoteTask {
+  refundId      String         @id @map("refund_id") @db.Uuid
+  marketId      String         @map("market_id") @db.VarChar(8)
+  tenantId      String         @map("tenant_id")
+  sellerOrderId String         @map("seller_order_id") @db.Uuid
+  /// pending, issued or not-needed: the seller order got no invoice (CHECK). Both ends are final
+  /// (trigger).
+  state         String
+  /// How many times issuing was refused; only grows (trigger).
+  attempts      Int            @default(0)
+  nextAttemptAt DateTime       @map("next_attempt_at") @db.Timestamptz(6)
+  createdAt     DateTime       @map("created_at") @db.Timestamptz(6)
+  refund        OrderingRefund @relation(fields: [marketId, refundId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The key of the one-to-one relation (the id alone is already unique).
+  @@unique([marketId, refundId, sellerOrderId])
+  /// Closing the tasks of a seller order that gets no invoice.
+  @@index([marketId, sellerOrderId])
+  @@map("adjustment_note_tasks")
+  @@schema("ordering")
+}
+
+/// The document of one refund of an invoiced seller order: an adjustment note, or a refund note when
+/// its invoice is a plain one. Only the seller's goods. The names are those of the invoice. Written
+/// once and never changed or removed (grants and triggers).
+model OrderingAdjustmentNote {
+  id                 String                       @id @db.Uuid
+  marketId           String                       @map("market_id") @db.VarChar(8)
+  tenantId           String                       @map("tenant_id")
+  invoiceId          String                       @map("invoice_id") @db.Uuid
+  refundId           String                       @map("refund_id") @db.Uuid
+  sellerOrderId      String                       @map("seller_order_id") @db.Uuid
+  sellerId           String                       @map("seller_id") @db.Uuid
+  /// adjustment (CHECK).
+  series             String
+  sequenceNumber     BigInt                       @map("sequence_number")
+  /// What people read (`ADJ-000003`), frozen; made from the sequence number (CHECK).
+  documentNumber     String                       @map("document_number")
+  issuedAt           DateTime                     @map("issued_at") @db.Timestamptz(6)
+  /// The day of `issued_at` in the zone of the invoice.
+  issuedOn           DateTime                     @map("issued_on") @db.Date
+  issueZone          String                       @map("issue_zone")
+  /// How much the seller's sale is lowered, tax included, and the tax in it.
+  grossAmount        BigInt                       @map("gross_amount")
+  taxAmount          BigInt                       @map("tax_amount")
+  /// The part of `gross_amount` that the platform had paid for the buyer; the buyer got the rest.
+  platformPaidAmount BigInt                       @map("platform_paid_amount")
+  /// The delivery that the same refund gave back: the platform's own supply, so not in the sums.
+  deliveryAmount     BigInt                       @map("delivery_amount")
+  invoice            OrderingInvoice              @relation(fields: [marketId, invoiceId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+  refund             OrderingRefund               @relation(fields: [marketId, refundId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+  lines              OrderingAdjustmentNoteLine[]
+
+  @@unique([marketId, sellerId, series, sequenceNumber])
+  /// One note per refund.
+  @@unique([marketId, refundId, sellerOrderId])
+  /// The foreign-key target of the lines.
+  @@unique([marketId, id, refundId])
+  @@index([marketId, invoiceId])
+  @@map("adjustment_notes")
+  @@schema("ordering")
+}
+
+/// The units of one invoice line that a note takes back. The product's name is on the invoice line.
+model OrderingAdjustmentNoteLine {
+  marketId           String                 @map("market_id") @db.VarChar(8)
+  tenantId           String                 @map("tenant_id")
+  noteId             String                 @map("note_id") @db.Uuid
+  refundId           String                 @map("refund_id") @db.Uuid
+  orderLineId        String                 @map("order_line_id") @db.Uuid
+  quantity           Int
+  grossAmount        BigInt                 @map("gross_amount")
+  taxAmount          BigInt                 @map("tax_amount")
+  platformPaidAmount BigInt                 @map("platform_paid_amount")
+  note               OrderingAdjustmentNote @relation(fields: [marketId, noteId, refundId], references: [marketId, id, refundId], onDelete: Restrict, onUpdate: Restrict)
+  refundLine         OrderingRefundLine     @relation(fields: [marketId, refundId, orderLineId], references: [marketId, refundId, orderLineId], onDelete: Restrict, onUpdate: Restrict)
+  invoiceLine        OrderingInvoiceLine    @relation(fields: [marketId, orderLineId], references: [marketId, orderLineId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, noteId, orderLineId])
+  /// Serves no query: it only keeps the two foreign keys to the lines cheap to check.
+  @@index([marketId, orderLineId])
+  @@map("adjustment_note_lines")
   @@schema("ordering")
 }

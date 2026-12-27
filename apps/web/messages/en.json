@@ -636,6 +636,16 @@
       "seller": "Seller",
       "buyer": "Buyer",
       "names-removed": "The names on this invoice were removed because the time the law requires us to keep them has ended.",
+      "with-notes": "Each refund has a note of its own, after the invoice it belongs to.",
+      "note": {
+        "tax-title": "Adjustment note",
+        "plain-title": "Refund note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "explanation": "The items below were refunded. This note takes them off invoice {invoice}.",
+        "buyer-refunded": "Refunded to you for these items",
+        "delivery": "{amount} was also refunded for your delivery. Mondapac supplies the delivery, so it is not on this note."
+      },
       "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
       "item": "Item",
       "quantity": "Qty",

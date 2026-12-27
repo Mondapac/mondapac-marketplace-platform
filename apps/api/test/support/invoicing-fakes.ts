@@ -6,9 +6,16 @@ import type {
   InvoiceTask,
 } from '../../src/modules/ordering/application/ports/invoicing';
 import type {
+  AdjustmentNoteRepository,
+  AdjustmentNoteTask,
+} from '../../src/modules/ordering/application/ports/adjustment-notes';
+import type { AdjustmentNote } from '../../src/modules/ordering/domain/adjustment-note';
+import type { Refund } from '../../src/modules/ordering/domain/refund';
+import type {
   Invoice,
   InvoiceFacts,
   InvoiceParties,
+  InvoiceSeries,
 } from '../../src/modules/ordering/domain/invoice';
 
 /** Invoices, tasks and number series in memory (tax 3.1). */
@@ -53,9 +60,10 @@ export class MemoryInvoices implements InvoiceRepository {
     this.tasks.set(sellerOrderId, { ...task, attempts: task.attempts + 1, due });
     return Promise.resolve(task.attempts + 1);
   }
-  nextNumber(_m: MarketContext, sellerId: Id<'Seller'>) {
-    const next = (this.numbers.get(sellerId) ?? 0n) + 1n;
-    this.numbers.set(sellerId, next);
+  nextNumber(_m: MarketContext, sellerId: Id<'Seller'>, series: InvoiceSeries) {
+    const key = `${sellerId}|${series}`;
+    const next = (this.numbers.get(key) ?? 0n) + 1n;
+    this.numbers.set(key, next);
     return Promise.resolve(next);
   }
   issue(_m: MarketContext, invoice: Invoice) {
@@ -70,6 +78,67 @@ export class MemoryInvoices implements InvoiceRepository {
     return Promise.resolve(
       this.rows.find((row) => row.sellerOrderId === of && row.sellerId === sellerId) ?? null,
     );
+  }
+}
+
+/** The notes of refunds and their tasks in memory (tax 3.2), with the refunds they are about. */
+export class MemoryAdjustmentNotes implements AdjustmentNoteRepository {
+  readonly refunds: Refund[] = [];
+  readonly tasks = new Map<string, AdjustmentNoteTask & { state: string; due: Temporal.Instant }>();
+  readonly rows: AdjustmentNote[] = [];
+
+  constructor(private readonly invoices: MemoryInvoices) {}
+
+  findById(_m: MarketContext, refundId: Id<'Refund'>) {
+    return Promise.resolve(this.refunds.find((refund) => refund.id === refundId) ?? null);
+  }
+  addTasks(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, now: Temporal.Instant) {
+    const state = this.invoices.tasks.get(sellerOrderId)?.state ?? 'not-needed';
+    const wanted = this.refunds.filter(
+      (refund) =>
+        state !== 'not-needed' &&
+        refund.sellerOrderId === sellerOrderId &&
+        refund.state === 'succeeded' &&
+        refund.lines.length > 0 &&
+        !this.tasks.has(refund.id),
+    );
+    for (const { id: refundId, sellerId } of wanted) {
+      const task = { refundId, sellerOrderId, sellerId, attempts: 0 };
+      this.tasks.set(refundId, { ...task, state: 'pending', due: now });
+    }
+    return Promise.resolve(wanted.length);
+  }
+  findDueTasks(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.tasks.values()]
+        .filter(
+          (task) =>
+            task.state === 'pending' &&
+            Temporal.Instant.compare(task.due, now) <= 0 &&
+            this.invoices.tasks.get(task.sellerOrderId)?.state !== 'pending',
+        )
+        .slice(0, limit),
+    );
+  }
+  claimTask(_m: MarketContext, refundId: Id<'Refund'>) {
+    return Promise.resolve(this.tasks.get(refundId)?.state === 'pending');
+  }
+  dropTask(_m: MarketContext, refundId: Id<'Refund'>) {
+    this.tasks.set(refundId, { ...this.tasks.get(refundId)!, state: 'not-needed' });
+    return Promise.resolve();
+  }
+  countRefusal(_m: MarketContext, refundId: Id<'Refund'>, due: Temporal.Instant) {
+    const task = this.tasks.get(refundId)!;
+    this.tasks.set(refundId, { ...task, attempts: task.attempts + 1, due });
+    return Promise.resolve(task.attempts + 1);
+  }
+  issue(_m: MarketContext, note: AdjustmentNote) {
+    this.rows.push(note);
+    this.tasks.set(note.refundId, { ...this.tasks.get(note.refundId)!, state: 'issued' });
+    return Promise.resolve();
+  }
+  listOfInvoices(_m: MarketContext, invoiceIds: readonly Id<'Invoice'>[]) {
+    return Promise.resolve(this.rows.filter((row) => invoiceIds.includes(row.invoiceId)));
   }
 }
 

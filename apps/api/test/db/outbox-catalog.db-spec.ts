@@ -410,6 +410,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX stock_items_market_id_variant_id_active_idx ON inventory.stock_items USING btree (market_id, variant_id) WHERE (retired_at IS NULL)',
   // Phase 5 package 5: the worker's queue of seller orders the ledger has not recorded yet,
   // Tax 3.1: the invoices still to be issued, the longest due first.
+  'ordering.adjustment_note_tasks_pending_idx':
+    "CREATE INDEX adjustment_note_tasks_pending_idx ON ordering.adjustment_note_tasks USING btree (market_id, next_attempt_at, refund_id) WHERE (state = 'pending'::text)",
   'ordering.invoice_tasks_pending_idx':
     "CREATE INDEX invoice_tasks_pending_idx ON ordering.invoice_tasks USING btree (market_id, next_attempt_at, seller_order_id) WHERE (state = 'pending'::text)",
   // least-failed first.

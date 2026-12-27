@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import type { Invoice } from '@mondapac/ui';
+import type { Invoice, InvoiceNote } from '@mondapac/ui';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, expect, it, vi } from 'vitest';
@@ -36,6 +36,27 @@ const invoice: Invoice = {
   platformPaid: aud('0'),
   buyerPaid: aud('5500'),
   delivery: aud('0'),
+  notes: [],
+};
+const note: InvoiceNote = {
+  noteId: 'n1',
+  documentNumber: 'ADJ-000003',
+  issuedOn: '2027-01-04',
+  lines: [
+    {
+      position: 1,
+      productName: 'Olive oil',
+      variantLabel: null,
+      quantity: 1,
+      tax: aud('300'),
+      total: aud('3300'),
+    },
+  ],
+  total: aud('3300'),
+  tax: aud('300'),
+  platformPaid: aud('0'),
+  buyerRefunded: aud('3300'),
+  delivery: aud('0'),
 };
 
 it('shows the invoice, says where the buyer’s name is, and prints', () => {
@@ -54,4 +75,18 @@ it('shows the invoice, says where the buyer’s name is, and prints', () => {
   );
   fireEvent.click(screen.getByRole('button', { name: 'Print or save as PDF' }));
   expect(print).toHaveBeenCalledTimes(1);
+});
+
+it('shows the note of a refund after the invoice, under a title of the page', () => {
+  render(
+    <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="Australia/Brisbane">
+      <SellerInvoice invoice={{ ...invoice, notes: [note] }} />
+    </NextIntlClientProvider>,
+  );
+  expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Invoice and refunds');
+  const [first, second] = screen.getAllByRole('article');
+  expect(first!.textContent).toContain('Tax invoice');
+  expect(second!.textContent).toContain('Adjustment note');
+  expect(second!.textContent).toContain('takes them off invoice INV-000012');
+  expect(second!.textContent).not.toContain('Paid by Mondapac');
 });

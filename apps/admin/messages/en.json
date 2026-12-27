@@ -15063,6 +15063,16 @@
       "seller": "Seller",
       "buyer": "Buyer",
       "names-removed": "The names on this invoice were removed because the time the law requires us to keep them has ended.",
+      "with-notes-title": "Invoices and refunds",
+      "note": {
+        "tax-title": "Adjustment note",
+        "plain-title": "Refund note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "explanation": "The items below were refunded. This note takes them off invoice {invoice}.",
+        "buyer-refunded": "Refunded to the buyer for these items",
+        "delivery": "{amount} was also refunded for the delivery. Mondapac supplies the delivery, so it is not on this note."
+      },
       "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
       "item": "Item",
       "quantity": "Qty",
@@ -26932,7 +26942,7 @@
       "own-registration": "Nothing yet. GST on commission will need it.",
       "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
       "tax-invoice": "Numbered invoices for paid orders, once invoices are also switched on for the Market.",
-      "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
+      "adjustment-document": "Numbered documents for refunds of invoiced orders, once invoices are also switched on for the Market.",
       "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
       "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
       "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
@@ -32940,7 +32950,7 @@
         "good": [
           "Each seller has its own invoice and its own numbers.",
           "A seller that was not registered for GST gets an invoice without GST. It is never called a tax invoice.",
-          "An invoice never changes. A refund does not change it."
+          "An invoice never changes. Every refund of items gets a document of its own, after the invoice."
         ],
         "related": [
           {

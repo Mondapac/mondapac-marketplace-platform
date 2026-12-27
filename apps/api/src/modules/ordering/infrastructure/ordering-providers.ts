@@ -146,6 +146,11 @@ import {
 import { FacadeInvoiceLimits, FacadeInvoicePeople } from './facade-invoice-facts';
 import type { IdGenerator } from '@mondapac/shared-kernel';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
+import {
+  ADJUSTMENT_NOTE_REPOSITORY,
+  type AdjustmentNoteRepository,
+} from '../application/ports/adjustment-notes';
+import { PrismaAdjustmentNoteRepository } from './prisma-adjustment-note.repository';
 import { PrismaInvoiceRepository } from './prisma-invoice.repository';
 import { SubjectKeyInvoicePartiesCipher } from './subject-key-invoice-parties-cipher';
 import { TopicsInvoiceGate } from './topics-invoice-gate';
@@ -501,6 +506,13 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService, ID_GENERATOR],
     useFactory: (prisma: PrismaService, ids: IdGenerator): InvoiceRepository =>
       new PrismaInvoiceRepository(prisma, ids),
+  },
+  // Tax 3.2: the notes of refunds of invoiced sales.
+  {
+    provide: ADJUSTMENT_NOTE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AdjustmentNoteRepository =>
+      new PrismaAdjustmentNoteRepository(prisma),
   },
   {
     provide: INVOICE_GATE,

@@ -372,6 +372,21 @@ the plan's partial invoices, charges on an invoice and `content_hash` are not bu
   of tax records). The retention job (FE-20261227-invoice-names-retention) needs an index on the issue date; it brings its own.
 - `down.sql` refuses once a task exists: its invoice was issued, or is owed.
 
+### 3.8b Notes of refunds as built (tax section PR 3.2, 27 Dec 2026)
+Migration `20261225192100_ordering_adjustment_notes`. The invoice tables only get the second series `adjustment` in the CHECK of
+`invoice_sequences`, and `invoice_number_is_used` looks in both document tables.
+
+- `adjustment_note_tasks` (one per refund): `state` `pending`, `issued` or `not-needed`, `attempts`, `next_attempt_at`. The partial index
+  `adjustment_note_tasks_pending_idx` serves the worker. `issued` only together with its note, `not-needed` only when the seller order's
+  invoice task is `not-needed` (trigger).
+- `adjustment_notes`: one per refund and always of one invoice of the same seller order (foreign keys). It holds no name: those are on
+  the invoice. `delivery_amount` is what the refund gave back for the delivery, outside the sums.
+- `adjustment_note_lines`: foreign keys to the refund line and to the invoice line.
+- Both are written once, as invoices are. At commit (trigger): the lines are exactly those of the refund (units, tax, and the
+  refund's gross plus the platform's part), they add up to the note, the seller is the invoice's, and all notes of an invoice together
+  never pass it. The row lock of the seller's sequence puts them in turn, so two notes cannot pass it together.
+- Locks: the task first, the sequence last, as for invoices. `down.sql` refuses once a task exists.
+
 ### 3.8 `ordering.invoice_sequences` (M2; D 2.1, 4.6; PD6)
 
 | Column | Type | Null | Notes |

@@ -1,6 +1,6 @@
 ---
 title: Invoices of an order
-description: Find, print and read the invoices that Mondapac issues on behalf of the sellers of an order.
+description: Find, print and read the invoices, and the documents of their refunds, that Mondapac issues on behalf of the sellers of an order.
 reviewed: 2026-12-27
 covers:
   - admin:/orders/[orderId]/invoices
@@ -10,7 +10,7 @@ offByDefault:
   before:
     - The tax adviser's answer on Tax invoices for sellers is recorded and confirmed under Adviser answers
     - The Seller terms with the clause that lets Mondapac issue invoices are published and accepted
-    - The refund documents (adjustment notes) are ready
+    - The tax adviser's answer on Refund documents is recorded and confirmed under Adviser answers
     - The GST status of every approved seller is known
 sources:
   - apps/admin/messages/en.json#orders.invoice
@@ -18,6 +18,8 @@ sources:
   - packages/ui/src/order/invoice-sheet.tsx
   - apps/api/src/modules/ordering/domain/invoice.ts
   - apps/api/src/modules/ordering/application/invoicing-flow.ts
+  - apps/api/src/modules/ordering/domain/adjustment-note.ts
+  - apps/api/src/modules/ordering/application/adjustment-note-flow.ts
 ---
 
 When a buyer pays, Mondapac issues one invoice for each seller in the order, in the seller's name. It is ready about a minute after the payment. Nobody has to do anything.
@@ -50,10 +52,28 @@ An item costs $33.00 with GST in the price. Mondapac pays $8.00 of it.
 
 The GST follows the rule **GST when Mondapac pays a discount** that the order was placed under.
 
+## Refunds
+
+An invoice is never changed or deleted. Every refund of items on an invoice gets a document of its own, about a minute after the refund succeeded. You find it on the same page, after the invoice.
+
+| The invoice | The document of its refund |
+| --- | --- |
+| **Tax invoice** | **Adjustment note**, with the GST that is given back |
+| **Invoice** | **Refund note**, without GST |
+
+- **When:** for every refund of items, also a small one, and also when Mondapac bears the cost of the refund.
+- **Number:** every seller has separate numbers for these, from ADJ-000001. The document also names its invoice.
+- **Discount that Mondapac paid:** the document takes back the whole price of the item. **Refunded to the buyer for these items** is the part that the buyer had paid.
+- **Delivery:** a refund of the delivery is only mentioned, because Mondapac supplies the delivery. A refund of the delivery alone gets no document here.
+
+### Example
+
+A buyer buys two items at $55.00 each from a seller that is registered for GST, and returns one. The adjustment note shows **Total (including GST)** $55.00 and **GST in this total** $5.00. The invoice stays at $110.00.
+
 ## Print or save an invoice
 
 1. Select **Print**, or **Download PDF** to save it as a file.
-2. Every seller's invoice starts on a page of its own.
+2. Every invoice, and every document of a refund, starts on a page of its own.
 
 To see many numbers at once, open **Invoices** in the menu and add the column **Invoice number**. Select a number to open the invoice. The export has it too.
 
@@ -66,6 +86,5 @@ To see many numbers at once, open **Invoices** in the menu and add the column **
 | No invoice for a big order | Neither the account nor the delivery has a name for the buyer | Tell a developer |
 | No invoice on a cancelled order | The order of that seller was cancelled before its invoice was ready | Nothing. The sale did not happen |
 | No invoice on an old order | It was paid while invoices were switched off | Nothing. Such an order never gets one by itself |
+| No document for a refund | The answer on **Refund documents** is not confirmed under [Adviser answers](/admin/settings/adviser-answers/), or the order has no invoice yet | Confirm the answer. The refunds wait, and their documents follow by themselves |
 | "The names on this invoice were removed" | The time to keep them has passed | Nothing. The number and the amounts are still here |
-
-An invoice is never changed or deleted. A refund leaves it as it is.

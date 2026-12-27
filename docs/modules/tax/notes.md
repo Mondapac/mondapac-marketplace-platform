@@ -162,7 +162,7 @@ sale and refund".
   that answer, or splits the topic; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
   recording it.
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
-- **Topics nobody reads yet:** `own-registration`, `adjustment-document`, `delivery`, `costs`,
+- **Topics nobody reads yet:** `own-registration`, `delivery`, `costs`,
   `accounting-method`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.
 - **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
@@ -197,9 +197,20 @@ sale and refund".
   `tax` owns the topic `tax-invoice`; `settings` owns the rule `invoice-limits`.
 - **Two locks:** `tax.invoice.enabled` of the Market file and the topic. A paid order gets its task while the first is
   on; the job issues only while both are open. Closing either makes the open tasks wait, and opening it again goes on with them.
-- **Switching it on** is a pull request of its own. Before it: the refund documents (PR 3.2), the Seller terms with the clause
+- **Switching it on** is a pull request of its own. Before it: the adviser's word on the open points of PR 3.2 (below), the Seller terms with the clause
   published, FE-20261225-tax-registration-missing-flag, and the words "not in use yet" of Terms 5 and Seller terms 3 in
   `config/storefront-page-seeds/AU.json`. The same pull request removes `offByDefault` from the three docs pages.
 - **Release.** The migration first, then every API and worker node, then the buyer site and the panels. Nothing changes for anybody
   while the switch is off.
 - **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code, the class of a fault and no name.
+
+## Notes of refunds (tax section PR 3.2, 27 Dec 2026)
+
+- `ordering` owns them (ADR-0073, note of 27 December 2026, PR 3.2; tables: `docs/design/data/ordering.md` 3.8b). `tax` owns the topic
+  `adjustment-document`.
+- **Two locks:** the Market's `tax.invoice.enabled` and the topic. Confirm the topic together with `tax-invoice`: with invoices open and
+  this one closed, refunds of invoiced orders wait for their notes.
+- **Still to be asked before the switch:** the deadline and the content of a note, and whether a refund that the platform bears needs one
+  (FE-20261227-note-of-platform-borne-refund).
+- **Release.** The migration first, then every API and worker node, then the buyer site and the panels: they read `notes` of an invoice.
+- **Watch** `ordering.issue-adjustment-notes`: `ordering.adjustment-note.stuck`, once, after five refusals.

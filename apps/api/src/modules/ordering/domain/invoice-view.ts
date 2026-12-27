@@ -20,6 +20,38 @@ export interface InvoiceLineView {
   readonly total: Money;
 }
 
+/** One line of the note of a refund: units of an invoice line. */
+export interface AdjustmentNoteLineView {
+  readonly position: number;
+  readonly productName: string;
+  readonly variantLabel: string | null;
+  readonly quantity: number;
+  readonly taxRateBps: number;
+  /** Null on the note of a plain invoice, which shows no tax. */
+  readonly tax: Money | null;
+  /** How much the sale is lowered, tax included. */
+  readonly total: Money;
+}
+
+/** The document of one refund, beside the invoice it lowers (tax 3.2). Its kind is the invoice's. */
+export interface AdjustmentNoteView {
+  readonly noteId: Id<'AdjustmentNote'>;
+  readonly refundId: Id<'Refund'>;
+  readonly documentNumber: string;
+  readonly issuedAt: Temporal.Instant;
+  /** The day on the note: the seller's own. */
+  readonly issuedOn: Temporal.PlainDate;
+  readonly lines: readonly AdjustmentNoteLineView[];
+  readonly total: Money;
+  readonly tax: Money | null;
+  /** The part of `total` that the platform had paid for the buyer; zero without one. */
+  readonly platformPaid: Money;
+  /** What the buyer got back for the goods. */
+  readonly buyerRefunded: Money;
+  /** The delivery that the same refund gave back: the platform's supply, so not on this note. */
+  readonly delivery: Money;
+}
+
 export interface InvoiceView {
   readonly invoiceId: Id<'Invoice'>;
   readonly kind: InvoiceKind;
@@ -52,4 +84,6 @@ export interface InvoiceView {
   readonly buyerPaid: Money;
   /** What the buyer paid the platform for the delivery of this seller order: not on this invoice. */
   readonly delivery: Money;
+  /** The documents of the refunds of this invoice, in the order of their numbers. */
+  readonly notes: readonly AdjustmentNoteView[];
 }

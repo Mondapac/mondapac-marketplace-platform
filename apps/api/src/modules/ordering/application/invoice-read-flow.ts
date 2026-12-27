@@ -1,7 +1,8 @@
 import { err, ok, money } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { buyerIsNamed, type Invoice, type InvoiceParties } from '../domain/invoice';
-import type { InvoiceView } from '../domain/invoice-view';
+import type { AdjustmentNote } from '../domain/adjustment-note';
+import type { AdjustmentNoteView, InvoiceView } from '../domain/invoice-view';
 import type { OrderState } from '../domain/order';
 import { formatSellerOrderReference } from '../domain/order-reference';
 import { parseSellerOrderId, sellerOf, type FulfilmentFailure } from './fulfilment-flow';
@@ -66,18 +67,22 @@ export async function ownSellerInvoices(
   const sellerOrderId = parseSellerOrderId(input?.sellerOrderId);
   if (!sellerOrderId.ok) return sellerOrderId;
   const { market } = context;
-  const read = await deps.unitOfWork.run<{ invoice: Invoice; order: OrderState } | null, never>(
+  const read = await deps.unitOfWork.run<Found | null, never>(
     market,
     async () => {
       const invoice = await deps.invoices.findOfSellerOrder(market, sellerOrderId.value, sellerId);
       const order = invoice === null ? null : await deps.orders.findById(market, invoice.orderId);
-      return ok(invoice === null || order === null ? null : { invoice, order });
+      if (invoice === null || order === null) return ok(null);
+      return ok({
+        order,
+        invoices: [invoice],
+        notes: await deps.notes.listOfInvoices(market, [invoice.id]),
+      });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const found = read.value;
-  return ok(found === null ? [] : [await viewOf(deps, context, found.order, found.invoice, false)]);
+  return ok(read.value === null ? [] : await viewsOf(deps, context, read.value, false));
 }
 
 async function invoicesOf(
@@ -89,24 +94,41 @@ async function invoicesOf(
 ): Promise<Result<readonly InvoiceView[], InvoiceReadFailure>> {
   const orderId = parseOrderId(input?.orderId);
   if (!orderId.ok) return orderId;
-  const read = await deps.unitOfWork.run<
-    { readonly order: OrderState; readonly invoices: readonly Invoice[] },
-    InvoiceReadFailure
-  >(
+  const read = await deps.unitOfWork.run<Found, InvoiceReadFailure>(
     context.market,
     async () => {
       const order = await find(orderId.value);
       if (order === null) return err({ code: 'ordering.order-not-found' });
-      return ok({ order, invoices: await deps.invoices.listOfOrder(context.market, order.id) });
+      const invoices = await deps.invoices.listOfOrder(context.market, order.id);
+      const ids = invoices.map((invoice) => invoice.id);
+      return ok({ order, invoices, notes: await deps.notes.listOfInvoices(context.market, ids) });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { order, invoices } = read.value;
-  return ok(
-    await Promise.all(invoices.map((invoice) => viewOf(deps, context, order, invoice, mayName))),
-  );
+  return ok(await viewsOf(deps, context, read.value, mayName));
 }
+
+interface Found {
+  readonly order: OrderState;
+  readonly invoices: readonly Invoice[];
+  readonly notes: readonly AdjustmentNote[];
+}
+
+const viewsOf = (
+  deps: InvoicingDependencies,
+  context: CallContext,
+  { order, invoices, notes }: Found,
+  mayName: boolean,
+): Promise<readonly InvoiceView[]> =>
+  Promise.all(
+    invoices.map(async (invoice) => ({
+      ...(await viewOf(deps, context, order, invoice, mayName)),
+      notes: notes
+        .filter((note) => note.invoiceId === invoice.id)
+        .map((note) => noteViewOf(invoice, note)),
+    })),
+  );
 
 async function viewOf(
   deps: InvoicingDependencies,
@@ -114,7 +136,7 @@ async function viewOf(
   order: OrderState,
   invoice: Invoice,
   mayName: boolean,
-): Promise<InvoiceView> {
+): Promise<Omit<InvoiceView, 'notes'>> {
   const parties = await deps.cipher.open(context.market, invoice.id, invoice.partiesSealed);
   const of = (amount: bigint) => money(amount, invoice.currency);
   const shown = (tax: bigint) => (invoice.kind === 'tax-document' ? of(tax) : null);
@@ -150,6 +172,36 @@ async function viewOf(
     platformPaid: of(invoice.platformPaid),
     buyerPaid: of(buyerPaid),
     delivery: of(seller.total - buyerPaid),
+  };
+}
+
+function noteViewOf(invoice: Invoice, note: AdjustmentNote): AdjustmentNoteView {
+  const of = (amount: bigint) => money(amount, invoice.currency);
+  const shown = (tax: bigint) => (invoice.kind === 'tax-document' ? of(tax) : null);
+  return {
+    noteId: note.id,
+    refundId: note.refundId,
+    documentNumber: note.documentNumber,
+    issuedAt: note.issuedAt,
+    issuedOn: note.issuedOn,
+    lines: note.lines.map((line) => {
+      // The foreign key of the note's line says that the invoice has it.
+      const invoiced = invoice.lines.find((each) => each.orderLineId === line.orderLineId)!;
+      return {
+        position: invoiced.position,
+        productName: invoiced.productName,
+        variantLabel: invoiced.variantLabel,
+        quantity: line.quantity,
+        taxRateBps: invoiced.taxRateBps,
+        tax: shown(line.tax),
+        total: of(line.gross),
+      };
+    }),
+    total: of(note.gross),
+    tax: shown(note.tax),
+    platformPaid: of(note.platformPaid),
+    buyerRefunded: of(note.gross - note.platformPaid),
+    delivery: of(note.delivery),
   };
 }
 

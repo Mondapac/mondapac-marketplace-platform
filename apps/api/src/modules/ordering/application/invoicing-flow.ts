@@ -21,6 +21,8 @@ import {
   type InvoiceProblem,
 } from '../domain/invoice';
 import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
+import { issueDueDocuments, type IssueOutcome } from './document-tasks';
+import type { AdjustmentNoteRepository } from './ports/adjustment-notes';
 import type {
   InvoiceGate,
   InvoiceLimits,
@@ -31,6 +33,7 @@ import type {
 } from './ports/invoicing';
 import { orderUnitKey, type OrderLabels } from './ports/order-labels';
 import type { OrderRepository } from './ports/order.repository';
+import type { RefundRepository } from './ports/refund.repository';
 import type { SellerZones } from './ports/seller-zones';
 import type { ShipToCipher } from './ports/ship-to-cipher';
 import { parseOrderId, type ReadFailure } from './read-flow';
@@ -40,18 +43,12 @@ import { parseOrderId, type ReadFailure } from './read-flow';
 // worker issues from the tasks while the adviser's topic is open too. So an order that was paid while the
 // switch was off never gets an invoice, and closing the topic makes the open tasks wait: none is lost.
 
-const INVOICE_BATCH = 20;
-/** One run takes this many batches at most; the next run goes on a minute later. */
-const MAX_BATCHES = 10;
-/** The refusals after which a seller order's invoice is reported as stuck (once, at this count). */
-export const INVOICE_STUCK_ATTEMPTS = 5;
-/** The wait after a refusal doubles from one minute, up to this many minutes. */
-const MAX_WAIT_MINUTES = 360;
-
 export interface InvoicingDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly orders: OrderRepository;
   readonly invoices: InvoiceRepository;
+  readonly notes: AdjustmentNoteRepository;
+  readonly refunds: Pick<RefundRepository, 'findById'>;
   readonly gate: InvoiceGate;
   readonly limits: InvoiceLimits;
   readonly people: InvoicePeople;
@@ -149,55 +146,21 @@ export async function issueInvoices(
   context: CallContext,
 ): Promise<Result<InvoiceIssuing, never>> {
   const { market } = context;
-  let issued = 0;
-  const failed: InvoiceFailure[] = [];
-  const stuck: { sellerOrderId: string; attempts: number; code: InvoiceRefusal }[] = [];
-  if (!(await deps.gate.isOpen(context))) return ok({ issued, failed, stuck });
-  for (let batch = 0; batch < MAX_BATCHES; batch += 1) {
-    // A refused task is due again a minute later at the earliest, so no batch repeats one.
-    const due = await deps.unitOfWork.run<readonly InvoiceTask[], never>(
-      market,
-      async () => ok(await deps.invoices.findDueTasks(market, deps.clock.now(), INVOICE_BATCH)),
-      { readOnly: true },
-    );
-    if (!due.ok) return due;
-    for (const task of due.value) {
-      const { sellerOrderId } = task;
-      let outcome: IssueOutcome;
-      let fault: { readonly fault: string } | undefined;
-      try {
-        outcome = await issueOne(deps, context, task);
-      } catch (error) {
-        // A fault of one seller's facts never holds up the others.
-        outcome = 'ordering.invoice.unavailable';
-        fault = { fault: error instanceof Error ? error.name : 'unknown' };
-      }
-      if (outcome === 'issued') issued += 1;
-      if (outcome === 'issued' || outcome === 'already-closed') continue;
-      const code = outcome;
-      failed.push({ sellerOrderId, code, ...fault });
-      const attempts = await countRefusal(deps, market, task);
-      if (attempts === INVOICE_STUCK_ATTEMPTS) stuck.push({ sellerOrderId, attempts, code });
-    }
-    if (due.value.length < INVOICE_BATCH) break;
-  }
-  return ok({ issued, failed, stuck });
-}
-
-type IssueOutcome = 'issued' | 'already-closed' | InvoiceRefusal;
-
-/** Sets when to try again, later after each refusal; answers the refusals so far. */
-async function countRefusal(
-  deps: InvoicingDependencies,
-  market: MarketContext,
-  { sellerOrderId, attempts }: InvoiceTask,
-): Promise<number> {
-  const minutes = Math.min(2 ** Math.min(attempts, 9), MAX_WAIT_MINUTES);
-  const next = deps.clock.now().add({ minutes });
-  const counted = await deps.unitOfWork.run<number, never>(market, async () =>
-    ok(await deps.invoices.countRefusal(market, sellerOrderId, next)),
-  );
-  return counted.ok ? counted.value : 0;
+  if (!(await deps.gate.isOpen(context))) return ok({ issued: 0, failed: [], stuck: [] });
+  const run = await issueDueDocuments<InvoiceTask, InvoiceRefusal>(deps, market, {
+    findDue: (now, limit) => deps.invoices.findDueTasks(market, now, limit),
+    issueOne: (task) => issueOne(deps, context, task),
+    countRefusal: ({ sellerOrderId }, next) =>
+      deps.invoices.countRefusal(market, sellerOrderId, next),
+    unavailable: 'ordering.invoice.unavailable',
+  });
+  if (!run.ok) return run;
+  const named = <T extends { readonly task: InvoiceTask }>({ task, ...rest }: T) => ({
+    sellerOrderId: task.sellerOrderId,
+    ...rest,
+  });
+  const { issued, failed, stuck } = run.value;
+  return ok({ issued, failed: failed.map(named), stuck: stuck.map(named) });
 }
 
 async function orderOf(
@@ -217,7 +180,7 @@ async function issueOne(
   deps: InvoicingDependencies,
   context: CallContext,
   task: InvoiceTask,
-): Promise<IssueOutcome> {
+): Promise<IssueOutcome<InvoiceRefusal>> {
   const { market } = context;
   const order = await orderOf(deps, market, task.orderId);
   const seller = order?.sellerOrders.find((each) => each.id === task.sellerOrderId);
@@ -309,6 +272,8 @@ async function issue(
     const partiesSealed = await deps.cipher.seal(market, task.invoiceId, parties);
     const number = await deps.invoices.nextNumber(market, task.sellerId, INVOICE_SERIES);
     await deps.invoices.issue(market, { ...invoiceOf(number), partiesSealed });
+    // A refund that was quicker than the invoice (tax 3.2).
+    await deps.notes.addTasks(market, task.sellerOrderId, deps.clock.now());
     return ok('issued');
   });
   if (!done.ok) return done.error;
