@@ -2,7 +2,12 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { PROMOTIONS_PROMOTION_MANAGE } from '../../contracts/permissions';
-import { CODE_WARNING_BPS } from '../../domain/promotion';
+import {
+  CODE_WARNING_BPS,
+  CREATABLE_TYPES,
+  taxAllowsType,
+  type CreatableType,
+} from '../../domain/promotion';
 import { adminAccountId } from '../caller';
 import type { PromotionsFailure } from '../failures';
 import { activeSettings } from '../market-switch';
@@ -12,8 +17,10 @@ import type { PromotionsDependencies } from '../promotions-dependencies';
 export interface PromotionFormOptions {
   readonly currency: string;
   readonly timeZone: string;
-  /** Platform money stays in test mode until the Market's tax ruling is confirmed. */
+  /** Platform money stays in test mode for every type: no answer of the tax adviser opened one. */
   readonly testModeOnly: boolean;
+  /** The types whose platform money still waits for the tax adviser's answer. */
+  readonly testModeTypes: readonly CreatableType[];
   /** Whether the Market has gifts with purchase. */
   readonly gifts: boolean;
   readonly stepUpAbove: bigint;
@@ -48,10 +55,12 @@ export class ViewPromotionFormOptions extends UseCase<
     const switched = await activeSettings(this.deps, context);
     if (!switched.ok) return switched;
     const { currency, timeZone, rules, batchCodes } = switched.value;
+    const testModeTypes = CREATABLE_TYPES.filter((type) => !taxAllowsType(rules, type));
     return ok({
       currency,
       timeZone,
-      testModeOnly: !rules.gstRulingConfirmed,
+      testModeOnly: testModeTypes.length === CREATABLE_TYPES.length,
+      testModeTypes,
       gifts: rules.giftWithPurchase === true,
       stepUpAbove: rules.platformBudgetStepUpMinor,
       sellerMaxDiscountBps: rules.sellerMaxDiscountBps,

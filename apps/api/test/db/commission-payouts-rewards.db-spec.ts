@@ -24,6 +24,8 @@ import type {
   CommissionRewardGrant,
   RewardedSellerOrder,
 } from '../../src/modules/commission-payouts/contracts';
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
@@ -43,6 +45,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Commission rewards on PostgreSQL (marketing plan PR 3.6), in both Market fixtures: given once and
 // closed for good, held by orders that race for the last cents, used, given back and returned, with
@@ -90,17 +93,19 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     });
     rewards = new PrismaCommissionRewardRepository(db.service);
     ledger = new PrismaLedgerRepository(db.service);
-    const policy = new ConfigCommissionPolicy(markets);
+    const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: db.unitOfWork,
       rates: new PrismaSellerRateRepository(db.service),
+      marketCommission: new MarketCommissionReader(
+        policy,
+        new PrismaMarketCommissionRepository(db.service),
+      ),
       rewards,
       ledger,
       policy: {
-        settings: (at: MarketContext) => {
-          const settings = policy.settings(at);
-          return settings === null ? null : { ...settings, rewardsAllowed };
-        },
+        settings: (at: MarketContext) => policy.settings(at),
+        rewardsOpen: () => Promise.resolve(rewardsAllowed),
       },
       outbox: { append: () => Promise.resolve() },
       audit: {

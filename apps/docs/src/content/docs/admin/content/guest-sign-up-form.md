@@ -4,11 +4,11 @@ description: Invite guests to make an account with a popup, with or without the 
 reviewed: 2026-12-26
 offByDefault:
   switch: Guest sign-up forms, and the first-order discount in them
-  where: guestSignUpForms.enabled and promotions.gstRulingConfirmed in config/markets/AU.json
+  where: guestSignUpForms.enabled in config/markets/AU.json, and the topic Discounts Mondapac pays in Settings, Adviser answers
   before:
     - Bot protection is on, and the hourly limit of code emails fits the traffic
     - The Privacy policy and the Cookie policy describe the form and its comparison group
-    - "For the discount only: the tax adviser has answered in writing how GST applies to discounts the platform pays for"
+    - "For the discount only: the tax adviser's answer on Discounts Mondapac pays is recorded, and the topic is no longer on hold"
 sources:
   - apps/admin/messages/en.json#content.popups.offer.sign-up
   - apps/admin/messages/en.json#content.popups.editor.look-help

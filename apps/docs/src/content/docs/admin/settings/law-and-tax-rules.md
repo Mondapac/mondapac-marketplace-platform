@@ -13,7 +13,7 @@ sources:
 
 Some numbers are not ours to choose: a law or the tax adviser sets them. They stand together on one page. You change a number here, choose the day it starts, and the platform uses it from that day on.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Money & tax**.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Settings**, then **Rules** under **Law & tax**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators. Every change needs a reason and a two-step code. A role with **Law and tax rules: view** can read the page.
 
 ## The rules
@@ -26,7 +26,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 | **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard** |
 
-**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Money & tax**. Commission is not a rule of law, so it is not here.
+**Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
 
 ## GST when Mondapac pays a discount
 

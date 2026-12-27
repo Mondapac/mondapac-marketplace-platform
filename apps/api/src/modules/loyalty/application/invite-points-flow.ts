@@ -7,7 +7,7 @@ import { keepPoints } from '../domain/points-life';
 import { bestReward } from '../domain/program-cost';
 import type { LoyaltyDependencies } from './loyalty-dependencies';
 import type { LoyaltyFailure } from './loyalty-failure';
-import { isOpen, type ProgramPolicy } from './ports/loyalty-policy';
+import { openProgram, type ProgramPolicy } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
 
 // Points for an invite (marketing PR 6.7). Promotions decides who earns them and pays for them out of
@@ -21,10 +21,13 @@ export interface InvitePointsDependencies {
 }
 
 /** What the program says now. Nothing of a buyer is read. */
-export function readInvitePoints(
+export async function readInvitePoints(
   deps: InvitePointsDependencies,
-  { market }: CallContext,
+  context: CallContext,
 ): Promise<Result<InvitePointsProgram, LoyaltyFailure>> {
+  const { market } = context;
+  // Thrown when the tax answer cannot be read: promotions then takes it as not known.
+  const settings = await openProgram(deps, context);
   return deps.unitOfWork.run<InvitePointsProgram, LoyaltyFailure>(
     market,
     async () => {
@@ -32,7 +35,7 @@ export function readInvitePoints(
       const name = (await deps.programs.name(market))?.name ?? null;
       const best = bestReward(version?.rewards ?? []);
       return ok({
-        open: isOpen(deps.policy.program(market)) && version !== null && name !== null,
+        open: settings !== null && version !== null && name !== null,
         name,
         price: best && { points: Number(best.points), amountMinor: best.amountMinor },
       });

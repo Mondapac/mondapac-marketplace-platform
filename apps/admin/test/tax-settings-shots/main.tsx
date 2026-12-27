@@ -51,14 +51,22 @@ const readiness: Readiness =
         products: { open: 0, total: 0 },
         sellers: { open: 0, total: 38 },
         buying: { open: 0, total: 38 },
+        answers: { open: 0, total: 10 },
       }
     : variant === 'unknown'
-      ? { categories: 'no-access', products: 'no-access', sellers: null, buying: null }
+      ? {
+          categories: 'no-access',
+          products: 'no-access',
+          sellers: null,
+          buying: null,
+          answers: null,
+        }
       : {
           categories: { open: 12, total: 86 },
           products: { open: 9, total: 9 },
           sellers: { open: 2, total: 38 },
           buying: { open: 5, total: 38, off: true },
+          answers: { open: 10, total: 10 },
         };
 
 window.fetch = () =>

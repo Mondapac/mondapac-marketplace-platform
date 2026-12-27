@@ -23,6 +23,7 @@ import {
   ScriptedPrerequisites,
 } from '../../../../test/support/commission-payouts-payout-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -116,7 +117,7 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       payoutPolicy: policy,
       access,
       prerequisites: new ScriptedPrerequisites(),

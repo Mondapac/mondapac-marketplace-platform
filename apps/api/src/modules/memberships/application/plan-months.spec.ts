@@ -31,6 +31,7 @@ import { GivePlanMonths } from './use-cases/give-plan-months.use-case';
 import { ReadOwnPlanNames } from './use-cases/read-own-plan-names.use-case';
 import { ReadOwnPlanMonths } from './use-cases/read-own-plan-months.use-case';
 import { SeedBuyerClub } from './use-cases/seed-buyer-club.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Months of a level taken with points (marketing PR 6.3, rule R18): who is offered them, what one
 // redemption gives and only once, what is refused for good and what is asked again, the earned level
@@ -67,7 +68,7 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
   let builder: InMemoryPlanBuilder;
   let members: InMemoryMembers;
   let ledger: PurchaseLedger;
-  let taxConfirmed: boolean;
+  let taxConfirmed: boolean | 'fault';
   /** What identity answers, in order; the last one goes on. */
   let accounts: ('there' | 'gone' | 'unavailable')[];
   let deps: CountingDependencies & MembershipsDependencies;
@@ -79,14 +80,20 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     ledger = new PurchaseLedger();
     taxConfirmed = true;
     accounts = ['there'];
-    const facts = new ConfigMarketFacts(markets);
+    const facts = new ConfigMarketFacts(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       memberships: new InMemoryMemberships(),
       planBuilder: builder,
       members,
       purchases: ledger,
-      marketFacts: { of: (on) => ({ ...facts.of(on), gstRulingConfirmed: taxConfirmed }) },
+      marketFacts: {
+        of: (on) => facts.of(on),
+        taxConfirmed: () =>
+          taxConfirmed === 'fault'
+            ? Promise.reject(new Error('tax topics: tax.unavailable'))
+            : Promise.resolve(taxConfirmed),
+      },
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
       liveAdmin: { holds: () => Promise.resolve(false) },
@@ -241,6 +248,14 @@ describe.each([['AU'], ['ZZ']] as const)('months of a plan with points in market
     expect(await offered('gold')).toEqual([false]);
     expect(await give()).toEqual(refused(reason));
     expect(members.sources).toEqual([]);
+  });
+
+  it('waits, and never refuses for good, while the tax answer cannot be read', async () => {
+    taxConfirmed = 'fault';
+    expect(await offered('gold')).toEqual([false]);
+    expect(await give()).toEqual(err({ retry: true, code: 'memberships.unavailable' }));
+    taxConfirmed = true;
+    expect((await give()).ok).toBe(true);
   });
 
   it('refuses an unknown plan, the plan everyone has, and what is asked too late', async () => {

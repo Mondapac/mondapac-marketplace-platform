@@ -40,9 +40,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 
 ## When points are given (PR 6.1, part 2)
 
-Two switches in Market config, both needed: `loyalty.enabled` (AU false) and
-`promotions.gstRulingConfirmed`, the one tax answer for every reward the platform pays. The adviser's
-answer must cover points too. No code flips either.
+Two locks, both needed: `loyalty.enabled` in Market config (AU false) and the adviser topic
+`gifts-and-credit`, which an admin opens by recording the tax adviser's answer; that answer must cover
+points too (docs/modules/tax/notes.md, "The tax adviser's answers").
 
 1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
    ordering, the rates in force when it was placed, and the plan the buyer was on then
@@ -182,9 +182,11 @@ stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a
 During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
 month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
-**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
-`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
-module. Owners check the topic of their own reward too, after the key.
+**ADR-0073:** the tax answer is the adviser topic `gifts-and-credit`, read through `ConfigLoyaltyPolicy`. Ask
+`openProgram` or `openForRequest` (`application/ports/loyalty-policy.ts`) before the unit and pass the settings
+in: units do not nest. A job throws when the answer cannot be read, so it never takes a written end of points
+off for a fault; a request of a person takes it as closed. Owners check the topic of their own reward too,
+after the key.
 
 **Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
 the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
