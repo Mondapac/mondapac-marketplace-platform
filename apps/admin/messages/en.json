@@ -552,7 +552,7 @@
       "test": "Send me a test",
       "more": "More actions",
       "cancel": "Cancel",
-      "sent-when": "When it is sent",
+      "sent-when": "Sent",
       "changed": "{at}, {name}",
       "text": "Text",
       "intro": "Change the open parts. Parts marked Locked stay as they are in every email.",
@@ -688,7 +688,7 @@
           "letters": "Use plain English letters and digits only.",
           "address": "Take out the web address, email address or phone number. The button has the link.",
           "markup": "Take out the signs < and > and any code.",
-          "secret": "An email never asks for a code, a password or payment details.",
+          "secret": "This reads like asking for a code, a password or payment details, which an email never does. Say it in another way, without naming them.",
           "reply": "Nobody reads answers to this email, so do not ask for one.",
           "warning-undone": "Do not tell people to ignore a warning.",
           "brand": "Write our name as Mondapac.",
@@ -756,7 +756,7 @@
       "error": {
         "limit": "You have published as many texts as one hour allows. The draft stays. Try again later.",
         "limit-until": "You have published as many texts as one hour allows. The draft stays. You can publish again on {day} at {time}.",
-        "not-a-small-fix": "This is more than a small fix: a paragraph or a detail changed, so the translations have to follow. \"The meaning changed\" is chosen now. Publish again to go on.",
+        "not-a-small-fix": "This is more than a small fix: a paragraph was added, removed or moved, or a detail, a number or a word such as \"not\" changed. The translations have to follow, so \"The meaning changed\" is chosen now. Select Publish to go on.",
         "denied": "Your role does not include this. Ask an admin who manages roles.",
         "unknown": "We could not tell whether it was published. Check your connection, then reload the page before you try again.",
         "failed": "It was not published. The draft stays. Try again."
@@ -33987,9 +33987,10 @@
         "title": "Emails",
         "about": "Every email the platform sends, who gets it and when, and whether its text is the default or an edited one.",
         "good": [
-          "Needs attention lists the emails whose translation is behind, those whose default text changed after you edited it, and those whose edited text is not used, so the default is sent.",
+          "Needs attention lists the emails marked Translation out of date, Default text changed or Edited text not used. With the last one, the default text is sent.",
           "A test goes to your own address only, with made-up details.",
           "Reset to default changes the draft. What people get changes only after the draft is published.",
+          "In an emergency, Return all emails to default puts every edited email back on its default text at once, also while editing is switched off. It asks for your two-step code. Drafts stay. People who use another language get the English text until the translations are approved again.",
           "Some emails are view only: the security emails to admins, and those where every part is fixed.",
           "Emails of a campaign are not here. You write them in the campaign."
         ],
@@ -34005,14 +34006,17 @@
         ]
       },
       "settings-emails-mail": {
-        "title": "One email",
+        "title": "Email text",
         "about": "The text of one email: which parts you can change, and how the email looks to its reader.",
         "good": [
           "What you save is a draft. What people get changes only after the draft is published.",
-          "Locked parts are warnings, promises and details the platform fills in. Each one says why it is locked.",
+          "Locked parts are warnings, promises, words that several emails share, and the labels of details. Each one says why it is locked.",
           "A detail in curly brackets, such as an order number, is filled in for each reader. Add one with Insert detail.",
           "The preview follows what you type and uses made-up details. Its links do nothing.",
-          "A test sends the last saved words to your own address only."
+          "A test sends the last saved words to your own address only.",
+          "Publish asks for your two-step code. Emails use the new text within about 15 seconds, and the admins who may publish are told.",
+          "The meaning changed: people who use another language get the English text until the translation is approved again. Small fix, same meaning keeps the translations. You choose this after a reset too.",
+          "History keeps every published text. Restore puts an earlier one in the draft, and Reset to default, under More actions, does the same with the default text. Publish the draft to send it."
         ],
         "related": [
           {
