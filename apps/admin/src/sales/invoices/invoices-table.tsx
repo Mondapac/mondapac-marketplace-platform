@@ -86,6 +86,12 @@ export function InvoicesTable({
         return <ShortIdCell id={row.sellerOrderId} label={row.reference} />;
       case 'documentId':
         return <ShortIdCell id={row.documentId} />;
+      case 'documentNumber':
+        return row.documentNumber === null ? (
+          <EmptyWord>{t('no-invoice')}</EmptyWord>
+        ) : (
+          <bdi className="tabular-nums">{row.documentNumber}</bdi>
+        );
       case 'refundId':
         return row.refundId === null ? (
           <EmptyWord>{t('not-recorded')}</EmptyWord>

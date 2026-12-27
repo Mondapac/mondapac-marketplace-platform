@@ -603,10 +603,8 @@ describe.each(TEST_MARKETS)('seller orders over HTTP in market %s', (code) => {
       next = err({ code: 'ordering.seller-order-not-found' });
       const missing = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
       expect(missing.status).toBe(404);
-      next = err({ code: 'ordering.invoice-numbering-unavailable' });
       const numbering = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
       expect(numbering.status).toBe(503);
-      expect(numbering.body).toMatchObject({ code: 'ordering.invoice-numbering-unavailable' });
       next = err({ code: 'access.denied' });
       const denied = await call('get', 'seller', `${ORDERS}/${SELLER_ORDER}/document`, session);
       expect(denied.status).toBe(403);

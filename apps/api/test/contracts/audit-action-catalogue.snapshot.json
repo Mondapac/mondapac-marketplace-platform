@@ -5970,6 +5970,17 @@
     }
   },
   {
+    "action": "sellers.business-identity.read-for-invoice",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "revisionId": "id",
+      "sellerOrderId": "id"
+    }
+  },
+  {
     "action": "sellers.register.manual-check-recorded",
     "targetType": "sellers.seller",
     "targetId": "id",

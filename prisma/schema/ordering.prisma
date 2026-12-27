@@ -250,6 +250,8 @@ model OrderingSellerOrder {
   pickupCode             OrderingPickupCode?
   notes                  OrderingSellerOrderNote[]
   buyerFirstSellerClaims OrderingBuyerFirstSellerOrder[]
+  invoiceTask            OrderingInvoiceTask?
+  invoice                OrderingInvoice?
 
   @@unique([marketId, id])
   @@unique([marketId, orderId, sellerId])
@@ -320,6 +322,7 @@ model OrderingOrderLine {
   order             OrderingOrder        @relation(fields: [marketId, orderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   sellerOrder       OrderingSellerOrder  @relation(fields: [marketId, sellerOrderId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
   refundLines       OrderingRefundLine[]
+  invoiceLines              OrderingInvoiceLine[]
 
   /// The foreign-key target of the refund lines: a refund line names a line of its own seller
   /// order and copies the line's quantity, which caps the units it refunds (CHECK).
@@ -783,3 +786,123 @@ model OrderingSellerOrderNote {
   @@schema("ordering")
 }
 
+/// Tax 3.1 (ADR-0073, addendum of 27 Dec 2026): a paid seller order that gets an invoice. Written
+/// once when the payment's event arrives, only while the Market's invoice switch and the tax
+/// adviser's topic `tax-invoice` are both open; the worker issues the invoice from it.
+model OrderingInvoiceTask {
+  sellerOrderId String              @id @map("seller_order_id") @db.Uuid
+  marketId      String              @map("market_id") @db.VarChar(8)
+  tenantId      String              @map("tenant_id")
+  orderId       String              @map("order_id") @db.Uuid
+  sellerId      String              @map("seller_id") @db.Uuid
+  /// pending or issued (CHECK). Issued is final (trigger).
+  state         String
+  /// How many times issuing was refused; only grows (trigger).
+  attempts      Int                 @default(0)
+  /// The worker tries again from this time on: later after each refusal.
+  nextAttemptAt DateTime            @map("next_attempt_at") @db.Timestamptz(6)
+  createdAt     DateTime            @map("created_at") @db.Timestamptz(6)
+  sellerOrder   OrderingSellerOrder @relation(fields: [marketId, sellerOrderId, orderId, sellerId], references: [marketId, id, orderId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The key of the one-to-one relation (the id alone is already unique).
+  @@unique([marketId, sellerOrderId, orderId, sellerId])
+  @@map("invoice_tasks")
+  @@schema("ordering")
+}
+
+/// The last number given in a seller's series. Raised by exactly one in the unit that writes the
+/// document (trigger), so a unit that is rolled back leaves no gap and the row lock keeps one
+/// seller's documents in turn.
+model OrderingInvoiceSequence {
+  marketId   String @map("market_id") @db.VarChar(8)
+  tenantId   String @map("tenant_id")
+  sellerId   String @map("seller_id") @db.Uuid
+  /// invoice (CHECK).
+  series     String
+  lastNumber BigInt @map("last_number")
+
+  @@id([marketId, sellerId, series])
+  @@map("invoice_sequences")
+  @@schema("ordering")
+}
+
+/// The invoice of one paid seller order: the seller's goods, never the delivery, which is the
+/// platform's own supply (ADR-0073 decision 5). Written once and never changed or removed (grants and
+/// triggers).
+model OrderingInvoice {
+  id                 String                @id @db.Uuid
+  marketId           String                @map("market_id") @db.VarChar(8)
+  tenantId           String                @map("tenant_id")
+  orderId            String                @map("order_id") @db.Uuid
+  sellerOrderId      String                @map("seller_order_id") @db.Uuid
+  sellerId           String                @map("seller_id") @db.Uuid
+  /// tax-document (the seller was registered when the order was placed) or plain-document (CHECK).
+  kind               String
+  series             String
+  sequenceNumber     BigInt                @map("sequence_number")
+  /// What people read (`INV-000012`), frozen; made from the sequence number (CHECK).
+  documentNumber     String                @map("document_number")
+  issuedAt           DateTime              @map("issued_at") @db.Timestamptz(6)
+  /// The day of `issued_at` on the seller's clock, and that clock (IANA zone).
+  issuedOn           DateTime              @map("issued_on") @db.Date
+  issueZone          String                @map("issue_zone")
+  currency           String                @db.VarChar(3)
+  /// What the seller sold, tax included, and the tax in it (0 on a plain document).
+  grossAmount        BigInt                @map("gross_amount")
+  taxAmount          BigInt                @map("tax_amount")
+  /// The part of `gross_amount` that the platform paid for the buyer (a discount that does not lower
+  /// the seller's sale); the buyer paid the rest.
+  platformPaidAmount BigInt                @map("platform_paid_amount")
+  /// The total of the whole order, and the total from which the buyer is named, as the Market's rule
+  /// said when the invoice was issued; `buyer_named` follows from the two (CHECK).
+  orderTotal         BigInt                @map("order_total")
+  buyerNamedFrom     BigInt                @map("buyer_named_from")
+  buyerNamed         Boolean               @map("buyer_named")
+  /// Personal data: the seller's legal name, store name and tax number, and the buyer's name when
+  /// `buyer_named`, sealed under a key of this invoice alone (the subject is `id`), so that erasing
+  /// a buyer's account leaves the tax record whole.
+  partiesSealed      String                @map("parties_sealed")
+  sellerOrder        OrderingSellerOrder   @relation(fields: [marketId, sellerOrderId, orderId, sellerId], references: [marketId, id, orderId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+  lines              OrderingInvoiceLine[]
+
+  @@unique([marketId, sellerId, series, sequenceNumber])
+  /// One invoice per seller order.
+  @@unique([marketId, sellerOrderId, orderId, sellerId])
+  /// The foreign-key target of the lines.
+  @@unique([marketId, id, sellerOrderId])
+  @@index([marketId, orderId])
+  @@map("invoices")
+  @@schema("ordering")
+}
+
+/// One line of an invoice, with the product's name as it was when the invoice was issued.
+model OrderingInvoiceLine {
+  id                 String            @id @db.Uuid
+  marketId           String            @map("market_id") @db.VarChar(8)
+  tenantId           String            @map("tenant_id")
+  invoiceId          String            @map("invoice_id") @db.Uuid
+  sellerOrderId      String            @map("seller_order_id") @db.Uuid
+  orderLineId        String            @map("order_line_id") @db.Uuid
+  position           Int
+  productName        String            @map("product_name")
+  variantLabel       String?           @map("variant_label")
+  quantity           Int
+  unitAmount         BigInt            @map("unit_amount")
+  /// The unit price times the quantity.
+  lineAmount         BigInt            @map("line_amount")
+  /// The discount that lowers the seller's sale.
+  discountAmount     BigInt            @map("discount_amount")
+  taxInclusive       Boolean           @map("tax_inclusive")
+  taxRateBps         Int               @map("tax_rate_bps")
+  taxAmount          BigInt            @map("tax_amount")
+  /// The line less its discount, plus the tax where the price excluded it (CHECK).
+  grossAmount        BigInt            @map("gross_amount")
+  platformPaidAmount BigInt            @map("platform_paid_amount")
+  invoice            OrderingInvoice   @relation(fields: [marketId, invoiceId, sellerOrderId], references: [marketId, id, sellerOrderId], onDelete: Restrict, onUpdate: Restrict)
+  orderLine          OrderingOrderLine @relation(fields: [marketId, orderLineId, sellerOrderId, quantity], references: [marketId, id, sellerOrderId, quantity], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, invoiceId, position])
+  @@unique([marketId, orderLineId])
+  @@map("invoice_lines")
+  @@schema("ordering")
+}

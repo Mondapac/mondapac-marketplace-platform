@@ -57,6 +57,7 @@ import { AdminRebookDelivery } from '../application/use-cases/admin-rebook-deliv
 import { DeliveryRebookBody, deliveryRebookBody } from './delivery-rebook.dto';
 import { AdminReissuePickupCode } from '../application/use-cases/admin-reissue-pickup-code.use-case';
 import { AdminRefundOrder } from '../application/use-cases/admin-refund-order.use-case';
+import { AdminViewOrderInvoices } from '../application/use-cases/admin-view-order-invoices.use-case';
 import { AdminViewOrderDocument } from '../application/use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from '../application/use-cases/admin-view-order.use-case';
 import { AdminViewOrderDelivery } from '../application/use-cases/admin-view-order-delivery.use-case';
@@ -71,6 +72,7 @@ import {
   NOTE_BODY_KEYS,
   adminNoteBody,
 } from './admin-order-notes.dto';
+import { InvoicesBody, invoicesBody } from './invoices.dto';
 import { OrderDocumentBody, orderDocumentBody } from './documents.dto';
 import { sendOrdersExport } from './export-response';
 import { closedBody, refusal } from './http-answers';
@@ -118,6 +120,7 @@ export class AdminOrdersController {
     private readonly view: AdminViewOrder,
     private readonly refund: AdminRefundOrder,
     private readonly documentOf: AdminViewOrderDocument,
+    private readonly invoicesOf: AdminViewOrderInvoices,
     private readonly cancel: AdminCancelOrder,
     private readonly notesOf: AdminListOrderNotes,
     private readonly addNote: AdminAddOrderNote,
@@ -413,6 +416,35 @@ export class AdminOrdersController {
     return adminOrderDetailBody(result.value);
   }
 
+  @Get(':orderId/invoices')
+  @ApiOperation({
+    summary: 'The invoices of an order (admin)',
+    description:
+      'Needs ordering.order.view. One invoice per seller, as it was issued; an empty list when there ' +
+      "is none. The buyer's name needs identity.customer-account.view.",
+  })
+  @ApiParam({ name: 'orderId', format: 'uuid' })
+  @ApiOkResponse({ type: InvoicesBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'ordering.order-not-found' })
+  async invoices(
+    @Call() context: CallContext,
+    @Param('orderId') orderId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.invoicesOf.execute(context, { orderId });
+    this.log(
+      'ordering.admin-view-order-invoices-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return invoicesBody(result.value);
+  }
+
   @Get(':orderId/document')
   @ApiOperation({
     summary: 'The document of an order (admin)',
@@ -431,7 +463,7 @@ export class AdminOrdersController {
   @ApiConflictResponse({ ...ERROR, description: 'ordering.document-not-available (not paid)' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
-    description: 'ordering.invoice-numbering-unavailable or access.unavailable',
+    description: 'access.unavailable',
   })
   async document(
     @Call() context: CallContext,

@@ -44,6 +44,7 @@ import { SellerAcceptOrder } from '../application/use-cases/seller-accept-order.
 import { SellerMarkOrderReady } from '../application/use-cases/seller-mark-order-ready.use-case';
 import { SellerMarkUnavailable } from '../application/use-cases/seller-mark-unavailable.use-case';
 import { SellerRejectOrder } from '../application/use-cases/seller-reject-order.use-case';
+import { SellerViewOrderInvoices } from '../application/use-cases/seller-view-order-invoices.use-case';
 import { SellerViewOrderDocument } from '../application/use-cases/seller-view-order-document.use-case';
 import { SellerViewOrderDocuments } from '../application/use-cases/seller-view-order-documents.use-case';
 import { SellerViewWaitingOrders } from '../application/use-cases/seller-view-waiting-orders.use-case';
@@ -59,6 +60,7 @@ import {
   SellerNoteRequestBody,
   sellerNoteBody,
 } from './seller-order-notes.dto';
+import { InvoicesBody, invoicesBody } from './invoices.dto';
 import { OrderDocumentBody, OrderDocumentsBody, orderDocumentBody } from './documents.dto';
 import { sendOrdersExport } from './export-response';
 import { closedBody, refusal } from './http-answers';
@@ -113,6 +115,7 @@ export class SellerOrdersController {
     private readonly confirmPickup: SellerConfirmPickup,
     private readonly deliver: SellerDeliverOrder,
     private readonly documentOf: SellerViewOrderDocument,
+    private readonly invoicesOf: SellerViewOrderInvoices,
     private readonly documentsOf: SellerViewOrderDocuments,
     private readonly markUnavailable: SellerMarkUnavailable,
     private readonly notesOf: SellerListOrderNotes,
@@ -344,7 +347,7 @@ export class SellerOrdersController {
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
-    description: 'ordering.invoice-numbering-unavailable or access.unavailable',
+    description: 'access.unavailable',
   })
   async documents(
     @Call() context: CallContext,
@@ -370,6 +373,34 @@ export class SellerOrdersController {
     };
   }
 
+  @Get(':sellerOrderId/invoices')
+  @ApiOperation({
+    summary: "The invoice of one of the shop's paid orders (its part only)",
+    description:
+      "Needs ordering.seller-order.view. An empty list when there is none, also for another shop's " +
+      "order. Never the buyer's name.",
+  })
+  @ApiParam({ name: 'sellerOrderId', format: 'uuid' })
+  @ApiOkResponse({ type: InvoicesBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async invoices(
+    @Call() context: CallContext,
+    @Param('sellerOrderId') sellerOrderId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.invoicesOf.execute(context, { sellerOrderId });
+    this.log(
+      'ordering.seller-view-order-invoices-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return invoicesBody(result.value);
+  }
+
   @Get(':sellerOrderId/document')
   @ApiOperation({
     summary: "The document of one of the shop's paid orders (its part only)",
@@ -387,7 +418,7 @@ export class SellerOrdersController {
   @ApiNotFoundResponse({ ...ERROR, description: 'ordering.seller-order-not-found' })
   @ApiServiceUnavailableResponse({
     ...ERROR,
-    description: 'ordering.invoice-numbering-unavailable or access.unavailable',
+    description: 'access.unavailable',
   })
   async document(
     @Call() context: CallContext,

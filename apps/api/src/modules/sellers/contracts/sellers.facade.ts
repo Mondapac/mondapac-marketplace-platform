@@ -123,6 +123,18 @@ export interface CarrierPickup {
 }
 
 /**
+ * What `invoiceIdentity` returns: who a seller is on its invoices, from the approved revision.
+ * PERSONAL DATA of a sole trader: ordering seals it into the invoice and never logs it.
+ */
+export interface InvoiceIdentity {
+  readonly sellerId: Id<'Seller'>;
+  readonly legalName: string;
+  readonly storeName: string;
+  /** The Market's business identifier the way people write it; null when the file has none. */
+  readonly identifier: { readonly scheme: string; readonly number: string } | null;
+}
+
+/**
  * What `buyerPickupAddress` returns: where the buyer of a paid pickup order collects it, from the
  * approved revision. PERSONAL DATA (some sellers work from home): shown to that buyer only, never
  * logged, stored, cached, mailed or put in an event.
@@ -607,6 +619,23 @@ export interface SellersFacade {
   ): Promise<
     Result<
       CarrierPickup,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  >;
+
+  /**
+   * `invoiceIdentity` (tax 3.1): the legal name, the store name and the business identifier of the
+   * seller's **approved** revision, for the invoice of one paid seller order. Rule `system`. One
+   * `sellers.business-identity.read-for-invoice` audit row (with the seller order id) per read, and a
+   * refused row means nothing is returned. The refusals are those of `carrierPickup`. Not exposed
+   * over HTTP.
+   */
+  invoiceIdentity(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      InvoiceIdentity,
       AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
     >
   >;

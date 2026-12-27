@@ -309,6 +309,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'ordering.cancel-carrier-after-refund',
       // Marketing 3.1c: an order store credit pays in full is confirmed.
       'ordering.confirm-credit-order',
+      // Tax 3.1: a paid order gets its invoices.
+      'ordering.plan-invoices',
       'ordering.record-carrier-progress',
       'ordering.record-delivery-anchor',
       'ordering.record-fallback-over-cap',

@@ -2792,6 +2792,16 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'ordering.product_pairs': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.refund_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.credit_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax 3.1: a paid seller order's invoice task (inserted once, then only its state and attempts),
+    // each seller's number series (only its last number grows), and the invoices with their lines,
+    // written once and never changed or removed.
+    'ordering.invoice_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
+    'ordering.invoice_sequences': { table: ['INSERT', 'SELECT'], columnUpdate: ['last_number'] },
+    'ordering.invoices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'ordering.invoice_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Order detail decision 3: admin internal notes, sealed under the customer; written once, never
     // changed or removed.
     'ordering.admin_order_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

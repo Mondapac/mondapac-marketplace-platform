@@ -4395,6 +4395,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
       'tax',
       'shipping',
       'documentId',
+      'documentNumber',
       'refundId',
       'reason',
     ]),

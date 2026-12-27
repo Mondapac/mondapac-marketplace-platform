@@ -39,6 +39,7 @@ const CONFIRMATION_SELECT = {
   shippingTaxInclusive: true,
   order: { select: { accountId: true, currency: true, reference: true } },
   lines: { select: { taxAmount: true } },
+  invoice: { select: { documentNumber: true } },
 } as const;
 
 const CREDIT_NOTE_SELECT = {
@@ -227,6 +228,7 @@ export class PrismaAdminDocumentListReader implements AdminDocumentListReader {
         total: { amount: row.grossAmount, currency: row.currency },
         tax: { amount: row.taxAmount, currency: row.currency },
         shipping: { amount: row.refund.shippingGrossAmount, currency: row.currency },
+        documentNumber: null,
         refundId: row.refundId as Id<'Refund'>,
         refundReason: row.refund.reason as RefundReason,
       }));
@@ -266,6 +268,7 @@ export class PrismaAdminDocumentListReader implements AdminDocumentListReader {
         total: { amount: row.totalAmount, currency },
         tax: tax === null ? null : { amount: tax, currency },
         shipping: { amount: shippingGross(row), currency },
+        documentNumber: row.invoice?.documentNumber ?? null,
         refundId: null,
         refundReason: null,
       };

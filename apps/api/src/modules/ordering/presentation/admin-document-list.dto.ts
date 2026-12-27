@@ -9,7 +9,7 @@ import { moneyBody } from './http-answers';
 import { MoneyView, OrderCustomerBody } from './orders.dto';
 
 // The answer of GET /ordering/admin/documents (Sales > Invoices): order confirmations and credit
-// notes. Neither is a tax invoice yet: `documentNumber` is always null (AG-11).
+// notes. Neither is a tax invoice; `documentNumber` is the number of the invoice beside it.
 
 export class DocumentListRowBody {
   @ApiProperty({ enum: DOCUMENT_KINDS }) kind!: string;
@@ -21,9 +21,12 @@ export class DocumentListRowBody {
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'Always null until numbered tax invoices exist.',
+    example: 'INV-000012',
+    description:
+      "The number of the invoice issued for this seller order, in the seller's own series; null " +
+      'without one, and on a credit note.',
   })
-  documentNumber!: null;
+  documentNumber!: string | null;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
   @ApiProperty({ format: 'uuid' }) sellerOrderId!: string;
   @ApiProperty({
@@ -127,7 +130,7 @@ export function documentListPageBody(page: DocumentListPage): DocumentListPageBo
     documents: page.rows.map((row) => ({
       kind: row.kind,
       documentId: row.documentId,
-      documentNumber: null,
+      documentNumber: row.documentNumber,
       orderId: row.orderId,
       sellerOrderId: row.sellerOrderId,
       reference: row.reference,

@@ -95,6 +95,7 @@ export {
   type AllowedProductTypesOf,
   type BuyerPickupAddress,
   type CarrierPickup,
+  type InvoiceIdentity,
   type DraftingEligibility,
   type OfferReviewFlagOf,
   type OfferReviewFlagsOf,
