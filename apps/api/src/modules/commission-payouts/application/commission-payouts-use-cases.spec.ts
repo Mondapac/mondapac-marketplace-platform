@@ -1521,7 +1521,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
   });
 
-  describe('the extra points a seller pays for (ADR-0078)', () => {
+  describe('the extra points a seller pays for (ADR-0081)', () => {
     const CHARGE = id<'LoyaltyShopCharge'>(0xe1);
     const entry = (over: Record<string, unknown> = {}) => ({
       entryId: CHARGE,

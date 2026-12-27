@@ -615,7 +615,7 @@ describe.each(TEST_MARKETS)('commission-payouts stores in market %s (database)',
     expect(listed.find((row) => row.kind === 'refund-commission-tax')).toEqual(back);
   });
 
-  it('takes a charge for extra points and its tax once, and only in their shape (ADR-0078)', async () => {
+  it('takes a charge for extra points and its tax once, and only in their shape (ADR-0081)', async () => {
     const sellerId = ids.next<'Seller'>();
     const paid = factOf(sellerId);
     const row = (

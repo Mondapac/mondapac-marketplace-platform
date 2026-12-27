@@ -1,4 +1,4 @@
--- One more topic the tax adviser answers (ADR-0073 decision 4, ADR-0078): the extra points a shop pays for.
+-- One more topic the tax adviser answers (ADR-0073 decision 4, ADR-0081): the extra points a shop pays for.
 -- The table holds a few rows an admin wrote by hand, so the check runs in one step.
 SET lock_timeout = '5s';
 

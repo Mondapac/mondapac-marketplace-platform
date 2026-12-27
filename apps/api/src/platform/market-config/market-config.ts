@@ -2663,7 +2663,7 @@ const marketSchema = z
      * `shopPoints` (PR 6.8): a shop gives extra points on its own goods and pays for them, at most
      * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
      * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
-     * it still needs the answers of the tax adviser (ADR-0078).
+     * it still needs the answers of the tax adviser (ADR-0081).
      * Without this section the admin side is unavailable.
      */
     loyalty: z

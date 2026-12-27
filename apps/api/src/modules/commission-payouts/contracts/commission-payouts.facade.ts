@@ -151,7 +151,7 @@ export interface SellerCashbackReturn {
 
 /**
  * What a seller pays for the extra points it gave a buyer, when they are final (`charge`), or gets
- * back when a later refund took some back (`return`): marketing PR 6.8, ADR-0078.
+ * back when a later refund took some back (`return`): marketing PR 6.8, ADR-0081.
  */
 export interface SellerPointsEntry {
   /** The charge of the points program (the ledger rows' source: once per entry). */

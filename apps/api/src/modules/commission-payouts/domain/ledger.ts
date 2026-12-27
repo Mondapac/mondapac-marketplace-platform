@@ -24,7 +24,7 @@ import type { Id, Money, Temporal } from '@mondapac/shared-kernel';
  * one row per commission row, with the tax rate and the commission it applies to. Read everywhere,
  * written nowhere yet ({@link READ_ONLY_KINDS}).
  *
- * `seller-points` (debit, ADR-0078) is what a seller pays the platform for the extra points it gave a
+ * `seller-points` (debit, ADR-0081) is what a seller pays the platform for the extra points it gave a
  * buyer, once they are final; `seller-points-tax` (debit) the tax on top of it, with the tax rate and
  * the charge it applies to. `refund-seller-points` and `refund-seller-points-tax` (credits) are what a
  * later refund gives back of them. Their source is the charge of the points program.
