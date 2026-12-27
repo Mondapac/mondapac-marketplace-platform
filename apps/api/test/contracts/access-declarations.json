@@ -1859,7 +1859,6 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "shipping.book-carrier-delivery", "rule": "system" },
-  { "name": "shipping.buyer-map-key", "rule": "anonymous" },
   { "name": "shipping.cancel-carrier-delivery", "rule": "system" },
   { "name": "shipping.carrier-shipment", "rule": "system" },
   {
@@ -1891,6 +1890,7 @@
   { "name": "shipping.receive-fake-test-webhook", "rule": "anonymous" },
   { "name": "shipping.receive-uber-webhook", "rule": "anonymous" },
   { "name": "shipping.record-fleet-fee", "rule": "system" },
+  { "name": "shipping.view-buyer-map-key", "rule": "anonymous" },
   { "name": "storefront.check-slider-health", "rule": "system" },
   { "name": "storefront.live-showcases-to-check", "rule": "system" },
   { "name": "storefront.move-brand-references", "rule": "system" },
