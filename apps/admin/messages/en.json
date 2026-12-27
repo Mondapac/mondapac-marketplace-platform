@@ -18823,6 +18823,7 @@
       "settlement-expired": "This settlement expired, so it can no longer be decided. The credit is still in the wallet.",
       "settlement-was-rejected": "A second admin rejected this settlement, so nothing was settled. Ask them why before you ask again.",
       "settlement-was-expired": "This settlement expired before a second admin decided, so nothing was settled. You can ask again.",
+      "customer-not-found-settle": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Enable the account first.",
       "customer-not-found-settle-decide": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Reject the settlement, or enable the account first.",
       "balance-changed-settle-decide": "The customer's balance changed after this was asked for, so nothing was settled. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
       "approver-is-requester-settle-decide": "You asked for this settlement. A different admin has to decide it.",

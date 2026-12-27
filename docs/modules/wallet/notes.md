@@ -784,6 +784,8 @@ Both had to be in before refund credit is granted or credit can be spent at chec
 - The panel has a short queue (`/store-credit/settlements`), not a super list: one per customer, each expires, at most 50
   shown. A history of all settlements is FE-20261227-store-credit-settlements-list.
 - A journal now takes its postings only in the transaction that wrote it (FE-20261227-wallet-seal-journal-postings).
+- Before the release this must find no row, else the migration stops (a payment named by two settlements):
+  `SELECT market_id, regexp_replace(lower(payment_reference), '[^a-z0-9]', '', 'g') AS key, count(*) FROM wallet.credit_settlements WHERE payment_reference IS NOT NULL GROUP BY 1, 2 HAVING count(*) > 1;`
 - Release, in this order: migration, every worker, every API node, the panel. An older worker knows no subscriber for
   `credit-settled` (that email would be lost) and no 24-hour wait. An API node of the release before cannot settle after the
   migration (refused, nothing written). A role that settles or decides needs `wallet.credit.view` too.

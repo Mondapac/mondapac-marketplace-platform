@@ -402,7 +402,7 @@ model WalletCreditSettlementRequest {
   refundOutcome        String?   @map("refund_outcome")
   /// The reference of the payment made outside the wallet; set exactly when paid-back (CHECK).
   paymentReference     String?   @map("payment_reference")
-  /// The same in lower case (CHECK): one payment is named by one settlement that stands.
+  /// The same in lower case, letters and digits only (CHECK): one payment is named by one settlement that stands.
   paymentReferenceKey  String?   @map("payment_reference_key")
   ticketRef            String    @map("ticket_ref")
   /// settled, pending, approved, rejected or expired (CHECK).

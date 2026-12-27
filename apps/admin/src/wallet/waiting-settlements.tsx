@@ -137,7 +137,7 @@ export function WaitingSettlementsList({
         row.refundOutcome === null ? (
           tl('none')
         ) : (
-          <span className="flex flex-col wrap-anywhere lg:min-w-48">
+          <span className="flex flex-col wrap-anywhere lg:min-w-56">
             <span>{ts(`outcome.${row.refundOutcome}`, { amount: money(row.refund, row) })}</span>
             {row.paymentReference === null ? null : (
               <bdi className="text-sm text-fg-muted">{row.paymentReference}</bdi>
@@ -151,19 +151,19 @@ export function WaitingSettlementsList({
       cell: (row) => <bdi className="wrap-anywhere">{row.ticketRef}</bdi>,
     },
     {
-      id: 'requested-by',
-      header: tl('col.requested-by'),
-      cell: (row) => (
-        <span title={row.requestedBy}>
-          {row.own ? tl('you') : <bdi>{row.requestedByName ?? shortId(row.requestedBy)}</bdi>}
-        </span>
-      ),
-    },
-    {
       id: 'requested',
       header: tl('col.requested'),
       skeleton: 'date',
-      cell: (row) => <TimeCell at={row.requestedAt} zone={zone} />,
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span title={row.requestedBy}>
+            {row.own ? tl('you') : <bdi>{row.requestedByName ?? shortId(row.requestedBy)}</bdi>}
+          </span>
+          <span className="text-sm text-fg-muted">
+            <TimeCell at={row.requestedAt} zone={zone} />
+          </span>
+        </span>
+      ),
     },
     {
       id: 'expires',

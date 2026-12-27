@@ -194,6 +194,7 @@ export function SettleCreditDialog({
         // The answer of an earlier press was lost, and that request came to nothing meanwhile. The
         // next one is a new request.
         key.current = null;
+        setAgreed(false);
         alertOf(`settlement-was-${status}`);
       } else onSettled();
       return;

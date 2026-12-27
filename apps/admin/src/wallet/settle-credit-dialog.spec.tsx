@@ -343,6 +343,7 @@ describe('settling the store credit of a customer', () => {
         fireEvent.click(settle());
         expect(await screen.findByText(text)).toBeTruthy();
         expect(onSettled).not.toHaveBeenCalled();
+        agree();
         fireEvent.click(settle());
         await waitFor(() => expect(onSettled).toHaveBeenCalled());
         expect(bodyOf(1).idempotencyKey).toBe(bodyOf(0).idempotencyKey);

@@ -41,6 +41,7 @@ export function walletProblemOf(failure: ApiFailure, context: WalletContext): st
     if ((context === 'settle' || context === 'settle-decide') && named === 'account-not-active') {
       return `${named}-settle`;
     }
+    if (context === 'settle' && named === 'customer-not-found') return `${named}-settle`;
     if (
       context === 'settle-decide' &&
       ['balance-changed', 'approver-is-requester', 'customer-not-found'].includes(named)

@@ -4,6 +4,8 @@
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
+BEGIN;
+
 -- Before the look: a request that is being written is waited for and seen.
 LOCK TABLE "wallet"."credit_settlement_requests" IN ACCESS EXCLUSIVE MODE;
 
@@ -50,3 +52,5 @@ BEGIN
   END IF;
   RETURN NEW;
 END; $$;
+
+COMMIT;
