@@ -2906,6 +2906,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'ordering.product_pairs': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.refund_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'ordering.credit_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax 3.1: a paid seller order's invoice task (inserted once, then only its state, attempts
+    // and the sealed names, which go when it closes),
+    // each seller's number series (only its last number grows), and the invoices with their lines,
+    // written once and never changed or removed.
+    'ordering.invoice_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'facts_sealed', 'next_attempt_at', 'state'],
+    },
+    'ordering.invoice_sequences': { table: ['INSERT', 'SELECT'], columnUpdate: ['last_number'] },
+    'ordering.invoices': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'ordering.invoice_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Tax 3.2: a note of a refund is written once; only the state of its task moves.
+    'ordering.adjustment_note_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
+    'ordering.adjustment_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'ordering.adjustment_note_lines': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Order detail decision 3: admin internal notes, sealed under the customer; written once, never
     // changed or removed.
     'ordering.admin_order_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

@@ -391,6 +391,57 @@ The tax adviser answered questions 16 and 27; the owner confirmed the answers as
    adviser's letter optional for the same page. A file can be added later without changing a recorded period.
 4. A wrong status between two others can be corrected, not removed (FE-20261227-tax-own-registration-remove-middle).
 
+## Note of 27 December 2026 (PR 3.1, invoices)
+Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothing is switched on.
+1. **One invoice per paid seller order**, issued by the platform in the seller's name by a job, about a minute after the payment.
+   The payment never waits for it. An order that is paid while the Market's switch is off gets none later: nothing is backfilled.
+   While only the adviser's topic is closed the orders wait and get theirs once it opens, so closing it loses no invoice (4.3).
+   A seller order that is cancelled before its invoice was issued gets none, and takes no number.
+2. **What it holds.** The seller's goods only. The delivery is the platform's own supply (decision 5) and stands in a note. A
+   document for the platform's own delivery is not built (FE-20261227-own-delivery-invoice).
+3. **The kind follows the status frozen on the order:** registered is "Tax invoice"; not registered is "Invoice", without tax;
+   unknown is no invoice. A registered seller without its tax number gets none until it has one.
+4. **Numbers.** One series per seller, `INV-000001`. The adviser did not say whether a gap is a problem, so the database allows
+   none: a number is taken in the unit that writes its invoice, and a trigger refuses a commit with a number that has no invoice.
+5. **The buyer is named** when what the whole order was sold for reaches `buyerDetailsMinor` of the rule `invoice-limits` in force at the
+   issue. Under `does-not-reduce` a discount that the platform paid counts as part of it, as it does in the invoice's total. The
+   name is the account's, else the one given for the delivery. No rule in force is no invoice, never a default.
+6. **Small sales.** The adviser did not say whether an invoice below `requiredMinor` ($82.50) is a problem. Every sale gets one:
+   a buyer may ask for it at any amount, and a series with holes for small sales could not be told from one with lost numbers.
+7. **A discount that the platform pays** stands under the total: $33.00 with GST $3.00, paid by Mondapac −$8.00, you paid $25.00. Under
+   the rule `reduces` it is an ordinary discount on the line. Both follow the rule frozen on the order.
+8. **An invoice is never changed or removed**, not by a refund either (PR 3.2 adds the adjustment note). The names are sealed under a
+   key of the invoice itself, so erasing an account does not break the seller's tax record. The product names and, when needed, the
+   buyer's name are read right after the payment and sealed in the task under the same key: a product renamed or an account
+   erased before the issue changes nothing. They leave the task when it is closed. Below the
+   limit no name is kept; if the limit is lowered while an order waits and the account is erased meanwhile, its invoice needs a hand. Destroying that key at the end of
+   the seven years is not built (FE-20261227-invoice-names-retention).
+9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers, also after the account was erased.
+
+## Note of 27 December 2026 (PR 3.2, adjustment and refund notes)
+Built from the adviser's final answers 13, 14, 16 and 21. Nothing is switched on.
+1. **One note per succeeded refund of goods of an invoiced seller order**, issued by a job about a minute after the refund, or right
+   after the invoice when the refund was quicker. No refund waits for it. A sale that was cancelled before its invoice gets
+   neither. Small refunds get one too (answer 13).
+2. **The kind follows the invoice**, not the seller's status today: "Adjustment note" to a tax invoice, "Refund note" without tax to a
+   plain one.
+3. **Two locks:** the Market's switch and the topic `adjustment-document`. While either is closed the refunds of invoiced orders wait
+   and lose nothing. A refund is planned without asking the switch: whoever has an invoice is owed its note.
+   While the switch is on, the job also finds refunds requested in the last 14 days whose event was lost.
+4. **Numbers.** A second series per seller, `ADJ-000001`, without a gap, by the same triggers as the invoices.
+5. **What it holds** (the adviser left the content open, so this is our cautious choice): the title, its number and day, the number and
+   day of its invoice, the same seller and buyer, the items and units with the tax that goes back, the sum and the tax in it, and one fixed
+   sentence of why. The reason that an admin or a seller chose for the refund is not on it: it can say something about the buyer.
+6. **The amounts are those of the refund**, as they were frozen with it; nothing is calculated again. Under `does-not-reduce` the part that
+   the platform had paid for the buyer comes back with the units, so the seller's sale falls by the whole price: an item of $33.00 of which the
+   platform paid $8.00 gives a note of $33.00 with GST $3.00, and "Refunded to the buyer" $25.00. A refund that does not fit
+   its invoice gets no note and is reported, never a guess.
+7. **The delivery** that the same refund gave back is mentioned and not in the sums (decision 5). A refund of the delivery alone gets no note:
+   the document belongs to FE-20261227-own-delivery-invoice.
+8. **Open, chosen carefully, to be confirmed by the adviser before the switch:** the deadline (ours is about a minute); and a
+   refund whose cost the platform bears. The adviser said "every refund", so it gets a note as well, although the seller keeps its
+   payout (FE-20261227-note-of-platform-borne-refund).
+
 ## Note of 27 December 2026 (PR 3.4, GST on the commission)
 The adviser confirmed decision 7 (questions 3 to 6), so its two assumptions are now answers: on top of the
 commission, for unregistered sellers too, each entry rounded half up by itself, on the lower commission of a rewarded seller.

@@ -58,6 +58,7 @@ describe('who may ask which adviser topics are open (ADR-0073 decision 4)', () =
       'modules/loyalty/infrastructure/loyalty-providers.ts',
       'modules/marketing/infrastructure/marketing-providers.ts',
       'modules/memberships/infrastructure/memberships-providers.ts',
+      'modules/ordering/infrastructure/ordering-providers.ts',
       'modules/promotions/infrastructure/promotions-providers.ts',
       'modules/reporting/infrastructure/own-tax-providers.ts',
       'modules/sellers/seller-tax-topics.module.ts',

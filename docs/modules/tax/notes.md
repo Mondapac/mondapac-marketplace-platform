@@ -163,7 +163,7 @@ sale and refund".
   recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
   back real payments (ADR-0073 decision 4.5).
 - **The letter is optional** (john, 26 Dec 2026): `letter_id` is null when the adviser's answer came without one.
-- **Topics nobody reads yet:** `own-registration`, `tax-invoice`, `adjustment-document`, `delivery`, `costs`,
+- **Topics nobody reads yet:** `delivery`, `costs`,
   `accounting-method`, `seller-points`. Whoever builds the feature adds its reader, its line in `ConfigAdviserPolicy.switchedOn` (so the page can
   say "In use") and the words under `tax-answers.unlocks` of the admin messages.
 - **Letters.** Same intake as the GST evidence (`src/platform/documents`): type by content, malware scan, fail closed. Job
@@ -176,8 +176,7 @@ sale and refund".
 
 - That is the starting answer of the rule `platform-discount-tax` (Settings > Rules); an admin can change it. The rule, the adviser's example ($33.00 with $8.00 off keeps GST of $3.00) and what is still open: ADR-0073, addendum of
   2026-12-26. No code of `tax` changed: it computes on the amount `ordering` gives it.
-- **For PR 3.1 (tax invoices):** such a line's GST is more than one eleventh of what the buyer paid ($3.00 on $25.00). Ask the adviser
-  how the invoice shows it, for example with Mondapac's part of the price on a line of its own.
+- **On the invoice** (tax PR 3.1): the sale stands whole ($33.00, GST $3.00), then "Paid by Mondapac" −$8.00 and "You paid" $25.00.
 
 ## Mondapac's own GST status (tax section PR 1.8, ADR-0073 decision 6, 27 Dec 2026)
 
@@ -191,6 +190,32 @@ sale and refund".
 - **Delivery.** The GST on delivery is the version's rate in all three states (ADR-0073, note of 27 December 2026).
 - **Release.** Migrations first, then every API and worker node, then the admin panel. Record the first status only when
   every node is new: an old node would place orders without it. After that, rolling back the order columns is refused.
+
+## Invoices of paid orders (tax section PR 3.1, 27 Dec 2026)
+
+- `ordering` owns them (decisions: ADR-0073, note of 27 December 2026, PR 3.1; tables: `docs/design/data/ordering.md` 3.8a).
+  `tax` owns the topic `tax-invoice`; `settings` owns the rule `invoice-limits`.
+- **Two locks:** `tax.invoice.enabled` of the Market file and the topic. A paid order gets its task while the first is
+  on; the job issues only while both are open. Closing either makes the open tasks wait, and opening it again goes on with them.
+- **Switching it on** is a pull request of its own. Before it: the adviser's word on the open points of PR 3.2 (below), the Seller terms with the clause
+  published, FE-20261225-tax-registration-missing-flag, and the words "not in use yet" of Terms 5 and Seller terms 3 in
+  `config/storefront-page-seeds/AU.json`. The same pull request removes `offByDefault` from the three docs pages.
+- **Release.** The migration first, then every API and worker node, then the buyer site and the panels. Nothing changes for anybody
+  while the switch is off.
+- **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code, the class of a fault and no name.
+
+## Notes of refunds (tax section PR 3.2, 27 Dec 2026)
+
+- `ordering` owns them (ADR-0073, note of 27 December 2026, PR 3.2; tables: `docs/design/data/ordering.md` 3.8b). `tax` owns the topic
+  `adjustment-document`.
+- **Two locks:** the Market's `tax.invoice.enabled` and the topic. Confirm the topic together with `tax-invoice`: with invoices open and
+  this one closed, refunds of invoiced orders wait for their notes.
+- **Still to be asked before the switch:** the deadline and the content of a note, and whether a refund that the platform bears needs one
+  (FE-20261227-note-of-platform-borne-refund).
+- **Release.** The migration first, then every API and worker node, then the buyer site and the panels: they read `notes` of an invoice.
+- **Lost events:** while the switch is on, the job also looks for refunds requested in the last 14 days without a task. An event that an older node
+  took in a mixed release is found that way; a longer gap is not.
+- **Watch** `ordering.issue-adjustment-notes`: `ordering.adjustment-note.stuck`, once, after five refusals.
 
 ## GST on the commission (tax section PR 3.4, 2026-12-27)
 

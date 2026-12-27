@@ -60,6 +60,7 @@ const TAX_TOPICS_READERS = [
   '^src/modules/marketing/infrastructure/(marketing-providers|config-marketing-policy)\\.ts$',
   '^src/modules/memberships/memberships\\.module\\.ts$',
   '^src/modules/memberships/infrastructure/(memberships-providers|config-market-facts)\\.ts$',
+  '^src/modules/ordering/infrastructure/(ordering-providers|topics-invoice-gate)\\.ts$',
   '^src/modules/promotions/infrastructure/(promotions-providers|config-promotions-policy)\\.ts$',
   '^src/modules/sellers/seller-tax-topics\\.module\\.ts$',
   '^src/modules/reporting/reporting\\.module\\.ts$',

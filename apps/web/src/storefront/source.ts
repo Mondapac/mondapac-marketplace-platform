@@ -1,4 +1,5 @@
 import 'server-only';
+import type { Invoice } from '@mondapac/ui';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { friendOfferOf, type FriendOffer } from '../invite/friend-offer.ts';
@@ -1038,6 +1039,19 @@ export async function loadAccountOrder(id: string): Promise<AccountOrder | null 
   if (order === null || !order.parts.some(toCollect)) return order;
   const addresses = await sessionGet(`${path}/pickup-addresses`);
   return withPickupAddresses(order, addresses.kind === 'ok' ? addresses.body : null);
+}
+
+/**
+ * The invoices issued for one of the buyer's orders (tax 3.1), one per seller. Empty on sample data,
+ * for a page key that is not an order id and while there is none; `null` when they cannot be read.
+ */
+export async function loadOrderInvoices(id: string): Promise<readonly Invoice[] | null> {
+  if (!storefrontIsLive() || !isOrderId(id)) return [];
+  const read = await sessionGet<{ readonly invoices: readonly Invoice[] }>(
+    `orders/${id.toLowerCase()}/invoices`,
+  );
+  if (read.kind !== 'ok') return null;
+  return Array.isArray(read.body?.invoices) ? read.body.invoices : null;
 }
 
 /** What the page Stripe returns to knows of the order in its address. */

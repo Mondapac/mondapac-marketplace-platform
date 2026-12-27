@@ -23,7 +23,7 @@ import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { TabBar } from '../src/shell/tab-bar.tsx';
 import { SAMPLE_CART_SOURCE } from '../src/storefront/sample-cart.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from '../src/storefront/sample-delivery.ts';
-import { SOCIAL_SIGN_IN_SHOWN, TAX_INVOICE_SHOWN } from '../src/storefront/features.ts';
+import { SOCIAL_SIGN_IN_SHOWN } from '../src/storefront/features.ts';
 import { loadAccount } from '../src/storefront/source.ts';
 import type { OrderPart } from '../src/storefront/types.ts';
 
@@ -482,8 +482,7 @@ describe('order details', () => {
     expect(
       within(page).getByText(/can be cancelled here only until that seller marks it ready/),
     ).toBeTruthy();
-    expect(within(page).queryByText('Tax invoice (PDF)')).toBeNull();
-    expect(TAX_INVOICE_SHOWN).toBe(false);
+    expect(within(page).queryByText(/View invoice/)).toBeNull();
   });
 
   it('shows the pickup code to the buyer, left to right, and renews it', async () => {

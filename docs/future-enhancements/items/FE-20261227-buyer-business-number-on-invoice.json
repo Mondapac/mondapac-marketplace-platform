@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-buyer-business-number-on-invoice",
+  "area": "storefront",
+  "title": "Let a business buyer give an ABN for the invoice",
+  "desc": "The tax adviser allows the buyer's name or ABN on invoices of big orders (tax answer 11). Invoices show the account's name only. Add an optional business name and number at checkout, frozen on the order and sealed on the invoice.",
+  "src": "tax PR 3.1",
+  "date": "2026-12-27",
+  "trig": "When business buyers ask for it",
+  "prio": "پایین",
+  "status": "موکول"
+}

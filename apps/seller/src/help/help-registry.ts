@@ -8,6 +8,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/orders', slug: 'orders' },
     { route: '/orders/[sellerOrderId]', slug: 'orders-sellerOrderId' },
     { route: '/orders/[sellerOrderId]/packing-slip', slug: 'orders-sellerOrderId-packing-slip' },
+    { route: '/orders/[sellerOrderId]/invoice', slug: 'orders-sellerOrderId-invoice' },
     { route: '/orders/packing-slips', slug: 'orders-packing-slips' },
     { route: '/counter', slug: 'counter' },
     { route: '/offers', slug: 'offers' },

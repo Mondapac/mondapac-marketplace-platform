@@ -54,8 +54,10 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | Mondapac's own GST registration | GST on the commission of new orders, together with the topic above |
 | Discounts Mondapac pays | Discounts, coupons and free delivery that Mondapac pays, also as a reward for points |
 | Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
+| **Tax invoices for sellers** | [Numbered invoices](/admin/accounting/invoices-of-an-order/) for paid orders, once invoices are also switched on for the market |
+| **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market |
 | Extra points that shops pay for | Nothing yet. The document that a shop gets for them is not built |
-| The other five topics | Nothing yet. The features that will need them are not built |
+| The other three topics | Nothing yet. The features that will need them are not built |
 
 These need both **Discounts Mondapac pays** and **Gifts, cashback and points**: a membership with paid benefits, a gift with a purchase, and points turned into a coupon, free delivery or a membership.
 

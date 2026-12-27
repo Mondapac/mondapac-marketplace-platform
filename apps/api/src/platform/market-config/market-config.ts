@@ -2799,9 +2799,9 @@ const marketSchema = z
      * `refundCredit.enabled`: refunds with their tax reversal and credit note (tax step 3); off
      * (false or absent) until the registered tax agent confirms in writing and the owner turns it
      * on, so nothing reaches real money before.
-     * `invoice.enabled`: the order document is a numbered tax invoice (tax step 4); off (false or
-     * absent) it is an order confirmation without a number. Gap-free numbering is not built yet
-     * (AG-11), so switched on the document fails closed.
+     * `invoice.enabled`: each paid seller order gets a numbered invoice (tax 3.1), once the tax
+     * adviser's topic `tax-invoice` is open too. Off (false or absent) none is issued, and an order
+     * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
      * `yearStartMonth`: the month the Market's tax year starts in.

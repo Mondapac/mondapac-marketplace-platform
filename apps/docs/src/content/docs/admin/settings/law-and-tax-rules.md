@@ -22,7 +22,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 
 | Rule | What it decides | Used today |
 | --- | --- | --- |
-| **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | Not yet. Tax invoices are not built |
+| **Tax invoice limits** | From which order total a tax invoice is needed, and from which total it names the buyer | The second limit, once [invoices](/admin/accounting/invoices-of-an-order/) are switched on. The first one changes nothing: every sale gets an invoice |
 | **First month of the tax year** | The month the tax year starts in | Shown in **Tax settings**. The tax reports are not built |
 | **How long GST evidence is kept** | How many days we keep the files a seller sent as proof of a GST status, after the period they prove | Yes. Older files are deleted for good |
 | **How long applications of sellers are kept** | How many months we keep the file of a seller who was never approved: one number for unfinished applications, one for rejected ones | Not yet. This clean-up is switched off, so nothing is deleted |

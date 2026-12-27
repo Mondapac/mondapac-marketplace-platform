@@ -723,6 +723,7 @@
   { "name": "identity.customer-directory-page", "rule": "system" },
   { "name": "identity.customer-directory-records", "rule": "system" },
   { "name": "identity.customer-language-of", "rule": "system" },
+  { "name": "identity.customer-name-of", "rule": "system" },
   { "name": "identity.customer-own-sellers", "rule": "system" },
   { "name": "identity.customer-push-sessions", "rule": "system" },
   { "name": "identity.describe-actor", "rule": "own-resources", "whenSellerNotApproved": "allow" },
@@ -1289,6 +1290,8 @@
   { "name": "ordering.expire-unanswered-orders", "rule": "system" },
   { "name": "ordering.finish-credit-orders", "rule": "system" },
   { "name": "ordering.first-orders-paid-before", "rule": "system" },
+  { "name": "ordering.issue-adjustment-notes", "rule": "system" },
+  { "name": "ordering.issue-invoices", "rule": "system" },
   { "name": "ordering.list-orders", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "ordering.money-on-its-way-back", "rule": "system" },
   {
@@ -1317,6 +1320,8 @@
     "whenSellerNotApproved": "deny"
   },
   { "name": "ordering.pay-by-card", "rule": "own-resources", "whenSellerNotApproved": "deny" },
+  { "name": "ordering.plan-adjustment-notes", "rule": "system" },
+  { "name": "ordering.plan-invoices", "rule": "system" },
   { "name": "ordering.products-bought-together", "rule": "anonymous" },
   { "name": "ordering.purchase", "rule": "system" },
   { "name": "ordering.purchase-history", "rule": "system" },
@@ -1354,6 +1359,11 @@
   { "name": "ordering.view-order", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   {
     "name": "ordering.view-order-document",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "ordering.view-order-invoices",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
   },
@@ -1663,6 +1673,7 @@
   },
   { "name": "sellers.handled-allergens", "rule": "anonymous" },
   { "name": "sellers.handled-allergens-system", "rule": "system" },
+  { "name": "sellers.invoice-identity", "rule": "system" },
   { "name": "sellers.leave-area-waiting", "rule": "anonymous" },
   { "name": "sellers.list-approved-store-names", "rule": "anonymous" },
   { "name": "sellers.may-propose-categories", "rule": "anonymous" },

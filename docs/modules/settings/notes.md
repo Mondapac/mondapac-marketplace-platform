@@ -580,7 +580,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
   `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `seller-registration-warning`, the notice on
-  the seller's dashboard (`reporting`); `invoice-limits`, nothing (the invoices of tax PR 3.1 will). The page says so.
+  the seller's dashboard (`reporting`); `invoice-limits`, the invoices of
+  `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
   `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. `seller-terms-acceptance` is read by `sellers`
   (its starting value asks nobody; unreadable, nobody is asked and no seller is stopped or opened), `buyer-terms-notice` by `notifications` (its starting value

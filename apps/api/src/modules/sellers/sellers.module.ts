@@ -208,6 +208,7 @@ import { MyFileActivitiesRead } from './application/use-cases/my-file-activities
 import { MyFileActivitiesSave } from './application/use-cases/my-file-activities-save.use-case';
 import { MyFileSaveGeneral } from './application/use-cases/my-file-save-general.use-case';
 import { CarrierPickupRead } from './application/use-cases/carrier-pickup.use-case';
+import { InvoiceIdentityRead } from './application/use-cases/invoice-identity.use-case';
 import { BuyerPickupAddressRead } from './application/use-cases/buyer-pickup-address.use-case';
 import { RebookCarrierPickupRead } from './application/use-cases/rebook-carrier-pickup.use-case';
 import { OperatingZones } from './application/use-cases/operating-zones.use-case';
@@ -2276,6 +2277,14 @@ const REVIEW_DECISION_PORTS = {
       sealer: true,
       audit: true,
     }),
+    // Who the seller is on its invoice (tax 3.1): audited per read.
+    useCaseProvider(InvoiceIdentityRead, {
+      unitOfWork: true,
+      revisions: true,
+      sealer: true,
+      audit: true,
+      identifierSchemes: true,
+    }),
     // The same read under the admin who asked "Book another courier" (Fulfilment phase 6).
     useCaseProvider(RebookCarrierPickupRead, {
       unitOfWork: true,
@@ -2349,6 +2358,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreDirectory,
         PublishedStoreRead,
         CarrierPickupRead,
+        InvoiceIdentityRead,
         RebookCarrierPickupRead,
         BuyerPickupAddressRead,
         PickupPostcodes,
@@ -2407,6 +2417,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreDirectory: PublishedStoreDirectory,
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
+        invoiceIdentity: InvoiceIdentityRead,
         rebookCarrierPickup: RebookCarrierPickupRead,
         buyerPickupAddress: BuyerPickupAddressRead,
         pickupPostcodes: PickupPostcodes,
@@ -2465,6 +2476,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreDirectory,
           publishedStoreRead,
           carrierPickup,
+          invoiceIdentity,
           rebookCarrierPickup,
           buyerPickupAddress,
           pickupPostcodes,

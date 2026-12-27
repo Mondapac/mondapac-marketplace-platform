@@ -776,6 +776,13 @@ export {
   type OrderStepTimes,
 } from './order/order-steps.ts';
 export { OrderStepDots, type OrderStepDotsProps } from './order/order-step-dots.tsx';
+export {
+  InvoiceNoteSheet,
+  InvoiceSheet,
+  type Invoice,
+  type InvoiceNote,
+  type InvoiceSheetLabels,
+} from './order/invoice-sheet.tsx';
 export { PhotoZoom, QuantityBadge, type PhotoZoomProps } from './order/photo-zoom.tsx';
 export * from './revision-history/index.ts';
 export {

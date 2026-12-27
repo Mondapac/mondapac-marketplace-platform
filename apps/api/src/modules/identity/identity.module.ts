@@ -235,6 +235,7 @@ import { DescribeSellerStatus } from './application/use-cases/describe-seller-st
 import { ListRegisteredSellers } from './application/use-cases/list-registered-sellers.use-case';
 import { ContactEmailOf } from './application/use-cases/contact-email-of.use-case';
 import { CustomerLanguageOf } from './application/use-cases/customer-language-of.use-case';
+import { CustomerNameOf } from './application/use-cases/customer-name-of.use-case';
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
@@ -1604,6 +1605,7 @@ function useCaseProvider<D, U>(
       grants: true,
     }),
     useCaseProvider(CustomerLanguageOf, { unitOfWork: true, accounts: true }),
+    useCaseProvider(CustomerNameOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
     useCaseProvider(SettledPlatformAdmins, {
@@ -2914,6 +2916,7 @@ function useCaseProvider<D, U>(
         ConfirmSellerSecondFactor,
         ContactEmailOf,
         CustomerLanguageOf,
+        CustomerNameOf,
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         SettledPlatformAdmins,
@@ -2964,6 +2967,7 @@ function useCaseProvider<D, U>(
         confirmSellerSecondFactor: ConfirmSellerSecondFactor,
         contactEmailOf: ContactEmailOf,
         customerLanguageOf: CustomerLanguageOf,
+        customerNameOf: CustomerNameOf,
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         settledPlatformAdmins: SettledPlatformAdmins,
@@ -3014,6 +3018,7 @@ function useCaseProvider<D, U>(
           confirmSellerSecondFactor,
           contactEmailOf,
           customerLanguageOf,
+          customerNameOf,
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           settledPlatformAdmins,

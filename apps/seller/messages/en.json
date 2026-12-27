@@ -4856,6 +4856,47 @@
       "many-skipped": "{count, plural, one {# order was left out: it was sent or refunded in full.} other {# orders were left out: they were sent or refunded in full.}}",
       "many-unreadable": "{count, plural, one {# order could not be read just now.} other {# orders could not be read just now.}} Reload this page to try again."
     },
+    "invoice": {
+      "tax-title": "Tax invoice",
+      "plain-title": "Invoice",
+      "back": "Back to order",
+      "print": "Print or save as PDF",
+      "none": "This order has no invoice.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "order": "Order",
+      "seller": "Seller",
+      "buyer": "Buyer",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "with-notes-title": "Invoice and refunds",
+      "note": {
+        "tax-title": "Adjustment note",
+        "plain-title": "Refund note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "explanation": "The items below were refunded. This note lowers the total of invoice {invoice} by {amount}.",
+        "platform-paid": "Part that Mondapac had paid",
+        "buyer-refunded": "Refunded to the buyer for these items",
+        "delivery": "{amount} was also refunded for the delivery. Mondapac supplies the delivery, so it is not on this note."
+      },
+      "tax-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "item": "Item",
+      "quantity": "Qty",
+      "unit-price": "Unit price",
+      "discount": "Discount",
+      "gst": "GST",
+      "amount": "Amount",
+      "total": "Total",
+      "total-with-gst": "Total (including GST)",
+      "gst-included": "GST in this total",
+      "platform-paid": "Paid by Mondapac",
+      "buyer-paid": "Paid by the buyer for these items",
+      "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
+      "issued-by": "Issued by Mondapac on behalf of the seller.",
+      "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
+      "open": "View invoice",
+      "buyer-withheld": "Only the buyer's own copy shows their name."
+    },
     "unavailable": {
       "card": "Cannot supply an item?",
       "hint": "If you cannot send some units, mark them unavailable. The customer is refunded straight away and the refund comes out of your earnings.",
@@ -7941,6 +7982,21 @@
           {
             "label": "Packing slips",
             "href": "/orders/packing-slips"
+          }
+        ]
+      },
+      "orders-sellerOrderId-invoice": {
+        "title": "Invoice",
+        "about": "The invoice Mondapac issued in your name for this order.",
+        "good": [
+          "The buyer has this invoice in their account. Their copy can also show their name.",
+          "The delivery is not in the sums: Mondapac supplies it.",
+          "An invoice never changes. Every refund of items gets a note of its own, after the invoice."
+        ],
+        "related": [
+          {
+            "label": "Orders",
+            "href": "/orders"
           }
         ]
       },

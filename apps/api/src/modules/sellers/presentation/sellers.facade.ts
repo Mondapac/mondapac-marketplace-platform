@@ -20,6 +20,7 @@ import type { MayProposeCategories } from '../application/use-cases/may-propose-
 import type { AllowedProductTypesSystem } from '../application/use-cases/allowed-product-types-system.use-case';
 import type { AllowedProductTypes } from '../application/use-cases/allowed-product-types.use-case';
 import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.use-case';
+import type { InvoiceIdentityRead } from '../application/use-cases/invoice-identity.use-case';
 import type { BuyerPickupAddressRead } from '../application/use-cases/buyer-pickup-address.use-case';
 import type { RebookCarrierPickupRead } from '../application/use-cases/rebook-carrier-pickup.use-case';
 import type { OperatingZones } from '../application/use-cases/operating-zones.use-case';
@@ -65,6 +66,7 @@ import type {
   AllowedProductTypesOf,
   BuyerPickupAddress,
   CarrierPickup,
+  InvoiceIdentity,
   OfferReviewFlagsOf,
   ReviewerBusinessDetails,
   SellerBusinessActivitiesMap,
@@ -136,6 +138,7 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreDirectory: PublishedStoreDirectory;
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
+  readonly invoiceIdentity: InvoiceIdentityRead;
   readonly rebookCarrierPickup: RebookCarrierPickupRead;
   readonly buyerPickupAddress: BuyerPickupAddressRead;
   readonly pickupPostcodes: PickupPostcodes;
@@ -473,6 +476,21 @@ export class SellersFacadeImplementation implements SellersFacade {
     >
   > {
     return this.useCases.carrierPickup.execute(context, {
+      sellerId: request?.sellerId,
+      sellerOrderId: request?.sellerOrderId,
+    });
+  }
+
+  invoiceIdentity(
+    context: CallContext,
+    request: { readonly sellerId: Id<'Seller'>; readonly sellerOrderId: string },
+  ): Promise<
+    Result<
+      InvoiceIdentity,
+      AccessDenied | SellersValidationFailed | SellerDetailsNotFound | SellersUnavailable
+    >
+  > {
+    return this.useCases.invoiceIdentity.execute(context, {
       sellerId: request?.sellerId,
       sellerOrderId: request?.sellerOrderId,
     });

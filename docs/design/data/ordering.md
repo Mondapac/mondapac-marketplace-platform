@@ -353,6 +353,41 @@ Common columns: `id uuid` PK; `actor_kind`, `actor_account_id` (O10); `reason_co
 - `checkout_status_history` is the only history whose root may be pruned (9.2, M7); its FK is `ON DELETE CASCADE` for that reason (the cascade needs no `DELETE` grant on the child). The other two are `RESTRICT`: orders are never deleted (PD18).
 - **Finding, measured (10.2):** the O5 trigger `reject_mutation()` on `BEFORE DELETE` also fires for a cascaded delete, so the draft's prune failed with `23001` and deleted nothing. `checkout_status_history` therefore gets its own guard, `ordering.checkout_status_history_guard()` (O16): `UPDATE` always refused; `DELETE` allowed only when the row's root no longer exists (`NOT EXISTS (SELECT 1 FROM "ordering"."checkouts" WHERE market_id = OLD.market_id AND id = OLD.checkout_id)`), which is true only inside the cascade of a pruned checkout; `TRUNCATE` refused by `reject_mutation()`. Measured: the prune deletes the checkout and its two history rows; the owner's direct `DELETE`, `UPDATE` and `TRUNCATE` of a live checkout's history are refused `23001`; the application has no `DELETE` grant (`42501`).
 
+### 3.8a Invoices as built (tax section PR 3.1, 27 Dec 2026)
+Migration `20261225192000_ordering_invoices`. It replaces the plan of 3.8 and 3.9 below for one whole invoice per paid seller order;
+the plan's partial invoices, charges on an invoice and `content_hash` are not built.
+
+- `invoice_tasks` (one per seller order): `state` `pending`, `issued` or `not-needed`, `attempts`, `next_attempt_at`, `invoice_id` (the id its
+  invoice will get) and `facts_sealed`: the product names and, when needed, the buyer's name, sealed under the key of that id, null
+  once closed. The partial index `invoice_tasks_pending_idx` serves the worker. A task is `issued` only together with its invoice and
+  `not-needed` only when the seller order was cancelled (trigger).
+- `invoice_sequences` (Market, seller, series): `last_number`. Taken by one `INSERT … ON CONFLICT DO UPDATE` in the unit that writes
+  the document, so the row lock puts a seller's documents in turn and a rollback gives the number back. Triggers: starts at 1, grows
+  by 1, never deleted, and at commit the last number has its document.
+- `invoices`, `invoice_lines`: written once (`SELECT, INSERT` for the application; triggers refuse every change, also by the owner).
+  One per seller order. CHECKs: the shape of the number, a plain invoice without tax, `buyer_named` follows the total and the limit, the
+  sum of each line. At commit an invoice adds up to its lines and has every line of its seller order. Quantity and seller of a line are proved by foreign keys to the order.
+- `parties_sealed`: the names of the seller and the buyer under a subject key of the invoice (label `ordering.invoice.parties`).
+  No name is in a clear column.
+- Growth: one task, one invoice, its lines and one `platform.subject_keys` row per paid seller order; nothing is purged (seven years
+  of tax records). The retention job (FE-20261227-invoice-names-retention) needs an index on the issue date; it brings its own.
+- `down.sql` refuses once a task exists: its invoice was issued, or is owed.
+
+### 3.8b Notes of refunds as built (tax section PR 3.2, 27 Dec 2026)
+Migration `20261225192100_ordering_adjustment_notes`. The invoice tables only get the second series `adjustment` in the CHECK of
+`invoice_sequences`, and `invoice_number_is_used` looks in both document tables.
+
+- `adjustment_note_tasks` (one per refund): `state` `pending`, `issued` or `not-needed`, `attempts`, `next_attempt_at`. The partial index
+  `adjustment_note_tasks_pending_idx` serves the worker. `issued` only together with its note, `not-needed` only when the seller order's
+  invoice task is `not-needed` (trigger).
+- `adjustment_notes`: one per refund and always of one invoice of the same seller order (foreign keys). It holds no name: those are on
+  the invoice. `delivery_amount` is what the refund gave back for the delivery, outside the sums.
+- `adjustment_note_lines`: foreign keys to the refund line and to the invoice line.
+- Both are written once, as invoices are. At commit (trigger): the lines are exactly those of the refund (units, tax, and the
+  refund's gross plus the platform's part), they add up to the note, the seller is the invoice's, and all notes of an invoice together
+  never pass it. The row lock of the seller's sequence puts them in turn, so two notes cannot pass it together.
+- Locks: the task first, the sequence last, as for invoices. `down.sql` refuses once a task exists.
+
 ### 3.8 `ordering.invoice_sequences` (M2; D 2.1, 4.6; PD6)
 
 | Column | Type | Null | Notes |

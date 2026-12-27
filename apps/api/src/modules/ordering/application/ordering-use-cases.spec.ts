@@ -7625,7 +7625,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(await bulk(sellerA, many)).toMatchObject(failed);
       });
 
-      it('refuses a customer and fails closed while numbered invoices are on', async () => {
+      it('refuses a customer, and stays an order confirmation while invoices are on', async () => {
         const order = await placed();
         await confirm(order.id);
         const mine = sellerOrderOf(order.id, SELLER_A);
@@ -7644,13 +7644,14 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             testPickupDays(markets),
           ),
         };
-        expect(await bulk(sellerA, [mine])).toEqual(
-          err({ code: 'ordering.invoice-numbering-unavailable' }),
-        );
+        expect(await bulk(sellerA, [mine])).toMatchObject({
+          ok: true,
+          value: { documents: [{ kind: 'order-confirmation', documentNumber: null }] },
+        });
       });
     });
 
-    it('fails closed while numbered tax invoices are switched on but not built', async () => {
+    it('stays an order confirmation without a number while invoices are on: they are documents of their own', async () => {
       const order = await placed();
       await confirm(order.id);
       class InvoicesOn extends ConfigOrderingPolicy {
@@ -7667,10 +7668,15 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           testPickupDays(markets),
         ),
       };
-      const numbering = err({ code: 'ordering.invoice-numbering-unavailable' });
-      expect(await own(customer, order.id)).toEqual(numbering);
-      expect(await any(order.id)).toEqual(numbering);
-      expect(await ofSeller(sellerA, sellerOrderOf(order.id, SELLER_A))).toEqual(numbering);
+      const confirmation = {
+        ok: true,
+        value: { kind: 'order-confirmation', documentNumber: null },
+      };
+      expect(await own(customer, order.id)).toMatchObject(confirmation);
+      expect(await any(order.id)).toMatchObject(confirmation);
+      expect(await ofSeller(sellerA, sellerOrderOf(order.id, SELLER_A))).toMatchObject(
+        confirmation,
+      );
     });
   });
 });

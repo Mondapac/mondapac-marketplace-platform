@@ -23,6 +23,7 @@ export const seller = [
       'order-details',
       'reject-or-unavailable',
       'packing-slips',
+      'invoices',
       'pickup',
     ]),
   },

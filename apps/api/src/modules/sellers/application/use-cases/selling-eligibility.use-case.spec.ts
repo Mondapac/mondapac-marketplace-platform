@@ -238,6 +238,7 @@ describe.each([
       reviewerBusinessDetails: undefined as never,
       publishedStoreSellerId: undefined as never,
       carrierPickup: undefined as never,
+      invoiceIdentity: undefined as never,
       rebookCarrierPickup: undefined as never,
       buyerPickupAddress: undefined as never,
       pickupPostcodes: undefined as never,

@@ -62,7 +62,7 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
   constructor(private readonly markets: MarketRegistry) {}
 
   switchedOn(market: MarketContext): ReadonlySet<AdviserTopic> {
-    const { commissionPayouts, promotions, sellers } = this.markets.get(market.marketId);
+    const { commissionPayouts, promotions, sellers, tax } = this.markets.get(market.marketId);
     const on = new Set<AdviserTopic>();
     // Nothing else holds these: the recorded answer is what opens them.
     if (promotions !== undefined) on.add('platform-discounts').add('gifts-and-credit');
@@ -71,6 +71,7 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
     if (sellers !== undefined && sellers.taxRegistrationGate?.enforced !== false) {
       on.add('unregistered-sellers');
     }
+    if (tax?.invoice?.enabled === true) on.add('tax-invoice').add('adjustment-document');
     return on;
   }
 

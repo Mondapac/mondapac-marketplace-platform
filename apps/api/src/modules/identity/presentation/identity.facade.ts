@@ -4,6 +4,7 @@ import type { AccessDenied } from '../../../platform/authz';
 import type { ConfirmSellerSecondFactor } from '../application/use-cases/confirm-seller-second-factor.use-case';
 import type { ContactEmailOf } from '../application/use-cases/contact-email-of.use-case';
 import type { CustomerLanguageOf } from '../application/use-cases/customer-language-of.use-case';
+import type { CustomerNameOf } from '../application/use-cases/customer-name-of.use-case';
 import type { OfferReviewAlertRecipients } from '../application/use-cases/offer-review-alert-recipients.use-case';
 import type { CustomerPushSessions } from '../application/use-cases/customer-push-sessions.use-case';
 import type { OrderAlertSessions } from '../application/use-cases/order-alert-sessions.use-case';
@@ -83,6 +84,7 @@ export interface IdentityFacadeUseCases {
   readonly confirmSellerSecondFactor: ConfirmSellerSecondFactor;
   readonly contactEmailOf: ContactEmailOf;
   readonly customerLanguageOf: CustomerLanguageOf;
+  readonly customerNameOf: CustomerNameOf;
   readonly offerReviewAlertRecipients: OfferReviewAlertRecipients;
   readonly seoIndexingAlertRecipients: SeoIndexingAlertRecipients;
   readonly settledPlatformAdmins: SettledPlatformAdmins;
@@ -187,6 +189,13 @@ export class IdentityFacadeImplementation implements IdentityFacade {
     accountId: Id<'Account'>,
   ): Promise<Result<string | null, AccessDenied>> {
     return this.useCases.customerLanguageOf.execute(context, { accountId });
+  }
+
+  customerNameOf(
+    context: CallContext,
+    accountId: Id<'Account'>,
+  ): Promise<Result<string | null, AccessDenied>> {
+    return this.useCases.customerNameOf.execute(context, { accountId });
   }
 
   offerReviewAlertRecipients(
