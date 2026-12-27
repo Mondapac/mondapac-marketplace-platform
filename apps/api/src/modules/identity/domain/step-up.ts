@@ -106,6 +106,8 @@ export const STEP_UP_ACTION_KEYS = [
   'system-requests.request.decide-high',
   'tax.adviser-answer.record',
   'tax.adviser-answer.withdraw',
+  'tax.own-registration.record',
+  'tax.own-registration.withdraw',
   'tax.rate-version.cancel',
   'tax.rate-version.schedule',
   'wallet.credit.approve',

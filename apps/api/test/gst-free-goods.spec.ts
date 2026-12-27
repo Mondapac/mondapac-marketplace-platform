@@ -85,6 +85,7 @@ describe('the tax and the commission of a line under the built-in rates', () => 
         versions: { inForceAt: () => Promise.resolve(null) },
         policy: new ConfigTaxPolicy(markets),
         registrations: { at: () => Promise.resolve(new Map([[sellerId, registration]])) },
+        ownRegistrations: { inForceAt: () => Promise.resolve(null) },
         clock: new FixedClock(Temporal.Instant.from('2026-12-25T10:00:00Z')),
       } as unknown as TaxDependencies,
     );

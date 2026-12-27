@@ -464,6 +464,8 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: parts.map((part) => part.sellerOrder),
       lines: parts.map((part) => part.line),

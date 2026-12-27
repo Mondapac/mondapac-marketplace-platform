@@ -473,6 +473,8 @@ describe.each(TEST_MARKETS)('customers management routes over HTTP in market %s'
       cancelledAt: null,
       version: 2,
       taxStrategyId: null,
+      platformRegistered: null,
+      platformRegistrationPeriodId: null,
       shipToSealed: null,
       sellerOrders: [],
       lines: [],
