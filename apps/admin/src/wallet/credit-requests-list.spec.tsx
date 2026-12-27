@@ -1070,6 +1070,7 @@ describe('Store credit: names, statuses of a view and Give credit', () => {
     issueCap: '50000',
     dailyCap: '200000',
     usedToday: '0',
+    settlementWaits: false,
   };
   function serveAll(page: () => CreditListPage) {
     serve(page);

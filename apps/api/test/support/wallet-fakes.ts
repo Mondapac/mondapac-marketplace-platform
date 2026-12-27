@@ -7,9 +7,14 @@ import type {
 } from '../../src/modules/wallet/application/ports/admin-credit.repository';
 import { COUNTED_STATUSES } from '../../src/modules/wallet/domain/admin-credit';
 import type {
-  CreditSettlementRecord,
   CreditSettlementRepository,
+  SettlementDecision,
+  SettlementRequestRecord,
 } from '../../src/modules/wallet/application/ports/credit-settlement.repository';
+import {
+  COUNTED_SETTLEMENT_STATUSES,
+  paymentReferenceKey,
+} from '../../src/modules/wallet/domain/credit-settlement';
 import type {
   MarketSettingRecord,
   MarketSettingRepository,
@@ -505,18 +510,98 @@ export class FakeCustomerDirectory {
   }
 }
 
-/** `wallet.credit_settlements` in memory: insert-only, a key is used once. */
+/**
+ * `wallet.credit_settlement_requests` and `wallet.credit_settlements` in memory: a key and a
+ * payment are used once, a wallet has one pending request, a pending request is decided once.
+ */
 export class MemoryCreditSettlements implements CreditSettlementRepository {
-  readonly rows: CreditSettlementRecord[] = [];
+  readonly requests: SettlementRequestRecord[] = [];
+  readonly settled: (SettlementRequestRecord & { readonly settledAt: Temporal.Instant })[] = [];
+
+  #standing() {
+    return this.requests.filter((row) => COUNTED_SETTLEMENT_STATUSES.includes(row.status));
+  }
+  #at(id: string) {
+    return this.requests.findIndex((row) => row.id === id);
+  }
 
   findByKey(_m: MarketContext, key: string) {
-    return Promise.resolve(this.rows.find((row) => row.idempotencyKey === key) ?? null);
+    return Promise.resolve(this.requests.find((row) => row.idempotencyKey === key) ?? null);
   }
-  add(_m: MarketContext, settlement: CreditSettlementRecord) {
-    if (this.rows.some((row) => row.idempotencyKey === settlement.idempotencyKey)) {
-      throw new Error('duplicate idempotency key');
+  find(_m: MarketContext, id: Id<'WalletCreditSettlement'>) {
+    return Promise.resolve(this.requests[this.#at(id)] ?? null);
+  }
+  findForUpdate(m: MarketContext, id: Id<'WalletCreditSettlement'>) {
+    return this.find(m, id);
+  }
+  hasPending(_m: MarketContext, walletAccountId: Id<'WalletAccount'>) {
+    return Promise.resolve(
+      this.requests.some(
+        (row) => row.walletAccountId === walletAccountId && row.status === 'pending',
+      ),
+    );
+  }
+  paymentReferenceUsed(_m: MarketContext, reference: string) {
+    return Promise.resolve(
+      this.#standing().some(
+        (row) =>
+          row.paymentReference !== null &&
+          paymentReferenceKey(row.paymentReference) === paymentReferenceKey(reference),
+      ),
+    );
+  }
+  countedOnDay(_m: MarketContext, admin: Id<'Account'>, localDay: string) {
+    return Promise.resolve(
+      this.#standing()
+        .filter((row) => row.requestedBy === admin && row.localDay === localDay)
+        .reduce((sum, row) => sum + row.promoMinor + row.refundMinor, 0n),
+    );
+  }
+  async create(m: MarketContext, request: SettlementRequestRecord) {
+    if (
+      this.requests.some((row) => row.idempotencyKey === request.idempotencyKey) ||
+      (await this.hasPending(m, request.walletAccountId)) ||
+      (request.paymentReference !== null &&
+        (await this.paymentReferenceUsed(m, request.paymentReference)))
+    ) {
+      throw new Error('duplicate settlement request');
     }
-    this.rows.push(settlement);
+    this.requests.push(request);
+  }
+  decide(_m: MarketContext, id: Id<'WalletCreditSettlement'>, decision: SettlementDecision) {
+    const index = this.#at(id);
+    const row = this.requests[index];
+    if (row === undefined || row.status !== 'pending') return Promise.resolve(false);
+    this.requests[index] = { ...row, ...decision };
+    return Promise.resolve(true);
+  }
+  waiting(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      this.requests
+        .filter((row) => row.status === 'pending' && !this.#due(row, now))
+        .slice(0, limit),
+    );
+  }
+  duePending(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      this.requests
+        .filter((row) => row.status === 'pending' && this.#due(row, now))
+        .slice(0, limit)
+        .map((row) => row.id),
+    );
+  }
+  #due(row: SettlementRequestRecord, now: Temporal.Instant) {
+    return row.expiresAt !== null && row.expiresAt.epochNanoseconds <= now.epochNanoseconds;
+  }
+  addSettled(_m: MarketContext, request: SettlementRequestRecord, settledAt: Temporal.Instant) {
+    this.settled.push({ ...request, settledAt });
     return Promise.resolve();
+  }
+  findSettled(_m: MarketContext, id: Id<'WalletCreditSettlement'>) {
+    return Promise.resolve(this.settled.find((row) => row.id === id) ?? null);
+  }
+  lastSettledAt(_m: MarketContext, customer: Id<'Account'>) {
+    const rows = this.settled.filter((row) => row.customerAccountId === customer);
+    return Promise.resolve(rows[rows.length - 1]?.settledAt ?? null);
   }
 }

@@ -29,6 +29,7 @@ import { AdminCreditGiven } from '../domain/events';
 import { partsOf } from '../domain/credit-settlement';
 import { refusalFor, type WalletStatus } from '../domain/wallet-status';
 import type { AdminCreditRecord } from './ports/admin-credit.repository';
+import type { CreditSettlementRepository } from './ports/credit-settlement.repository';
 import { historyOf, type HistoryInput, type HistoryView } from './customer-flow';
 import { isActingAs } from './settings-flow';
 import type { AdminCreditDependencies } from './wallet-dependencies';
@@ -662,11 +663,17 @@ export interface CustomerWalletSummary {
   readonly dailyCap: bigint;
   /** What the calling admin has counted today toward the daily cap. */
   readonly usedToday: bigint;
+  /** A settlement of all of this credit waits for a second admin. */
+  readonly settlementWaits: boolean;
+}
+
+export interface CustomerWalletDependencies extends AdminCreditDependencies {
+  readonly settlements: Pick<CreditSettlementRepository, 'hasPending'>;
 }
 
 /** `ViewCustomerWallet`: a customer's balance and the caller's caps, for the issuing screen. */
 export async function viewCustomerWallet(
-  deps: AdminCreditDependencies,
+  deps: CustomerWalletDependencies,
   context: CallContext,
   input: { readonly customerAccountId: unknown },
 ): Promise<Result<CustomerWalletSummary, AdminCreditFailure>> {
@@ -718,6 +725,8 @@ export async function viewCustomerWallet(
         issueCap: limits.adminIssueCapMinor,
         dailyCap: limits.adminDailyCapMinor,
         usedToday,
+        settlementWaits:
+          wallet !== null && (await deps.settlements.hasPending(context.market, wallet.id)),
       });
     },
     { readOnly: true },

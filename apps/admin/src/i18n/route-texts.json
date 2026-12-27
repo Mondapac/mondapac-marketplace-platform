@@ -592,7 +592,8 @@
     "wallet.load-failed",
     "wallet.loading",
     "wallet.retry",
-    "wallet.settle"
+    "wallet.settle",
+    "wallet.settlements"
   ],
   "(shell)/settings/admin-alerts": [
     "admin-alerts-settings",

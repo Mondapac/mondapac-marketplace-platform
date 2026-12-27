@@ -2134,7 +2134,7 @@
         "seller-referrals": "Seller referrals to review"
       },
       "wallet": {
-        "credit-requests": "Wallet credit requests to decide"
+        "credit-requests": "Store credit requests and settlements to decide"
       },
       "customers": {
         "deletion-requests": "Account deletion requests"
@@ -18823,10 +18823,24 @@
       "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued.",
       "balance-changed": "The balance changed, so nothing was settled. Check the new amounts. If you already paid money back, compare it with the new amount before you confirm again.",
       "credit-held": "Some credit is set aside for an order, so nothing was settled.",
+      "settlement-pending": "A settlement for this customer already waits for a second admin.",
+      "payment-reference-used": "This payment reference was already used for another settlement. Check the reference.",
+      "settlement-not-found": "This settlement no longer exists.",
+      "settlement-decided": "Someone already decided this settlement.",
+      "settlement-expired": "This settlement expired, so it can no longer be decided. The credit is still in the wallet.",
+      "settlement-was-rejected": "A second admin rejected this settlement, so nothing was settled. Ask them why before you ask again.",
+      "settlement-was-expired": "This settlement expired before a second admin decided, so nothing was settled. You can ask again.",
+      "customer-not-found-settle": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Enable the account first.",
+      "customer-not-found-settle-decide": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Reject the settlement, or enable the account first.",
+      "balance-changed-settle-decide": "The customer's balance changed after this was asked for, so nothing was settled. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
+      "approver-is-requester-settle-decide": "You asked for this settlement. A different admin has to decide it.",
       "account-not-active-settle": "This customer's wallet is not active, so nothing was settled. Ask a Platform Administrator.",
       "validation-settle": "Check the details and try again.",
       "denied-settle": "You cannot settle store credit. Your account may lack permission, or you may be acting as a seller.",
-      "unavailable-settle": "We could not confirm this. Select Settle again: the same credit is never settled twice."
+      "unavailable-settle": "We could not confirm this. Select Settle again: the same credit is never settled twice.",
+      "validation-settle-decide": "Choose a reason.",
+      "denied-settle-decide": "You cannot decide settlements. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-settle-decide": "We could not confirm this. Check whether the settlement is still in the list, then try again."
     },
     "queue": {
       "tab": {},
@@ -18854,11 +18868,11 @@
         },
         "admin-issue-cap": {
           "name": "Most credit an admin gives alone, each time",
-          "help": "A larger credit needs a second admin. At zero, every credit does."
+          "help": "A larger credit needs a second admin, and so does settling more credit from refunds. At zero, every one does."
         },
         "admin-daily-cap": {
           "name": "Most credit an admin gives alone, each day",
-          "help": "Anything over it that day needs a second admin."
+          "help": "Anything over it that day needs a second admin. Settled credit is counted on its own, with the same limit."
         },
         "request-expiry-days": {
           "name": "Time to decide a credit request",
@@ -18877,6 +18891,7 @@
     "settle": {
       "title": "Settle the store credit of {name}",
       "body": "This removes all of this customer's store credit for good. Use it only when they want their account deleted and cannot spend the credit. No money is sent from here.",
+      "over-cap": "This is above the limit for one admin. A second admin must approve it. Until then the credit stays in the wallet and the customer can still spend it.",
       "promo": "Promotional credit (given up)",
       "refund": "Credit from refunds",
       "outcome": {
@@ -18898,16 +18913,76 @@
       "agreed": "The customer agreed to this in the ticket, and I understand it can't be undone.",
       "agreed-given-up": "The customer agreed in the ticket to give up {amount} of their own money, and I understand it can't be undone.",
       "confirm": "Settle {amount}",
+      "ask": "Ask to settle {amount}",
+      "waits": {
+        "title": "Sent for approval",
+        "body": "Nothing is settled yet. Another admin must check it and approve it.",
+        "expires": "It expires {when} if nobody decides."
+      },
       "error": {
         "outcome": "Choose whether the money was paid back or the customer gives it up.",
         "reference": "Enter 3 to 64 letters, numbers or . _ # / - with at least one letter, such as re_3Nx9. Never a card or account number.",
         "ticket": "Enter a ticket reference such as SUP-1042."
       },
       "stopped": {
+        "waits": "A settlement for this customer already waits for a second admin.",
         "held": "Some credit is set aside for an order. Finish or cancel that order first, then settle the rest.",
         "nothing": "There is no store credit left to settle.",
         "account": "This customer's wallet is not active, so it cannot be settled here. Ask a Platform Administrator.",
         "currency": "This wallet's currency is not supported here, so it cannot be settled. Ask a Platform Administrator."
+      }
+    },
+    "settlements": {
+      "title": "Settlements to approve",
+      "intro": "An admin asked to remove all the store credit of each of these customers, so that their account can be deleted. Nothing is removed until a second admin approves it.",
+      "row-name": "settlement of {amount} for {customer}",
+      "own": "You asked for one or more of these. A different admin has to decide them.",
+      "view-only": "You can see these settlements but not decide them. That needs the permission to approve store credit.",
+      "empty": "No settlements are waiting.",
+      "more": "More settlements are waiting. They show here once these are decided.",
+      "waiting": "{count, plural, one {# settlement of store credit waits} other {# settlements of store credit wait}} for a second admin.",
+      "waiting-more": "More than {count} settlements of store credit wait for a second admin.",
+      "open": "See settlements",
+      "col": {
+        "total": "Credit to remove",
+        "refund": "Credit from refunds",
+        "ticket": "Support ticket",
+        "expires": "Expires"
+      },
+      "outcome": {
+        "paid-back": "{amount} reported as paid back",
+        "given-up": "{amount} given up by the customer"
+      },
+      "approval-reason": {
+        "issue-cap": "The credit from refunds is above the limit for one admin",
+        "daily-cap": "Above the daily limit of the admin who asked"
+      },
+      "approve": {
+        "title": "Approve the settlement of {amount} for {customer}?",
+        "body": "All of this customer's store credit will be removed now. You cannot undo this.",
+        "check": "Before you approve, open the ticket and check that the customer agreed.",
+        "check-paid-back": "Before you approve, open the ticket and check that the customer agreed. Then find the payment and check that {amount} really went to this customer.",
+        "check-given-up": "Before you approve, open the ticket and check that the customer agreed to give up {amount} of their own money.",
+        "type-to-confirm": "Type the settlement ID {id} to confirm",
+        "step-up-note": "Next, you will be asked for your two-step code.",
+        "confirm": "Approve settlement"
+      },
+      "reject": {
+        "title": "Reject the settlement of {amount} for {customer}?",
+        "body": "The credit stays in the customer's wallet. Your reason is recorded with the decision.",
+        "paid-back": "The admin who asked says this money was already paid back. If that is true, the customer now has it twice: tell that admin.",
+        "confirm": "Reject settlement"
+      },
+      "reject-reason": {
+        "no-agreement": "The customer did not agree",
+        "payment-not-found": "The payment was not found",
+        "wrong-details": "Wrong details",
+        "duplicate": "Duplicate",
+        "policy": "Against policy"
+      },
+      "notice": {
+        "approve": "Settlement approved. The store credit was removed.",
+        "reject": "Settlement rejected. The store credit stays in the wallet."
       }
     }
   },

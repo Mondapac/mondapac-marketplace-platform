@@ -28,9 +28,16 @@ import { WALLET_EVENTS } from '../domain/events';
 import { ConfigWalletPolicy } from '../infrastructure/config-wallet-policy';
 import { viewCustomerWallet } from './admin-credit-flow';
 import { startingLimitsReader } from './testing/starting-limits';
+import type { WalletLimits } from './ports/wallet-policy';
 import type { SettleCreditDependencies, SettleCreditInput } from './settle-credit-flow';
+import { ApproveSettlement } from './use-cases/approve-settlement.use-case';
+import { ExpireSettlements } from './use-cases/expire-settlements.use-case';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
+import { LastSettledAt } from './use-cases/last-settled-at.use-case';
+import { ListWaitingSettlements } from './use-cases/list-waiting-settlements.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
+import { RejectSettlement } from './use-cases/reject-settlement.use-case';
+import { SettledCreditOf } from './use-cases/settled-credit-of.use-case';
 import { SettleCredit } from './use-cases/settle-credit.use-case';
 
 // Settling a customer's credit before their account is deleted, in memory, on both Market fixtures.
@@ -47,12 +54,14 @@ const id = <T extends string>(n: number): Id<T> => {
 const CUSTOMER = id<'Account'>(0xc1);
 const FOREIGN = id<'Account'>(0xc2);
 const ADMIN = id<'Account'>(0xa1);
+const SECOND = id<'Account'>(0xa2);
 const SETTLE = 'wallet.credit.settle';
 
 describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market %s", (code) => {
   const market = testMarketContext(code, 'default');
   const currency = markets.get(market.marketId).defaultCurrency;
   let clock: FixedClock;
+  let customers: FakeCustomerDirectory;
   let allowed: boolean;
   let gate: ReturnType<typeof createUseCaseGate>;
   let wallet: MemoryWallet;
@@ -60,6 +69,9 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
   let settlements: MemoryCreditSettlements;
   let audit: AuditEntry[];
   let asked: string[];
+  let subjects: (string | undefined)[];
+  let outbox: RecordingModuleOutbox;
+  let limits: Partial<WalletLimits>;
   let proven: boolean;
   let deps: SettleCreditDependencies;
 
@@ -72,6 +84,16 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       sellerId: null,
     }),
     'wallet-settle-abcd',
+  );
+  const second = testCallContext(
+    market,
+    testAuthenticatedActor(market, {
+      population: 'admin',
+      accountId: SECOND,
+      sessionId: id<'Session'>(0x62),
+      sellerId: null,
+    }),
+    'wallet-settle-second',
   );
   const system = testCallContext(market, 'system', 'wallet-settle-system');
   const switchTo = (status: 'off' | 'active' | 'paused' | 'frozen') => {
@@ -99,8 +121,12 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
     settlements = new MemoryCreditSettlements();
     audit = [];
     asked = [];
+    subjects = [];
+    outbox = new RecordingModuleOutbox(WALLET_EVENTS);
+    // High on purpose: the cases about the caps set their own.
+    limits = { adminIssueCapMinor: 1_000_000n, adminDailyCapMinor: 1_000_000n };
     proven = true;
-    const customers = new FakeCustomerDirectory();
+    customers = new FakeCustomerDirectory();
     customers.add(CUSTOMER, market.marketId);
     customers.add(FOREIGN, code === 'AU' ? 'ZZ' : 'AU');
     deps = {
@@ -108,7 +134,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       wallet,
       settings: setting,
       policy: new ConfigWalletPolicy(markets),
-      limits: startingLimitsReader(new ConfigWalletPolicy(markets)),
+      limits: startingLimitsReader(new ConfigWalletPolicy(markets), () => limits),
       review: new RecordingReview(),
       audit: {
         record: (_context, entry) => {
@@ -120,13 +146,14 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       clock,
       credits: new MemoryAdminCredits(),
       settlements,
-      outbox: new RecordingModuleOutbox(WALLET_EVENTS),
+      outbox,
       trail: unusedChangeTrail,
       identity: customers,
       people: new FakeCreditPeople(),
       stepUp: {
-        consume: (context, actionKey) => {
+        consume: (context, actionKey, subject) => {
           asked.push(actionKey);
+          subjects.push(subject);
           return Promise.resolve(
             proven
               ? ok({
@@ -178,7 +205,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
     return { available: record!.availableMinor, held: record!.heldMinor };
   };
   const nothingSettled = () => {
-    expect(settlements.rows).toHaveLength(0);
+    expect(settlements.requests).toHaveLength(0);
     expect(wallet.journals.some((j) => j.kind === 'settle')).toBe(false);
     expect(audit).toHaveLength(0);
   };
@@ -197,8 +224,12 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
         refundOutcome: null,
         paymentReference: null,
         ticketRef: 'SUP-1042',
-        settledBy: ADMIN,
-        settledAt: T0,
+        status: 'settled',
+        approvalReason: null,
+        requestedBy: ADMIN,
+        requestedAt: T0,
+        expiresAt: null,
+        decidedBy: null,
       },
     });
     if (!result.ok) return;
@@ -265,7 +296,7 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       ok: false,
       error: { code: 'idempotency.key-reused' },
     });
-    expect(settlements.rows).toHaveLength(1);
+    expect(settlements.requests).toHaveLength(1);
     expect(asked).toEqual([SETTLE]);
   });
 
@@ -335,7 +366,11 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
     proven = false;
     expect(await settle({ promo: '300' })).toEqual({
       ok: false,
-      error: { code: 'second-factor.required', actionKey: SETTLE },
+      error: {
+        code: 'second-factor.required',
+        actionKey: SETTLE,
+        subject: expect.stringMatching(new RegExp(`^${CUSTOMER}:[0-9a-f]{64}$`)) as unknown,
+      },
     });
     nothingSettled();
   });
@@ -387,5 +422,231 @@ describe.each([['AU'], ['ZZ']] as const)("settling a customer's credit in market
       ok: true,
       value: { available: 1000n, availablePromo: 300n, availableRefund: 700n },
     });
+  });
+
+  describe('above the caps of an admin', () => {
+    const LATER = { idempotencyKey: 'settle-key-0002' };
+    const approve = (settlementId: string, context = second) =>
+      new ApproveSettlement(gate, deps).execute(context, { settlementId });
+    const reject = (settlementId: string, reasonCode: unknown = 'no-agreement', context = second) =>
+      new RejectSettlement(gate, deps).execute(context, { settlementId, reasonCode });
+    const waiting = (context = second) =>
+      new ListWaitingSettlements(gate, {
+        ...deps,
+        probes: {
+          'wallet.credit.approve': { execute: () => Promise.resolve({ ok: allowed }) },
+        },
+      }).execute(context, {});
+    /** A refund of 101, one above the per-issue cap, that waits. */
+    const pending = async () => {
+      limits = { adminIssueCapMinor: 100n, adminDailyCapMinor: 1000n, adminRequestExpiryDays: 7 };
+      await grant('refund', 101n);
+      const filed = await settle({
+        refund: '101',
+        refundOutcome: 'paid-back',
+        paymentReference: 'Re_Abc1',
+      });
+      if (!filed.ok) throw new Error(filed.error.code);
+      return filed.value;
+    };
+
+    it('settles at once exactly at the caps, and files the first minor unit above', async () => {
+      limits = { adminIssueCapMinor: 100n, adminDailyCapMinor: 350n };
+      await grant('refund', 100n);
+      // Promotional credit has no per-issue cap here: it is only given up.
+      await grant('promo', 200n);
+      expect(
+        await settle({ promo: '200', refund: '100', refundOutcome: 'given-up' }),
+      ).toMatchObject({ ok: true, value: { status: 'settled' } });
+      await grant('promo', 51n);
+      expect(await settle({ promo: '51', ...LATER })).toMatchObject({
+        ok: true,
+        value: { status: 'pending', approvalReason: 'daily-cap' },
+      });
+      expect(balance().available).toBe(51n);
+      // Another admin has a day of their own.
+      expect(await settle({ promo: '51', idempotencyKey: 'settle-key-0003' }, second)).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-pending' },
+      });
+    });
+
+    it('moves nothing until a second admin approves, then empties the wallet and publishes it', async () => {
+      const filed = await pending();
+      expect(filed).toMatchObject({ status: 'pending', approvalReason: 'issue-cap' });
+      expect(filed.expiresAt).not.toBeNull();
+      expect(balance().available).toBe(101n);
+      expect(settlements.settled).toHaveLength(0);
+      expect(outbox.events).toHaveLength(0);
+      expect(audit).toMatchObject([
+        { action: 'wallet.credit-settlement.requested', after: { approvalReason: 'issue-cap' } },
+      ]);
+
+      expect(await approve(filed.id, admin)).toEqual({
+        ok: false,
+        error: { code: 'wallet.approver-is-requester' },
+      });
+      expect(await reject(filed.id, 'duplicate', admin)).toMatchObject({
+        error: { code: 'wallet.approver-is-requester' },
+      });
+      subjects = [];
+      expect(await approve(filed.id)).toMatchObject({
+        ok: true,
+        value: { status: 'approved', requestedBy: ADMIN, decidedBy: SECOND, decidedAt: T0 },
+      });
+      expect(subjects).toEqual([`approve:${filed.id}`]);
+      expect(balance()).toEqual({ available: 0n, held: 0n });
+      expect(movedTo()).toEqual({ credit_liability: -101n, refund_clearing: 101n });
+      expect(audit[1]).toMatchObject({
+        action: 'wallet.credit-settlement.approved',
+        after: { requestedBy: ADMIN },
+      });
+      expect(outbox.events.map((event) => event.type)).toEqual(['wallet.credit-settled.v1']);
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-decided' },
+      });
+    });
+
+    it('approves nothing for a disabled customer, who would get no email; rejecting still works', async () => {
+      const filed = await pending();
+      customers.add(CUSTOMER, market.marketId, 'customer', 'disabled');
+      subjects = [];
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.customer-not-found' },
+      });
+      expect(subjects).toEqual([]);
+      expect(balance().available).toBe(101n);
+      expect(outbox.events).toHaveLength(0);
+      expect(await reject(filed.id)).toMatchObject({ ok: true, value: { status: 'rejected' } });
+    });
+
+    it('checks everything again when it is approved: new credit, a hold, the switch, the code', async () => {
+      const filed = await pending();
+      proven = false;
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: {
+          code: 'second-factor.required',
+          actionKey: SETTLE,
+          subject: `approve:${filed.id}`,
+        },
+      });
+      proven = true;
+      await grant('promo', 1n);
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.balance-changed' },
+      });
+      switchTo('off');
+      expect(await approve(filed.id)).toMatchObject({ error: { code: 'wallet.disabled' } });
+      expect(settlements.settled).toHaveLength(0);
+      expect(settlements.requests[0]!.status).toBe('pending');
+    });
+
+    it('leaves the credit when it is rejected, and lets the payment and the wallet be used again', async () => {
+      const filed = await pending();
+      expect(await reject(filed.id, 'because')).toMatchObject({
+        error: { code: 'validation.failed', fields: [{ path: 'reasonCode' }] },
+      });
+      subjects = [];
+      expect(await reject(filed.id, 'wrong-details')).toMatchObject({
+        ok: true,
+        value: { status: 'rejected', decisionReason: 'wrong-details', decidedBy: SECOND },
+      });
+      expect(subjects).toEqual([`reject:${filed.id}`]);
+      expect(balance().available).toBe(101n);
+      expect(outbox.events).toHaveLength(0);
+      expect(
+        await settle({
+          refund: '101',
+          refundOutcome: 'paid-back',
+          paymentReference: 're_abc1',
+          ...LATER,
+        }),
+      ).toMatchObject({ ok: true, value: { status: 'pending' } });
+    });
+
+    it('takes a payment once, in any case and punctuation, and answers the same request again', async () => {
+      const filed = await pending();
+      expect(
+        await settle({ refund: '101', refundOutcome: 'paid-back', paymentReference: 'Re_Abc1' }),
+      ).toEqual({ ok: true, value: filed });
+      expect(await approve(filed.id)).toMatchObject({ ok: true });
+      await grant('refund', 5n);
+      expect(
+        await settle({
+          refund: '5',
+          refundOutcome: 'paid-back',
+          paymentReference: 're-ABC1.',
+          ...LATER,
+        }),
+      ).toEqual({ ok: false, error: { code: 'wallet.payment-reference-used' } });
+    });
+
+    it('expires when nobody decides, and then nobody can', async () => {
+      const filed = await pending();
+      const sweep = () => new ExpireSettlements(gate, deps).execute(system, {});
+      expect(await sweep()).toEqual({ ok: true, value: { expired: 0, failed: [] } });
+      clock.set(filed.expiresAt!);
+      expect(await approve(filed.id)).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-expired' },
+      });
+      expect(await waiting()).toMatchObject({ ok: true, value: { entries: [] } });
+      expect(await sweep()).toEqual({ ok: true, value: { expired: 1, failed: [] } });
+      expect(settlements.requests[0]).toMatchObject({ status: 'expired', decidedBy: null });
+      expect(audit[1]).toMatchObject({ action: 'wallet.credit-settlement.expired' });
+      expect(await new ExpireSettlements(gate, deps).execute(admin, {})).toMatchObject({
+        ok: false,
+      });
+    });
+
+    it('shows what waits, and who may decide', async () => {
+      const filed = await pending();
+      expect(await waiting()).toMatchObject({
+        ok: true,
+        value: { entries: [{ id: filed.id, own: false, canDecide: true }], more: false },
+      });
+      expect(await waiting(admin)).toMatchObject({
+        value: { entries: [{ own: true, canDecide: false }] },
+      });
+      expect(await approve(id(0xdead))).toEqual({
+        ok: false,
+        error: { code: 'wallet.settlement-not-found' },
+      });
+    });
+  });
+
+  it('tells the system what was settled and when, never the payment', async () => {
+    const last = () => new LastSettledAt(gate, { ...deps }).execute(system, { customer: CUSTOMER });
+    expect(await last()).toEqual({ ok: true, value: null });
+    await grant('refund', 700n);
+    const done = await settle({
+      refund: '700',
+      refundOutcome: 'paid-back',
+      paymentReference: 're_3Nx9',
+    });
+    if (!done.ok) throw new Error(done.error.code);
+    expect(outbox.events).toMatchObject([
+      { type: 'wallet.credit-settled.v1', payload: { settlementId: done.value.id } },
+    ]);
+    expect(await last()).toEqual({ ok: true, value: T0 });
+    const read = new SettledCreditOf(gate, deps);
+    expect(await read.execute(system, { settlementId: done.value.id })).toEqual({
+      ok: true,
+      value: {
+        customerAccountId: CUSTOMER,
+        promo: null,
+        refund: money(700n, currency),
+        refundOutcome: 'paid-back',
+      },
+    });
+    expect(await read.execute(system, { settlementId: id(0xdead) })).toEqual({
+      ok: true,
+      value: null,
+    });
+    expect(await read.execute(admin, { settlementId: done.value.id })).toMatchObject({ ok: false });
   });
 });

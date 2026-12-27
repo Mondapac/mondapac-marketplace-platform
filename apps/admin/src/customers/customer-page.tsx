@@ -779,6 +779,7 @@ export function CustomerPage({
           customerId={accountId}
           customerName={title}
           csrfToken={csrfToken}
+          zone={zone}
           onClose={() => setSettling(false)}
           onSettled={() => {
             setSettling(false);

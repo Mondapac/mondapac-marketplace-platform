@@ -118,6 +118,13 @@ class Facades {
       return Promise.resolve(this.obligations);
     },
   };
+  settledAt: Result<Temporal.Instant | null, { code: 'access.denied' }> = ok(null);
+  readonly settlement = {
+    lastSettledAt: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`wallet.settled:${accountId}`);
+      return Promise.resolve(this.settledAt);
+    },
+  };
   readonly wallet = {
     ownBalanceOf: (context: CallContext) => {
       this.calls.push('wallet.own');
@@ -328,6 +335,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       outbox,
       identity: facades.identity,
       wallet: facades.wallet,
+      settlement: facades.settlement,
       ordering: facades.ordering,
       engagement: facades.engagement,
       reviews: facades.reviews,
@@ -733,6 +741,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       expect(facades.calls).toEqual([
         `ordering.of:${BUYER}`,
         `wallet.of:${BUYER}`,
+        `wallet.settled:${BUYER}`,
         `identity.end-all:${BUYER}`,
         `ordering.of:${BUYER}`,
         `wallet.of:${BUYER}`,
@@ -1001,6 +1010,36 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       expect(await run()).toEqual(ok({ completed: 0, blocked: 1, failed: 0 }));
       facades.balance = ok({ available: money(0n), held: money(0n) });
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+    });
+
+    it('waits a day after the credit was settled, so that the email about it goes out first', async () => {
+      await due();
+      facades.settledAt = err({ code: 'access.denied' });
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      facades.settledAt = ok(clock.now().subtract({ hours: 23, minutes: 59 }));
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 1, failed: 0 }));
+      expect(facades.calls.some((c) => c.startsWith('identity.'))).toBe(false);
+      expect(rowsOf()[0]?.status).toBe('pending');
+      facades.settledAt = ok(clock.now().subtract({ hours: 24 }));
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+    });
+
+    it('waits for that day too when an earlier run stopped after its claim, but not once the account is erased', async () => {
+      await resumable();
+      facades.settledAt = ok(clock.now().subtract({ hours: 1 }));
+      facades.exists = err({ code: 'access.denied' });
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]?.status).toBe('executing');
+      facades.exists = ok({ exists: false });
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+    });
+
+    it('hands the claim back when it has to wait and the account still exists', async () => {
+      await resumable();
+      facades.settledAt = ok(clock.now().subtract({ hours: 1 }));
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 1, failed: 0 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'pending', claimedAt: null });
+      expect(facades.calls.some((c) => c.startsWith('identity.erase'))).toBe(false);
     });
 
     it('a cancelled request is never executed', async () => {

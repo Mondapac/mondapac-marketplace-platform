@@ -1866,6 +1866,13 @@
     }
   },
   {
+    "type": "wallet.credit-settled.v1",
+    "aggregateType": "credit-settlement",
+    "fields": {
+      "settlementId": "id"
+    }
+  },
+  {
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {

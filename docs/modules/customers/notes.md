@@ -1170,3 +1170,9 @@ group is described in docs/modules/promotions/notes.md.
 `customers.count-deletion-requests` (`customers.account-deletion-requests.view`, platform admins
 only) counts the pending deletions through the new `CustomersWorkQueueFacade`. `oldestAt` is the
 nearest scheduled date, not the request date. No account id, ticket or reason is read.
+
+## A deletion waits a day after store credit was settled (27 Dec 2026)
+
+The buyer gets an email when support settles their store credit, and a due deletion would erase the address first. So the
+deletion job waits until 24 hours after the last settlement (`SETTLED_WAIT_HOURS`, port `SettlementPeer`, answered by the wallet's
+`WALLET_SETTLEMENT_FACADE.lastSettledAt`) and tries again by itself. If the wallet cannot answer, the deletion waits too.

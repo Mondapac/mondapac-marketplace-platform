@@ -1,7 +1,7 @@
 import type { ApiFailure } from '../api/client.ts';
 
 /** The screens a refusal is shown on; a few codes read differently on each. */
-export type WalletContext = 'settings' | 'issue' | 'decide' | 'settle';
+export type WalletContext = 'settings' | 'issue' | 'decide' | 'settle' | 'settle-decide';
 
 const COMMON: Readonly<Record<string, string>> = {
   'wallet.cannot-turn-off-with-history': 'cannot-turn-off-with-history',
@@ -18,6 +18,11 @@ const COMMON: Readonly<Record<string, string>> = {
   'wallet.credit-request-not-found': 'request-not-found',
   'wallet.balance-changed': 'balance-changed',
   'wallet.credit-held': 'credit-held',
+  'wallet.settlement-pending': 'settlement-pending',
+  'wallet.payment-reference-used': 'payment-reference-used',
+  'wallet.settlement-not-found': 'settlement-not-found',
+  'wallet.settlement-decided': 'settlement-decided',
+  'wallet.settlement-expired': 'settlement-expired',
   'idempotency.key-reused': 'key-reused',
   'validation.failed': 'validation',
   'access.denied': 'denied',
@@ -33,7 +38,16 @@ export function walletProblemOf(failure: ApiFailure, context: WalletContext): st
       return 'not-active';
     }
     if (context === 'decide' && named === 'cap-exceeded') return 'cap-exceeded-decide';
-    if (context === 'settle' && named === 'account-not-active') return `${named}-settle`;
+    if ((context === 'settle' || context === 'settle-decide') && named === 'account-not-active') {
+      return `${named}-settle`;
+    }
+    if (context === 'settle' && named === 'customer-not-found') return `${named}-settle`;
+    if (
+      context === 'settle-decide' &&
+      ['balance-changed', 'approver-is-requester', 'customer-not-found'].includes(named)
+    ) {
+      return `${named}-settle-decide`;
+    }
     return named;
   }
   if (

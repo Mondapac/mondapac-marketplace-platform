@@ -50,6 +50,11 @@ const send = async (page) => {
   await page.getByRole('button', { name: /^Settle \$/ }).click();
   await page.getByRole('dialog').getByRole('alert').waitFor();
 };
+const decide = async (page, name) => {
+  await page.getByRole('button', { name: /^Actions for .*Sara/ }).click();
+  await page.getByRole('menuitem', { name }).click();
+  await page.getByRole('dialog').waitFor();
+};
 // Name of the shot: the wallet of the stub, and what to do before the screenshot.
 const shots = {
   blocked: ['both', open],
@@ -88,11 +93,29 @@ const shots = {
     },
   ],
   held: ['held', settle],
+  'over-cap': ['big', settle],
+  waits: [
+    'big',
+    async (page) => {
+      await settle(page);
+      await page.getByRole('radio', { name: /^I have paid/ }).check();
+      await page.getByLabel('Payment reference').fill('re_3Nx9');
+      await page.getByLabel('Support ticket').fill('SUP-1042');
+      await page.getByRole('checkbox').check();
+      await page.getByRole('button', { name: /^Ask to settle/ }).click();
+      await page.getByText('Sent for approval').waitFor();
+    },
+  ],
+  queue: ['both&queue', (page) => page.getByText('SUP-1042').waitFor()],
+  'queue-empty': ['none&queue', (page) => page.getByText('No settlements are waiting.').waitFor()],
+  approve: ['both&queue', (page) => decide(page, 'Approve…')],
+  reject: ['both&queue', (page) => decide(page, 'Reject…')],
 };
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 360]) {
     const page = await browser.newPage({ viewport: { width, height: 860 }, colorScheme: scheme });
     for (const [name, [wallet, act]] of Object.entries(shots)) {
+      if (process.env.SHOTS && !process.env.SHOTS.split(',').includes(name)) continue;
       await page.goto(`http://localhost:${port}/?wallet=${wallet}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),

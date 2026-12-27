@@ -1,3 +1,4 @@
+import { Banner } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { VIEW_KEY } from '../../../src/customers/security-types.ts';
@@ -9,7 +10,13 @@ import { panelConfig } from '../../../src/server/config.ts';
 import { serverGet } from '../../../src/server/server-fetch.ts';
 import { localZone } from '../../../src/shared/format.ts';
 import type { CreditAsk } from '../../../src/wallet/give-credit-dialog.tsx';
-import { CREDIT_ISSUE, CREDIT_VIEW, SETTINGS_VIEW } from '../../../src/wallet/types.ts';
+import {
+  CREDIT_ISSUE,
+  CREDIT_VIEW,
+  SETTINGS_VIEW,
+  SETTLEMENTS_HREF,
+  type WaitingSettlements,
+} from '../../../src/wallet/types.ts';
 import { WalletPage } from '../../../src/wallet/wallet-page.tsx';
 
 export async function generateMetadata() {
@@ -56,13 +63,17 @@ export default async function StoreCreditPage({
     : (OLD_STATUS_VIEWS.find((entry) => entry === old) ?? 'pending');
   // List paging (settings): page numbers only when the Market says so; a value that cannot be
   // read (or may not be read) means Previous and next.
-  const [t, mode, host] = await Promise.all([
+  // The settlements that wait for a second admin: a short queue on a page of its own. When it cannot
+  // be read the list still opens, without the line about them.
+  const [t, mode, waiting, host] = await Promise.all([
     getTranslations(),
     serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
+    serverGet<WaitingSettlements>('wallet/admin/settlements/waiting'),
     headers(),
   ]);
   const paging = mode.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next';
   const marketId = panelHostFor(panelConfig(), host.get('host'))?.marketId ?? '';
+  const settlements = waiting.kind === 'ok' ? waiting.body : null;
   return (
     <WalletPage
       activeId="store-credit"
@@ -71,22 +82,37 @@ export default async function StoreCreditPage({
       // The code dialog says it itself.
       stepUpNote={false}
       body={(session, keys) => (
-        <CreditRequestsList
-          // A link to another view is a fresh list.
-          key={view}
-          initialView={view}
-          initialAsk={ask}
-          can={{
-            issue: keys.has(CREDIT_ISSUE),
-            customers: keys.has(VIEW_KEY),
-            settings: keys.has(SETTINGS_VIEW),
-          }}
-          paging={paging}
-          accountId={session.accountId}
-          csrfToken={session.csrfToken}
-          marketId={marketId}
-          zone={localZone(session.timezone, session.marketTimezone)}
-        />
+        <>
+          {settlements === null || settlements.entries.length === 0 ? null : (
+            <Banner tone="attention">
+              {t(
+                settlements.more ? 'wallet.settlements.waiting-more' : 'wallet.settlements.waiting',
+                {
+                  count: settlements.entries.length,
+                },
+              )}{' '}
+              <a className="font-medium text-link underline" href={SETTLEMENTS_HREF}>
+                {t('wallet.settlements.open')}
+              </a>
+            </Banner>
+          )}
+          <CreditRequestsList
+            // A link to another view is a fresh list.
+            key={view}
+            initialView={view}
+            initialAsk={ask}
+            can={{
+              issue: keys.has(CREDIT_ISSUE),
+              customers: keys.has(VIEW_KEY),
+              settings: keys.has(SETTINGS_VIEW),
+            }}
+            paging={paging}
+            accountId={session.accountId}
+            csrfToken={session.csrfToken}
+            marketId={marketId}
+            zone={localZone(session.timezone, session.marketTimezone)}
+          />
+        </>
       )}
     />
   );

@@ -398,6 +398,7 @@ describe.each(TEST_MARKETS)(
             return Promise.resolve(ok({ code: 'erased' as const }));
           },
         },
+        settlement: { lastSettledAt: () => Promise.resolve(ok(null)) },
         wallet: {
           ownBalanceOf: () => Promise.resolve(ok({ available: zero, held: zero })),
           balanceOf: () => Promise.resolve(ok({ available: zero, held: zero })),

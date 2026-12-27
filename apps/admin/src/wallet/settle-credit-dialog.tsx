@@ -15,10 +15,17 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { TICKET_PATTERN } from '../account-deletion/types.ts';
 import { callApi } from '../api/client.ts';
+import { shortInstantInZone } from '../shared/format.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
 import { decimalsOf, formatMinor } from './money.ts';
-import { REFUND_OUTCOMES, type CustomerWallet, type RefundOutcome } from './types.ts';
+import {
+  REFUND_OUTCOMES,
+  SETTLEMENTS_HREF,
+  type CreditSettlement,
+  type CustomerWallet,
+  type RefundOutcome,
+} from './types.ts';
 
 const FORM_ID = 'settle-credit';
 const PAYMENT_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._#/-]{2,63}$/;
@@ -47,18 +54,22 @@ type Load =
  * Settles all the store credit a customer has left, so that it does not stop the deletion of the
  * account. Final: the dialog is its own confirmation (what goes, that it cannot be undone, the
  * customer's agreement). It sends the amounts it shows; when they changed meanwhile the API
- * settles nothing and the dialog shows the new ones.
+ * settles nothing and the dialog shows the new ones. Above the caps the API keeps it as a request
+ * for a second admin: the dialog then says that nothing moved yet and where it waits.
  */
 export function SettleCreditDialog({
   customerId,
   customerName,
   csrfToken,
+  zone,
   onClose,
   onSettled,
 }: {
   readonly customerId: string;
   readonly customerName: string;
   readonly csrfToken: string;
+  /** The IANA zone the expiry of a request is shown in (ADR-0005). */
+  readonly zone: string;
   readonly onClose: () => void;
   readonly onSettled: () => void;
 }) {
@@ -76,6 +87,8 @@ export function SettleCreditDialog({
   // Counts the failed answers: each takes focus to its banner once, typing afterwards does not.
   const [alerts, setAlerts] = useState(0);
   const [pending, setPending] = useState(false);
+  // Kept for a second admin: what the API answered.
+  const [waiting, setWaiting] = useState<CreditSettlement | null>(null);
   const busy = useRef(false);
   // One key per request as sent: a retry after a lost answer keeps it, a changed request does not.
   const key = useRef<{ readonly of: string; readonly value: string } | null>(null);
@@ -111,14 +124,22 @@ export function SettleCreditDialog({
       ? null
       : !known
         ? 'currency'
-        : wallet.held !== '0'
-          ? 'held'
-          : wallet.available === '0'
-            ? 'nothing'
-            : wallet.accountStatus === 'active'
-              ? null
-              : 'account';
-  const canSettle = wallet !== null && stopped === null;
+        : wallet.settlementWaits
+          ? 'waits'
+          : wallet.held !== '0'
+            ? 'held'
+            : wallet.available === '0'
+              ? 'nothing'
+              : wallet.accountStatus === 'active'
+                ? null
+                : 'account';
+  const canSettle = wallet !== null && stopped === null && waiting === null;
+  // Surely above a cap. The admin's other settlements of the day count too, and the API knows them:
+  // it decides, and may answer "waits" where this says nothing.
+  const overCap =
+    wallet !== null &&
+    (BigInt(wallet.availableRefund) > BigInt(wallet.issueCap) ||
+      BigInt(wallet.available) > BigInt(wallet.dailyCap));
 
   function alertOf(next: string) {
     setProblem(next);
@@ -158,7 +179,7 @@ export function SettleCreditDialog({
     }
     busy.current = true;
     setPending(true);
-    const result = await guarded(
+    const result = await guarded<CreditSettlement>(
       'POST',
       `wallet/admin/customers/${encodeURIComponent(customerId)}/settlements`,
       { ...request, idempotencyKey: key.current.value },
@@ -167,7 +188,15 @@ export function SettleCreditDialog({
     busy.current = false;
     setPending(false);
     if (result.ok) {
-      onSettled();
+      const { status } = result.body;
+      if (status === 'pending') setWaiting(result.body);
+      else if (status === 'rejected' || status === 'expired') {
+        // The answer of an earlier press was lost, and that request came to nothing meanwhile. The
+        // next one is a new request.
+        key.current = null;
+        setAgreed(false);
+        alertOf(`settlement-was-${status}`);
+      } else onSettled();
       return;
     }
     if (isStepUpCancelled(result)) return;
@@ -216,7 +245,7 @@ export function SettleCreditDialog({
               loading={pending}
               disabled={!agreed}
             >
-              {t('settle.confirm', { amount: money(wallet.available) })}
+              {t(overCap ? 'settle.ask' : 'settle.confirm', { amount: money(wallet.available) })}
             </Button>
           ) : null}
         </>
@@ -230,7 +259,9 @@ export function SettleCreditDialog({
             </Banner>
           </div>
         )}
-        {load.state === 'loading' ? (
+        {waiting !== null ? (
+          <SettlementWaits settlement={waiting} zone={zone} />
+        ) : load.state === 'loading' ? (
           <FormSkeleton label={t('loading')} slowLabel={tr('slow')} sections={[{ fields: 3 }]} />
         ) : load.state === 'failed' ? (
           <LoadError
@@ -249,6 +280,9 @@ export function SettleCreditDialog({
         ) : (
           <>
             {stopped === null ? <p>{t('settle.body')}</p> : null}
+            {stopped === null && overCap ? (
+              <Banner tone="attention">{t('settle.over-cap')}</Banner>
+            ) : null}
             <DataList
               missing=""
               rows={[
@@ -268,6 +302,12 @@ export function SettleCreditDialog({
             {stopped === null ? null : (
               <Banner tone={stopped === 'nothing' ? 'info' : 'attention'}>
                 {t(`settle.stopped.${stopped}`)}
+                {stopped === 'waits' ? (
+                  <>
+                    {' '}
+                    <SettlementsLink />
+                  </>
+                ) : null}
               </Banner>
             )}
           </>
@@ -349,5 +389,45 @@ export function SettleCreditDialog({
         )}
       </div>
     </Dialog>
+  );
+}
+
+/** What the dialog says once the request waits; it takes the focus, the form is gone. */
+function SettlementWaits({
+  settlement,
+  zone,
+}: {
+  readonly settlement: CreditSettlement;
+  readonly zone: string;
+}) {
+  const t = useTranslations('wallet');
+  const locale = useLocale();
+  const ref = useRef<HTMLDivElement>(null);
+  useEffect(() => ref.current?.focus(), []);
+  return (
+    <div ref={ref} tabIndex={-1} className="flex flex-col gap-4 outline-none">
+      <Banner tone="info" title={t('settle.waits.title')}>
+        {t('settle.waits.body')}
+      </Banner>
+      {settlement.expiresAt === null ? null : (
+        <p>
+          {t('settle.waits.expires', {
+            when: shortInstantInZone(settlement.expiresAt, locale, zone),
+          })}
+        </p>
+      )}
+      <p>
+        <SettlementsLink />
+      </p>
+    </div>
+  );
+}
+
+function SettlementsLink() {
+  const t = useTranslations('wallet');
+  return (
+    <a className="font-medium text-link underline" href={SETTLEMENTS_HREF}>
+      {t('settlements.open')}
+    </a>
   );
 }
