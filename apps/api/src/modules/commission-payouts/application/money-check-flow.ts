@@ -10,7 +10,7 @@ import {
   nightOf,
   SILENT_DAYS,
   stopsTheNight,
-  MONEY_CHECKS,
+  STRIPE_CHECKS,
   type Coverage,
   type DueDay,
   type FoundDifference,
@@ -18,7 +18,7 @@ import {
   type Night,
   type StoredDifference,
 } from '../domain/money-check';
-import { alertMoneyCheck, writeFound } from './money-check-writer';
+import { alertMoneyCheck, writeFound, writeRun } from './money-check-writer';
 import type { MoneyCheckDependencies } from './payout-dependencies';
 import { comparePayouts, postMissing, type MissingPosting } from './payout-money-check';
 import { LOOK_AGAIN_AT_ONCE, type MoneyCheckAnswer } from './ports/money-check-source';
@@ -169,7 +169,7 @@ async function withPayouts(
   };
 }
 
-/** One check of one day: its run, what it found, the holds and the alerts, in one unit. */
+/** Stores the answer of one check of one day. */
 async function writeDay(
   pass: Pass,
   due: DueDay,
@@ -179,55 +179,22 @@ async function writeDay(
   lostDay: boolean,
 ): Promise<void> {
   const { deps, context, night, zone, summary } = pass;
-  const { market } = context;
-  const at = deps.clock.now();
-  const written = await deps.unitOfWork.run<Awaited<ReturnType<typeof writeFound>> | null, never>(
-    market,
-    async () => {
-      const run = {
-        id: deps.ids.next<'MoneyCheckRun'>(),
-        check,
-        day: due.day,
-        ...dayWindow(due.day, zone),
-        startedAt,
-        finishedAt: at,
-      };
-      if (answer.state === 'not-run') {
-        // Asked again every hour, told once a night.
-        const told = await deps.moneyChecks.hasFailedSince(market, check, night.begins);
-        await deps.moneyChecks.insertRun(market, { ...run, outcome: answer });
-        if (!told) await alertMoneyCheck(deps, context, check, 'not-run');
-        return ok(null);
-      }
-      const result = await writeFound(deps, context, {
-        check,
-        day: due.day,
-        found: answer.differences,
-        gone: [],
-        at,
-      });
-      await deps.moneyChecks.insertRun(market, {
-        ...run,
-        outcome: {
-          state: 'done',
-          compared: answer.compared,
-          found: result.found,
-          truncated: result.truncated,
-        },
-      });
-      if (lostDay) await alertMoneyCheck(deps, context, check, 'day-missed');
-      return ok(result);
-    },
-    { timeoutMs: MAX_UNIT_TIMEOUT_MS },
-  );
-  if (!written.ok) return;
-  if (written.value === null) {
+  const written = await writeRun(deps, context, {
+    check,
+    day: due.day,
+    night,
+    zone,
+    startedAt,
+    answer,
+    lostDay,
+  });
+  if (written === null) {
     summary.checksNotRun += 1;
     return;
   }
-  summary.found += written.value.found;
-  summary.fresh += written.value.fresh;
-  summary.heldSellers += written.value.heldSellers;
+  summary.found += written.found;
+  summary.fresh += written.fresh;
+  summary.heldSellers += written.heldSellers;
 }
 
 /** `stop`: no other day would have an answer either. `silent`: Stripe did not answer on this one. */
@@ -343,12 +310,20 @@ async function lookAgain(pass: Pass): Promise<void> {
   const { market } = context;
   const live = await deps.unitOfWork.run<readonly StoredDifference[], never>(
     market,
-    async () => ok(await deps.moneyChecks.liveNotSeenSince(market, night.begins, LOOKED_AT_AGAIN)),
+    async () =>
+      ok(
+        await deps.moneyChecks.liveNotSeenSince(
+          market,
+          STRIPE_CHECKS,
+          night.begins,
+          LOOKED_AT_AGAIN,
+        ),
+      ),
     { readOnly: true },
   );
   if (!live.ok || live.value.length === 0) return;
   const judged = await judgeAgain(pass, live.value);
-  for (const check of MONEY_CHECKS) {
+  for (const check of STRIPE_CHECKS) {
     const ofCheck = judged.filter(({ was }) => was.check === check);
     if (ofCheck.length === 0) continue;
     const written = await keep(pass, `${check} again`, check, async () => {
@@ -422,7 +397,7 @@ export async function checkMoney(
   const lostDays = new Set(
     firstDay === null
       ? []
-      : MONEY_CHECKS.filter((check) => hasLostDay(check, night, firstDay, coverage)),
+      : STRIPE_CHECKS.filter((check) => hasLostDay(check, night, firstDay, coverage)),
   );
 
   const lastStart = startedAt.add(START_DAYS_FOR);

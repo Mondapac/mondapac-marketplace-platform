@@ -20,7 +20,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees)",
+        "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)",
         "reason": "enumOf(difference|not-run|day-missed|truncated|many-sellers|not-stored)"
       }
     },

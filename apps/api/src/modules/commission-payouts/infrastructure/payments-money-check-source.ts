@@ -12,10 +12,13 @@ import type {
   MoneyCheckSource,
 } from '../application/ports/money-check-source';
 import {
+  isBookCheck,
   STRIPE_KINDS,
+  STRIPE_SUBJECTS,
   type FoundDifference,
-  type MoneyCheckName,
   type MoneyDifferenceKind,
+  type MoneySubjectType,
+  type StripeCheckName,
 } from '../domain/money-check';
 
 const toFound = (difference: MoneyDifference): FoundDifference => ({
@@ -32,6 +35,9 @@ const toAnswer = (answer: Answer): MoneyCheckAnswer =>
 const isStripeKind = (kind: MoneyDifferenceKind): kind is (typeof STRIPE_KINDS)[number] =>
   (STRIPE_KINDS as readonly string[]).includes(kind);
 
+const isStripeSubject = (type: MoneySubjectType): type is (typeof STRIPE_SUBJECTS)[number] =>
+  (STRIPE_SUBJECTS as readonly string[]).includes(type);
+
 /** {@link MoneyCheckSource} on payments' money check, called as the system. */
 export class PaymentsMoneyCheckSource implements MoneyCheckSource {
   constructor(private readonly payments: PaymentsMoneyCheckFacade) {}
@@ -42,7 +48,7 @@ export class PaymentsMoneyCheckSource implements MoneyCheckSource {
   ): Promise<MoneyCheckDay | 'unavailable'> {
     const result = await this.payments.checkDay(context, request);
     if (!result.ok) return 'unavailable';
-    const checks: Partial<Record<MoneyCheckName, MoneyCheckAnswer>> = {};
+    const checks: Partial<Record<StripeCheckName, MoneyCheckAnswer>> = {};
     for (const check of request.checks) {
       const answer = result.value.checks[check];
       if (answer !== undefined) checks[check] = toAnswer(answer);
@@ -58,7 +64,9 @@ export class PaymentsMoneyCheckSource implements MoneyCheckSource {
   ): Promise<readonly LookAgainAnswer[] | 'unavailable'> {
     const result = await this.payments.lookAgain(context, {
       subjects: differences.flatMap(({ check, kind, subjectType, subjectRef, providerRef }) =>
-        isStripeKind(kind) ? [{ check, kind, subjectType, subjectRef, providerRef }] : [],
+        isStripeKind(kind) && !isBookCheck(check) && isStripeSubject(subjectType)
+          ? [{ check, kind, subjectType, subjectRef, providerRef }]
+          : [],
       ),
       deadline,
     });

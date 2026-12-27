@@ -5,7 +5,7 @@ import type { StepUpActionDeclaration } from '../../../platform/authz';
  * are admin actions: a platform admin presents a fresh two-step code
  * (`POST identity/admin/step-up/verify`) before setting or removing a seller's commission rate,
  * changing a seller's payout terms, placing or releasing a payout hold, deciding who bears a
- * lost chargeback, or approving a payout. Guarded on the routes with `@RequiresStepUp`;
+ * lost chargeback, closing a difference of a money check, or approving a payout. Guarded on the routes with `@RequiresStepUp`;
  * the guard refuses an acting-as session. Approving a payout binds a subject instead (the payout,
  * the total and the reason above the limit, accounting 0.4): a code given for one amount never opens
  * another, and the use case, which alone knows the subject, checks and spends it. The keys are those of the protected permissions.
@@ -37,6 +37,12 @@ export const COMMISSION_PAYOUTS_STEP_UP_ACTIONS: readonly StepUpActionDeclaratio
   },
   {
     key: 'commission-payouts.dispute.attribute',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+  },
+  {
+    key: 'commission-payouts.money-check.close',
     defaultRequired: true,
     locked: true,
     audience: 'admin',

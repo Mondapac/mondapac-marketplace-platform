@@ -9,6 +9,7 @@ import type { MoneyCheckRun } from '../../src/modules/commission-payouts/applica
 import {
   coverageKey,
   dayWindow,
+  STRIPE_CHECKS,
   type FoundDifference,
 } from '../../src/modules/commission-payouts/domain/money-check';
 import {
@@ -212,7 +213,7 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
     expect(back!.lastFoundAt.toString()).toBe(again.add({ hours: 1 }).toString());
 
     const live = (before: Temporal.Instant) =>
-      value(market, () => store.liveNotSeenSince(market, before, 1000));
+      value(market, () => store.liveNotSeenSince(market, STRIPE_CHECKS, before, 1000));
     expect((await live(again)).map(({ id }) => id)).not.toContain(row!.id);
     expect((await live(again.add({ hours: 2 }))).map(({ id }) => id)).toContain(row!.id);
 
@@ -286,6 +287,12 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       currency: of,
       state,
     });
+    const BOOKS = {
+      check: 'seller-ledger',
+      kind: 'journal-cash',
+      subjectType: 'payout',
+      providerRef: null,
+    } as const;
     const good: Partial<FoundDifference>[] = [
       { kind: 'only-at-stripe', ours: null },
       { kind: 'only-here', stripe: null, providerRef: null },
@@ -293,6 +300,24 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       { kind: 'state', ours: side(1n, 'none'), stripe: side(1n, 'executed') },
       { kind: 'payout-amount', ours: side(1n), stripe: side(1n, null, 'EUR') },
       { kind: 'account', ours: side(1n), stripe: side(1n) },
+      // A book of ours that is wrong can be below zero.
+      { ...BOOKS, ours: side(-5n), stripe: side(0n) },
+      {
+        ...BOOKS,
+        check: 'store-credit',
+        kind: 'credit-lots',
+        subjectType: 'wallet-account',
+        ours: side(1n),
+        stripe: side(2n),
+      },
+      {
+        ...BOOKS,
+        check: 'commission-rewards',
+        kind: 'reward-entries',
+        subjectType: 'commission-reward',
+        ours: side(1n),
+        stripe: side(2n),
+      },
     ];
     for (const over of good) {
       expect([over.kind, await insert(difference(over)).then(() => 'stored')]).toEqual([
@@ -314,6 +339,16 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       { kind: 'other' as never },
       { check: 'other' as never },
       { subjectType: 'buyer' as never },
+      // The kinds and subjects of a book check are its own, and it knows no Stripe object.
+      { check: 'seller-ledger' },
+      { check: 'seller-ledger', kind: 'journal-cash', subjectType: 'payout' },
+      { kind: 'order-paid' },
+      { ...BOOKS, kind: 'reward-entries' },
+      { ...BOOKS, subjectType: 'refund' },
+      { ...BOOKS, ours: side(1n), stripe: null },
+      { ...BOOKS, ours: side(1n), stripe: side(1n) },
+      { ...BOOKS, ours: side(1n), stripe: side(2n, null, 'EUR') },
+      { ...BOOKS, ours: side(1n, 'paid'), stripe: side(2n) },
     ];
     for (const over of bad) {
       await expect(insert(difference(over))).rejects.toThrow();
@@ -332,7 +367,9 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
         ),
       );
     expect(await set('stripe_minor = 100', sql)).toBe(NO_PRIVILEGE);
-    expect(await set(`closed_at = now()`, sql)).toBe(NO_PRIVILEGE);
+    // Closing says all three things or nothing (accounting 1.4 gave the application the columns).
+    expect(await set(`closed_at = last_found_at`, sql)).toBe(CHECK);
+    expect(await set(`gone_at = NULL, first_day = last_day`, sql)).toBe(NO_PRIVILEGE);
     for (const change of [
       'stripe_minor = 1',
       `seller_id = gen_random_uuid()`,
@@ -343,11 +380,13 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       expect([change, await set(change)]).toEqual([change, RESTRICT]);
     }
     expect(await set(`closed_at = last_found_at`)).toBe(CHECK);
-    expect(
-      await set(
-        `closed_at = last_found_at, closed_by = gen_random_uuid(), close_reason = 'cause-found'`,
-      ),
-    ).toBeNull();
+    const close = (reason: string) =>
+      set(
+        `closed_at = last_found_at, closed_by = gen_random_uuid(), close_reason = '${reason}'`,
+        sql,
+      );
+    expect(await close('cause-found')).toBe(CHECK);
+    expect(await close('expected')).toBeNull();
     // Closed for good; that it was seen again still moves.
     for (const change of [
       'closed_at = NULL, closed_by = NULL, close_reason = NULL',

@@ -54,4 +54,11 @@ export {
   type PointsCreditCost,
   type WalletReportingFacade,
 } from './wallet-reporting.facade';
+export {
+  WALLET_MONEY_CHECK_FACADE,
+  type CreditBookCheck,
+  type CreditBookMismatch,
+  type CreditBooksReport,
+  type WalletMoneyCheckFacade,
+} from './wallet-money-check.facade';
 export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';

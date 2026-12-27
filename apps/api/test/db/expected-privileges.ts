@@ -923,7 +923,14 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'commission_payouts.money_check_runs': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.money_check_differences': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['gone_at', 'last_day', 'last_found_at'],
+      columnUpdate: [
+        'close_reason',
+        'closed_at',
+        'closed_by',
+        'gone_at',
+        'last_day',
+        'last_found_at',
+      ],
     },
     'commission_payouts.payout_schedule_cursors': {
       table: ['INSERT', 'SELECT'],

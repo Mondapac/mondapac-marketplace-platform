@@ -4,6 +4,10 @@ import {
   WALLET_WORK_QUEUE_COUNT_READER,
   type WalletWorkQueueCountReader,
 } from './application/ports/work-queue-count.reader';
+import {
+  WALLET_MONEY_CHECK_FACADE,
+  type WalletMoneyCheckFacade,
+} from './contracts/wallet-money-check.facade';
 import { WALLET_WORK_QUEUE_FACADE } from './contracts/wallet-work-queue.facade';
 import { WalletWorkQueueFacadeImplementation } from './presentation/wallet-work-queue.facade';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
@@ -73,6 +77,7 @@ import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use
 import { ListAdminCreditRequests } from './application/use-cases/list-admin-credit-requests.use-case';
 import { PlaceHold } from './application/use-cases/place-hold.use-case';
 import { RejectAdminCredit } from './application/use-cases/reject-admin-credit.use-case';
+import { CompareWalletBooks } from './application/use-cases/compare-books.use-case';
 import { ReconcileWallet } from './application/use-cases/reconcile-wallet.use-case';
 import { ReleaseHold } from './application/use-cases/release-hold.use-case';
 import { ReturnCredit } from './application/use-cases/return-credit.use-case';
@@ -240,6 +245,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       AdminCustomersWithCreditOf,
       ExpireWalletCredit,
       ReconcileWallet,
+      CompareWalletBooks,
       ViewMyWallet,
       ViewMyHistory,
       ViewWalletSettings,
@@ -390,12 +396,20 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       useFactory: (gate: UseCaseGate, unitOfWork: UnitOfWork, counts: WalletWorkQueueCountReader) =>
         new CountCreditRequests(gate, { unitOfWork, counts }),
     },
+    // Accounting 1.4: commission-payouts' nightly money checks read the credit books here.
+    {
+      provide: WALLET_MONEY_CHECK_FACADE,
+      inject: [CompareWalletBooks],
+      useFactory: (compare: CompareWalletBooks): WalletMoneyCheckFacade => ({
+        compareBooks: (context, request) => compare.execute(context, request),
+      }),
+    },
     {
       provide: WALLET_WORK_QUEUE_FACADE,
       inject: [CountCreditRequests],
       useFactory: (count: CountCreditRequests) => new WalletWorkQueueFacadeImplementation(count),
     },
   ],
-  exports: [WALLET_WORK_QUEUE_FACADE, WALLET_FACADE, WALLET_REPORTING_FACADE],
+  exports: [WALLET_MONEY_CHECK_FACADE, WALLET_WORK_QUEUE_FACADE, WALLET_FACADE, WALLET_REPORTING_FACADE],
 })
 export class WalletModule {}

@@ -307,6 +307,9 @@ export const MoneyCheckAlert = defineSecurityEvent({
       'buyer-payments',
       'refunds',
       'stripe-fees',
+      'seller-ledger',
+      'store-credit',
+      'commission-rewards',
     ] as const),
     reason: eventField.enumOf([
       'difference',

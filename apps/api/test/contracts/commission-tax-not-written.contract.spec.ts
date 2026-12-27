@@ -148,6 +148,8 @@ describe('nothing writes the tax on the commission yet', () => {
       'apps/api/src/modules/commission-payouts/domain/ledger.ts',
       'apps/api/src/modules/commission-payouts/presentation/commission-payouts.dto.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
+      // The nightly check of the payouts with the ledger: a SELECT (accounting 1.4).
+      'apps/api/src/platform/persistence/named-statements.ts',
     ]);
     expect(naming([...packages, ...scripts], /commission-tax/)).toEqual([]);
     // The CHECKs that let the readers' tests insert a row, and nothing else.

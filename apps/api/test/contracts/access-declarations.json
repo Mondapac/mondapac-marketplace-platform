@@ -379,6 +379,7 @@
   { "name": "certification.send-issuer-request-mail", "rule": "system" },
   { "name": "certification.sweep-orphan-document-files", "rule": "system" },
   { "name": "commission-payouts.apply-transfer-change", "rule": "system" },
+  { "name": "commission-payouts.check-books", "rule": "system" },
   { "name": "commission-payouts.check-money", "rule": "system" },
   { "name": "commission-payouts.close-commission-rewards", "rule": "system" },
   {
@@ -1946,6 +1947,7 @@
   { "name": "wallet.balance-of", "rule": "system" },
   { "name": "wallet.capture-hold", "rule": "system" },
   { "name": "wallet.claw-back-credit", "rule": "system" },
+  { "name": "wallet.compare-books", "rule": "system" },
   { "name": "wallet.expire-admin-credit-requests", "rule": "system" },
   { "name": "wallet.expire-wallet-credit", "rule": "system" },
   { "name": "wallet.grant-credit", "rule": "system" },

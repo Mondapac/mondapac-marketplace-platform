@@ -29,6 +29,8 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.payout.above-limit-reason-required': 409,
   'commission-payouts.payout.above-limit-not-allowed': 403,
   'commission-payouts.payout.account-not-ready': 409,
+  'commission-payouts.money-difference-not-found': 404,
+  'commission-payouts.money-difference.not-open': 409,
   'commission-payouts.search-unavailable': 503,
   'batch.too-large': 413,
   'second-factor.required': 403,

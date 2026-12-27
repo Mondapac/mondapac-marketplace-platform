@@ -124,9 +124,15 @@ export class MemoryMoneyChecks implements MoneyCheckRepository {
     }
     return Promise.resolve();
   }
-  liveNotSeenSince(market: MarketContext, before: Temporal.Instant, limit: number) {
+  liveNotSeenSince(
+    market: MarketContext,
+    checks: readonly MoneyCheckName[],
+    before: Temporal.Instant,
+    limit: number,
+  ) {
     return Promise.resolve(
       this.live(market)
+        .filter((row) => checks.includes(row.check))
         .filter((row) => Temporal.Instant.compare(row.lastFoundAt, before) < 0)
         .sort((a, b) => Temporal.Instant.compare(a.lastFoundAt, b.lastFoundAt))
         .slice(0, limit),

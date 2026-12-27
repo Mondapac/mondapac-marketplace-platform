@@ -7,6 +7,7 @@ import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CommissionPolicy } from './ports/commission-policy';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
+import type { CreditBooks, MoneyBooksReader } from './ports/money-books';
 import type { MoneyCheckSource } from './ports/money-check-source';
 import type { MoneyCheckRepository } from './ports/money-check.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
@@ -52,4 +53,10 @@ export interface PayoutDependencies {
 export interface MoneyCheckDependencies extends PayoutDependencies {
   readonly moneyChecks: MoneyCheckRepository;
   readonly moneySource: MoneyCheckSource;
+}
+
+/** The checks of our own books (accounting 1.4) store their results as the nightly check does. */
+export interface MoneyBooksDependencies extends MoneyCheckDependencies {
+  readonly books: MoneyBooksReader;
+  readonly credit: CreditBooks;
 }

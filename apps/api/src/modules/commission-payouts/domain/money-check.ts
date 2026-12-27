@@ -7,14 +7,26 @@ import type { Payout } from './payout';
 // refunds, transfers and fees; this module keeps what was found, compares its own payouts with
 // payments' transfers, alerts an admin and holds the payouts of a seller whose transfer differs. A
 // difference is never corrected here. Pure rules: when a day is due, and what a payout should say.
+//
+// Accounting 1.4 adds the checks of our own books against each other (4.9b). They read a whole book,
+// so they have no days to catch up with: the last night's answer is the answer.
 
-export const MONEY_CHECKS = [
+/** Compared with Stripe, one day at a time. */
+export const STRIPE_CHECKS = [
   'seller-transfers',
   'buyer-payments',
   'refunds',
   'stripe-fees',
 ] as const;
+/** Two books of ours, whole, once a night. `ours` is the book named first, `stripe` the other. */
+export const BOOK_CHECKS = ['seller-ledger', 'store-credit', 'commission-rewards'] as const;
+export const MONEY_CHECKS = [...STRIPE_CHECKS, ...BOOK_CHECKS] as const;
+export type StripeCheckName = (typeof STRIPE_CHECKS)[number];
+export type BookCheckName = (typeof BOOK_CHECKS)[number];
 export type MoneyCheckName = (typeof MONEY_CHECKS)[number];
+
+export const isBookCheck = (check: MoneyCheckName): check is BookCheckName =>
+  (BOOK_CHECKS as readonly string[]).includes(check);
 
 /** The kinds that compare one of our rows with Stripe (payments tells them). */
 export const STRIPE_KINDS = [
@@ -31,12 +43,47 @@ export const STRIPE_KINDS = [
 ] as const;
 /** The kinds that compare a payout with payments' transfer; for them that side is "Stripe". */
 export const PAYOUT_KINDS = ['payout-state', 'payout-amount', 'payout-reversed'] as const;
-export type MoneyDifferenceKind = (typeof STRIPE_KINDS)[number] | (typeof PAYOUT_KINDS)[number];
+/** The kinds of the book checks: which two figures do not agree. */
+export const BOOK_KINDS = [
+  // seller-ledger: the seller ledger, the payouts and the journal of payout money.
+  'order-paid',
+  'journal-payable',
+  'journal-transit',
+  'journal-cash',
+  // store-credit: a customer's balance and the credit book behind it.
+  'credit-postings',
+  'credit-lots',
+  'credit-held',
+  'credit-holds-account',
+  'credit-journal',
+  // commission-rewards: what a reward has given and its entries.
+  'reward-entries',
+] as const;
+export type BookDifferenceKind = (typeof BOOK_KINDS)[number];
+export const MONEY_DIFFERENCE_KINDS = [...STRIPE_KINDS, ...PAYOUT_KINDS, ...BOOK_KINDS] as const;
+export type MoneyDifferenceKind = (typeof MONEY_DIFFERENCE_KINDS)[number];
 
 export const isPayoutKind = (kind: MoneyDifferenceKind): boolean =>
   (PAYOUT_KINDS as readonly string[]).includes(kind);
 
-export type MoneySubjectType = 'order' | 'refund' | 'payout' | 'fee' | 'stripe-object';
+/** What a difference with Stripe is about; a book check has subjects of its own. */
+export const STRIPE_SUBJECTS = ['order', 'refund', 'payout', 'fee', 'stripe-object'] as const;
+export type MoneySubjectType =
+  | (typeof STRIPE_SUBJECTS)[number]
+  | 'seller-order'
+  | 'wallet-account'
+  | 'wallet-journal'
+  | 'commission-reward';
+
+/** Why an admin closed a difference. Closing corrects nothing: it says that the cause is known. */
+export const CLOSE_REASONS = [
+  'books-corrected',
+  'stripe-corrected',
+  'money-recovered',
+  'expected',
+  'test-data',
+] as const;
+export type MoneyCloseReason = (typeof CLOSE_REASONS)[number];
 
 /** Why a check of a day has no answer. */
 export type NotRunReason =
@@ -143,7 +190,7 @@ export const coverageKey = (check: MoneyCheckName, day: Temporal.PlainDate): str
 
 export interface DueDay {
   readonly day: Temporal.PlainDate;
-  readonly checks: readonly MoneyCheckName[];
+  readonly checks: readonly StripeCheckName[];
 }
 
 /**
@@ -155,7 +202,7 @@ export function dueDays(night: Night, coverage: Coverage): readonly DueDay[] {
   const due: DueDay[] = [];
   for (let back = 0; back < DAYS_BACK; back += 1) {
     const day = night.newestDay.subtract({ days: back });
-    const checks = MONEY_CHECKS.filter((check) => {
+    const checks = STRIPE_CHECKS.filter((check) => {
       const answered = coverage.get(coverageKey(check, day));
       if (answered === undefined) return true;
       return back < DAYS_AGAIN && Temporal.Instant.compare(answered, night.begins) < 0;
@@ -165,9 +212,16 @@ export function dueDays(night: Night, coverage: Coverage): readonly DueDay[] {
   return due;
 }
 
+/** The book checks this night has no answer of yet. */
+export const dueBooks = (night: Night, coverage: Coverage): readonly BookCheckName[] =>
+  BOOK_CHECKS.filter((check) => {
+    const answered = coverage.get(coverageKey(check, night.newestDay));
+    return answered === undefined || Temporal.Instant.compare(answered, night.begins) < 0;
+  });
+
 /** Whether a check has a day between its first one and those still asked for that never got an answer. */
 export function hasLostDay(
-  check: MoneyCheckName,
+  check: StripeCheckName,
   night: Night,
   firstDay: Temporal.PlainDate,
   coverage: Coverage,

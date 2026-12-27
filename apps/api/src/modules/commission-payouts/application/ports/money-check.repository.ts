@@ -75,9 +75,10 @@ export interface MoneyCheckRepository {
     at: Temporal.Instant,
   ): Promise<void>;
 
-  /** Live differences not seen since `before`, the longest ago first. */
+  /** Live differences of these checks not seen since `before`, the longest ago first. */
   liveNotSeenSince(
     market: MarketContext,
+    checks: readonly MoneyCheckName[],
     before: Temporal.Instant,
     limit: number,
   ): Promise<readonly StoredDifference[]>;

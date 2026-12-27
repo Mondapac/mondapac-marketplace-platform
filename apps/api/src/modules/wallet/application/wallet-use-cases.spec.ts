@@ -44,6 +44,7 @@ import { ExpireWalletCredit } from './use-cases/expire-wallet-credit.use-case';
 import { ClawBackCredit } from './use-cases/claw-back-credit.use-case';
 import { GrantCredit } from './use-cases/grant-credit.use-case';
 import { PlaceHold } from './use-cases/place-hold.use-case';
+import { CompareWalletBooks } from './use-cases/compare-books.use-case';
 import { ReconcileWallet } from './use-cases/reconcile-wallet.use-case';
 import { reconcileWalletJob } from '../presentation/jobs/reconcile-wallet.job';
 import { ReleaseHold } from './use-cases/release-hold.use-case';
@@ -1286,9 +1287,41 @@ describe.each([['AU'], ['ZZ']] as const)('wallet ledger core in market %s', (cod
       await expect(job.run(system as never)).rejects.toThrow('could not be read');
     });
 
+    it('compares the same books for the nightly money checks, and tells nobody itself', async () => {
+      await open();
+      await grant(1000n);
+      const account = drift(7n);
+      const compare = (deadline: Temporal.Instant) =>
+        new CompareWalletBooks(gate, deps).execute(system, { deadline });
+      const later = clock.now().add({ minutes: 1 });
+      expect(await compare(later)).toMatchObject({
+        ok: true,
+        value: {
+          currency: deps.policy.settings(system.market)!.currency,
+          complete: true,
+          mismatches: [{ subject: account }, { subject: account }],
+        },
+      });
+      expect(outbox.events).toEqual([]);
+      // No time left: the journals are not read, and it does not say that all is well.
+      expect(await compare(clock.now())).toMatchObject({
+        ok: true,
+        value: { complete: false, journalsRead: 0 },
+      });
+      const read = jest
+        .spyOn(wallet, 'unbalancedJournals')
+        .mockRejectedValue(new Error('statement timeout'));
+      expect(await compare(later)).toMatchObject({ ok: true, value: { complete: false } });
+      read.mockRestore();
+    });
+
     it('is for the system only', async () => {
+      const deadline = clock.now();
       for (const context of [customerCtx(), adminCtx()]) {
         expect((await new ReconcileWallet(gate, deps).execute(context, {})).ok).toBe(false);
+        expect((await new CompareWalletBooks(gate, deps).execute(context, { deadline })).ok).toBe(
+          false,
+        );
       }
     });
   });

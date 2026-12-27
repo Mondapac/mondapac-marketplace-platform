@@ -1,14 +1,19 @@
+import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Temporal } from '@mondapac/shared-kernel';
+import { MAX_UNIT_TIMEOUT_MS } from '../../../platform/unit-of-work/unit-of-work';
 import { MoneyCheckAlert } from '../../../platform/security-events/security-event-catalogue';
 import { PayoutHoldPlaced } from '../domain/audit';
 import {
+  dayWindow,
   subjectKey,
   valuesKey,
   type FoundDifference,
   type MoneyCheckName,
+  type Night,
   type StoredDifference,
 } from '../domain/money-check';
 import type { MoneyCheckDependencies } from './payout-dependencies';
+import type { MoneyCheckAnswer } from './ports/money-check-source';
 
 // Stores what a money check found, inside the caller's unit: the rows, the alert, and the hold on the
 // payouts of a seller whose transfer differs. The three are written together or not at all.
@@ -174,4 +179,70 @@ export async function writeFound(
   if (truncated) await alertMoneyCheck(deps, context, check, 'truncated');
   if (heldSellers > MANY_SELLERS) await alertMoneyCheck(deps, context, check, 'many-sellers');
   return { found: found.length, fresh: fresh.length, heldSellers, truncated };
+}
+
+/**
+ * One check of one day: its run, what it found, the holds and the alerts, in one unit. Null when the
+ * check did not run.
+ */
+export async function writeRun(
+  deps: MoneyCheckDependencies,
+  context: CallContext,
+  input: {
+    readonly check: MoneyCheckName;
+    readonly day: Temporal.PlainDate;
+    readonly night: Night;
+    readonly zone: string;
+    readonly startedAt: Temporal.Instant;
+    readonly answer: MoneyCheckAnswer;
+    /** Stored ones that were compared again: those not found are gone. */
+    readonly gone?: readonly StoredDifference[];
+    /** The check stopped before the end, so more may differ than was found. */
+    readonly stopped?: boolean;
+    /** A day before the oldest one still asked for never got an answer. */
+    readonly lostDay?: boolean;
+  },
+): Promise<Written | null> {
+  const { market } = context;
+  const { check, day, answer, startedAt } = input;
+  const at = deps.clock.now();
+  const written = await deps.unitOfWork.run<Written | null, never>(
+    market,
+    async () => {
+      const run = {
+        id: deps.ids.next<'MoneyCheckRun'>(),
+        check,
+        day,
+        ...dayWindow(day, input.zone),
+        startedAt,
+        finishedAt: at,
+      };
+      if (answer.state === 'not-run') {
+        // Asked again every hour, told once a night.
+        const told = await deps.moneyChecks.hasFailedSince(market, check, input.night.begins);
+        await deps.moneyChecks.insertRun(market, { ...run, outcome: answer });
+        if (!told) await alertMoneyCheck(deps, context, check, 'not-run');
+        return ok(null);
+      }
+      const result = await writeFound(deps, context, {
+        check,
+        day,
+        found: answer.differences,
+        gone: input.gone ?? [],
+        at,
+      });
+      const truncated = result.truncated || input.stopped === true;
+      await deps.moneyChecks.insertRun(market, {
+        ...run,
+        outcome: { state: 'done', compared: answer.compared, found: result.found, truncated },
+      });
+      if (input.stopped === true && !result.truncated) {
+        await alertMoneyCheck(deps, context, check, 'truncated');
+      }
+      if (input.lostDay === true) await alertMoneyCheck(deps, context, check, 'day-missed');
+      return ok(result);
+    },
+    { timeoutMs: MAX_UNIT_TIMEOUT_MS },
+  );
+  return written.ok ? written.value : null;
 }

@@ -16,12 +16,12 @@ import {
   type StoredDifference,
 } from '../domain/money-check';
 
-const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
-const toInstant = (date: Date): Temporal.Instant =>
+export const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
+export const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 /** A DATE column: Prisma reads and writes it as midnight UTC. */
-const fromDay = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00:00:00.000Z`);
-const toDay = (date: Date): Temporal.PlainDate =>
+export const fromDay = (day: Temporal.PlainDate): Date => new Date(`${day.toString()}T00:00:00.000Z`);
+export const toDay = (date: Date): Temporal.PlainDate =>
   Temporal.PlainDate.from(date.toISOString().slice(0, 10));
 
 const sideOf = (
@@ -31,7 +31,7 @@ const sideOf = (
 ): MoneySide | null =>
   amountMinor === null || currency === null ? null : { amountMinor, currency, state };
 
-const toDifference = (row: Row): StoredDifference => ({
+export const toDifference = (row: Row): StoredDifference => ({
   id: row.id as Id<'MoneyDifference'>,
   // The CHECKs keep these to the known values.
   check: row.checkName as MoneyCheckName,
@@ -232,10 +232,16 @@ export class PrismaMoneyCheckRepository implements MoneyCheckRepository {
     }
   }
 
-  async liveNotSeenSince(market: MarketContext, before: Temporal.Instant, limit: number) {
+  async liveNotSeenSince(
+    market: MarketContext,
+    checks: readonly MoneyCheckName[],
+    before: Temporal.Instant,
+    limit: number,
+  ) {
     const rows = await this.prisma.tx(market).commissionPayoutsMoneyCheckDifference.findMany({
       where: {
         marketId: market.marketId,
+        checkName: { in: [...checks] },
         goneAt: null,
         closedAt: null,
         lastFoundAt: { lt: toDate(before) },

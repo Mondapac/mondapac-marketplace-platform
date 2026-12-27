@@ -1,5 +1,5 @@
 import type { CallContext, Temporal } from '@mondapac/shared-kernel';
-import type { FoundDifference, MoneyCheckName, NotRunReason } from '../../domain/money-check';
+import type { FoundDifference, NotRunReason, StripeCheckName } from '../../domain/money-check';
 
 export type MoneyCheckAnswer =
   | {
@@ -11,7 +11,7 @@ export type MoneyCheckAnswer =
 
 export interface MoneyCheckDay {
   /** The checks that were asked for. */
-  readonly checks: Readonly<Partial<Record<MoneyCheckName, MoneyCheckAnswer>>>;
+  readonly checks: Readonly<Partial<Record<StripeCheckName, MoneyCheckAnswer>>>;
   /** The instruction keys (payout ids) whose transfers moved at Stripe in the window. */
   readonly movedTransferKeys: readonly string[];
   /** Stripe's transfers of ours whose event never came to payments. */
@@ -34,7 +34,7 @@ export interface MoneyCheckSource {
     request: {
       readonly from: Temporal.Instant;
       readonly to: Temporal.Instant;
-      readonly checks: readonly MoneyCheckName[];
+      readonly checks: readonly StripeCheckName[];
       readonly deadline: Temporal.Instant;
     },
   ): Promise<MoneyCheckDay | 'unavailable'>;
