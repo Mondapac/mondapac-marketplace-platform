@@ -101,6 +101,8 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'settings.connection-nothing-to-restore': 409,
     'settings.connection-nothing-to-remove': 409,
     'settings.connection-nothing-to-test': 409,
+    'settings.connection-nothing-to-confirm': 409,
+    'settings.connection-not-offered': 409,
     'settings.connection-not-testable': 409,
     'settings.connection-refused': 409,
     'settings.connection-no-answer': 409,
