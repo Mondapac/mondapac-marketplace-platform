@@ -167,6 +167,15 @@ export interface RoleAssignmentRepository {
   ): Promise<readonly { readonly accountId: Id<'Account'>; readonly since: Temporal.Instant }[]>;
 
   /**
+   * The instant this account counts from as an admin, as {@link activeHoldersSince} has it, whichever
+   * platform role it holds; null when it holds none or cannot sign in.
+   */
+  activePlatformHolderSince(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+  ): Promise<Temporal.Instant | null>;
+
+  /**
    * How many holders of this role can sign in (the read of {@link activeHoldersOf}), counting at
    * most `limit`: a bounded count for the System requests impact (Hassan I1 on PR #1146), read in
    * a read-only unit.

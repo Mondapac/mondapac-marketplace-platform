@@ -3,7 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import { MemoryPromotionsSetting } from '../../../../test/support/promotions-fakes';
+import { MemoryPromotionsSetting, taxTopicsWhile } from '../../../../test/support/promotions-fakes';
 import { nonSystemCallers, openGate } from '../../../../test/support/system-only-denial';
 import {
   TEST_MARKET_CONFIG_DIRS,
@@ -18,6 +18,7 @@ import type { EndedWindow, EndsBy } from './ports/coupon-figures.reader';
 import type { CodePromotion } from './ports/coupon-list.reader';
 import { ListCodePromotions } from './use-cases/list-code-promotions.use-case';
 import { ViewCouponFigures } from './use-cases/view-coupon-figures.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The reads of the Coupons card (marketing plan PR 1.6) in memory, on both Market fixtures: which
 // promotions each count is asked about, what is left out while coupons are off, who may ask and who
@@ -89,15 +90,13 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
       promotion(10, { systemPurpose: 'POINTS_REWARD' }),
     ];
     asked = { ended: [], ready: [], kinds: [], apologies: 0 };
-    const config = new ConfigPromotionsPolicy(markets);
+    const config = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      policy: policyOf((target: typeof market) => {
-        const own = config.settings(target);
-        return own === null
-          ? null
-          : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
-      }),
+      policy: policyOf(
+        (target: typeof market) => config.settings(target),
+        taxTopicsWhile(() => taxRuling),
+      ),
       settings,
       clock: new FixedClock(NOW),
       couponList: { codePromotions: () => Promise.resolve(all) },
@@ -144,7 +143,9 @@ describe.each(TEST_MARKETS)('the coupon figures of promotions in market %s', (co
       endsLater: [1, 2, 3, 5, 6, 9].map((n) => id(n)),
     });
     const active = [1, 2, 9].map((n) => id(n));
-    const zone = new ConfigPromotionsPolicy(markets).settings(market)!.timeZone;
+    const zone = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(
+      market,
+    )!.timeZone;
     expect(asked.ready).toEqual([
       {
         ids: active,

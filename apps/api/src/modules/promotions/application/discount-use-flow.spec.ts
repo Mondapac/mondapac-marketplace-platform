@@ -7,6 +7,7 @@ import {
   freeDeliveryOn,
   MemoryFirstOrder,
   MemoryPromotionsSetting,
+  taxTopicsWhile,
 } from '../../../../test/support/promotions-fakes';
 import {
   expectSystemOnly,
@@ -30,6 +31,7 @@ import { CountReviewsToDecide } from './use-cases/count-reviews-to-decide.use-ca
 import { DiscountedOrdersQuery } from './use-cases/discounted-orders.use-case';
 import { DiscountUsesOfOrdersQuery } from './use-cases/discount-uses-of-orders.use-case';
 import { ListRunningDiscounts } from './use-cases/list-running-discounts.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The reads of Analytics > Marketing and the work-queue counts (marketing plan PR 0.8) in
 // memory, on both Market fixtures: what runs now with the Market's own discounts only once its tax
@@ -95,13 +97,11 @@ describe.each(TEST_MARKETS)('promotions for Analytics > Marketing in market %s',
     months = [];
     names = new Map([[SELLER, 'Noor']]);
     read = [];
-    const config = new ConfigPromotionsPolicy(markets);
-    const policy = policyOf((target) => {
-      const own = config.settings(target);
-      return own === null
-        ? null
-        : { ...own, rules: { ...own.rules, gstRulingConfirmed: taxRuling } };
-    });
+    const config = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+    const policy = policyOf(
+      (target) => config.settings(target),
+      taxTopicsWhile(() => taxRuling),
+    );
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       policy,

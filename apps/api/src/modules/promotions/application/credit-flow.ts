@@ -12,8 +12,8 @@ import {
   type ReferralRecord,
   type ReferralRejectReason,
 } from '../domain/credit';
-import type { PromotionRecord } from '../domain/promotion';
-import { settingsInForce, switchOf } from './market-switch';
+import { type PromotionRecord, taxAllows } from '../domain/promotion';
+import { settingsInForce, switchOf, withOpenTopics } from './market-switch';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { DeliveredSellerOrderFacts } from './ports/order-facts';
@@ -139,7 +139,9 @@ export async function switchState(
   if (deps.policy.settings(context.market) === null) return 'off';
   const state = await switchOf(deps, context);
   if (state !== 'active') return state === 'off' ? 'off' : 'fault';
-  return (await settingsInForce(deps, context)) ?? 'fault';
+  const settings = await settingsInForce(deps, context);
+  if (settings === null) return 'fault';
+  return (await withOpenTopics(deps, context, settings)) ?? 'fault';
 }
 
 function toWalletRequest(credit: CreditRecord) {
@@ -392,7 +394,7 @@ async function reserveCashback(
     const mode = creditModeFor({
       promotionTestMode: promotion.testMode,
       orderIsTest: facts.testOrder,
-      gstRulingConfirmed: sellerFunded || settings.rules.gstRulingConfirmed,
+      taxAllows: sellerFunded || taxAllows(settings.rules, 'gifts-and-credit'),
     });
     if (mode === 'SKIP') continue;
     if (

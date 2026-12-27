@@ -46,16 +46,40 @@ export async function switchOf(
  * switch row, or `off`, is `promotions.disabled`. The switch comes first: a Market that has promotions
  * off never depends on its limits. Opens read-only units, so call it before a read-write unit of the
  * use case, never inside one.
+ *
+ * The tax adviser's answers are read with them (`rules.openTopics`). When they cannot be read, the
+ * platform pays nothing and what sellers pay for goes on; a caller whose "no" is kept for good asks
+ * for `unavailable` instead, and is asked again.
  */
 export async function activeSettings(
   deps: PromotionsDependencies,
   context: CallContext,
+  onTaxFault: 'closed' | 'unavailable' = 'closed',
 ): Promise<Result<PromotionsSettings, SwitchFailure>> {
   if (deps.policy.settings(context.market) === null) return err({ code: 'promotions.unavailable' });
   const state = await switchOf(deps, context);
   if (state === 'off') return err({ code: 'promotions.disabled' });
   const settings = state === 'active' ? await settingsInForce(deps, context) : null;
-  return settings === null ? err({ code: 'promotions.unavailable' }) : ok(settings);
+  if (settings === null) return err({ code: 'promotions.unavailable' });
+  const answered = await withOpenTopics(deps, context, settings);
+  if (answered === null && onTaxFault === 'unavailable') {
+    return err({ code: 'promotions.unavailable' });
+  }
+  return ok(answered ?? settings);
+}
+
+/** The settings with what the tax adviser's answers open; null when that cannot be read. */
+export async function withOpenTopics(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  settings: PromotionsSettings,
+): Promise<PromotionsSettings | null> {
+  try {
+    const openTopics = await deps.policy.openTopics(context);
+    return { ...settings, rules: { ...settings.rules, openTopics } };
+  } catch {
+    return null;
+  }
 }
 
 /** Inside an open unit: whether the switch is still on (the write re-checks it). */

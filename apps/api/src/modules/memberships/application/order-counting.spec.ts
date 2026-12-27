@@ -25,6 +25,7 @@ import { InMemoryPlanBuilder } from './testing/in-memory-plan-builder';
 import { CountClubOrder } from './use-cases/count-club-order.use-case';
 import { ForgetClubBuyer } from './use-cases/forget-club-buyer.use-case';
 import { ReconcileClubOrders } from './use-cases/reconcile-club-orders.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The buyer club's order counting in memory on both Market fixtures (membership plan PR 1.1): the
 // events and the daily compare write the same rows, whatever their order and however often they
@@ -113,7 +114,7 @@ describe.each(TEST_MARKET_IDS)('buyer club order counting in market %s', (code) 
     members = new InMemoryMembers();
     builder = new InMemoryPlanBuilder();
     const unitOfWork = new FakeUnitOfWork();
-    const marketFacts = new ConfigMarketFacts(markets);
+    const marketFacts = new ConfigMarketFacts(markets, new FakeTaxTopics());
     deps = {
       unitOfWork,
       counted,

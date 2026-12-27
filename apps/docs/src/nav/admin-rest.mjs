@@ -23,6 +23,7 @@ export const adminRest = [
     label: 'Settings',
     icon: 'sliders',
     items: [
+      'admin/settings/adviser-answers',
       'admin/settings/delivery-rules',
       'admin/settings/promotion-rules',
       'admin/settings/emails',

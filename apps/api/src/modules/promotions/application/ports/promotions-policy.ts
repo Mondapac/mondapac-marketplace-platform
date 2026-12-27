@@ -1,7 +1,7 @@
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { ApologyLimits } from '../../domain/apology';
 import type { GiftLimits } from '../../domain/gift-coupon';
-import type { PromotionRules } from '../../domain/promotion';
+import type { PromotionRules, PromotionTaxTopic } from '../../domain/promotion';
 import type { OrderMargin } from '../../domain/referral-terms';
 
 /** The first-order discount as the calculation sees it. */
@@ -53,10 +53,10 @@ export interface PromotionsConfig {
   /** The Market's IANA zone: the first-order budget is per calendar month in it. */
   readonly timeZone: string;
   /**
-   * The Market's standard commission, for the test cart of the admin form only (an estimate: a
-   * seller may carry its own rate). Null when the Market configures no commission.
+   * The tax taken out of a line before the commission, for the test cart of the admin form only.
+   * Null when the Market configures no commission.
    */
-  readonly standardCommission: { readonly rateBps: number; readonly taxRateBps: number } | null;
+  readonly provisionalTaxRateBps: number | null;
   /** The example order of the referral cost check; null when the Market gives none. */
   readonly referralOrderMargin: OrderMargin | null;
 }
@@ -74,6 +74,11 @@ export interface PromotionsPolicy {
    * read throws, as a discount is never counted on a guess.
    */
   inForce(market: MarketContext): Promise<PromotionsSettings | null>;
+  /**
+   * What the tax adviser's answers open for the platform's money. Ask it before a unit.
+   * Throws when it cannot be read.
+   */
+  openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>>;
 }
 
 export const PROMOTIONS_POLICY = Symbol('PROMOTIONS_POLICY');

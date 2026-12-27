@@ -58,6 +58,7 @@ import { DELIVERED_ORDER_FACTS } from './application/ports/order-facts';
 import { SELLER_CASHBACK_LEDGER } from './application/ports/seller-cashback-ledger';
 import { PAYOUT_ANCHORS } from './application/ports/payout-anchors';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
+import { SETTLED_ADMINS } from './application/ports/settled-admins';
 import { APOLOGY_REPOSITORY } from './application/ports/apology.repository';
 import { GIFT_COUPON_REPOSITORY } from './application/ports/gift-coupon.repository';
 import { COUPON_FIGURES_READER } from './application/ports/coupon-figures.reader';
@@ -98,6 +99,7 @@ import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.reposi
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
+import { GENERAL_COMMISSION } from './application/ports/general-commission';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
 import {
   FIRST_ORDER_SETTINGS_REPOSITORY,
@@ -334,6 +336,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['codeCrypto', BATCH_CODE_CRYPTO],
   ['coupons', COUPON_REPOSITORY],
   ['customerAccounts', CUSTOMER_ACCOUNTS],
+  ['settledAdmins', SETTLED_ADMINS],
   ['savedCodes', SAVED_CODE_REPOSITORY],
   ['codeTries', CODE_TRY_COUNTERS],
   ['apologies', APOLOGY_REPOSITORY],
@@ -344,6 +347,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['sellerActivity', SELLER_ACTIVITY],
   ['priceHistory', PRICE_HISTORY],
   ['sellerCommission', SELLER_COMMISSION],
+  ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
   ['productNames', PRODUCT_NAMES],

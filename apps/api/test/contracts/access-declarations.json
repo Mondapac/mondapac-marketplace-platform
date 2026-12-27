@@ -449,6 +449,11 @@
   { "name": "commission-payouts.stale-reward-holds", "rule": "system" },
   { "name": "commission-payouts.sync-dispute", "rule": "system" },
   {
+    "name": "commission-payouts.view-general-commission-rate",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "commission-payouts.view-next-payout",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"
@@ -631,6 +636,11 @@
   { "name": "identity.accept-admin-invitation", "rule": "anonymous" },
   { "name": "identity.accept-agent-invitation", "rule": "anonymous" },
   { "name": "identity.accept-seller-invitation", "rule": "anonymous" },
+  {
+    "name": "identity.admin-account-settled",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
   { "name": "identity.agent-join-account", "rule": "agent-self" },
   { "name": "identity.cancel-customer-email-change-for-deletion", "rule": "system" },
   {
@@ -1385,6 +1395,7 @@
   { "name": "pricing.purge-seller-prices", "rule": "system" },
   { "name": "pricing.purge-write-refusal-throttles", "rule": "system" },
   { "name": "pricing.refer-offer-for-post-review", "rule": "system" },
+  { "name": "pricing.refer-published-offer", "rule": "system" },
   { "name": "pricing.retire-series-for-removed-offer", "rule": "system" },
   { "name": "pricing.retire-series-for-removed-variant", "rule": "system" },
   { "name": "pricing.seller-draft-work", "rule": "system" },
@@ -1926,6 +1937,9 @@
   { "name": "tax.calculate-tax", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "tax.category-rates", "rule": "own-resources", "whenSellerNotApproved": "deny" },
   { "name": "tax.included-tax-preview", "rule": "anonymous" },
+  { "name": "tax.purge-adviser-letters", "rule": "system" },
+  { "name": "tax.read-open-topics", "rule": "anonymous" },
+  { "name": "tax.read-open-topics-for-system", "rule": "system" },
   { "name": "tax.reverse-refund-tax", "rule": "anonymous" },
   { "name": "tax.reverse-refund-tax-for-system", "rule": "system" },
   { "name": "wallet.admin-credits-by-id", "rule": "system" },

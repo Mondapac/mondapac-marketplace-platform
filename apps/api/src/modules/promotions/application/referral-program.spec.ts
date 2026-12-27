@@ -12,6 +12,7 @@ import {
 import { olderReferralPromotion } from '../../../../test/support/older-referral';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import {
+  everyTaxTopicOpen,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -30,6 +31,7 @@ import {
   MemoryReviewQueue,
   MemoryThresholds,
   phase3Fakes,
+  taxTopicsWhile,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
@@ -65,6 +67,7 @@ import {
   viewReferralProgram,
 } from './referral-program-flow';
 import { changePause } from './write-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The admin side of the buyer referral reward (marketing plan PR 3.3) in memory, on both Market
 // fixtures: publishing versions, what a friend is paid under them, and the review of held referrals.
@@ -85,10 +88,10 @@ const CLEAR = { address: 'different', phone: 'different', card: 'different' } as
 
 describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency, rules } = own.settings(market)!;
   const limits = rules.referral!;
-  let gstRulingConfirmed: boolean;
+  let taxAnswered: boolean;
 
   let clock: FixedClock;
   let promotions: MemoryPromotions;
@@ -145,7 +148,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
   };
 
   beforeEach(async () => {
-    gstRulingConfirmed = true;
+    taxAnswered = true;
     clock = new FixedClock(T0);
     promotions = new MemoryPromotions();
     setting = new MemoryPromotionsSetting();
@@ -167,16 +170,17 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       firstOrder: new MemoryFirstOrder(),
       thresholds: new MemoryThresholds(),
       freeShipping: new MemoryFreeShipping(),
-      policy: policyOf((m) => {
-        const found = own.settings(m);
-        return found && { ...found, rules: { ...found.rules, gstRulingConfirmed } };
-      }),
+      policy: policyOf(
+        (m) => own.settings(m),
+        taxTopicsWhile(() => taxAnswered),
+      ),
       batchCodes: p3.coupons.codes,
       codeCrypto: new FakeBatchCodeCrypto(),
       flashSales: new FakeFlashSales(),
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...p3,
@@ -349,7 +353,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
     });
 
     it('leaves test mode only after the tax ruling, and turns off without it', async () => {
-      gstRulingConfirmed = false;
+      taxAnswered = false;
       stepUp.fresh = true;
       const credit = { referee: { creditMinor: '600', coupon: null } };
       expect(await tryPublish(credit)).toEqual({
@@ -364,9 +368,9 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       await publish({ ...credit, testMode: true });
       await publish({ ...credit, testMode: true, enabled: false });
       expect(p3.referralTerms.versions).toHaveLength(2);
-      gstRulingConfirmed = true;
+      taxAnswered = true;
       await publish(credit);
-      gstRulingConfirmed = false;
+      taxAnswered = false;
       expect((await turnOffReferralProgram(deps, admin)).ok).toBe(true);
     });
 
@@ -465,12 +469,12 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       expect(await previewReferralProgram(deps, admin, terms({ referrer: null }))).toMatchObject({
         value: { fields: [{ path: 'referrer', code: 'type' }], cost: null },
       });
-      gstRulingConfirmed = false;
+      taxAnswered = false;
       promotions.records.set(coupon.id, { ...coupon, endsAt: T0.add({ hours: 48 }) });
       expect(await previewReferralProgram(deps, admin, terms())).toMatchObject({
         value: { taxRulingPending: true },
       });
-      gstRulingConfirmed = true;
+      taxAnswered = true;
       expect(await previewReferralProgram(deps, admin, terms())).toMatchObject({
         value: { couponEndsSoon: ['referee'] },
       });
@@ -585,10 +589,10 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
 
     it('takes nobody into a real program that may pay nothing now', async () => {
       await publish();
-      gstRulingConfirmed = false;
+      taxAnswered = false;
       expect(await join(FRIEND)).toEqual({ ok: false, error: { code: 'promotions.not-found' } });
       expect(p3.accountSources.rows.size).toBe(0);
-      gstRulingConfirmed = true;
+      taxAnswered = true;
       expect((await join(FRIEND)).ok).toBe(true);
     });
 
@@ -665,13 +669,15 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       await publish();
       await joined(FRIEND);
       const settings = own.settings(market)!;
-      const lower = { ...settings.rules, gstRulingConfirmed: true };
       deps = {
         ...deps,
-        policy: policyOf(() => ({
-          ...settings,
-          rules: { ...lower, referral: { ...limits, maxRewardMinor: 500n } },
-        })),
+        policy: policyOf(
+          () => ({
+            ...settings,
+            rules: { ...settings.rules, referral: { ...limits, maxRewardMinor: 500n } },
+          }),
+          everyTaxTopicOpen,
+        ),
       };
       await deliver(FRIEND);
       expect(wallet()).toEqual([[REFERRER, 500n]]);
@@ -993,9 +999,9 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         expect(await decide()).toEqual({ postponed: 1 });
         p3.payoutAnchors.broken = false;
         pass(1);
-        gstRulingConfirmed = false;
+        taxAnswered = false;
         expect(await decide()).toEqual({ postponed: 1 });
-        gstRulingConfirmed = true;
+        taxAnswered = true;
         pass(6);
         p3.payoutAnchors.disputesLost.add(order);
         expect(await decide()).toEqual({ rejected: 1 });
@@ -1184,13 +1190,13 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       await publish();
       expect((await viewReferralOffer(deps, visitor)).ok).toBe(true);
       expect((await invite()).canJoin).toBe(true);
-      gstRulingConfirmed = false;
+      taxAnswered = false;
       expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
       expect((await invite()).canJoin).toBe(false);
       expect(await viewMyReferral(deps, as('customer', REFERRER))).toMatchObject({
         value: { testMode: true },
       });
-      gstRulingConfirmed = true;
+      taxAnswered = true;
       await publish({ enabled: false });
       expect(await viewReferralOffer(deps, visitor)).toEqual(notFound);
       expect((await invite()).canJoin).toBe(false);
@@ -1595,7 +1601,7 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
           await release(referralId);
           break;
         case 'no tax ruling':
-          gstRulingConfirmed = false;
+          taxAnswered = false;
           break;
         case 'promotions off':
           setting.row = { status: 'off' } as MemoryPromotionsSetting['row'];

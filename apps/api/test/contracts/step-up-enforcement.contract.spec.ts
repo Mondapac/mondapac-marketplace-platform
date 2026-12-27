@@ -36,6 +36,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'certification.type.self-approve', // approveTypeProposal: only when the proposer approves alone
   'certification.type-approval-rule.change', // TypeApprovalRuleChange: every change that saves something
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
+  'promotions.coupon.approve', // approveApology and approveGiftCoupon: every approval, for that coupon and its amount only
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
   'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
   'loyalty.member.export', // exportMembers, in the unit that picks the rows
@@ -64,6 +65,8 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'shipping.courier-invoice.void', // voidCourierInvoice: only for an invoice that was confirmed
   'catalog.photo-studio.reprocess', // startPhotoStudioReprocess: only when a photo waits
   'settings.tax-control.change', // ApproveTaxProposal: every one, for that proposal at the setting's version only
+  'tax.adviser-answer.record', // recordAdviserAnswer: every one, for that version of the draft only
+  'tax.adviser-answer.withdraw', // withdrawAdviserAnswer: every one, for that version of the row only
   'tax.rate-version.schedule', // scheduleRateVersion: every one, for that version of the row only
   'tax.rate-version.cancel', // cancelRateVersion: every one, for that version of the row only
   'promotions.promotion-limit.change', // changeLimit: every one, for that setting, amount and predecessor only

@@ -9,8 +9,8 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { MemoryCoupons } from '../../../../test/support/promotions-fakes';
 import {
+  type MemoryCoupons,
   FakeBatchCodeCrypto,
   FakeFlashSales,
   FakePriceHistory,
@@ -46,12 +46,13 @@ import { pendingApologiesBody } from '../presentation/admin-apology-coupons.dto'
 import { cancelCoupon, forgetCouponOwner } from './coupon-flow';
 import { viewCouponOptions } from './gift-coupon-flow';
 import type { CouponListDependencies } from './promotions-dependencies';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // Apology coupons in both Market fixtures, each with its own limits (AU: 20.00 an order and 200.00
 // a month; ZZ: 15.00 and 50.00). The limits under a race are in the database test.
 
 const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
-const policy = new ConfigPromotionsPolicy(markets);
+const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
 const T0 = Temporal.Instant.from('2026-10-25T10:00:00Z');
 const DAY = { hours: 24 };
 const id = <T extends string>(n: number): Id<T> => {
@@ -67,9 +68,9 @@ const PROMOTION = id<'Promotion'>(0x901);
 
 describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const settings = policy.settings(market)!;
   const { currency } = settings;
-  const { gstRulingConfirmed } = settings.rules;
   const { perOrderMinor, monthlyPerStaffMinor } = settings.apologyLimits!;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -121,6 +122,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
@@ -169,7 +171,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
       code: null,
       startsAt: T0.subtract(DAY),
       endsAt: null,
-      testMode: !gstRulingConfirmed,
+      testMode: !taxAnswered,
       specialCampaign: false,
       reward: { kind: 'FIXED', amount: 10_000n },
       capMinor: null,
@@ -236,7 +238,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
         amountMinor: perOrderMinor,
         maxUses: 1,
         grantedByAccountId: ADMIN,
-        testMode: !gstRulingConfirmed,
+        testMode: !taxAnswered,
       });
       expect(actions()).toEqual(['promotions.coupon.granted', 'promotions.apology-coupon.given']);
       expect(JSON.stringify(audited, (_k, v: unknown) => String(v))).not.toContain('rude');
@@ -328,13 +330,56 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
           coupon: { coupon: { grantedByAccountId: ADMIN, amountMinor: perOrderMinor + 1n } },
         },
       });
-      expect(stepUp.spent).toEqual(['promotions.platform-funding.approve']);
+      expect(stepUp.spent).toEqual(['promotions.coupon.approve']);
       expect(actions().at(-1)).toBe('promotions.apology-coupon.approved');
       stepUp.fresh = true;
       expect(await approve()).toMatchObject({ error: { code: 'promotions.apology-decided' } });
       expect(coupons.rows.size).toBe(1);
       // The requester's own form, sent again, now shows the coupon.
       expect((await given({ amountMinor: overOrder })).coupon).not.toBeNull();
+    });
+
+    it('takes a code for this one coupon and its amount, and says which', async () => {
+      const apology = await waiting();
+      const subject = `apology:${apology.id}:${String(perOrderMinor + 1n)}`;
+      const actionKey = 'promotions.coupon.approve';
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'second-factor.required', actionKey, subject },
+      });
+      stepUp.fresh = true;
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toMatchObject({
+        ok: true,
+      });
+      expect([stepUp.spent, stepUp.subjects]).toEqual([[actionKey], [subject]]);
+    });
+
+    it('waits for two admins who are not new, and spends no code before', async () => {
+      const apology = await waiting();
+      stepUp.fresh = true;
+      const { settledAdmins } = phase3;
+      settledAdmins.fresh.add(SECOND);
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.approver-not-settled' },
+      });
+      settledAdmins.fresh.clear();
+      settledAdmins.fresh.add(ADMIN);
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.requester-not-settled' },
+      });
+      settledAdmins.down = true;
+      expect(await approveApology(deps, second, { apologyId: apology.id })).toEqual({
+        ok: false,
+        error: { code: 'promotions.unavailable' },
+      });
+      expect(stepUp.spent).toHaveLength(0);
+      expect(coupons.rows.size).toBe(0);
+      // Declining gives nothing, so it waits for nobody.
+      expect(
+        await declineApology(deps, second, { apologyId: apology.id, reason: 'NOT_JUSTIFIED' }),
+      ).toMatchObject({ ok: true });
     });
 
     it('checks the promotion and the customer again before the code is spent', async () => {
@@ -506,7 +551,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
       await stored({ testMode: false });
       for (const amountMinor of ['100', overOrder]) {
         const answer = await ask({ amountMinor, issueKey: `real-${amountMinor}-x` });
-        if (gstRulingConfirmed) expect(answer.ok).toBe(true);
+        if (taxAnswered) expect(answer.ok).toBe(true);
         else expect(answer).toMatchObject({ error: { code: 'promotions.tax-ruling-pending' } });
       }
     });
@@ -533,7 +578,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
         currency,
         limits: { perOrderMinor, monthlyPerStaffMinor },
         usedInMonthMinor: 300n,
-        testModeOnly: !gstRulingConfirmed,
+        testModeOnly: !taxAnswered,
         promotions: [{ id: PROMOTION }],
       },
     });
@@ -544,7 +589,7 @@ describe.each([['AU'], ['ZZ']] as const)('apology coupons in market %s', (code) 
     });
     await stored({ testMode: false });
     expect(await viewCouponOptions(deps, admin)).toMatchObject({
-      value: { promotions: gstRulingConfirmed ? [{ id: PROMOTION }] : [] },
+      value: { promotions: taxAnswered ? [{ id: PROMOTION }] : [] },
     });
   });
 });

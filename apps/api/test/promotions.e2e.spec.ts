@@ -133,6 +133,8 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.free-delivery-changed': 409,
     'promotions.gift-coupon-decided': 409,
     'promotions.approver-is-requester': 409,
+    'promotions.approver-not-settled': 409,
+    'promotions.requester-not-settled': 409,
     'promotions.invalid-state': 409,
     'promotions.not-editable': 409,
     'promotions.tax-ruling-pending': 409,
@@ -1185,7 +1187,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     const before = calls.length;
     const refused = await call('admin', 'put', route, session, {
       ...change,
-      gstRulingConfirmed: true,
+      taxConfirmed: true,
     });
     expect(refused.status).toBe(400);
     expect(calls).toHaveLength(before);
@@ -1240,7 +1242,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     // An unknown list and an unknown field never reach a use case; the body cannot name the list.
     const before = calls.length;
     expect((await call('admin', 'get', `${base}/zones`, session)).status).toBe(400);
-    for (const extra of [{ gstRulingConfirmed: true }, { kind: 'sellers' }]) {
+    for (const extra of [{ taxConfirmed: true }, { kind: 'sellers' }]) {
       const refused = await call('admin', 'post', `${base}/areas/bulk`, session, {
         ...change,
         ...extra,
@@ -1301,6 +1303,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       currency: 'AUD',
       timeZone: 'Australia/Brisbane',
       testModeOnly: true,
+      testModeTypes: ['CASHBACK'],
       gifts: false,
       stepUpAbove: 200000n,
       sellerMaxDiscountBps: 7000,
@@ -1311,7 +1314,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     const answer = await call('admin', 'get', '/promotions/admin/form-options', admin());
     expect(answer.status).toBe(200);
     expect(answer.headers['cache-control']).toContain('no-store');
-    expect(answer.body).toMatchObject({ stepUpAboveMinor: '200000', testModeOnly: true });
+    expect(answer.body).toMatchObject({ stepUpAboveMinor: '200000', testModeTypes: ['CASHBACK'] });
   });
 
   describe('personal coupons', () => {

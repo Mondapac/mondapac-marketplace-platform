@@ -390,6 +390,8 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['shipping.delivery-limit.cancel', 's3'],
   ['sellers.minimum-order-limit.change', 's3'],
   ['sellers.minimum-order-limit.cancel', 's3'],
+  ['tax.adviser-answer.record', 's2'],
+  ['tax.adviser-answer.withdraw', 's2'],
   ['tax.rate-version.schedule', 's2'],
   ['tax.rate-version.cancel', 's2'],
   ['tax.strategy.activate', 's2'],

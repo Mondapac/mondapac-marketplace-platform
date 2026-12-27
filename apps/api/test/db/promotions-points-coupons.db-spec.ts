@@ -40,6 +40,7 @@ import { loadMarketConfigs } from '../../src/platform/market-config/market-confi
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
   policyOf,
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
   FakeProductNames,
@@ -60,6 +61,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Coupons made from points on the real stores in both Market fixtures: calls at once, the one promotion
 // the platform keeps for them, what the database refuses for every role, and one whole order with a
@@ -73,19 +75,13 @@ const NO_PRIVILEGE = '42501';
 
 describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', (code) => {
   const market = marketOf(code);
-  const real = new ConfigPromotionsPolicy(markets);
+  const real = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency } = real.settings(market)!;
   // The tax ruling is open in one fixture, and one sells no rewards for points.
   const policy: PromotionsPolicy = policyOf((of) => {
     const own = real.settings(of);
-    return own === null
-      ? null
-      : {
-          ...own,
-          rules: { ...own.rules, gstRulingConfirmed: true },
-          pointsRewardMaxMinor: 2000n,
-        };
-  });
+    return own === null ? null : { ...own, pointsRewardMaxMinor: 2000n };
+  }, everyTaxTopicOpen);
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -128,6 +124,7 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

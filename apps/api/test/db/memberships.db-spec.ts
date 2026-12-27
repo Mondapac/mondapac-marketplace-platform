@@ -70,6 +70,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { migrationDatabaseUrl, REPO_ROOT, testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Membership M1 as the application role, in both Market fixtures (seller assistant build phase
 // M): the real use cases on the real unit of work write a plan's entitlement, a seller's plan and an
@@ -124,7 +125,7 @@ describe.each(TEST_MARKETS)('memberships store in market %s (database)', (code) 
       members: new PrismaMembersRepository(db.service),
       purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       // Every seller id is known in its Market: the name is the id.
       sellers: {
         storeNames: (_c, sellerIds) => Promise.resolve(new Map(sellerIds.map((s) => [s, s]))),
@@ -381,7 +382,7 @@ describe.each(TEST_MARKETS)('the plan builder store in market %s (database)', (c
       members: new PrismaMembersRepository(db.service),
       purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
       liveAdmin: { holds: () => Promise.resolve(false) },
@@ -778,7 +779,7 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
       members: members(),
       purchases: ledger,
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: {
         storeNames: (_c, sellerIds) => Promise.resolve(new Map(sellerIds.map((s) => [s, s]))),
       },
@@ -1113,7 +1114,8 @@ describe.each(TEST_MARKETS)('the members store in market %s (database)', (code) 
       // The shared ledger's orders earn Silver by themselves.
       purchases: new PurchaseLedger(),
       marketFacts: {
-        of: (on) => ({ ...deps.marketFacts.of(on), gstRulingConfirmed: true }),
+        of: (on) => deps.marketFacts.of(on),
+        taxConfirmed: () => Promise.resolve(true),
       },
       counted: new PrismaCountedOrdersRepository(db.service),
       peers: {
@@ -1244,7 +1246,7 @@ describe.each(TEST_MARKETS)('publishing plans in market %s (database)', (code) =
         openReview: () => Promise.resolve(ok(null)),
         areaPolicy: () => Promise.resolve({ enabled: true, risk: 'high' }),
       },
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
       liveAdmin: { holds: () => Promise.resolve(false) },
@@ -1470,7 +1472,7 @@ describe.each(TEST_MARKETS)('the Members list store in market %s (database)', (c
       members: new PrismaMembersRepository(db.service),
       purchases: new PurchaseLedger(),
       planBuilder: new PrismaPlanBuilderRepository(db.service, ids),
-      marketFacts: new ConfigMarketFacts(markets),
+      marketFacts: new ConfigMarketFacts(markets, new FakeTaxTopics()),
       sellers: { storeNames: () => Promise.resolve(new Map()) },
       audit: { record: () => Promise.resolve() },
       stepUp: {

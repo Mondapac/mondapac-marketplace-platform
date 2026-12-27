@@ -18,6 +18,13 @@ export const PROMOTIONS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
   },
   {
+    key: 'promotions.coupon.approve',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
     key: 'promotions.free-delivery.change',
     defaultRequired: true,
     locked: true,
@@ -41,6 +48,13 @@ export const PROMOTIONS_LIMIT_STEP_UPS = {
 } as const;
 
 export const PROMOTIONS_PLATFORM_FUNDING_STEP_UP = 'promotions.platform-funding.approve';
+
+/**
+ * A second admin approves a gift or an apology coupon above a limit. The code covers that one request
+ * and what it costs, and the refusal names the subject (`details.subject`), so a code given for one
+ * coupon, or for a promotion, approves no other.
+ */
+export const PROMOTIONS_COUPON_APPROVE_STEP_UP = 'promotions.coupon.approve';
 
 /**
  * Turning free delivery on, or any change that gives it from a smaller order. The code covers one

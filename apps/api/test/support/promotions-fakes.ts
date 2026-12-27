@@ -37,6 +37,7 @@ import type {
 } from '../../src/modules/promotions/application/ports/coupon-list.reader';
 import type { CouponRepository } from '../../src/modules/promotions/application/ports/coupon.repository';
 import type { CustomerAccounts } from '../../src/modules/promotions/application/ports/customer-accounts';
+import type { SettledAdmins } from '../../src/modules/promotions/application/ports/settled-admins';
 import type { SavedCodeRepository } from '../../src/modules/promotions/application/ports/saved-code.repository';
 import type { CodeTryCounters } from '../../src/modules/promotions/contracts/code-tries';
 import type { SavedCode, SavedCodeRecord } from '../../src/modules/promotions/domain/saved-code';
@@ -110,15 +111,15 @@ import type { PriceHistory } from '../../src/modules/promotions/application/port
 import type { ProductNames } from '../../src/modules/promotions/application/ports/product-names';
 import type { SellerCatalogue } from '../../src/modules/promotions/application/ports/seller-catalogue';
 import type { SellerCommission } from '../../src/modules/promotions/application/ports/seller-commission';
-import { LockContendedError } from '../../src/modules/promotions/application/ports/promotion.repository';
-import type {
-  CriterionCounts,
-  LiveScope,
-  PromotionFilter,
-  PromotionRepository,
-  PromotionSearch,
-  StatusCriterion,
-  UsageRecord,
+import {
+  LockContendedError,
+  type CriterionCounts,
+  type LiveScope,
+  type PromotionFilter,
+  type PromotionRepository,
+  type PromotionSearch,
+  type StatusCriterion,
+  type UsageRecord,
 } from '../../src/modules/promotions/application/ports/promotion.repository';
 import type {
   FirstOrderSettings,
@@ -816,11 +817,15 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
+  /** Since when buyers could see every unit. */
+  since = Temporal.Instant.fromEpochMilliseconds(0);
   /** How many asks each call held. */
   readonly asked: number[] = [];
   daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
     this.asked.push(asks.length);
-    return Promise.resolve(asks.map(() => this.days));
+    return Promise.resolve(
+      asks.map(() => (this.days === null ? null : { days: this.days, since: this.since })),
+    );
   }
 }
 
@@ -873,9 +878,23 @@ export class FakeProductNames implements ProductNames {
   }
 }
 
+/** Every tax answer about the platform's money is in, whatever the Market of the test has. */
+export const everyTaxTopicOpen: PromotionsPolicy['openTopics'] = () =>
+  Promise.resolve(new Set(['platform-discounts', 'gifts-and-credit'] as const));
+
+/** Every tax answer about the platform's money is in, or none, as a test says while it runs. */
+export const taxTopicsWhile =
+  (answered: () => boolean): PromotionsPolicy['openTopics'] =>
+  (context) =>
+    answered() ? everyTaxTopicOpen(context) : Promise.resolve(new Set());
+
 /** A policy whose limits are those of the Market file: no admin changed one. */
-export const policyOf = (settings: PromotionsPolicy['settings']): PromotionsPolicy => ({
+export const policyOf = (
+  settings: PromotionsPolicy['settings'],
+  openTopics: PromotionsPolicy['openTopics'],
+): PromotionsPolicy => ({
   settings,
+  openTopics,
   inForce: (market) => {
     const own = settings(market);
     return Promise.resolve(own && { ...own, limitsApplied: true });
@@ -884,19 +903,25 @@ export const policyOf = (settings: PromotionsPolicy['settings']): PromotionsPoli
 
 /** The Market's own settings with gifts with purchase switched on. */
 export const withGifts = (policy: PromotionsPolicy): PromotionsPolicy =>
-  policyOf((market) => {
-    const own = policy.settings(market);
-    return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
-  });
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      return own === null ? null : { ...own, rules: { ...own.rules, giftWithPurchase: true } };
+    },
+    (context) => policy.openTopics(context),
+  );
 
 /** The Market's own settings with the shop's customer groups and near-expiry sales switched on. */
 export const withShopOffers = (policy: PromotionsPolicy): PromotionsPolicy =>
-  policyOf((market) => {
-    const own = policy.settings(market);
-    return own === null
-      ? null
-      : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
-  });
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      return own === null
+        ? null
+        : { ...own, rules: { ...own.rules, shopCustomerGroups: true, nearExpirySale: true } };
+    },
+    (context) => policy.openTopics(context),
+  );
 
 /** A seller's catalogue: the products it sells and the sell units it owns. */
 export class FakeSellerCatalogue implements SellerCatalogue {
@@ -1295,6 +1320,22 @@ export class MemoryCouponList implements CouponListReader {
 }
 
 /** Every account is an active customer, unless a test says otherwise. */
+/** Who counts as the two admins of a coupon above a limit; everybody unless a spec says otherwise. */
+export class FakeSettledAdmins implements SettledAdmins {
+  readonly fresh = new Set<string>();
+  down = false;
+  approvers(context: CallContext) {
+    const { actor } = context;
+    if (this.down) return Promise.resolve(null);
+    return Promise.resolve(
+      actor.kind === 'authenticated' && !this.fresh.has(actor.accountId) ? [actor.accountId] : [],
+    );
+  }
+  isRequesterSettled(_context: CallContext, accountId: Id<'Account'>) {
+    return Promise.resolve(this.down ? null : !this.fresh.has(accountId));
+  }
+}
+
 export class FakeCustomerAccounts implements CustomerAccounts {
   answer: 'active' | 'not-found' | 'unknown' = 'active';
   /** Who the customer is to the admin who asks; by default somebody else. */
@@ -1396,14 +1437,17 @@ export class MemoryApologies implements ApologyRepository {
 
 /** The Market's policy with gift limits nobody reaches, for tests that are not about them. */
 export const withRoomyGiftLimits = (policy: PromotionsPolicy): PromotionsPolicy =>
-  policyOf((market) => {
-    const own = policy.settings(market);
-    const giftLimits = {
-      perCustomerMonthlyMinor: 1_000_000_000_000n,
-      monthlyPerStaffMinor: 1_000_000_000_000n,
-    };
-    return own === null ? null : { ...own, giftLimits };
-  });
+  policyOf(
+    (market) => {
+      const own = policy.settings(market);
+      const giftLimits = {
+        perCustomerMonthlyMinor: 1_000_000_000_000n,
+        monthlyPerStaffMinor: 1_000_000_000_000n,
+      };
+      return own === null ? null : { ...own, giftLimits };
+    },
+    (context) => policy.openTopics(context),
+  );
 
 /** The gift coupons in memory; the locks are the database test's. */
 export class MemoryGiftCoupons implements GiftCouponRepository {
@@ -2703,6 +2747,7 @@ export function phase3Fakes() {
     ...NO_ACTIVITY,
     coupons,
     customerAccounts: new FakeCustomerAccounts(),
+    settledAdmins: new FakeSettledAdmins(),
     savedCodes: new MemorySavedCodes(),
     codeTries: new FakeCodeTries(),
     apologies: new MemoryApologies(() => coupons),

@@ -20,7 +20,7 @@ import {
   auditCode,
 } from '../domain/audit';
 import { perUseOf } from '../domain/gift-coupon';
-import { instantOf, type PromotionRecord } from '../domain/promotion';
+import { instantOf, type PromotionRecord, taxAllowsType } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import {
   couponRefusal,
@@ -37,7 +37,12 @@ import type { PromotionsFailure } from './failures';
 import { activeSettings, isStillActive } from './market-switch';
 import type { PromotionsSettings } from './ports/promotions-policy';
 import type { CouponListDependencies, PromotionsDependencies } from './promotions-dependencies';
-import { locked, spendPlatformFundingProof } from './shared';
+import {
+  couponApprovalSubject,
+  secondAdminRefusal,
+  spendCouponApprovalProof,
+} from './second-admin';
+import { locked } from './shared';
 
 // Apology coupons (marketing phase 1, PR 1.4; plan R9): an admin gives the customer of a paid order
 // a fixed amount off a later one. The Market sets what one order may be given in all, whoever gives
@@ -374,11 +379,14 @@ export async function approveApology(
   if (seen.value === null) return err({ code: 'promotions.not-found' });
   const refused = await customerRefusal(deps, context, seen.value.customerAccountId);
   if (refused !== null) return err(refused);
+  const notSecond = await secondAdminRefusal(deps, context, adminId, seen.value.requestedBy);
 
   const given = await deps.unitOfWork.run<ApologyView, PromotionsFailure>(market, async () => {
     if (!(await isStillActive(deps, context))) return err({ code: 'promotions.disabled' });
     const found = await decidable(deps, context, adminId, id);
     if (!found.ok) return found;
+    // After what is decided already or one's own, which say more.
+    if (notSecond !== null) return err(notSecond);
     const waiting = found.value;
     const promotion = await deps.promotions.find(market, waiting.promotionId);
     if (promotion === null || !isPlatformPaid(promotion)) {
@@ -387,7 +395,11 @@ export async function approveApology(
     // Before the code is asked for: an approval that cannot work needs none.
     const problem = couponRefusal(promotion, waiting, settings, deps.clock.now());
     if (problem !== null) return err(problem);
-    const proof = await spendPlatformFundingProof(deps, context);
+    const proof = await spendCouponApprovalProof(
+      deps,
+      context,
+      couponApprovalSubject('apology', id, waiting.amountMinor),
+    );
     if (!proof.ok) return proof;
     const coupon = await grantCouponInUnit(
       deps,
@@ -553,7 +565,7 @@ export async function optionsOf(
   return {
     currency: settings.currency,
     timeZone: settings.timeZone,
-    testModeOnly: !settings.rules.gstRulingConfirmed,
+    testModeOnly: !taxAllowsType(settings.rules, 'BATCH_CODE'),
     promotions: live
       .filter(
         (one) =>

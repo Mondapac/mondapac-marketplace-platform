@@ -44,6 +44,7 @@ import { loadMarketConfigs } from '../src/platform/market-config/market-config';
 import { MarketRegistry } from '../src/platform/market-config/market-registry';
 import { MemoryLimits } from './support/dated-limits-fake';
 import { limitAdmin, OMAR, wiredLimits } from './support/dated-limits-wiring';
+import { FakeTaxTopics } from './support/fake-tax-topics';
 import { FakeUnitOfWork } from './support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from './support/test-config';
 
@@ -232,15 +233,21 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
   describe('as promotions reads them', () => {
     const limits = () => new MemoryLimits<PromotionLimit>();
     const policyOf = (repository: MemoryLimits<PromotionLimit>) =>
-      new StoredPromotionsPolicy(markets, repository, new FakeUnitOfWork(), new FixedClock(T0));
+      new StoredPromotionsPolicy(
+        markets,
+        new FakeTaxTopics(),
+        repository,
+        new FakeUnitOfWork(),
+        new FixedClock(T0),
+      );
 
     it('gives the file values until an admin changes one', async () => {
-      const file = new ConfigPromotionsPolicy(markets).settings(market);
+      const file = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market);
       expect(await policyOf(limits()).inForce(market)).toEqual({ ...file, limitsApplied: true });
     });
 
     it('puts every changed limit into the rule it stands for', async () => {
-      const file = new ConfigPromotionsPolicy(markets).settings(market)!;
+      const file = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(market)!;
       const repository = limits();
       // A different amount for each, so a limit that reaches the wrong rule shows.
       const amounts = new Map(
@@ -311,7 +318,9 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
 
 describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const file = new ConfigPromotionsPolicy(markets).settings(market)!.referralOrderMargin!;
+  const file = new ConfigPromotionsPolicy(markets, new FakeTaxTopics()).settings(
+    market,
+  )!.referralOrderMargin!;
   const gate = createUseCaseGate(markets, {
     // An admin without any key of promotions.
     check: (_context, { rule }) =>
@@ -324,6 +333,7 @@ describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in 
   const feesOf = (repository: MemoryLimits<PromotionLimit>) => {
     const policy = new StoredPromotionsPolicy(
       markets,
+      new FakeTaxTopics(),
       repository,
       new FakeUnitOfWork(),
       new FixedClock(T0),
@@ -335,7 +345,8 @@ describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in 
   const preview = (repository: MemoryLimits<PromotionLimit>) =>
     previewReferralTerms(
       {
-        policy: new ConfigMarketingPolicy(markets),
+        policy: new ConfigMarketingPolicy(markets, new FakeTaxTopics()),
+        generalCommission: { rateBps: () => Promise.resolve(1500) },
         paymentFees: feesOf(repository),
       } as unknown as SellerReferralDependencies,
       limitAdmin(code),
@@ -405,6 +416,7 @@ it('gives the application the reader of the stored changes, not the Market file'
   const provider = promotionsProviders.find(({ provide }) => provide === PROMOTIONS_POLICY)!;
   const policy = (provider as FactoryProvider<PromotionsPolicy>).useFactory(
     markets,
+    new FakeTaxTopics(),
     prisma,
     new FakeUnitOfWork(),
     new FixedClock(T0),

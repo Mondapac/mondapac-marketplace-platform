@@ -339,6 +339,14 @@
       "severity": "s3"
     },
     {
+      "action": "tax.adviser-answer.record",
+      "severity": "s2"
+    },
+    {
+      "action": "tax.adviser-answer.withdraw",
+      "severity": "s2"
+    },
+    {
       "action": "tax.rate-version.cancel",
       "severity": "s2"
     },

@@ -26,7 +26,7 @@ import {
   type CouponSource,
   type CouponState,
 } from '../domain/coupon';
-import type { FieldIssue } from '../domain/promotion';
+import { type FieldIssue, taxAllowsType } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import type { PromotionsFailure } from './failures';
 import { activeSettings } from './market-switch';
@@ -480,7 +480,7 @@ async function opened(
   return ok({
     manager: held.has('manage'),
     seesCustomers: held.has('customers'),
-    testModeOnly: !switched.value.rules.gstRulingConfirmed,
+    testModeOnly: !taxAllowsType(switched.value.rules, 'BATCH_CODE'),
   });
 }
 

@@ -30,6 +30,7 @@ import {
   MemoryThresholds,
   phase3Fakes,
   withRoomyGiftLimits,
+  taxTopicsWhile,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -50,6 +51,7 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 import { quote } from './quote-flow';
 import { redeem, settleRedemptions } from './redemption-flow';
 import { setBudget } from './write-flow';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Coupons made from points in both Market fixtures: one per redemption, what is refused (the points
 // go back) and what is not known (asked again), and what the buyer and the checkout see of them. Two
@@ -71,7 +73,7 @@ const ORDER = id<'Order'>(0x0d);
 
 describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const real = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets));
+  const real = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const { currency } = real.settings(market)!;
   const as = (population: 'admin' | 'customer', accountId: Id<'Account'>) =>
     testCallContext(
@@ -87,7 +89,7 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
   const admin = as('admin', id<'Account'>(0xad));
   const system = testCallContext(market, 'system', 'points-coupon-system');
 
-  let rules: { gstRulingConfirmed: boolean; most: bigint | null };
+  let rules: { taxAnswered: boolean; most: bigint | null };
   let clock: FixedClock;
   let promotions: MemoryPromotions;
   let coupons: MemoryCoupons;
@@ -98,28 +100,30 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
   let deps: PromotionsDependencies;
 
   // The adviser's answer is open in one fixture; both are tried with it given, and without.
-  const policy: PromotionsPolicy = policyOf((of) => {
-    const own = real.settings(of);
-    if (own === null) return null;
-    const { gstRulingConfirmed, most } = rules;
-    return {
-      ...own,
-      rules: { ...own.rules, gstRulingConfirmed },
-      pointsRewardMaxMinor: most,
-      firstOrderDefaults: {
-        enabled: true,
-        kind: 'FIXED',
-        percentBps: null,
-        amountMinor: 800n,
-        capMinor: null,
-        minSpendMinor: 3000n,
-        monthlyBudgetMinor: 100_000n,
-      },
-    };
-  });
+  const policy: PromotionsPolicy = policyOf(
+    (of) => {
+      const own = real.settings(of);
+      if (own === null) return null;
+      const { most } = rules;
+      return {
+        ...own,
+        pointsRewardMaxMinor: most,
+        firstOrderDefaults: {
+          enabled: true,
+          kind: 'FIXED',
+          percentBps: null,
+          amountMinor: 800n,
+          capMinor: null,
+          minSpendMinor: 3000n,
+          monthlyBudgetMinor: 100_000n,
+        },
+      };
+    },
+    taxTopicsWhile(() => rules.taxAnswered),
+  );
 
   beforeEach(() => {
-    rules = { gstRulingConfirmed: true, most: MOST };
+    rules = { taxAnswered: true, most: MOST };
     clock = new FixedClock(T0);
     promotions = new MemoryPromotions();
     coupons = new MemoryCoupons();
@@ -144,6 +148,7 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
@@ -246,7 +251,7 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
 
   it('answers a repeat with the same coupon, whatever has changed since', async () => {
     const coupon = await made();
-    rules = { gstRulingConfirmed: false, most: null };
+    rules = { taxAnswered: false, most: null };
     setting.row = { status: 'disabled' } as unknown as MemoryPromotionsSetting['row'];
     crypto.available = false;
     clock.advance(Temporal.Duration.from({ hours: 60 * 24 }));
@@ -262,9 +267,9 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
     });
 
     it('while the tax ruling is open, promotions are off or points buy nothing here', async () => {
-      rules.gstRulingConfirmed = false;
+      rules.taxAnswered = false;
       expect(await make()).toEqual(refused('promotions.tax-ruling-pending'));
-      rules = { gstRulingConfirmed: true, most: null };
+      rules = { taxAnswered: true, most: null };
       expect(await make()).toEqual(refused('promotions.not-offered'));
       rules.most = MOST;
       setting.row = { status: 'disabled' } as unknown as MemoryPromotionsSetting['row'];
@@ -323,7 +328,7 @@ describe.each([['AU'], ['ZZ']] as const)('coupons made from points in market %s'
     crypto.available = false;
     expect(await ask(as('customer', OWNER))).toEqual(ok([false, false, false]));
     crypto.available = true;
-    rules.gstRulingConfirmed = false;
+    rules.taxAnswered = false;
     expect(await ask(as('customer', OWNER))).toEqual(ok([false, false, false]));
     expect(promotions.records.size).toBe(0);
   });

@@ -29,6 +29,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // The buyer club's order counting as the application role, in both Market fixtures (membership plan
 // PR 1.1): one row per seller order under repeated and concurrent events, refunds that only grow,
@@ -48,7 +49,7 @@ describe.each(TEST_MARKETS)('club order counting in market %s (database)', (code
   const ids = new UuidV7IdGenerator(clock);
   const gate = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
   const system = testCallContext(market, 'system');
-  const marketFacts = new ConfigMarketFacts(markets);
+  const marketFacts = new ConfigMarketFacts(markets, new FakeTaxTopics());
   let db: Persistence;
   let sql: Client;
   let repository: PrismaCountedOrdersRepository;

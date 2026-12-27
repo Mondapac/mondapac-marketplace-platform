@@ -630,7 +630,11 @@ the API: the test data loaders use them, and links in mails already sent must wo
 - `settledPlatformAdmins(context)` answers the active Platform Administrators with a second factor who have held the
   system role for at least `SECOND_ADMIN_WAIT_HOURS` (72); enabling a disabled account
   starts the wait again (`accounts.enabled_at`). A custom role with the same keys does not count. Only
-  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings").
+  `settings` uses it, for "Second admin required" (`docs/modules/settings/notes.md`, "Tax settings"), and
+  `promotions`, for who approves a coupon above a limit.
+- `adminAccountSettled(context, accountId)` (2026-12-27) says whether an admin account has held any platform role
+  for the same 72 hours: who asks for a coupon above a limit. Staff with a custom role may ask, so this is wider
+  than the list above; it only stops an account made for the occasion. A new role starts the wait again.
 
 ## Seller sign-up: the pages (seller sign-up PR 1.2, 2026-12-26)
 

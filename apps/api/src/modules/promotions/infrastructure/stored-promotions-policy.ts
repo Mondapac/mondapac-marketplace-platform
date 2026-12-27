@@ -1,14 +1,16 @@
 import { Logger } from '@nestjs/common';
-import type { Clock, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, MarketContext } from '@mondapac/shared-kernel';
 import { readLimits, StoredLimits, type LimitRepository } from '../../../platform/dated-limits';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   PromotionsConfig,
   PromotionsPolicy,
   PromotionsSettings,
 } from '../application/ports/promotions-policy';
+import type { PromotionTaxTopic } from '../domain/promotion';
 import { PROMOTION_LIMITS, type PromotionLimit } from '../domain/promotion-limits';
 import { ConfigPromotionsPolicy } from './config-promotions-policy';
 
@@ -110,15 +112,20 @@ export class StoredPromotionsPolicy implements PromotionsPolicy {
 
   constructor(
     private readonly markets: MarketRegistry,
+    tax: AdviserTopicsFacade,
     private readonly repository: LimitRepository<PromotionLimit>,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
   ) {
-    this.#file = new ConfigPromotionsPolicy(markets);
+    this.#file = new ConfigPromotionsPolicy(markets, tax);
   }
 
   settings(market: MarketContext): PromotionsConfig | null {
     return this.#file.settings(market);
+  }
+
+  openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
+    return this.#file.openTopics(context);
   }
 
   async inForce(market: MarketContext): Promise<PromotionsSettings | null> {

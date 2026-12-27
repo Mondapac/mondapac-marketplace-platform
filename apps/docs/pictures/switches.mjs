@@ -29,7 +29,6 @@ export const CONFIG_SWITCHES = [
   'identity.creditConfirmation.enabled',
   'identity.sellerSignUp.open',
   'certification.manufacturerBasisEnabled',
-  'promotions.gstRulingConfirmed',
 ];
 
 /**

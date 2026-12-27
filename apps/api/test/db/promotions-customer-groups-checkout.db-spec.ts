@@ -118,6 +118,7 @@ import {
   FakeSellerCommission,
   FakeStepUp,
   phase3Fakes,
+  taxTopicsWhile,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -126,6 +127,7 @@ import {
   TEST_MARKETS,
 } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // Marketing phase 0, PR 0.2: a customer-group discount reaches the buyer who is in the group. The
 // real checkout (its summary and Pay) asks the real promotions facade under the BUYER's own
@@ -137,6 +139,7 @@ const T0 = Temporal.Instant.from('2026-10-14T10:00:00Z');
 
 describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (db)', (code) => {
   const market = marketOf(code);
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const currency = markets.get(market.marketId).defaultCurrency;
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
@@ -160,14 +163,16 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
   const admin = as('admin', adminId);
   // Group discounts are the platform's money: no Market pays them before its tax ruling. The tests
   // take the ruling as confirmed (`confirmed`); without it the Market's own answer holds.
-  const own = new ConfigPromotionsPolicy(markets);
+  const own = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   let confirmed = true;
-  const policy: PromotionsPolicy = policyOf((m) => {
-    const settings = own.settings(m);
-    if (settings === null) return null;
-    const rules = { ...settings.rules, shopCustomerGroups: true };
-    return { ...settings, rules: confirmed ? { ...rules, gstRulingConfirmed: true } : rules };
-  });
+  const policy: PromotionsPolicy = policyOf(
+    (m) => {
+      const settings = own.settings(m);
+      if (settings === null) return null;
+      return { ...settings, rules: { ...settings.rules, shopCustomerGroups: true } };
+    },
+    taxTopicsWhile(() => confirmed || taxAnswered),
+  );
 
   let db: Persistence;
   let directory: PrismaCustomerReadModelRepository;
@@ -255,6 +260,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
@@ -681,9 +687,8 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
       for (const one of entered) expect(await answerTo(member, one)).toEqual(NOT_USABLE);
       groupsDown = false;
       confirmed = false;
-      const ruling = own.settings(market)!.rules.gstRulingConfirmed;
       for (const one of entered) {
-        expect(await answerTo(member, one)).toEqual(ruling ? 1000n : NOT_USABLE);
+        expect(await answerTo(member, one)).toEqual(taxAnswered ? 1000n : NOT_USABLE);
       }
     });
   });
@@ -751,8 +756,7 @@ describe.each(TEST_MARKETS)('customer-group discounts at checkout in market %s (
     await groupDiscount(await groupOf([member]));
     expect(await discountOf(member)).toBe(1000n);
     confirmed = false;
-    const ruling = own.settings(market)!.rules.gstRulingConfirmed;
-    expect(await discountOf(member)).toBe(ruling ? 1000n : 0n);
+    expect(await discountOf(member)).toBe(taxAnswered ? 1000n : 0n);
   });
 
   it('gives a seller’s exclusive customer that seller’s discount, and nobody else', async () => {
