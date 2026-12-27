@@ -180,6 +180,7 @@ export class MemoryInbox implements StripeEventInbox {
       ...event,
       market: market.marketId,
       attempts: 0,
+      attemptsBase: 0,
       nextAttemptAt: event.receivedAt,
       processedAt: null,
       outcome: null,
@@ -202,12 +203,13 @@ export class MemoryInbox implements StripeEventInbox {
             (a.eventId < b.eventId ? -1 : a.eventId > b.eventId ? 1 : 0),
         )
         .slice(0, limit)
-        .map(({ eventId, type, objectId, receivedAt, attempts }) => ({
+        .map(({ eventId, type, objectId, receivedAt, attempts, attemptsBase }) => ({
           eventId,
           type,
           objectId,
           receivedAt,
           attempts,
+          attemptsBase,
         })),
     );
   }

@@ -230,6 +230,11 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'commission-payouts/admin/money-checks',
     'commission-payouts/admin/money-checks/differences',
     'commission-payouts/admin/money-checks/differences/export',
+    // The Stripe events that were not applied (payments, accounting 1.5) as a super list (query:
+    // `view`, `kind`, `q`, `from`, `to`, `sort`, `direction`, `page`, `pageSize`, or `cursor` and
+    // `limit`) and its export as a file. One event has a Stripe id: see PAGE_ROUTES.
+    'payments/admin/stripe-events',
+    'payments/admin/stripe-events/export',
     // The held prices as a super list (pricing; query: `view`, `kind`, `change`, `q`, `sellerId`,
     // `from`, `to`, `minAmount`, `maxAmount`, `sort`, `direction`, `paging`, `page`, `pageSize`) and
     // its export as a file (the chosen ids or the list's own query). The decisions are POSTs below.
@@ -2864,6 +2869,32 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  // The Stripe events super list and its export (the API validates them).
+  'payments/admin/stripe-events': [
+    'view',
+    'kind',
+    'q',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'page',
+    'pageSize',
+    'cursor',
+    'limit',
+  ],
+  'payments/admin/stripe-events/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'kind',
+    'q',
+    'from',
+    'to',
+    'sort',
+    'direction',
+  ],
   // The view, search, filters and page mode of the Disputes super list (the API validates them).
   'commission-payouts/admin/disputes': [
     'view',
@@ -4641,6 +4672,37 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(found|last-found)$/,
     direction: /^(asc|desc)$/,
   },
+  'payments/admin/stripe-events': {
+    view: /^(attention|failed|waiting|refused|rerun)$/,
+    kind: /^(card-payment|dispute|transfer|payout-account)$/,
+    // A full id of Stripe, exact: of the event, or of what it is about.
+    q: /^(evt|pi|cs|dp|du|tr|acct)_[A-Za-z0-9_]{1,200}$/,
+    // ISO instants on when it was received (`to` excluded).
+    from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    to: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    sort: /^received$/,
+    direction: /^(asc|desc)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+    limit: /^[0-9]{1,3}$/,
+    // The API's own cursor: epoch milliseconds of when it was received, a dot and the event id.
+    cursor: /^[0-9]{1,15}\.evt_[A-Za-z0-9_]{1,200}$/,
+  },
+  'payments/admin/stripe-events/export': {
+    format: /^(csv|xlsx)$/,
+    columns: /^(type|object|next-try|finished)(,(type|object|next-try|finished)){0,3}$/,
+    // At most 200 ids, the cap of a selection.
+    ids: /^evt_[A-Za-z0-9_]{1,200}(,evt_[A-Za-z0-9_]{1,200}){0,199}$/,
+    view: /^(attention|failed|waiting|refused|rerun)$/,
+    kind: /^(card-payment|dispute|transfer|payout-account)$/,
+    // A full id of Stripe, exact: of the event, or of what it is about.
+    q: /^(evt|pi|cs|dp|du|tr|acct)_[A-Za-z0-9_]{1,200}$/,
+    // ISO instants on when it was received (`to` excluded).
+    from: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    to: /^\d{4}-\d{2}-\d{2}T[0-9:.]{2,15}(Z|[+-]\d{2}:\d{2})$/,
+    sort: /^received$/,
+    direction: /^(asc|desc)$/,
+  },
   'commission-payouts/admin/disputes': {
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     filter: /^(needs-response|decision-needed|under-review|won|closed)$/,
@@ -5887,6 +5949,8 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'wallet/admin/credit-requests/export:ids': 7400,
   'commission-payouts/admin/disputes/export:ids': 7400,
   'commission-payouts/admin/money-checks/differences/export:ids': 7400,
+  // 200 event ids of about 28 characters; Stripe may lengthen them.
+  'payments/admin/stripe-events/export:ids': 7400,
   'shipping/admin/courier-invoices/export:ids': 7400,
   'shipping/admin/courier-invoices/:id/lines/export:ids': 7400,
   'system-requests/admin/requests/export:ids': 3700,
@@ -6058,6 +6122,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/payouts/export',
   'commission-payouts/admin/disputes/export',
   'commission-payouts/admin/money-checks/differences/export',
+  'payments/admin/stripe-events/export',
   'wallet/admin/credit-requests/export',
   'shipping/admin/courier-invoices/export',
   'shipping/admin/courier-invoices/:id/lines/export',
@@ -6232,6 +6297,8 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':mail': (value) => value.length <= 100 && MAIL_ID.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
   ':area': (value) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(value),
+  // An event of Stripe (payments, accounting 1.5): its own id, not a UUID.
+  ':stripeEvent': (value) => /^evt_[A-Za-z0-9_]{1,200}$/.test(value),
 };
 const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The history of one buyer language (languages, ADR-0057).
@@ -6255,6 +6322,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/service-areas/:area/form',
     // The sellers an archive would move (sellers, ADR-0060 phase 3); writes nothing.
     'sellers/admin/service-areas/:area/archive-check',
+    // One Stripe event, read again after it was run again (payments, accounting 1.5).
+    'payments/admin/stripe-events/:stripeEvent',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
@@ -6278,6 +6347,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The terms of an occasion, with the version seen.
   PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
+    // Run a failed Stripe event again (payments, accounting 1.5), behind a two-step code.
+    'payments/admin/stripe-events/:stripeEvent/rerun',
     // An email as its reader would get it, from the words on the screen; stores and sends nothing.
     'notifications/admin/mail-texts/:mail/preview',
     // The draft of an email's text, back to the default or thrown away; nothing that is sent changes.

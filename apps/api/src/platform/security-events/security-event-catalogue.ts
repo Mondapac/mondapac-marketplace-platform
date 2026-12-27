@@ -391,6 +391,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       PasswordReset,
       StripeWebhookSignatureFailed,
       StripeDisputeUnmatched,
+      StripeEventNotApplied,
       TransferAlert,
       LiveCheckFailed,
       DisputeOrderMismatch,

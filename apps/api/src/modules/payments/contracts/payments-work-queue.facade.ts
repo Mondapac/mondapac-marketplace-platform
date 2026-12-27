@@ -6,6 +6,12 @@ import type {
 } from '../../../platform/work-queue/work-queue-count';
 
 /**
+ * How long a Stripe event may wait before the queue `payments.failed-webhooks` and the page Stripe
+ * events count it as one that needs a person, in minutes.
+ */
+export const FAILED_WEBHOOK_STALE_MINUTES = 60;
+
+/**
  * The payments queues of the dashboards' work queues (dashboards upgrade, phase 1). Each method
  * runs one use case with the caller's `CallContext` unchanged (the key of each is on its use
  * case): platform admins only, except the seller task. Not exposed over HTTP; the dashboard module composes them.

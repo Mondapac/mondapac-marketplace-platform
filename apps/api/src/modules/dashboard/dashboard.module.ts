@@ -61,7 +61,8 @@ import {
 } from '../ordering';
 import {
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
-  PAYMENTS_CUSTOMER_PAYMENT_VIEW,
+  FAILED_WEBHOOK_STALE_MINUTES,
+  PAYMENTS_STRIPE_EVENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_WORK_QUEUE_FACADE,
   PaymentsModule,
@@ -159,7 +160,7 @@ import { SellerMapListController } from './presentation/seller-map-list.controll
 import { SellerMapController } from './presentation/seller-map.controller';
 import { SellerDashboardController } from './presentation/seller-dashboard.controller';
 
-/** The age limit of a failed payment, webhook or payout (design section 2: every item over 1 hour). */
+/** The age limit of a failed payment or payout (design section 2: every item over 1 hour). */
 const FAILED_ITEM_STALE_AFTER_MINUTES = 60;
 
 /** The owners' facades the work-queue sources are bound to. */
@@ -257,9 +258,10 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       key: 'payments.failed-webhooks',
       panel: 'admin',
       level: 'today',
-      requires: [PAYMENTS_CUSTOMER_PAYMENT_VIEW.key],
+      // Its page is Stripe events, whose view Needs attention lists the same events.
+      requires: [PAYMENTS_STRIPE_EVENT_VIEW.key],
       live: false,
-      staleAfterMinutes: FAILED_ITEM_STALE_AFTER_MINUTES,
+      staleAfterMinutes: FAILED_WEBHOOK_STALE_MINUTES,
       count: (context, query) => payments.failedWebhooks(context, query),
     },
     {

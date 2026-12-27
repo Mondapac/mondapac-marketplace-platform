@@ -55,7 +55,7 @@ export interface StripeEventSort {
 }
 
 /** The optional columns of the export, in the panel's words. */
-export const STRIPE_EVENT_EXPORT_COLUMNS = ['type', 'object', 'tries', 'next-try', 'finished'] as const;
+export const STRIPE_EVENT_EXPORT_COLUMNS = ['type', 'object', 'next-try', 'finished'] as const;
 export type StripeEventExportColumn = (typeof STRIPE_EVENT_EXPORT_COLUMNS)[number];
 
 export type StripeEventRowAction = 'open' | 'rerun';

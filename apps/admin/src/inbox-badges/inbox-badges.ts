@@ -48,6 +48,7 @@ export const INBOX_QUEUE_KEYS = [
   'commission-payouts.dispute.view',
   'wallet.credit.view',
   'commission-payouts.money-check.view',
+  'payments.stripe-event.view',
 ] as const;
 
 /** The `badgeSource` of each menu item that has a counter (nav.ts): Inbox, Sales and Accounting. */
@@ -65,6 +66,7 @@ export const INBOX_BADGE_SOURCES = [
   'disputes',
   'store-credit',
   'money-checks',
+  'stripe-events',
 ] as const;
 
 /** The work-queue keys behind each badge; a badge adds up its keys. */
@@ -78,6 +80,7 @@ const QUEUES: Readonly<Record<string, readonly string[]>> = {
   disputes: ['commission-payouts.disputes-due'],
   'store-credit': ['wallet.credit-requests'],
   'money-checks': ['commission-payouts.money-differences'],
+  'stripe-events': ['payments.failed-webhooks'],
 };
 
 export interface InboxBadge {

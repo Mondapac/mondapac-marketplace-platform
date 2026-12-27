@@ -33,6 +33,9 @@ const files = [
   ...readdirSync(path.join(src, 'money-checks'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'money-checks', name)),
+  ...readdirSync(path.join(src, 'stripe-events'))
+    .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
+    .map((name) => path.join(src, 'stripe-events', name)),
   ...readdirSync(path.join(src, 'reviews'))
     .filter((name) => /\.tsx?$/.test(name) && !name.includes('.spec.'))
     .map((name) => path.join(src, 'reviews', name)),
@@ -128,7 +131,11 @@ function calls(): { method: string; target: string }[] {
       for (const variant of variants) {
         found.push({
           method,
-          target: variant.replace(/\$\{encodeURIComponent\([^}]*\)\}|\$\{[^}]*\}/g, ID),
+          target: variant.replace(
+            /\$\{encodeURIComponent\([^}]*\)\}|\$\{[^}]*\}/g,
+            // An event of Stripe goes by its own id.
+            template.startsWith('payments/admin/stripe-events/') ? 'evt_1AbCdEf' : ID,
+          ),
         });
       }
     }
@@ -176,6 +183,10 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET commission-payouts/admin/money-checks/differences',
         'GET commission-payouts/admin/money-checks/differences/:id',
         'POST commission-payouts/admin/money-checks/differences/:id/close',
+        // Accounting 1.5: the Stripe events that were not applied, and running one again.
+        'GET payments/admin/stripe-events',
+        'GET payments/admin/stripe-events/evt_1AbCdEf',
+        'POST payments/admin/stripe-events/evt_1AbCdEf/rerun',
         'GET commission-payouts/admin/payouts',
         'GET commission-payouts/admin/payouts/:id',
         'POST commission-payouts/admin/payouts/:id/approve',

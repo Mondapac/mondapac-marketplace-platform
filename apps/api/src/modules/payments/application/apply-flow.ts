@@ -13,6 +13,7 @@ import {
   kindOf,
   type ChangeKind,
 } from '../domain/payout-change';
+import { ownCardPaymentOrder } from './card-intent';
 import { decideHmac } from './external-account-check';
 import { alertHmacKeyMissing } from './transfer-alerts';
 import { isDisputeEventType } from '../domain/dispute';
@@ -230,16 +231,8 @@ async function applyCardPaymentEvent(
   const read = await deps.reader.readPaymentIntent(event.objectId);
   if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';
   const intent = read.value;
-  const orderId = intent.metadataOrderId;
-  if (
-    intent.id !== event.objectId ||
-    intent.livemode !== false ||
-    intent.metadataPaymentFlow !== 'card-intent' ||
-    intent.metadataMarketId !== context.market.marketId ||
-    orderId === null
-  ) {
-    return 'rejected';
-  }
+  const orderId = ownCardPaymentOrder(intent, event.objectId, context.market);
+  if (orderId === null) return 'rejected';
   switch (event.type) {
     case 'payment_intent.amount_capturable_updated': {
       // Held: what can be captured. Already captured (a confirm that took the money and then

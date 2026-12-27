@@ -284,6 +284,7 @@ describe('admin nav: daily work only', () => {
       'payout-accounts',
       'disputes',
       'money-checks',
+      'stripe-events',
       'store-credit',
       'membership-programs',
       'membership-plans',
@@ -392,6 +393,19 @@ describe('admin nav: Money checks', () => {
       badgeSource: 'money-checks',
     });
     expect(ids(['commission-payouts.money-check.close'])).not.toContain('money-checks');
+  });
+});
+
+describe('admin nav: Stripe events', () => {
+  it('is there for payments.stripe-event.view, with the counter of events not applied', () => {
+    expect(ids(['payments.stripe-event.view'])).toEqual(['home', 'work-queue', 'stripe-events']);
+    expect(adminNav.items.find((item) => item.id === 'stripe-events')).toMatchObject({
+      href: '/stripe-events',
+      labelKey: 'nav.stripe-events',
+      group: 'accounting',
+      badgeSource: 'stripe-events',
+    });
+    expect(ids(['payments.stripe-event.rerun'])).not.toContain('stripe-events');
   });
 });
 

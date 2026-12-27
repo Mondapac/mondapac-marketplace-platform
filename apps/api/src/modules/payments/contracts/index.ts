@@ -32,6 +32,7 @@ export type {
   MoneySubjectType,
 } from '../domain/money-check';
 export {
+  FAILED_WEBHOOK_STALE_MINUTES,
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
