@@ -266,9 +266,10 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
 
 - `infrastructure/register-lookups/abr.ts` asks ABN Lookup's JSON service by ABN: one GET to a host
   fixed in code, 5 s, 64 KiB, no redirect, no retry. The quotas are the existing ones of the caller.
-- **Off by default.** AU stays on `none`. It is on for a Market only with `adapter: "abr"` and an
-  `ABR_LOOKUP_GUID` for that Market; named without the key, the stack starts, warns once
-  (`sellers.register-lookup.no-access-key`) and the Market behaves as with `none`. The change that sets AU to `abr` also takes
+- **Off by default.** AU names `abr` since Connections PR 2, but it asks only with both the switch "Check ABNs
+  automatically" (Settings > Seller sign-up, setting `seller-register-lookup`, off until an admin turns it on) and a
+  key (Settings > Connections, or `ABR_LOOKUP_GUID` while the panel has no row). Without either the Market behaves as
+  with `none`. Both are read at each use, so neither needs a restart. Whoever turns the switch on also takes
   "The warning is not in use yet" out of the Seller terms (FE-20261226-seller-terms-gst-warning-line) and "not in use yet"
   out of the two help pages about the GST status.
 - An `active` answer now also tells `entityKind` (`individual` or `organisation`) and
@@ -287,8 +288,8 @@ Owner decision of 2026-12-24: after payment the buyer of a pickup order sees the
   missing means no. It is separate from the adapter and from the key. While it is off, or the Market has no key, the
   seller types the name as before and a reviewer checks by hand.
 - **The key is asked on every request.** `MarketConfigRegisterLookupPolicy.settingsOf` asks `registerAccessKeyed` each
-  time, so a key that is registered later works without a restart once its source is a live one. Today the source is
-  still `ABR_LOOKUP_GUID`, read at boot. Nothing else in `sellers` depends on when the key arrives.
+  time, so a key that is registered later works without a restart: its source is the port `CONNECTIONS` (ADR-0080)
+  since Connections PR 2. Nothing else in `sellers` depends on when the key arrives.
 - **Shown.** `my-file.save-identifier` answers `registerName` (name and kind of entity) for an active number, to the
   Seller Owner only, never in an acting-as session. A name the field would refuse (too long, a blocked word) is not
   shown. The name is stored nowhere at that point: `register_checks.shown_name_hash` keeps a keyed hash of it.

@@ -14,6 +14,8 @@ export class MemoryConnectionStore implements ConnectionStore {
   readonly sets = new Map<string, ConnectionValueRecord & { readonly marketId: string }>();
   readonly changes: (ConnectionHistoryRecord & { marketId: string; service: string })[] = [];
   readonly kept = new Map<string, ConnectionCheckRecord & { readonly marketId: string }>();
+  /** The services a unit locked, in order. */
+  readonly locks: string[] = [];
   down = false;
 
   /** Keeps the rows of now; the answer puts them back. */
@@ -61,8 +63,9 @@ export class MemoryConnectionStore implements ConnectionStore {
       return row?.marketId === market.marketId ? [row] : [];
     });
   }
-  async lock(_market: MarketContext, _service: string): Promise<void> {
+  async lock(market: MarketContext, service: string): Promise<void> {
     await Promise.resolve();
+    this.locks.push(`${market.marketId}|${service}`);
     this.#up();
   }
   async addDraft(market: MarketContext, draft: ConnectionValueRecord): Promise<void> {
