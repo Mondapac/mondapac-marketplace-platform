@@ -425,7 +425,7 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
 ## Facebook sign-in for buyers (25 Dec 2026)
 
 - Built and switched off (Settings › Buyer accounts › Buyer sign-in). It works only with the admin switch,
-  `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server and the Market's `socialSignIn.facebook.redirectUri`.
+  the app's id and secret (Settings › Connections, or `FACEBOOK_SIGN_IN_APP_ID` / `_SECRET` on the server) and the Market's `socialSignIn.facebook.redirectUri`.
 - Facebook does not say whether it verified an address, so we ask for no email and never use one. A Facebook
   user we do not know opens and joins no account: the callback answers `email-needed`, the buyer logs in or
   signs up with an emailed code, and then connects Facebook once (the `link` flow). Later log-ins are direct.

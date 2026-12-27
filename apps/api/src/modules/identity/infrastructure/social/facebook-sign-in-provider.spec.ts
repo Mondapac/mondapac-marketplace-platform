@@ -8,6 +8,8 @@ import {
   loadMarketConfigs,
   type MarketConfig,
 } from '../../../../platform/market-config/market-config';
+import type { Connections } from '../../../../platform/connections/connections';
+import { ConnectionValues } from '../../../../platform/connections/connection-values';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import { CombinedSignInProviders } from './combined-sign-in-providers';
 import { FACEBOOK_LOGIN, FacebookSignInProvider } from './facebook-sign-in-provider';
@@ -18,6 +20,22 @@ import type { FetchLike } from './provider-http';
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');
 const APP = { clientId: '123456789012345', clientSecret: '0123456789abcdef0123456789abcdef' };
+
+type App = typeof APP;
+/** The key store with one client in it for both providers, asked again on each use. */
+const connectionsOf = (app: App | null | (() => App | null)): Connections => ({
+  stateOf: (_marketId, service) => {
+    const now = typeof app === 'function' ? app() : app;
+    if (now === null) return { source: 'none', revision: 'none', reason: 'removed' };
+    const [id, secret] =
+      service === 'facebook-sign-in' ? ['app-id', 'app-secret'] : ['client-id', 'client-secret'];
+    return {
+      source: 'panel',
+      revision: now.clientId,
+      values: new ConnectionValues({ [id!]: now.clientId, [secret!]: now.clientSecret }),
+    };
+  },
+});
 const REDIRECT =
   'https://storefront.au.mondapac.test/api/identity/customer/social/facebook/callback';
 const NOW = Temporal.Instant.from('2026-12-25T10:00:00Z');
@@ -89,29 +107,42 @@ describe('FacebookSignInProvider (social sign-in)', () => {
         text: () => Promise.resolve(JSON.stringify(answer.body)),
       });
     };
-    const provider = new FacebookSignInProvider(
-      registry(),
-      { facebookSignIn: APP },
-      clock,
-      fetchImpl,
-    );
+    const provider = new FacebookSignInProvider(registry(), connectionsOf(APP), clock, fetchImpl);
     return { exchange: () => provider.exchange(AU, 'facebook', 'the-code', flow), calls };
   }
   const REJECTED = { ok: false, error: 'provider.rejected' };
   const UNAVAILABLE = { ok: false, error: 'provider.unavailable' };
 
   it('is configured only where the server holds the app and the Market names its redirect URI', () => {
-    const on = new FacebookSignInProvider(registry(), { facebookSignIn: APP }, clock);
+    const on = new FacebookSignInProvider(registry(), connectionsOf(APP), clock);
     expect(on.configured(AU)).toEqual(['facebook']);
     expect(on.configured(ZZ)).toEqual([]);
     expect(on.authorizationUrl(ZZ, 'facebook', flow)).toBeNull();
     expect(on.authorizationUrl(AU, 'google', flow)).toBeNull();
-    const off = new FacebookSignInProvider(registry(), { facebookSignIn: null }, clock);
+    const off = new FacebookSignInProvider(registry(), connectionsOf(null), clock);
     expect(off.configured(AU)).toEqual([]);
   });
 
+  it('uses the app as it is now, and is off once it is removed', async () => {
+    let now: App | null = APP;
+    const asked = jest.fn();
+    const provider = new FacebookSignInProvider(
+      registry(),
+      connectionsOf(() => now),
+      clock,
+      asked,
+    );
+    now = { ...APP, clientId: '55555' };
+    expect(provider.authorizationUrl(AU, 'facebook', flow)).toContain('client_id=55555');
+    now = null;
+    expect(provider.configured(AU)).toEqual([]);
+    expect(provider.authorizationUrl(AU, 'facebook', flow)).toBeNull();
+    expect(await provider.exchange(AU, 'facebook', 'the-code', flow)).toEqual(UNAVAILABLE);
+    expect(asked).not.toHaveBeenCalled();
+  });
+
   it('sends the person to the login dialog with state, nonce and PKCE, asking for no email', () => {
-    const provider = new FacebookSignInProvider(registry(), { facebookSignIn: APP }, clock);
+    const provider = new FacebookSignInProvider(registry(), connectionsOf(APP), clock);
     const url = new URL(provider.authorizationUrl(AU, 'facebook', flow)!);
     expect(`${url.origin}${url.pathname}`).toBe(FACEBOOK_LOGIN.dialog);
     expect(Object.fromEntries(url.searchParams)).toEqual({
@@ -198,7 +229,7 @@ describe('FacebookSignInProvider (social sign-in)', () => {
   });
 
   it('never logs the code, a token, the secret or the user, also when the request fails', async () => {
-    const lost = new FacebookSignInProvider(registry(), { facebookSignIn: APP }, clock, (url) =>
+    const lost = new FacebookSignInProvider(registry(), connectionsOf(APP), clock, (url) =>
       Promise.reject(new Error(`failed: ${url}`)),
     );
     expect(await lost.exchange(AU, 'facebook', 'the-code', flow)).toEqual(UNAVAILABLE);
@@ -213,8 +244,8 @@ describe('FacebookSignInProvider (social sign-in)', () => {
   it('stands beside Google: each call goes to its own provider', async () => {
     const google = { clientId: 'client-123.apps.googleusercontent.com', clientSecret: 'secret-x' };
     const both = new CombinedSignInProviders([
-      new FacebookSignInProvider(registry(), { facebookSignIn: APP }, clock),
-      new OidcSignInProviders(registry(), { googleSignIn: google }, clock),
+      new FacebookSignInProvider(registry(), connectionsOf(APP), clock),
+      new OidcSignInProviders(registry(), connectionsOf(google), clock),
     ]);
     expect(both.configured(AU)).toEqual(['google', 'facebook']);
     expect(both.configured(ZZ)).toEqual([]);

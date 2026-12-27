@@ -8846,7 +8846,7 @@
     },
     "after": {
       "action": "enumOf(saved|replaced|restored|removed|leaked)",
-      "service": "enumOf(abn-lookup)",
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup)",
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -8861,7 +8861,7 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(abn-lookup)"
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup)"
     }
   }
 ]

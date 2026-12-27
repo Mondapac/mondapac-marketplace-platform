@@ -1,6 +1,7 @@
 import type { MarketId } from '@mondapac/shared-kernel';
 import type { ConnectionProbe } from './connection-probe';
 import type { AppConfig } from '../config/app-config';
+import type { MarketConfig } from '../market-config/market-config';
 
 /**
  * Who shares a service's keys (ADR-0080 decision 4): `market`, each Market has its own; `site`, one
@@ -55,6 +56,12 @@ export interface ConnectionService {
    * the service once.
    */
   readonly serverValues: (config: AppConfig, marketId: MarketId) => PlainConnectionValues | null;
+  /**
+   * The Market's own address that has to be registered with the service (a redirect or webhook
+   * address), shown on the page to copy; null: the Market has none yet. Absent for a service that
+   * needs none.
+   */
+  readonly callbackAddress?: (market: MarketConfig) => string | null;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
 }

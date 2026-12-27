@@ -59,6 +59,38 @@ export function ConnectionProblemBanner({
   );
 }
 
+/**
+ * Warns before another account at the provider takes the place of the one that the platform's own data
+ * belongs to. `entered`: what was typed; without it, the set that a restore brings back.
+ */
+export function PinnedFieldWarning({
+  connection,
+  entered,
+}: {
+  readonly connection: Connection;
+  readonly entered?: Readonly<Record<string, string>>;
+}) {
+  const t = useTranslations('connections');
+  const code = connectionService(connection.service)?.pinnedField;
+  if (code === undefined || connection.version + Number(connection.source === 'server') === 0) {
+    return null;
+  }
+  const before = connection.restorableHints?.[code] ?? null;
+  const now = connection.fields.find((field) => field.code === code)?.value ?? null;
+  const next = entered === undefined ? before : (entered[code] ?? '').trim();
+  // Of a removed set only the last characters are known; of an erased one nothing, so it may differ.
+  const known = now ?? before;
+  if (next === null || next === '' || (known !== null && sameEnd(known, next))) return null;
+  return (
+    <Banner tone="attention">
+      {t(`service.${connection.service}.field.${code}.change-warning`)}
+    </Banner>
+  );
+}
+
+const sameEnd = (a: string, b: string) =>
+  a.length === b.length ? a === b : a.length > b.length ? a.endsWith(b) : b.endsWith(a);
+
 /** Enters a new set for a service that has one; the old key works until the new one is saved. */
 export function ReplaceDialog({
   connection,
@@ -146,6 +178,7 @@ export function ReplaceDialog({
             />
           );
         })}
+        <PinnedFieldWarning connection={connection} entered={form.values} />
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </form>
     </Dialog>
@@ -223,12 +256,18 @@ export function PublicValue({ label, value }: { readonly label: string; readonly
   );
 }
 
+/** A client id ends like every other one, so the characters of the secret name a key better. */
+const secretsFirst = (fields: Connection['fields']): Connection['fields'] =>
+  [...fields].sort((a, b) => Number(a.kind === 'public') - Number(b.kind === 'public'));
+
 /** "ends in 41c7", or nothing for a set whose characters may not be shown. */
 export const hintOf = (
   fields: Connection['fields'],
   hints: Readonly<Record<string, string | null>> | null,
 ): string | null =>
-  fields.map(({ code }) => hints?.[code] ?? null).find((hint) => hint !== null) ?? null;
+  secretsFirst(fields)
+    .map(({ code }) => hints?.[code] ?? null)
+    .find((hint) => hint !== null) ?? null;
 
 export function RestoreDialog({
   connection,
@@ -248,7 +287,7 @@ export function RestoreDialog({
     },
     onOutdated,
   );
-  const inUse = connection.source === 'panel' ? connection.fields : [];
+  const inUse = connection.source === 'panel' ? secretsFirst(connection.fields) : [];
   // With several keys, name one that the restore changes.
   const changed = inUse.find(
     ({ code, hint }) =>
@@ -291,6 +330,7 @@ export function RestoreDialog({
               ? t('restore.body-removed', { before })
               : t('restore.body-plain')}
         </p>
+        <PinnedFieldWarning connection={connection} />
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel={t('restore.unchecked')}

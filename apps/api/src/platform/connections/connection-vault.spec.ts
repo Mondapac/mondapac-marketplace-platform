@@ -299,7 +299,7 @@ describe('the declared services', () => {
   });
 
   it('ABN Lookup takes a GUID only, and reads the server value of its own Market', () => {
-    const [abn] = CONNECTION_SERVICES;
+    const abn = CONNECTION_SERVICES.find(({ code }) => code === 'abn-lookup');
     const guid = '01234567-89ab-cdef-0123-456789abcdef';
     expect(connectionIssues(abn!, { guid })).toEqual([]);
     for (const wrong of [`${guid}\n`, ` ${guid}`, guid.slice(1), `${guid}/..`]) {

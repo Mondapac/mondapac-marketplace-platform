@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-connections-sign-in-real-key-trial",
+  "area": "admin",
+  "title": "Try the Google and Facebook key tests with real keys",
+  "desc": "The test of a saved Google or Facebook key was built from the providers' documents. Only Google's refusal of an unknown client was seen for real. With a real key, check once that a right key says Working, a wrong secret says Key refused, and that a buyer can sign in after the save.",
+  "src": "Connections PR 3",
+  "date": "2026-12-27",
+  "trig": "When the first real Google or Facebook key is saved in the panel",
+  "prio": "متوسط",
+  "status": "موکول"
+}

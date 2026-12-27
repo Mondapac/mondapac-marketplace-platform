@@ -37,6 +37,7 @@ const EMPTY: Connection = {
   restorableUntil: null,
   restorableHints: null,
   inUse: 'off',
+  callback: null,
   testable: false,
   check: null,
   blockedBy: null,
@@ -390,6 +391,92 @@ describe('a service with a key', () => {
     expect(screen.getByText('This key was marked as leaked')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open ABN Lookup' }).getAttribute('href')).toMatch(
       /^https:\/\/abr\.business\.gov\.au\//,
+    );
+  });
+});
+
+describe('the keys of buyer sign-in', () => {
+  const ADDRESS = 'https://shop.example/api/identity/customer/social/facebook/callback';
+  const APP = '123456789012345';
+  const field = (code: string, kind: 'public' | 'secret', hint: string | null, value?: string) => ({
+    ...{ code, kind, hint },
+    value: value ?? null,
+    optional: false,
+  });
+  const NONE: Connection = {
+    ...EMPTY,
+    service: 'facebook-sign-in',
+    scope: 'site',
+    fields: [field('app-id', 'public', null), field('app-secret', 'secret', null)],
+    callback: { address: ADDRESS },
+  };
+  const FACEBOOK: Connection = {
+    ...SAVED,
+    ...{ service: 'facebook-sign-in', scope: 'site', callback: NONE.callback },
+    fields: [field('app-id', 'public', '2345', APP), field('app-secret', 'secret', 'cdef')],
+    restorableHints: { 'app-id': '2345', 'app-secret': '9999' },
+  };
+  const WARNING = /This is a different Facebook app/;
+  const appId = (label = 'App ID') => screen.getByLabelText<HTMLInputElement>(label);
+
+  it('shows the address to register before there is a key, and says when there is none', () => {
+    mount(NONE);
+    expect(screen.getByText(ADDRESS)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Copy Redirect address' })).toBeTruthy();
+    expect(appId().type).toBe('text');
+    expect(appId('App secret').type).toBe('password');
+    cleanup();
+    mount({ ...NONE, callback: { address: null } });
+    expect(screen.getByText(/has no redirect address yet/)).toBeTruthy();
+  });
+
+  it('shows the App ID whole and names a key by the end of its secret', () => {
+    mount(FACEBOOK);
+    expect(screen.getByText(APP)).toBeTruthy();
+    expect(screen.getByText('Ends in cdef')).toBeTruthy();
+    expect(screen.getByText('Previous key, ends in 9999')).toBeTruthy();
+    press('Restore');
+    const dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText(/ends in 9999 replaces the key that ends in cdef/),
+    ).toBeTruthy();
+    expect(screen.queryByText(WARNING)).toBeNull();
+  });
+
+  it('warns before another app takes the place of the one buyers connected to', () => {
+    mount(FACEBOOK);
+    press('Replace key');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    fireEvent.change(appId('New App ID'), { target: { value: ` ${APP} ` } });
+    expect(screen.queryByText(WARNING)).toBeNull();
+    fireEvent.change(appId('New App ID'), { target: { value: '99999' } });
+    expect(screen.getByText(WARNING)).toBeTruthy();
+    press('Cancel');
+    cleanup();
+    mount({ ...FACEBOOK, restorableHints: { 'app-id': '7777', 'app-secret': '9999' } });
+    press('Restore');
+    expect(screen.getByText(WARNING)).toBeTruthy();
+  });
+
+  it('warns after a removal too, but not at the very first key', () => {
+    const type = (value: string) => fireEvent.change(appId(), { target: { value } });
+    mount(NONE);
+    type('99999');
+    expect(screen.queryByText(WARNING)).toBeNull();
+    cleanup();
+    const removed = { ...NONE, version: 3, reason: 'removed' } as const;
+    mount({ ...removed, restorableHints: FACEBOOK.restorableHints });
+    type(APP);
+    expect(screen.queryByText(WARNING)).toBeNull();
+    type('99999');
+    expect(screen.getByText(WARNING)).toBeTruthy();
+  });
+
+  it('says that a method which is on uses the key as soon as it is saved', () => {
+    mount({ ...NONE, inUse: 'on' });
+    expect(screen.getByText(/used as soon as you save it/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Buyer sign-in' }).getAttribute('href')).toBe(
+      '/settings/buyer-sign-in#setting-buyer-sign-in-facebook',
     );
   });
 });

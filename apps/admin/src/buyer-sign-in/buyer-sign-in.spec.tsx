@@ -34,10 +34,15 @@ const answer = (value = 'on', ready: boolean | null = true, version = 0) => ({
     { method: 'facebook', code: FACEBOOK, ready: true },
   ],
 });
-const mount = (body: unknown = answer(), canManage = true) =>
+const mount = (body: unknown = answer(), canManage = true, canSeeConnections = true) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <BuyerSignInPanel initial={signInMethodsOf(body)!} canManage={canManage} csrfToken="csrf" />
+      <BuyerSignInPanel
+        initial={signInMethodsOf(body)!}
+        canManage={canManage}
+        canSeeConnections={canSeeConnections}
+        csrfToken="csrf"
+      />
     </NextIntlClientProvider>,
   );
 const google = () => screen.getByRole<HTMLButtonElement>('switch', { name: 'Google' });
@@ -78,7 +83,21 @@ describe('BuyerSignInPanel', () => {
   it.each(['on', 'off'])('says why buyers cannot use a method that is not set up (%s)', (value) => {
     mount(answer(value, false));
     expect(screen.getByText('Not set up')).toBeTruthy();
-    expect(screen.getByText(/the Google keys are missing on the server/)).toBeTruthy();
+    expect(
+      screen.getByText(/the Google key or this market's redirect address is missing/),
+    ).toBeTruthy();
+  });
+
+  it('leads to the keys of each method, for an admin who may see them', () => {
+    mount(answer('on', false));
+    const link = screen.getByRole('link', { name: 'Open Connections: Google' });
+    expect(link.getAttribute('href')).toBe('/settings/connections/google-sign-in');
+    expect(
+      screen.getByRole('link', { name: 'Open Connections: Facebook' }).getAttribute('href'),
+    ).toBe('/settings/connections/facebook-sign-in');
+    cleanup();
+    mount(answer('on', false), true, false);
+    expect(screen.queryByRole('link', { name: /Open Connections/ })).toBeNull();
   });
 
   it('says when the setup could not be checked', () => {

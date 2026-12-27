@@ -192,6 +192,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       tester: { test: () => Promise.reject(new Error('not tested here')) },
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
+      markets,
     };
   };
 

@@ -48,6 +48,8 @@ const [FIRST, SECOND] = [
 ];
 /** A key pasted into the wrong field, or in a form the service does not take. */
 const WRONG = 'canary-7f3e-not-a-guid';
+const SITE_ID = '123456789012-madeup.apps.googleusercontent.com';
+const SITE_SECRET = 'canary-secret-made-up-for-tests';
 
 const keyFile = path.join(mkdtempSync(path.join(tmpdir(), 'connections-')), 'key.txt');
 const wrappingKey = randomBytes(32).toString('base64url');
@@ -215,7 +217,9 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     };
     const command = async (name: 'restore' | 'remove' | 'leaked') => {
       const page = await call('get', '', headers);
-      const [row] = (page.body as { services: { version: number; subjects: never }[] }).services;
+      const row = (
+        page.body as { services: { service: string; version: number; subjects: never }[] }
+      ).services.find(({ service }) => service === 'abn-lookup');
       prove(session, row!.subjects[name]);
       const done = await call('post', `/abn-lookup/${name}`, headers, {
         expectedVersion: row!.version,
@@ -234,6 +238,8 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
     expect(page.body).toMatchObject({
       storage: 'file',
       services: [
+        { service: 'google-sign-in', version: 0, source: 'none' },
+        { service: 'facebook-sign-in', version: 0, source: 'none' },
         {
           ...{ service: 'abn-lookup', version: 2, source: 'panel', lastAction: 'replaced' },
           fields: [{ code: 'guid', kind: 'secret', hint: '89cd', value: null, optional: false }],
@@ -308,6 +314,29 @@ describe.each(TEST_MARKETS)('connections over HTTP in market %s', (code) => {
         expect([place, text.includes(secret)]).toEqual([place, false]);
       }
     }
+  });
+
+  it('refuses a key for the whole site while the stack hosts two Markets, and repeats none of it', async () => {
+    const { headers } = sessionOf(ADMIN, 4);
+    for (const [service, values] of [
+      ['google-sign-in', { 'client-id': SITE_ID, 'client-secret': SITE_SECRET }],
+      ['facebook-sign-in', { 'app-id': '1234567890123456', 'app-secret': 'ab'.repeat(16) }],
+    ] as const) {
+      const drafted = await call('post', `/${service}/drafts`, headers, {
+        values,
+        expectedVersion: 0,
+      });
+      expect([service, drafted.status, drafted.body]).toMatchObject([
+        service,
+        409,
+        { code: 'settings.connection-shared-by-markets' },
+      ]);
+    }
+    expect(store.sets.size).toBe(0);
+    expect(asked).toEqual([]);
+    const text = inspect([answers, logLines, fakes.audits], { depth: 20, maxStringLength: null });
+    expect(text.includes(SITE_SECRET)).toBe(false);
+    expect(text.includes('ab'.repeat(16))).toBe(false);
   });
 
   it('asks for a session, the CSRF token and the protected permission', async () => {

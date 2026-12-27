@@ -31,6 +31,7 @@ import {
   type ConnectionVaultMode,
 } from '../../../platform/connections/connection-vault';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
+import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import { SETTINGS_CONNECTIONS_STEP_UP } from '../contracts/step-up';
@@ -64,7 +65,8 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly names: AdminNames;
   readonly ids: IdGenerator;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
-  readonly switches: ReadonlyMap<string, (market: MarketContext) => boolean>;
+  readonly switches: ReadonlyMap<string, (context: CallContext) => boolean | Promise<boolean>>;
+  readonly markets: Pick<MarketRegistry, 'get'>;
 }
 
 export type ConnectionBlock =
@@ -133,6 +135,8 @@ export interface ConnectionView {
   readonly restorableHints: Readonly<Record<string, string | null>> | null;
   /** Whether the service itself is on: `always` when it has no switch. A key never moves it. */
   readonly inUse: 'on' | 'off' | 'always';
+  /** The Market's address to register with the service, null inside it when the Market has none. */
+  readonly callback: { readonly address: string | null } | null;
   readonly testable: boolean;
   /** The last test of the values in use; null when they were never tested. */
   readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
@@ -205,6 +209,12 @@ export async function viewConnections(
     context,
     [...records.values()].map(({ updatedBy }) => updatedBy),
   );
+  const switchedOn = new Map(
+    await Promise.all(
+      [...deps.switches].map(async ([service, isOn]) => [service, await isOn(context)] as const),
+    ),
+  );
+  const config = deps.markets.get(market.marketId);
   const now = deps.settings.clock.now();
   const services = deps.catalogue.list().map((service): ConnectionView => {
     const record = records.get(service.code) ?? null;
@@ -214,7 +224,7 @@ export async function viewConnections(
     const before = restorable(record, values, now);
     const inForce = state.source === 'server' ? null : (record?.currentValueId ?? undefined);
     const check = checks.find((row) => row.service === service.code && row.valueId === inForce);
-    const on = deps.switches.get(service.code);
+    const on = switchedOn.get(service.code);
     return {
       service: service.code,
       scope: service.scope,
@@ -233,7 +243,9 @@ export async function viewConnections(
       updatedBy: record === null ? null : (names.get(record.updatedBy) ?? null),
       restorableUntil: before?.expiresAt ?? null,
       restorableHints: before?.hints ?? null,
-      inUse: on === undefined ? 'always' : on(market) ? 'on' : 'off',
+      inUse: on === undefined ? 'always' : on ? 'on' : 'off',
+      callback:
+        service.callbackAddress === undefined ? null : { address: service.callbackAddress(config) },
       testable: service.probe !== undefined && state.source !== 'none',
       check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),

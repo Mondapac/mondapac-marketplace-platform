@@ -40,6 +40,11 @@ export class ConnectionCheckBody {
   @ApiProperty({ format: 'date-time' }) checkedAt!: string;
 }
 
+export class ConnectionCallbackBody {
+  @ApiProperty({ type: String, nullable: true, description: 'null: the Market has none yet.' })
+  address!: string | null;
+}
+
 export class TestedConnectionBody {
   @ApiProperty({ enum: [...CONNECTION_CHECK_OUTCOMES] }) outcome!: string;
 }
@@ -81,6 +86,12 @@ export class ConnectionBody {
     description: "Whether the service's own switch, on its page, is on. A key never moves it.",
   })
   inUse!: string;
+  @ApiProperty({
+    type: ConnectionCallbackBody,
+    nullable: true,
+    description: "The Market's address to register with the service; null: the service needs none.",
+  })
+  callback!: ConnectionCallbackBody | null;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })

@@ -22,6 +22,7 @@ import {
   hintOf,
   inputTypeOf,
   KEY_INPUT,
+  PinnedFieldWarning,
   ProviderLink,
   PublicValue,
   RemoveDialog,
@@ -186,6 +187,19 @@ export function ConnectionPanel({
       </SettingRow>
     ) : null;
 
+  const { callback } = connection;
+  const callbackLabel = callback === null ? '' : t(`${words}.callback.label`);
+  const address =
+    callback === null ? null : (
+      <SettingRow plain label={callbackLabel} help={t(`${words}.callback.help`)}>
+        {callback.address === null ? (
+          <span className="text-sm">{t(`${words}.callback.missing`)}</span>
+        ) : (
+          <PublicValue label={callbackLabel} value={callback.address} />
+        )}
+      </SettingRow>
+    );
+
   const dialog = { connection, csrfToken, onOutdated: () => void outdated() };
   const closeDialog = () => setOpen(null);
   const done = async () => {
@@ -237,6 +251,7 @@ export function ConnectionPanel({
         description={has ? t(`${words}.about`) : t(`${words}.without`)}
       >
         {market}
+        {address}
         {has ? (
           <>
             {connection.fields.map((field) => {
@@ -304,6 +319,7 @@ export function ConnectionPanel({
               );
             })}
             <div className="flex flex-col items-start gap-3 border-b border-line-row px-5 py-4">
+              <PinnedFieldWarning connection={connection} entered={form.values} />
               <ConnectionProblemBanner
                 problem={form.problem}
                 goOnLabel={t('save-unchecked')}
@@ -334,7 +350,11 @@ export function ConnectionPanel({
           </SettingRow>
         )}
         {connection.inUse === 'always' ? null : (
-          <SettingRow plain label={t(`${words}.switch`)} help={t('in-use-help')}>
+          <SettingRow
+            plain
+            label={t(`${words}.switch`)}
+            help={t(connection.inUse === 'on' ? 'in-use-help-on' : 'in-use-help')}
+          >
             <span className="text-sm">
               <ConnectionInUse connection={connection} />
             </span>

@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import type { MarketConfig } from '../../../platform/market-config/market-config';
 import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
 import type {
@@ -158,6 +159,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
       },
       testLimit: { take: () => Promise.resolve(wait) },
       switches: new Map([[SERVICE, () => on]]),
+      markets: { get: () => ({ defaultLocale: code }) as unknown as MarketConfig },
     };
   });
 
@@ -332,7 +334,26 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
     expect((await shown()).inUse).toBe('off');
     on = true;
     expect((await shown()).inUse).toBe('on');
+    deps = { ...deps, switches: new Map([[SERVICE, () => Promise.resolve(false)]]) };
+    expect((await shown()).inUse).toBe('off');
     deps = { ...deps, switches: new Map() };
     expect((await shown()).inUse).toBe('always');
+  });
+
+  it("shows the Market's address that has to be registered with the service", async () => {
+    expect((await shown()).callback).toBeNull();
+    const withAddress = (address: string | null) => ({
+      ...deps,
+      catalogue: new ConnectionCatalogue([
+        {
+          ...ABN_LOOKUP_CONNECTION,
+          callbackAddress: ({ defaultLocale }) => address && `${address}/${defaultLocale}`,
+        },
+      ]),
+    });
+    deps = withAddress('https://shop.example');
+    expect((await shown()).callback).toEqual({ address: `https://shop.example/${code}` });
+    deps = withAddress(null);
+    expect((await shown()).callback).toEqual({ address: null });
   });
 });

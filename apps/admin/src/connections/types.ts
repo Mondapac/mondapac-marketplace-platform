@@ -47,6 +47,8 @@ export interface Connection {
   readonly restorableUntil: string | null;
   readonly restorableHints: Hints | null;
   readonly inUse: 'on' | 'off' | 'always';
+  /** The address to register with the service; null inside it when the market has none yet. */
+  readonly callback: { readonly address: string | null } | null;
   readonly testable: boolean;
   readonly check: { readonly outcome: CheckOutcome; readonly checkedAt: string } | null;
   /** Why nothing can be saved here, as an error code; null when it can. */

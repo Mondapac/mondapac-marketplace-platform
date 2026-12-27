@@ -613,3 +613,18 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+
+### Google and Facebook sign-in (PR 3, 2026-12-27)
+
+- Services `google-sign-in` and `facebook-sign-in`, both for the whole site. Identity asks `CONNECTIONS` at every use
+  (`identity/infrastructure/social/provider-clients.ts`) and keeps nothing, so a new key works at once. Without a saved
+  set the environment values work as before. A saved set that cannot be read counts as no client, never as the environment.
+- Google's Client ID and Facebook's App ID are fields of the kind `public`: shown in full, and changed with the same two-step code.
+- `callbackAddress` of a service is the address an admin enters at the provider. It comes from the Market file and the
+  answer carries it as `callback`; `callback.address` is null when the Market has none, and the method stays hidden then.
+- The switch shown is the one of Buyer sign-in. **Google is on by default**, so its first key shows the button; Facebook is off.
+- **The test** asks the token endpoint of Google with a refresh token that does not exist (`invalid_client` = refused,
+  `invalid_grant` = working) and asks Facebook for an app token. The refusal of Google was seen for real; the other
+  answers come from the documents of the providers (FE-20261227-connections-sign-in-real-key-trial).
+- Another App ID breaks every Facebook link, because Facebook's user ids belong to one app
+  (FE-20261227-connections-facebook-old-links). The page warns about it before the change.
