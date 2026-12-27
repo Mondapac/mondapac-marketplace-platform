@@ -25,6 +25,7 @@ export {
 } from './permissions';
 export {
   MAX_PRICE_BATCH,
+  MAX_PRICE_DAYS_SPANS,
   MAX_PRICE_HISTORY_WINDOW_DAYS,
   type PriceDaysAsk,
   PRICING_FACADE,

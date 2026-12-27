@@ -1519,6 +1519,22 @@ delete, 10.1, and a photo delete must never conflict with a row that remembers w
 
 One row per seller and product an admin asked to fill in required details: the primary key `(market_id, seller_id, product_id)` is the 7-day limit (a guarded update claims the pair again only when the earlier request was sent more than 7 days ago or did not reach the seller; a request still pending is never replaced), and the rows with `state = 'pending'` are the queue the job `catalog.send-missing-details-emails` reads, one English mail per seller. The row keeps what the mail says (`seller_name`, `product_name`, `missing_labels` as English names), so the job reads no catalog table; no address is stored. `state` is `pending`, `sent`, `skipped` or `failed`; at most 10 attempts, 3 used. The request is audited as `catalog.missing-details-email.requested` (seller id, counts). `outcome` is tied to the state by a CHECK (`skipped` with `no-address`, `failed` with `send-failed`). Index: one partial index on the pending rows `(market_id, requested_at, seller_id, product_id) WHERE state = 'pending'` (hand-written, so the queue scan needs no sort); no index on the sent rows. Retention: rows are never deleted and there is one per seller and product, so size follows the catalog, not time; a pair asked again after 7 days (or after a skip or failure) replaces its row and resets `attempts`. PII: `seller_name` may be a sole trader's name and `requested_by` is an admin account id; no address is stored. The mail is at-least-once: a run that outlives its lock can send twice (follow-up: a send lease). Migration `20261113010000_catalog_missing_details_emails`, with `down.sql`.
 
+### 3.32a `offer_sell_unit_switches` (was-price days, migration `20261225189700_was_price_days_on_sale`)
+
+The history of `offer_sell_units.selling`, for "how many days was this unit on sale at this price".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `offer_id`, `variant_id` | `uuid` | no | With `market_id` the foreign key to `offer_sell_units`, RESTRICT |
+| `unit_version` | `integer` | no | `offer_sell_units.version` of the change: the order of the changes. CHECK `>= 1` |
+| `selling` | `boolean` | no | The state from `changed_at` on |
+| `changed_at` | `timestamptz(6)` | no | `offer_sell_units.updated_at` of the change |
+
+- Primary key `(market_id, offer_id, variant_id, unit_version)`; it serves the only read.
+- Two triggers on `offer_sell_units` write it (SECURITY INVOKER): after an insert that starts off, and after an update that turns the switch. So a node of the previous release writes it too, and a new SKU writes no row. No row at all means selling all the time.
+- `SELECT, INSERT` only. The rows go with the sell unit, which is never deleted; they name no seller.
+- Backfill: a unit that was off at the migration is off since its last change; what was before is not known.
+
 ### 3.33 `category_product_move_jobs`, `category_product_move_items` (Move products; categories C5a)
 
 Migration `20261116230000_catalog_move_products_job`. One job moves every published product of a

@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { Money } from '@mondapac/shared-kernel';
+import type { Money, TimeSpan } from '@mondapac/shared-kernel';
 import { effectivePriceAt } from './price-series';
 import type { PriceSeriesState } from './price-series';
 import { isSpecialPriced, specialEnd } from './special-price';
@@ -7,9 +7,9 @@ import { isSpecialPriced, specialEnd } from './special-price';
 const DAY_MS = 86_400_000;
 
 /**
- * How many whole days of `[from, to)` the series' effective price (pricing design 4.1: the
+ * How many whole days of the given spans (ascending and apart; an open one ends at `now`) the series' effective price (pricing design 4.1: the
  * special in force when below the regular in force, else the regular) was exactly `price`: the
- * fact behind promotions' was-price rule. The time at that price is summed over the window and
+ * fact behind promotions' was-price rule. The time at that price is summed over the spans and
  * floored to whole days of 24 hours, so a window in no zone is measured the same in every Market
  * (a part day never counts). Only records that were in force count: pending, rejected and
  * superseded-before-effect records never do, so the answer is the price buyers saw. A retired
@@ -18,11 +18,26 @@ const DAY_MS = 86_400_000;
 export function daysAtPrice(
   state: PriceSeriesState,
   price: Money,
+  spans: readonly TimeSpan[],
+  now: Temporal.Instant,
+): number {
+  if (price.currency !== state.currency) return 0;
+  let atPriceMs = 0;
+  for (const { from, to } of spans) {
+    const end = to !== null && Temporal.Instant.compare(to, now) < 0 ? to : now;
+    atPriceMs += msAtPrice(state, price, from, end);
+  }
+  return Math.floor(atPriceMs / DAY_MS);
+}
+
+/** The time of `[from, to)` at that price. */
+function msAtPrice(
+  state: PriceSeriesState,
+  price: Money,
   from: Temporal.Instant,
   to: Temporal.Instant,
 ): number {
   if (Temporal.Instant.compare(from, to) >= 0) return 0;
-  if (price.currency !== state.currency) return 0;
   // The effective price changes only at a record's boundary or at retirement, so it is constant
   // between two consecutive boundaries and read once at each segment's start.
   const cuts = new Map<number, Temporal.Instant>([
@@ -59,5 +74,5 @@ export function daysAtPrice(
     if (effective.amount.amount !== price.amount) continue;
     atPriceMs += end.epochMilliseconds - start.epochMilliseconds;
   }
-  return Math.floor(atPriceMs / DAY_MS);
+  return atPriceMs;
 }

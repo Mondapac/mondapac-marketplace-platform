@@ -24,6 +24,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { CatalogModule } from '../catalog';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identity';
+import { InventoryModule } from '../inventory';
 import { PricingModule } from '../pricing';
 import { SellersModule } from '../sellers';
 import { TaxModule } from '../tax';
@@ -611,6 +612,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     CustomersModule,
     EngagementModule,
     IdentityModule,
+    InventoryModule,
     ListsModule,
     LoyaltyModule,
     PricingModule,

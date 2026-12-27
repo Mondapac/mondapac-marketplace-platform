@@ -1,4 +1,4 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import type { Id, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { PromotionRecord } from './promotion';
 
 // The was-price rule (plan decision 10): a struck-through earlier price is shown only if the
@@ -37,7 +37,7 @@ export type SaleRun = Pick<
 >;
 
 /**
- * At most how many days of `[from, to)` one of these sales may have lowered the price of this
+ * At most how many days of the given spans (ascending and apart, an open one ends at `now`) one of these sales may have lowered the price of this
  * product. A record tells only what is true since its last change: from then on its status, times
  * and products are exact. What it was before (other products, a pause) is not kept, so a changed
  * sale counts as running for everything from its creation to that change. A part day is a whole
@@ -48,14 +48,13 @@ export type SaleRun = Pick<
 export function daysOnSaleAtMost(
   sales: readonly SaleRun[],
   unit: { readonly sellerId: Id<'Seller'>; readonly productId: Id<'Product'> | null },
-  from: Temporal.Instant,
-  to: Temporal.Instant,
+  during: readonly TimeSpan[],
+  now: Temporal.Instant,
 ): number {
-  const [low, high] = [from.epochMilliseconds, to.epochMilliseconds];
+  const high = now.epochMilliseconds;
   const runs: (readonly [number, number])[] = [];
   const add = (start: number, end: number) => {
-    const [a, b] = [Math.max(start, low), Math.min(end, high)];
-    if (a < b) runs.push([a, b]);
+    if (start < Math.min(end, high)) runs.push([start, Math.min(end, high)]);
   };
   for (const sale of sales) {
     const changed = sale.updatedAt.epochMilliseconds;
@@ -69,9 +68,14 @@ export function daysOnSaleAtMost(
     add(Math.max(changed, sale.startsAt.epochMilliseconds), sale.endsAt?.epochMilliseconds ?? high);
   }
   let covered = 0;
-  let reached = low;
+  let reached = Number.NEGATIVE_INFINITY;
   for (const [start, end] of runs.sort((a, b) => a[0] - b[0])) {
-    covered += Math.max(0, end - Math.max(start, reached));
+    // The part no earlier run covered, inside the spans.
+    const [a, b] = [Math.max(start, reached), end];
+    for (const span of during) {
+      const from = Math.max(a, span.from.epochMilliseconds);
+      covered += Math.max(0, Math.min(b, span.to?.epochMilliseconds ?? high) - from);
+    }
     reached = Math.max(reached, end);
   }
   return Math.ceil(covered / DAY_MS);

@@ -1,4 +1,4 @@
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { intersectSpans, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money } from '@mondapac/shared-kernel';
 import { daysOnSaleAtMost, wasPriceEligible, type SaleRun } from '../domain/was-price';
 import type { PricedUnit } from './ports/price-history';
@@ -35,6 +35,8 @@ export async function soldLongEnoughAt(
   if (questions.length === 0) return no;
   const rule = settings.wasPrice;
   try {
+    const to = deps.clock.now();
+    const from = to.subtract({ hours: rule.windowDays * 24 });
     const days = await deps.priceHistory.daysSoldAtPrice(
       context,
       questions.map(({ unit: { offerId, variantId }, price }) => ({
@@ -42,14 +44,13 @@ export async function soldLongEnoughAt(
         price,
       })),
       rule.windowDays,
+      from,
     );
     const open = (index: number) => wasPriceEligible(days[index]?.days ?? null, rule);
     const sellerIds = [
       ...new Set(questions.filter((_, index) => open(index)).map(({ unit }) => unit.sellerId)),
     ].sort();
     if (sellerIds.length === 0) return no;
-    const to = deps.clock.now();
-    const from = to.subtract({ hours: rule.windowDays * 24 });
     const sales = await deps.unitOfWork.run<ReadonlyMap<Id<'Seller'>, readonly SaleRun[]>, never>(
       context.market,
       async () => {
@@ -69,10 +70,10 @@ export async function soldLongEnoughAt(
     return questions.map(({ unit }, index) => {
       const runs = sales.value.get(unit.sellerId);
       if (!open(index) || runs === undefined || runs.length > MAX_SALE_RUNS) return false;
-      const { days: atPrice, since } = days[index]!;
-      // A sale before buyers could see the unit took no day that was counted.
-      const start = Temporal.Instant.compare(since, from) > 0 ? since : from;
-      return wasPriceEligible(atPrice - daysOnSaleAtMost(runs, unit, start, to), rule);
+      // A sale while nobody could buy the unit took no day that was counted.
+      const { days: atPrice, during } = days[index]!;
+      const counted = intersectSpans(during, [{ from, to }]);
+      return wasPriceEligible(atPrice - daysOnSaleAtMost(runs, unit, counted, to), rule);
     });
   } catch {
     return no;

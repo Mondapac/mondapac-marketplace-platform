@@ -1049,12 +1049,33 @@ model CatalogOfferSellUnit {
   updatedAt  DateTime              @map("updated_at") @db.Timestamptz(6)
   offer      CatalogOffer          @relation(fields: [marketId, offerId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
   variant    CatalogProductVariant @relation(fields: [marketId, productId, variantId], references: [marketId, productId, id], onDelete: Restrict, onUpdate: Restrict)
+  switches   CatalogOfferSellUnitSwitch[]
 
   @@id([marketId, offerId, variantId])
   @@unique([marketId, id])
   /// The read by seller for the SKU checks.
   @@index([marketId, sellerId])
   @@map("offer_sell_units")
+  @@schema("catalog")
+}
+
+/// The history of a sell unit's `selling` switch, for promotions' was-price rule: one row per real
+/// change, written by a trigger on `offer_sell_units` in the unit of the change (hand-written). No
+/// row means selling all the time. Insert-only, by privilege.
+model CatalogOfferSellUnitSwitch {
+  marketId    String               @map("market_id") @db.VarChar(8)
+  tenantId    String               @map("tenant_id")
+  offerId     String               @map("offer_id") @db.Uuid
+  variantId   String               @map("variant_id") @db.Uuid
+  /// The version of the sell-unit row that made the change: the order of the changes.
+  unitVersion Int                  @map("unit_version")
+  /// The state from `changedAt` on.
+  selling     Boolean
+  changedAt   DateTime             @map("changed_at") @db.Timestamptz(6)
+  unit        CatalogOfferSellUnit @relation(fields: [marketId, offerId, variantId], references: [marketId, offerId, variantId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId, variantId, unitVersion])
+  @@map("offer_sell_unit_switches")
   @@schema("catalog")
 }
 

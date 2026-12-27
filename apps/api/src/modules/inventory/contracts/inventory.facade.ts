@@ -1,4 +1,4 @@
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result, Temporal, TimeSpan } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 
 /** At most this many keys per batch call; a larger call is refused whole. */
@@ -36,6 +36,9 @@ export interface InventoryBatchTooLarge {
   readonly code: 'batch.too-large';
 }
 
+/** Per requested key (`sellUnitKeyOf`): when it was in stock. */
+export type InStockSpansMap = ReadonlyMap<string, readonly TimeSpan[]>;
+
 /** The public facade of `inventory`. Takes the caller's `CallContext` unchanged; advisory. */
 export interface InventoryFacade {
   availability(
@@ -43,6 +46,20 @@ export interface InventoryFacade {
     keys: readonly SellUnitKey[],
   ): Promise<
     Result<AvailabilityMap, AccessDenied | InventoryValidationFailed | InventoryBatchTooLarge>
+  >;
+
+  /**
+   * When each key (at most {@link MAX_AVAILABILITY_BATCH}) had at least one unit a buyer could order,
+   * from `from` on: ascending, apart, the last span open while it lasts. The fact behind promotions'
+   * was-price rule. No number, and no reason. A key with no stock ever, of another Market, or whose
+   * history does not agree with its present status is absent. In-process only.
+   */
+  inStockSpans(
+    context: CallContext,
+    keys: readonly SellUnitKey[],
+    from: Temporal.Instant,
+  ): Promise<
+    Result<InStockSpansMap, AccessDenied | InventoryValidationFailed | InventoryBatchTooLarge>
   >;
 }
 

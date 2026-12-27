@@ -2668,8 +2668,9 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         priceHistory: {
           daysSoldAtPrice: (_context, asks) => {
             asked.push(asks.length);
-            const since = clock.now().subtract({ hours: 1_000 * 24 });
-            return Promise.resolve(days.map((n) => (n === null ? null : { days: n, since })));
+            return Promise.resolve(
+              days.map((n) => (n === null ? null : { days: n, during: history.during })),
+            );
           },
         },
       };
@@ -2758,12 +2759,13 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         await make(PauseOwnPromotion).execute(seller(), { promotionId: id });
         // Published a day later, and at the price ever since.
         pass(1);
-        history.since = clock.now();
+        const published = clock.now();
+        history.during = [{ from: published, to: null }];
         history.days = rules.wasPrice.minDaysAtPrice;
         pass(rules.wasPrice.minDaysAtPrice);
         expect(await ask()).toBe(true);
-        // Seen before the sale ended: its last days count against the price.
-        history.since = history.since.subtract({ hours: 2 * 24 });
+        // On sale before the sale ended: its last days count against the price.
+        history.during = [{ from: published.subtract({ hours: 2 * 24 }), to: null }];
         expect(await ask()).toBe(false);
       });
 

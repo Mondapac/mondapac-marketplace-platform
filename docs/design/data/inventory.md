@@ -234,6 +234,23 @@ Both are the identity tables with the module name changed (ID 3.1 and 3.8; P 11 
 - Only the key is indexed, so the frequent updates can be HOT.
 - The signal is **not** the read model of `getAvailability`, which is computed (D 2.2, 5.3; 4.4 "availability read"). Not added: an index for the seller dashboard's low-stock card (D 12.2). It comes with the card's query, which D does not yet define (11.2 M5).
 
+### 3.9a `inventory.availability_changes` (was-price days, migration `20261225189700_was_price_days_on_sale`)
+
+When a sell unit ran out of stock and came back, for "how many days was this unit on sale at this price".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `offer_id`, `variant_id` | `uuid` | no | C4; with `market_id` the foreign key to the unique key of 3.9, RESTRICT |
+| `signal_version` | `integer` | no | `availability_signals.version` of the change: the order of the changes. CHECK `>= 1` |
+| `available` | `boolean` | no | False exactly when the signal was `out` |
+| `changed_at` | `timestamptz(6)` | no | `availability_signals.changed_at` of the change |
+
+- Primary key `(market_id, offer_id, variant_id, signal_version)`; it serves the only read, the facade's `inStockSpans(ctx, keys, from)` (D 7.1).
+- Two triggers on `availability_signals` write it (SECURITY INVOKER): the first signal, and each change between `out` and the other statuses. `in-stock` to `low` writes nothing. Before its first row a unit had no stock.
+- A unit whose last units are all held by reservations is `out`, so that time is taken out too.
+- Growth: one row per sell unit and one per run-out or return, far below `stock_movements`. No retention yet: only the days of the widest was-price window (366) are ever read.
+- Backfill: a unit in stock at the migration counts from its first stock row, as the was-price rule counted it before; one that was out is out since its last change.
+
 ### 3.10 `inventory.retirements` (slice 2; D 3.5)
 
 | Column | Type | Null | Notes |
@@ -385,6 +402,7 @@ Under platform.md 10.2. Grants are hand-written in the `migration.sql` that crea
 | `inventory.rate_counters` | `SELECT, INSERT, UPDATE, DELETE` | Fixed-window `reserve` counters keyed by HMAC (slice 5, migration `inventory_commit_rate_prune`; the per-origin kind `reserve.origin.15min` added by `inventory_rate_counters_origin_kind`, 29 Nov 2026); CHECKs: kind list, 32-byte key, count >= 0; index `(market_id, window_started_at)` for the purge |
 | `inventory.offer_purchase_limits` | `SELECT, INSERT, UPDATE, DELETE` | An ordinary table; a delete clears the cap |
 | `inventory.availability_signals` | `SELECT, INSERT`, `UPDATE (status, only_left, changed_at, version)` | The key columns are immutable |
+| `inventory.availability_changes` | `SELECT, INSERT` | Append-only (3.9a) |
 | `inventory.retirements` | `SELECT, INSERT, DELETE` | A tombstone is inserted or cleared, never edited |
 
 Column-level `UPDATE` meets the four conditions of 10.2: the columns are named here; no table has a Prisma `@updatedAt`; column-level and table-level `UPDATE` are never mixed on one table; and the expected map of platform.md 10.5 carries these lists. The api and worker roles share `mondapac_app`. PH4 (separate roles before the first deployed environment) applies to `UPDATE (published_at)` here, as it does for identity.

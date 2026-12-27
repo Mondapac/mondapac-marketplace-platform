@@ -5,7 +5,14 @@ import type {
 import { MemoryAccountSources } from './account-sources-fake';
 import { createHash } from 'node:crypto';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
+import type {
+  CallContext,
+  Id,
+  MarketContext,
+  Money,
+  Result,
+  TimeSpan,
+} from '@mondapac/shared-kernel';
 import type { ConsumedStepUp, StepUpProofConsumer, StepUpRefusal } from '../../src/platform/authz';
 import type {
   CatalogGroups,
@@ -816,14 +823,14 @@ export class FakeSellerActivity implements SellerActivity {
 
 export class FakePriceHistory implements PriceHistory {
   days: number | null = null;
-  /** Since when buyers could see every unit. */
-  since = Temporal.Instant.fromEpochMilliseconds(0);
+  /** When buyers could buy every unit. */
+  during: readonly TimeSpan[] = [{ from: Temporal.Instant.fromEpochMilliseconds(0), to: null }];
   /** How many asks each call held. */
   readonly asked: number[] = [];
   daysSoldAtPrice(_context: CallContext, asks: readonly unknown[]) {
     this.asked.push(asks.length);
     return Promise.resolve(
-      asks.map(() => (this.days === null ? null : { days: this.days, since: this.since })),
+      asks.map(() => (this.days === null ? null : { days: this.days, during: this.during })),
     );
   }
 }

@@ -97,20 +97,8 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.read-sell-units in market %s', (
                   listed: true,
                   // The reader returns creation order; the answer is ordered by number.
                   sellUnits: [
-                    {
-                      variantId: v2,
-                      state: 'proposed',
-                      selling: false,
-                      variantSku: 'PK-2',
-                      publishedSince: null,
-                    },
-                    {
-                      variantId: v1,
-                      state: 'published',
-                      selling: true,
-                      variantSku: null,
-                      publishedSince: null,
-                    },
+                    { variantId: v2, state: 'proposed', selling: false, variantSku: 'PK-2' },
+                    { variantId: v1, state: 'published', selling: true, variantSku: null },
                   ],
                 },
               ],
