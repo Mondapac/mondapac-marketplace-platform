@@ -38,6 +38,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
 | **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
+| **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard** |
 
 **Starting value** means that nobody has changed the rule yet. Tax rates are on the page **Tax rates**, under **Law & tax**. Commission is not a rule of law, so it is not here.
 
@@ -75,6 +76,21 @@ GST on commission is off by default. An order gets it only when all three are tr
 
 The rate is **Tax on Mondapac's commission** on the page **Tax rates**. An order placed without GST on its commission never gets it later. A refund gives back the GST together with the commission.
 
+## Warning near the GST registration limit
+
+A business usually has to register for GST when its sales in 12 months, without GST, are $75,000 or more. A seller who is not registered, or whose GST status we do not know, sees a notice on the **Dashboard** before that. This rule has four values:
+
+| Value | Starting value | What it does |
+| --- | --- | --- |
+| **Registration limit** | $75,000 | The sales in 12 months, without GST, from which a business usually has to register |
+| **Warn from** | 80% | The notice starts at this share of the limit, so at $60,000 |
+| **Refunds and cancelled orders** | **Not taken off the sales** | **Taken off the sales** counts what is left after them, so the notice comes later |
+| **Days used to estimate the next 12 months** | 90 days | We work out the next 12 months from the sales of these days |
+
+The notice shows when the last 12 months **or** the next 12 months at the same pace reach the share. The tax adviser asked for both. The adviser has not answered yet how to count refunds and how to look ahead, so the starting values are the careful ones: they warn earlier.
+
+We count only sales on Mondapac. The notice is information for the seller, it closes nothing, and there is no list of the sellers who have it. What the seller sees is on the page [The warning near the GST limit](/seller/accounting/gst-registration-limit/).
+
 ## Change a rule
 
 1. Select **Change** in the row of the rule.
@@ -98,6 +114,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |
+| Changes the warning near the GST registration limit | 3 days after you decide it |
 | Anything else | At once |
 
 If the day you chose is too early, the window offers the first possible day. The admins who can change rules get a notice, so that somebody can stop a mistake in time.

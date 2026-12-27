@@ -86,6 +86,7 @@ const proposals: LawRuleProposal[] = [
     ...{ stale: false, blockedBy: 'tax.second-admin-required' },
   },
 ];
+const warning = { warnFromPercent: 80, refunds: 'not-subtracted', projectionDays: 90 };
 const page: LawRules = {
   now: '2026-12-27T02:00:00Z',
   currency: zz ? 'JPY' : 'AUD',
@@ -219,6 +220,18 @@ const page: LawRules = {
       rule: 'commission-tax',
       fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
       inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: { ...warning, thresholdMinor: zz ? 4000000 : 7500000 } },
       lastId: null,
       hold: null,
     },

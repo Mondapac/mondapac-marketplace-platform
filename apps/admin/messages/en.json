@@ -11474,7 +11474,7 @@
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
         "tax-rates": "GST,tax rate,tax version",
-        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,seller warning,registration limit,75000",
         "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
@@ -17905,7 +17905,7 @@
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -27408,17 +27408,6 @@
       }
     },
     "section": "Settings",
-    "threshold": {
-      "label": "Seller warning threshold ({currency})",
-      "help": "No warning is sent yet. The yearly sales at which a seller must register for GST; only Mondapac sales are counted. Leave it empty for no warning.",
-      "none": "No warning",
-      "invalid": "Enter an amount above zero, for example 75000.00, or leave it empty."
-    },
-    "percent": {
-      "label": "Warn from (%)",
-      "help": "The share of the threshold at which the warning starts. No warning is sent yet.",
-      "invalid": "Enter a whole number from {min} to {max}."
-    },
     "period": {
       "label": "Report period",
       "help": "The period of the tax reports. The reports are not built yet.",
@@ -27862,6 +27851,12 @@
         "about": "A worse membership plan of buyers or sellers starts at least this long after you publish it. Nothing tells the members automatically yet.",
         "effect": "It counts for plan versions published after the start. A version already scheduled keeps its day.",
         "too-early": "Fewer days of notice can start {days, plural, one {# day} other {# days}} from now at the earliest, so that a mistake can be cancelled. The earliest it can start is {day}."
+      },
+      "seller-registration-warning": {
+        "name": "Warning near the GST registration limit",
+        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing.",
+        "effect": "From the start, sellers see the notice by the new values. No email is sent.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before sellers see it. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -27980,6 +27975,34 @@
         "name": "Notice",
         "label": "Notice (days)",
         "help": "A change that takes something away starts this many days after it is published, or later."
+      },
+      "thresholdMinor": {
+        "name": "Registration limit",
+        "label": "Registration limit ({currency})",
+        "help": "Sales in 12 months, without GST, from which a business usually has to register."
+      },
+      "warnFromPercent": {
+        "name": "Warn from",
+        "label": "Warn from (% of the limit)",
+        "help": "The warning starts when the last 12 months, or the next 12 at the same pace, reach this share."
+      },
+      "refunds": {
+        "name": "Refunds and cancelled orders",
+        "label": "Refunds and cancelled orders",
+        "help": "The tax adviser has not confirmed this choice. The starting value warns earlier.",
+        "option": {
+          "not-subtracted": "Not taken off the sales",
+          "subtracted": "Taken off the sales"
+        },
+        "option-help": {
+          "not-subtracted": "Counts every paid order, so a seller is warned earlier.",
+          "subtracted": "Counts what is left after them, so a seller is warned later."
+        }
+      },
+      "projectionDays": {
+        "name": "Days used to estimate the next 12 months",
+        "label": "Days used to estimate the next 12 months",
+        "help": "We take the sales of these last days and work out a year at the same pace. The tax adviser has not confirmed this number."
       }
     },
     "messages": "{count, plural, one {{number} message} other {{number} messages}}",

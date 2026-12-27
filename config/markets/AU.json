@@ -279,7 +279,12 @@
     "yearStartMonth": 7,
     "platformDiscountEffect": "does-not-reduce",
     "commissionTaxMethod": "on-top",
-    "sellerThresholdMinor": 7500000,
+    "sellerRegistrationWarning": {
+      "thresholdMinor": 7500000,
+      "warnFromPercent": 80,
+      "refunds": "not-subtracted",
+      "projectionDays": 90
+    },
     "adviserLetterRetentionDays": 1827
   },
   "notifications": {

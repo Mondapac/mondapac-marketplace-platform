@@ -1211,21 +1211,13 @@ export const SELLER_SIGN_UP_CODES: readonly string[] = [
  * The Tax settings page (ADR-0073 decision 6.2; tax section PR 1.1). Dated facts of tax (rates, GST
  * statuses, adviser answers) are never here.
  *
- * The first three are ordinary settings. A Market without a row of the threshold uses its own Market
- * config value (`tax.sellerThresholdMinor`); `none`: no seller is warned.
+ * The threshold and percentage of the sellers' warning left this page with PR 4.2: they are the law and
+ * tax rule `seller-registration-warning` (ADR-0076). Nothing ever read their rows.
  */
-export const TAX_SELLER_THRESHOLD_CODE = 'tax-seller-threshold';
-export const TAX_SELLER_THRESHOLD_NONE = 'none';
-/** From what share of the threshold a seller is warned. */
-export const TAX_SELLER_WARNING_PERCENT_CODE = 'tax-seller-warning-percent';
 /** The period a tax report opens on. */
 export const TAX_REPORT_PERIOD_CODE = 'tax-report-period';
 export const TAX_REPORT_PERIOD_VALUES = ['month', 'quarter'] as const;
-export const TAX_PAGE_CODES: readonly string[] = Object.freeze([
-  TAX_SELLER_THRESHOLD_CODE,
-  TAX_SELLER_WARNING_PERCENT_CODE,
-  TAX_REPORT_PERIOD_CODE,
-]);
+export const TAX_PAGE_CODES: readonly string[] = Object.freeze([TAX_REPORT_PERIOD_CODE]);
 
 /**
  * The tax controls (decision 10): changed only through a stored proposal, a reason and a two-step
@@ -1242,22 +1234,6 @@ export const TAX_CONTROL_CODES: readonly string[] = Object.freeze([
 ]);
 
 const TAX_DEFINITIONS: readonly SettingDefinition[] = [
-  {
-    code: TAX_SELLER_THRESHOLD_CODE,
-    label: 'Tax: seller warning threshold',
-    values: [TAX_SELLER_THRESHOLD_NONE],
-    pattern: MONEY_VALUE,
-    defaultValue: TAX_SELLER_THRESHOLD_NONE,
-    safeValue: TAX_SELLER_THRESHOLD_NONE,
-  },
-  {
-    code: TAX_SELLER_WARNING_PERCENT_CODE,
-    label: 'Tax: seller warning from percent of the threshold',
-    values: [],
-    integer: { min: 50, max: 100 },
-    defaultValue: '80',
-    safeValue: '80',
-  },
   {
     code: TAX_REPORT_PERIOD_CODE,
     label: 'Tax: report period',

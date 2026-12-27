@@ -2813,8 +2813,9 @@ const marketSchema = z
      * (`included`), by the Market's tax adviser (ADR-0073 decision 7); it applies until the rule
      * `commission-tax` has a version in force. Absent: no rule, and once Mondapac is registered and the
      * adviser's answers are confirmed, no order is placed.
-     * `sellerThresholdMinor`: the yearly sales at which a seller must register, in minor units of the
-     * Market's currency; where an admin's setting starts from. Absent: the Market has none.
+     * `sellerRegistrationWarning`: when a seller who is not registered is told that its sales come near
+     * the limit to register (`thresholdMinor`, in minor units, sales of 12 months without tax). It
+     * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
      * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
      * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
      */
@@ -2840,7 +2841,14 @@ const marketSchema = z
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
-        sellerThresholdMinor: z.number().int().min(1).optional(),
+        sellerRegistrationWarning: z
+          .strictObject({
+            thresholdMinor: z.number().int().min(1).max(1_000_000_000),
+            warnFromPercent: z.number().int().min(50).max(100),
+            refunds: z.enum(['not-subtracted', 'subtracted']),
+            projectionDays: z.number().int().min(30).max(365),
+          })
+          .optional(),
         adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
       })
       .optional(),

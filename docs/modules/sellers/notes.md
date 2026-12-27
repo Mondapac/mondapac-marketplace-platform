@@ -640,5 +640,5 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   of the lists until the six-hourly rebuild. A closed shop also holds referral rewards for an admin's review
   (`SHOP_NOT_SELLING`) and gets no first-days mails (FE-20261226-buying-closed-first-days-mail).
 - **Release.** The migration first (the sweep reads its table even while the switch is off), then API and worker, then both panels; the switch goes on only when
-  every node and both panels run decision 3.8. **The words of the warning need john's approval before the release**, because no switch holds them back. A local Market copy
+  every node and both panels run decision 3.8. The owner approved the words of the warning on 26 Dec 2026; no switch holds them back. A local Market copy
   under `.local/` is written again when the API starts; a copy made by hand that lacks the setting has the rule ON.

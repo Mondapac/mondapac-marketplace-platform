@@ -275,6 +275,7 @@ export const NUMBER_SETTING_TARGET_IDS = [
   'order-alerts-silence-minutes',
   'admin-alerts-rings',
   // Tax settings (tax section PR 1.1).
+  // No longer written: the rule `seller-registration-warning` holds it. Kept for the rows there are.
   'tax-seller-warning-percent',
   'tax-difference-days',
   // Seller sign-up journey PR 2.4a.
@@ -592,7 +593,10 @@ export const MarketTextSettingChanged = defineAuditAction({
   after: { set: auditField.boolean(), version: auditField.integer() },
 });
 
-/** An admin changed the sales total at which sellers are warned to register for tax (null: none). */
+/**
+ * An admin changed the sales total at which sellers are warned to register for tax (null: none). Written
+ * until the rule `seller-registration-warning` took its place; kept so that old rows stay readable.
+ */
 export const TaxSellerThresholdChanged = defineAuditAction({
   action: 'settings.tax-seller-threshold.changed',
   targetType: SETTINGS_TARGET,

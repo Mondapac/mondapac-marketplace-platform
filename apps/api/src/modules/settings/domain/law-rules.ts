@@ -60,10 +60,27 @@ export interface LawRuleValues extends RetentionRuleValues {
   readonly 'points-notice': { readonly days: number };
   /** How many days before a worse membership plan starts its members are told. */
   readonly 'plan-notice': { readonly days: number };
+  /** When a seller who is not registered for tax is told that its sales come near the limit to register. */
+  readonly 'seller-registration-warning': {
+    /** The sales in 12 months, without tax, from which a business must register. */
+    readonly thresholdMinor: number;
+    /** From what share of it the seller is told. */
+    readonly warnFromPercent: number;
+    readonly refunds: 'not-subtracted' | 'subtracted';
+    /** The next 12 months are worked out from the sales of this many last days. */
+    readonly projectionDays: number;
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
-export const LAW_RULE_OPTIONS = ['does-not-reduce', 'reduces', 'on-top', 'included'] as const;
+export const LAW_RULE_OPTIONS = [
+  'does-not-reduce',
+  'reduces',
+  'on-top',
+  'included',
+  'not-subtracted',
+  'subtracted',
+] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
 export type AnyLawRuleValues = Readonly<Record<string, number | LawRuleOption>>;
@@ -266,6 +283,18 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     noticeHours: fewerDays,
     mostNoticeHours: RISKY_NOTICE_HOURS,
   },
+  'seller-registration-warning': {
+    fields: [
+      { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+      { name: 'warnFromPercent', min: 50, max: 100 },
+      { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+      { name: 'projectionDays', min: 30, max: 365 },
+    ],
+    // Sellers read these numbers as the law's: a mistake either way is stopped before one sees it.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -285,6 +314,7 @@ export const LAW_RULE_NAMES = [
   'marketing-mail',
   'points-notice',
   'plan-notice',
+  'seller-registration-warning',
 ] as const satisfies readonly LawRule[];
 /** The rules records are deleted by: only these can be put on hold. */
 export const RETENTION_RULE_NAMES = [

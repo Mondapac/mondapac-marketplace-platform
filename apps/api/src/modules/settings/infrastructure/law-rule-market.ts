@@ -25,6 +25,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
   const applications = sellers?.applicationRetention;
   const [taxableAmount, commissionTax] = [tax?.platformDiscountEffect, tax?.commissionTaxMethod];
+  const warning = tax?.sellerRegistrationWarning;
   return {
     currency,
     timeZone,
@@ -63,6 +64,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
             },
       'points-notice': loyalty === undefined ? null : { days: POINTS_NOTICE_DAYS },
       'plan-notice': { days: PLAN_NOTICE_DAYS },
+      'seller-registration-warning': warning ?? null,
     },
   };
 }

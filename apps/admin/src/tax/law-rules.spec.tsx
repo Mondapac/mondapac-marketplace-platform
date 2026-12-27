@@ -39,6 +39,10 @@ const markets = {
     limits: { requiredMinor: 9000, buyerDetailsMinor: 50000 },
   },
 };
+const WARNING_VALUES = {
+  ...{ thresholdMinor: 7500000, warnFromPercent: 80 },
+  ...{ refunds: 'not-subtracted', projectionDays: 90 },
+};
 const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'AU'): LawRules => ({
   now: NOW,
   currency: markets[market].currency,
@@ -109,6 +113,18 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       rule: 'commission-tax',
       fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
       inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'seller-registration-warning',
+      fields: [
+        { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
+        { name: 'warnFromPercent', min: 50, max: 100 },
+        { name: 'refunds', options: ['not-subtracted', 'subtracted'] },
+        { name: 'projectionDays', min: 30, max: 365 },
+      ],
+      inForce: { ...starting, values: WARNING_VALUES },
       lastId: null,
       hold: null,
     },
@@ -380,6 +396,33 @@ describe('the Rules page', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Earlier orders keep theirs/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { commissionTax: 'included' } });
+  });
+
+  it('changes the seller warning: an amount, a share, a choice and days in one form', async () => {
+    mount();
+    expect(screen.getByText('Warn from: 80%')).toBeTruthy();
+    expect(screen.getByText('Days used to estimate the next 12 months: 90 days')).toBeTruthy();
+    press('Change Warning near the GST registration limit');
+    type('Warn from (% of the limit)', '49');
+    type('Start day', '2027-03-01');
+    press('Check change');
+    expect(screen.getByText('Enter a value from 50% to 100%.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Warn from (% of the limit)', '90');
+    fireEvent.click(screen.getByRole('radio', { name: /^Taken off/ }));
+    const after = { ...WARNING_VALUES, warnFromPercent: 90, refunds: 'subtracted' };
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'seller-registration-warning', noticeHours: 72 },
+          ...{ before: WARNING_VALUES, after },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText('Warn from: from 80% to 90%.')).toBeTruthy();
+    expect(screen.getByText(/No email is sent/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: after });
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

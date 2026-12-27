@@ -167,6 +167,22 @@ describe('the law and tax rules', () => {
     }
   });
 
+  it('asks notice of every change of the seller`s warning, lower or higher', () => {
+    const rule: AnyLawRuleValues = {
+      ...{ thresholdMinor: 100, warnFromPercent: 80 },
+      ...{ refunds: 'not-subtracted', projectionDays: 90 },
+    };
+    for (const before of [
+      null,
+      { ...rule, thresholdMinor: 10 },
+      { ...rule, thresholdMinor: 101 },
+    ]) {
+      expect(LAW_RULES['seller-registration-warning'].noticeHours(before, rule)).toBe(
+        RISKY_NOTICE_HOURS,
+      );
+    }
+  });
+
   it('starts a day at its midnight in the Market`s zone, whatever the clock change', () => {
     expect(startOfDay('2027-07-01', 'Australia/Brisbane')).toEqual(at('2027-06-30T14:00:00Z'));
     // Beirut has no midnight on this day: its first moment counts.

@@ -4,7 +4,7 @@ import { formatMinor, inputOf, minorOf } from '../shipping/money.ts';
 import type { LawRule, LawRuleField, LawRuleValues } from './law-rules-types.ts';
 
 /** How a field is typed and shown; a time of day is minutes after midnight, `messages` a count. */
-type FieldKind = 'amount' | 'month' | 'time' | 'messages' | 'days' | 'months' | 'years';
+type FieldKind = 'amount' | 'month' | 'percent' | 'time' | 'messages' | 'days' | 'months' | 'years';
 const KINDS: Readonly<Record<string, FieldKind>> = {
   startMonth: 'month',
   quietFrom: 'time',
@@ -13,6 +13,7 @@ const KINDS: Readonly<Record<string, FieldKind>> = {
 };
 export const kindOf = (name: string): FieldKind => {
   if (name.endsWith('Minor')) return 'amount';
+  if (name.endsWith('Percent')) return 'percent';
   if (/months$/i.test(name)) return 'months';
   return KINDS[name] ?? (/years$/i.test(name) ? 'years' : 'days');
 };
@@ -76,6 +77,9 @@ export function useRuleWords(currency: string) {
     if (kind === 'amount') return formatMinor(String(value), currency, locale);
     if (kind === 'month') return monthName(value, locale);
     if (kind === 'time') return timeText(value, locale);
+    if (kind === 'percent') {
+      return numberFormat(locale, { style: 'percent' }).format(value / 100);
+    }
     return t(kind, { count: value, number: numberFormat(locale).format(value) });
   };
   const fieldName = (name: string) => t(`field.${name}.name`);

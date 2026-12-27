@@ -413,3 +413,19 @@ commission, for unregistered sellers too, each entry rounded half up by itself, 
    tax inside, so it is a little high. It matters only if the rule is ever changed to `included`.
 7. **Not part of this:** the tax invoice for the commission (PR 3.5), Mondapac's own GST figures (PR 3.6), and a message to sellers
    before it starts (FE-20261227-commission-gst-seller-notice).
+
+## Addendum, 2026-12-27: the seller's warning near the registration limit
+
+Tax section PR 4.2. The tax adviser answered question 8: the last 12 months count, and so does a projection of the next 12.
+
+1. **The numbers are a law and tax rule** (ADR-0076), `seller-registration-warning`: the limit, the share of it that warns,
+   whether refunds are taken off and the days of the projection. It replaces the settings "warning threshold" and
+   "percentage" of decision 6.2, which took effect at once and which nothing read.
+2. **Two choices are ours until the adviser answers**, on the cautious side: refunds are not taken off, and the projection is
+   the pace of the last 90 days. An admin changes them without a release.
+3. **`reporting` works it out** from its own `seller_tax_facts` when the seller opens the dashboard. Nothing is stored.
+4. **Decision 2.1 is widened by one reader.** `reporting`'s adapter of this warning may ask `sellers` whether the acting seller is
+   registered now, because the warning is only for a seller who is not. It asks for that seller alone, and works out no
+   tax. Everybody else still asks `tax`; the import rule names the two files.
+5. **The seller only** (decision 6 stands): no admin list, no event, no log of who was warned. It is information, not
+   advice, and closes nothing.

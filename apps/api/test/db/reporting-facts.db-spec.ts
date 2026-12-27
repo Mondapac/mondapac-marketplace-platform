@@ -781,6 +781,49 @@ describe.each(TEST_MARKETS)('reporting facts and rollups in market %s (database)
       expect(await groupsOf(sellerId, '2027-01-01', '2027-02-28', other)).toEqual([]);
     });
 
+    it("adds up one seller's days for its own warning: never another seller's, currency or Market's", async () => {
+      const sellerId = idOf<'Seller'>();
+      const daysOf = async (from: string, to: string, target = market, money = currency) => {
+        const read = await db.unitOfWork.run(
+          target,
+          async () =>
+            ok(
+              await new PrismaSellerTaxReader(db.service).sellerDays(target, sellerId, money, {
+                from: from as MarketDay,
+                to: to as MarketDay,
+              }),
+            ),
+          { readOnly: true },
+        );
+        if (!read.ok) throw new Error('read');
+        return read.value;
+      };
+      const order = sellerOrder(sellerId, { paidAt });
+      await record(order, source());
+      await record(sellerOrder(sellerId, { paidAt }), source());
+      await recordRefund(
+        refundOf(order, '2026-12-08T03:00:00Z'),
+        source({ lines: [line(1100n, 100n, 1000)] }),
+      );
+      await record(sellerOrder(idOf<'Seller'>(), { paidAt }), source());
+
+      const none = { unregistered: 0n, unrecorded: 0n };
+      const sales = {
+        ...{ day: '2026-12-05', status: 'registered', kind: 'sale' },
+        ...{ ...none, taxable: 3300n, taxFree: 1100n, tax: 400n },
+      };
+      const refunds = {
+        ...{ day: '2026-12-08', status: 'registered', kind: 'refund' },
+        ...{ ...none, taxable: 1100n, taxFree: 0n, tax: 100n },
+      };
+      const all = await daysOf('2026-12-05', '2026-12-08');
+      expect([...all].sort((a, b) => (a.day < b.day ? -1 : 1))).toEqual([sales, refunds]);
+      expect(await daysOf('2026-12-05', '2026-12-05')).toEqual([sales]);
+      expect(await daysOf('2026-12-06', '2026-12-07')).toEqual([]);
+      expect(await daysOf('2026-12-05', '2026-12-08', other)).toEqual([]);
+      expect(await daysOf('2026-12-05', '2026-12-08', market, 'XXX')).toEqual([]);
+    });
+
     it('has no tax fact for a refund of the delivery only', async () => {
       const sellerId = idOf<'Seller'>();
       const order = sellerOrder(sellerId, { paidAt });

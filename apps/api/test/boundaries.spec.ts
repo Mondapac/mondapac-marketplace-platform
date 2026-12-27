@@ -278,6 +278,7 @@ describe('architecture boundaries (ADR-0008 decision 6)', () => {
         'seller-access-contract-is-for-sellers: src/modules/alpha/application/reads-seller-access.ts',
         'seller-ai-switch-only-from-sellers: src/modules/alpha/infrastructure/implements-seller-ai-switch.ts',
         'seller-tax-registration-contract-is-for-tax: src/modules/alpha/application/reads-seller-tax-registration.ts',
+        'seller-tax-registration-contract-is-for-tax: src/modules/reporting/application/reads-seller-tax-registration.ts',
         'seller-tax-registration-contract-is-for-tax: src/modules/tax/application/reads-seller-tax-registration.ts',
         'sign-in-switches-binding-is-for-settings: src/modules/alpha/application/binds-sign-in-switches.ts',
         'sign-up-sources-contract-is-for-reporting-roll-up: src/modules/alpha/application/reads-sign-up-sources.ts',
