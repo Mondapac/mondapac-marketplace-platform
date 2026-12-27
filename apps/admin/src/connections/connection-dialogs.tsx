@@ -2,9 +2,10 @@
 
 import { Banner, Button, ConfirmAction, Dialog, RadioGroup, TextField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
+import { PinnedFieldWarning, usePinnedField } from './pinned-field.tsx';
 import { connectionService } from './services.ts';
 import {
   connectionPath,
@@ -15,6 +16,7 @@ import {
 } from './types.ts';
 import {
   useConnectionProblem,
+  useFieldErrorText,
   type ConnectionProblem,
   type ConnectionValuesForm,
 } from './use-connection-values.ts';
@@ -59,38 +61,6 @@ export function ConnectionProblemBanner({
   );
 }
 
-/**
- * Warns before another account at the provider takes the place of the one that the platform's own data
- * belongs to. `entered`: what was typed; without it, the set that a restore brings back.
- */
-export function PinnedFieldWarning({
-  connection,
-  entered,
-}: {
-  readonly connection: Connection;
-  readonly entered?: Readonly<Record<string, string>>;
-}) {
-  const t = useTranslations('connections');
-  const code = connectionService(connection.service)?.pinnedField;
-  if (code === undefined || connection.version + Number(connection.source === 'server') === 0) {
-    return null;
-  }
-  const before = connection.restorableHints?.[code] ?? null;
-  const now = connection.fields.find((field) => field.code === code)?.value ?? null;
-  const next = entered === undefined ? before : (entered[code] ?? '').trim();
-  // Of a removed set only the last characters are known; of an erased one nothing, so it may differ.
-  const known = now ?? before;
-  if (next === null || next === '' || (known !== null && sameEnd(known, next))) return null;
-  return (
-    <Banner tone="attention">
-      {t(`service.${connection.service}.field.${code}.change-warning`)}
-    </Banner>
-  );
-}
-
-const sameEnd = (a: string, b: string) =>
-  a.length === b.length ? a === b : a.length > b.length ? a.endsWith(b) : b.endsWith(a);
-
 /** Enters a new set for a service that has one; the old key works until the new one is saved. */
 export function ReplaceDialog({
   connection,
@@ -104,6 +74,8 @@ export function ReplaceDialog({
   const t = useTranslations('connections');
   const words = `service.${connection.service}`;
   const several = connection.fields.length > 1;
+  const errorText = useFieldErrorText(connection);
+  const pinnedField = connectionService(connection.service)?.pinnedField;
   return (
     <Dialog
       open
@@ -148,38 +120,40 @@ export function ReplaceDialog({
           onGoOn={() => void form.save(true)}
         />
         {connection.fields.map((field) => {
-          const error = form.fieldErrors[field.code];
           return (
-            <TextField
-              key={field.code}
-              {...KEY_INPUT}
-              name={field.code}
-              type={inputTypeOf(field)}
-              showLabel={t('show')}
-              hideLabel={t('hide')}
-              label={t(`${words}.field.${field.code}.new`)}
-              help={
-                connection.source !== 'panel'
-                  ? field.optional
-                    ? t('optional')
-                    : undefined
-                  : several
-                    ? t('replace.blank')
-                    : undefined
-              }
-              value={form.values[field.code] ?? ''}
-              readOnly={form.pending}
-              error={
-                error === undefined
-                  ? undefined
-                  : t(`field-error.${error}`, { field: t(`${words}.field.${field.code}.label`) })
-              }
-              announceError
-              onChange={(event) => form.change(field.code, event.target.value)}
-            />
+            <Fragment key={field.code}>
+              <TextField
+                {...KEY_INPUT}
+                name={field.code}
+                type={inputTypeOf(field)}
+                showLabel={t('show')}
+                hideLabel={t('hide')}
+                label={t(`${words}.field.${field.code}.new`)}
+                help={
+                  connection.source !== 'panel'
+                    ? field.optional
+                      ? t('optional')
+                      : undefined
+                    : several
+                      ? t('replace.blank')
+                      : undefined
+                }
+                value={form.values[field.code] ?? ''}
+                readOnly={form.pending}
+                error={errorText(field.code, form.fieldErrors[field.code])}
+                announceError
+                onChange={(event) => form.change(field.code, event.target.value)}
+              />
+              {field.code === pinnedField ? (
+                <PinnedFieldWarning
+                  connection={connection}
+                  pinned={form.pinned}
+                  disabled={form.pending}
+                />
+              ) : null}
+            </Fragment>
           );
         })}
-        <PinnedFieldWarning connection={connection} entered={form.values} />
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </form>
     </Dialog>
@@ -288,6 +262,10 @@ export function RestoreDialog({
     },
     onOutdated,
   );
+  const pinned = usePinnedField(connection);
+  const restore = (acceptUnchecked = false) => {
+    if (pinned.allows()) void send('restore', acceptUnchecked);
+  };
   const inUse = connection.source === 'panel' ? secretsFirst(connection.fields) : [];
   // With several keys, name one that the restore changes.
   const changed = inUse.find(
@@ -313,11 +291,7 @@ export function RestoreDialog({
           <Button variant="secondary" onClick={onClose} disabled={pending}>
             {t('cancel')}
           </Button>
-          <Button
-            loading={pending}
-            loadingLabel={t('testing')}
-            onClick={() => void send('restore')}
-          >
+          <Button loading={pending} loadingLabel={t('testing')} onClick={() => restore()}>
             {t('restore.confirm')}
           </Button>
         </>
@@ -331,12 +305,12 @@ export function RestoreDialog({
               ? t('restore.body-removed', { before })
               : t('restore.body-plain')}
         </p>
-        <PinnedFieldWarning connection={connection} />
+        <PinnedFieldWarning connection={connection} pinned={pinned} disabled={pending} />
         <ConnectionProblemBanner
           problem={problem}
           goOnLabel={t('restore.unchecked')}
           pending={pending}
-          onGoOn={() => void send('restore', true)}
+          onGoOn={() => restore(true)}
         />
         <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
       </div>

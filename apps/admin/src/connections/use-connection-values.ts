@@ -2,7 +2,9 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
+import { usePanelFormat } from '../shared/use-panel-format.ts';
 import { connectionProblemOf, waitMinutes } from './errors.ts';
+import { pinnedChangeOf, usePinnedField } from './pinned-field.tsx';
 import {
   applyDraftPath,
   connectionPath,
@@ -33,6 +35,20 @@ export function useConnectionProblem(service: string): (failure: ApiFailure) => 
   };
 }
 
+/** Words what is wrong with a field; a refused set names every value, as nobody knows which is wrong. */
+export function useFieldErrorText(connection: Connection) {
+  const t = useTranslations('connections');
+  const format = usePanelFormat();
+  const label = (code: string) => t(`service.${connection.service}.field.${code}.label`);
+  return (code: string, error: string | undefined): string | undefined => {
+    if (error === undefined) return undefined;
+    const all = connection.fields.map((field) => label(field.code));
+    return error === 'refused' && all.length > 1
+      ? t('field-error.refused-several', { fields: format.list(all, { type: 'conjunction' }) })
+      : t(`field-error.${error}`, { field: label(code) });
+  };
+}
+
 /**
  * The entered values of one service: tested and kept as a draft, then put in force with the two-step
  * code of that draft. A closed code dialog changes nothing and keeps what was typed; pressing the
@@ -58,6 +74,7 @@ export function useConnectionValues({
     readonly fieldErrors: Readonly<Record<string, string>>;
     readonly seen: number;
   }>({ fieldErrors: {}, seen: 0 });
+  const pinned = usePinnedField(connection, values);
   const element = useRef<HTMLFormElement>(null);
   const setFieldErrors = (fieldErrors: Readonly<Record<string, string>>) =>
     setErrors((current) => ({ fieldErrors, seen: current.seen + 1 }));
@@ -121,6 +138,13 @@ export function useConnectionValues({
       setFieldErrors(Object.fromEntries(missing.map(({ code }) => [code, 'required'])));
       return;
     }
+    // The saved secret belongs to the saved account, so it cannot go with another one.
+    const secrets = blank.filter(({ kind }) => kind !== 'public');
+    if (saved && secrets.length > 0 && pinnedChangeOf(connection, values) !== null) {
+      setFieldErrors(Object.fromEntries(secrets.map(({ code }) => [code, 'other-account'])));
+      return;
+    }
+    if (!pinned.allows()) return;
     setProblem(null);
     setFieldErrors({});
     if (draft.current === null) {
@@ -161,7 +185,7 @@ export function useConnectionValues({
     }
   }
 
-  return { element, values, fieldErrors, problem, pending, change, reset, save };
+  return { element, values, pinned, fieldErrors, problem, pending, change, reset, save };
 }
 
 export type ConnectionValuesForm = ReturnType<typeof useConnectionValues>;

@@ -528,33 +528,82 @@ describe('the keys of buyer sign-in', () => {
     expect(screen.queryByText(WARNING)).toBeNull();
   });
 
-  it('warns before another app takes the place of the one buyers connected to', () => {
+  const OTHER = { ...FACEBOOK, restorableHints: { 'app-id': '7777', 'app-secret': '9999' } };
+  const box = () => screen.getByRole<HTMLInputElement>('checkbox');
+  const type = (value: string, label?: string) =>
+    fireEvent.change(appId(label), { target: { value } });
+
+  it('asks to confirm another app on its own before a replacement', async () => {
+    answers(OTHER, refused('settings.connection-no-answer'), DRAFT);
     mount(FACEBOOK);
     press('Replace key');
     expect(screen.queryByText(WARNING)).toBeNull();
-    fireEvent.change(appId('New App ID'), { target: { value: ` ${APP} ` } });
+    type(` ${APP} `, 'New App ID');
     expect(screen.queryByText(WARNING)).toBeNull();
-    fireEvent.change(appId('New App ID'), { target: { value: '99999' } });
-    expect(screen.getByText(WARNING)).toBeTruthy();
-    press('Cancel');
-    cleanup();
-    mount({ ...FACEBOOK, restorableHints: { 'app-id': '7777', 'app-secret': '9999' } });
-    press('Restore');
-    expect(screen.getByText(WARNING)).toBeTruthy();
+    type('99999', 'New App ID');
+    expect(screen.getByText(/connected Facebook with the old app can't log in/)).toBeTruthy();
+    press('Test and save');
+    // The saved secret belongs to the old app.
+    expect(await screen.findByText('Enter the App secret of the new app.')).toBeTruthy();
+    type('ab'.repeat(16), 'New App secret');
+    press('Test and save');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(document.activeElement).toBe(box());
+    expect(posts()).toEqual([]);
+    fireEvent.click(box());
+    type('88888', 'New App ID');
+    expect(box().checked).toBe(false);
+    fireEvent.click(box());
+    press('Test and save');
+    await screen.findByRole('button', { name: 'Save without a test' });
+    expect(posts()).toHaveLength(1);
+    fireEvent.click(box());
+    press('Save without a test');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(posts()).toHaveLength(1);
   });
 
-  it('warns after a removal too, but not at the very first key', () => {
-    const type = (value: string) => fireEvent.change(appId(), { target: { value } });
+  it('asks the same before a restore that brings another app back', async () => {
+    mount(OTHER);
+    press('Restore');
+    expect(screen.getByText(/with the app in use now can't log in/)).toBeTruthy();
+    press('Restore key');
+    expect(await screen.findByText('Tick the box to go on.')).toBeTruthy();
+    expect(guarded).not.toHaveBeenCalled();
+    fireEvent.click(box());
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers(FACEBOOK);
+    press('Restore key');
+    await expectToast('Key restored.');
+  });
+
+  it('asks after a removal too, but not at the very first key', () => {
     mount(NONE);
     type('99999');
-    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     cleanup();
     const removed = { ...NONE, version: 3, reason: 'removed' } as const;
     mount({ ...removed, restorableHints: FACEBOOK.restorableHints });
     type(APP);
-    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
     type('99999');
     expect(screen.getByText(WARNING)).toBeTruthy();
+    cleanup();
+    // Nothing is left of a leaked key, so no one can say that the app is a different one.
+    mount(removed);
+    type(APP);
+    expect(screen.queryByText(WARNING)).toBeNull();
+    expect(screen.getByText(/^Use the same App ID as before/)).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'I checked the App ID.' })).toBeTruthy();
+  });
+
+  it('names every value when a pair is refused', async () => {
+    answers(NONE, refused('settings.connection-refused'));
+    mount(NONE);
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    expect(await screen.findByText(/Check the App ID and App secret, then try again/)).toBeTruthy();
   });
 
   it('offers no Remove for a server key that several Markets share', () => {
@@ -566,11 +615,32 @@ describe('the keys of buyer sign-in', () => {
     expect(screen.queryByRole('button', { name: 'Remove key' })).toBeNull();
   });
 
-  it('says that a method which is on appears as soon as the key is saved', () => {
-    mount({ ...NONE, inUse: 'on' });
-    expect(screen.getByText(/They see it as soon as the key is saved/)).toBeTruthy();
-    expect(screen.getByRole('link', { name: 'Buyer sign-in' }).getAttribute('href')).toBe(
-      '/settings/buyer-sign-in#setting-buyer-sign-in-facebook',
-    );
+  it('says above the button that a method which is on goes live with its first key', async () => {
+    const LIVE = /Buyers will see "Continue with Facebook" when you save/;
+    const HREF = '/settings/buyer-sign-in#setting-buyer-sign-in-facebook';
+    mount(NONE);
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    const on: Connection = { ...NONE, inUse: 'on' };
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    answers({ ...FACEBOOK, inUse: 'on' }, DRAFT);
+    mount(on);
+    expect(screen.getByText(LIVE)).toBeTruthy();
+    for (const link of screen.getAllByRole('link', { name: 'Buyer sign-in' })) {
+      expect(link.getAttribute('href')).toBe(HREF);
+    }
+    type(APP);
+    type('ab'.repeat(16), 'App secret');
+    press('Test and save');
+    await expectToast('Key saved. Buyers will soon see "Continue with Facebook".');
+    expect(screen.queryByText(LIVE)).toBeNull();
+    cleanup();
+    // Without a redirect address the button stays hidden, with a key too.
+    for (const connection of [on, { ...FACEBOOK, inUse: 'on' as const }]) {
+      mount({ ...connection, callback: { address: null } });
+      expect(screen.queryByText(LIVE)).toBeNull();
+      expect(screen.getByText(/until this market has a redirect address/)).toBeTruthy();
+      cleanup();
+    }
   });
 });

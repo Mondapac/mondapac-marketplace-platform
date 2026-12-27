@@ -48,13 +48,13 @@ A test version of the platform needs its own Google client and its own Facebook 
 
 **Test and save** does not check this address. After saving, sign in once on the site yourself.
 
-## Saving a key does not switch anything on
+## Keys and on/off switches
 
-Each service has its own switch. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it.
+Saving a key moves no switch. Each service has its own. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it.
 
 Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in**:
 
-- **Google** is on from the start. So when you save its first key, buyers soon see **Continue with Google**. If you don't want that yet, turn the method off first.
+- **Google** is on from the start. **When you save its first key, buyers soon see Continue with Google.** To wait, open **Settings**, **Buyer sign-in** and turn Google off first.
 - **Facebook** is off by default. It stays off until you turn it on.
 
 The other way round works too: a service can be on without a key. Then it does nothing until you add one, and it starts when the key is saved.
@@ -77,7 +77,7 @@ The other way round works too: a service can be on without a key. Then it does n
 
 Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
 
-**Take care with the App ID of Facebook.** Facebook gives each buyer a different number for each app. With another **App ID**, buyers who signed in with Facebook before are not recognised. They can still log in with their email. A new **App secret** for the same app changes nothing for buyers. The same is true for the **Client ID** and **Client secret** of Google: buyers stay connected.
+**Take care with the App ID of Facebook.** Facebook gives each buyer a different number for each app. With another **App ID**, buyers who connected Facebook before can't log in with Facebook any more, and can't connect it again. They can still log in with their email. The page warns you, and you tick a box to confirm it. A new **App secret** for the same app changes nothing for buyers. The same is true for the **Client ID** and **Client secret** of Google: buyers stay connected.
 
 ## Remove a key
 
@@ -105,7 +105,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "Key refused. Nothing was saved." | The service does not know this key | Compare it with the email of the service and paste it again |
+| "Key refused. Nothing was saved." | The service does not know this key | Compare every value with the one at the service, then paste it again. For ABN Lookup, look in the email you got |
 | "ABN Lookup did not answer, so we could not test the key" | The service is down, or our server cannot reach it | Try again later, or select **Save without a test** |
 | Google or Facebook shows an error about the redirect address | The address is missing there, or is not exactly the same | Copy the **Redirect address** from this page again |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |

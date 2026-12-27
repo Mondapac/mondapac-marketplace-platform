@@ -177,9 +177,8 @@ export function BuyerSignInPanel({
             <a
               className="text-sm font-medium text-link underline focus-visible:outline-2 focus-visible:outline-focus"
               href={connectionHref(`${row.method}-sign-in`)}
-              aria-label={`${t(`${P}.open-connection`)}: ${t(`${P}.${row.method}.label`)}`}
             >
-              {t(`${P}.open-connection`)}
+              {t(`${P}.open-connection`, { method: t(`${P}.${row.method}.label`) })}
             </a>
           ) : null}
         </span>

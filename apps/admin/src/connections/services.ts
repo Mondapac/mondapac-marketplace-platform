@@ -10,7 +10,7 @@ export interface ConnectionServiceInfo {
   readonly switchHref?: string;
   /**
    * The field that ties what the platform already keeps to one account at the provider: another value
-   * there needs a warning first (`service.<code>.field.<field>.change-warning`).
+   * there is warned about and confirmed first (`service.<code>.pinned`).
    */
   readonly pinnedField?: string;
   /** Where a key is made and cancelled, at the provider. */

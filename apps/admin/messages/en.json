@@ -35458,7 +35458,7 @@
       "on": "On",
       "off": "Off"
     },
-    "open-connection": "Open Connections",
+    "open-connection": "Open {method} key",
     "setup-unknown": "We couldn't check the setup. Reload the page to try again.",
     "setup": {
       "ready": "Ready",
@@ -43591,6 +43591,8 @@
     "copy-failed": "Could not copy. Select the text and copy it by hand.",
     "optional": "Leave blank for the standard one.",
     "on-server": "Set on the server",
+    "not-secret": "Not secret.",
+    "tick-to-go-on": "Tick the box to go on.",
     "saved-hidden": "Saved, never shown",
     "saved": "Saved",
     "saved-by": "{at} by {who}",
@@ -43675,7 +43677,9 @@
       "format": "This doesn't look like a valid {field}. Check it and try again.",
       "too-long": "This is too long for a {field}.",
       "unchanged": "This key is already saved.",
-      "refused": "Key refused. Nothing was saved. Check the {field} and try again."
+      "refused": "Key refused. Nothing was saved. Check the {field} and try again.",
+      "refused-several": "Key refused. Nothing was saved. Check the {fields}, then try again.",
+      "other-account": "Enter the {field} of the new app."
     },
     "error": {
       "invalid": "This change isn't allowed. Check what you entered.",
@@ -43702,7 +43706,13 @@
         "without": "Without a key, buyers don't see \"Continue with Google\". They can still log in with their email.",
         "switch": "Continue with Google",
         "switch-page": "Buyer sign-in",
-        "on-without-key": "On, but buyers don't see it until you add a key. They see it as soon as the key is saved.",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Google\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Google\"."
+        },
         "get-key": "Create a client at Google",
         "cancel-key": "Delete the client secret at Google",
         "callback": {
@@ -43731,9 +43741,29 @@
         "without": "Without a key, buyers don't see \"Continue with Facebook\". They can still log in with their email.",
         "switch": "Continue with Facebook",
         "switch-page": "Buyer sign-in",
-        "on-without-key": "On, but buyers don't see it until you add a key. They see it as soon as the key is saved.",
+        "on-without-key": "On, but buyers don't see it without a key.",
+        "on-without-callback": "On, but buyers don't see it until this market has a redirect address.",
+        "live": {
+          "title": "Buyers will see \"Continue with Facebook\" when you save",
+          "body": "It is already on. To wait, turn it off in <link>Buyer sign-in</link> first.",
+          "toast": "Key saved. Buyers will soon see \"Continue with Facebook\"."
+        },
         "get-key": "Open your app at Meta",
         "cancel-key": "Reset the App secret at Meta",
+        "pinned": {
+          "replaced": {
+            "warning": "This is a different Facebook app. Buyers who connected Facebook with the old app can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "restored": {
+            "warning": "The previous key is for a different Facebook app. Buyers who connected Facebook with the app in use now can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I understand. Use this Facebook app."
+          },
+          "unknown": {
+            "warning": "Use the same App ID as before. With a different one, buyers who connected Facebook before can't log in with Facebook any more, and can't connect it again. They can still log in with their email.",
+            "confirm": "I checked the App ID."
+          }
+        },
         "callback": {
           "label": "Redirect address",
           "help": "Add this address to the Facebook app, under Valid OAuth Redirect URIs.",
@@ -43744,8 +43774,7 @@
             "label": "App ID",
             "new": "New App ID",
             "help": "The number at the top of the app's page at Meta.",
-            "placeholder": "Paste the App ID",
-            "change-warning": "This is a different Facebook app. Buyers who connected Facebook before can't log in with it any more, and can't connect it again. They can still log in with their email."
+            "placeholder": "Paste the App ID"
           },
           "app-secret": {
             "label": "App secret",

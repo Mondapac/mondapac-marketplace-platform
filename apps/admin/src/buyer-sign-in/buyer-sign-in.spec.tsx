@@ -90,14 +90,14 @@ describe('BuyerSignInPanel', () => {
 
   it('leads to the keys of each method, for an admin who may see them', () => {
     mount(answer('on', false));
-    const link = screen.getByRole('link', { name: 'Open Connections: Google' });
+    const link = screen.getByRole('link', { name: 'Open Google key' });
     expect(link.getAttribute('href')).toBe('/settings/connections/google-sign-in');
-    expect(
-      screen.getByRole('link', { name: 'Open Connections: Facebook' }).getAttribute('href'),
-    ).toBe('/settings/connections/facebook-sign-in');
+    expect(screen.getByRole('link', { name: 'Open Facebook key' }).getAttribute('href')).toBe(
+      '/settings/connections/facebook-sign-in',
+    );
     cleanup();
     mount(answer('on', false), true, false);
-    expect(screen.queryByRole('link', { name: /Open Connections/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /Open .* key/ })).toBeNull();
   });
 
   it('says when the setup could not be checked', () => {
