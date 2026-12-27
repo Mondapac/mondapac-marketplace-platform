@@ -1113,23 +1113,20 @@ C
 }
 `;
 
-exports[`store.tax-difference-may-close is what the seller got before, byte by byte 1`] = `
+exports[`store.tax-difference-closed:no-day-no-page is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "7e2eecea7dcaebc0620b6b6235b301144c31178a6fe52380c7025eee6e7a26bf",
+  "htmlSha256": "3538cc630251f51ebba6a57dfe22dd7bb511fa54c4157f5992673d40276b1e45",
   "subject": "Please check your GST status",
   "text": "MONDAPAC
 --------------------------------------------
 
 Please check your GST status
 
-The business register shows a different GST status from the one you gave us. Please settle it by Sunday 10 January (AEST).
+The business register shows a different GST status from the one you gave us.
 
-If it is not settled in time, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.
+Buyers can't buy from your store now, until your GST status is settled. The orders you already have go on as always.
 
 Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
-
-Open your seller panel (you will be asked to sign in):
-https://seller.au.mondapac.test/sign-in
 
 This email is about your seller account. A customer account with the same email is separate.
 
@@ -1141,20 +1138,23 @@ C
 }
 `;
 
-exports[`store.tax-difference-may-close:no-day-no-page is what the seller got before, byte by byte 1`] = `
+exports[`store.tax-difference-may-close is what the seller got before, byte by byte 1`] = `
 {
-  "htmlSha256": "21fead31541c7ea7d821fab248168229f243231499420aca65bf3ef2c54fd58c",
+  "htmlSha256": "6c52ea6142e29fe9e5896aaa451c5c23ba1dce3c98c029934b2539d8ed502ef9",
   "subject": "Please check your GST status",
   "text": "MONDAPAC
 --------------------------------------------
 
 Please check your GST status
 
-The business register shows a different GST status from the one you gave us.
+The business register shows a different GST status from the one you gave us. Please settle it by Sunday 10 January (AEST).
 
-If it is not settled in time, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.
+If it is not settled by that date, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.
 
 Sign in to your seller panel to see how to tell us which status is right. Have a document ready that shows it, for example a letter from the tax office.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
 
 This email is about your seller account. A customer account with the same email is separate.
 

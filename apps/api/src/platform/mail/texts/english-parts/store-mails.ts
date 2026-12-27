@@ -247,7 +247,10 @@ export const STATE_PARTS = {
       'Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.',
     ),
     'may-close': taxDifference(
-      "If it is not settled in time, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
+      "If it is not settled by that date, buyers can't buy from your store until it is. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.",
+    ),
+    closed: taxDifference(
+      "Buyers can't buy from your store now, until your GST status is settled. The orders you already have go on as always.",
     ),
   },
   'sellers.application-receipt': {

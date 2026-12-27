@@ -506,6 +506,10 @@ Panel only: no API change, no migration.
 - **GST checks in the Inbox** is the Sellers list with `taxCheck=open` (`domain/tax-check.ts`, `PrismaTaxCheckReader`): a difference, or a
   business number the register calls cancelled or unknown (`not-active`, which has no deadline and no mail). Rows, filter, sort `tax-due`, counts
   and export columns need `sellers.tax-registration.view`; without it the row field is null and the filter is refused.
+- **Order.** Never asked, then the oldest answer, then sellers that got no answer in this round, so a number the register never answers for does
+  not take the turn of the others. A seller that cannot be asked (no readable number) is logged and passed over, and costs no call.
+- **For the slice that lets an approved seller change its number:** the job asks about the number of the draft, equal to the approved one only while
+  the draft is frozen. Switch it to the approved number there.
 - **Only the number in force counts:** a mark or a standing of an earlier number is left out.
 - **Release.** API and worker, then the admin panel. No migration. The mail's words need john's approval before AU gets its key.
 

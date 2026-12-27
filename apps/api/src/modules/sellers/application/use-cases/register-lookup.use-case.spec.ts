@@ -318,7 +318,7 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
     ids,
     clock,
   };
-  // The statements behind these reads are in test/db/sellers-tax-checks.db-spec.ts.
+  // The statements behind these reads are in test/db/sellers-tax-registration.db-spec.ts.
   const taxChecks = {
     load: { approved: 1, askedLastHour: 0, askedLastDay: 0 },
     due: [] as Id<'Seller'>[],
@@ -334,7 +334,8 @@ function setUp(code: 'AU' | 'ZZ', options: Options = {}) {
         triedBefore: due.triedBefore.toString(),
         limit: due.limit,
       });
-      return Promise.resolve(taxChecks.due.slice(0, due.limit));
+      const left = taxChecks.due.filter((sellerId) => !due.except.includes(sellerId));
+      return Promise.resolve(left.slice(0, due.limit));
     },
   };
   return {
@@ -1610,8 +1611,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
         });
 
         // The seller is told once: only the check that opened the difference is announced.
-        const announced = () =>
-          t.outbox.events.map(({ type, payload }) => ({ type, payload: payload as unknown }));
+        const announced = () => t.outbox.events.map(({ type, payload }) => ({ type, payload }));
         const differs = {
           type: 'sellers.tax-registration-differs.v1',
           payload: { sellerId: owner.sellerId },
@@ -1695,6 +1695,7 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           expect(t.counters.top('lookup.market')).toBe(1);
           expect(t.counters.kinds('lookup.admin')).toBe(0);
           // Asked for the sellers without an answer for the Market's maximum age, or a try for a day.
+          expect(t.taxChecks.asked).toHaveLength(1);
           expect(t.taxChecks.asked).toEqual([
             {
               answeredBefore: IN_A_MONTH.subtract({
@@ -1802,6 +1803,22 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           expect(await run(t)).toEqual({ asked: 0, answered: 0, failed: 0, stopped: null });
         });
 
+        it('reaches a healthy seller behind any number of broken ones, and reserves no call for those', async () => {
+          const { t, sellers } = await due(1, saying(false));
+          const broken = Array.from(
+            { length: 2 * RECHECK_SPARE + 5 },
+            () => seller(t, code).sellerId,
+          );
+          t.taxChecks.due = [...broken, sellers[0]!.sellerId];
+          expect(await run(t)).toEqual({
+            asked: 1,
+            answered: 1,
+            failed: broken.length,
+            stopped: null,
+          });
+          expect(t.counters.top('lookup.market')).toBe(1);
+        });
+
         it('asks nobody once the hour has done its part', async () => {
           const { t } = await due(1, saying(false));
           t.taxChecks.load = { approved: 10, askedLastHour: 1, askedLastDay: 1 };
@@ -1817,6 +1834,12 @@ describe.each(['AU', 'ZZ'] as const)('the register lookup in %s', (code) => {
           expect(text).toContain('sellers.recheck-registers');
           expect(text).not.toContain(sellers[0]!.number);
           expect(text).not.toContain('registered');
+
+          // Nor that the register knows no such number.
+          const other = await due(1, { outcome: 'cancelled' });
+          logged.length = 0;
+          await recheckRegistersJob(other.t.recheck).run(system as never);
+          expect(logged.join('\n')).not.toMatch(/negative|cancelled/u);
         });
       });
 

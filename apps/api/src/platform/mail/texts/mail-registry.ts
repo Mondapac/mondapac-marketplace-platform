@@ -520,8 +520,13 @@ export const MAILS = {
       },
       {
         id: 'may-close',
-        sentWhen: 'when the store closes for buying until it is settled',
+        sentWhen: 'when the store closes for buying if it is not settled by the date',
         texts: STORE_STATES['sellers.tax-difference']['may-close'],
+      },
+      {
+        id: 'closed',
+        sentWhen: 'when buyers cannot buy from the store already',
+        texts: STORE_STATES['sellers.tax-difference'].closed,
       },
     ],
   }),

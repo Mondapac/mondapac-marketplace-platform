@@ -9,6 +9,11 @@ import { standingsInForce, type ApprovedFileRow } from './prisma-tax-registratio
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 /** How many sellers one statement names. */
 const BATCH = 500;
+/**
+ * What the hourly run counts as asked in its hour. Shorter than the hour between two runs: a run writes
+ * its checks a little after it starts, and the next run must not count them as its own.
+ */
+const RECHECK_HOUR_MINUTES = 55;
 
 /** {@link TaxCheckReader} on the tables of `sellers`; every read names the Market. */
 export class PrismaTaxCheckReader implements TaxCheckReader {
@@ -81,20 +86,20 @@ export class PrismaTaxCheckReader implements TaxCheckReader {
   async recheckLoad(market: MarketContext, now: Temporal.Instant): Promise<RecheckLoad> {
     const tx = this.prisma.tx(market);
     const { marketId } = market;
-    const askedSince = (hours: number) =>
+    const askedSince = (minutes: number) =>
       tx.sellersRegisterCheckLog.count({
         where: {
           marketId,
           checkedByKind: 'job',
-          checkedAt: { gt: toDate(now.subtract({ hours })) },
+          checkedAt: { gt: toDate(now.subtract({ minutes })) },
         },
       });
     return {
       approved: await tx.sellersSellerFile.count({
         where: { marketId, approvedRevisionId: { not: null } },
       }),
-      askedLastHour: await askedSince(1),
-      askedLastDay: await askedSince(24),
+      askedLastHour: await askedSince(RECHECK_HOUR_MINUTES),
+      askedLastDay: await askedSince(24 * 60),
     };
   }
 
@@ -103,43 +108,54 @@ export class PrismaTaxCheckReader implements TaxCheckReader {
     due: {
       readonly answeredBefore: Temporal.Instant;
       readonly triedBefore: Temporal.Instant;
+      readonly except: readonly Id<'Seller'>[];
       readonly limit: number;
     },
   ): Promise<readonly Id<'Seller'>[]> {
-    const { limit } = due;
-    if (limit < 1) return [];
     const tx = this.prisma.tx(market);
     const { marketId } = market;
-    const dueFile = {
-      approvedRevisionId: { not: null },
-      decisionIntent: null,
-      registerCheckLog: {
-        none: {
-          OR: [
-            { checkedAt: { gt: toDate(due.triedBefore) } },
-            { checkedAt: { gt: toDate(due.answeredBefore) }, outcome: { not: 'unavailable' } },
-          ],
-        },
-      },
-    };
-    const never = await tx.sellersSellerFile.findMany({
-      where: { marketId, ...dueFile, registerChecks: { none: {} } },
-      orderBy: { sellerId: 'asc' },
-      take: limit,
-      select: { sellerId: true },
-    });
-    const found = new Set(never.map((row) => row.sellerId));
-    if (found.size < limit) {
-      const before = await tx.sellersRegisterCheck.findMany({
-        where: { marketId, sellerFile: { is: dueFile } },
-        orderBy: [{ checkedAt: 'asc' }, { sellerId: 'asc' }],
-        // A seller that changed its number has a row for each.
-        distinct: ['sellerId'],
-        take: limit - found.size,
-        select: { sellerId: true },
+    const answered = { checkedAt: { gt: toDate(due.answeredBefore) } };
+    const found: string[] = [];
+    // First the sellers nobody asked about in this round, then the ones that got no answer in it.
+    for (const round of ['first', 'retry'] as const) {
+      const dueFile = () => ({
+        sellerId: { notIn: [...due.except, ...found] },
+        approvedRevisionId: { not: null },
+        decisionIntent: null,
+        registerCheckLog:
+          round === 'first'
+            ? { none: answered }
+            : {
+                some: answered,
+                none: {
+                  OR: [
+                    { checkedAt: { gt: toDate(due.triedBefore) } },
+                    { ...answered, outcome: { not: 'unavailable' } },
+                  ],
+                },
+              },
       });
-      for (const row of before) found.add(row.sellerId);
+      if (found.length < due.limit) {
+        const never = await tx.sellersSellerFile.findMany({
+          where: { marketId, ...dueFile(), registerChecks: { none: {} } },
+          orderBy: { sellerId: 'asc' },
+          take: due.limit - found.length,
+          select: { sellerId: true },
+        });
+        found.push(...never.map((row) => row.sellerId));
+      }
+      if (found.length < due.limit) {
+        const before = await tx.sellersRegisterCheck.findMany({
+          where: { marketId, sellerFile: { is: dueFile() } },
+          orderBy: [{ checkedAt: 'asc' }, { sellerId: 'asc' }],
+          // A seller that changed its number has a row for each.
+          distinct: ['sellerId'],
+          take: due.limit - found.length,
+          select: { sellerId: true },
+        });
+        found.push(...before.map((row) => row.sellerId));
+      }
     }
-    return [...found] as Id<'Seller'>[];
+    return found as Id<'Seller'>[];
   }
 }

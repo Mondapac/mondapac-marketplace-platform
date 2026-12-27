@@ -519,19 +519,19 @@ function sellerNoticeSamples(): Sample[] {
         NO_EDITED_TEXTS,
       ),
     ),
-    ...[false, true].map((mayClose) =>
+    ...(['warns', 'may-close', 'closed'] as const).map((buying) =>
       account(
-        `sellers-tax-difference-${mayClose ? 'may-close' : 'warns'}`,
+        `sellers-tax-difference-${buying}`,
         'sellers.tax-difference',
         taxDifferenceMail(
           {
-            mayClose,
+            buying,
             settleBy: 'Sunday 10 January (AEST)',
             signInPage: 'https://seller.au.mondapac.test/sign-in',
           },
           NO_EDITED_TEXTS,
         ),
-        mayClose ? 'may-close' : 'warns',
+        buying,
       ),
     ),
     account(

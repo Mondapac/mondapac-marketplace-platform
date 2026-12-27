@@ -158,6 +158,7 @@ export function TaxRegistrationCard({
           <p className="m-0 text-fg-muted">{t(`none.${view.stage}`)}</p>
         ) : (
           <>
+            <InactiveNumber view={view} />
             <Difference
               answer={answer}
               buying={view.buying ?? null}
@@ -221,6 +222,21 @@ function Buying({ buying }: { readonly buying: TaxBuying | null }) {
     <p className="m-0 text-sm text-fg-muted">
       {t('off')} {why}
     </p>
+  );
+}
+
+/**
+ * The register's last answer says that the business number is unknown or cancelled. A call it did not
+ * answer since says nothing, so it does not take the message away.
+ */
+function InactiveNumber({ view }: { readonly view: TaxRegistration }) {
+  const t = useTranslations('sellers.tax.not-active');
+  const last = view.checks.find((check) => check.outcome !== 'unavailable');
+  if (last === undefined || last.outcome === 'active') return null;
+  return (
+    <Banner tone="attention" title={t('title')}>
+      <p className="m-0">{t(last.outcome)}</p>
+    </Banner>
   );
 }
 

@@ -115,9 +115,13 @@ export class SendTaxDifferenceMail extends UseCase<
     const { settleBy, overdue } = gate.difference;
     const composed = taxDifferenceMail(
       {
-        // "Buyers can still buy" is only said while it is true, and stays true after the day.
-        mayClose:
-          deps.buyingGatePolicy.enforced(market) && (gate.reason !== null || gate.differenceCloses),
+        buying: !deps.buyingGatePolicy.enforced(market)
+          ? 'warns'
+          : gate.reason !== null
+            ? 'closed'
+            : gate.differenceCloses
+              ? 'may-close'
+              : 'warns',
         settleBy: overdue
           ? null
           : deps.mailPolicy.day(market, settleBy, read.value.operatingTimezone),

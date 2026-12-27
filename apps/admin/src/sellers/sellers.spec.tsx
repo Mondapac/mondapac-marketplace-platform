@@ -597,7 +597,8 @@ describe('Sellers list: open tax checks', () => {
       direction: 'asc',
     });
     expect(screen.getByText('GST check is Any open check')).toBeTruthy();
-    expect(screen.getByText('Sorted by Settle-by date: Most urgent first')).toBeTruthy();
+    expect(screen.getByText('Sorted by Urgency: Most urgent first')).toBeTruthy();
+    expect(screen.queryByRole('columnheader', { name: 'Answer due' })).toBeNull();
     const first = within(rowOf('Store 1'));
     expect(first.getByText('Seller: Not registered')).toBeTruthy();
     expect(first.getByText('Register: Registered')).toBeTruthy();
@@ -658,6 +659,8 @@ describe('Sellers list: open tax checks', () => {
     mount(queue);
     expect(await screen.findByText('No open GST checks')).toBeTruthy();
     expect(screen.queryByText('No seller matches')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show all sellers' }));
+    await waitFor(() => expect(lastBody()).not.toHaveProperty('taxCheck'));
   });
 
   it('keeps the filter and its sort in a saved filter, and never the sort alone', () => {

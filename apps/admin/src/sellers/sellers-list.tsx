@@ -593,7 +593,7 @@ export function SellersList({
       action={
         filtered ? (
           <Button variant="secondary" onClick={clearAll}>
-            {ts('clear-all')}
+            {noTaxChecks ? t('empty.show-all') : ts('clear-all')}
           </Button>
         ) : undefined
       }

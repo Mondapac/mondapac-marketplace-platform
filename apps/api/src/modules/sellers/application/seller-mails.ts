@@ -68,8 +68,8 @@ export const applicationReceiptMail = (
  */
 export const taxDifferenceMail = (
   facts: {
-    /** Whether the Market closes, or has closed, the seller for buying over it. */
-    readonly mayClose: boolean;
+    /** Buying: open whatever happens, closed at the date if it is not settled, or closed already. */
+    readonly buying: 'warns' | 'may-close' | 'closed';
     /** The day to settle it by, in the seller's own zone; null when that day is over. */
     readonly settleBy: string | null;
     /** The seller panel's sign-in page; without one the mail has no button. */
@@ -79,7 +79,7 @@ export const taxDifferenceMail = (
 ): EnglishMail =>
   englishMail(
     'sellers.tax-difference',
-    facts.mayClose ? 'may-close' : 'warns',
+    facts.buying,
     { settleBy: facts.settleBy ?? '', signInPage: facts.signInPage ?? '' },
     edited,
   );

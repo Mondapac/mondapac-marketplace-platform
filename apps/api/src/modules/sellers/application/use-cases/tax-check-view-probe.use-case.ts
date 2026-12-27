@@ -1,6 +1,11 @@
-import { ok } from '@mondapac/shared-kernel';
+import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
-import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import {
+  UseCase,
+  isPlatformAdminActor,
+  type AccessDeclaration,
+  type UseCaseGate,
+} from '../../../../platform/authz';
 import { SELLERS_TAX_REGISTRATION_VIEW } from '../../contracts/permissions';
 
 /**
@@ -24,7 +29,9 @@ export class TaxCheckViewProbe extends UseCase<
   protected handle(
     context: CallContext,
   ): Promise<Result<{ readonly held: true }, { readonly code: 'access.denied' }>> {
-    void context;
-    return Promise.resolve(ok({ held: true }));
+    // As the GST card and the Inbox count: never in an acting-as session.
+    return Promise.resolve(
+      isPlatformAdminActor(context.actor) ? ok({ held: true }) : err({ code: 'access.denied' }),
+    );
   }
 }

@@ -156,7 +156,7 @@ export interface SellerListTaxCheck {
   readonly registerSays: boolean | null;
   readonly since: string;
   readonly settleBy: string | null;
-  /** That day is over, on the server clock. */
+  /** `settleBy` has passed, on the server clock. */
   readonly overdue: boolean;
 }
 

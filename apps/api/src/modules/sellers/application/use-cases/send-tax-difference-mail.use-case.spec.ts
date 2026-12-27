@@ -91,7 +91,9 @@ describe.each(['AU', 'ZZ'])('the mail about a GST difference in %s', (code) => {
     return { useCase, sent, mail, input: { delivery, sellerId } };
   }
   const STILL_OPEN = 'Buyers can still buy from your store.';
-  const MAY_CLOSE = "buyers can't buy from your store until it is.";
+  const MAY_CLOSE = "If it is not settled by that date, buyers can't buy";
+  const CLOSED = "Buyers can't buy from your store now";
+  const ALL = [STILL_OPEN, MAY_CLOSE, CLOSED];
 
   it('names the day in the zone of the seller, and neither answer', async () => {
     const t = setUp();
@@ -106,7 +108,9 @@ describe.each(['AU', 'ZZ'])('the mail about a GST difference in %s', (code) => {
       marketId: code,
       subject: 'Please check your GST status',
     });
-    expect(t.sent[0]!.text).toMatch(/Please settle it by Sunday,? (10 January|January 10) \(\S+\)\./u);
+    expect(t.sent[0]!.text).toMatch(
+      /Please settle it by Sunday,? (10 January|January 10) \(\S+\)\./u,
+    );
     expect(t.sent[0]!.text).toContain(STILL_OPEN);
     expect(t.sent[0]!.text).not.toMatch(/registered/iu);
     expect(JSON.stringify(logs.flatMap((spy) => spy.mock.calls as unknown[]))).not.toContain(OWNER);
@@ -116,12 +120,12 @@ describe.each(['AU', 'ZZ'])('the mail about a GST difference in %s', (code) => {
     ['the gate is off', { closes: true }, STILL_OPEN],
     ['a difference only warns', { enforced: true }, STILL_OPEN],
     ['a difference closes', { enforced: true, closes: true }, MAY_CLOSE],
-    ['the seller was never settled', { enforced: true, settled: false }, MAY_CLOSE],
+    ['the seller was never settled', { enforced: true, settled: false }, CLOSED],
+    ['the day is over and the store closed', { enforced: true, closes: true, days: 0 }, CLOSED],
   ])('says what happens to buying while %s', async (_name, options, words) => {
     const t = setUp(options);
     await t.useCase.execute(system(), t.input);
-    expect(t.sent[0]!.text).toContain(words);
-    expect(t.sent[0]!.text).not.toContain(words === STILL_OPEN ? MAY_CLOSE : STILL_OPEN);
+    expect(ALL.filter((said) => t.sent[0]!.text.includes(said))).toEqual([words]);
   });
 
   it('names no day that is over', async () => {

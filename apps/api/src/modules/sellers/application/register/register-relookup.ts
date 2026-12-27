@@ -106,7 +106,7 @@ export async function relookupRegister(
   input: RegisterRelookupInput,
   stage: RelookupStage,
 ): Promise<Result<RegisterRelookup, RegisterRelookupFailure>> {
-  const { actor, market } = context;
+  const { actor } = context;
   if (actor.kind !== 'authenticated') return err({ code: 'access.denied' });
   const { accountId } = actor;
   const parsed = typeof input.sellerId === 'string' ? parseId<'Seller'>(input.sellerId) : null;
@@ -120,7 +120,8 @@ export async function relookupRegister(
     target.value.plan.settings,
   );
   if (!quota.ok) return quota;
-  return askAboutTarget(deps, context, target.value, { kind: 'reviewer', accountId });
+  const opened = await openTarget(deps, context, target.value, { kind: 'reviewer', accountId });
+  return opened.ok ? askAboutTarget(deps, context, opened.value) : opened;
 }
 
 /** A seller whose number the register can be asked about, as it was read. */
@@ -175,13 +176,19 @@ export async function relookupTargetOf(
   return ok({ sellerId, plan, file, snapshotAt, scheme, saved });
 }
 
-/** Steps 3 and 4, once the caller has reserved the call: opens the number, asks and stores. */
-export async function askAboutTarget(
+/** A target with its number opened: everything the call to the register needs. */
+export interface OpenedTarget {
+  readonly plan: LookupPlan;
+  readonly run: LookupRun;
+}
+
+/** Opens the number. It calls nobody, so the job opens it before it reserves a call. */
+export async function openTarget(
   deps: RegisterRelookupDependencies,
   context: CallContext,
   target: RelookupTarget,
   by: RegisterChecker,
-): Promise<Result<RegisterRelookup, RegisterRelookupFailure>> {
+): Promise<Result<OpenedTarget, RegisterRelookupFailure>> {
   const { sellerId, plan, file, snapshotAt, scheme, saved } = target;
   let identifier: NormalisedIdentifier;
   try {
@@ -193,22 +200,25 @@ export async function askAboutTarget(
   } catch (error) {
     return unavailable(context, 'open-failed', error);
   }
-  return askAndStore(deps, context, plan, {
-    sellerId,
-    scheme: scheme.scheme,
-    identifier,
-    index: saved.index,
-    file,
-    snapshotAt,
-    by,
+  return ok({
+    plan,
+    run: {
+      sellerId,
+      scheme: scheme.scheme,
+      identifier,
+      index: saved.index,
+      file,
+      snapshotAt,
+      by,
+    },
   });
 }
 
-async function askAndStore(
+/** Steps 3 and 4, once the caller has reserved the call: asks and stores. */
+export async function askAboutTarget(
   deps: RegisterRelookupDependencies,
   context: CallContext,
-  plan: LookupPlan,
-  run: LookupRun,
+  { plan, run }: OpenedTarget,
 ): Promise<Result<RegisterRelookup, RegisterRelookupFailure>> {
   const { market } = context;
   const { unitOfWork, registerChecks, audit, outbox, ids, clock } = deps;
@@ -274,7 +284,11 @@ async function askAndStore(
       return ok({
         state,
         current: !superseded && sameIndex(basis.draft.identifier?.index ?? null, index),
-        decided: basis.hasApprovedRevision || basis.decisionIntent !== null,
+        // A later check of an approved seller is no surprise: it is in the open tax checks.
+        negativeDuringDecision:
+          state === 'negative' &&
+          (basis.decisionIntent !== null ||
+            basis.hasApprovedRevision !== run.file.state.hasApprovedRevision),
         taxDiffersDuringDecision: taxDiffers && basis.decisionIntent !== null,
       });
     });
@@ -282,7 +296,7 @@ async function askAndStore(
       notStored(context, run, stored.error.code);
       return stored;
     }
-    if (stored.value.decided && stored.value.state === 'negative') {
+    if (stored.value.negativeDuringDecision) {
       // The approval began on the earlier answer while the register was asked: someone looks at it.
       logger.warn({
         msg: 'sellers.register-relookup.negative-during-decision',

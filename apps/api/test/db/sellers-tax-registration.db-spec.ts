@@ -541,7 +541,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       sellerId: Id<'Seller'>,
       outcome: 'active' | 'cancelled' | 'unavailable',
       hoursAgo: number,
-      { index = INDEX, kind = 'job' as 'job' | 'reviewer' } = {},
+      { index = INDEX, kind = 'job' }: { index?: typeof INDEX; kind?: 'job' | 'reviewer' } = {},
     ) =>
       inUnit(async () => {
         const checkedAt = NOW.subtract({ hours: hoursAgo });
@@ -628,27 +628,43 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       );
       const applicant = await newSeller();
 
-      const due = (limit: number) =>
+      // A number the register never answers for: asked in this round, and its old answer is the oldest.
+      const silent = await approved();
+      await answer(silent, 'active', 24 * 90);
+      await answer(silent, 'unavailable', 48);
+      const due = (limit: number, except: Id<'Seller'>[] = []) =>
         inUnit(() =>
           reader.dueForRecheck(market, {
             answeredBefore: NOW.subtract({ hours: 24 * 30 }),
             triedBefore: NOW.subtract({ hours: 24 }),
+            except,
             limit,
           }),
         );
-      const mine = [never, old, older, fresh, triedToday, triedBefore, deciding, applicant];
+      const mine = [never, old, older, fresh, triedToday, triedBefore, deciding, applicant, silent];
       const found = (await due(10_000)).filter((sellerId) => mine.includes(sellerId));
-      expect(found).toEqual([never, older, old, triedBefore]);
+      expect(found.slice(0, 3)).toEqual([never, older, old]);
+      expect(found.slice(3).sort()).toEqual([triedBefore, silent].sort());
+      expect(await due(10_000, [never, old])).not.toEqual(expect.arrayContaining([never]));
+      expect((await due(10_000, [never, old])).includes(older)).toBe(true);
       expect(await due(1)).toHaveLength(1);
       expect(await due(0)).toEqual([]);
 
       const load = await inUnit(() => reader.recheckLoad(market, NOW));
       expect(load).toEqual({
-        approved: before.approved + 7,
+        approved: before.approved + 8,
         askedLastHour: before.askedLastHour,
         // The job's own calls only: one of three hours ago.
         askedLastDay: before.askedLastDay + 1,
       });
+      // The run of an hour ago wrote its checks a little after it started: not calls of this hour.
+      const askedAt = async (minutesAfter: number) =>
+        (
+          await inUnit(() =>
+            reader.recheckLoad(market, NOW.subtract({ hours: 3 }).add({ minutes: minutesAfter })),
+          )
+        ).askedLastHour;
+      expect((await askedAt(50)) - (await askedAt(59))).toBe(1);
     });
   });
 

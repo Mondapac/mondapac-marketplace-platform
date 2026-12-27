@@ -95,6 +95,13 @@ describe('admin nav: Inbox', () => {
     ]);
   });
 
+  it('shows GST checks only with the keys of the tax details and of the sellers list', () => {
+    const tax = 'sellers.tax-registration.view';
+    expect(ids([tax, 'sellers.seller.view'])).toContain('tax-checks');
+    expect(ids([tax])).not.toContain('tax-checks');
+    expect(ids(['sellers.seller.view'])).not.toContain('tax-checks');
+  });
+
   it('opens Seller requests on the review tab of the sellers list, for sellers.seller.view', () => {
     expect(ids(['sellers.seller.view']).slice(0, 5)).toEqual([
       'home',

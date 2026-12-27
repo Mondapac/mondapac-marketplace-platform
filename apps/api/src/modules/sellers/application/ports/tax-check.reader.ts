@@ -22,14 +22,17 @@ export interface TaxCheckReader {
 
   /**
    * Approved sellers the register has not answered about since `answeredBefore` and that nobody asked
-   * about since `triedBefore`; the ones never asked first, then the longest ago. None while a decision
-   * about the seller is in progress.
+   * about since `triedBefore`: the ones never asked first, then the longest ago, and last the ones asked
+   * since `answeredBefore` without an answer, so that a number the register never answers for does not
+   * take the turn of the others. None while a decision about the seller is in progress.
    */
   dueForRecheck(
     market: MarketContext,
     due: {
       readonly answeredBefore: Temporal.Instant;
       readonly triedBefore: Temporal.Instant;
+      /** Sellers the run is done with. */
+      readonly except: readonly Id<'Seller'>[];
       readonly limit: number;
     },
   ): Promise<readonly Id<'Seller'>[]>;

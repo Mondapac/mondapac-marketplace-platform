@@ -32,7 +32,7 @@ The page is the **Sellers** list with the filter **GST check**, so search, the o
 | --- | --- |
 | "Seller: Registered" and "Register: Not registered", or the other way round | The two answers are different |
 | "Settle by" and a date | The day that the seller was told |
-| **Overdue** | The date has passed and nothing was settled |
+| **Overdue** | The time of that day has come and nothing was settled |
 | **Business number not active** | The register does not know the business number, or it was cancelled |
 
 The most urgent seller comes first: a business number that is not active, then the earliest date.
@@ -40,13 +40,14 @@ The most urgent seller comes first: a business number that is not active, then t
 ## Settle a check
 
 1. Select the seller. Its page opens at **GST**.
-2. Look at the two answers, and at the document the seller sent.
+2. Look at the two answers, and at the document the seller sent by email.
 3. Choose what is right:
    - **The seller is right:** select **Confirm with evidence** and add the document. The status stays as it is.
    - **The register is right:** select **Change status**, or **Fix** if the status was wrong from the start.
-4. The seller leaves the list. The register may have been corrected meanwhile: **Check ABN now** asks it again.
+   - **The register was corrected meanwhile:** select **Check ABN now**.
+4. The seller leaves the list.
 
-For a business number that is not active, ask the seller for the right number. The seller leaves the list when the register shows the number as active, or when a new number is approved.
+For a **business number that is not active**, email the owner and ask what happened. The address is in the column **Owner**. The seller leaves the list when the register shows the number as active again: select **Check ABN now** to ask it. The number of an approved seller cannot be changed in the panel yet.
 
 ## What happens by itself
 
@@ -54,8 +55,6 @@ For a business number that is not active, ask the seller for the right number. T
 - **Buyers can still buy** from the store, also after the date. Whether a difference closes a store is a rule of the market. See [Sellers closed for buying](/admin/sellers/gst-status-and-buying/).
 - **A check never changes a status.** Only an admin does.
 - **No answer is not a difference.** If the register does not answer or does not show the GST status, nothing changes for the seller. The platform asks again a day later or at the next monthly check.
-
-The checks are spread over the month. They use at most half of the calls that the market allows for one day, so that new sellers can still be checked.
 
 ## Example
 
@@ -71,4 +70,4 @@ Leila's store is registered for GST. In March she cancels the registration and f
 | --- | --- | --- |
 | **GST checks** is not in the menu | Your role may not see the GST details of sellers | Ask a Platform Administrator |
 | The list is always empty | This market has no register lookup yet, or every answer agrees | Nothing. Open a seller: **GST** says "Not checked" when the register was never asked |
-| A seller is still in the list after you settled the difference | The business number itself is not active | Ask the seller for the right number |
+| A seller is still in the list after you settled the difference | The business number itself is not active | Email the owner. The seller stays in the list until the register shows the number as active |

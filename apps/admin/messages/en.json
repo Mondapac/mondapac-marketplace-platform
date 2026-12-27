@@ -2806,6 +2806,7 @@
         "suspended": "No suspended sellers.",
         "tax-checks": "No open GST checks",
         "tax-checks-help": "A seller is listed here when the business register gives a different GST answer, or when the business number is not active.",
+        "show-all": "Show all sellers",
         "no-match": "No seller matches",
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
@@ -2881,7 +2882,7 @@
         "field": {
           "queue": "List order",
           "name": "Store name",
-          "tax-due": "Settle-by date"
+          "tax-due": "Urgency"
         },
         "due": {
           "first": "Answer due soonest first",
@@ -4224,6 +4225,11 @@
         "other": "A Platform Administrator has to settle this.",
         "until-other": "A Platform Administrator has to settle this by {date}.",
         "late-other": "This was due by {date}. A Platform Administrator has to settle this."
+      },
+      "not-active": {
+        "title": "Business number not active",
+        "not-found": "The business register doesn't know this number. Ask the seller by email what happened to it.",
+        "cancelled": "The business register says that this number was cancelled. Ask the seller by email what happened to it."
       },
       "checked": {
         "done": "The register was checked.",

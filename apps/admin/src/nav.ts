@@ -1,6 +1,7 @@
 import type { NavConfig } from '@mondapac/ui';
 import { ANALYTICS_GROUP, analyticsNavItems } from './analytics/pages.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { SELLER_VIEW_PERMISSION } from './sellers/health-types.ts';
 import { TAX_VIEW_PERMISSION } from './sellers/tax-registration-types.ts';
 import { ADMIN_QUEUES } from './work-queue/queues.ts';
 
@@ -67,7 +68,8 @@ export const adminNav: NavConfig = {
       labelKey: 'nav.tax-checks',
       href: '/sellers?taxCheck=open',
       group: 'inbox',
-      anyOf: [TAX_VIEW_PERMISSION],
+      // The page is the Sellers list, which needs its own key too.
+      allOf: [[TAX_VIEW_PERMISSION, SELLER_VIEW_PERMISSION]],
       badgeSource: 'inbox-tax-checks',
     },
     {

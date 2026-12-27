@@ -2,7 +2,7 @@
   "id": "FE-20261227-tax-check-put-aside",
   "area": "admin",
   "title": "Put a GST check aside when the business number stays inactive",
-  "desc": "GST checks (tax section PR 1.2) lists a seller while the register calls its business number cancelled or unknown. A seller that is suspended for good, or that closed its business, stays in the list until a new number is approved. Let an admin put such a check aside with a reason, or leave out suspended sellers.",
+  "desc": "GST checks (tax section PR 1.2) lists a seller while the register calls its business number cancelled or unknown. A seller that is suspended for good, or that closed its business, stays in the list, and an approved seller cannot get another number yet (no identity-change submission exists). Let an admin put such a check aside with a reason, or leave out suspended sellers.",
   "src": "Tax section PR 1.2",
   "date": "2026-12-27",
   "trig": "When the register key is in use and the first such seller stays in the list",

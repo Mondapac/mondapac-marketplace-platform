@@ -57,6 +57,7 @@ it('locks decisions, promises, what happens to an application and what AI is giv
     'sellers.changes-requested': ['subject', 'heading', 'decision', 'saved', ...end],
     'sellers.tax-difference warns': [...difference, ...end],
     'sellers.tax-difference may-close': [...difference, ...end],
+    'sellers.tax-difference closed': [...difference, ...end],
     'sellers.activity-request.approved': [
       'subject',
       'heading',

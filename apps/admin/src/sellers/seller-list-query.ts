@@ -206,16 +206,19 @@ export const DEFAULT_COLUMNS: readonly OptionalColumn[] = [
 export const cleanColumns = (saved: readonly unknown[] | undefined): readonly OptionalColumn[] =>
   cleanColumnIds(saved, OPTIONAL_COLUMNS, DEFAULT_COLUMNS);
 
-/** The columns on show: the tax check comes first while the list is filtered by it. */
+/**
+ * The columns on show. While the list is filtered by the tax check, that column comes first and the day
+ * an application is to be answered by, which these sellers do not have, is left out.
+ */
 export const columnsFor = (
   columns: readonly OptionalColumn[],
   filters: Filters,
   canSeeTaxChecks: boolean,
 ): readonly OptionalColumn[] => {
   if (!canSeeTaxChecks) return columns.filter((id) => id !== 'tax-check');
-  return filters.taxCheck === undefined || columns.includes('tax-check')
+  return filters.taxCheck === undefined
     ? columns
-    : ['tax-check', ...columns];
+    : ['tax-check', ...columns.filter((id) => id !== 'tax-check' && id !== 'due')];
 };
 
 /** The tax check of a row in a file: the problem, both answers and the day, each in its column. */

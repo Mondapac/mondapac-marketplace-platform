@@ -107,8 +107,8 @@ The six mails of `sellers` (PR 2.4; `tax-difference` from tax section PR 1.2) ar
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
   The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
-- `tax-difference` (the business register gives another GST answer) has two states: `warns`, and `may-close` where the difference can close the store
-  for buying. All its sentences are locked, and it names neither answer: both are on the seller's page after signing in. The optional part
+- `tax-difference` (the business register gives another GST answer) has three states: `warns`, `may-close` where the difference closes the store
+  for buying at the date, and `closed` where buyers cannot buy already. All its sentences are locked, and it names neither answer: both are on the seller's page after signing in. The optional part
   `settle-by` is left out when the day is over.
 - An activity is always shown as a fact, and a reason always as plain paragraphs, one per line. Before, an activity whose name ended in a full stop
   was shown as a sentence, and a reason with words such as "do not share" as a security notice. The plain text is the same.

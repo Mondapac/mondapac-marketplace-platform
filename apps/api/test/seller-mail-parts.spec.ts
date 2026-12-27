@@ -322,15 +322,15 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
     'store.changes-requested': changesRequestedMail({ signInPage: `${PANEL}/sign-in` }, NONE),
     'store.changes-requested:no-page': changesRequestedMail({ signInPage: null }, NONE),
     'store.tax-difference-warns': taxDifferenceMail(
-      { mayClose: false, settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
+      { buying: 'warns', settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
       NONE,
     ),
     'store.tax-difference-may-close': taxDifferenceMail(
-      { mayClose: true, settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
+      { buying: 'may-close', settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },
       NONE,
     ),
-    'store.tax-difference-may-close:no-day-no-page': taxDifferenceMail(
-      { mayClose: true, settleBy: null, signInPage: null },
+    'store.tax-difference-closed:no-day-no-page': taxDifferenceMail(
+      { buying: 'closed', settleBy: null, signInPage: null },
       NONE,
     ),
     'store.ai-access-enabled': aiAccessEnabledMail(NONE),
