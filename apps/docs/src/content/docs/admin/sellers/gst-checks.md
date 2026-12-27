@@ -24,6 +24,8 @@ The tax on an order follows what the seller told us: registered for GST or not. 
 
 The page is the **Sellers** list with the filter **GST check**, so search, the other filters, saved filters and export work as always.
 
+![The list of sellers whose GST answer the business register does not confirm, the most urgent first](../../../../assets/admin/gst-checks.webp)
+
 ## What you see
 
 | In the column GST check | What it means |
