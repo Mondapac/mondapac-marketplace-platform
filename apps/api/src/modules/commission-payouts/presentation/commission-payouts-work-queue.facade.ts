@@ -1,6 +1,7 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import type { CountFailedPayouts } from '../application/use-cases/count-failed-payouts.use-case';
+import type { CountMoneyDifferences } from '../application/use-cases/count-money-differences.use-case';
 import type { CountPayoutsToApprove } from '../application/use-cases/count-payouts-to-approve.use-case';
 import type { CountPayoutHolds } from '../application/use-cases/count-payout-holds.use-case';
 import type { CountDisputesDue } from '../application/use-cases/count-disputes-due.use-case';
@@ -25,6 +26,7 @@ export class CommissionPayoutsWorkQueueFacadeImplementation implements Commissio
     private readonly disputesOpenedUseCase: CountDisputesOpened,
     private readonly payoutsToApproveUseCase: CountPayoutsToApprove,
     private readonly moneyToSellersUseCase: ViewMoneyToSellers,
+    private readonly moneyDifferencesUseCase: CountMoneyDifferences,
   ) {}
 
   moneyToSellers(context: CallContext, query: MoneyToSellersQuery) {
@@ -37,6 +39,10 @@ export class CommissionPayoutsWorkQueueFacadeImplementation implements Commissio
 
   failedPayouts(context: CallContext, query: WorkQueueCountQuery) {
     return this.failedPayoutsUseCase.execute(context, query);
+  }
+
+  moneyDifferences(context: CallContext, query: WorkQueueCountQuery) {
+    return this.moneyDifferencesUseCase.execute(context, query);
   }
 
   payoutsToApprove(context: CallContext, query: WorkQueueCountQuery) {

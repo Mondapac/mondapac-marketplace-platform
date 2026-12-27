@@ -63,6 +63,8 @@ const detail = (over: Partial<PayoutDetail> = {}): PayoutDetail => ({
   lastBankChangeAt: '2026-09-01T02:00:00.000Z',
   bankChangeKnown: true,
   parts: [],
+  history: [],
+  lateTransfer: null,
   limits: {
     perTransfer: aud('500000'),
     todayTotal: aud('1500000'),
@@ -542,6 +544,98 @@ describe('payout detail', () => {
     cleanup();
     mount(detail({ state: 'voided', outcomeCode: 'voided.hold' }));
     expect(screen.getByText('Cancelled because a hold was placed.')).toBeTruthy();
+  });
+
+  it('shows what the payout went through, with the time, who approved it and why it ended', () => {
+    const step = (state: string, at: string, over = {}) => ({
+      state,
+      at,
+      adminId: null,
+      adminName: null,
+      outcomeCode: null,
+      ...over,
+    });
+    mount(
+      detail({
+        state: 'voided',
+        outcomeCode: 'voided.approval-expired',
+        history: [
+          step('awaiting-approval', '2026-10-28T23:00:00.000Z'),
+          step('approved', '2026-10-29T01:00:00.000Z', {
+            adminId: '0190a000-0000-7000-8000-0000000000ad',
+            adminName: 'Dana Ali',
+          }),
+          step('voided', '2026-11-03T23:00:00.000Z', { outcomeCode: 'voided.approval-expired' }),
+        ],
+      }),
+    );
+    const card = screen.getByRole('heading', { name: 'History' }).closest('section')!;
+    const steps = within(card).getAllByRole('listitem');
+    expect(steps.map((item) => item.querySelector('time')!.dateTime)).toEqual([
+      '2026-10-28T23:00:00.000Z',
+      '2026-10-29T01:00:00.000Z',
+      '2026-11-03T23:00:00.000Z',
+    ]);
+    expect(steps[0]!.textContent).toContain('Planned, waiting for approval');
+    expect(steps[1]!.textContent).toContain('Approved by Dana Ali');
+    expect(steps[2]!.textContent).toContain(
+      'CancelledCancelled because it was not sent before the approval ended.',
+    );
+  });
+
+  it('says how long an approval lasts, only while the payout waits to be sent', () => {
+    mount(detail({ state: 'approved' }));
+    expect(screen.getByText(/^This approval lasts until/)).toBeTruthy();
+    cleanup();
+    mount(detail({ state: 'paid' }));
+    expect(screen.queryByText(/^This approval lasts until/)).toBeNull();
+  });
+
+  it('says that a transfer arrived after the payout was stopped, and what happens with it', () => {
+    const late = (returned: string, credit: string, accountUnderReview = false) =>
+      detail({
+        state: 'not-sent',
+        outcomeCode: 'payout-unwound',
+        lateTransfer: {
+          amount: aud('31000'),
+          postedAt: '2026-10-29T03:00:00.000Z',
+          returned: aud(returned),
+          sellerCredit: aud(credit),
+          accountUnderReview,
+        },
+      });
+    mount(detail());
+    expect(screen.queryByText(/^The transfer arrived/)).toBeNull();
+    cleanup();
+
+    mount(late('0', '0'));
+    expect(screen.getByText('The transfer arrived after this payout was stopped')).toBeTruthy();
+    expect(screen.getByText(/^\$310\.00 was sent after all/)).toBeTruthy();
+    expect(screen.getByText(/Do not reverse the transfer in Stripe/)).toBeTruthy();
+    expect(screen.queryByText('Stopped before sending. Nothing was sent.')).toBeNull();
+    expect(screen.queryByText(/^Stripe took/)).toBeNull();
+    cleanup();
+
+    mount(late('0', '0', true));
+    expect(screen.getByText(/^The seller's payout account changed/)).toBeTruthy();
+    expect(screen.queryByText(/Do not reverse/)).toBeNull();
+    cleanup();
+
+    mount(late('10000', '4000'));
+    expect(screen.getByText(/^Stripe took back \$100\.00 of it/)).toBeTruthy();
+    expect(screen.getByText(/^We owe this seller \$40\.00 in total/)).toBeTruthy();
+    cleanup();
+
+    mount(late('31000', '0'));
+    expect(screen.getByText(/^Stripe took all of it back/)).toBeTruthy();
+    expect(screen.queryByText(/Do not reverse/)).toBeNull();
+    expect(screen.queryByText(/^We owe this/)).toBeNull();
+    expect(screen.queryByText(/still on hold/)).toBeNull();
+    cleanup();
+
+    mount(late('31000', '0', true));
+    expect(screen.getByText(/^Stripe took all of it back/)).toBeTruthy();
+    expect(screen.getByText(/still on hold\. Check the account change/)).toBeTruthy();
   });
 
   it('reads the payout again after an approval and says so', async () => {

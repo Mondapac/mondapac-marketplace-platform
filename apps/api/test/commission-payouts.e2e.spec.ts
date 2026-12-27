@@ -14,6 +14,7 @@ import { ListOwnPayouts } from '../src/modules/commission-payouts/application/us
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
 import { ViewNextPayout } from '../src/modules/commission-payouts/application/use-cases/view-next-payout.use-case';
+import { ViewPayoutFunding } from '../src/modules/commission-payouts/application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from '../src/modules/commission-payouts/application/use-cases/view-payout.use-case';
 import { PlacePayoutHold } from '../src/modules/commission-payouts/application/use-cases/place-payout-hold.use-case';
 import { ReleasePayoutHold } from '../src/modules/commission-payouts/application/use-cases/release-payout-hold.use-case';
@@ -27,6 +28,8 @@ import {
   COMMISSION_PAYOUTS_DISPUTE_VIEW,
   COMMISSION_PAYOUTS_RATE_EDIT,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_PLACE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
+  COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
   COMMISSION_PAYOUTS_PAYOUT_APPROVE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
@@ -143,6 +146,8 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.payout.above-limit-not-allowed': 403,
     'commission-payouts.payout.account-not-ready': 409,
     'commission-payouts.search-unavailable': 503,
+    'commission-payouts.money-difference-not-found': 404,
+    'commission-payouts.money-difference.not-open': 409,
     'batch.too-large': 413,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
@@ -166,6 +171,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       COMMISSION_PAYOUTS_PAYOUT_APPROVE,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_VIEW,
       COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
+      COMMISSION_PAYOUTS_MONEY_CHECK_VIEW,
+      COMMISSION_PAYOUTS_MONEY_CHECK_CLOSE,
     ].map((p) => [p.key, p.scope, p.protected]),
   ).toEqual([
     ['commission-payouts.commission-rate.edit', 'platform', true],
@@ -179,6 +186,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
     ['commission-payouts.payout.approve', 'platform', true],
     ['commission-payouts.market-commission.view', 'platform', false],
     ['commission-payouts.market-commission.manage', 'platform', true],
+    ['commission-payouts.money-check.view', 'platform', false],
+    ['commission-payouts.money-check.close', 'platform', true],
   ]);
   expect(COMMISSION_PAYOUTS_STEP_UP_ACTIONS).toEqual([
     {
@@ -210,6 +219,14 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+    },
+    {
+      key: 'commission-payouts.money-check.close',
+      defaultRequired: true,
+      locked: true,
+      audience: 'admin',
+      // The code is given for one difference.
+      subjectBound: true,
     },
     {
       key: 'commission-payouts.payout.approve',
@@ -293,6 +310,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-ledger'))
           .overrideProvider(ExportSellerPayoutHolds)
           .useValue(stub('export-seller-holds'))
+          .overrideProvider(ViewPayoutFunding)
+          .useValue(stub('payout-funding'))
           .overrideProvider(ViewMarketCommission)
           .useValue(stub('view-market-commission'))
           .overrideProvider(PreviewMarketCommission)
@@ -1222,6 +1241,16 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', at: START, admin: null, outcomeCode: null },
+          {
+            state: 'approved',
+            at: START,
+            admin: { accountId: ADMIN, name: 'Dana Ali' },
+            outcomeCode: null,
+          },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: money(900000n) },
         parts: [
           {
@@ -1257,6 +1286,11 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         accountReadiness: 'ready',
         lastBankChangeAt: null,
         bankChangeKnown: false,
+        history: [
+          { state: 'awaiting-approval', adminId: null, adminName: null, outcomeCode: null },
+          { state: 'approved', at: START.toString(), adminId: ADMIN, adminName: 'Dana Ali' },
+        ],
+        lateTransfer: null,
         split: { partNo: 1, partCount: 2, total: { amountMinor: '900000', currency } },
         parts: [
           {
@@ -1271,6 +1305,43 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       expect(calls.map((c) => c.name)).toEqual(['list-payouts', 'view-payout']);
       expect(calls[0]!.input).toEqual({ status: 'awaiting-approval', cursor: 'abc', limit: 5 });
       expect(calls[1]!.input).toEqual({ payoutId: PAYOUT });
+    });
+
+    it('serves the balance of the last payout run to an admin, and nothing for an unread one', async () => {
+      await boot();
+      const session = admin();
+      const FUNDING = '/commission-payouts/admin/payout-funding';
+      next = ok(null);
+      const first = await call('get', 'admin', FUNDING, session);
+      expect([first.status, first.body]).toEqual([200, { check: null }]);
+      expect(first.headers['cache-control']).toBe('no-store');
+      next = ok({
+        checkedAt: START,
+        current: true,
+        outcome: 'unreadable',
+        available: null,
+        pending: null,
+        needed: money(900n),
+        waiting: money(900n),
+        waitingCount: 1,
+      });
+      expect((await call('get', 'admin', FUNDING, session)).body).toEqual({
+        check: {
+          checkedAt: START.toString(),
+          current: true,
+          outcome: 'unreadable',
+          available: null,
+          pending: null,
+          needed: { amountMinor: '900', currency },
+          waiting: { amountMinor: '900', currency },
+          waitingCount: 1,
+        },
+      });
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'admin', FUNDING, session)).status).toBe(403);
+      // The seller's cookie on the admin panel: the use case sees no one (its gate then refuses).
+      await call('get', 'admin', FUNDING, seller());
+      expect(actors.at(-1)).toBe('anonymous');
     });
 
     it('passes the super list query through, with page numbers as numbers and a bad number refused', async () => {

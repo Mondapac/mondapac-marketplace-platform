@@ -18,7 +18,9 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
+import { LateTransferNotice } from './late-transfer-notice.tsx';
 import { outcomeKeyOf } from './outcome.ts';
+import { PayoutHistory } from './payout-history.tsx';
 import { PayoutParts } from './payout-parts.tsx';
 import { StateBadge } from './state-badge.tsx';
 import {
@@ -87,13 +89,17 @@ export function PayoutDetailView({
     void refresh().then((ok) => setNotice(ok ? 'approved' : 'stale'));
   }
 
+  const adminName = (id: string, known: string | null) =>
+    id === accountId ? t('you') : (known ?? t('another-admin', { id: shortId(id) }));
   const outcomeKey = detail.outcomeCode === null ? null : outcomeKeyOf(detail.outcomeCode);
   const outcome =
     detail.outcomeCode === null
       ? null
-      : outcomeKey === null
-        ? t('outcome.refused', { code: detail.outcomeCode })
-        : t(`outcome.${outcomeKey}`);
+      : detail.lateTransfer !== null
+        ? t('late.outcome')
+        : outcomeKey === null
+          ? t('outcome.refused', { code: detail.outcomeCode })
+          : t(`outcome.${outcomeKey}`);
   const { split } = detail;
   const aboveLimitReason = ABOVE_LIMIT_REASONS.find(
     (code) =>
@@ -190,6 +196,9 @@ export function PayoutDetailView({
       {limits?.overDailyAlertLevel === true && waiting ? (
         <Banner tone="attention">{t('approve.over-level')}</Banner>
       ) : null}
+      {detail.lateTransfer === null ? null : (
+        <LateTransferNotice late={detail.lateTransfer} zone={zone} />
+      )}
       <Card title={t('summary.title')}>
         <DataList missing="-" rows={summary} />
         {waiting && canApprove ? (
@@ -228,10 +237,7 @@ export function PayoutDetailView({
                   label: t('approval.by'),
                   value: (
                     <bdi title={approval.approvedBy}>
-                      {approval.approvedBy === accountId
-                        ? t('you')
-                        : (approval.approvedByName ??
-                          t('another-admin', { id: shortId(approval.approvedBy) }))}
+                      {adminName(approval.approvedBy, approval.approvedByName)}
                     </bdi>
                   ),
                 },
@@ -254,6 +260,9 @@ export function PayoutDetailView({
               ]}
             />
           )}
+          {detail.state === 'approved' ? (
+            <p className="text-sm text-fg-muted">{t('approval.lasts')}</p>
+          ) : null}
         </Card>
       </div>
       {detail.parts.length === 0 ? null : (
@@ -262,6 +271,9 @@ export function PayoutDetailView({
           <PayoutParts parts={detail.parts} currentId={detail.payoutId} />
         </Card>
       )}
+      <Card title={t('history.title')}>
+        <PayoutHistory steps={detail.history} zone={zone} adminName={adminName} outcome={outcome} />
+      </Card>
       <Card title={t('items.title')}>
         <p className="text-sm text-fg-muted">{t('items.note')}</p>
         {detail.items.length === 0 ? (

@@ -51,10 +51,27 @@ export interface TransferChange {
 export interface TransferStore {
   findByKey(market: MarketContext, instructionKey: string): Promise<TransferRecord | null>;
 
+  /** The row with this id in this Market: a command, or the tombstone of a key. */
+  findById(market: MarketContext, id: string): Promise<TransferRecord | null>;
+
   /** The rows of these keys in this Market, in one statement; unknown keys are left out. */
   findManyByKey(
     market: MarketContext,
     instructionKeys: readonly string[],
+  ): Promise<readonly TransferRecord[]>;
+
+  /** The rows with these Stripe ids (tr_...); unknown ones are left out. */
+  findManyByProviderRef(
+    market: MarketContext,
+    providerRefs: readonly string[],
+  ): Promise<readonly TransferRecord[]>;
+
+  /** Transfers executed in `[from, to)`, by when we learned it and then by id, after `after`. */
+  executedIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
   ): Promise<readonly TransferRecord[]>;
 
   /** Inserts a command row; `conflict` when the key is stored already (command or tombstone). */

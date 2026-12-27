@@ -86,6 +86,19 @@ export function slotsBetween(
   return slots.sort((a, b) => Temporal.Instant.compare(a, b));
 }
 
+/** An approval holds at least this long, however soon the seller's next slot is. */
+export const APPROVAL_HOLDS_AT_LEAST = Temporal.Duration.from({ hours: 24 });
+
+/**
+ * When an approval ends: at the seller's first slot more than {@link APPROVAL_HOLDS_AT_LEAST} after
+ * it was given. A payout that has not been sent by then is planned again.
+ */
+export const approvalEndsAt = (
+  terms: ScheduleTerms,
+  zone: string,
+  approvedAt: Temporal.Instant,
+): Temporal.Instant => nextSlotAfter(terms, zone, approvedAt.add(APPROVAL_HOLDS_AT_LEAST));
+
 /** The latest slot in `(after, upTo]`, or null when none: the seller is not due. */
 export function latestSlot(
   terms: ScheduleTerms,
