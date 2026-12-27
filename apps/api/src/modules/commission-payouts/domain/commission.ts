@@ -2,7 +2,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result, Temporal } from '@mondapac/shared-kernel';
 
 // Commission (Phase 5 package 5, COM-01/02/04/05, simplified for speed mode). A rate is a whole
-// number of basis points (1500 = 15 %). The Market rate comes from Market config; an admin may
+// number of basis points (1500 = 15 %). The Market rate is a dated value whose first
+// one comes from Market config (ADR-0077); an admin may
 // set a separate rate per seller. ordering freezes the rate on each order line when the order is
 // placed, so a later change never touches an earlier order.
 

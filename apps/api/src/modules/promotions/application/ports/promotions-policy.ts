@@ -50,10 +50,10 @@ export interface PromotionsSettings {
   /** The Market's IANA zone: the first-order budget is per calendar month in it. */
   readonly timeZone: string;
   /**
-   * The Market's standard commission, for the test cart of the admin form only (an estimate: a
-   * seller may carry its own rate). Null when the Market configures no commission.
+   * The tax taken out of a line before the commission, for the test cart of the admin form only.
+   * Null when the Market configures no commission.
    */
-  readonly standardCommission: { readonly rateBps: number; readonly taxRateBps: number } | null;
+  readonly provisionalTaxRateBps: number | null;
   /** The example order of the referral cost check; null when the Market gives none. */
   readonly referralOrderMargin: OrderMargin | null;
 }

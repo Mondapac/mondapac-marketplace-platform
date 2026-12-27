@@ -26,7 +26,6 @@ export class ConfigTaxPolicy implements TaxPolicy {
       timeZone: config.timezone,
       currency: config.defaultCurrency,
       pricesIncludeTax: config.pricesIncludeTax,
-      usualCommissionBps: config.commissionPayouts?.defaultRateBps ?? null,
     };
   }
 }

@@ -5543,6 +5543,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(gateway.cardPayments).toEqual([]);
     });
 
+    it('opens no order, and gives the goods back, when the general rate ends during checkout', async () => {
+      // The rate read just before its end; the reservation then passes it.
+      const end = clock.now();
+      commission.validUntil = end;
+      expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      expect(orders.rows.size).toBe(0);
+      expect(inventory.calls).toEqual(['reserve', 'release-own']);
+      expect(gateway.cardPayments).toEqual([]);
+      commission.validUntil = end.add({ milliseconds: 1 });
+      expect((await start()).ok).toBe(true);
+    });
+
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
       const record = () => new RecordLedger(gate, deps).execute(system, {});
       const order = await placed();

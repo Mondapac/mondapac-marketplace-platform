@@ -47,6 +47,7 @@ import type { ProductNames } from './ports/product-names';
 import type { SellerNames } from './ports/seller-names';
 import type { SheetWriter } from '../../../platform/list-export';
 import type { PermissionProbe } from '../../../platform/list-query';
+import type { GeneralCommission } from './ports/general-commission';
 import type { SellerCommission } from './ports/seller-commission';
 import type {
   FirstOrderSettingsRepository,
@@ -86,6 +87,7 @@ export interface PromotionsDependencies {
   readonly priceHistory: PriceHistory;
   /** Seller campaigns (package PB2): the commission rate and the seller's catalogue. */
   readonly sellerCommission: SellerCommission;
+  readonly generalCommission: GeneralCommission;
   readonly sellerCatalogue: SellerCatalogue;
   /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
   readonly goodsGroups: GoodsGroups;

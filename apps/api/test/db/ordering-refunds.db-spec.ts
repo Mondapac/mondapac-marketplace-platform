@@ -1,3 +1,5 @@
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import {
   testAreas,
@@ -3944,6 +3946,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         ledger,
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets),
+        marketCommission: new MarketCommissionReader(
+          new ConfigCommissionPolicy(markets),
+          new PrismaMarketCommissionRepository(db.service),
+        ),
         termsOverrides,
         terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
         anchors: new PrismaEligibilityAnchorRepository(db.service),
