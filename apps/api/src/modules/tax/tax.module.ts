@@ -38,9 +38,19 @@ import { AdminAdviserAnswersController } from './presentation/adviser-answers.co
 import { AdviserTopicsFacadeImplementation } from './presentation/adviser-topics.facade';
 import { purgeAdviserLettersJob } from './presentation/jobs/purge-adviser-letters.job';
 import { TAX_ADMIN_NAMES } from './application/ports/admin-names';
+import { OWN_REGISTRATION_REPOSITORY } from './application/ports/own-registrations';
 import { RATE_VERSION_REPOSITORY } from './application/ports/rate-version.repository';
 import { SELLER_REGISTRATIONS } from './application/ports/seller-registrations';
 
+import { CreateOwnRegistration } from './application/use-cases/create-own-registration.use-case';
+import { DiscardOwnRegistration } from './application/use-cases/discard-own-registration.use-case';
+import { ListOwnRegistrations } from './application/use-cases/list-own-registrations.use-case';
+import { ReadOwnTaxStatus } from './application/use-cases/read-own-tax-status.use-case';
+import { RecordOwnRegistration } from './application/use-cases/record-own-registration.use-case';
+import { WithdrawOwnRegistration } from './application/use-cases/withdraw-own-registration.use-case';
+import { OWN_TAX_STATUS_FACADE } from './contracts/own-tax-status.contract';
+import { AdminOwnRegistrationsController } from './presentation/own-registrations.controller';
+import { OwnTaxStatusFacadeImplementation } from './presentation/own-tax-status.facade';
 import { TAX_POLICY } from './application/ports/tax-policy';
 import type { TaxDependencies } from './application/tax-dependencies';
 import { CancelRateVersion } from './application/use-cases/cancel-rate-version.use-case';
@@ -56,11 +66,13 @@ import { ReverseRefundTax } from './application/use-cases/reverse-refund-tax.use
 import { ReverseRefundTaxForSystem } from './application/use-cases/reverse-refund-tax-for-system.use-case';
 import { IncludedTaxPreview } from './application/use-cases/included-tax-preview.use-case';
 import {
+  LateBoundPlacedOrders,
   LateBoundUsualCommission,
   TAX_FACADE,
   TAX_PERMISSIONS,
   TAX_PREVIEW_FACADE,
   TAX_STEP_UP_ACTIONS,
+  TAX_PLACED_ORDERS,
   TAX_USUAL_COMMISSION,
 } from './contracts';
 import { TAX_AUDIT_ACTIONS } from './domain/audit';
@@ -76,6 +88,8 @@ type UseCaseClass<U, D = TaxDependencies> = new (gate: UseCaseGate, deps: D) => 
 const PORTS: readonly [keyof TaxDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['versions', RATE_VERSION_REPOSITORY],
+  ['ownRegistrations', OWN_REGISTRATION_REPOSITORY],
+  ['placedOrders', TAX_PLACED_ORDERS],
   ['policy', TAX_POLICY],
   ['registrations', SELLER_REGISTRATIONS],
   ['adminNames', TAX_ADMIN_NAMES],
@@ -127,11 +141,16 @@ function useCaseProvider<U, D>(
  * values, built behind the Market switch `tax.refundCredit.enabled`, off). Nothing reaches real
  * money until the registered tax agent's written confirmation: an admin records it per topic with the
  * letter (decision 4), and the modules that act on a topic ask `ADVISER_TOPICS_FACADE` whether it is
- * open. Every topic starts closed.
+ * open. Every topic starts closed. Mondapac's own registration is a dated record here too (decision 6),
+ * unknown until an admin records it: an order freezes it and `OWN_TAX_STATUS_FACADE` tells the payouts.
  */
 @Module({
   imports: [IdentityModule, SellersModule, SettingsModule],
-  controllers: [AdminRateVersionsController, AdminAdviserAnswersController],
+  controllers: [
+    AdminRateVersionsController,
+    AdminAdviserAnswersController,
+    AdminOwnRegistrationsController,
+  ],
   providers: [
     PersistenceModule.auditWriterFor('tax'),
     registerAuditActions('tax', TAX_AUDIT_ACTIONS),
@@ -140,6 +159,8 @@ function useCaseProvider<U, D>(
     ...taxProviders,
     // Bound at start by `CommissionPayoutsUsualCommissionModule`.
     { provide: TAX_USUAL_COMMISSION, useClass: LateBoundUsualCommission },
+    // Bound at start by `OrderingPlacedOrdersModule`.
+    { provide: TAX_PLACED_ORDERS, useClass: LateBoundPlacedOrders },
     ...[
       CalculateTax,
       CategoryRates,
@@ -151,6 +172,12 @@ function useCaseProvider<U, D>(
       ScheduleRateVersion,
       CancelRateVersion,
       TryAmount,
+      ListOwnRegistrations,
+      CreateOwnRegistration,
+      DiscardOwnRegistration,
+      RecordOwnRegistration,
+      WithdrawOwnRegistration,
+      ReadOwnTaxStatus,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>, PORTS)),
     ...[
       ListAdviserAnswers,
@@ -174,6 +201,11 @@ function useCaseProvider<U, D>(
       inject: [ReadOpenTopics, ReadOpenTopicsForSystem],
       useFactory: (read: ReadOpenTopics, readForSystem: ReadOpenTopicsForSystem) =>
         new AdviserTopicsFacadeImplementation(read, readForSystem),
+    },
+    {
+      provide: OWN_TAX_STATUS_FACADE,
+      inject: [ReadOwnTaxStatus],
+      useFactory: (read: ReadOwnTaxStatus) => new OwnTaxStatusFacadeImplementation(read),
     },
     {
       provide: ReverseRefundTax,
@@ -201,6 +233,13 @@ function useCaseProvider<U, D>(
       useFactory: (preview: IncludedTaxPreview) => new TaxPreviewFacadeImplementation(preview),
     },
   ],
-  exports: [TAX_FACADE, TAX_PREVIEW_FACADE, ADVISER_TOPICS_FACADE, TAX_USUAL_COMMISSION],
+  exports: [
+    TAX_FACADE,
+    TAX_PREVIEW_FACADE,
+    ADVISER_TOPICS_FACADE,
+    OWN_TAX_STATUS_FACADE,
+    TAX_USUAL_COMMISSION,
+    TAX_PLACED_ORDERS,
+  ],
 })
 export class TaxModule {}

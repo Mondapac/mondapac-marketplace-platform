@@ -26,6 +26,7 @@ export const adminRest = [
     label: 'Settings',
     icon: 'sliders',
     items: [
+      'admin/settings/tax-settings',
       'admin/settings/adviser-answers',
       'admin/settings/commission-and-payouts',
       'admin/settings/customer-wallet',

@@ -6793,6 +6793,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         ['a period disappears', () => tax.registered.delete(SELLER_A)],
         ['the rate of the delivery moves', () => (tax.deliveryRateBps = 700)],
         ['another strategy with the same rates starts', () => (tax.strategyId = id(0x7c))],
+        ['Mondapac registers', () => (tax.own = { registered: true, periodId: id(0x7d) })],
       ])('opens no order when %s between the two tax calls', async (_what, change) => {
         tax.registered.set(SELLER_A, NO);
         tax.afterFirstCall = change;
@@ -6802,6 +6803,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         expect(inventory.reserved).toEqual([]);
         expect(gateway.cardPayments).toEqual([]);
       });
+
+      it.each([[true], [false], [null]])(
+        "freezes Mondapac's own registration (%s) on the order, and the delivery keeps its rate",
+        async (registered) => {
+          const own: typeof tax.own =
+            registered === null
+              ? { registered, periodId: null }
+              : { registered, periodId: id(0x7e) };
+          tax.own = own;
+          const order = await placed();
+          expect([order.platformRegistered, order.platformRegistrationPeriodId]).toEqual([
+            registered,
+            own.periodId,
+          ]);
+          expect(order.sellerOrders.map((s) => s.shippingTaxRateBps)).toEqual([1000, 1000]);
+
+          // A later change does not touch the placed order.
+          tax.own = { registered: registered !== true, periodId: id(0x7f) };
+          expect(orders.rows.get(order.id)!.platformRegistered).toBe(registered);
+        },
+      );
 
       it('opens no order when the registration cannot be read', async () => {
         tax.failure = { code: 'tax.seller-registration-unavailable' };
@@ -6942,6 +6964,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       orders.rows.set(order.id, {
         ...order,
         taxStrategyId: null,
+        platformRegistered: null,
+        platformRegistrationPeriodId: null,
         lines: order.lines.map((l) => ({
           ...l,
           taxRateBps: null,

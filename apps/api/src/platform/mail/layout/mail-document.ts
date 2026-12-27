@@ -86,7 +86,7 @@ const SECURITY =
   /never share|do not share|don't share|if this wasn't you|if this was not you|straight away/i;
 const INFO_START = /^(If |From now on|Until )/;
 const SMALL_PRINT_START =
-  /^(This email is about your|If you didn't ask for this|If you did not ask for this)/;
+  /^(This email is about your|If you didn't ask for this|If you did not ask for this|This is not a tax invoice)/;
 const REFUND_NOTE_START = /^(The refund goes back|Your bank )/;
 const DETAIL = /\brequested on\b/i;
 

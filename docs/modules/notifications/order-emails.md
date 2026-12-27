@@ -8,7 +8,10 @@ come with their own packages.
   the envelope's. No email, name, address or amount is in the event or in any log line.
 - **Customer, "Order confirmation"** (`notifications.order-confirmation-mail`): subject and label
   are exactly "Order confirmation", never "Tax invoice". Body: order reference, lines (product
-  name, quantity), and a link `<notifications.customerOrderPage>/<order id>` from the Market
+  name, quantity), the line "This is not a tax invoice." under the button (the tax adviser's answer of
+  26 December 2026; all three confirmation mails, locked, so nobody edits or removes it; until a
+  language has a Reviewed translation of the line, that language's confirmation is sent in English),
+  and a link `<notifications.customerOrderPage>/<order id>` from the Market
   config. The page needs sign-in; the URL holds the order id only. A Market without
   `customerOrderPage` sends no customer mail (the delivery is marked as skipped).
 - **Seller, "New order"** (`notifications.seller-new-order-mail`): one mail per seller order to the

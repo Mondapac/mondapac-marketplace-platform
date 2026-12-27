@@ -18252,6 +18252,10 @@
           "record": "record an answer of the tax adviser",
           "withdraw": "withdraw an answer of the tax adviser"
         },
+        "own-registration": {
+          "record": "record Mondapac's GST status",
+          "withdraw": "withdraw Mondapac's GST status"
+        },
         "rate-version": {
           "schedule": "schedule a tax rate version",
           "cancel": "cancel a scheduled tax rate version"
@@ -27375,7 +27379,12 @@
       "answer-not-found": "This answer no longer exists.",
       "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
       "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
-      "letter-not-found": "This letter is no longer stored. Choose the file again."
+      "letter-not-found": "This letter is no longer stored. Choose the file again.",
+      "own-changed": "Another admin recorded, discarded or withdrew this status meanwhile. Nothing was saved.",
+      "own-prepared": "A change is prepared already. Record it or discard it first.",
+      "own-not-after-previous": "Choose a day after the first day of the status before it.",
+      "own-not-before-next": "Choose a day before the first day of the status after it.",
+      "own-unchanged": "The status before or after it says the same, so nothing would change. Choose the other status, or correct that one."
     }
   },
   "tax-answers": {
@@ -27727,17 +27736,24 @@
     "saved": "Tax settings saved.",
     "readiness": {
       "title": "Before real sales",
-      "about": "This list is not complete yet. Mondapac's own GST registration and tax invoices will be added to it.",
+      "about": "This list is not complete yet. Tax invoices will be added to it.",
       "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
       "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
       "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
       "state-open": "Needs you",
       "state-done": "Done",
       "state-unknown": "Not known",
-      "unread": "This count could not be read.",
-      "no-access": "Your role cannot see this count. It needs: {permission}.",
+      "unread": "This check could not be read.",
+      "no-access": "Your role cannot see this check. It needs: {permission}.",
       "read-again": "Try again",
       "read-again-for": "Try again: {name}",
+      "registration": {
+        "name": "Mondapac's GST registration",
+        "open": "Unknown. GST on commission and real payouts wait for this.",
+        "done": "Recorded. New orders take the status of their day.",
+        "link": "Open registration",
+        "permission": "Mondapac's GST registration: view"
+      },
       "buying": {
         "name": "Sellers closed for buying",
         "open": "{count, plural, one {{open} of {total} approved seller. Open the seller to see why.} other {{open} of {total} approved sellers. Open a seller to see why.}}",
@@ -27773,6 +27789,125 @@
         "done": "All {total} topics are confirmed.",
         "link": "Open adviser answers",
         "permission": "Tax adviser's answers: view"
+      }
+    },
+    "own": {
+      "title": "Mondapac's GST registration",
+      "about": "Whether Mondapac itself is registered for GST, and from which day. This is not a seller's registration.",
+      "now": "Status now",
+      "status": {
+        "unknown": "Unknown",
+        "registered": "Registered",
+        "not-registered": "Not registered"
+      },
+      "unknown-about": "No status is recorded. GST on commission and real payouts wait for it. This is not the same as not registered.",
+      "unknown-until": "No status holds yet. The first one starts on {day}. Until then it is unknown, which is not the same as not registered. Real payouts wait for it.",
+      "since": "Since {day}.",
+      "from": {
+        "registered": "Registered from {day}",
+        "not-registered": "Not registered from {day}"
+      },
+      "by-at": "{name}, {at}",
+      "unknown-admin": "Unknown admin",
+      "prepare-first": "Enter the status",
+      "prepare": "Enter a change",
+      "prepared": "Prepared",
+      "prepared-about": "Nothing has changed yet. It counts once it is recorded.",
+      "record-open": "Record",
+      "discard-open": "Discard",
+      "periods": "Recorded statuses",
+      "in-force": "In force",
+      "upcoming": "Not started",
+      "correct": "Correct",
+      "correct-label": "Correct: {name}",
+      "withdraw-open": "Withdraw",
+      "withdraw-label": "Withdraw: {name}",
+      "reason-label": "Reason:",
+      "reason": "Reason",
+      "history": "{count, plural, one {# earlier record} other {# earlier records}}",
+      "ended": {
+        "replaced": "Corrected",
+        "withdrawn": "Withdrawn"
+      },
+      "unread": "Mondapac's GST registration could not be read.",
+      "no-access": "Your role cannot see Mondapac's GST registration.",
+      "read-again": "Try again",
+      "moved-title": "This has changed",
+      "moved-body": "Another admin recorded, discarded or withdrew it meanwhile. The page shows how it is now.",
+      "moved-ok": "OK",
+      "form": {
+        "title": "Mondapac's GST status",
+        "title-correct": "Correct a recorded status",
+        "about": "Enter only what is confirmed, also when the day is ahead. Nothing changes yet: next, you confirm it with a reason and your two-step code.",
+        "about-correct": "This replaces \"{name}\". The old record stays in the list of earlier records.",
+        "status": "Status from that day",
+        "status-required": "Choose the status.",
+        "registered-help": "The tax office has registered Mondapac for GST from that day.",
+        "not-registered-help": "Mondapac is known not to be registered. No GST is added to commission.",
+        "day": "First day",
+        "day-help": "It starts at midnight on the Market's clock. It can be in the past, or up to a year ahead.",
+        "day-required": "Enter the first day.",
+        "same": "Change the status or the day first.",
+        "save": "Continue",
+        "saved": "Prepared. Nothing has changed yet."
+      },
+      "decision": {
+        "happens": "What changes",
+        "back-unknown": "\"{name}\" no longer counts. The status is then unknown.",
+        "back-before": "\"{name}\" no longer counts. \"{before}\" holds again.",
+        "replaces": "It replaces \"{name}\".",
+        "orders": "Orders already placed",
+        "orders-some": "{count, plural, one {{figure} paid order falls in the time this changes. It keeps the status it has.} other {{figure} paid orders fall in the time this changes. They keep the status they have.}}",
+        "orders-none": "They keep the status they have.",
+        "new-orders": "New orders",
+        "effect": {
+          "registered": "GST on commission does not start with this alone: it is not built yet.",
+          "not-registered": "The GST on delivery stays as it is now."
+        },
+        "reason-short": "Write at least {min} characters.",
+        "reason-long": "Write at most {max} characters.",
+        "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+        "reload": "Show it as it is now",
+        "never-unknown": "\"{name}\" will not start. The status stays unknown.",
+        "never-before": "\"{name}\" will not start. \"{before}\" stays.",
+        "orders-unread": "They keep the status they have. How many fall in the time this changes could not be counted, so this cannot be confirmed now. Load the page again.",
+        "new-from": "Orders placed from {day} get this status.",
+        "payouts": "Payouts",
+        "payouts-go": "Real payouts no longer wait for this status.",
+        "payouts-wait": "Real payouts wait until {day}.",
+        "payouts-stop": "Real payouts to sellers stop until a status is recorded.",
+        "payouts-stop-until": "Real payouts to sellers stop until {day}.",
+        "new-from-until": "Orders placed from {day} until {next} get this status.",
+        "new-now": "New orders get this status.",
+        "new-now-until": "New orders get this status until {next}.",
+        "new-none": "New orders are not affected: a later status holds now."
+      },
+      "record": {
+        "title": "Record this status?",
+        "reason-help": "Say why, for example which letter of the tax office it follows. Do not write personal details.",
+        "confirm": "Record status",
+        "back": "Back",
+        "done": "Mondapac's GST status is recorded."
+      },
+      "withdraw": {
+        "title": "Withdraw this status?",
+        "reason-help": "Say why it was wrong. Do not write personal details.",
+        "confirm": "Withdraw status",
+        "back": "Back",
+        "done": "The status is withdrawn."
+      },
+      "discard": {
+        "title": "Discard the prepared status?",
+        "body": "\"{name}\" is deleted. It changed nothing. This cannot be undone.",
+        "confirm": "Discard",
+        "keep": "Keep",
+        "done": "Prepared status discarded."
+      },
+      "error": {
+        "invalid": "The status was refused. Check the fields and try again.",
+        "changed": "The status was changed meanwhile. Nothing was saved. Look at it again before you confirm.",
+        "start-invalid": "Choose a first day from the year 2000 up to a year ahead.",
+        "second-admin-no-step": "A status cannot be withdrawn while a second admin is required. Correct it instead."
       }
     },
     "section": "Settings",
@@ -34672,6 +34807,7 @@
           "A count that cannot be read is never shown as done.",
           "The two protected settings are changed with a reason and a two-step code.",
           "While a second admin is required, the admin who prepares a change cannot approve it.",
+          "Mondapac's GST registration has a start day. Until a status is recorded it is unknown, which is not the same as not registered.",
           "Invoice limits and the first month of the tax year are on the Rules page."
         ],
         "related": [

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-tax-own-registration-remove-middle",
+  "area": "admin",
+  "title": "Remove one wrong day of Mondapac's GST registration without withdrawing the later ones",
+  "desc": "Settings > Tax settings (tax PR 1.8): only the last recorded status can be withdrawn, and not while a second admin is required. A mistaken status between two others can be corrected to another day but not removed, because its neighbours would then say the same. Add a prepared 'remove' change that can target any recorded status and passes the second-admin step.",
+  "src": "tax PR 1.8, review of the software architect",
+  "date": "2026-12-27",
+  "trig": "Before GST on commission is switched on for real payouts",
+  "prio": "پایین",
+  "status": "موکول"
+}
