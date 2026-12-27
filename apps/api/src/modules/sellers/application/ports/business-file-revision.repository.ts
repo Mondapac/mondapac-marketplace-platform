@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { ContentHash, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { BusinessFileRevision } from '../../domain/business-file-revision';
 import type { SealedRevisionContent } from '../../domain/sealed';
 import type { SealedRevision } from './revision-content-sealer';
@@ -102,6 +102,30 @@ export interface BusinessFileRevisionRepository {
     sellerId: Id<'Seller'>,
     id: Id<'BusinessFileRevision'>,
   ): Promise<SealedRevisionContent | null>;
+
+  /** The seller's revisions that still hold a name filled in from the register, oldest first. */
+  findWithRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+  ): Promise<
+    readonly {
+      readonly id: Id<'BusinessFileRevision'>;
+      readonly sealed: SealedRevisionContent;
+      readonly contentHash: ContentHash;
+    }[]
+  >;
+
+  /**
+   * Puts the same content without the business name in place of the stored one, because the register
+   * withdrew the name: the only change a content may ever have (a trigger refuses any other). Answers
+   * false and writes nothing when the revision holds no such name.
+   */
+  replaceWithoutRegisterName(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    id: Id<'BusinessFileRevision'>,
+    sealed: SealedRevision,
+  ): Promise<boolean>;
 
   /**
    * The sealed contents an admin ever approved for this seller (approved and superseded), newest

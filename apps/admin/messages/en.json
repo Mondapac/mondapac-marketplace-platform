@@ -172,6 +172,7 @@
     "mega-menus": "Mega menus",
     "footer": "Footer",
     "seller-requests": "Seller requests",
+    "tax-checks": "GST checks",
     "blog": "Blog",
     "settings": "Settings",
     "group": {
@@ -2112,6 +2113,7 @@
       "sellers": {
         "applications": "Seller applications",
         "health-queue": "Sellers needing a look",
+        "tax-checks": "GST checks",
         "activity-requests": "Business activity change requests"
       },
       "reviews": {
@@ -2752,11 +2754,27 @@
         "activity": "Business activity",
         "submitted": "Submitted",
         "due": "Answer due",
+        "tax-check": "GST check",
         "changed": "Last change",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
       "late": "Late",
+      "tax-check": {
+        "none": "None open",
+        "seller-says": "Seller: {answer}",
+        "register-says": "Register: {answer}",
+        "answer": {
+          "registered": "Registered",
+          "not-registered": "Not registered",
+          "none": "No answer"
+        },
+        "problem": {
+          "not-active": "Business number not active"
+        },
+        "settle-by": "Settle by {day}",
+        "overdue": "Overdue"
+      },
       "health": {
         "band": {
           "healthy": "Healthy",
@@ -2791,6 +2809,9 @@
         "not-approved": "No sellers have been turned down.",
         "approved": "No approved sellers yet.",
         "suspended": "No suspended sellers.",
+        "tax-checks": "No open GST checks",
+        "tax-checks-help": "A seller is listed here when the business register gives a different GST answer, or when the business number is not active.",
+        "show-all": "Show all sellers",
         "no-match": "No seller matches",
         "no-match-help": "Change or clear the search and filters to see more sellers."
       },
@@ -2810,6 +2831,7 @@
         "name": {
           "kind": "Submission",
           "outsideArea": "Outside the service area",
+          "taxCheck": "GST check",
           "areaCode": "Service area",
           "activityId": "Business activity",
           "mapStatus": "Map status",
@@ -2825,6 +2847,11 @@
           "identity-change": "Change request"
         },
         "outside-area-yes": "Only outside the area",
+        "tax-check": {
+          "open": "Any open check",
+          "differs": "Different answer in the register",
+          "not-active": "Business number not active"
+        },
         "activity-none": "No business activity",
         "map-status": {
           "any": "Any status",
@@ -2859,11 +2886,16 @@
         "order": "Order",
         "field": {
           "queue": "List order",
-          "name": "Store name"
+          "name": "Store name",
+          "tax-due": "Urgency"
         },
         "due": {
           "first": "Answer due soonest first",
           "second": "Answer due latest first"
+        },
+        "settle": {
+          "first": "Most urgent first",
+          "second": "Least urgent first"
         },
         "newest": {
           "first": "Newest first",
@@ -3095,7 +3127,11 @@
         "body": "Try again in a moment."
       },
       "not-given": "Not given",
-      "outside-area": "Outside every area now"
+      "outside-area": "Outside every area now",
+      "business-name": {
+        "from-register": "Filled from the register",
+        "deleted": "Deleted, because the register withdrew it"
+      }
     },
     "decision": {
       "title": "Decision",
@@ -3263,6 +3299,21 @@
         "invalid": "Check the values and try again.",
         "unavailable": "The change could not be sent. Try again later.",
         "unknown": "Something went wrong. Try again."
+      }
+    },
+    "reapply": {
+      "action": "Allow one more application",
+      "title": "Allow one more application?",
+      "body": "The owner can submit again and is emailed.",
+      "reason": "Note for other admins",
+      "reason-help": "Say why this seller gets one more chance. The seller never sees this note.",
+      "confirm": "Allow",
+      "done": "The seller can apply once more. The owner is emailed.",
+      "error": {
+        "reason-required": "Say why this seller may apply once more.",
+        "reason-invalid": "Write a note of 1 to 2000 characters, without control or direction-formatting characters.",
+        "wrong-state": "This seller can already apply again, or its status changed after the page was opened.",
+        "denied": "Your role can't allow one more application."
       }
     },
     "orphaned": {
@@ -4042,6 +4093,11 @@
         "by-system": "by the system",
         "an-admin": "an admin",
         "truncated": "Only the latest decisions are shown."
+      },
+      "allowances": {
+        "title": "Extra applications",
+        "by": "Allowed by {name}",
+        "erased": "The note was erased."
       }
     },
     "store-hours": {
@@ -4199,6 +4255,11 @@
         "until-other": "A Platform Administrator has to settle this by {date}.",
         "late-other": "This was due by {date}. A Platform Administrator has to settle this."
       },
+      "not-active": {
+        "title": "Business number not active",
+        "not-found": "The business register doesn't know this number. Ask the seller by email what happened to it.",
+        "cancelled": "The business register says that this number was cancelled. Ask the seller by email what happened to it."
+      },
       "checked": {
         "done": "The register was checked.",
         "unavailable": "The register couldn't be reached. The last result stays. Try again later."
@@ -4315,6 +4376,31 @@
       },
       "status-from": "{status} from {date}",
       "change-before": "Before: {status}"
+    },
+    "register-name": {
+      "title": "Name from the register",
+      "body": "The seller confirmed the business name the register holds. That doesn't prove that they control the business. If the register withdraws the name, delete it here.",
+      "delete": "Delete the registered name",
+      "done": "The registered name was deleted.",
+      "done-withdrawn": "The registered name was deleted, and the application went back to the seller.",
+      "confirm": {
+        "title": "Delete the registered name?",
+        "title-named": "Delete the registered name “{name}”?",
+        "type": "Type the name to confirm",
+        "body": "The name is deleted from the seller's details and from every application that holds it. A name the seller typed stays. You can't undo this. An approved seller is left with no business name and can't add one yet: ask them for the name first and keep it with the case.",
+        "waiting": "The application that waits for a decision goes back to the seller, who enters a name and sends it again. Mondapac doesn't email them about this, so tell them what to do.",
+        "cancel": "Cancel"
+      },
+      "error": {
+        "gone": "No name from the register is stored for this seller any more.",
+        "in-progress": "A decision on this application is being settled. Try again in a minute.",
+        "changed": "The seller changed their details meanwhile. Try again.",
+        "not-found": "This seller no longer exists.",
+        "denied": "You don't have access to delete this name.",
+        "csrf": "Your session could not be checked. Reload the page and try again.",
+        "unavailable": "The name could not be deleted. Try again later.",
+        "unknown": "Something went wrong. Try again."
+      }
     }
   },
   "certificates": {

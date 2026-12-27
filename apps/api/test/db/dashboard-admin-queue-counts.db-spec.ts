@@ -8,6 +8,7 @@ import { PrismaPaymentsWorkQueueCountReader } from '../../src/modules/payments/i
 import { PrismaPricingWorkQueueCountReader } from '../../src/modules/pricing/infrastructure/prisma-work-queue-count.reader';
 import { PrismaSecurityWorkQueueCountReader } from '../../src/modules/security/infrastructure/prisma-work-queue-count.reader';
 import { PrismaSellerHealthStore } from '../../src/modules/sellers/infrastructure/prisma-seller-health.store';
+import { PrismaTaxCheckReader } from '../../src/modules/sellers/infrastructure/prisma-tax-check.reader';
 import { PrismaSellersWorkQueueCountReader } from '../../src/modules/sellers/infrastructure/prisma-work-queue-count.reader';
 import {
   isWorkQueueCount,
@@ -55,6 +56,7 @@ describe.each(TEST_MARKETS)('dashboard admin queue counts in market %s (database
     const sellers = new PrismaSellersWorkQueueCountReader(
       db.service,
       new PrismaSellerHealthStore(db.service),
+      new PrismaTaxCheckReader(db.service),
     );
     claims = (now) => catalog.claimsWithoutCertificate(market, now);
     disputes = (now) => payouts.disputesDue(market, now);

@@ -245,6 +245,10 @@ sticky; an `active` older than `maxResultAge` counts as `not-performed` for manu
 (then a recorded `manual-register-check` is needed) and blocks the automatic approval (AC 33).
 Enforced on the server, never only in the page (Hassan L3).
 
+**What the reviewer is shown** (2026-12-27): while revision N waits, the state is measured against N, by the
+same test as the guard: the result N was sent with, or a later one, is `active`; any other is `stale`. The
+submission itself raises the file's version, so the file is the measure only while nothing waits.
+
 ### 3.5 Shop slug: (none) → `held` → `retired`; `held` → (released)
 Held by T1's rule. An admin change retires the old slug for ever (brief s7) only if it was ever
 public, that is held while its seller had an approved revision; an admin change on a seller that
@@ -572,6 +576,11 @@ required" is off is a rule-based automation: no model output feeds it (ADR-0019 
 `sellingEligibility`, the automatic approval and identity-change decisions are deterministic paths
 of ADR-0019 decision 10, never on the `platform/ai` allow-list (follow-up note, 17).
 
+**Automatic approval and the registered name (ADR-0071 decision 3.7).** "Yes, this is my business" does not prove
+control: anybody can type a public number and say yes. 7a-auto, which is not built, must refuse a revision whose
+`businessNameFromRegister` is true to a person, and may never read the flag, or a match with the register, as a reason to
+approve.
+
 ### 7.4 Events published
 `sellers.<subject>-<past participle>.v1` (ADR-0006 decision 1); payloads are ids, enums,
 booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 decision 4).
@@ -623,10 +632,10 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | Result kept | Outcome, status, mismatch flags (`business-name`, `indirect-tax-registration`, `postcode`) and the instant; the compared register values only if the register's agreement allows it (vendor review, 16.2 item 3), encrypted under the seller's key. Never the raw answer |
 | Comparison | Names compared after a fixed normalisation (case, punctuation, legal suffix list from configuration); postcode against the draft's address; tax registration against the seller's answer. A mismatch is a flag for the reviewer only |
 | Staleness (Hassan M1) | The comparison skips a field that is empty in the draft, so an `active` result is only trusted for the draft it was made on: when the file's `lastChangedAt` is later than the result's `checkedAt` the state is `stale` (blocks approval until re-asked or a manual check is recorded; `staleReason` `draft-changed`, versus `aged`). The seller's next save of the identifier asks again (same three quotas); `registerCheckIsCurrent(file, result)` is what the submission (slice 5) calls. Negative and `unavailable` results are not moved by an edit |
-| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever (*ADR-0071 decision 3, 2026-12-25: except the registered name, the kind of entity and that it is active, to the Seller Owner*) |
+| What the seller sees | "Matched with the official register" or "Not matched", one message for not found and cancelled, and the way forward (brief s5: never "verified"); `unavailable` reads "could not be checked now; a reviewer will check". No register value, ever (*ADR-0071 decision 3, 2026-12-25: except the registered name, the kind of entity and that it is active, to the Seller Owner; built in sign-up PR 2.2 behind `registerLookup.showRegisteredName`: `my-file.save-identifier` answers it, `my-file.confirm-register-name` writes it without taking a name from the browser, `review.remove-register-name` deletes it on the register's notice*) |
 | Reviewer | The current revision's result beside the seller's values, mismatches flagged, or "lookup not performed" with the manual link and the re-lookup button; the line "a match does not prove the applicant controls the business" (brief s5). The manual link is for admins only on the review page, never sellers: built on the server with the URL API from the boot-validated template (https, exact host, exactly one `{identifier}`, URL-encoded), opened `noopener noreferrer`; frontend telemetry never records outbound link URLs (Hassan, UX Open 5) |
 | No cross-seller cache | Results are stored per file; a value checked for seller A is called again for seller B, so response time reveals nothing (brief s7) |
-| Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35) |
+| Periodic re-check (slice 11, P2) | A job per Market: approved sellers whose result is older than the re-check interval (90 days), in bounded batches, using at most 50% of the Market budget per window (Hassan L7); it flags the seller for the admin (`sellers.admin_flags`, 14.4 Q-M20) and changes no state (AC 35). **Built 2026-12-27 (tax section PR 1.2)** with the interval `maxResultAgeDays` (30 days) and the list GST checks in place of a flag: docs/modules/sellers/notes.md |
 
 ### 7.8 The seller list (SEL-14) without a join
 The list reads `sellers`' rows (store name and slug prefix search; exact identifier through
@@ -1095,7 +1104,7 @@ owner and, where marked, a mini-review of the identity brief (ADR-0013 decision 
 | R-4 | Build the "contact point of an account" named in ID 8.1: for the system actor, the Seller Owner's sign-in address and locale, by seller id | 10 | 10 (and 16) | Accepted |
 | R-5 | A reviewer read of a seller's decisions: instant, state, `basisId`, and the reason text for an admin with `identity.seller-access.view` (personal data, returned only to that admin, never logged by `sellers`); also read by the reconciliation job by `basisId` (7.3) | Brief s4 b; Hassan M3 | 7a-read | Accepted |
 | R-6 | A paged list of seller ids by access state, with `origin` and a count per state, under `identity.seller-access.view` (also the backfill's id paging, as the system actor) | 7.8 | 1 (id paging), 6 | Accepted |
-| R-7 | The way out of the final `rejected` state: an admin use case "allow one more application" (raises the limit by one for that seller), permission `identity.seller-access.approve`, audited, with a mail | 3.3; ID 14.1-8 | 7b | Accepted (16.2 item 1); before slice 7b |
+| R-7 | The way out of the final `rejected` state: an admin use case "allow one more application" (raises the limit by one for that seller), permission `identity.seller-access.approve`, audited, with a mail | 3.3; ID 14.1-8 | 7b | Accepted (16.2 item 1). Built in seller sign-up PR 2.3b (2026-12-27): `POST identity/admin/sellers/:sellerId/allow-reapply`; `identity` owns the mail |
 | R-8 | Allow-list entries of 6.2 (`N` = allow) added to the checked-in list in their slices | ID 5.2 | 2, 3, 5 | Accepted; Hassan reviews each entry |
 | R-9 | An `identity` use case for 14.2, in the sellers-only contract file: close a never-approved seller's accounts and `SellerAccess` and destroy the seller's key; refused unless the state is `pending` or `rejected` and no `approved` decision ever existed (Hassan M7) | 8.4 | 18 | Built on `identity`'s side (seller sign-up journey 0.6a, 2026-12-25): `eraseSellerAccess` in the sellers-only contract file. The `SellerAccess` row stays, marked, because decisions are append-only. Called by `sellers.erase-purged-access` since 0.6b |
 | R-10 | Keep `sellers.business-identity.edit` owner-only if the Phase 2 narrowing of R11 is ever lifted | 6.1 | — | Decided: the narrowing stays until permission declarations get an owner-only attribute that the registry enforces; a change-log row in the identity brief; no work |

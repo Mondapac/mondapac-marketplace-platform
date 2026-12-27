@@ -1037,6 +1037,14 @@
     }
   },
   {
+    "type": "identity.seller-access-reapply-allowed.v1",
+    "aggregateType": "seller-access",
+    "fields": {
+      "sellerId": "id",
+      "allowanceId": "id"
+    }
+  },
+  {
     "type": "identity.seller-access-reapplied.v1",
     "aggregateType": "seller-access",
     "fields": {
@@ -1603,6 +1611,13 @@
   {
     "type": "sellers.tax-registration-recorded.v1",
     "aggregateType": "seller-tax-profile",
+    "fields": {
+      "sellerId": "id"
+    }
+  },
+  {
+    "type": "sellers.tax-registration-differs.v1",
+    "aggregateType": "tax-registration-difference",
     "fields": {
       "sellerId": "id"
     }

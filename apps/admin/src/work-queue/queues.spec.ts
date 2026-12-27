@@ -38,6 +38,7 @@ describe('the admin queues against the API', () => {
     expect(href('catalog.offer-post-reviews')).toBe('/offer-reviews?tab=after');
     expect(href('catalog.diet-reviews')).toBe('/diet-reviews');
     expect(href('customers.deletion-requests')).toBe('/customers/deletion-requests');
+    expect(href('sellers.tax-checks')).toBe('/sellers?taxCheck=open');
     expect(href('system-requests.to-review')).toBe('/system-requests?view=needs-my-review');
   });
 

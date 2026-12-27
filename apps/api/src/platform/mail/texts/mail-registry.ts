@@ -497,6 +497,15 @@ export const MAILS = {
       sentWhen: 'when a suspended seller account is active again',
     },
   ),
+  'identity.mail.seller-reapply-allowed.seller': sellerTyped(
+    PANEL_ACCOUNT_MAILS['identity.mail.seller-reapply-allowed.seller'],
+    {
+      name: 'One more application allowed',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when an admin lets a refused seller submit the application once more',
+    },
+  ),
   'sellers.application-receipt': seller({
     name: 'Application received',
     topic: 'account',
@@ -512,6 +521,29 @@ export const MAILS = {
         id: 'again',
         sentWhen: 'when the application is submitted again',
         texts: STORE_STATES['sellers.application-receipt'].again,
+      },
+    ],
+  }),
+  'sellers.tax-difference': seller({
+    name: 'GST status differs from the register',
+    topic: 'account',
+    sentWhen: 'when a check of the business register shows another GST status than the seller gave',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'warns',
+        sentWhen: 'when buyers can still buy from the store',
+        texts: STORE_STATES['sellers.tax-difference'].warns,
+      },
+      {
+        id: 'may-close',
+        sentWhen: 'when the store closes for buying if it is not settled by the date',
+        texts: STORE_STATES['sellers.tax-difference']['may-close'],
+      },
+      {
+        id: 'closed',
+        sentWhen: 'when buyers cannot buy from the store already',
+        texts: STORE_STATES['sellers.tax-difference'].closed,
       },
     ],
   }),

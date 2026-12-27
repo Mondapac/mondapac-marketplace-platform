@@ -827,6 +827,7 @@
   { "name": "identity.send-link-mail", "rule": "system" },
   { "name": "identity.send-other-sessions-signed-out-mail", "rule": "system" },
   { "name": "identity.send-password-changed-mail", "rule": "system" },
+  { "name": "identity.send-reapply-allowed-mail", "rule": "system" },
   { "name": "identity.send-second-factor-mail", "rule": "system" },
   { "name": "identity.send-seller-access-mail", "rule": "system" },
   { "name": "identity.send-seller-sign-up-code-mail", "rule": "system" },
@@ -1680,6 +1681,11 @@
   },
   { "name": "sellers.my-file-check-slug", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {
+    "name": "sellers.my-file-confirm-register-name",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "sellers.my-file-documents-read",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -1752,6 +1758,7 @@
   },
   { "name": "sellers.recheck-culture-certificates", "rule": "system" },
   { "name": "sellers.recheck-cultures-of-issuer", "rule": "system" },
+  { "name": "sellers.recheck-registers", "rule": "system" },
   { "name": "sellers.reconcile-decisions", "rule": "system" },
   {
     "name": "sellers.refresh-own-seller-health",
@@ -1800,6 +1807,7 @@
   { "name": "sellers.send-ai-access-notice", "rule": "system" },
   { "name": "sellers.send-application-receipt-mail", "rule": "system" },
   { "name": "sellers.send-changes-requested-mail", "rule": "system" },
+  { "name": "sellers.send-tax-difference-mail", "rule": "system" },
   { "name": "sellers.store-hours-read", "rule": "permissions", "whenSellerNotApproved": "allow" },
   { "name": "sellers.store-hours-save", "rule": "permissions", "whenSellerNotApproved": "allow" },
   {

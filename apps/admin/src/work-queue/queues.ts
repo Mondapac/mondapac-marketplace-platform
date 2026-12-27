@@ -204,6 +204,13 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     signal: 'age',
   },
   {
+    // Tax section PR 1.2: the business register gives another answer than the seller.
+    key: 'sellers.tax-checks',
+    requires: 'sellers.tax-registration.view',
+    href: '/sellers?taxCheck=open',
+    signal: 'age',
+  },
+  {
     // Marketing plan PR 0.9: the list's own budget filter. The first-order discount is a Market
     // setting, so it counts here and is not in the list (FE-20261224-budget-queue-first-order).
     key: 'promotions.budgets-near-limit',

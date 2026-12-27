@@ -1,6 +1,8 @@
 import type { NavConfig } from '@mondapac/ui';
 import { ANALYTICS_GROUP, analyticsNavItems } from './analytics/pages.ts';
 import { settingsViewKeys } from './settings/settings-nav.ts';
+import { SELLER_VIEW_PERMISSION } from './sellers/health-types.ts';
+import { TAX_VIEW_PERMISSION } from './sellers/tax-registration-types.ts';
 import { ADMIN_QUEUES } from './work-queue/queues.ts';
 
 /** Every key that opens a queue: the Work queue item shows for an admin holding any of them. */
@@ -58,6 +60,17 @@ export const adminNav: NavConfig = {
       group: 'inbox',
       anyOf: ['sellers.seller.view'],
       badgeSource: 'inbox-seller-requests',
+    },
+    // Sellers whose tax registration the business register does not confirm (tax section PR 1.2).
+    {
+      id: 'tax-checks',
+      icon: 'receipt',
+      labelKey: 'nav.tax-checks',
+      href: '/sellers?taxCheck=open',
+      group: 'inbox',
+      // The page is the Sellers list, which needs its own key too.
+      allOf: [[TAX_VIEW_PERMISSION, SELLER_VIEW_PERMISSION]],
+      badgeSource: 'inbox-tax-checks',
     },
     {
       id: 'certificates',

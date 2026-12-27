@@ -3208,6 +3208,17 @@
     }
   },
   {
+    "action": "identity.seller-access.reapply-allowed",
+    "targetType": "identity.seller-access",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "allowanceId": "id",
+      "reapplyCount": "integer"
+    }
+  },
+  {
     "action": "identity.seller-access.reapplied",
     "targetType": "identity.seller-access",
     "targetId": "id",
@@ -6086,6 +6097,17 @@
       "keptDays": "integer",
       "lastWorkAt": "instant",
       "reason": "enumOf(unfinished|rejected)"
+    }
+  },
+  {
+    "action": "sellers.register.name-removed",
+    "targetType": "sellers.seller",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "revisions": "integer",
+      "submissionWithdrawn": "boolean"
     }
   },
   {

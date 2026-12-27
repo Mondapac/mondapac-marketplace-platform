@@ -1288,10 +1288,14 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Suspend an approved seller with a reason, or lift a suspension (identity SEL-07).
     'identity/admin/sellers/:id/suspend',
     'identity/admin/sellers/:id/reinstate',
+    // One more application for a seller past the limit (sellers R-7, seller sign-up PR 2.3b).
+    'identity/admin/sellers/:id/allow-reapply',
     // Queue a recount of one seller's health (sellers, seller health package 5).
     'sellers/admin/:id/health/recalculate',
     // Ask the business register again for the seller's number (sellers, seller sign-up PR 2.1b).
     'sellers/admin/:id/register-check',
+    // Delete the business name that came from the register (sellers, seller sign-up PR 2.2).
+    'sellers/admin/:id/register-name/remove',
     // The GST card of a seller (sellers, tax section PR 0.5): ask the register, send an evidence
     // file (a larger body), store a draft, then save it behind a two-step code for that draft.
     'sellers/admin/:id/tax-registration/check',

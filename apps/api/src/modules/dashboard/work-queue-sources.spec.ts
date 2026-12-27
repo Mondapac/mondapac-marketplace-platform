@@ -29,7 +29,11 @@ import { MARKETING_SELLER_REFERRAL_VIEW } from '../marketing';
 import { PROMOTIONS_PROMOTION_MANAGE, PROMOTIONS_REFERRAL_VIEW } from '../promotions';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../reviews';
 import { SECURITY_VIEW } from '../security';
-import { SELLERS_BUSINESS_ACTIVITY_MANAGE, SELLERS_SELLER_VIEW } from '../sellers';
+import {
+  SELLERS_BUSINESS_ACTIVITY_MANAGE,
+  SELLERS_SELLER_VIEW,
+  SELLERS_TAX_REGISTRATION_VIEW,
+} from '../sellers';
 import { SYSTEM_REQUESTS_REQUEST_VIEW } from '../system-requests';
 import { WALLET_CREDIT_VIEW } from '../wallet';
 import { checkWorkQueueSources } from './application/work-queue-source';
@@ -82,6 +86,7 @@ describe('the bound work-queue sources', () => {
       applications: record('sellers.applications'),
       unhealthySellers: record('sellers.unhealthySellers'),
       activityChangeRequests: record('sellers.activityChangeRequests'),
+      taxChecks: record('sellers.taxChecks'),
     },
     security: { openAlerts: record('security.openAlerts') },
     certification: {
@@ -330,6 +335,13 @@ describe('the bound work-queue sources', () => {
         live: false,
       },
       {
+        key: 'sellers.tax-checks',
+        panel: 'admin',
+        level: 'today',
+        requires: [SELLERS_TAX_REGISTRATION_VIEW.key],
+        live: false,
+      },
+      {
         key: 'promotions.budgets-near-limit',
         panel: 'admin',
         level: 'today',
@@ -518,6 +530,7 @@ describe('the bound work-queue sources', () => {
       'reviews.moderationHeld',
       'reviews.moderationReported',
       'sellers.unhealthySellers',
+      'sellers.taxChecks',
       'promotions.budgetsNearLimit',
       'sellers.activityChangeRequests',
       'catalog.brandMerges',

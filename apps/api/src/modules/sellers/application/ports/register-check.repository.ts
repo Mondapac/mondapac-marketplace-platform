@@ -21,6 +21,8 @@ export interface RegisterCheckWrite {
    * it is current only for that version (slice 5, Hassan M1 residual). A positive integer.
    */
   readonly comparedFileVersion: number;
+  /** The keyed hash of the registered name shown with this answer; left out when none was shown. */
+  readonly shownNameHash?: Uint8Array | null;
 }
 
 /**
@@ -47,6 +49,9 @@ export interface RegisterCheckRepository {
     index: IdentifierIndexKey,
     write: RegisterCheckWrite,
   ): Promise<RegisterCheck>;
+
+  /** Deletes the hash of every shown name of this seller (the register withdrew its data). */
+  forgetShownNames(market: MarketContext, sellerId: Id<'Seller'>): Promise<void>;
 
   /**
    * Keeps one answer of the register for good, whether or not it replaced the latest one (tax

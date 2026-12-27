@@ -7,6 +7,7 @@ import { PHONE_MAX_LENGTH } from '../../domain/draft-fields';
 import { logDraftOutcome, sellerActorOf, type SellersUnavailable } from '../draft/draft-support';
 import { zoneOptionsOf } from '../draft/draft-view';
 import type { AddressFormats, TimezoneResolver } from '../ports/seller-market-formats';
+import type { RegisterLookupPolicy } from '../ports/register-lookup-policy';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 
 /**
@@ -44,6 +45,11 @@ export interface FormDescriptors {
     readonly labelKey: string;
     readonly required: boolean;
     readonly maxLength: number;
+    /**
+     * The register is asked as soon as the number is entered, and its name is shown for the question
+     * "Is this your business?" (ADR-0071 decision 3); false: the seller types the name.
+     */
+    readonly showsRegisteredName: boolean;
   };
   /**
    * The Market's claim words (design 3.5), for the form's hint while the seller types a store name
@@ -57,6 +63,7 @@ export interface FormDescriptorsReadDependencies {
   readonly addressFormats: AddressFormats;
   readonly zones: TimezoneResolver;
   readonly policy: SellerMarketPolicy;
+  readonly registerPolicy: RegisterLookupPolicy;
 }
 
 /**
@@ -95,6 +102,7 @@ export class FormDescriptorsRead extends UseCase<
     for (const region of format.regions) {
       timezones[region] = zoneOptionsOf(this.deps.zones.zonesOf(market, region));
     }
+    const lookup = this.deps.registerPolicy.settingsOf(market);
     logDraftOutcome('form-descriptors-read', context, sellerId, 'read');
     return Promise.resolve(
       ok({
@@ -117,6 +125,7 @@ export class FormDescriptorsRead extends UseCase<
           labelKey: identifier.labelKey,
           required: identifier.required,
           maxLength: IDENTIFIER_INPUT_MAX_LENGTH,
+          showsRegisteredName: lookup.kind === 'configured' && lookup.showsRegisteredName,
         },
         // Without the Market's list the form only loses its hint.
         claimWords: [...(this.deps.policy.reservedWords(market)?.claimWords ?? [])],

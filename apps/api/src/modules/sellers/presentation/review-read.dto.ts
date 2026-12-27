@@ -40,7 +40,10 @@ export class ReviewIdentifierBody {
 /** The business details of one revision, in clear. Personal data: the answer is no-store. */
 export class ReviewContentBody {
   @ApiProperty() storeName!: string;
-  @ApiProperty() businessName!: string;
+  @ApiProperty({
+    description: 'Empty when the register withdrew the name and an admin deleted it.',
+  })
+  businessName!: string;
   @ApiProperty() phone!: string;
   @ApiProperty({ type: String, nullable: true }) contactEmail!: string | null;
 
@@ -130,6 +133,12 @@ export class ReviewRevisionBody {
       "The Market's claim words found in the store name (a reviewer hint, never a refusal).",
   })
   storeNameClaimWords!: readonly string[];
+  @ApiProperty({
+    description:
+      'The business name was filled in from the register and confirmed by the Seller Owner. No proof ' +
+      'that they control the business.',
+  })
+  businessNameFromRegister!: boolean;
   @ApiProperty({ type: ReviewContentBody }) content!: ReviewContentBody;
 }
 

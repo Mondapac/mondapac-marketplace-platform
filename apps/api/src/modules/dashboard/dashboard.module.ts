@@ -89,6 +89,7 @@ import {
 import {
   SELLERS_FACADE,
   SELLERS_BUSINESS_ACTIVITY_MANAGE,
+  SELLERS_TAX_REGISTRATION_VIEW,
   SELLERS_SELLER_VIEW,
   type SellersFacade,
   SELLERS_WORK_QUEUE_FACADE,
@@ -413,6 +414,15 @@ export function workQueueSources(owners: WorkQueueOwners): readonly WorkQueueSou
       requires: [SELLERS_SELLER_VIEW.key],
       live: false,
       count: (context, query) => sellers.unhealthySellers(context, query),
+    },
+    {
+      // Tax section PR 1.2: approved sellers whose tax answer or number the register contradicts.
+      key: 'sellers.tax-checks',
+      panel: 'admin',
+      level: 'today',
+      requires: [SELLERS_TAX_REGISTRATION_VIEW.key],
+      live: false,
+      count: (context, query) => sellers.taxChecks(context, query),
     },
     {
       // Marketing plan PR 0.8: discounts at 80% of their budget or more. No deadline to pass.

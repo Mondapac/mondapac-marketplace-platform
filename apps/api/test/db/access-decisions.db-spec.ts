@@ -11,6 +11,10 @@ import {
   type StoredAccessDecision,
 } from '../../src/modules/identity/application/ports/access-decision.repository';
 import {
+  REAPPLY_ALLOWANCE_REPOSITORY,
+  type ReapplyAllowanceRepository,
+} from '../../src/modules/identity/application/ports/reapply-allowance.repository';
+import {
   SELLER_ACCESS_REPOSITORY,
   type SellerAccessRepository,
 } from '../../src/modules/identity/application/ports/seller-access.repository';
@@ -206,6 +210,71 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     await expect(
       sql.query(`DELETE FROM identity.access_decisions WHERE seller_id = $1`, [sellerId]),
     ).rejects.toMatchObject({ code: '42501' });
+  });
+
+  it('stores one more application: the limit on the seller, the note sealed, append-only', async () => {
+    const allowances = app.get<ReapplyAllowanceRepository>(REAPPLY_ALLOWANCE_REPOSITORY, {
+      strict: false,
+    });
+    const sellerId = await seller();
+    const admin = newId<'Account'>();
+    await decide(sellerId, (access, decisionId) =>
+      unwrap(
+        access.reject({
+          decisionId,
+          decidedBy: admin,
+          now: Temporal.Now.instant(),
+          basisId: null,
+          reason: REASON,
+        }),
+      ),
+    );
+    await sql.query(`UPDATE identity.seller_access SET reapply_count = 3 WHERE seller_id = $1`, [
+      sellerId,
+    ]);
+    const id = newId<'ReapplyAllowance'>();
+    await inUnit(market, async () => {
+      const access = (await sellers.findById(market, sellerId))!;
+      expect(access.state.extraReapply).toBe(false);
+      unwrap(access.allowReapply(id, Temporal.Now.instant(), 3));
+      await sellers.save(market, access);
+      await allowances.add(market, {
+        id,
+        sellerId,
+        reason: REASON,
+        allowedByAccountId: admin,
+        allowedAt: Temporal.Now.instant(),
+      });
+    });
+    const stored = await inUnit(market, () => sellers.findById(market, sellerId));
+    expect(stored?.state).toMatchObject({ reapplyCount: 3, extraReapply: true });
+
+    // An extra application is only ever open on a rejected seller.
+    await expect(
+      sql.query(`UPDATE identity.seller_access SET state = 'approved' WHERE seller_id = $1`, [
+        sellerId,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+
+    const list = (m: MarketContext) => inUnit(m, () => allowances.listOf(m, sellerId, 50));
+    await expect(list(market)).resolves.toMatchObject([
+      { id, reason: REASON, allowedByAccountId: admin },
+    ]);
+    await expect(list(other)).resolves.toEqual([]);
+    const { rows } = await sql.query<{ text: string }>(
+      `SELECT to_jsonb(a)::text AS text FROM identity.reapply_allowances a WHERE id = $1`,
+      [id],
+    );
+    expect(rows[0]!.text).not.toContain('Canary');
+
+    for (const statement of [
+      `UPDATE identity.reapply_allowances SET allowed_at = now() WHERE seller_id = $1`,
+      `DELETE FROM identity.reapply_allowances WHERE seller_id = $1`,
+    ]) {
+      await expect(sql.query(statement, [sellerId])).rejects.toMatchObject({ code: '42501' });
+    }
+    await inUnit(market, () => keys.destroyKey(market, sellerId));
+    await expect(list(market)).resolves.toMatchObject([{ id, reason: null }]);
   });
 
   it("ends every live session of the seller's accounts, once; reads the active members", async () => {

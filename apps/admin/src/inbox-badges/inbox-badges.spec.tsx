@@ -148,6 +148,7 @@ describe('inboxBadgesFromQueues', () => {
     const found = inboxBadgesFromQueues(
       answer([
         queue('sellers.applications', 4, 1),
+        queue('sellers.tax-checks', 2, 1),
         queue('certification.seller-certificates', 0),
         queue('catalog.pending-revisions', 2),
         queue('catalog.pending-offers', 3, 1),
@@ -157,6 +158,7 @@ describe('inboxBadgesFromQueues', () => {
     );
     expect(found).toEqual({
       'inbox-seller-requests': { count: 4, overdue: 1 },
+      'inbox-tax-checks': { count: 2, overdue: 1 },
       'inbox-review-queue': { count: 5, overdue: 1 },
     });
   });
