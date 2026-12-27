@@ -5,18 +5,22 @@ import { ConnectionCatalogue } from '../../src/platform/connections/connection-s
 import { ConnectionValues } from '../../src/platform/connections/connection-values';
 import type { Connections } from '../../src/platform/connections/connections';
 import { CONNECTION_SERVICES } from '../../src/platform/connections/services';
+import { connectionsWith } from './connections-stub';
 
 /** The keys of outside services where the panel never held any: only the environment's (ADR-0080). */
 export function serverConnections(config: AppConfig): Connections {
   const catalogue = new ConnectionCatalogue(CONNECTION_SERVICES);
-  return {
-    stateOf: (marketId, service) => {
-      const values = catalogue.find(service)!.serverValues(config, marketId);
-      return values === null
-        ? { source: 'none', revision: 'not-set', reason: 'not-set' }
-        : { source: 'server', revision: 'server', values: new ConnectionValues(values) };
-    },
-  };
+  return connectionsWith((marketId, service) => {
+    const values = catalogue.find(service)!.serverValues(config, marketId);
+    return values === null
+      ? { source: 'none', revision: 'not-set', reason: 'not-set' }
+      : {
+          source: 'server',
+          revision: 'server',
+          overlap: null,
+          values: new ConnectionValues(values),
+        };
+  });
 }
 
 /** The model entry point with the environment's keys only, as before a panel ever held one. */

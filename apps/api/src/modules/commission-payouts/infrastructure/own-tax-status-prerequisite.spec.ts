@@ -10,7 +10,7 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
   const asked = jest.fn();
   const check = (live: boolean, status: OwnTaxStatus | null) =>
     new OwnTaxStatusPrerequisite(
-      live,
+      () => live,
       {
         ownTaxStatus: (...args) => {
           asked(...args);

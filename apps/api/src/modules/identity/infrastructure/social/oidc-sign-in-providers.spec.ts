@@ -13,6 +13,7 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { HmacFlowSecrets } from './hmac-flow-secrets';
 import { GOOGLE_OIDC, OidcSignInProviders } from './oidc-sign-in-providers';
 import type { FetchLike } from './provider-http';
+import { connectionsWith } from '../../../../../test/support/connections-stub';
 
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');
@@ -23,22 +24,22 @@ const CLIENT = {
 
 type Client = typeof CLIENT;
 /** The key store with Google's client in it, asked again on each use. */
-const connectionsOf = (client: Client | null | (() => Client | null)): Connections => ({
-  stateOf: (_marketId, service) => {
+const connectionsOf = (client: Client | null | (() => Client | null)): Connections =>
+  connectionsWith((_marketId, service) => {
     expect(service).toBe('google-sign-in');
     const now = typeof client === 'function' ? client() : client;
     return now === null
       ? { source: 'none', revision: 'none', reason: 'removed' }
       : {
           source: 'panel',
+          overlap: null,
           revision: now.clientId,
           values: new ConnectionValues({
             'client-id': now.clientId,
             'client-secret': now.clientSecret,
           }),
         };
-  },
-});
+  });
 const REDIRECT = 'https://storefront.au.mondapac.test/api/identity/customer/social/google/callback';
 const NOW = Temporal.Instant.from('2026-10-19T23:00:00Z');
 const clock = { now: () => NOW };

@@ -35,7 +35,10 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { AccountSnapshot } from '../domain/connected-account';
-import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../infrastructure/stripe-webhook-signature';
 import type { PaymentsDependencies } from './payments-dependencies';
 import { AdminListConnectedAccounts } from './use-cases/admin-list-connected-accounts.use-case';
 import { AdminViewConnectedAccount } from './use-cases/admin-view-connected-account.use-case';
@@ -96,9 +99,15 @@ describe.each(['AU', 'ZZ'] as const)('payout account safety in market %s', (code
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       inbox,
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock, {
-        [code]: TEST_CONNECT_WEBHOOK_SECRET,
-      }),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets(
+          { [code]: TEST_WEBHOOK_SECRET },
+          {
+            [code]: TEST_CONNECT_WEBHOOK_SECRET,
+          },
+        ),
+        clock,
+      ),
       reader: new FakeIntentReader(),
       disputeReader: new FakeDisputeReader(),
       disputes: new MemoryDisputeStore(),

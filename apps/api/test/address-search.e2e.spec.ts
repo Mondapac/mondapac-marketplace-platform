@@ -19,6 +19,7 @@ import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { current, SharedTestApps } from './support/shared-test-app';
 import type { LogLine } from './support/test-app';
 import { panelHeaders, TEST_MARKETS } from './support/test-config';
+import { connectionsWith } from './support/connections-stub';
 
 // The address search over HTTP with the real guards and use cases; Mapbox is a stand-in. Who may ask
 // what, what leaves for Mapbox, and that neither the token nor an address is in an answer or a log line.
@@ -57,12 +58,16 @@ describe.each(TEST_MARKETS)('the address search over HTTP in market %s', (code) 
   const marketOf = () => testMarketContext(code, PLATFORM_TENANT_ID);
   const searchOf = () =>
     new MapboxAddressSearch(
-      {
-        stateOf: () =>
-          on
-            ? { source: 'panel', revision: '1', values: new ConnectionValues({ token: TOKEN }) }
-            : { source: 'none', revision: '2', reason: 'removed' },
-      },
+      connectionsWith(() =>
+        on
+          ? {
+              source: 'panel',
+              revision: '1',
+              overlap: null,
+              values: new ConnectionValues({ token: TOKEN }),
+            }
+          : { source: 'none', revision: '2', reason: 'removed' },
+      ),
       () => 'NZ',
       (url) => {
         asked.push(new URL(url));

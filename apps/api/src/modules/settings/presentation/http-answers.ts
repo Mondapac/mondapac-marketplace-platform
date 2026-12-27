@@ -23,6 +23,7 @@ export const SETTINGS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'settings.connection-not-offered': 409,
   'settings.connections-no-key-store': 409,
   'settings.connection-high-risk': 409,
+  'settings.connection-account-not-set': 409,
   'settings.connection-shared-by-markets': 409,
   'settings.connections-unavailable': 503,
   'settings.connection-refused': 409,

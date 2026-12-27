@@ -139,9 +139,9 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
 import { isLiveStripeKey, UnwiredPayoutPrerequisites } from './unwired-payout-prerequisites';
-import { APP_CONFIG } from '../../../platform/config/config.module';
-import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
@@ -371,9 +371,10 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: PAYOUT_PREREQUISITES,
-    inject: [APP_CONFIG, OWN_TAX_STATUS_FACADE],
-    useFactory: (config: AppConfig, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
-      const live = isLiveStripeKey(config.stripeSecretKey);
+    inject: [CONNECTIONS, OWN_TAX_STATUS_FACADE],
+    useFactory: (connections: Connections, tax: OwnTaxStatusFacade): PayoutPrerequisites => {
+      const { secretKey } = stripeKeysFrom(connections);
+      const live = () => isLiveStripeKey(secretKey());
       return new OwnTaxStatusPrerequisite(live, tax, new UnwiredPayoutPrerequisites(live));
     },
   },

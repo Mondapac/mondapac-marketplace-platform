@@ -221,6 +221,9 @@ import {
 import { PrismaOfferSalesRankStore } from './prisma-offer-sales-ranks.store';
 import { IdentityStaffTiesReader } from './identity-staff-ties.reader';
 import { PrismaSalesRankingReader } from './prisma-sales-ranking.reader';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
+import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { CARD_FORM_KEYS, type CardFormKeys } from '../application/ports/card-form-keys';
 import { StripeCheckoutGateway } from './stripe-checkout-gateway';
 import { SubjectKeyPickupCodeVault } from './subject-key-pickup-code-vault';
 import { SubjectKeyShipToCipher } from './subject-key-ship-to-cipher';
@@ -447,20 +450,26 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CHECKOUT_GATEWAY,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): CheckoutGateway => {
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): CheckoutGateway => {
       // A key without the card-only configuration starts no card payment (the gateway fails
-      // closed); said once at boot so the cause is not a silent "unavailable" at checkout.
+      // closed); said once at boot so the cause is not a silent "unavailable" at checkout. A set
+      // saved in the panel always has both.
       if (config.stripeSecretKey !== null && config.stripePaymentMethodConfiguration === null) {
         new Logger('OrderingProviders').warn(
           'STRIPE_SECRET_KEY is set without STRIPE_PAYMENT_METHOD_CONFIGURATION: checkout answers unavailable',
         );
       }
-      return new StripeCheckoutGateway(
-        config.stripeSecretKey,
-        config.stripePaymentMethodConfiguration,
-      );
+      const keys = stripeKeysFrom(connections);
+      return new StripeCheckoutGateway(keys.secretKey, keys.paymentMethodConfiguration);
     },
+  },
+  {
+    provide: CARD_FORM_KEYS,
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): CardFormKeys => ({
+      now: stripeKeysFrom(connections).browserKeys,
+    }),
   },
   {
     provide: PAYMENT_ATTEMPT_LIMITS,

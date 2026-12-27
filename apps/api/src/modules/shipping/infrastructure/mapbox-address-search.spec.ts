@@ -4,6 +4,7 @@ import type { ConnectionState } from '../../../platform/connections/connections'
 import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import { MapboxAddressSearch, type MapboxFetch } from './mapbox-address-search';
+import { connectionsWith } from '../../../../test/support/connections-stub';
 
 const TOKEN = `sk.${'stand-in.'.repeat(4)}`;
 const market = testMarketContext('ZZ', PLATFORM_TENANT_ID);
@@ -33,10 +34,19 @@ describe('MapboxAddressSearch', () => {
     asked.push({ url: new URL(url), headers: init.headers });
     return Promise.resolve(answer(new URL(url)));
   };
-  const search = new MapboxAddressSearch({ stateOf: () => state }, () => country, fetchFake);
+  const search = new MapboxAddressSearch(
+    connectionsWith(() => state),
+    () => country,
+    fetchFake,
+  );
 
   beforeEach(() => {
-    state = { source: 'panel', revision: '1', values: new ConnectionValues({ token: TOKEN }) };
+    state = {
+      source: 'panel',
+      revision: '1',
+      overlap: null,
+      values: new ConnectionValues({ token: TOKEN }),
+    };
     country = 'NZ';
     asked = [];
     answer = () => Response.json({ features: [street] });

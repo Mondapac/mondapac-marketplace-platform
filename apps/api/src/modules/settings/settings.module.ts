@@ -217,6 +217,7 @@ import {
   CONNECTION_TEST_LIMIT,
   type ConnectionTestLimit,
 } from './application/ports/connection-test-limit';
+import { connectionSwitches } from './infrastructure/connection-switches';
 import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import type { AppConfig } from '../../platform/config/app-config';
@@ -654,10 +655,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           switches: new Map<string, ConnectionSwitch>([
             ['google-sign-in', async (context) => (await signIn(context)).google],
             ['facebook-sign-in', async (context) => (await signIn(context)).facebook],
-            ['abn-lookup', ({ market }) => register.isOn(market.marketId)],
             ['claude-bedrock', reached('bedrock-mantle')],
             ['claude-anthropic', reached('anthropic-api')],
             ['mondapac-intelligence', reached('in-house-http')],
+            ...[...connectionSwitches(markets, register)].map(
+              ([service, isOn]): [string, ConnectionSwitch] => [
+                service,
+                ({ market }) => isOn(market),
+              ],
+            ),
           ]),
         });
       },

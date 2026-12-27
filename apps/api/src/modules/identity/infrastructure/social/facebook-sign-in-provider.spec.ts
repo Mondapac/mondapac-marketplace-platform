@@ -16,6 +16,7 @@ import { FACEBOOK_LOGIN, FacebookSignInProvider } from './facebook-sign-in-provi
 import { HmacFlowSecrets } from './hmac-flow-secrets';
 import { OidcSignInProviders } from './oidc-sign-in-providers';
 import type { FetchLike } from './provider-http';
+import { connectionsWith } from '../../../../../test/support/connections-stub';
 
 const AU = testMarketContext('AU', 'default');
 const ZZ = testMarketContext('ZZ', 'default');
@@ -23,19 +24,19 @@ const APP = { clientId: '123456789012345', clientSecret: '0123456789abcdef012345
 
 type App = typeof APP;
 /** The key store with one client in it for both providers, asked again on each use. */
-const connectionsOf = (app: App | null | (() => App | null)): Connections => ({
-  stateOf: (_marketId, service) => {
+const connectionsOf = (app: App | null | (() => App | null)): Connections =>
+  connectionsWith((_marketId, service) => {
     const now = typeof app === 'function' ? app() : app;
     if (now === null) return { source: 'none', revision: 'none', reason: 'removed' };
     const [id, secret] =
       service === 'facebook-sign-in' ? ['app-id', 'app-secret'] : ['client-id', 'client-secret'];
     return {
       source: 'panel',
+      overlap: null,
       revision: now.clientId,
       values: new ConnectionValues({ [id]: now.clientId, [secret]: now.clientSecret }),
     };
-  },
-});
+  });
 const REDIRECT =
   'https://storefront.au.mondapac.test/api/identity/customer/social/facebook/callback';
 const NOW = Temporal.Instant.from('2026-12-25T10:00:00Z');

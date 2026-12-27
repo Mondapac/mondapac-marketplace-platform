@@ -106,6 +106,10 @@ const detail = (currency: string, patch: object = {}) => ({
 
 it('maps every refusal code of the shipping and seller order routes to its exact status', () => {
   expect(SHIPPING_STATUS).toEqual({
+    // The address search with Mapbox: off without a key, a limit per person, and Mapbox down.
+    'shipping.address-search-off': 404,
+    'shipping.address-search-throttled': 429,
+    'shipping.address-search-unavailable': 503,
     // The file and the mapping of a courier's invoice (delivery cost report, phase 3).
     'file.busy': 503,
     'file.cell-too-long': 422,

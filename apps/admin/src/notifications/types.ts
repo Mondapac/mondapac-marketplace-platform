@@ -5,6 +5,7 @@ import type { RingGroup } from '@mondapac/ui';
 import type { PlatformLanguageCode } from '@mondapac/ui/languages';
 import type { PushService } from '../alerts-settings/push-delivery-types.ts';
 import type { LawRuleCode } from '../tax/law-rules-types.ts';
+import type { ConnectionServiceCode } from '../connections/services.ts';
 import { ALERT_KINDS, type AdminAlertsInForce, type AlertKind } from '../alerts-settings/types.ts';
 
 export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
@@ -180,16 +181,7 @@ export interface AdminNoticeParams {
    * admin.push-delivery-failing (with `reason`): the push service that takes no notifications;
    * admin.connection-changed (with `action`): the outside service.
    */
-  readonly service?:
-    | PushService
-    | 'google-sign-in'
-    | 'facebook-sign-in'
-    | 'abn-lookup'
-    | 'mapbox-maps'
-    | 'mapbox-search'
-    | 'claude-bedrock'
-    | 'claude-anthropic'
-    | 'mondapac-intelligence';
+  readonly service?: PushService | ConnectionServiceCode;
   /** admin.page-schedule-alert: the page (its editor's address). */
   readonly pageId?: string;
   /** admin.slider-alert (with `alert`): the slider that needs you (its editor's address). */

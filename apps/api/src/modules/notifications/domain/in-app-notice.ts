@@ -301,6 +301,13 @@ export const CONNECTION_SERVICE_CODES = [
   'claude-bedrock',
   'claude-anthropic',
   'mondapac-intelligence',
+  'stripe',
+  'stripe-webhooks',
+  'mondapac-drive',
+  'uber-direct',
+  'zoom2u',
+  'doordash-drive',
+  'auspost',
 ] as const;
 export const CONNECTION_ACTION_CODES = [
   'saved',

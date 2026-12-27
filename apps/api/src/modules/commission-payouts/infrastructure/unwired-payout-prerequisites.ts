@@ -11,22 +11,26 @@ import type { PayoutPrerequisites } from '../application/ports/payout-gateways';
  * reason `second-factor-required`.
  */
 export class UnwiredPayoutPrerequisites implements PayoutPrerequisites {
-  constructor(private readonly providerLive: boolean) {
-    if (providerLive) {
+  #said = false;
+
+  /** `providerLive` is asked at each run: the key can change while the process runs. */
+  constructor(private readonly providerLive: () => boolean) {}
+
+  check(): Promise<'ok' | 'unavailable'> {
+    if (!this.providerLive()) return Promise.resolve('ok');
+    if (!this.#said) {
+      this.#said = true;
       new Logger('CommissionPayoutsPrerequisites').warn(
         'payments runs against the live provider while the payout prerequisites are unwired: the payout run is closed',
       );
     }
-  }
-
-  check(): Promise<'ok' | 'unavailable'> {
-    return Promise.resolve(this.providerLive ? 'unavailable' : 'ok');
+    return Promise.resolve('unavailable');
   }
 }
 
 /**
  * Whether the Stripe secret key is not a test-mode key. A missing key is not live. The boot
- * config refuses a live key today; this keeps the payout run closed if that ever changes first.
+ * config and the Connections page refuse a live key today; this keeps the payout run closed if that ever changes first.
  */
 export const isLiveStripeKey = (key: string | null): boolean =>
   key !== null && !/^(sk|rk)_test_/.test(key);

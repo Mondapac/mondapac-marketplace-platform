@@ -13,6 +13,7 @@ import {
   connectionHints,
   connectionClashes,
   connectionIssues,
+  overlapIssues,
   type ConnectionCatalogue,
   type ConnectionFieldKind,
   type ConnectionScope,
@@ -32,9 +33,10 @@ import {
   type ConnectionVault,
   type ConnectionVaultMode,
 } from '../../../platform/connections/connection-vault';
-import type { AppConfig } from '../../../platform/config/app-config';
+import type { ConnectionValues } from '../../../platform/connections/connection-values';
 import type { ConnectionOffReason } from '../../../platform/connections/connections';
 import type { LiveConnections } from '../../../platform/connections/live-connections';
+import type { AppConfig } from '../../../platform/config/app-config';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { HostedMarketContexts } from '../../../platform/languages/hosted-market-contexts';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
@@ -72,6 +74,7 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly names: AdminNames;
   readonly ids: IdGenerator;
   readonly markets: Pick<MarketRegistry, 'get'>;
+  readonly config: AppConfig;
   /**
    * When this process read its environment. The last test of a server's value counts only from then on:
    * before it the value may have been another one.
@@ -79,7 +82,6 @@ export interface ConnectionsDependencies extends ConnectionTestDependencies {
   readonly startedAt: Temporal.Instant;
   /** By service: whether its own switch, on another page, is on. A service without one is always on. */
   readonly switches: ReadonlyMap<string, ConnectionSwitch>;
-  readonly config: AppConfig;
 }
 
 export type ConnectionBlock =
@@ -89,7 +91,9 @@ export type ConnectionBlock =
   /** One set for every Market, and this stack hosts more than one (ADR-0080 decision 4). */
   | 'settings.connection-shared-by-markets'
   /** This server may not use the service at all; a key it still holds can only be taken away. */
-  | 'settings.connection-not-offered';
+  | 'settings.connection-not-offered'
+  /** This server is not told which account at the service is ours. */
+  | 'settings.connection-account-not-set';
 
 export type ConnectionFailure =
   | SettingsFailure
@@ -149,6 +153,14 @@ export interface ConnectionView {
     readonly value: string | null;
     /** Whether a first save may leave it blank: the field has a fallback. */
     readonly optional: boolean;
+    /** False: the values in use have none for it (the server's own set may lack one). */
+    readonly set: boolean;
+    /** The service signs its events with it. */
+    readonly webhook: boolean;
+    /** When the first event signed with the value in use came; null while none has. */
+    readonly firstEventAt: Temporal.Instant | null;
+    /** Until when events signed with the secret before it count too; null: they don't. */
+    readonly overlapUntil: Temporal.Instant | null;
   }[];
   readonly lastAction: ConnectionAction | null;
   readonly updatedAt: Temporal.Instant | null;
@@ -165,6 +177,8 @@ export interface ConnectionView {
   readonly tested: boolean;
   /** Whether the values in use can be tested now. */
   readonly testable: boolean;
+  /** Nothing is saved or restored for it unless the service answers the test. */
+  readonly mustAnswer: boolean;
   /** The last test of the values in use; null when they were never tested. */
   readonly check: Pick<ConnectionCheckRecord, 'outcome' | 'checkedAt'> | null;
   /** Why nothing can be saved for it here; null when it can. A high-risk value is refused on save. */
@@ -210,7 +224,11 @@ function blockOf(
   if (isSharedByMarkets(deps, service)) {
     return 'settings.connection-shared-by-markets';
   }
-  return deps.vault.mode === 'none' ? 'settings.connections-no-key-store' : null;
+  if (service.canSave?.(deps.config) === false) return 'settings.connection-account-not-set';
+  if (deps.vault.mode === 'none') return 'settings.connections-no-key-store';
+  return deps.vault.mode === 'file' && service.highRisk === true
+    ? 'settings.connection-high-risk'
+    : null;
 }
 
 const isUsedIn = (
@@ -262,6 +280,7 @@ export async function viewConnections(
       const values = await deps.store.values(market, ids);
       return ok({
         checks: await deps.store.checks(market, ids),
+        events: await deps.store.firstEvents(market, ids),
         records: new Map(records.map((row) => [row.service, row])),
         values: byId(values),
       });
@@ -269,7 +288,7 @@ export async function viewConnections(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { records, values, checks } = read.value;
+  const { records, values, checks, events } = read.value;
   const names = await deps.names.namesOf(
     context,
     [...records.values()].map(({ updatedBy }) => updatedBy),
@@ -317,12 +336,22 @@ export async function viewConnections(
       reason: state.source === 'none' && state.reason !== 'unconfirmed' ? state.reason : null,
       accountConfirmed,
       needsAccount: service.accountConfirmation === true,
-      fields: service.fields.map(({ code, kind, fallback }) => ({
-        code,
-        kind,
+      fields: service.fields.map(({ code, kind, fallback, webhook = false }) => ({
+        ...{ code, kind, webhook },
         hint: current?.hints[code] ?? null,
-        value: kind === 'public' && state.source !== 'none' ? state.values.get(code) : null,
+        value:
+          kind === 'public' && state.source !== 'none' && state.values.has(code)
+            ? state.values.get(code)
+            : null,
         optional: fallback !== undefined,
+        set: state.source !== 'none' && state.values.has(code),
+        // Known only of a saved secret: of the server's own nobody can say which value an event had.
+        firstEventAt:
+          events.find((row) => row.field === code && row.valueId === inForce)?.firstEventAt ?? null,
+        overlapUntil:
+          state.source !== 'none' && state.overlap?.fields.includes(code) === true
+            ? state.overlap.until
+            : null,
       })),
       lastAction: record?.lastAction ?? null,
       updatedAt: record?.updatedAt ?? null,
@@ -334,6 +363,7 @@ export async function viewConnections(
         service.callbackAddress === undefined ? null : { address: service.callbackAddress(config) },
       tested: service.probe !== undefined,
       testable: service.probe !== undefined && (state.source !== 'none' || waits),
+      mustAnswer: service.mustAnswer === true,
       check: check === undefined ? null : { outcome: check.outcome, checkedAt: check.checkedAt },
       blockedBy: blockOf(deps, service),
       subjects: {
@@ -493,7 +523,13 @@ export async function draftConnection(
         });
     }
     values = { ...connectionFallbacks(service), ...saved, ...entered };
-    const found = connectionIssues(service, values);
+    const own = connectionIssues(service, values);
+    // The signing secrets of now count beside the new ones for a day, wherever they are kept.
+    if (record === null) await deps.live.refresh();
+    const inUse = deps.live.stateOf(market.marketId, service.code);
+    const before =
+      record === null && inUse.source === 'server' ? plainOf(service, inUse.values) : saved;
+    const found = own.length > 0 ? own : overlapIssues(service, values, before);
     const issues = found.length > 0 ? found : await clashesOf(deps, market, service, values);
     if (issues.length > 0) return refusedValues(issues);
     if (service.fields.every(({ code }) => values[code] === saved[code])) {
@@ -505,7 +541,7 @@ export async function draftConnection(
     const tested = await countedTest(deps, context, by, service, values, 'save');
     if (!tested.ok) return tested;
     outcome = tested.value;
-    const stop = stoppedBy(outcome, input.acceptUnchecked);
+    const stop = stoppedBy(outcome, input.acceptUnchecked, service);
     if (stop !== null) return err(stop);
     sealed = await deps.vault.seal(service, market.marketId, id, values);
   } catch (error) {
@@ -535,6 +571,14 @@ export async function draftConnection(
     if (outcome !== null) {
       await saveCheck(deps, market, by, { service: service.code, valueId: id, outcome });
     }
+    // A signing secret that stays the same keeps its first event.
+    if (current !== undefined) {
+      for (const event of await deps.store.firstEvents(market, [current.id])) {
+        if (values[event.field] !== saved[event.field]) continue;
+        const eventId = deps.ids.next<'ServiceConnectionEvent'>();
+        await deps.store.saveFirstEvent(market, eventId, { ...event, valueId: id });
+      }
+    }
     await audit.record(
       context,
       ConnectionDrafted.entry(id, {
@@ -548,6 +592,12 @@ export async function draftConnection(
     return ok({ id, subject: connectionDraftSubject(draft), expiresAt: draft.expiresAt! });
   });
 }
+
+/** The server's own set, without the fields it lacks. */
+const plainOf = (service: ConnectionService, values: ConnectionValues): PlainConnectionValues =>
+  Object.fromEntries(
+    service.fields.flatMap(({ code }) => (values.has(code) ? [[code, values.get(code)]] : [])),
+  );
 
 const saveCheck = (
   deps: ConnectionsDependencies,
@@ -608,7 +658,7 @@ export async function testConnection(
   const state = deps.live.stateOf(market.marketId, service.code);
   let plain: PlainConnectionValues;
   if (record === null && state.source === 'server') {
-    plain = Object.fromEntries(service.fields.map(({ code }) => [code, state.values.get(code)]));
+    plain = plainOf(service, state.values);
   } else if (current?.sealed != null) {
     const opened = await openStored(deps, market, service, current);
     if (!opened.ok) return opened;
@@ -683,7 +733,7 @@ async function testBeforeRestore(
     if (!apart.ok) return apart;
   }
   const last = checks.find(({ valueId }) => valueId === before.id);
-  if (stillCounts(last, now, input.acceptUnchecked)) return ok(null);
+  if (stillCounts(last, now, input.acceptUnchecked, service)) return ok(null);
   const opened = await openStored(deps, market, service, before);
   if (!opened.ok) return opened;
   const tested = await countedTest(deps, context, by, service, opened.value, 'save');
@@ -695,7 +745,7 @@ async function testBeforeRestore(
     return ok(null);
   });
   if (!saved.ok) return saved;
-  const stop = stoppedBy(outcome, input.acceptUnchecked);
+  const stop = stoppedBy(outcome, input.acceptUnchecked, service);
   return stop === null ? ok(null) : err(stop);
 }
 

@@ -4,7 +4,7 @@ import { TEST_MARKETS } from '../../../../test/support/test-config';
 import { BEDROCK_ROUTES } from '../../ai/catalogue/bedrock';
 import { ROUTE_CONNECTIONS } from '../../ai/model-gateway';
 import type { AppConfig } from '../../config/app-config';
-import { ConnectionTester, type ConnectionFetch } from '../connection-check';
+import type { ConnectionFetch } from '../connection-check';
 import { ConnectionCatalogue, connectionIssues } from '../connection-service';
 import {
   BEDROCK_PROBE_MODEL,
@@ -14,6 +14,7 @@ import {
   MONDAPAC_INTELLIGENCE_CONNECTION,
 } from './ai-routes';
 import { CONNECTION_SERVICES } from './index';
+import { testerWith } from '../../../../test/support/connection-tester';
 
 // The keys of the AI routes (ADR-0080, Connections PR 4) against written answers. Nothing here reaches a
 // network, and every key is a stand-in.
@@ -40,7 +41,11 @@ it('asks for the account of every AI key, and keeps the live routes out of a pil
     ['claude-anthropic', true, 'market'],
     ['mondapac-intelligence', true, 'market'],
   ]);
-  expect(AI.map((service) => service.highRisk({ 'api-key': KEY }))).toEqual([true, false, true]);
+  expect(AI.map(({ highRisk }) => highRisk === true || highRisk({ 'api-key': KEY }))).toEqual([
+    true,
+    false,
+    true,
+  ]);
 });
 
 it("offers Anthropic's own API only where it is a test route", () => {
@@ -101,10 +106,10 @@ describe('the test of a key', () => {
     answer: () => Response,
   ): Promise<[string | null, Parameters<ConnectionFetch>[]]> => {
     const calls: Parameters<ConnectionFetch>[] = [];
-    const tester = new ConnectionTester((...call) => {
+    const tester = testerWith((...call) => {
       calls.push(call);
       return Promise.resolve(answer());
-    }, 200);
+    });
     return [await tester.test(service, marketId, { 'api-key': KEY }), calls];
   };
   const json =

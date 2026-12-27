@@ -28,7 +28,10 @@ import {
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { expectSystemOnly, openGate } from '../../../../test/support/system-only-denial';
-import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../infrastructure/stripe-webhook-signature';
 import { feeRetrySeconds, MAX_REFUSED_FEE_READS } from '../domain/fee-charge';
 import { mergeDisputeState } from '../domain/dispute';
 import { backfillFeesJob } from '../presentation/jobs/backfill-fees.job';
@@ -94,7 +97,10 @@ describe.each([
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       inbox: new MemoryInbox(),
-      signature: new StripeWebhookSignature({ [code]: TEST_WEBHOOK_SECRET }, clock),
+      signature: new StripeWebhookSignature(
+        fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
+        clock,
+      ),
       reader,
       disputeReader,
       disputes,

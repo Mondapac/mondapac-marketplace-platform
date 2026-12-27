@@ -15,9 +15,8 @@ import type {
 } from '../application/ports/carrier-gateway';
 import { toFleetStatus } from '../domain/uber-webhook-event';
 import type { ConfigUberDirectPolicy, UberDirectConfig } from './config-uber-direct-policy';
+import { UBER_API_URL, UBER_AUTH_URL } from '../../../platform/couriers/courier-apis';
 import {
-  UBER_API_URL,
-  UBER_AUTH_URL,
   type UberCallFailure,
   type UberDirectEndpoint,
   type UberDirectHttpClient,
@@ -434,6 +433,7 @@ export class UberDirectCarrier implements CarrierGateway {
         customerId: settings.customerId,
         clientId: settings.clientId,
         clientSecret: settings.clientSecret,
+        revision: settings.revision,
         timeoutMs: config.timeoutMs,
         maxAttempts: config.maxAttempts,
         backoffMs: config.backoffMs,

@@ -139,6 +139,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
   let codes: string[];
   let keysDown: boolean;
   let deps: ConnectionsDependencies;
+  let live: LiveConnections;
 
   const build = (
     options: { service?: ConnectionService; mode?: 'none' | 'file' | 'kms'; both?: boolean } = {},
@@ -158,8 +159,9 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     const unitOfWork = new RollingBack(store);
     const catalogue = new ConnectionCatalogue([service]);
     const hosted = { all: () => (both ? [market, second] : [market]) };
-    const live = new LiveConnections({
+    live = new LiveConnections({
       ...{ catalogue, store, vault, unitOfWork, hosted, config: {} as AppConfig },
+      ...{ clock, ids: new SequenceIdGenerator(clock) },
     });
     deps = {
       settings: {
@@ -193,8 +195,8 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       tester: { test: () => Promise.reject(new Error('not tested here')) },
       testLimit: { take: () => Promise.reject(new Error('not tested here')) },
       switches: new Map(),
-      config: {} as AppConfig,
       markets,
+      config: {} as AppConfig,
       startedAt: T0,
     };
   };
@@ -532,6 +534,20 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
     expect((await draft(live)).ok).toBe(true);
   });
 
+  it('saves and restores nothing while the server is not told which account is ours', async () => {
+    await save(1);
+    await save(2, 1);
+    build({ service: { ...SERVICE, canSave: () => false } });
+    await live.refresh();
+    expect((await row()).blockedBy).toBe('settings.connection-account-not-set');
+    const blocked = refused('settings.connection-account-not-set');
+    expect(await draft({ guid: GUID(3) }, 2)).toMatchObject(blocked);
+    expect(await confirmed('restore')).toMatchObject(blocked);
+    // What it already uses goes on, and can be taken away.
+    expect(inUse()).toBe(GUID(2));
+    expect((await confirmed('remove')).ok).toBe(true);
+  });
+
   it('saves and restores no set for the whole site while more than one Market is hosted, but takes one away', async () => {
     const site: ConnectionService = { ...SERVICE, scope: 'site' };
     build({ service: site });
@@ -776,5 +792,98 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       { depth: 12, maxStringLength: null, maxArrayLength: null },
     );
     for (const secret of [GUID(1), GUID(2), WORD]) expect(everything).not.toContain(secret);
+  });
+
+  describe('of a service that signs its events', () => {
+    const SIGNED: ConnectionService = {
+      ...SERVICE,
+      fields: [
+        { code: 'key', kind: 'secret', pattern: /^\S+$/ },
+        { code: 'hook', kind: 'secret', pattern: /^\S+$/, webhook: true },
+      ],
+      highRisk: () => false,
+      serverValues: () => ({ key: 'server-key-0001', hook: 'server-hook-0001' }),
+    };
+    const [KEY, HOOK] = ['canary-key-000001', 'canary-hook-00001'];
+    const put = async (values: unknown, version: number) => {
+      const made = await drafted(values, version);
+      prove(made.subject);
+      expect(await apply(made.id)).toMatchObject({ ok: true });
+    };
+    const signed = (secret: string) =>
+      live.signedWith(market.marketId, 'abn-lookup', 'hook', (one) => one === secret);
+    const hook = async () => (await row()).fields[1]!;
+
+    it('says how long the old secret counts, and when the first event came', async () => {
+      build({ service: SIGNED });
+      expect(await hook()).toMatchObject({ set: true, webhook: true, firstEventAt: null });
+      await put({ key: KEY, hook: HOOK }, 0);
+      // The server's secret counted until now, so its events go on for a day.
+      expect((await hook()).overlapUntil).toEqual(T0.add({ hours: 24 }));
+      expect(signed('server-hook-0001')).toBe(true);
+      expect((await hook()).firstEventAt).toBeNull();
+      expect(signed(HOOK)).toBe(true);
+      expect((await hook()).firstEventAt).toEqual(T0);
+      // Another key beside the same secret: nothing is waited for, and nothing else counts.
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await put({ key: 'canary-key-000002' }, 1);
+      expect(await hook()).toMatchObject({ firstEventAt: T0, overlapUntil: null });
+      expect([signed(HOOK), signed('server-hook-0001')]).toEqual([true, false]);
+      await put({ hook: 'canary-hook-00002' }, 2);
+      expect(await hook()).toMatchObject({
+        ...{ firstEventAt: null, overlapUntil: T0.add({ hours: 24, minutes: 1 }) },
+      });
+      expect([signed(HOOK), signed('server-hook-0001')]).toEqual([true, false]);
+      const everything = inspect([await view(), entries, events, logged], { depth: 9 });
+      expect(everything).not.toContain('canary');
+      expect(everything).not.toContain('server-hook');
+    });
+
+    it('refuses a value that already counts for the other field', async () => {
+      build({ service: SIGNED });
+      const refusal = (code: string, field = 'hook') =>
+        err({ code: 'validation.failed', fields: [{ path: `values.${field}`, code }] });
+      expect(await draft({ key: KEY, hook: KEY })).toEqual(refusal('same-as-key'));
+      expect(await draft({ key: 'server-hook-0001', hook: HOOK })).toEqual(
+        refusal('counts-already', 'key'),
+      );
+      expect(await draft({ key: KEY, hook: 'server-key-0001' })).toEqual(refusal('counts-already'));
+      await put({ key: KEY, hook: HOOK }, 0);
+      expect(await draft({ key: HOOK, hook: 'canary-hook-00002' }, 1)).toEqual(
+        refusal('counts-already', 'key'),
+      );
+    });
+
+    it('counts nothing after a removal or a leak', async () => {
+      for (const command of ['remove', 'leaked'] as const) {
+        store = new MemoryConnectionStore();
+        build({ service: SIGNED });
+        await put({ key: KEY, hook: HOOK }, 0);
+        await put({ hook: 'canary-hook-00002' }, 1);
+        prove(`${command}:abn-lookup:2`);
+        const Command = command === 'remove' ? RemoveConnection : MarkConnectionLeaked;
+        expect(
+          await new Command(gate, deps).execute(by(SARA), {
+            ...{ service: 'abn-lookup', expectedVersion: 2 },
+          }),
+        ).toMatchObject({ ok: true });
+        expect([signed(HOOK), signed('canary-hook-00002')]).toEqual([false, false]);
+        expect((await hook()).overlapUntil).toBeNull();
+        // Nor beside the next key: a set that was taken away never comes back this way.
+        await put({ key: KEY, hook: 'canary-hook-00003' }, 3);
+        expect([signed(HOOK), signed('canary-hook-00002')]).toEqual([false, false]);
+        expect(signed('server-hook-0001')).toBe(false);
+      }
+    });
+  });
+
+  it('says at once that a server with a key file keeps no key of a high-risk service', async () => {
+    build({ service: { ...SERVICE, highRisk: true } });
+    expect((await row()).blockedBy).toBe('settings.connection-high-risk');
+    expect(await draft({ guid: GUID(1), word: WORD })).toEqual(
+      err({ code: 'settings.connection-high-risk' }),
+    );
+    build({ service: { ...SERVICE, highRisk: true }, mode: 'kms' });
+    expect((await row()).blockedBy).toBeNull();
   });
 });

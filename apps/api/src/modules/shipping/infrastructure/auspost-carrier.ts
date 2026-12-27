@@ -14,8 +14,8 @@ import type {
   FleetDeliveryStatus,
 } from '../application/ports/carrier-gateway';
 import type { AusPostConfig, ConfigAusPostPolicy } from './config-auspost-policy';
+import { AUSPOST_API_URLS } from '../../../platform/couriers/courier-apis';
 import {
-  AUSPOST_API_URLS,
   type AusPostCallFailure,
   type AusPostEndpoint,
   type AusPostHttpClient,

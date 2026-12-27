@@ -298,6 +298,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['checked_at', 'checked_by_account_id', 'outcome'],
     },
     'platform.service_connection_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'platform.service_connection_events': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_history': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleets': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
     'platform.service_area_fleet_seeds': { table: ['INSERT', 'SELECT'], columnUpdate: [] },

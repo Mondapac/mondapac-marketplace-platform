@@ -2,7 +2,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
-import { connectionProblemOf, waitMinutes } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences, waitMinutes } from './errors.ts';
 import { pinnedChangeOf, usePinnedField } from './pinned-field.tsx';
 import {
   applyDraftPath,
@@ -19,32 +19,43 @@ export interface ConnectionProblem {
 }
 
 /** Words a failed call of one service; a signed-out admin goes to the sign-in page. */
-export function useConnectionProblem(service: string): (failure: ApiFailure) => ConnectionProblem {
+export function useConnectionProblem(
+  connection: Pick<Connection, 'service' | 'fields' | 'mustAnswer'>,
+): (failure: ApiFailure) => ConnectionProblem {
   const t = useTranslations('connections');
+  const { service } = connection;
+  const keys = connection.fields.length;
   return (failure) => {
     if (failure.status === 401) window.location.assign('/session-ended');
     const code = connectionProblemOf(failure);
     const own = `service.${service}.refused`;
-    return {
-      code,
-      // A service with several keys says so in its own words.
-      text: t(code === 'refused' && t.has(own) ? own : `error.${code}`, {
-        service: t(`service.${service}.name`),
-        minutes: waitMinutes(failure),
-      }),
-    };
+    // Where the service must answer there is no way on without it, only waiting.
+    const words = code === 'no-answer' && connection.mustAnswer ? 'no-answer-wait' : code;
+    // A service with several keys may say in its own words that one was refused.
+    const text = t(code === 'refused' && t.has(own) ? own : `error.${words}`, {
+      keys,
+      service: t(`service.${service}.name`),
+      minutes: waitMinutes(failure),
+    });
+    const why = refusedWhyKey(code, service);
+    return { code, text: sentences(text, why === null ? null : t(why)) };
   };
 }
 
 /** Words what is wrong with a field. */
 export function useFieldErrorText(connection: Connection) {
   const t = useTranslations('connections');
-  return (code: string, error: string | undefined): string | undefined =>
-    error === undefined
-      ? undefined
-      : t(`field-error.${error}`, {
-          field: t(`service.${connection.service}.field.${code}.label`),
-        });
+  return (code: string, error: string | undefined): string | undefined => {
+    if (error === undefined) return undefined;
+    const why = refusedWhyKey(error, connection.service);
+    return sentences(
+      t(`field-error.${error}`, {
+        keys: connection.fields.length,
+        field: t(`service.${connection.service}.field.${code}.label`),
+      }),
+      why === null ? null : t(why),
+    );
+  };
 }
 
 /**
@@ -65,7 +76,7 @@ export function useConnectionValues({
   readonly onOutdated: () => void;
 }) {
   const guarded = useGuardedCall();
-  const problemOf = useConnectionProblem(connection.service);
+  const problemOf = useConnectionProblem(connection);
   const [values, setValues] = useState<Readonly<Record<string, string>>>({});
   // `seen` changes with each refusal, so the focus moves once and not again while the admin types.
   const [{ fieldErrors, seen }, setErrors] = useState<{

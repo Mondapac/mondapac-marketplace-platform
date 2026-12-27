@@ -193,10 +193,7 @@ describe.each([
           areas,
           declaredFleetAreas(() => deps.fleets),
         ),
-        {
-          apiKeys: {},
-          webhookSecrets: {},
-        },
+        () => null,
       ),
       quotes: undefined as never,
       ledger: undefined as never,
@@ -662,10 +659,7 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
     const policy = new ConfigCarrierPolicy(
       markets,
       new FixedServiceAreaReader(areas, (m) => configuredFleetsByArea(markets.get(m.marketId))),
-      {
-        apiKeys: {},
-        webhookSecrets: {},
-      },
+      () => null,
     );
 
     it('is on only where the Market lists it, books deterministically and once per reference', async () => {

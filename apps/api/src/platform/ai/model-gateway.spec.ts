@@ -14,6 +14,7 @@ import {
 import { serverModelGateway } from '../../../test/support/server-connections';
 import { ConnectionValues } from '../connections/connection-values';
 import type { ConnectionState } from '../connections/connections';
+import { connectionsWith } from '../../../test/support/connections-stub';
 
 const AU = 'AU' as MarketId;
 const ZZ = 'ZZ' as MarketId;
@@ -121,18 +122,20 @@ describe('ModelGateway (ADR-0019 R7, R8; ADR-0052)', () => {
     const provider = new ScriptedProvider(() => Promise.resolve(TURN));
     let state: ConnectionState = { source: 'none', revision: 'c:1', reason: 'unconfirmed' };
     const asked: string[] = [];
-    const gateway = new ModelGateway(AU_ONLY, provider, {
-      stateOf: (marketId, service) => {
+    const gateway = new ModelGateway(
+      AU_ONLY,
+      provider,
+      connectionsWith((marketId, service) => {
         asked.push(`${marketId} ${service}`);
         return state;
-      },
-    });
+      }),
+    );
     const call = async () => (await gateway.complete(AU, FAST_BEDROCK, REQUEST, 1000)).ok;
     // The environment's key does not stand in for a stored one that may not be used.
     expect(await call()).toBe(false);
     expect(gateway.callable(AU, 'bedrock-mantle')).toBe(false);
     state = {
-      ...{ source: 'panel', revision: 'c:2' },
+      ...{ source: 'panel', revision: 'c:2', overlap: null },
       values: new ConnectionValues({ 'api-key': 'panel-canary-key-0002' }),
     };
     expect(await call()).toBe(true);

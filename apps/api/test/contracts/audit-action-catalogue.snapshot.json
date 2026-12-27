@@ -9339,7 +9339,7 @@
     },
     "after": {
       "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)",
-      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence)",
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -9355,7 +9355,7 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence)",
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost)",
       "test": "enumOf(working|refused|no-answer|not-tested)"
     }
   }

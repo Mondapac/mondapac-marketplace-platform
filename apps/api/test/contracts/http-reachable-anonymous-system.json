@@ -460,6 +460,11 @@
     "reason": "The storefront unsubscribe page checks the mail link before the reader confirms: no session; changes nothing."
   },
   {
+    "name": "ordering.view-card-form",
+    "rule": "anonymous",
+    "reason": "The checkout page's card fields need Stripe's publishable key and payment method configuration, which every buyer's browser gets anyway (ADR-0080): the answer holds those two and a state, never the secret key; nothing about the caller is read or stored."
+  },
+  {
     "name": "payments.receive-stripe-event",
     "rule": "anonymous",
     "reason": "Stripe calls the webhook without a session: the Stripe-Signature over the raw body, checked first in the use case, authenticates the event; it only stores the event for the worker."

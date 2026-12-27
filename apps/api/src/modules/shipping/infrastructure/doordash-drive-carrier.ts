@@ -17,8 +17,8 @@ import type {
   ConfigDoorDashDrivePolicy,
   DoorDashDriveConfig,
 } from './config-doordash-drive-policy';
+import { DOORDASH_API_URL } from '../../../platform/couriers/courier-apis';
 import {
-  DOORDASH_API_URL,
   type DoorDashCallFailure,
   type DoorDashDriveEndpoint,
   type DoorDashDriveHttpClient,
@@ -475,6 +475,7 @@ export class DoorDashDriveCarrier implements CarrierGateway {
         developerId: settings.developerId,
         keyId: settings.keyId,
         signingSecret: settings.signingSecret,
+        revision: settings.revision,
         timeoutMs: config.timeoutMs,
         maxAttempts: config.maxAttempts,
         backoffMs: config.backoffMs,

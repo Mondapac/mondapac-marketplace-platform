@@ -65,7 +65,7 @@ import { readMapConfigWith, readSearchCountryWith } from '../delivery/map-key-so
 import { sampleProduct } from './sample-product.ts';
 import { sampleSeller } from './sample-seller.ts';
 import { SAMPLE_SELLER_SIGN_UP } from './sample-seller-sign-up.ts';
-import { cardSetup, storefrontApiConfig, storefrontHostFor } from './config.ts';
+import { cardSetup, cardSetupOf, storefrontApiConfig, storefrontHostFor } from './config.ts';
 import { LOCAL_HOST } from './hosts.ts';
 import { sellerSignInUrls } from './seller-sign-in.ts';
 import {
@@ -86,6 +86,7 @@ import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
 import {
   keepAreaMapAnswer,
+  keepCardFormAnswer,
   keepBrandAnswer,
   keepProductAnswer,
   keepStoreAnswer,
@@ -294,7 +295,11 @@ async function loadServiceArea(): Promise<AreaCheckSource> {
  */
 export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
   const config = storefrontApiConfig();
-  const card = cardSetup();
+  const [area, read] = await Promise.all([
+    loadServiceArea(),
+    apiGet<unknown>('checkout/card-form', { share: keepCardFormAnswer }),
+  ]);
+  const card = cardSetupOf(read, cardSetup());
   // The Market's country (its code, a two-letter ISO country code) is where the card fields start.
   let country: string | undefined;
   if (config !== null && card.kind === 'stripe') {
@@ -302,7 +307,7 @@ export async function loadCheckout(): Promise<Omit<CheckoutSource, 'locator'>> {
   }
   return {
     ...SAMPLE_CHECKOUT,
-    ...(await loadServiceArea()),
+    ...area,
     card: country === undefined || card.kind !== 'stripe' ? card : { ...card, country },
   };
 }

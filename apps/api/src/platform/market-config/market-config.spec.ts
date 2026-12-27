@@ -2810,6 +2810,7 @@ describe('MarketRegistry', () => {
 
 describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
   const CARRIER = {
+    enabled: true,
     carrier: 'mondapac-drive',
     displayName: 'Mondapac Drive',
     baseUrl: 'https://drive-api.qq.test',
@@ -2845,6 +2846,7 @@ describe('the shipping section (the real-time carrier, SHP-02/03)', () => {
     ['a base URL with a query', { baseUrl: 'https://drive.qq.test/api?x=1' }],
     ['a plain http base URL', { baseUrl: 'http://drive.qq.test' }],
     ['another carrier', { carrier: 'other-courier' }],
+    ['no switch', { enabled: undefined }],
     ['quote bounds the wrong way round', { quoteBounds: { minMinor: 900, maxMinor: 100 } }],
     ['a free quote bound', { quoteBounds: { minMinor: 0, maxMinor: 100 } }],
     ['no quote bounds', { quoteBounds: undefined }],

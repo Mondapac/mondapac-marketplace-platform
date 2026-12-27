@@ -215,6 +215,26 @@ const envSchema = z.object({
       'must be a Stripe test-mode key (sk_test_ or rk_test_); live keys are refused until the live gates are passed',
     )
     .optional(),
+  // The platform's own Stripe account (acct_), named so that a key entered in the admin panel is refused
+  // when it belongs to another account (ADR-0080 decision 9). Production keeps no Stripe key from the
+  // panel without it. An id, not a secret, but never in the repository.
+  STRIPE_ACCOUNT_ID: z
+    .string()
+    .regex(/^acct_[A-Za-z0-9]{8,64}$/, 'must be a Stripe account id (acct_)')
+    .optional(),
+  // The browser's half of STRIPE_SECRET_KEY, for the card fields of the checkout page. Optional: the
+  // storefront may hold it itself.
+  STRIPE_TEST_PUBLISHABLE_KEY: z.preprocess(
+    // The start scripts of a local stack read the same line, and take a blank one as absent.
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(
+        /^pk_test_[A-Za-z0-9]{8,200}$/,
+        'must be a Stripe test-mode publishable key (pk_test_)',
+      )
+      .optional(),
+  ),
   // The Stripe payment method configuration (pmc_) the card payment's PaymentIntent names: cards
   // with Apple Pay and Google Pay only; the allowed methods live in this configuration
   // (scripts/stripe-test/ensure-card-only-config.mjs makes it). Unset: ordering starts no card
@@ -761,6 +781,10 @@ export interface AppConfig {
    * this object whole; read by ordering's Stripe adapter alone.
    */
   readonly stripeSecretKey: string | null;
+  /** The platform's own Stripe account (`STRIPE_ACCOUNT_ID`), or null; compared with a saved key's. */
+  readonly stripeAccountId: string | null;
+  /** The browser's half of the Stripe key, or null: then only the storefront knows it. */
+  readonly stripePublishableKey: string | null;
   /**
    * The card-only payment method configuration of the card payment
    * (`STRIPE_PAYMENT_METHOD_CONFIGURATION`), or null: then ordering starts no card payment.
@@ -1521,12 +1545,16 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     ...uberSecrets.issues,
     ...uberWebhook.issues,
   );
-  // The client secret goes out with every call; the webhook secret proves Uber's events.
-  for (const [market, secret] of Object.entries(uberWebhook.values)) {
-    if (uberSecrets.values[market] === secret) {
-      issues.push(
-        `UBER_DIRECT_WEBHOOK_SECRET: ${market} must differ from UBER_DIRECT_CLIENT_SECRET`,
-      );
+  // The others go out with calls to Uber; the webhook secret proves Uber's events.
+  for (const [variable, values] of [
+    ['UBER_DIRECT_CLIENT_SECRET', uberSecrets.values],
+    ['UBER_DIRECT_CLIENT_ID', uberClients.values],
+    ['UBER_DIRECT_CUSTOMER_ID', uberCustomers.values],
+  ] as [string, Readonly<Record<string, string>>][]) {
+    for (const [market, secret] of Object.entries(uberWebhook.values)) {
+      if (values[market] === secret) {
+        issues.push(`UBER_DIRECT_WEBHOOK_SECRET: ${market} must differ from ${variable}`);
+      }
     }
   }
   const zoom2uKeys = parsed.success
@@ -1699,6 +1727,8 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             timeoutMs: parsed.data.CLAMD_TIMEOUT_MS,
           },
     stripeSecretKey: parsed.data.STRIPE_SECRET_KEY ?? null,
+    stripeAccountId: parsed.data.STRIPE_ACCOUNT_ID ?? null,
+    stripePublishableKey: parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
     stripePaymentMethodConfiguration: parsed.data.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? null,
     stripeWebhookSecrets: webhookSecrets.secrets,
     stripeConnectWebhookSecrets: connectSecrets.secrets,

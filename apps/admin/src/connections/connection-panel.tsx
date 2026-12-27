@@ -30,10 +30,11 @@ import {
   ReplaceDialog,
   RestorableUntil,
   RestoreDialog,
+  useProviderName,
 } from './connection-dialogs.tsx';
 import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
-import { connectionProblemOf } from './errors.ts';
+import { connectionProblemOf, refusedWhyKey, sentences } from './errors.ts';
 import { PinnedFieldWarning } from './pinned-field.tsx';
 import { connectionService, ownService } from './services.ts';
 import {
@@ -47,6 +48,7 @@ import {
   waitsForAccount,
   type Connection,
   type ConnectionChange,
+  type ConnectionField,
 } from './types.ts';
 import {
   useConnectionProblem,
@@ -78,11 +80,12 @@ export function ConnectionPanel({
   readonly csrfToken: string;
 }) {
   const t = useTranslations('connections');
+  const keys = initial.fields.length;
   const chrome = useSettingsChrome();
   const router = useRouter();
   const instant = useInstant();
   const lastCheck = useLastCheck();
-  const problemOf = useConnectionProblem(initial.service);
+  const problemOf = useConnectionProblem(initial);
   const errorText = useFieldErrorText(initial);
   const [connection, setConnection] = useState(initial);
   const [history, setHistory] = useState(initialHistory);
@@ -102,6 +105,7 @@ export function ConnectionPanel({
   }, [changes]);
   const words = `service.${connection.service}`;
   const name = t(`${words}.name`);
+  const provider = useProviderName()(connection.service);
 
   /** Reads the service again, with its history; says so when the page still shows the old state. */
   async function reload(): Promise<Connection | null> {
@@ -150,7 +154,9 @@ export function ConnectionPanel({
       const now = await done();
       const waits = now !== null && waitsForAccount(now);
       toast.success(
-        t(waits ? 'saved-toast-account' : goesLive ? `${words}.live.toast` : 'saved-toast'),
+        t(waits ? 'saved-toast-account' : goesLive ? `${words}.live.toast` : 'saved-toast', {
+          keys,
+        }),
       );
     },
     onOutdated: () => void outdated(),
@@ -168,11 +174,15 @@ export function ConnectionPanel({
     if (answer.ok) {
       await reload();
       const { outcome } = answer.body;
-      if (outcome === 'working') toast.success(t('test.working', { service: name }));
+      if (outcome === 'working') toast.success(t('test.working', { keys, service: name }));
       else {
+        const why = refusedWhyKey(outcome, connection.service);
         setNotice({
           tone: outcome === 'refused' ? 'critical' : 'attention',
-          text: t(`test.${outcome}`, { service: name }),
+          text: sentences(
+            t(`test.${outcome}`, { keys, service: name }),
+            why === null ? null : t(why),
+          ),
         });
       }
     } else {
@@ -199,12 +209,17 @@ export function ConnectionPanel({
   const canRemove = canManage && !sharedOnServer && (has || holdsUnusedKey(connection));
   const inUseHelp =
     connection.inUse === 'off'
-      ? t('in-use-help')
+      ? t(
+          connectionService(connection.service)?.developerSwitch
+            ? `${words}.switch-help`
+            : 'in-use-help',
+          { keys },
+        )
       : connection.callback?.address === null && t.has(`${words}.on-without-callback`)
         ? t(`${words}.on-without-callback`)
         : waits
           ? t('account.waits')
-          : has || reason === 'starting'
+          : connection.inUse === 'always' || has || reason === 'starting'
             ? undefined
             : t(`${words}.on-without-key`);
   const { pinnedField, switchHref } = connectionService(connection.service) ?? {};
@@ -232,8 +247,11 @@ export function ConnectionPanel({
             ? canManage
               ? 'error.not-offered-key'
               : 'error.not-offered-view'
-            : `error.${blocked}`,
+            : blocked === 'high-risk' && t.has(`${words}.high-risk`)
+              ? `${words}.high-risk`
+              : `error.${blocked}`,
           {
+            keys,
             service: name,
           },
         )}
@@ -253,23 +271,34 @@ export function ConnectionPanel({
     ) : null,
     reason === 'starting' ? (
       <Banner key="starting" tone="info">
-        {t('starting')}
+        {t('starting', { keys })}
       </Banner>
     ) : null,
     reason === 'unreadable' ? (
       <Banner key="unreadable" tone="critical">
-        {t('unreadable', { service: name })}
+        {t('unreadable', { keys, service: name })}
       </Banner>
     ) : null,
     connection.lastAction === 'leaked' ? (
-      <Banner key="leaked" tone="attention" title={t('leaked.title')}>
+      <Banner key="leaked" tone="attention" title={t('leaked.title', { keys })}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { service: name, own })}</p>
+          <p>{t('leaked.body', { keys, service: provider, own })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
     ) : null,
   ].filter((node) => node !== null);
+
+  /** What tells that a webhook secret is right, and how long the one before it still counts. */
+  const webhookHelp = ({ webhook, set, firstEventAt, overlapUntil }: ConnectionField) =>
+    webhook && set && source === 'panel' ? (
+      <>
+        {firstEventAt === null
+          ? t('webhook.waiting', { service: provider })
+          : t('webhook.first-event', { at: instant(firstEventAt) })}
+        {overlapUntil === null ? null : ` ${t('webhook.overlap', { at: instant(overlapUntil) })}`}
+      </>
+    ) : undefined;
 
   const market =
     connection.scope === 'market' ? (
@@ -363,9 +392,13 @@ export function ConnectionPanel({
                   key={field.code}
                   plain
                   label={label}
-                  help={field.kind === 'public' ? t('not-secret') : undefined}
+                  help={
+                    webhookHelp(field) ?? (field.kind === 'public' ? t('not-secret') : undefined)
+                  }
                 >
-                  {field.value !== null ? (
+                  {!field.set ? (
+                    <p className={VALUE}>{t('status.not-set')}</p>
+                  ) : field.value !== null ? (
                     <PublicValue label={label} value={field.value} />
                   ) : (
                     <p className={VALUE}>
@@ -467,6 +500,7 @@ export function ConnectionPanel({
               ) : null}
               <ConnectionProblemBanner
                 problem={form.problem}
+                mustAnswer={connection.mustAnswer}
                 goOnLabel={t('save-unchecked')}
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}
@@ -487,7 +521,7 @@ export function ConnectionPanel({
         {connection.restorableUntil === null ? null : (
           <SettingRow
             plain
-            label={before === null ? t('previous') : t('previous-hint', { hint: before })}
+            label={before === null ? t('previous', { keys }) : t('previous-hint', { hint: before })}
             help={<RestorableUntil until={connection.restorableUntil} />}
           >
             <div className="flex flex-wrap gap-3">
@@ -515,11 +549,11 @@ export function ConnectionPanel({
           <div className={ACTIONS_ROW}>
             {has && canEnter ? (
               <Button variant="secondary" onClick={() => setOpen('replace')}>
-                {t('replace.open')}
+                {t('replace.open', { keys })}
               </Button>
             ) : null}
             <Button variant="destructive" onClick={() => setOpen('remove')}>
-              {t('remove.open')}
+              {t('remove.open', { keys })}
             </Button>
           </div>
         ) : null}
@@ -543,6 +577,7 @@ function ConnectionHistory({
   readonly onRetry: () => void;
 }) {
   const t = useTranslations('connections');
+  const keys = fields.length;
   const instant = useInstant();
   const head = 'px-5 py-3 text-start font-medium';
   return (
@@ -582,7 +617,7 @@ function ConnectionHistory({
                     </td>
                     <td className={`${CARD_TABLE.labelled} lg:px-5`} data-label={t('history.what')}>
                       <span className="inline-flex flex-wrap items-center gap-2">
-                        {t(`history.action.${action}`)}
+                        {t(`history.action.${action}`, { keys })}
                         {hint === null ? null : (
                           <Badge tone="neutral">{t('ends-in', { hint })}</Badge>
                         )}

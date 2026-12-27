@@ -165,10 +165,11 @@ export async function startHarness(
     fleets: new ListRegistry([]),
     selection: new PrismaFleetSelectionRepository(prisma),
     deliverySettings: undefined as never,
-    carrierPolicy: new ConfigCarrierPolicy(markets, new FixedServiceAreaReader(serviceAreas), {
-      apiKeys: {},
-      webhookSecrets: {},
-    }),
+    carrierPolicy: new ConfigCarrierPolicy(
+      markets,
+      new FixedServiceAreaReader(serviceAreas),
+      () => null,
+    ),
     quotes: undefined as never,
     ledger: undefined as never,
     pickups: undefined as never,

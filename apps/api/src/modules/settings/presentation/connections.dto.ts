@@ -23,6 +23,24 @@ export class ConnectionFieldBody {
   })
   value!: string | null;
   @ApiProperty({ description: 'true: a first save may leave it blank.' }) optional!: boolean;
+  @ApiProperty({ description: 'Whether the values in use have one; only the server may lack one.' })
+  set!: boolean;
+  @ApiProperty({ description: 'Whether the service signs its events with it.' })
+  webhook!: boolean;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'When the first event signed with the value in use came; null while none has.',
+  })
+  firstEventAt!: string | null;
+  @ApiProperty({
+    type: String,
+    format: 'date-time',
+    nullable: true,
+    description: 'Until when events signed with the webhook secret before the change count too.',
+  })
+  overlapUntil!: string | null;
 }
 
 export class ConnectionSubjectsBody {
@@ -110,6 +128,12 @@ export class ConnectionBody {
   tested!: boolean;
   @ApiProperty({ description: 'Whether the values in use can be tested now.' })
   testable!: boolean;
+  @ApiProperty({
+    description:
+      'True: nothing is saved or restored for it without an answer of the service to the test; ' +
+      '`acceptUnchecked` has no effect.',
+  })
+  mustAnswer!: boolean;
   @ApiProperty({ type: ConnectionCheckBody, nullable: true })
   check!: ConnectionCheckBody | null;
   @ApiProperty({
@@ -117,7 +141,8 @@ export class ConnectionBody {
     nullable: true,
     description:
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
-      'settings.connection-shared-by-markets, settings.connection-not-offered, or null.',
+      'settings.connection-high-risk, settings.connection-shared-by-markets, ' +
+      'settings.connection-not-offered, settings.connection-account-not-set, or null.',
   })
   blockedBy!: string | null;
   @ApiProperty({
@@ -196,7 +221,11 @@ export const connectionsBody = (view: ConnectionsView): ConnectionsBody => ({
   services: view.services.map(
     ({ updatedAt, restorableUntil, restorableHints, check, fields, ...service }) => ({
       ...service,
-      fields: [...fields],
+      fields: fields.map(({ firstEventAt, overlapUntil, ...field }) => ({
+        ...field,
+        firstEventAt: firstEventAt?.toString() ?? null,
+        overlapUntil: overlapUntil?.toString() ?? null,
+      })),
       updatedAt: updatedAt?.toString() ?? null,
       restorableUntil: restorableUntil?.toString() ?? null,
       restorableHints: restorableHints === null ? null : { ...restorableHints },

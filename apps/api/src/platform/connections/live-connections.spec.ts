@@ -2,7 +2,11 @@ import { randomBytes } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  SequenceIdGenerator,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import { MemoryConnectionStore } from '../../../test/support/memory-connection-store';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import type { AppConfig } from '../config/app-config';
@@ -10,7 +14,7 @@ import { KeyWrapperUnavailableError } from '../subject-keys/kms-key-wrapper';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { ConnectionCatalogue, type ConnectionService } from './connection-service';
 import type { ConnectionAction } from './connection-store';
-import { ConnectionVault } from './connection-vault';
+import { ConnectionVault, ConnectionVaultUnavailableError } from './connection-vault';
 import { FileKeyWrapper } from './file-key-wrapper';
 import { LiveConnections } from './live-connections';
 
@@ -35,6 +39,11 @@ const ONE: ConnectionService = {
 const SHARED: ConnectionService = { ...ONE, code: 'shared', scope: 'site' };
 const OURS: ConnectionService = { ...ONE, code: 'ours', accountConfirmation: true };
 const AWAY: ConnectionService = { ...ONE, code: 'away', offered: () => false };
+const SIGNED: ConnectionService = {
+  ...ONE,
+  code: 'signed',
+  fields: [{ ...FIELDS[0], webhook: true }],
+};
 const UNSET: ConnectionService = { ...ONE, code: 'unset', serverValues: () => null };
 
 describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
@@ -49,18 +58,20 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
   let live: LiveConnections;
   let logged: string[];
   let sets: number;
+  let clock: FixedClock;
 
   const make = () => {
     const unitOfWork = {
       run: async (_market: MarketContext, work: () => Promise<unknown>) => work(),
     } as unknown as UnitOfWork;
     return new LiveConnections({
-      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, OURS, AWAY]),
+      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, OURS, AWAY, SIGNED]),
       store,
       vault,
       unitOfWork,
       hosted: { all: () => [market, other] },
       config: {} as AppConfig,
+      ...{ clock, ids: new SequenceIdGenerator(clock) },
     });
   };
   /** One change as the use cases write it; `value` null takes the key away. */
@@ -85,10 +96,11 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     const record = {
       ...{ id: id<'ServiceConnection'>(2), service: service.code, scope: service.scope },
       ...{ version: (before?.version ?? 0) + 1, lastAction: action, currentValueId },
-      ...{ previousValueId, updatedAt: T0, updatedBy: ADMIN },
+      ...{ previousValueId, updatedAt: clock.now(), updatedBy: ADMIN },
       confirmedValueId: before?.confirmedValueId ?? null,
     };
-    expect(await store.apply(where, { record, previousExpiresAt: T0 })).toBe(true);
+    const previousExpiresAt = clock.now().add({ hours: 24 });
+    expect(await store.apply(where, { record, previousExpiresAt })).toBe(true);
   };
   /** Confirms the account of the set in force. */
   const confirm = async (service: ConnectionService) => {
@@ -112,6 +124,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
         .spyOn(Logger.prototype, level)
         .mockImplementation((...line: unknown[]) => void logged.push(JSON.stringify(line)));
     }
+    clock = new FixedClock(T0);
     store = new MemoryConnectionStore();
     keysDown = false;
     sets = 0;
@@ -214,6 +227,8 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await live.refresh();
     expect(seen('shared')).toBe('panel:site-key');
     expect(seen('shared', other)).toBe('panel:site-key');
+    expect(live.siteStateOf('shared')).toEqual(live.stateOf(market.marketId, 'shared'));
+    expect(() => live.siteStateOf('one')).toThrow('not a connection of the whole site');
   });
 
   it('keeps what it holds while the database is down, and is off when it never read it', async () => {
@@ -403,6 +418,129 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     live = make();
     await live.refresh();
     expect(seen()).toBe('unreadable');
+  });
+
+  describe('signing secrets', () => {
+    const signed = (secret: string, where = market) =>
+      live.signedWith(where.marketId, 'signed', 'key', (one) => one === secret);
+    const SERVER = `server-${code}`;
+
+    it('takes the one before for 24 hours, and not a moment longer', async () => {
+      await write(SIGNED, 'saved', 'panel-key-1');
+      await live.refresh();
+      expect([signed('panel-key-1'), signed(SERVER), signed('other')]).toEqual([true, true, false]);
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await write(SIGNED, 'replaced', 'panel-key-2');
+      await live.refresh();
+      // Two changes in one day: only the last two count.
+      expect([signed('panel-key-2'), signed('panel-key-1'), signed(SERVER)]).toEqual([
+        ...[true, true, false],
+      ]);
+      expect(live.stateOf(market.marketId, 'signed')).toMatchObject({
+        overlap: { until: T0.add({ hours: 25 }), fields: ['key'] },
+      });
+      clock.advance(Temporal.Duration.from({ hours: 23, minutes: 59 }));
+      expect(signed('panel-key-1')).toBe(true);
+      // No round in between: the end holds by itself.
+      clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
+      expect(live.stateOf(market.marketId, 'signed')).toMatchObject({ overlap: null });
+      // Nor in a process that starts after it.
+      live = make();
+      await live.refresh();
+      expect(signed('panel-key-1')).toBe(false);
+    });
+
+    it('never takes one that was removed or leaked, nor the server one after that', async () => {
+      for (const [n, action] of (['removed', 'leaked'] as const).entries()) {
+        store = new MemoryConnectionStore();
+        live = make();
+        await write(SIGNED, 'saved', 'panel-key-1');
+        await write(SIGNED, action, null);
+        await live.refresh();
+        expect([signed('panel-key-1'), signed(SERVER)]).toEqual([false, false]);
+        await write(SIGNED, 'saved', `panel-key-${n + 5}`);
+        await live.refresh();
+        expect(signed(`panel-key-${n + 5}`)).toBe(true);
+        expect([signed('panel-key-1'), signed(SERVER)]).toEqual([false, false]);
+      }
+    });
+
+    it('ends the one before with the change, also while the new set cannot be opened', async () => {
+      await write(SIGNED, 'saved', 'panel-key-1');
+      await write(SIGNED, 'replaced', 'panel-key-2');
+      await live.refresh();
+      expect(signed('panel-key-1')).toBe(true);
+      await write(SIGNED, 'replaced', 'panel-key-3');
+      const down = jest
+        .spyOn(vault, 'open')
+        .mockRejectedValue(new ConnectionVaultUnavailableError('down'));
+      await live.refresh();
+      // The set held goes on for a day, without the one before it.
+      expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
+      clock.advance(Temporal.Duration.from({ hours: 24 }));
+      await live.refresh();
+      expect(signed('panel-key-2')).toBe(false);
+      down.mockRestore();
+      await live.refresh();
+      expect([signed('panel-key-3'), signed('panel-key-2')]).toEqual([true, false]);
+    });
+
+    it('is no reason to keep a new set waiting, and is asked for again', async () => {
+      await write(SIGNED, 'saved', 'panel-key-1');
+      await write(SIGNED, 'replaced', 'panel-key-2');
+      const real = vault.open.bind(vault);
+      let calls = 0;
+      const open = jest
+        .spyOn(vault, 'open')
+        .mockImplementation((...args) =>
+          (calls += 1) === 2
+            ? Promise.reject(new ConnectionVaultUnavailableError('down'))
+            : real(...args),
+        );
+      await live.refresh();
+      expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, false]);
+      await live.refresh();
+      expect([signed('panel-key-2'), signed('panel-key-1')]).toEqual([true, true]);
+      await live.refresh();
+      expect(open).toHaveBeenCalledTimes(4);
+    });
+
+    it('writes the first event of the secret in force, once, and not of the one before', async () => {
+      await live.refresh();
+      expect(signed(SERVER)).toBe(true);
+      await live.refresh();
+      // The server's own: nobody could say later which value it was.
+      expect([...store.events.values()]).toEqual([]);
+      await write(SIGNED, 'saved', 'panel-key-1');
+      await live.refresh();
+      const save = jest.spyOn(store, 'saveFirstEvent');
+      expect(signed(SERVER)).toBe(true);
+      await live.refresh();
+      expect(save).not.toHaveBeenCalled();
+      clock.advance(Temporal.Duration.from({ minutes: 5 }));
+      expect(signed('panel-key-1')).toBe(true);
+      clock.advance(Temporal.Duration.from({ minutes: 5 }));
+      expect(signed('panel-key-1')).toBe(true);
+      // The database is down for a round: written in the next one, with its own time.
+      store.down = true;
+      await live.refresh();
+      store.down = false;
+      await live.refresh();
+      await live.refresh();
+      expect(save).toHaveBeenCalledTimes(2);
+      expect([...store.events.values()]).toHaveLength(1);
+      expect([...store.events.values()][0]).toMatchObject({
+        firstEventAt: T0.add({ minutes: 5 }),
+      });
+    });
+
+    it('is asked only about a field that signs, and answers no for a service without keys', () => {
+      expect(signed(SERVER)).toBe(false);
+      expect(() => live.signedWith(market.marketId, 'one', 'key', () => true)).toThrow(
+        'signs no event',
+      );
+    });
   });
 
   it('reads at start and then by itself, until it is closed', async () => {

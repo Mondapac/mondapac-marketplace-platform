@@ -133,7 +133,10 @@ the format Drive's notifications package emits (Drive `docs/notifications/webhoo
 
 - `shipping.realTimeCarrier` in `config/markets/<CODE>.json` (see `config/markets/README.md`).
 - The secrets `MONDAPAC_DRIVE_API_KEY` and `MONDAPAC_DRIVE_WEBHOOK_SECRET` (`.env.example`).
-- Without both secrets the carrier is off for that Market (fail closed).
+- Or both in the admin panel, Settings > Connections (ADR-0080): a set saved there takes the place of the
+  server's. The old webhook secret counts for 24 hours after a change.
+- The carrier is on only with `shipping.realTimeCarrier.enabled: true` and both secrets (fail closed). Switched off in every
+  shipped Market file since 2026-12-27. Status events of deliveries on their way are taken as long as the secrets are there.
 
 ## Personal data
 

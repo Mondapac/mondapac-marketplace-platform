@@ -5,6 +5,7 @@ import type { Clock } from '@mondapac/shared-kernel';
 import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
+import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   SERVICE_AREA_READER,
@@ -83,6 +84,7 @@ import { AusPostCarrier } from './auspost-carrier';
 import { AusPostHttpClient } from './auspost-http-client';
 import { DriveHttpClient } from './drive-http-client';
 import { FakeTestCarrier, fakeTestSettingsOf } from './fake-test-carrier';
+import { courierKeysFrom, fixedWebhookSecrets, webhookSecretsFrom } from './courier-keys';
 import { capabilitiesOf } from './fleet-config';
 import { StaticFleetRegistry } from './fleet-registry';
 import { UberWebhookSignature } from './uber-webhook-signature';
@@ -183,12 +185,13 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, APP_CONFIG],
+    inject: [MarketRegistry, SERVICE_AREA_READER, CONNECTIONS],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
-      config: AppConfig,
-    ): ConfigCarrierPolicy => new ConfigCarrierPolicy(markets, areas, config.mondapacDrive),
+      connections: Connections,
+    ): ConfigCarrierPolicy =>
+      new ConfigCarrierPolicy(markets, areas, courierKeysFrom(connections, 'mondapac-drive')),
   },
   {
     provide: FLEET_SELECTION_REPOSITORY,
@@ -207,45 +210,39 @@ export const shippingProviders: readonly FactoryProvider[] = [
     // here. The fake is for tests and development: it is
     // never registered in production and is on only where a Market's `shipping.fleets` lists it.
     provide: FLEET_REGISTRY,
-    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK],
+    inject: [CARRIER_POLICY, MarketRegistry, APP_CONFIG, CLOCK, CONNECTIONS],
     useFactory: (
       policy: ConfigCarrierPolicy,
       markets: MarketRegistry,
       config: AppConfig,
       clock: Clock,
+      connections: Connections,
     ): FleetRegistry => {
       const gateways: CarrierGateway[] = [
-        new MondapacDriveCarrier(
-          policy,
-          config.mondapacDrive.apiKeys,
-          new DriveHttpClient(new CircuitBreaker(clock)),
-          clock,
-        ),
+        new MondapacDriveCarrier(policy, new DriveHttpClient(new CircuitBreaker(clock)), clock),
         // Off (no capabilities, so never a candidate) unless the Market's
-        // `shipping.uberDirect.enabled` is true AND the Region Stack holds its credentials.
+        // `shipping.uberDirect.enabled` is true AND its keys are set, on the
+        // Connections page or on the server; so are the others below.
         new UberDirectCarrier(
-          new ConfigUberDirectPolicy(markets, config.uberDirect),
+          new ConfigUberDirectPolicy(markets, courierKeysFrom(connections, 'uber-direct')),
           new UberDirectHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.zoom2u.enabled` is true AND the Region Stack holds
-        // its API key.
+        // Off unless the Market's `shipping.zoom2u.enabled` is true AND its key is set.
         new Zoom2uCarrier(
-          new ConfigZoom2uPolicy(markets, config.zoom2u),
+          new ConfigZoom2uPolicy(markets, courierKeysFrom(connections, 'zoom2u')),
           new Zoom2uHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
-        // Off unless the Market's `shipping.doordashDrive.enabled` is true AND the Region Stack
-        // holds its developer id, key id and signing secret.
+        // Off unless the Market's `shipping.doordashDrive.enabled` is true AND its keys are set.
         new DoorDashDriveCarrier(
-          new ConfigDoorDashDrivePolicy(markets, config.doordashDrive),
+          new ConfigDoorDashDrivePolicy(markets, courierKeysFrom(connections, 'doordash-drive')),
           new DoorDashDriveHttpClient(new CircuitBreaker(clock), clock),
           clock,
         ),
-        // Off unless the Market's `shipping.auspost.enabled` is true AND the Region Stack holds
-        // its API key, password and account number.
+        // Off unless the Market's `shipping.auspost.enabled` is true AND its keys are set.
         new AusPostCarrier(
-          new ConfigAusPostPolicy(markets, config.auspost),
+          new ConfigAusPostPolicy(markets, courierKeysFrom(connections, 'auspost')),
           new AusPostHttpClient(new CircuitBreaker(clock)),
           clock,
         ),
@@ -274,15 +271,15 @@ export const shippingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CARRIER_WEBHOOK_SIGNATURE,
-    inject: [APP_CONFIG, CLOCK],
-    useFactory: (config: AppConfig, clock: Clock): CarrierWebhookSignature =>
-      new DriveWebhookSignature(config.mondapacDrive.webhookSecrets, clock),
+    inject: [CONNECTIONS, CLOCK],
+    useFactory: (connections: Connections, clock: Clock): CarrierWebhookSignature =>
+      new DriveWebhookSignature(webhookSecretsFrom(connections, 'mondapac-drive'), clock),
   },
   {
     provide: UBER_WEBHOOK_SIGNATURE,
-    inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): FleetWebhookSignature =>
-      new UberWebhookSignature(config.uberDirect.webhookSecrets),
+    inject: [CONNECTIONS],
+    useFactory: (connections: Connections): FleetWebhookSignature =>
+      new UberWebhookSignature(webhookSecretsFrom(connections, 'uber-direct')),
   },
   {
     // The test fleet's webhook (end-to-end tests): one secret for every hosted Market, and none
@@ -293,9 +290,11 @@ export const shippingProviders: readonly FactoryProvider[] = [
     useFactory: (config: AppConfig): FleetWebhookSignature => {
       const secret = config.nodeEnv === 'production' ? null : config.fakeTestFleetWebhookSecret;
       return new UberWebhookSignature(
-        secret === null
-          ? {}
-          : Object.fromEntries(config.hostedMarkets.map((market) => [market, secret])),
+        fixedWebhookSecrets(
+          secret === null
+            ? {}
+            : Object.fromEntries(config.hostedMarkets.map((market) => [market, secret])),
+        ),
       );
     },
   },

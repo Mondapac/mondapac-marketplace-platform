@@ -198,10 +198,7 @@ describe.each([
           areas,
           declaredFleetAreas(() => deps.fleets),
         ),
-        {
-          apiKeys: {},
-          webhookSecrets: {},
-        },
+        () => null,
       ),
       quotes,
       ledger,
