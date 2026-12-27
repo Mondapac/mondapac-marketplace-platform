@@ -35,6 +35,11 @@ import {
   type CommissionPolicy,
   type CommissionRewardTax,
 } from '../application/ports/commission-policy';
+import {
+  MONEY_CHECK_REPOSITORY,
+  type MoneyCheckRepository,
+} from '../application/ports/money-check.repository';
+import { PrismaMoneyCheckRepository } from './prisma-money-check.repository';
 import { LEDGER_REPOSITORY, type LedgerRepository } from '../application/ports/ledger.repository';
 import {
   COMMISSION_REWARD_REPOSITORY,
@@ -268,6 +273,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: PAYOUT_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PayoutRepository => new PrismaPayoutRepository(prisma),
+  },
+  {
+    provide: MONEY_CHECK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyCheckRepository =>
+      new PrismaMoneyCheckRepository(prisma),
   },
   {
     provide: PAYOUT_CURSOR_REPOSITORY,

@@ -320,6 +320,13 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX market_commission_versions_first_key ON commission_payouts.market_commission_versions USING btree (market_id, setting) WHERE (starts_at IS NULL)',
   'commission_payouts.market_commission_versions_supersedes_key':
     'CREATE UNIQUE INDEX market_commission_versions_supersedes_key ON commission_payouts.market_commission_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
+  // Accounting 1.3: the nightly money check.
+  'commission_payouts.money_check_differences_found_key':
+    'CREATE UNIQUE INDEX money_check_differences_found_key ON commission_payouts.money_check_differences USING btree (market_id, check_name, subject_ref, subject_type, kind, provider_ref, ours_minor, ours_currency, ours_state, stripe_minor, stripe_currency, stripe_state) NULLS NOT DISTINCT WHERE (gone_at IS NULL)',
+  'commission_payouts.money_check_differences_live_key':
+    'CREATE UNIQUE INDEX money_check_differences_live_key ON commission_payouts.money_check_differences USING btree (market_id, check_name, subject_ref, subject_type, kind, provider_ref) NULLS NOT DISTINCT WHERE ((gone_at IS NULL) AND (closed_at IS NULL))',
+  'commission_payouts.money_check_differences_market_id_last_found_at_live_idx':
+    'CREATE INDEX money_check_differences_market_id_last_found_at_live_idx ON commission_payouts.money_check_differences USING btree (market_id, last_found_at, id) WHERE ((gone_at IS NULL) AND (closed_at IS NULL))',
   'commission_payouts.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON commission_payouts.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   'commission_payouts.payout_holds_active_seller_idx':
@@ -488,10 +495,18 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Net revenue PR 1.3: the Stripe fees still to read.
   'payments.fee_reads_market_id_next_attempt_at_due_idx':
     "CREATE INDEX fee_reads_market_id_next_attempt_at_due_idx ON payments.fee_reads USING btree (market_id, next_attempt_at, subject_id) WHERE (state = 'pending'::text)",
+  // Accounting 1.3: the nightly money check.
+  'payments.transfer_executions_market_id_executed_at_id_idx':
+    'CREATE INDEX transfer_executions_market_id_executed_at_id_idx ON payments.transfer_executions USING btree (market_id, executed_at, id) WHERE (executed_at IS NOT NULL)',
+  'payments.transfer_executions_market_id_provider_transfer_ref_key':
+    'CREATE UNIQUE INDEX transfer_executions_market_id_provider_transfer_ref_key ON payments.transfer_executions USING btree (market_id, provider_transfer_ref) WHERE (provider_transfer_ref IS NOT NULL)',
   'payments.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON payments.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // docs/design/data/ordering.md 3.12a: one pending refund per seller order, one Stripe refund
   // per refund, and the worker's read of pending refunds.
+  // Accounting 1.3: the nightly money check.
+  'ordering.refunds_market_id_settled_at_id_succeeded_idx':
+    "CREATE INDEX refunds_market_id_settled_at_id_succeeded_idx ON ordering.refunds USING btree (market_id, settled_at, id) WHERE (state = 'succeeded'::text)",
   'ordering.refunds_one_pending_key':
     "CREATE UNIQUE INDEX refunds_one_pending_key ON ordering.refunds USING btree (market_id, seller_order_id) WHERE (state = 'pending'::text)",
   'ordering.refunds_pending_requested_at_idx':

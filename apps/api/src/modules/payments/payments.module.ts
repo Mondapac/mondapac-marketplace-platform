@@ -37,7 +37,7 @@ import { SECURITY_EVENTS } from '../../platform/security-events/security-events'
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
-import { ORDERING_FACADE, OrderingModule } from '../ordering';
+import { ORDERING_FACADE, ORDERING_MONEY_CHECK_FACADE, OrderingModule } from '../ordering';
 import type { PaymentsDependencies } from './application/payments-dependencies';
 import {
   CONNECTED_ACCOUNT_STORE,
@@ -95,6 +95,11 @@ import { SamePayoutAccount } from './application/use-cases/same-payout-account.u
 import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
 import { SyncPayoutSchedules } from './application/use-cases/sync-payout-schedules.use-case';
+import { CheckMoneyDay } from './application/use-cases/check-money-day.use-case';
+import { LookAtMoneyAgain } from './application/use-cases/look-at-money-again.use-case';
+import { RecordMissedTransfers } from './application/use-cases/record-missed-transfers.use-case';
+import type { MoneyCheckDependencies } from './application/money-check-dependencies';
+import { STRIPE_MONEY_READER } from './application/ports/stripe-money-reader';
 import { TransferByKeyQuery } from './application/use-cases/transfer-by-key.use-case';
 import { TransferOfQuery } from './application/use-cases/transfer-of.use-case';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
@@ -105,6 +110,10 @@ import {
   PAYMENTS_REPORTING_FACADE,
   type PaymentsAccountMatchFacade,
 } from './contracts';
+import {
+  PAYMENTS_MONEY_CHECK_FACADE,
+  type PaymentsMoneyCheckFacade,
+} from './contracts/payments-money-check.facade';
 import { PAYMENTS_PERMISSIONS } from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
@@ -183,6 +192,29 @@ function viewUseCaseProvider<U>(type: ViewUseCaseClass<U>): FactoryProvider<U> {
         Object.fromEntries(
           VIEW_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as AdminAccountViewDependencies,
+      ),
+  };
+}
+
+type MoneyCheckUseCaseClass<U> = new (gate: UseCaseGate, deps: MoneyCheckDependencies) => U;
+
+const MONEY_CHECK_PORTS: readonly [keyof MoneyCheckDependencies, InjectionToken][] = [
+  ...PORTS,
+  ['stripeMoney', STRIPE_MONEY_READER],
+  ['orderMoney', ORDERING_MONEY_CHECK_FACADE],
+];
+
+/** The nightly comparison with Stripe (accounting 1.3): the shared ports and the books it reads. */
+function moneyCheckUseCaseProvider<U>(type: MoneyCheckUseCaseClass<U>): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...MONEY_CHECK_PORTS.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(
+        gate,
+        Object.fromEntries(
+          MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+        ) as unknown as MoneyCheckDependencies,
       ),
   };
 }
@@ -338,6 +370,22 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         lastPayoutAccountChange: (context, sellerId) => lastChange.execute(context, { sellerId }),
       }),
     },
+    moneyCheckUseCaseProvider(CheckMoneyDay),
+    moneyCheckUseCaseProvider(LookAtMoneyAgain),
+    moneyCheckUseCaseProvider(RecordMissedTransfers),
+    {
+      provide: PAYMENTS_MONEY_CHECK_FACADE,
+      inject: [CheckMoneyDay, LookAtMoneyAgain, RecordMissedTransfers],
+      useFactory: (
+        day: CheckMoneyDay,
+        again: LookAtMoneyAgain,
+        record: RecordMissedTransfers,
+      ): PaymentsMoneyCheckFacade => ({
+        checkDay: (context, request) => day.execute(context, request),
+        lookAgain: (context, request) => again.execute(context, request),
+        recordTransfers: (context, request) => record.execute(context, request),
+      }),
+    },
     listUseCaseProvider(AdminListConnectedAccounts),
     listUseCaseProvider(AdminExportConnectedAccounts),
     viewUseCaseProvider(AdminViewConnectedAccount),
@@ -470,6 +518,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     PAYMENTS_ACCOUNT_MATCH_FACADE,
     // For commission-payouts only (test/payments-transfer-permit-importers.spec.ts).
     PAYMENTS_TRANSFER_PERMIT_FACADE,
+    // For commission-payouts only (test/money-check-importers.spec.ts).
+    PAYMENTS_MONEY_CHECK_FACADE,
     PAYMENTS_WORK_QUEUE_FACADE,
     PAYMENTS_REPORTING_FACADE,
   ],

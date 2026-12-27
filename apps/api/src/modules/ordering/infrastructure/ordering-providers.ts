@@ -35,7 +35,9 @@ import {
   type PurchaseIdsReader,
 } from '../application/ports/purchase-ids.reader';
 import { PrismaPurchaseIdsReader } from './prisma-purchase-ids.reader';
+import { MONEY_CHECK_READER, type MoneyCheckReader } from '../application/ports/money-check.reader';
 import { PrismaCapturedPaymentsReader } from './prisma-captured-payments.reader';
+import { PrismaMoneyCheckReader } from './prisma-money-check.reader';
 import { PrismaReportingChangesReader } from './prisma-reporting-changes.reader';
 import { Logger, type FactoryProvider } from '@nestjs/common';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
@@ -272,6 +274,11 @@ export const orderingProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CapturedPaymentsReader =>
       new PrismaCapturedPaymentsReader(prisma),
+  },
+  {
+    provide: MONEY_CHECK_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): MoneyCheckReader => new PrismaMoneyCheckReader(prisma),
   },
   {
     provide: PURCHASE_IDS_READER,

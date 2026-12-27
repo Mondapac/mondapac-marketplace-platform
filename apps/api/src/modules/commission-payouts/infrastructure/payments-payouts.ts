@@ -100,6 +100,7 @@ export class PaymentsFacadePayouts implements PaymentsPayouts {
       transferExecutionId: row.transferExecutionId,
       amountMinor: row.amount?.amount ?? null,
       currency: row.amount?.currency ?? null,
+      reversedMinor: row.reversed?.amount ?? 0n,
     }));
   }
 

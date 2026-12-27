@@ -322,6 +322,16 @@ As 3.3. Dispute amounts and `fundsWithdrawn` are read through `disputeOf(system,
 - Every root and row carries `market_id` and `tenant_id`; every webhook is mapped to one Market by its endpoint (5.1), never by default.
 - No vertical-specific rule exists in `payments`.
 
+### 4.13 The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
+`PAYMENTS_MONEY_CHECK_FACADE`, for `commission-payouts` only (rule `system`, a file test names its importers): `checkDay` runs the checks it is asked for, over every movement of the Stripe balance in a window against our books and our books against Stripe; `lookAgain` judges up to 100 earlier differences by their ids; `recordTransfers` lets us learn of transfers (below). The two comparisons change nothing. What is kept and what happens then is in `docs/design/domain/commission-payouts.md` 4.9a.
+
+- **Both ways.** Stripe's side is the list of balance transactions with their source. Ours: orders and refunds from `ordering` (`ORDERING_MONEY_CHECK_FACADE`, the card part only: store credit never reaches Stripe), `transfer_executions` and `fee_charges`. What the day's list does not show is read by its id before it counts as missing.
+- **Whose is it.** Found by our own row first. Only something no row of ours matches is judged by its Market tag: tagged for another hosted Market it is left to that Market, else it is `only-at-stripe`. A row of ours with another Market's tag is a difference (`market`). A transfer with another hosted Market's tag to an account that one of our sellers has is told without naming the seller: the same account can be stored in two Markets, and nobody is held for the other one's payout. A second Stripe object under a row is a `reference`, and the row's own object is still looked for.
+- **Fail closed.** Every read is GET, test key and `livemode: false` only. Only Stripe's own `resource_missing` means "Stripe does not have it"; any other failure, another 404 and a redirect too, ends the check as not run. A movement we cannot read is a difference (`unreadable`), not silence: told by the check its type belongs to and by the fees, so neither says "agrees" over it. An unreadable transfer that our row names is told with its payout and seller. At most 200 pages and 400 single reads in one call.
+- **Kept small.** Ids, states and amounts leave the reader; no card, buyer or bank data, and neither the key nor an answer of Stripe's reaches a log or an error.
+- **One fact may be learned:** a transfer of ours that Stripe shows and whose event never came. The comparison only names it (`learnableTransfers`); `commission-payouts` calls `recordTransfers` once the difference is stored, and the code of the event then reads it again, matches it and records it (audit path `money-check`) with `payments.transfer-changed.v1`. A larger amount taken back is audited as `payments.transfer.reversal-recorded`, whichever way it came.
+- **Not compared yet:** the disputed amount itself (`FE-20261227-money-check-dispute-principal`).
+
 ## 5. Webhooks
 
 ### 5.1 Endpoint and Market resolution

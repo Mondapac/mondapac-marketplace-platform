@@ -65,7 +65,7 @@ import { IdentityModule } from '../identity';
 import { SellersModule } from '../sellers';
 import type { CommissionPayoutsDependencies } from './application/commission-payouts-dependencies';
 import type { DisputeDependencies } from './application/dispute-dependencies';
-import type { PayoutDependencies } from './application/payout-dependencies';
+import type { MoneyCheckDependencies, PayoutDependencies } from './application/payout-dependencies';
 import { PAYOUT_CURSOR_REPOSITORY } from './application/ports/payout-cursor.repository';
 import {
   PAYMENTS_PAYOUTS,
@@ -91,13 +91,21 @@ import {
   type AdminPayoutListDependencies,
 } from './application/admin-payout-list-flow';
 import { SHEET_WRITER } from '../../platform/list-export';
+import { CheckMoney } from './application/use-cases/check-money.use-case';
+import { MONEY_CHECK_REPOSITORY } from './application/ports/money-check.repository';
+import { MONEY_CHECK_SOURCE } from './application/ports/money-check-source';
+import { LateBoundMoneyCheckSource } from './infrastructure/late-bound-money-check-source';
 import { ReconcileInstructions } from './application/use-cases/reconcile-instructions.use-case';
 import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
 import { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
 import { AdminPayoutsController, SellerPayoutsController } from './presentation/payout.controller';
-import { payoutRunJob, reconcileInstructionsJob } from './presentation/jobs/payout-jobs';
+import {
+  checkMoneyJob,
+  payoutRunJob,
+  reconcileInstructionsJob,
+} from './presentation/jobs/payout-jobs';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
 import { DISPUTE_REPOSITORY } from './application/ports/dispute.repository';
 import { ADMIN_NAMES } from './application/ports/admin-names';
@@ -298,6 +306,12 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['audit', AUDIT_WRITER],
   ['ids', ID_GENERATOR],
   ['clock', CLOCK],
+];
+
+const MONEY_CHECK_PORTS: readonly [keyof MoneyCheckDependencies, InjectionToken][] = [
+  ...PAYOUT_PORTS,
+  ['moneyChecks', MONEY_CHECK_REPOSITORY],
+  ['moneySource', MONEY_CHECK_SOURCE],
 ];
 
 function payoutUseCaseProvider<U>(type: PayoutUseCaseClass<U>): FactoryProvider<U> {
@@ -729,6 +743,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     { provide: DISPUTE_SOURCE, useClass: LateBoundDisputeSource },
     { provide: ORDER_PAYMENT_LOOKUP, useClass: LateBoundOrderPaymentLookup },
     { provide: PAYMENTS_PAYOUTS, useClass: LateBoundPaymentsPayouts },
+    { provide: MONEY_CHECK_SOURCE, useClass: LateBoundMoneyCheckSource },
     { provide: ORDER_LABELS, useClass: LateBoundOrderLabels },
     PersistenceModule.auditWriterFor('commission-payouts'),
     registerAuditActions('commission-payouts', COMMISSION_PAYOUTS_AUDIT_ACTIONS),
@@ -814,14 +829,27 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new type(gate),
     })),
+    {
+      provide: CheckMoney,
+      inject: [USE_CASE_GATE, ...MONEY_CHECK_PORTS.map(([, token]) => token)],
+      useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+        new CheckMoney(
+          gate,
+          Object.fromEntries(
+            MONEY_CHECK_PORTS.map(([name], index) => [name, values[index]]),
+          ) as unknown as MoneyCheckDependencies,
+        ),
+    },
+    // Accounting 1.3: the nightly comparison of our books with Stripe.
     // Package 6d: the payout run (every 15 minutes) and the reconciliation of instructed
     // transfers (every 5 minutes), once per Market under the scheduler's advisory lock.
     registerJobsFrom(
       'commission-payouts',
-      [RunPayouts, ReconcileInstructions],
-      (run: RunPayouts, reconcile: ReconcileInstructions) => [
+      [RunPayouts, ReconcileInstructions, CheckMoney],
+      (run: RunPayouts, reconcile: ReconcileInstructions, money: CheckMoney) => [
         payoutRunJob(run),
         reconcileInstructionsJob(reconcile),
+        checkMoneyJob(money),
       ],
     ),
     {
@@ -882,6 +910,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
     PAYMENTS_PAYOUTS,
+    MONEY_CHECK_SOURCE,
     ORDER_LABELS,
   ],
 })

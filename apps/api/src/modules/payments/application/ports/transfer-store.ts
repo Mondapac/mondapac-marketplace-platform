@@ -60,6 +60,20 @@ export interface TransferStore {
     instructionKeys: readonly string[],
   ): Promise<readonly TransferRecord[]>;
 
+  /** The rows with these Stripe ids (tr_...); unknown ones are left out. */
+  findManyByProviderRef(
+    market: MarketContext,
+    providerRefs: readonly string[],
+  ): Promise<readonly TransferRecord[]>;
+
+  /** Transfers executed in `[from, to)`, by when we learned it and then by id, after `after`. */
+  executedIn(
+    market: MarketContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ): Promise<readonly TransferRecord[]>;
+
   /** Inserts a command row; `conflict` when the key is stored already (command or tombstone). */
   insert(market: MarketContext, record: TransferRecord): Promise<'inserted' | 'conflict'>;
 

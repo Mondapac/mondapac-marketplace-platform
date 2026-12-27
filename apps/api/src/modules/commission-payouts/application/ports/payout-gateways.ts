@@ -60,6 +60,8 @@ export interface TransferLookup {
   /** What payments holds under the key; null when it holds no transfer (none, a tombstone). */
   readonly amountMinor: bigint | null;
   readonly currency: string | null;
+  /** What Stripe has reported as taken back of it so far. */
+  readonly reversedMinor: bigint;
 }
 
 /** A transfer payments stores, found by its own id. */

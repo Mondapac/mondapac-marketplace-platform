@@ -7,6 +7,8 @@ import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CommissionPolicy } from './ports/commission-policy';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
+import type { MoneyCheckSource } from './ports/money-check-source';
+import type { MoneyCheckRepository } from './ports/money-check.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
 import type {
   PaymentsPayouts,
@@ -44,4 +46,10 @@ export interface PayoutDependencies {
   readonly audit: AuditWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;
+}
+
+/** The nightly money check (accounting 1.3) also has its results and payments' comparison. */
+export interface MoneyCheckDependencies extends PayoutDependencies {
+  readonly moneyChecks: MoneyCheckRepository;
+  readonly moneySource: MoneyCheckSource;
 }

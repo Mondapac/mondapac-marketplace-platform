@@ -80,6 +80,9 @@ Design: G2 section 3.6 (state machine), 4.5 to 4.7 (planning, gate, run), 11 (re
 - `commission-payouts.reconcile-instructions`, every 5 minutes. Asks payments by key. A key payments
   never saw is sent by this job after the same re-check. After twice the send lease the key is
   fenced (`abandonTransfer`); after 15 minutes it is asked once more and closed as NOT_SENT.
+- `commission-payouts.check-money`, every hour, one night's work: compares the books with Stripe day by
+  day, stores the differences, alerts, and holds the payouts of a seller whose transfer differs. It
+  corrects nothing (design 4.9a; accounting 1.3).
 - Consumer of `payments.transfer-changed.v1`: a trigger only; the payout follows the state read by key.
 
 **Routes**

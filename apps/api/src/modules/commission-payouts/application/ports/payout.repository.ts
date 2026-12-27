@@ -105,6 +105,25 @@ export interface PayoutRepository {
   /** The late transfer posted to this payout; null when there is none. */
   findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>): Promise<LateTransfer | null>;
 
+  /** The late transfers of these payouts, by payout. */
+  lateTransfersOf(
+    market: MarketContext,
+    payoutIds: readonly Id<'Payout'>[],
+  ): Promise<ReadonlyMap<Id<'Payout'>, LateTransfer>>;
+
+  /** These payouts, those that exist, in no order. */
+  findMany(market: MarketContext, ids: readonly Id<'Payout'>[]): Promise<readonly Payout[]>;
+
+  /** The payouts with a posting in `[from, to)`: their money moved then. */
+  idsPostedIn(
+    market: MarketContext,
+    from: Temporal.Instant,
+    to: Temporal.Instant,
+  ): Promise<readonly Id<'Payout'>[]>;
+
+  /** The payouts that ended as not sent since `since`. */
+  idsNotSentSince(market: MarketContext, since: Temporal.Instant): Promise<readonly Id<'Payout'>[]>;
+
   /**
    * Posts the whole transfer of a payout that ended as not sent, as money the seller now owes. The
    * journal takes it once per payout and once per transfer. Under the seller's cursor lock.

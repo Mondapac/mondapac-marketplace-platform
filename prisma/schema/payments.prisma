@@ -198,6 +198,9 @@ model PaymentsTransferExecution {
   @@id([marketId, id])
   @@unique([marketId, instructionKey])
   @@index([marketId, state, leaseUntil])
+  /// Hand-written in the migrations: the partial index (market_id, executed_at, id) WHERE executed_at
+  /// IS NOT NULL (the nightly money check), and the partial unique index (market_id,
+  /// provider_transfer_ref): one Stripe transfer, one row.
   @@map("transfer_executions")
   @@schema("payments")
 }
@@ -260,6 +263,8 @@ model PaymentsFeeCharge {
   @@id([marketId, id])
   @@unique([marketId, providerBalanceTxnRef])
   @@index([marketId, orderId])
+  /// The fees of one day (the nightly money check).
+  @@index([marketId, chargedAt, id], map: "fee_charges_market_id_provider_created_at_id_idx")
   @@map("fee_charges")
   @@schema("payments")
 }

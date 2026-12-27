@@ -4850,7 +4850,7 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "path": "enumOf(send|lookup|webhook)",
+      "path": "enumOf(send|lookup|webhook|money-check)",
       "sellerId": "id"
     }
   },
@@ -4861,7 +4861,18 @@
     "actors": ["system"],
     "before": null,
     "after": {
-      "path": "enumOf(send|lookup|webhook)",
+      "path": "enumOf(send|lookup|webhook|money-check)",
+      "sellerId": "id"
+    }
+  },
+  {
+    "action": "payments.transfer.reversal-recorded",
+    "targetType": "payments.transfer-execution",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "path": "enumOf(send|lookup|webhook|money-check)",
       "sellerId": "id"
     }
   },

@@ -10,13 +10,16 @@ import {
 import {
   PAYMENTS_ACCOUNT_MATCH_FACADE,
   PAYMENTS_FACADE,
+  PAYMENTS_MONEY_CHECK_FACADE,
   PAYMENTS_TRANSFER_PERMIT_FACADE,
   PaymentsModule,
   type PaymentsAccountMatchFacade,
   type PaymentsFacade,
+  type PaymentsMoneyCheckFacade,
   type PaymentsTransferPermitFacade,
 } from '../payments';
 import { DISPUTE_SOURCE, ORDER_PAYMENT_LOOKUP } from './application/ports/dispute-source';
+import { MONEY_CHECK_SOURCE } from './application/ports/money-check-source';
 import { ORDER_LABELS } from './application/ports/order-labels';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
@@ -27,10 +30,12 @@ import type {
   LateBoundDisputeSource,
   LateBoundOrderPaymentLookup,
 } from './infrastructure/late-bound-dispute-ports';
+import type { LateBoundMoneyCheckSource } from './infrastructure/late-bound-money-check-source';
 import type { LateBoundOrderLabels } from './infrastructure/late-bound-order-labels';
 import type { LateBoundPaymentsPayouts } from './infrastructure/late-bound-payments-payouts';
 import { OrderingOrderLabels } from './infrastructure/ordering-order-labels';
 import { OrderingOrderPaymentLookup } from './infrastructure/ordering-order-payment-lookup';
+import { PaymentsMoneyCheckSource } from './infrastructure/payments-money-check-source';
 import { PaymentsFacadePayouts } from './infrastructure/payments-payouts';
 import { PaymentsDisputeSource } from './infrastructure/payments-dispute-source';
 import { disputeSubscriptions } from './presentation/subscribers/dispute.subscriptions';
@@ -72,11 +77,14 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     @Inject(DISPUTE_SOURCE) private readonly source: LateBoundDisputeSource,
     @Inject(ORDER_PAYMENT_LOOKUP) private readonly orders: LateBoundOrderPaymentLookup,
     @Inject(PAYMENTS_PAYOUTS) private readonly payouts: LateBoundPaymentsPayouts,
+    @Inject(MONEY_CHECK_SOURCE) private readonly money: LateBoundMoneyCheckSource,
     @Inject(ORDER_LABELS) private readonly labels: LateBoundOrderLabels,
     @Inject(PAYMENTS_FACADE) private readonly payments: PaymentsFacade,
     @Inject(PAYMENTS_TRANSFER_PERMIT_FACADE)
     private readonly permits: PaymentsTransferPermitFacade,
     @Inject(PAYMENTS_ACCOUNT_MATCH_FACADE) private readonly accounts: PaymentsAccountMatchFacade,
+    @Inject(PAYMENTS_MONEY_CHECK_FACADE)
+    private readonly moneyChecks: PaymentsMoneyCheckFacade,
     @Inject(ORDERING_FACADE) private readonly ordering: OrderingFacade,
     @Inject(ORDERING_ORDER_LABELS_FACADE)
     private readonly orderLabels: OrderingOrderLabelsFacade,
@@ -86,6 +94,7 @@ export class CommissionPayoutsDisputesModule implements OnModuleInit {
     this.source.bind(new PaymentsDisputeSource(this.payments));
     this.orders.bind(new OrderingOrderPaymentLookup(this.ordering));
     this.labels.bind(new OrderingOrderLabels(this.orderLabels));
+    this.money.bind(new PaymentsMoneyCheckSource(this.moneyChecks));
     this.payouts.bind(new PaymentsFacadePayouts(this.payments, this.permits, this.accounts));
   }
 }
