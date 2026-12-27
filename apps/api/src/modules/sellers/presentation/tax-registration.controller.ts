@@ -118,9 +118,8 @@ function refusal(error: Failure, response: Response): HttpException {
 
 /** Base64 text to bytes; null when it is not exactly that. */
 function bytesOf(file: unknown): Buffer | null {
-  if (typeof file !== 'string' || file.length === 0 || !/^[A-Za-z0-9+/]+={0,2}$/.test(file)) {
-    return null;
-  }
+  // No pattern over the whole text: a match over megabytes can run out of the engine's stack.
+  if (typeof file !== 'string' || file.length === 0) return null;
   const bytes = Buffer.from(file, 'base64');
   return bytes.toString('base64') === file ? bytes : null;
 }

@@ -2137,6 +2137,8 @@ export class FakeCommissionRewards implements Pick<
 export class FakeCommission implements CommissionPayoutsFacade {
   rates = new Map<string, number>();
   marketRateBps = 1500;
+  /** When the general rate ends, because another is scheduled (ADR-0077). */
+  validUntil: Temporal.Instant | null = null;
   down = false;
   recordFails: CommissionPayoutsFailure | null = null;
   recorded: PaidSellerOrder[] = [];
@@ -2165,6 +2167,9 @@ export class FakeCommission implements CommissionPayoutsFacade {
                 rateBps: lowered ?? own ?? this.marketRateBps,
                 standardRateBps: own ?? this.marketRateBps,
                 source: own === undefined ? ('market' as const) : ('seller' as const),
+                ...(own === undefined && this.validUntil !== null
+                  ? { validUntil: this.validUntil }
+                  : {}),
                 reason: lowered === undefined ? ('standard' as const) : ('exclusive' as const),
                 ...(this.rewards.has(sellerId) ? { rewards: this.rewards.get(sellerId)! } : {}),
               },

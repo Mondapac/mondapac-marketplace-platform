@@ -26,6 +26,7 @@ import type { CommissionPayoutsWorkQueueCountReader } from './ports/work-queue-c
 import type { SellerDeadlineDependencies } from './seller-deadline-rule';
 import { CountSellerDisputesNeedingReply } from './use-cases/count-seller-disputes-needing-reply.use-case';
 import { CountSellerPayoutHolds } from './use-cases/count-seller-payout-holds.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // The commission-payouts seller tasks of the dashboard (dashboards upgrade, phase 1, PR 6), on both Market
 // fixtures: each use case's key and seller-state answer, the session's seller passed to the
@@ -47,7 +48,7 @@ const STALE = NOW.subtract({ hours: 48 });
 const COUNT = { count: 1, overdue: 0, oldestAt: NOW.subtract({ hours: 5 }) };
 const SELLER = id<'Seller'>(0xa3);
 const ZONE = 'Pacific/Auckland';
-const policy = new ConfigCommissionPolicy(markets);
+const policy = new ConfigCommissionPolicy(markets, new FakeTaxTopics());
 /** The Market's lead days in the seller's zone. */
 const ruleIn = (market: MarketContext, zone: string) => ({
   leadDays: policy.settings(market)!.sellerDisputeLeadDays,
@@ -203,7 +204,7 @@ describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (cod
     });
 
     it('gives the count and no date in a Market without the setting', async () => {
-      expect(await run({ policy: { settings: () => null } })).toEqual(
+      expect(await run({ policy: { settings: () => null, firstValues: () => null } })).toEqual(
         ok({ count: COUNT.count, overdue: 0, oldestAt: null }),
       );
     });

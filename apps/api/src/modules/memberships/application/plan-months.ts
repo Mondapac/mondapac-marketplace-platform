@@ -90,8 +90,8 @@ function standingOf(
 /** What the platform pays for waits for the tax adviser's answer (R12). */
 const taxIsClear = (
   deps: Pick<MembershipsDependencies, 'marketFacts'>,
-  { market }: CallContext,
-): boolean => deps.marketFacts.of(market).gstRulingConfirmed;
+  context: CallContext,
+): Promise<boolean> => deps.marketFacts.taxConfirmed(context);
 
 /** For each plan, whether its months may be offered to the buyer now. A failure offers nothing. */
 export async function planMonthsOffered(
@@ -100,8 +100,9 @@ export async function planMonthsOffered(
   accountId: Id<'Account'>,
   planIds: readonly Id<'MembershipPlan'>[],
 ): Promise<readonly boolean[]> {
-  if (planIds.length === 0 || !taxIsClear(deps, context)) return planIds.map(() => false);
+  if (planIds.length === 0) return [];
   try {
+    if (!(await taxIsClear(deps, context))) return planIds.map(() => false);
     const { programs } = await readMember(deps, context, { kind: 'buyer', accountId });
     return planIds.map((planId) =>
       programs.some((member) => standingOf(member, planId) === 'open'),
@@ -222,7 +223,10 @@ export async function givePlanMonths(
     }
     const { snapshot } = read.value;
     if (!isSound(order)) return refuse('validation.failed');
-    if (!taxIsClear(deps, context)) return refuse('memberships.tax-not-confirmed');
+    const isClear = await taxIsClear(deps, context).catch(() => null);
+    // A fault is no answer: points are never refused for good over it.
+    if (isClear === null) return unclear('memberships.unavailable');
+    if (!isClear) return refuse('memberships.tax-not-confirmed');
     if (Temporal.Instant.compare(now, order.requestedAt.add({ hours: LATEST_HOURS })) > 0) {
       return refuse('memberships.months-late');
     }

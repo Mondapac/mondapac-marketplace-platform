@@ -4,7 +4,7 @@ import { ListStaleRedemptions } from './use-cases/list-stale-redemptions.use-cas
 import { SettleRedemptions } from './use-cases/settle-redemptions.use-case';
 import { money, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
-import type { PromotionRecord } from '../domain/promotion';
+import { CREATABLE_TYPES, type PromotionRecord } from '../domain/promotion';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -107,6 +107,7 @@ import { ViewFirstOrderSettings } from './use-cases/view-first-order-settings.us
 import { ViewPromotion } from './use-cases/view-promotion.use-case';
 import { ViewPromotionFormOptions } from './use-cases/view-promotion-form-options.use-case';
 import { ViewPromotionsSettings } from './use-cases/view-promotions-settings.use-case';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // The promotions core in memory on both Market fixtures (AU: step-up at 200 000, new seller under
 // 30 days, review above 50%; ZZ: 300 000, 14 days, 40%, its tax ruling confirmed): the switch (off
@@ -145,9 +146,10 @@ class RecordingAudit implements AuditWriter {
 
 describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) => {
   const market = testMarketContext(code, 'default');
+  const taxAnswered = taxAnsweredIn(market.marketId);
   const config = markets.get(market.marketId);
   const rules = config.promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const currency = policy.settings(market)!.currency;
   const DAY = { hours: 24 };
 
@@ -272,6 +274,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       sellerActivity: activity,
       priceHistory: history,
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
@@ -308,7 +311,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     reward: { kind: 'PERCENT', bps: 500 },
     budgetMinor: '100000',
     // A Market whose tax ruling is open keeps platform money in test mode.
-    testMode: !rules.gstRulingConfirmed,
+    testMode: !taxAnswered,
     ...extra,
   });
 
@@ -736,7 +739,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           value: {
             counts: { all: 1, active: 1 },
             budgetWarnings: 2,
-            testMode: !rules.gstRulingConfirmed,
+            testMode: !taxAnswered,
           },
         });
       });
@@ -1156,7 +1159,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
 
     it('keeps platform money in test mode while the tax ruling is open', async () => {
       const live = await make(CreatePromotion).execute(admin(), platformCart({ testMode: false }));
-      if (rules.gstRulingConfirmed) expect(live.ok).toBe(true);
+      if (taxAnswered) expect(live.ok).toBe(true);
       else {
         expect(live).toMatchObject({
           ok: false,
@@ -2371,7 +2374,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
 
       it('holds the discount to the standard commission of the Market, and says so', async () => {
-        const standard = policy.settings(market)!.standardCommission!;
+        const standard = {
+          rateBps: 1500,
+          taxRateBps: policy.settings(market)!.provisionalTaxRateBps!,
+        };
         const big = await tryIt(platformCart({ reward: { kind: 'PERCENT', bps: 5000 } }));
         const base = policy.settings(market)!.pricesIncludeTax
           ? (20000 * 10000) / (10000 + standard.taxRateBps)
@@ -2436,7 +2442,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(options.ok && options.value).toEqual({
         currency,
         timeZone: config.timezone,
-        testModeOnly: !rules.gstRulingConfirmed,
+        testModeOnly: !taxAnswered,
+        testModeTypes: taxAnswered ? [] : [...CREATABLE_TYPES],
         gifts: false,
         stepUpAbove: BigInt(rules.platformBudgetStepUpMinor),
         sellerMaxDiscountBps: rules.sellerMaxDiscountBps,
@@ -2567,7 +2574,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await view('metro')).toEqual({ ok: true, value: null });
       freeShipping.row = freeDeliveryOn({ defaultThresholdMinor: marketDefault });
       const answer = await view('metro');
-      if (!rules.gstRulingConfirmed) {
+      if (!taxAnswered) {
         expect(answer).toEqual({ ok: true, value: null });
         return;
       }
@@ -2594,7 +2601,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         thresholdMinor: 2500n,
       });
       const answer = await view('metro', [SELLER, SELLER_2]);
-      if (!rules.gstRulingConfirmed) {
+      if (!taxAnswered) {
         expect(answer).toEqual({ ok: true, value: null });
         return;
       }
@@ -2788,7 +2795,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         oncePerCustomer: false,
         limitedAreas: false,
         limitedItems: false,
-        live: rules.gstRulingConfirmed,
+        live: taxAnswered,
       });
       expect(answer.value.endsAt?.toString()).toBe(T0.add(DAY).toString());
       // Never a budget, a code or a funding split.
@@ -2849,7 +2856,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         minSpend: { amount: 3500n, currency },
         audience: 'first-order',
         oncePerCustomer: true,
-        live: rules.gstRulingConfirmed,
+        live: taxAnswered,
       });
     });
 
@@ -2868,10 +2875,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         return answer.ok && answer.value?.live;
       };
       await save({ kind: 'FIXED', amountMinor: '1000' });
-      expect(await liveWith(49_000n)).toBe(rules.gstRulingConfirmed);
+      expect(await liveWith(49_000n)).toBe(taxAnswered);
       expect(await liveWith(49_001n)).toBe(false);
       await save({ kind: 'PERCENT', percentBps: 500, capMinor: '2000' });
-      expect(await liveWith(48_000n)).toBe(rules.gstRulingConfirmed);
+      expect(await liveWith(48_000n)).toBe(taxAnswered);
       expect(await liveWith(48_001n)).toBe(false);
     });
 
@@ -2909,7 +2916,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
     // A Market whose GST ruling is open keeps platform promotions in test mode: a slide may not
     // follow a test one (Mohammad, PR 1.5 must 4), so those Markets are checked with the first-order
     // discount, which is held for the ruling instead.
-    const ruled = rules.gstRulingConfirmed;
+    const ruled = taxAnswered;
 
     it('stands a platform promotion with its name and facts, never a code or a budget', async () => {
       const id = await create({ endsAt: T0.add(DAY).toString(), capMinor: '2000' });
@@ -3044,7 +3051,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       if (!created.ok) throw new Error(`create failed: ${created.error.code}`);
       return created.value.id;
     };
-    const ruled = rules.gstRulingConfirmed;
+    const ruled = taxAnswered;
 
     it('lists them with why one is not shown, never a code, an ended one or a seller sale', async () => {
       const open = await create({ name: 'Spring cart' });
@@ -3115,7 +3122,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       if (!answer.ok) return;
       // The platform's money is advertised only once the Market's tax ruling allows it.
       expect(answer.value.map((offer) => offer.ref)).toEqual(
-        rules.gstRulingConfirmed ? [{ kind: 'promotion', id: open }] : [],
+        taxAnswered ? [{ kind: 'promotion', id: open }] : [],
       );
       expect(answer.value.every((offer) => offer.live)).toBe(true);
       clock.set(T0.add({ hours: 48 }));
@@ -3137,7 +3144,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         offer.ref.kind === 'promotion' ? [offer.ref.id] : [],
       );
       expect(ids).not.toContain(other);
-      if (rules.gstRulingConfirmed) expect(ids.sort()).toEqual([everyone, aimed].sort());
+      if (taxAnswered) expect(ids.sort()).toEqual([everyone, aimed].sort());
     });
 
     it('refuses a malformed store id, and answers disabled with the switch off', async () => {
@@ -3342,7 +3349,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       // A zone limit is not for every buyer (no such cart discount can be made; the read is defensive).
       const zoned = await platform({ sellerIds: [SELLER] });
       promotions.records.set(zoned, { ...promotions.records.get(zoned)!, zones: ['metro'] });
-      const paid = rules.gstRulingConfirmed;
+      const paid = taxAnswered;
       expect(await list()).toEqual(
         paid ? [{ sellerId: SELLER_2, productIds: [], needsEveryProduct: false, terms: null }] : [],
       );
@@ -3357,9 +3364,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await list()).toEqual([]);
       const opted = await make(SetCoFundingOptIn).execute(seller(), joinOf(id));
       expect(opted.ok).toBe(true);
-      expect((await list()).map((offer) => offer.sellerId)).toEqual(
-        rules.gstRulingConfirmed ? [SELLER] : [],
-      );
+      expect((await list()).map((offer) => offer.sellerId)).toEqual(taxAnswered ? [SELLER] : []);
     });
 
     it('answers disabled with the switch off', async () => {
@@ -3595,7 +3600,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           funding: 'CO_FUNDED',
           platformSplitBps: 5000,
           testMode: false,
-          ...(rules.gstRulingConfirmed ? {} : { testMode: true }),
+          ...(taxAnswered ? {} : { testMode: true }),
         }),
       );
       if (!created.ok) throw new Error('create failed');
@@ -3608,7 +3613,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       expect(await priceOf()).toBeNull();
       // One an admin set apart from the commission limit is shown, where the platform may pay.
       change(created.value.id, { specialCampaign: true });
-      expect(await priceOf()).toBe(rules.gstRulingConfirmed ? 950n : null);
+      expect(await priceOf()).toBe(taxAnswered ? 950n : null);
     });
 
     it('ignores a unit in another currency, and refuses a list that is too long', async () => {
@@ -3805,8 +3810,8 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         await make(SetCoFundingOptIn).execute(seller(), joinOf(promotionId));
         const live = await edit(promotionId, { testMode: false });
         // Without the tax ruling test mode cannot end, so nobody is taken out.
-        expect(live.ok).toBe(rules.gstRulingConfirmed);
-        expect(await liveOptIns(promotionId)).toEqual(rules.gstRulingConfirmed ? [] : [SELLER]);
+        expect(live.ok).toBe(taxAnswered);
+        expect(await liveOptIns(promotionId)).toEqual(taxAnswered ? [] : [SELLER]);
       });
 
       it('withdraws every opt-in when the budget of a co-funded campaign is raised, not lowered', async () => {
@@ -4050,7 +4055,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
           value: {
             currency,
             enabled: false,
-            waitingFor: rules.gstRulingConfirmed ? null : 'tax-ruling',
+            waitingFor: taxAnswered ? null : 'tax-ruling',
             mode: 'WHOLE_CART',
             defaultMinor: marketDefault,
             sellerDefaultMinor: marketDefault,
@@ -4358,7 +4363,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
         );
         expect(quoted.ok).toBe(true);
         if (!quoted.ok) return;
-        expect(quoted.value.shipping[0]!.discount).toBe(rules.gstRulingConfirmed ? 900n : 0n);
+        expect(quoted.value.shipping[0]!.discount).toBe(taxAnswered ? 900n : 0n);
       });
 
       it("frees only a seller's own delivery in the quote, from that seller's goods", async () => {

@@ -8,7 +8,7 @@ import type {
 } from '../contracts/promotions-points.facade';
 import { PromotionCreated } from '../domain/audit';
 import { isPast, type CouponRecord } from '../domain/coupon';
-import { parseDraft, type PromotionRecord } from '../domain/promotion';
+import { parseDraft, type PromotionRecord, taxAllowsType } from '../domain/promotion';
 import { checkoutCustomerOf } from './caller';
 import { couponRefusal, forgetGone, grantCouponInUnit, idOf, invalid } from './coupon-flow';
 import type { PromotionsFailure } from './failures';
@@ -36,7 +36,7 @@ function giftRefusal(
   gift: PointsCouponGift,
   now: Temporal.Instant,
 ): string | null {
-  if (!settings.rules.gstRulingConfirmed) return 'promotions.tax-ruling-pending';
+  if (!taxAllowsType(settings.rules, 'BATCH_CODE')) return 'promotions.tax-ruling-pending';
   const most = settings.pointsRewardMaxMinor;
   if (most === null || gift.minSpendMinor < 0n) return 'promotions.not-offered';
   if (gift.kind === 'AMOUNT' && (gift.amountMinor < 1n || gift.amountMinor > most)) {
@@ -116,7 +116,7 @@ async function tryToMake(
 ): Promise<Result<MakePointsCouponAnswer, PromotionsFailure>> {
   const { market } = context;
   const { gift, days, requestedAt, currency } = input;
-  const switched = await activeSettings(deps, context);
+  const switched = await activeSettings(deps, context, 'unavailable');
   if (!switched.ok) return refuseWhenOff(switched.error);
   const settings = switched.value;
   // Without the key of the stored hashes nothing can be made until it is back.
