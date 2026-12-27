@@ -394,7 +394,10 @@ export function HeldMoneyList({
                     hold: { holdId, reason: row.reason, sellerOrderId: row.sellerOrderId },
                     about: {
                       store: storeOf(row),
-                      amount: formatMinor(row.amount.amountMinor, row.amount.currency, locale),
+                      amount:
+                        BigInt(row.amount.amountMinor) === 0n
+                          ? 'none'
+                          : formatMinor(row.amount.amountMinor, row.amount.currency, locale),
                       order:
                         row.sellerOrderId === null
                           ? null

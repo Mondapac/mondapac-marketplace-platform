@@ -55,7 +55,7 @@ A blocked seller leaves the list after the next payout run that can pay. Until t
    The window also says whose money it is and how much.
 3. Select **Release hold** and enter your two-step code.
 
-The money can go out in the next payout run. A release cannot be undone, but you can place a new hold on the page of the seller. There is no release for many rows at once.
+The money can go out in the first payout run after it is due. A release cannot be undone, but you can place a new hold on the page of the seller. There is no release for many rows at once.
 
 ## Remind a seller
 

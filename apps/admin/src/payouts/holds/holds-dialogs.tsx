@@ -26,6 +26,7 @@ export type HoldAsk =
 
 export interface ReleaseAbout {
   readonly store: string;
+  /** `none`: the row counts no money, so the dialog names none. */
   readonly amount: string;
   /** Null: the hold is over the whole seller. */
   readonly order: string | null;

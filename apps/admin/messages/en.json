@@ -19412,9 +19412,9 @@
         },
         "release-body": "Release the {reason} hold on {covers}? The money it covers can be paid out in the next payout.",
         "release-about": {
-          "order": "Release the {reason} hold on order {order} of {store}? It holds {amount}.",
-          "seller": "Release the {reason} hold on all payouts of {store}? It holds {amount}.",
-          "next": "The money can be paid out in the next payout.",
+          "order": "Release the {reason} hold on order {order} of {store}?{amount, select, none {} other { It holds {amount}.}}",
+          "seller": "Release the {reason} hold on all payouts of {store}?{amount, select, none {} other { It holds {amount}.}}",
+          "next": "The money can be paid out once it is due.",
           "stays": "Another hold also stops this money, so it stays held."
         },
         "release-reason-label": "Reason for releasing",

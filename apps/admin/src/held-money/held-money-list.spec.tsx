@@ -370,7 +370,7 @@ describe('the row actions', () => {
     expect(
       within(dialog).getByText(/^Release the .+ hold on .+\? It holds \$/).textContent,
     ).toContain(STORE);
-    expect(within(dialog).getByText('The money can be paid out in the next payout.')).toBeTruthy();
+    expect(within(dialog).getByText('The money can be paid out once it is due.')).toBeTruthy();
     fireEvent.change(within(dialog).getByRole('combobox', { hidden: true }), {
       target: { value: 'review-complete' },
     });
@@ -388,13 +388,15 @@ describe('the row actions', () => {
   });
 
   it('says that the money stays held when another hold stops it too', async () => {
-    answer = () => pageOf([held({ alsoStopped: true })]);
+    answer = () =>
+      pageOf([held({ alsoStopped: true, amount: { amountMinor: '0', currency: 'AUD' } })]);
     mount();
     await openMenu();
     fireEvent.click(screen.getByRole('menuitem', { name: 'Release hold…' }));
     expect(
       await screen.findByText('Another hold also stops this money, so it stays held.'),
     ).toBeTruthy();
+    expect(screen.getByText(/^Release the .+ hold on .+\?$/).textContent).toContain(STORE);
   });
 });
 
