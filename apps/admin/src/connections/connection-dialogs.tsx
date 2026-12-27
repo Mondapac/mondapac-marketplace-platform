@@ -280,7 +280,9 @@ export function RemoveDialog({
     async () => {
       await onDone();
       toast.success(
-        t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`),
+        t(how === 'leaked' && fromServer ? 'remove.done-leaked-server' : `remove.done-${how}`, {
+          provider: providerOf(t, connection.service),
+        }),
       );
     },
     onOutdated,

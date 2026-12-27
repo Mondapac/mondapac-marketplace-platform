@@ -34766,7 +34766,7 @@
           "The switch can go on only when the server is set up and the last test of the key worked.",
           "If the key is removed while this is on, no email goes out until you add a key.",
           "The test goes to your own address only. You can send five an hour.",
-          "After a bounce we stop email to that address for 180 days, but codes and password links for one day only. After a spam complaint we stop marketing, cart reminders and review requests.",
+          "After a bounce we stop email to that address for 180 days, but codes and password links for one day only. After a spam complaint we stop marketing, cart reminders and review requests until you select Send again.",
           "We keep a one-way mark of a blocked address, never the address itself."
         ],
         "related": [
@@ -43627,7 +43627,7 @@
       "none": "We are not stopping any email to this address.",
       "found": "Some emails to this address are stopped",
       "reason": {
-        "bounce": "Bounced on {at}. Order emails and marketing are stopped for 180 days from then. Codes, password links, invitations and account warnings were stopped for one day only.",
+        "bounce": "Bounced on {at}. Order emails and marketing are stopped for 180 days from then. Codes, password links, invitations and account warnings are stopped for the first day only.",
         "complaint": "Marked as spam on {at}. Marketing, cart reminders and review requests are stopped until you select Send again."
       },
       "release": "Send again",
@@ -43757,8 +43757,8 @@
       "previous-confirm": "Delete now",
       "confirm": "Remove key",
       "done-remove": "Key removed.",
-      "done-leaked": "Key deleted. Cancel it at the service too.",
-      "done-leaked-server": "Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server."
+      "done-leaked": "Key deleted. Cancel it at {provider} too.",
+      "done-leaked-server": "Key no longer used here. Cancel it at {provider}, and ask a developer to delete it from the server."
     },
     "history": {
       "title": "History",

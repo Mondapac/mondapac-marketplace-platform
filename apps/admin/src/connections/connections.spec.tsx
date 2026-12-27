@@ -384,7 +384,7 @@ describe('a service with a key', () => {
 
   it.each([
     ['remove', "I don't need it", 'Key removed.'],
-    ['leaked', 'It leaked', 'Key deleted. Cancel it at the service too.'],
+    ['leaked', 'It leaked', 'Key deleted. Cancel it at ABN Lookup too.'],
   ])('asks before it takes the key away (%s)', async (command, choice, said) => {
     answers({ ...EMPTY, version: 3, reason: 'removed' });
     guarded.mockResolvedValueOnce({ ok: true, status: 200, body: {} });
@@ -415,7 +415,7 @@ describe('a service with a key', () => {
     expect(within(dialog).getByText(/ask a developer to delete it from the server/)).toBeTruthy();
     press('Remove key', dialog);
     await expectToast(
-      'Key no longer used here. Cancel it at the service, and ask a developer to delete it from the server.',
+      'Key no longer used here. Cancel it at ABN Lookup, and ask a developer to delete it from the server.',
     );
   });
 
@@ -429,7 +429,7 @@ describe('a service with a key', () => {
     expect(within(dialog).queryByRole('radio')).toBeNull();
     expect(guarded).not.toHaveBeenCalled();
     press('Delete now', dialog);
-    await expectToast('Key deleted. Cancel it at the service too.');
+    await expectToast('Key deleted. Cancel it at ABN Lookup too.');
     expect(guarded.mock.calls[0]?.[1]).toBe(`${BASE}/abn-lookup/leaked`);
   });
 

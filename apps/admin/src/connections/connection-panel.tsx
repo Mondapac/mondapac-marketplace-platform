@@ -167,7 +167,7 @@ export function ConnectionPanel({
   const inUseHelp =
     connection.inUse === 'off'
       ? t('in-use-help')
-      : has || reason === 'starting'
+      : has || reason === 'starting' || connection.blockedBy !== null
         ? undefined
         : t(`${words}.on-without-key`);
   const blocked =
