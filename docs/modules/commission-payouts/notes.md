@@ -403,7 +403,8 @@ reason the last run wrote. No amount is stored: `PrismaHeldMoneyReader` works th
 - **Each order is counted in one row**, so rows add up: the oldest hold on the order, else the oldest hold over the
   seller, else the blocked seller. A hold whose money another row carries says so (`alsoStopped`).
 - **A blocked seller** counts only what is due now (delivered and past its hold days) less what it owes; at 0 or less there is
-  no row. A seller the run calls paused because of a hold has only the hold's row. `not-eligible` is left out: a suspension has its hold.
+  no row. A hold over a whole seller counts every open order, delivered or not, less what the seller owes, never below 0.
+  A seller the run calls paused because of a hold has only the hold's row. `not-eligible` is left out: a suspension has its hold.
 - **Since** is the placement of a hold, or the moment the oldest due order became payable.
 - **Limits:** 5,000 holds and 5,000 blocked sellers are read, the rest is said (`capped`); an export then refuses.
   Filters, sort and pages run in memory, because the amount is not in the database.

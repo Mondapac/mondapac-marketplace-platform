@@ -113,9 +113,12 @@ export class ConnectedAccountCheckBody {
   outcome!: string;
 
   @ApiProperty({
-    description: 'False when the bank account could not be compared with the one on record.',
+    type: Boolean,
+    nullable: true,
+    description:
+      'False when the bank account could not be compared with the one on record. Null for `recent`.',
   })
-  bankCompared!: boolean;
+  bankCompared!: boolean | null;
 
   @ApiProperty({ type: ConnectedAccountDetailBody })
   account!: ConnectedAccountDetailBody;

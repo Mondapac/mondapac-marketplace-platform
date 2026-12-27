@@ -58,7 +58,7 @@ Lina writes that she gave Stripe her last document. Sara searches "Lina", opens 
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Stripe could not be reached. Nothing changed. Try again." | Stripe did not answer | Try again in a few minutes |
-| "Account checked, but its bank account could not be compared with the last one." | The check worked, but one part of it did not | Try again later. If it stays, tell the developers |
+| "… its bank account could not be compared with the last one." | Stripe shows no bank account, or the comparison did not work | Look at the account in Stripe. If it has a bank account, tell the developers |
 | "This seller was already reminded today." | An admin sent the reminder of today | Try again tomorrow, or write to the seller yourself |
 | "Too many tries. Wait a while and try again." | There is a limit on checks and reminders in an hour | Wait an hour |
 | "Stripe rejected this account. A reminder cannot fix that." | Stripe will not work with this account | Talk to the seller and to Stripe |

@@ -146,5 +146,8 @@ export async function storeAccountRead(
   ) {
     await deps.accounts.markRepause(market, sellerId, readAt);
   }
-  return ok({ stored: true, bankCompared: decision.kind !== 'key-missing' });
+  return ok({
+    stored: true, // Nothing was compared without the key, or when Stripe shows no bank account.
+    bankCompared: decision.kind !== 'key-missing' && decision.kind !== 'no-account',
+  });
 }

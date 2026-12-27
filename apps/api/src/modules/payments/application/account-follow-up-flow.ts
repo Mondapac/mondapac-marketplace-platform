@@ -91,8 +91,11 @@ async function admit(
 export interface AccountCheck {
   /** `recent`: a read that is only moments old, or a newer one, is shown instead of this one. */
   readonly outcome: 'checked' | 'recent';
-  /** False when the bank account could not be compared with the one on record. */
-  readonly bankCompared: boolean;
+  /**
+   * False when the bank account could not be compared with the one on record: the key is missing, or
+   * Stripe shows none. Null for `recent`: this check compared nothing.
+   */
+  readonly bankCompared: boolean | null;
   readonly account: ConnectedAccountDetail;
 }
 
@@ -131,7 +134,7 @@ export async function checkConnectedAccount(
   const { sellerId } = admitted.value;
   const answer = async (
     outcome: AccountCheck['outcome'],
-    bankCompared: boolean,
+    bankCompared: boolean | null,
   ): Promise<Result<AccountCheck, AccountCheckFailure>> => {
     const account = await viewConnectedAccount(deps, context, { sellerId });
     return account.ok ? ok({ outcome, bankCompared, account: account.value }) : account;
@@ -150,7 +153,7 @@ export async function checkConnectedAccount(
   const readAt = deps.clock.now();
   const last = found.value.lastReadAt;
   if (last !== null && readAt.since(last).total('seconds') < FRESH_READ_SECONDS) {
-    return answer('recent', true);
+    return answer('recent', null);
   }
   const read = await deps.connect.readAccount(accountRef);
   if (!read.ok || !isOnRecord(read.value, accountRef, sellerId, market)) {
@@ -169,7 +172,7 @@ export async function checkConnectedAccount(
     await auditFailedCheck(deps, context, sellerId);
     return err({ code: 'payment.provider-unavailable' });
   }
-  return answer(kept.stored ? 'checked' : 'recent', kept.bankCompared);
+  return kept.stored ? answer('checked', kept.bankCompared) : answer('recent', null);
 }
 
 const checkedEntry = (sellerId: Id<'Seller'>, outcome: (typeof ACCOUNT_CHECK_OUTCOMES)[number]) =>

@@ -138,9 +138,13 @@ export function heldRows({ holds, blocked, sellers, orders, now }: HeldFacts): H
     if (sellerOrderId !== null) {
       if (byOrder.get(sellerOrderId) === hold) amountMinor = openByOrder.get(sellerOrderId) ?? 0n;
     } else if (wholeSeller.get(sellerId) === hold) {
-      amountMinor = (sellers.get(sellerId)?.open ?? [])
-        .filter((money) => !byOrder.has(money.sellerOrderId))
-        .reduce((sum, money) => sum + money.net, 0n);
+      const money = sellers.get(sellerId);
+      const open = (money?.open ?? [])
+        .filter((item) => !byOrder.has(item.sellerOrderId))
+        .reduce((sum, item) => sum + item.net, 0n);
+      // The run takes what the seller owes out of the payout, so that part is not held for them.
+      const left = open - (money?.receivable ?? 0n);
+      amountMinor = left > 0n ? left : 0n;
     }
     return {
       key: `hold:${hold.id}`,

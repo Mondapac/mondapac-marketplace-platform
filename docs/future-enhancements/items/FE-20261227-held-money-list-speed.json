@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-held-money-list-speed",
+  "area": "admin",
+  "title": "Measure the Held money list on large data",
+  "desc": "Every page, sort or filter of Held money works the amounts out from the ledger of every held or blocked seller. Measure it on the accounting 0.6 data set; then lower HELD_READ_LIMIT or cache per Market for a short time if needed.",
+  "src": "Accounting PR 2.2, security review",
+  "date": "2026-12-27",
+  "trig": "before about 500 sellers are held or blocked at once",
+  "prio": "متوسط",
+  "status": "موکول"
+}

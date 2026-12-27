@@ -376,6 +376,8 @@ export function HeldMoneyList({
 
   // Release only when the row names it, Remind only when the seller has something to finish and was
   // not reminded today; the API decides both again.
+  const storeOf = (row: HeldRow) =>
+    row.storeName?.trim() || t('unnamed', { id: shortId(row.sellerId) });
   const rowActions = (row: HeldRow): readonly MenuItem[] => {
     const { holdId } = row;
     return [
@@ -390,6 +392,15 @@ export function HeldMoneyList({
                   ask: {
                     kind: 'release',
                     hold: { holdId, reason: row.reason, sellerOrderId: row.sellerOrderId },
+                    about: {
+                      store: storeOf(row),
+                      amount: formatMinor(row.amount.amountMinor, row.amount.currency, locale),
+                      order:
+                        row.sellerOrderId === null
+                          ? null
+                          : (row.order?.reference ?? shortId(row.sellerOrderId)),
+                      alsoStopped: row.alsoStopped,
+                    },
                   },
                 }),
             },
@@ -401,7 +412,9 @@ export function HeldMoneyList({
               id: 'remind',
               label: t('actions.remind'),
               onSelect: () =>
-                void followUp.remind(row.sellerId).then(() => load(queryNow.current, true)),
+                void followUp
+                  .remind(row.sellerId, storeOf(row))
+                  .then(() => load(queryNow.current, true)),
             },
           ]
         : []),
@@ -470,7 +483,9 @@ export function HeldMoneyList({
               answer.totalAmount.currency,
               locale,
             ),
-            strong: (chunks) => <strong className="font-medium tabular-nums">{chunks}</strong>,
+            strong: (chunks) => (
+              <strong className="text-xl font-semibold tabular-nums">{chunks}</strong>
+            ),
           })}
         </p>
       ) : null}
@@ -501,6 +516,7 @@ export function HeldMoneyList({
           actions={failure === null ? rowActions : noActions}
           selection={selection}
           access={access}
+          canRemind={canRemind}
         />
       </div>
     </div>
@@ -629,6 +645,8 @@ export function HeldMoneyList({
             onDone={() => {
               setHoldAsk(null);
               toast.success(t('released'));
+              // The row goes away with the button that opened the dialog.
+              focusList.current = true;
               void load(query, true);
             }}
             onRefused={() => void load(query, true)}

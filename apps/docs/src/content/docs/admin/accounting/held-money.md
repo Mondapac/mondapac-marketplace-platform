@@ -26,7 +26,9 @@ Some money of a seller cannot be paid out yet. A payment may be disputed, or the
 | **Blocked** | Sellers the last payout run could not pay, for example because the Stripe account is not ready |
 | **Over 14 days** | Everything that has waited longer than 14 days |
 
-The oldest money is on top. **Money held** above the list is the total of all rows that match, also those on other pages. Each order is counted once. When two holds stop the same order, one row has the amount and the other says **Also stopped by another hold**.
+The oldest money is on top. **Money held** above the list is the total of all rows that match, also those on other pages. Each order is counted once. When two holds stop the same order, one row has the amount and says **Also stopped by another hold**. The other shows $0.00 and says **Counted in another row**.
+
+The amount of a blocked seller is what is due now. The amount of a hold over a whole seller also has the orders that are not delivered yet. In both, what the seller owes Mondapac is taken off first.
 
 A blocked seller leaves the list after the next payout run that can pay. Until then, the row may say **Ready now. Waits for the next payout run.**
 
@@ -50,6 +52,7 @@ A blocked seller leaves the list after the next payout run that can pay. Until t
 
 1. Open the **Actions** menu of the row and select **Release hold…**. The menu shows it only for a hold you may release.
 2. Choose a reason, and type the short hold ID the window shows.
+   The window also says whose money it is and how much.
 3. Select **Release hold** and enter your two-step code.
 
 The money can go out in the next payout run. A release cannot be undone, but you can place a new hold on the page of the seller. There is no release for many rows at once.

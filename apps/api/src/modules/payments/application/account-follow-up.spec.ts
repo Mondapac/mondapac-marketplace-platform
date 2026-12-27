@@ -227,7 +227,10 @@ describe.each(['AU', 'ZZ'] as const)('following up a payout account in market %s
       connect.readAnswer = ok(snapshot());
       await check();
       clock.advance(Temporal.Duration.from({ seconds: 29 }));
-      expect(await check()).toMatchObject({ ok: true, value: { outcome: 'recent' } });
+      expect(await check()).toMatchObject({
+        ok: true,
+        value: { outcome: 'recent', bankCompared: null },
+      });
       expect(connect.reads).toHaveLength(1);
       expect(outcomes()).toHaveLength(1);
       clock.advance(Temporal.Duration.from({ seconds: 1 }));
@@ -338,6 +341,15 @@ describe.each(['AU', 'ZZ'] as const)('following up a payout account in market %s
       });
       expect(accounts.changes).toEqual([]);
       expect(JSON.stringify(securityEvents)).toContain('hmac-key-missing');
+    });
+
+    it('says so too when Stripe shows no bank account', async () => {
+      await linked();
+      connect.readAnswer = ok(snapshot({ defaultExternalAccountId: null }));
+      expect(await check()).toMatchObject({
+        ok: true,
+        value: { outcome: 'checked', bankCompared: false },
+      });
     });
 
     it.each([

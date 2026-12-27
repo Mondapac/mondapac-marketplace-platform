@@ -305,6 +305,7 @@ export function AccountsList({
   // account (the API decides again) and the seller's other pages.
   const rowActions = (row: AccountListRow): readonly MenuItem[] => {
     const seller = encodeURIComponent(row.sellerId);
+    const store = row.sellerName?.trim() || ta('unnamed');
     const again = () => load(queryNow.current, true);
     const items: MenuItem[] = ROW_ACTIONS.filter((action) => row.actions.includes(action)).map(
       (action) => ({
@@ -317,14 +318,14 @@ export function AccountsList({
       items.push({
         id: 'check',
         label: t('actions.check'),
-        onSelect: () => void followUp.check(row.sellerId).then(again),
+        onSelect: () => void followUp.check(row.sellerId, store).then(again),
       });
     }
     if (access.followUp && canRemind(row)) {
       items.push({
         id: 'remind',
         label: t('actions.remind'),
-        onSelect: () => void followUp.remind(row.sellerId),
+        onSelect: () => void followUp.remind(row.sellerId, store),
       });
     }
     if (access.sellers) {

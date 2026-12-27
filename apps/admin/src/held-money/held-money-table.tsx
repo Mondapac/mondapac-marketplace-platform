@@ -48,10 +48,12 @@ function NextStep({
   row,
   zone,
   access,
+  canRemind,
 }: {
   readonly row: HeldRow;
   readonly zone: string;
   readonly access: HeldAccess;
+  readonly canRemind: boolean;
 }) {
   const t = useTranslations('held-money.next');
   const locale = useLocale();
@@ -64,6 +66,7 @@ function NextStep({
       label
     );
   const openSeller = () => link(sellerHref(row.sellerId), t('open-seller'), access.sellers);
+  const review = () => t(row.actions.includes('release') ? 'review' : 'waits-release');
   const waiting = (): ReactNode => {
     const until = row.account?.coolingOffUntil ?? null;
     if (until === null) return t('ends-itself');
@@ -94,6 +97,8 @@ function NextStep({
               {t('rejected')} {open}
             </>
           );
+        case 'remindable':
+          return t(canRemind ? 'remindable' : 'seller-finishes');
         default:
           return t(state);
       }
@@ -123,12 +128,18 @@ function NextStep({
         ? t('ends-itself')
         : link(`/orders/${encodeURIComponent(row.order.orderId)}`, t('open-order'), true);
     case 'admin-review':
-      return t('review');
+      return review();
     case 'bank-change':
-      return t(row.origin === 'admin' ? 'review' : 'ends-itself');
+      return row.origin === 'admin' ? review() : t('ends-itself');
+    case 'seller-suspended':
+      return (
+        <>
+          {openSeller()}
+          {row.actions.includes('release') ? ` ${t('or-release')}` : null}
+        </>
+      );
     case 'zone-missing':
     case 'payouts-paused':
-    case 'seller-suspended':
     case null:
       return openSeller();
   }
@@ -149,6 +160,7 @@ export function HeldMoneyTable({
   skeletonRows,
   actions,
   access,
+  canRemind,
 }: {
   readonly rows: readonly HeldRow[];
   readonly columns: readonly OptionalColumn[];
@@ -158,6 +170,7 @@ export function HeldMoneyTable({
   readonly skeletonRows?: number;
   readonly actions: (row: HeldRow) => readonly MenuItem[];
   readonly access: HeldAccess;
+  readonly canRemind: boolean;
 }) {
   const t = useTranslations('held-money');
   const locale = useLocale();
@@ -227,7 +240,9 @@ export function HeldMoneyTable({
         <span className="flex flex-col">
           <span className="font-medium tabular-nums">{money(row.amount)}</span>
           {row.alsoStopped ? (
-            <span className="text-sm text-fg-muted">{t('also-stopped')}</span>
+            <span className="text-sm text-fg-muted">
+              {t(BigInt(row.amount.amountMinor) === 0n ? 'counted-elsewhere' : 'also-stopped')}
+            </span>
           ) : null}
         </span>
       ),
@@ -242,7 +257,7 @@ export function HeldMoneyTable({
       id: 'next',
       header: t('col.next'),
       headClassName: 'min-w-48',
-      cell: (row) => <NextStep row={row} zone={zone} access={access} />,
+      cell: (row) => <NextStep row={row} zone={zone} access={access} canRemind={canRemind} />,
     },
     ...columns.map((column): SuperColumn<HeldRow> => ({
       id: column,

@@ -272,6 +272,21 @@ describe('the Held money list', () => {
     expect(screen.getByText('Also stopped by another hold')).toBeTruthy();
   });
 
+  it('says that another row has the money of a hold with none', async () => {
+    answer = () =>
+      pageOf([held({ alsoStopped: true, amount: { amountMinor: '0', currency: 'AUD' } })]);
+    mount();
+    expect(await screen.findByText('Counted in another row')).toBeTruthy();
+    expect(screen.queryByText('Also stopped by another hold')).toBeNull();
+  });
+
+  it('names no action this admin does not have', async () => {
+    answer = () => pageOf([row(), held({ actions: [] })]);
+    mount({ canRemind: false });
+    expect(await screen.findByText('The seller must finish the account.')).toBeTruthy();
+    expect(screen.getByText('Waits for an admin to release it.')).toBeTruthy();
+  });
+
   it('shows no link to a page this admin cannot open', async () => {
     answer = () => pageOf([held({ reason: 'dispute', disputeId: DISPUTE, actions: [] })]);
     mount({}, { sellers: false, accounts: false, disputes: false });
@@ -314,7 +329,7 @@ describe('the row actions', () => {
     const before = listUrls().length;
     fireEvent.click(screen.getByRole('menuitem', { name: 'Remind seller' }));
     expect(
-      await screen.findByText('Reminder requested. The store owner will get an email.'),
+      await screen.findByText(/^Reminder for .+ requested\. The store owner will get an email\.$/),
     ).toBeTruthy();
     expect(call).toHaveBeenCalledWith(
       'POST',
@@ -351,6 +366,11 @@ describe('the row actions', () => {
     expect(await openMenu()).toEqual(['Release hold…', 'Open seller']);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Release hold…' }));
     const dialog = await screen.findByRole('dialog', { name: 'Release this payout hold?' });
+    // Whose money and how much, in the words of the row, and what the release does.
+    expect(
+      within(dialog).getByText(/^Release the .+ hold on .+\? It holds \$/).textContent,
+    ).toContain(STORE);
+    expect(within(dialog).getByText('The money can be paid out in the next payout.')).toBeTruthy();
     fireEvent.change(within(dialog).getByRole('combobox', { hidden: true }), {
       target: { value: 'review-complete' },
     });
@@ -365,6 +385,16 @@ describe('the row actions', () => {
       { reason: 'review-complete' },
       'csrf-1',
     );
+  });
+
+  it('says that the money stays held when another hold stops it too', async () => {
+    answer = () => pageOf([held({ alsoStopped: true })]);
+    mount();
+    await openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Release hold…' }));
+    expect(
+      await screen.findByText('Another hold also stops this money, so it stays held.'),
+    ).toBeTruthy();
   });
 });
 

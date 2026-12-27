@@ -15242,7 +15242,7 @@
       "title": "Seller accounts",
       "no-access": "You don't have access to seller accounts.",
       "no-access-title": "You don't have access to this page",
-      "not-found": "We couldn't find a connected account for this seller.",
+      "not-found": "We couldn't find a seller account for this seller.",
       "not-found-title": "Account not found",
       "back-home": "Back to dashboard",
       "tabs": "Seller accounts by status",
@@ -15272,7 +15272,7 @@
       "past-due": "Past due",
       "loading": "Loading seller accounts…",
       "error": {
-        "unavailable": "We couldn't load the connected accounts. Try again."
+        "unavailable": "We couldn't load the seller accounts. Try again."
       },
       "field": {
         "past-due": "Past due",
@@ -15286,12 +15286,12 @@
         "unknown": "Change"
       },
       "detail": {
-        "page-title": "Connected account",
+        "page-title": "Seller account",
         "title": "Account",
         "changes": "Change history",
         "no-changes": "No changes recorded.",
         "past-due": "Stripe is waiting for details that were due already. Payouts may stop until the seller adds them.",
-        "back": "Back to connected accounts",
+        "back": "Back to seller accounts",
         "past-due-title": "Requirements past due",
         "check": "Check now",
         "remind": "Remind seller",
@@ -15415,14 +15415,16 @@
     },
     "follow-up": {
       "check": {
-        "done": "Account checked. The details are up to date.",
-        "recent": "This account was checked a moment ago. Showing that result.",
-        "bank-not-compared": "Account checked, but its bank account could not be compared with the last one. Try again later.",
-        "failed": "The account could not be checked. Try again."
+        "running": "Checking the account of {store} at Stripe…",
+        "done": "Account of {store} checked. You see what Stripe says now.",
+        "recent": "The account of {store} was checked a moment ago. Showing that result.",
+        "bank-not-compared": "Account of {store} checked, but its bank account could not be compared with the last one. Look at the account in Stripe.",
+        "failed": "The account of {store} could not be checked. Try again."
       },
       "remind": {
-        "done": "Reminder requested. The store owner will get an email.",
-        "failed": "The reminder could not be requested. Try again."
+        "running": "Requesting the reminder for {store}…",
+        "done": "Reminder for {store} requested. The store owner will get an email.",
+        "failed": "The reminder for {store} could not be requested. Try again."
       },
       "refused": {
         "reminded-today": "This seller was already reminded today. You can remind them again tomorrow.",
@@ -19409,6 +19411,12 @@
           "review-complete": "Review complete"
         },
         "release-body": "Release the {reason} hold on {covers}? The money it covers can be paid out in the next payout.",
+        "release-about": {
+          "order": "Release the {reason} hold on order {order} of {store}? It holds {amount}.",
+          "seller": "Release the {reason} hold on all payouts of {store}? It holds {amount}.",
+          "next": "The money can be paid out in the next payout.",
+          "stays": "Another hold also stops this money, so it stays held."
+        },
         "release-reason-label": "Reason for releasing",
         "suspended-note": "A suspended seller's hold is never released by the system. Only an admin can release it.",
         "cancel": "Cancel",
@@ -19741,6 +19749,7 @@
     "row-name": "{store}, {why}",
     "total": "Money held: <strong>{amount}</strong>",
     "also-stopped": "Also stopped by another hold",
+    "counted-elsewhere": "Counted in another row",
     "col": {
       "seller": "Seller",
       "why": "Why",
@@ -19769,6 +19778,7 @@
     },
     "next": {
       "remindable": "Remind the seller",
+      "seller-finishes": "The seller must finish the account.",
       "reminded-today": "Reminded today",
       "in-review": "Stripe is checking. Nothing to do now.",
       "rejected": "Rejected by Stripe.",
@@ -19782,7 +19792,9 @@
       "second-factor": "The store owner must turn on two-step sign-in.",
       "ends": "Nothing to do. Ends",
       "ends-itself": "Nothing to do. Ends by itself.",
-      "review": "Review or release"
+      "review": "Review or release",
+      "waits-release": "Waits for an admin to release it.",
+      "or-release": "or release the hold"
     },
     "scope": {
       "seller": "Whole seller",

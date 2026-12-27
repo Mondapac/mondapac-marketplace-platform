@@ -8,7 +8,8 @@ import type { ConnectedAccountDetail, ConnectedAccountRow } from './types.ts';
 
 export interface AccountCheck {
   readonly outcome: 'checked' | 'recent';
-  readonly bankCompared: boolean;
+  /** Null for `recent`: that check compared nothing. */
+  readonly bankCompared: boolean | null;
   readonly account: ConnectedAccountDetail;
 }
 
@@ -68,16 +69,22 @@ const CALM: readonly Refusal[] = [...NOT_NEEDED, 'not-started'];
 
 /**
  * Check now (read one account at Stripe) and Remind seller (one mail to the store owner, at most
- * one a day). Each says its outcome in a toast; a second press while one runs does nothing.
+ * one a day). Each says that it runs and then its outcome in one toast, with the store's name; a
+ * second press of the same action on the same seller does nothing while it runs.
  * `check` answers the account it read, `remind` whether the seller is reminded today: null and
  * false when it did not work.
  */
 export function useAccountFollowUp(csrfToken: string) {
   const t = useTranslations('payments.follow-up');
-  const busy = useRef(false);
+  const busy = useRef(new Set<string>());
 
-  async function run<T>(sellerId: string, action: 'check' | 'remind'): Promise<T | Refusal | null> {
+  async function run<T>(
+    sellerId: string,
+    store: string,
+    action: 'check' | 'remind',
+  ): Promise<T | Refusal | null> {
     const id = `account-${action}-${sellerId}`;
+    toast.loading(t(`${action}.running`, { store }), { id });
     const result = await callApi<T>(
       'POST',
       `payments/admin/connected-accounts/${encodeURIComponent(sellerId)}/${action}`,
@@ -91,37 +98,50 @@ export function useAccountFollowUp(csrfToken: string) {
     }
     const refusal = refusalOf(result.failure);
     const say = refusal !== null && CALM.includes(refusal) ? toast.info : toast.error;
-    say(t(refusal === null ? `${action}.failed` : `refused.${refusal}`), { id });
+    say(refusal === null ? t(`${action}.failed`, { store }) : t(`refused.${refusal}`), {
+      id,
+      description: refusal === null ? undefined : store,
+    });
     return refusal;
   }
-  const once = async <T>(work: () => Promise<T>, otherwise: T): Promise<T> => {
-    if (busy.current) return otherwise;
-    busy.current = true;
+  const once = async <T>(key: string, work: () => Promise<T>, otherwise: T): Promise<T> => {
+    if (busy.current.has(key)) return otherwise;
+    busy.current.add(key);
     try {
       return await work();
     } finally {
-      busy.current = false;
+      busy.current.delete(key);
     }
   };
 
   return {
-    check: (sellerId: string): Promise<ConnectedAccountDetail | null> =>
-      once(async () => {
-        const answer = await run<AccountCheck>(sellerId, 'check');
-        if (answer === null || typeof answer === 'string') return null;
-        const id = `account-check-${sellerId}`;
-        if (answer.outcome === 'recent') toast.info(t('check.recent'), { id });
-        else if (!answer.bankCompared) toast.warning(t('check.bank-not-compared'), { id });
-        else toast.success(t('check.done'), { id });
-        return answer.account;
-      }, null),
-    remind: (sellerId: string): Promise<boolean> =>
-      once(async () => {
-        const answer = await run<{ readonly state: string }>(sellerId, 'remind');
-        if (answer === 'reminded-today') return true;
-        if (answer === null || typeof answer === 'string') return false;
-        toast.success(t('remind.done'), { id: `account-remind-${sellerId}` });
-        return true;
-      }, false),
+    check: (sellerId: string, store: string): Promise<ConnectedAccountDetail | null> =>
+      once(
+        `check:${sellerId}`,
+        async () => {
+          const answer = await run<AccountCheck>(sellerId, store, 'check');
+          if (answer === null || typeof answer === 'string') return null;
+          const id = `account-check-${sellerId}`;
+          if (answer.outcome === 'recent') toast.info(t('check.recent', { store }), { id });
+          // Before the account works, having no bank account yet is normal.
+          else if (answer.bankCompared === false && answer.account.status === 'enabled') {
+            toast.warning(t('check.bank-not-compared', { store }), { id });
+          } else toast.success(t('check.done', { store }), { id });
+          return answer.account;
+        },
+        null,
+      ),
+    remind: (sellerId: string, store: string): Promise<boolean> =>
+      once(
+        `remind:${sellerId}`,
+        async () => {
+          const answer = await run<{ readonly state: string }>(sellerId, store, 'remind');
+          if (answer === 'reminded-today') return true;
+          if (answer === null || typeof answer === 'string') return false;
+          toast.success(t('remind.done', { store }), { id: `account-remind-${sellerId}` });
+          return true;
+        },
+        false,
+      ),
   };
 }

@@ -208,6 +208,19 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
     expect(page.counts).toEqual({ all: 5, held: 4, blocked: 1, 'over-14-days': 0 });
   });
 
+  it('takes what the seller owes from the money of a hold over the whole seller', async () => {
+    const owing = hold(2, { sellerId: seller(1), reason: 'seller-suspended', origin: 'system' });
+    const more = hold(1, { sellerId: seller(2), reason: 'seller-suspended', origin: 'system' });
+    owns(seller(1), [[1, 900n, 1]], 300n);
+    owns(seller(2), [[2, 900n, 1]], 1000n);
+    const page = await list();
+    expect(amounts(page)).toEqual([
+      [`hold:${owing.id}`, 600n, false],
+      [`hold:${more.id}`, 0n, false],
+    ]);
+    expect(page.totalAmount.amountMinor).toBe(600n);
+  });
+
   it('leaves out a blocked seller who has nothing due, or owes as much', async () => {
     block(seller(1), 'account-not-ready');
     block(seller(2), 'zone-missing');

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-late-account-webhook-after-check",
+  "area": "admin",
+  "title": "A late account webhook after Check now restarts the waiting time",
+  "desc": "When Check now finds a bank change before Stripe's webhook arrives, the webhook records the same change again with a new waiting time; a late first external_account.created counts as added instead of initial. Both only make money wait longer. Idea: skip an event created before lastReadAt whose hash is the same; needs Hassan's review.",
+  "src": "Accounting PR 2.2, security review",
+  "date": "2026-12-27",
+  "trig": "if admins report a waiting time that started twice",
+  "prio": "کم",
+  "status": "موکول"
+}

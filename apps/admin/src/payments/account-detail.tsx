@@ -46,15 +46,16 @@ export function AccountDetail({
       ? [{ href: `/held-money?sellerId=${seller}`, label: t('detail.held-money') }]
       : []),
   ];
+  const store = account.sellerName?.trim() || t('unnamed');
   async function check() {
     setRunning('check');
-    const read = await followUp.check(account.sellerId);
+    const read = await followUp.check(account.sellerId, store);
     if (read !== null) setAccount(read);
     setRunning(null);
   }
   async function remind() {
     setRunning('remind');
-    await followUp.remind(account.sellerId);
+    await followUp.remind(account.sellerId, store);
     setRunning(null);
   }
   return (
@@ -67,7 +68,7 @@ export function AccountDetail({
       </a>
       <div>
         <PageHeader
-          title={account.sellerName ?? t('unnamed')}
+          title={store}
           actions={
             access.followUp ? (
               <>
