@@ -8,6 +8,7 @@ import type {
   StoredAutomaticMailTimes,
 } from '../application/ports/automatic-mail.repository';
 import {
+  AUTOMATIC_MAILS,
   isAutomaticMail,
   type AutomaticMail,
   type AutomaticMailState,
