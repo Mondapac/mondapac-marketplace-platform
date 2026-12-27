@@ -25,7 +25,6 @@ import {
   MemoryTransferStore,
   RecordingPaymentsAudit,
   RecordingPaymentsOutbox,
-  fixedSigningSecrets,
   StaticPaymentsPolicy,
   TEST_WEBHOOK_SECRET,
   testKeyring,
@@ -34,7 +33,10 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { ExceljsSheetWriter, type ExportFile } from '../../../platform/list-export';
 import { PAYMENTS_STRIPE_EVENT_RERUN } from '../contracts/permissions';
-import { StripeWebhookSignature } from '../infrastructure/stripe-webhook-signature';
+import {
+  fixedSigningSecrets,
+  StripeWebhookSignature,
+} from '../infrastructure/stripe-webhook-signature';
 import {
   exportStripeEvents,
   listStripeEvents,
