@@ -203,7 +203,7 @@ describe.each(TEST_MARKETS)('commission-payouts seller tasks in market %s', (cod
     });
 
     it('gives the count and no date in a Market without the setting', async () => {
-      expect(await run({ policy: { settings: () => null } })).toEqual(
+      expect(await run({ policy: { settings: () => null, firstValues: () => null } })).toEqual(
         ok({ count: COUNT.count, overdue: 0, oldestAt: null }),
       );
     });
