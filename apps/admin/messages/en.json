@@ -3271,6 +3271,7 @@
       "done": "The seller can apply once more. The owner is emailed.",
       "error": {
         "reason-required": "Say why this seller may apply once more.",
+        "reason-invalid": "Write a note of 1 to 2000 characters, without control or direction-formatting characters.",
         "wrong-state": "This seller can already apply again, or its status changed after the page was opened.",
         "denied": "Your role can't allow one more application."
       }

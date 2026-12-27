@@ -438,7 +438,7 @@ rows (the requeue routine) and one for pruning delivered rows.
 | `state` | `text` | no | CHECK `pending`, `approved`, `rejected`, `suspended` (D 3.3) |
 | `state_changed_at` | `timestamptz(6)` | no | Returned by `sellerAccessOf` |
 | `reapply_count` | `smallint` | no | CHECK `>= 0`; the limit is Market policy |
-| `extra_reapply` | `boolean` | no | Default `false`. An admin allowed one more application past the limit (sellers R-7; 3.17) and it is not used yet. Every change of state sets it back to `false` (domain) |
+| `extra_reapply` | `boolean` | no | Default `false`. An admin allowed one more application past the limit (sellers R-7; 3.17) and it is not used yet. Every change of state sets it back to `false`. CHECK `seller_access_extra_reapply_check`: `true` only while `rejected` |
 | `registered_at` | `timestamptz(6)` | yes | When `identity.seller-registered.v1` was recorded (M4, confirmed). NULL means the 7-day purge may still delete the row |
 | `erased_at` | `timestamptz(6)` | yes | When a seller that was never approved was erased (sellers R-9; migration `20261225185400`). The row stays because `access_decisions` is append-only and points at it (RESTRICT); it holds ids, codes and instants only. CHECK `seller_access_erased_check`: set only with `registered_at` set and `state` `pending` or `rejected` |
 | `version`, `created_at` | | no | C5 |

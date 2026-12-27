@@ -257,7 +257,9 @@ export class AdminSellersController {
     description:
       "Needs identity.seller-access.view. The owner's name, masked address, address confirmed, " +
       'last sign-in and two-step sign-in on or off; the pending owner invitation (masked) while ' +
-      'there is no owner; the suspensions and reinstatements (kind, when, who; never a reason). ' +
+      'there is no owner; the suspensions and reinstatements (kind, when, who; never a reason); ' +
+      'the extra applications that were allowed (when, who, and the internal note in clear, for ' +
+      'every holder of the key). ' +
       '`reveal=true` answers the address in clear and writes one audit row in the same unit; ' +
       'without it nothing is audited. Never cached.',
   })

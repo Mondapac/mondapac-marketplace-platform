@@ -680,7 +680,7 @@ ignore line from `identity.mail.common`):
 | `change-rejected` (L)                                        | Your MondaPac business details change wasn't approved | Read the reason          |
 | `edited-by-admin`                                            | MondaPac edited your business details                 | Open your store profile  |
 | `ai-on` (L)                                                  | AI is switched on for your MondaPac shop              | none                     |
-| `reapply-allowed` (E23; owner of the text open, API needs 3) | You can submit your MondaPac application again        | Open your seller account |
+| `seller-reapply-allowed` (E23; `identity`'s, API needs 3) | You can submit your Mondapac seller application again | Sign in |
 
 ## 6. Accessibility, responsiveness, RTL and locale
 

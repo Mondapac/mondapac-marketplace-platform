@@ -18,12 +18,14 @@ const NOTE = 'Note for other admins';
 
 const dialog = () => within(screen.getByRole('dialog'));
 function openDialog() {
-  render(
+  const view = render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
+      <h1>Cedar Lane</h1>
       <AllowReapplyAction sellerId={SELLER} csrfToken="csrf" />
     </NextIntlClientProvider>,
   );
   fireEvent.click(screen.getByRole('button', { name: 'Allow one more application' }));
+  return view;
 }
 function confirmWith(reason: string) {
   fireEvent.change(dialog().getByLabelText(NOTE), { target: { value: reason } });
@@ -60,6 +62,17 @@ describe('AllowReapplyAction (sellers ux F18 step 6)', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('moves the focus to the title when the button leaves the page after success', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    const view = openDialog();
+    confirmWith('A note');
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+    screen.getByRole('button', { name: 'Allow one more application' }).focus();
+    view.rerender(<h1>Cedar Lane</h1>);
+    // The title of the page stays mounted there; here the new one takes its place.
+    expect(document.activeElement?.tagName).toBe('H1');
+  });
+
   it('sends nothing for an empty note and marks the field', async () => {
     openDialog();
     confirmWith('   ');
@@ -76,6 +89,15 @@ describe('AllowReapplyAction (sellers ux F18 step 6)', () => {
     ],
     [{ status: 403, code: 'access.denied' }, /Your role can't allow one more application/, false],
     [{ status: 503, code: 'access.unavailable' }, /could not be sent/, false],
+    [
+      {
+        status: 400,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'reason', code: 'characters' }] },
+      },
+      /Write a note of 1 to 2000 characters/,
+      false,
+    ],
   ])('says why %o was refused and keeps the note', async (failure, text, locked) => {
     call.mockResolvedValue({ ok: false, failure });
     openDialog();

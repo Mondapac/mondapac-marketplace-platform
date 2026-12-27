@@ -249,6 +249,13 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     const stored = await inUnit(market, () => sellers.findById(market, sellerId));
     expect(stored?.state).toMatchObject({ reapplyCount: 3, extraReapply: true });
 
+    // An extra application is only ever open on a rejected seller.
+    await expect(
+      sql.query(`UPDATE identity.seller_access SET state = 'approved' WHERE seller_id = $1`, [
+        sellerId,
+      ]),
+    ).rejects.toMatchObject({ code: '23514' });
+
     const list = (m: MarketContext) => inUnit(m, () => allowances.listOf(m, sellerId, 50));
     await expect(list(market)).resolves.toMatchObject([
       { id, reason: REASON, allowedByAccountId: admin },

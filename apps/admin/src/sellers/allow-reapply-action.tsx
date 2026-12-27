@@ -3,7 +3,7 @@
 import { Banner, Button, Dialog, TextAreaField, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import {
   accessProblemOf,
@@ -12,7 +12,7 @@ import {
 } from './seller-access-card.tsx';
 
 /** The refusals this action words itself; every other one reads as on the access dialog. */
-const OWN_ERRORS = ['reason-required', 'wrong-state', 'denied'] as const;
+const OWN_ERRORS = ['reason-required', 'reason-invalid', 'wrong-state', 'denied'] as const;
 
 /**
  * "Allow one more application" (sellers ux F18 step 6, dialog D3): a rejected seller that used all
@@ -35,6 +35,19 @@ export function AllowReapplyAction({
   const [problem, setProblem] = useState<AccessProblem | null>(null);
   const busy = useRef(false);
   const cancelRef = useRef<HTMLButtonElement>(null);
+  const allowed = useRef(false);
+
+  // The button leaves the page once the seller may apply again, and the focus on it would be lost:
+  // it moves to the title of the page.
+  useEffect(
+    () => () => {
+      if (!allowed.current || document.activeElement !== document.body) return;
+      const title = document.querySelector('h1');
+      title?.setAttribute('tabindex', '-1');
+      title?.focus();
+    },
+    [],
+  );
 
   function close() {
     if (pending) return;
@@ -60,6 +73,7 @@ export function AllowReapplyAction({
     busy.current = false;
     setPending(false);
     if (result.ok) {
+      allowed.current = true;
       setOpen(false);
       setReason('');
       toast.success(t('done'));

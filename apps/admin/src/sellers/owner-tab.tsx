@@ -175,7 +175,7 @@ export function OwnerTab({
             <ul className="divide-y divide-line">
               {allowances.map((entry) => (
                 <li key={entry.allowedAt} className="flex flex-col gap-1 py-3">
-                  <span className="flex flex-wrap items-center justify-between gap-3">
+                  <span className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                     <span className="text-fg">
                       {t('allowances.by', {
                         name: entry.allowedBy ?? t('suspensions.an-admin'),

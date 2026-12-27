@@ -414,7 +414,9 @@ Panel only: no API change, no migration.
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
 - **Before a Market gets a period:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); the period from counsel.
+  subscriber, and its backfill meets the trigger); the period from counsel. Also close the gap between the purge asking
+  `identity` for the last activity and its delete: an invitation, or one more application (R-7), that an admin records in
+  between is lost with the file, and the owner may already have the mail (Hassan, PR 2652).
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.

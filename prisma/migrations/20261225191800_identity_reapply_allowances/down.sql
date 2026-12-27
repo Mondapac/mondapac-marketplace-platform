@@ -4,4 +4,5 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 DROP TABLE "identity"."reapply_allowances";
+ALTER TABLE "identity"."seller_access" DROP CONSTRAINT "seller_access_extra_reapply_check";
 ALTER TABLE "identity"."seller_access" DROP COLUMN "extra_reapply";

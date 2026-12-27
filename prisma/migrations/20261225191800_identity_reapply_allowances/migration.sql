@@ -28,7 +28,10 @@ CREATE INDEX "reapply_allowances_market_id_seller_id_allowed_at_idx" ON "identit
 -- AddForeignKey
 ALTER TABLE "identity"."reapply_allowances" ADD CONSTRAINT "reapply_allowances_market_id_seller_id_fkey" FOREIGN KEY ("market_id", "seller_id") REFERENCES "identity"."seller_access"("market_id", "seller_id") ON DELETE RESTRICT ON UPDATE RESTRICT;
 
--- Hand-written from here (docs/design/data/identity.md 3.17 and section 7).
+-- Hand-written from here (docs/design/data/identity.md 3.9, 3.17 and section 7).
+ALTER TABLE "identity"."seller_access"
+  ADD CONSTRAINT "seller_access_extra_reapply_check" CHECK (NOT "extra_reapply" OR "state" = 'rejected');
+
 ALTER TABLE "identity"."reapply_allowances"
   ADD CONSTRAINT "reapply_allowances_market_id_check" CHECK ("market_id" ~ '^[A-Z][A-Z0-9_]{1,7}$'),
   ADD CONSTRAINT "reapply_allowances_tenant_id_check" CHECK ("tenant_id" ~ '^[a-z][a-z0-9-]{1,31}$');
