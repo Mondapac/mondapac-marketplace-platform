@@ -12,6 +12,9 @@ export const staffMonthLock = (accountId: Id<'Account'>, localMonth: string): st
 export const customerMonthLock = (accountId: Id<'Account'>, localMonth: string): string =>
   `customer:${accountId}:${localMonth}`;
 
+/** What the promotions one admin made give together; never held with one of the locks above. */
+export const makerLock = (accountId: Id<'Account'>): string => `maker:${accountId}`;
+
 /** Locks the rows in the order given, until the unit ends. The admin's month always comes first. */
 export async function lockCouponLimits(
   tx: ReturnType<PrismaService['tx']>,

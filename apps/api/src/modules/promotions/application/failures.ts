@@ -34,6 +34,8 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.approver-not-settled' }
   /** Who asked is not an admin, or not for long enough: it can be approved later, or declined. */
   | { readonly code: 'promotions.requester-not-settled' }
+  /** The change gives one buyer more than a second admin approved, on a promotion that ran already. */
+  | { readonly code: 'promotions.raise-needs-approval' }
   /** The seller already has the Market's maximum of active and pending promotions. */
   | { readonly code: 'promotions.too-many-active' }
   /** Not editable by this caller: an admin on a seller's promotion, a rejected promotion. */

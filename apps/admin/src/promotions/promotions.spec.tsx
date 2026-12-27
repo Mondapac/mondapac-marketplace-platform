@@ -2,6 +2,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Toaster } from '@mondapac/ui';
 import messages from '../../messages/en.json';
 
 const router = { replace: vi.fn(), push: vi.fn(), refresh: vi.fn() };
@@ -110,6 +111,7 @@ const wrap = (node: React.ReactNode) =>
     <NextIntlClientProvider locale="en-AU" messages={messages} timeZone="UTC">
       <div id="mp-page-actions" />
       {node}
+      <Toaster labels={{ region: 'Action notifications', close: 'Close notification' }} />
     </NextIntlClientProvider>,
   );
 const list = (manager = true, canOpenSellers = true) =>
@@ -315,6 +317,7 @@ const detail = (patch: Partial<PromotionDetail> = {}): PromotionDetail => ({
   platformSplitBps: null,
   seller: null,
   openReviewId: null,
+  openApproval: null,
   rejection: null,
   combinable: true,
   startsAt: '2026-11-01T00:00:00Z',
@@ -364,6 +367,7 @@ const page = (promotion: PromotionDetail, tab?: string) =>
         sellers: true,
         customers: true,
         orders: true,
+        approve: true,
         products: true,
         brands: true,
         collections: true,
@@ -459,6 +463,73 @@ describe('the page of one promotion', () => {
     cleanup();
     page(detail({ ...referral, displayStatus: 'PAUSED' }));
     expect(screen.queryByRole('button', { name: 'Resume…' })).toBeNull();
+  });
+
+  it('shows what one buyer can get while it waits, and lets another admin approve or decline it', async () => {
+    const waiting = detail({
+      displayStatus: 'PENDING_APPROVAL',
+      openApproval: {
+        id: id('e1'),
+        worthMinor: '3000',
+        limitMinor: '2000',
+        togetherMinor: '3000',
+        togetherLimitMinor: '20000',
+        raisedBudgetMinor: null,
+        requestedAt: '2026-10-28T00:00:00Z',
+        requestedByLabel: 'Ann',
+        isOwnRequest: false,
+      },
+    });
+    call.mockImplementation((method) => Promise.resolve(method === 'GET' ? ok(detail()) : ok({})));
+    page(waiting);
+    expect(screen.getByText(/One buyer can get up to \$30\.00 .* is \$20\.00\./)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Decline…' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Approve…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Approve' }));
+    await waitFor(() => expect(screen.queryByText('Waiting for a second admin')).toBeNull());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `promotions/admin/promotion-approvals/${id('e1')}/approve`,
+      {},
+      'csrf-1',
+    );
+    cleanup();
+    page({ ...waiting, openApproval: { ...waiting.openApproval!, isOwnRequest: true } });
+    expect(screen.queryByRole('button', { name: 'Approve…' })).toBeNull();
+    expect(screen.getByText(/another Platform Administrator has to decide/)).toBeTruthy();
+    cleanup();
+    page(
+      detail({
+        openApproval: {
+          ...waiting.openApproval!,
+          worthMinor: '1500',
+          togetherMinor: '21500',
+          raisedBudgetMinor: '400000',
+        },
+      }),
+    );
+    expect(screen.getByText('A larger budget waits for a second admin')).toBeTruthy();
+    expect(
+      screen.getByText(/up to \$215\.00 .* is \$200\.00 a month\. .* \$4,000\.00/),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Decline…' }));
+    expect(screen.getByText(/keeps the budget it has/)).toBeTruthy();
+    cleanup();
+    page(detail({ displayStatus: 'REJECTED' }));
+    expect(screen.getByText('Declined by a second admin')).toBeTruthy();
+  });
+
+  it('says that a larger budget waits when the answer still shows the old one', async () => {
+    call.mockImplementation((method) =>
+      Promise.resolve(ok(method === 'GET' ? detail() : { budgetMinor: '200000' })),
+    );
+    page(detail());
+    fireEvent.click(screen.getByRole('button', { name: 'Change budget…' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'New total budget (AUD)' }), {
+      target: { value: '4000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save budget' }));
+    expect(await screen.findByText(/waits for a second admin/)).toBeTruthy();
   });
 
   it('refuses a budget below what is used, then saves minor units and reads the page again', async () => {

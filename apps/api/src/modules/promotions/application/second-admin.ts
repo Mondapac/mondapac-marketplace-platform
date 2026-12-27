@@ -5,7 +5,7 @@ import type { PromotionsFailure } from './failures';
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { stepUpFailure } from './shared';
 
-// The second admin of a gift or an apology coupon above a limit. A new admin account works before
+// The second admin of a gift, an apology coupon or a promotion above a limit. A new admin account works before
 // anybody has looked at it, so one person could make the other of the two: both have to be admins for
 // some days, the one who approves as a Platform Administrator. The code of the approval is for that
 // one request and its amount.
@@ -27,7 +27,7 @@ export async function secondAdminRefusal(
 
 /** What a code for one request stands for: its id and the most it costs, both fixed when it was made. */
 export const couponApprovalSubject = (
-  kind: 'gift' | 'apology',
+  kind: 'gift' | 'apology' | 'promotion',
   id: Id,
   valueMinor: bigint,
 ): string => `${kind}:${id}:${String(valueMinor)}`;

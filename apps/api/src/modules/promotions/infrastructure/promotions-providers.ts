@@ -101,6 +101,10 @@ import {
 } from '../application/ports/promotion.repository';
 import { PROMOTIONS_POLICY, type PromotionsPolicy } from '../application/ports/promotions-policy';
 import {
+  PROMOTION_APPROVAL_REPOSITORY,
+  type PromotionApprovalRepository,
+} from '../application/ports/promotion-approval.repository';
+import {
   REVIEW_QUEUE_REPOSITORY,
   type ReviewQueueRepository,
 } from '../application/ports/review-queue.repository';
@@ -141,6 +145,7 @@ import {
   ADVISER_TOPICS_FACADE,
   type AdviserTopicsFacade,
 } from '../../tax/contracts/adviser-topics.contract';
+import { ConfigPromotionsPolicy } from './config-promotions-policy';
 import {
   promotionLimitOfFile,
   promotionLimitRepository,
@@ -170,6 +175,7 @@ import { FacadePriceHistory, FacadeSellerActivity } from './facade-seller-price-
 import { PrismaMarketSettingRepository } from './prisma-market-setting.repository';
 import { PrismaOptInRepository } from './prisma-opt-in.repository';
 import { PrismaPromotionRepository } from './prisma-promotion.repository';
+import { PrismaPromotionApprovalRepository } from './prisma-promotion-approval.repository';
 import { PrismaReviewQueueRepository } from './prisma-review-queue.repository';
 import {
   PrismaFirstOrderSettingsRepository,
@@ -243,6 +249,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService): OptInRepository => new PrismaOptInRepository(prisma),
   },
   {
+    provide: PROMOTION_APPROVAL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PromotionApprovalRepository =>
+      new PrismaPromotionApprovalRepository(prisma),
+  },
+  {
     provide: REVIEW_QUEUE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): ReviewQueueRepository =>
@@ -282,7 +294,13 @@ export const promotionsProviders: readonly FactoryProvider[] = [
       unitOfWork: UnitOfWork,
       clock: Clock,
     ): PromotionsPolicy =>
-      new StoredPromotionsPolicy(markets, tax, promotionLimitRepository(prisma), unitOfWork, clock),
+      new StoredPromotionsPolicy(
+        new ConfigPromotionsPolicy(markets, tax),
+        markets,
+        promotionLimitRepository(prisma),
+        unitOfWork,
+        clock,
+      ),
   },
   {
     provide: PROMOTION_LIMIT_ADMIN,

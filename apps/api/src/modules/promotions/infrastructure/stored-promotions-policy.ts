@@ -4,7 +4,6 @@ import { readLimits, StoredLimits, type LimitRepository } from '../../../platfor
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   PromotionsConfig,
   PromotionsPolicy,
@@ -12,7 +11,7 @@ import type {
 } from '../application/ports/promotions-policy';
 import type { PromotionTaxTopic } from '../domain/promotion';
 import { PROMOTION_LIMITS, type PromotionLimit } from '../domain/promotion-limits';
-import { ConfigPromotionsPolicy } from './config-promotions-policy';
+import type { ConfigPromotionsPolicy } from './config-promotions-policy';
 
 /** The changes of the promotion limits, in promotions' own two tables. */
 export const promotionLimitRepository = (prisma: PrismaService): LimitRepository<PromotionLimit> =>
@@ -108,24 +107,21 @@ export function withLimits(
 /** {@link PromotionsPolicy} on the Market file and the changes an admin made. */
 export class StoredPromotionsPolicy implements PromotionsPolicy {
   readonly #logger = new Logger('StoredPromotionsPolicy');
-  readonly #file: ConfigPromotionsPolicy;
 
   constructor(
+    private readonly file: ConfigPromotionsPolicy,
     private readonly markets: MarketRegistry,
-    tax: AdviserTopicsFacade,
     private readonly repository: LimitRepository<PromotionLimit>,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
-  ) {
-    this.#file = new ConfigPromotionsPolicy(markets, tax);
-  }
+  ) {}
 
   settings(market: MarketContext): PromotionsConfig | null {
-    return this.#file.settings(market);
+    return this.file.settings(market);
   }
 
   openTopics(context: CallContext): Promise<ReadonlySet<PromotionTaxTopic>> {
-    return this.#file.openTopics(context);
+    return this.file.openTopics(context);
   }
 
   async inForce(market: MarketContext): Promise<PromotionsSettings | null> {

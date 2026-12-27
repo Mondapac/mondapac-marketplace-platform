@@ -5423,6 +5423,48 @@
     }
   },
   {
+    "action": "promotions.promotion.approval-declined",
+    "targetType": "promotions.promotion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": { "status": "enumOf(pending-approval|active|paused|rejected)" },
+    "after": {
+      "approvalId": "id",
+      "requestedBy": "id",
+      "status": "enumOf(pending-approval|active|paused|rejected)"
+    }
+  },
+  {
+    "action": "promotions.promotion.approval-requested",
+    "targetType": "promotions.promotion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "approvalId": "id",
+      "limit": "money",
+      "limitTogether": "money",
+      "raisedBudget": "optional(money)",
+      "worthForOneBuyer": "money",
+      "worthTogether": "money"
+    }
+  },
+  {
+    "action": "promotions.promotion.approved",
+    "targetType": "promotions.promotion",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": { "status": "enumOf(pending-approval|active|paused|rejected)" },
+    "after": {
+      "approvalId": "id",
+      "requestedBy": "id",
+      "status": "enumOf(pending-approval|active|paused|rejected)",
+      "stepUpSessionId": "optional(id)",
+      "stepUpVerifiedAt": "optional(instant)",
+      "worthForOneBuyer": "money"
+    }
+  },
+  {
     "action": "promotions.promotion.budget-changed",
     "targetType": "promotions.promotion",
     "targetId": "id",

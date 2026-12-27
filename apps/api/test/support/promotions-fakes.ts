@@ -11,6 +11,7 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import type { BuyerUse } from '../../src/modules/promotions/domain/person-worth';
 import {
   COUNTED_APOLOGY_STATUSES,
   type ApologyRecord,
@@ -28,6 +29,8 @@ import type {
   GiftDecision,
 } from '../../src/modules/promotions/application/ports/gift-coupon.repository';
 import type { GiftCouponRecord } from '../../src/modules/promotions/domain/gift-coupon';
+import type { PromotionApprovalRecord } from '../../src/modules/promotions/domain/person-worth';
+import type { PromotionApprovalRepository } from '../../src/modules/promotions/application/ports/promotion-approval.repository';
 import type { BatchCodeCrypto } from '../../src/modules/promotions/application/ports/batch-code-crypto';
 import type {
   CouponGrantFilter,
@@ -159,7 +162,7 @@ import type {
   RedemptionSellerShare,
   ReleaseReason,
 } from '../../src/modules/promotions/domain/redemption';
-import type { PromotionRecord } from '../../src/modules/promotions/domain/promotion';
+import { CODE_TYPES, type PromotionRecord } from '../../src/modules/promotions/domain/promotion';
 import { isOpenAt } from '../../src/modules/promotions/domain/promotion-hours';
 import { UNIT_SALE_TYPES } from '../../src/modules/promotions/domain/was-price';
 
@@ -206,6 +209,25 @@ export class MemoryPromotions implements PromotionRepository {
   findByPurpose(_market: MarketContext, purpose: PromotionRecord['systemPurpose']) {
     return Promise.resolve(
       [...this.records.values()].find((r) => r.systemPurpose === purpose) ?? null,
+    );
+  }
+  /** What a second admin approved, as the store reads it from the approvals. */
+  approved: (id: Id<'Promotion'>) => boolean = () => false;
+  listGivenAlone(_market: MarketContext, madeBy: Id<'Account'>, since: Temporal.Instant) {
+    const recent = (at: Temporal.Instant | null) =>
+      at === null || Temporal.Instant.compare(at, since) >= 0;
+    return Promise.resolve(
+      [...this.records.values()].filter(
+        (r) =>
+          r.createdByAccountId === madeBy &&
+          r.ownerSellerId === null &&
+          r.systemPurpose == null &&
+          !r.testMode &&
+          (r.status === 'ACTIVE' || r.status === 'PAUSED') &&
+          !this.approved(r.id) &&
+          (CODE_TYPES.includes(r.type) || r.segmentKind === 'MANUAL_GROUP') &&
+          (recent(r.endsAt) || recent(r.updatedAt)),
+      ),
     );
   }
   /** Set to make the row lock give up, as the database one does under heavy contention. */
@@ -1508,6 +1530,52 @@ export class MemoryGiftCoupons implements GiftCouponRepository {
   }
 }
 
+export class MemoryPromotionApprovals implements PromotionApprovalRepository {
+  /** The locks are the database test's. */
+  lockMaker() {
+    return Promise.resolve();
+  }
+  readonly rows: PromotionApprovalRecord[] = [];
+  private change(match: (row: PromotionApprovalRecord) => boolean, to: object) {
+    this.rows.forEach((row, at) => {
+      if (row.status === 'PENDING' && match(row)) this.rows[at] = { ...row, ...to };
+    });
+    return Promise.resolve();
+  }
+  replaceOpen(_market: MarketContext, promotionId: Id<'Promotion'>, now: Temporal.Instant) {
+    return this.change((r) => r.promotionId === promotionId, {
+      status: 'REPLACED',
+      decidedAt: now,
+    });
+  }
+  insert(_market: MarketContext, entry: PromotionApprovalRecord) {
+    this.rows.push(entry);
+    return Promise.resolve();
+  }
+  find(_market: MarketContext, id: Id<'PromotionApproval'>) {
+    return Promise.resolve(this.rows.find((row) => row.id === id) ?? null);
+  }
+  openOf(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    return Promise.resolve(
+      this.rows.find((row) => row.promotionId === promotionId && row.status === 'PENDING') ?? null,
+    );
+  }
+  requestersSinceApproval(_market: MarketContext, promotionId: Id<'Promotion'>) {
+    const own = this.rows.filter((row) => row.promotionId === promotionId);
+    const since = own.slice(own.findLastIndex((row) => row.status === 'APPROVED') + 1);
+    return Promise.resolve([...new Set(since.map((row) => row.requestedBy))]);
+  }
+  decide(
+    _market: MarketContext,
+    id: Id<'PromotionApproval'>,
+    status: 'APPROVED' | 'DECLINED',
+    by: Id<'Account'>,
+    now: Temporal.Instant,
+  ) {
+    return this.change((r) => r.id === id, { status, decidedBy: by, decidedAt: now });
+  }
+}
+
 /** The orders an apology may be for; `known = false` is a read that failed or was refused. */
 export class FakeApologyOrders implements ApologyOrders {
   readonly orders = new Map<string, ApologyOrderFacts>();
@@ -1564,6 +1632,29 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
   }
 }
 
+/** Groups [promotion, customer, money] rows as the stores' `usesByCustomer` do. */
+function buyerUses(
+  promotionIds: readonly Id<'Promotion'>[],
+  rows: readonly (readonly [string | null, string | null, bigint])[],
+): ReadonlyMap<Id<'Promotion'>, readonly BuyerUse[]> {
+  const uses = new Map<Id<'Promotion'>, BuyerUse[]>();
+  for (const id of promotionIds) {
+    const own = rows.filter(([promotionId]) => promotionId === id);
+    const buyers = [...new Set(own.map(([, customer]) => customer))];
+    if (own.length === 0) continue;
+    uses.set(
+      id,
+      buyers.map((buyer) => {
+        const amounts = own
+          .filter(([, customer]) => customer === buyer)
+          .map(([, , money]) => money);
+        return { receivedMinor: amounts.reduce((a, b) => a + b, 0n), uses: amounts.length };
+      }),
+    );
+  }
+  return uses;
+}
+
 /**
  * The redemptions of orders (package T2), in memory. Linked to a {@link MemoryPromotions} (its usage
  * rows) and a {@link MemoryBatchCodes} when a test gives them; otherwise the counters and codes are
@@ -1571,6 +1662,15 @@ export class FakeBatchCodeCrypto implements BatchCodeCrypto {
  */
 export class MemoryRedemptions implements RedemptionRepository {
   readonly rows: RedemptionRecord[] = [];
+  usesByCustomer(_market: MarketContext, promotionIds: readonly Id<'Promotion'>[]) {
+    const live = this.rows.filter((row) => row.status !== 'RELEASED');
+    return Promise.resolve(
+      buyerUses(
+        promotionIds,
+        live.map((row) => [row.promotionId, row.customerAccountId, row.platformShare]),
+      ),
+    );
+  }
   /** Set by a test to make {@link discountCost} throw (a store failure). */
   failDiscountCost = false;
   /**
@@ -2753,6 +2853,7 @@ export function phase3Fakes() {
     apologies: new MemoryApologies(() => coupons),
     apologyOrders: new FakeApologyOrders(),
     gifts: new MemoryGiftCoupons(() => coupons),
+    promotionApprovals: new MemoryPromotionApprovals(),
     goodsGroups: new FakeGoodsGroups(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),

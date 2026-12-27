@@ -829,6 +829,36 @@ export class PrismaPromotionRepository implements PromotionRepository {
     });
   }
 
+  async listGivenAlone(
+    market: MarketContext,
+    madeBy: Id<'Account'>,
+    since: Temporal.Instant,
+  ): Promise<readonly PromotionRecord[]> {
+    const rows = await this.prisma.tx(market).promotionsPromotion.findMany({
+      where: {
+        marketId: market.marketId,
+        createdByAccountId: madeBy,
+        ownerSellerId: null,
+        systemPurpose: null,
+        testMode: false,
+        status: { in: ['ACTIVE', 'PAUSED'] },
+        approvals: { none: { status: 'APPROVED' } },
+        AND: [
+          { OR: [{ type: { in: [...CODE_TYPES] } }, { segmentKind: 'MANUAL_GROUP' }] },
+          {
+            OR: [
+              { endsAt: null },
+              { endsAt: { gte: toDate(since) } },
+              { updatedAt: { gte: toDate(since) } },
+            ],
+          },
+        ],
+      },
+      include: WITH_CHILDREN,
+    });
+    return rows.map(toRecord);
+  }
+
   async usageOf(
     market: MarketContext,
     ids: readonly Id<'Promotion'>[],

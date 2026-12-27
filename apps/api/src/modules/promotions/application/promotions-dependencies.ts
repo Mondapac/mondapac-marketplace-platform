@@ -12,6 +12,7 @@ import type { BatchCodeCrypto } from './ports/batch-code-crypto';
 import type { ApologyOrders } from './ports/apology-orders';
 import type { ApologyRepository } from './ports/apology.repository';
 import type { GiftCouponRepository } from './ports/gift-coupon.repository';
+import type { PromotionApprovalRepository } from './ports/promotion-approval.repository';
 import type { CouponListReader } from './ports/coupon-list.reader';
 import type { CouponRepository } from './ports/coupon.repository';
 import type { CreditRepository, ReferralRepository } from './ports/credit.repository';
@@ -83,6 +84,8 @@ export interface PromotionsDependencies {
   readonly apologyOrders: ApologyOrders;
   /** The gift coupons of the admins, with their limits. */
   readonly gifts: GiftCouponRepository;
+  /** The platform's promotions that wait for a second admin. */
+  readonly promotionApprovals: PromotionApprovalRepository;
   readonly flashSales: FlashSales;
   /** What orders took from the promotions, with the usage counters and the codes (package T2). */
   readonly redemptions: RedemptionRepository;

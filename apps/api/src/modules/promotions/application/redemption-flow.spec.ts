@@ -32,6 +32,7 @@ import {
   freeDeliveryOn,
   MemoryFreeShipping,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
@@ -85,7 +86,7 @@ const order = (n: number) => id<'Order'>(0x0de0 + n);
 describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const taxAnswered = taxAnsweredIn(market.marketId);
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const settings = policy.settings(market)!;
   const currency = settings.currency;
   const DAY = { hours: 24 };

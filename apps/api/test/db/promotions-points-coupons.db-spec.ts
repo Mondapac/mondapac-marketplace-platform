@@ -305,6 +305,8 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
     for (const change of [
       promotion('system_purpose = NULL'),
       promotion("system_purpose = 'OTHER'"),
+      // Nobody asked for it, so nobody can approve it.
+      promotion("status = 'PENDING_APPROVAL'"),
       promotion("type = 'CART_CODE'"),
       promotion("status = 'REJECTED'"),
       promotion('test_mode = true'),

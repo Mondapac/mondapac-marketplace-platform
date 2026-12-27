@@ -603,7 +603,9 @@ export class AdminPromotionsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'promotions.not-editable, promotions.invalid-state, promotions.code-taken or promotions.too-many-active',
+      'promotions.not-editable, promotions.invalid-state, promotions.code-taken, ' +
+      'promotions.too-many-active or promotions.raise-needs-approval (it ran already, and the change ' +
+      'gives one buyer more than the limit)',
   })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'promotions.unavailable' })
   async editPromotion(
@@ -675,7 +677,9 @@ export class AdminPromotionsController {
     summary: 'Set the budget of a platform promotion (admin manager)',
     description:
       'Minor units as digits. The budget never goes below what the promotion has already spent. ' +
-      'A budget above the Market step-up amount needs a fresh two-step code.',
+      'A budget above the Market step-up amount needs a fresh two-step code. When it lets one buyer ' +
+      'get more than the limit, the promotion runs on with the budget it has (which is what the ' +
+      'answer shows) and the new one waits for a second admin (`openApproval`).',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })

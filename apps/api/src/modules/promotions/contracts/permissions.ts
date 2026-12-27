@@ -48,7 +48,8 @@ export const PROMOTIONS_APOLOGY_COUPON_APPROVE = definePermission('promotions', 
 });
 
 /**
- * Approve or decline another admin's gift coupon above a limit; never one's own. A key of its own:
+ * Approve or decline another admin's gift coupon above a limit, or a promotion that can give one
+ * buyer as much; never one's own. A key of its own:
  * whoever gives gifts (`promotions.promotion.manage`) or decides on apologies does not decide on
  * gifts by that. Protected: it spends platform money.
  */

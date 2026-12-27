@@ -103,6 +103,7 @@ The table **Limits for discounts, rewards and coupons** is not part of **Save**.
 - **Longest time for a friend's first order** is only the most you can set in the referral program. The program that is running keeps its own number.
 - **Card fee estimate** changes no price and no payment. It is used to estimate what a referral costs Mondapac.
 - With 0 in one of the three coupon limits, a second admin has to approve every such coupon.
+- **Gift coupon value per customer a month** and **Coupon value one admin can give a month** also hold for codes and for offers to a customer group you made by hand, when Mondapac pays. A new one that can give one buyer more waits until a second admin approves it. The first limit counts for each promotion, and the second for all that one admin made in the month.
 
 ## Approve a change
 

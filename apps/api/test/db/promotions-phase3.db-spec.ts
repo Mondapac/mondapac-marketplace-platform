@@ -52,6 +52,7 @@ import {
   FakeSellerActivity,
   FakeStepUp,
   phase3Fakes,
+  withRoomyGiftLimits,
 } from '../support/promotions-fakes';
 import {
   TEST_CODE_PEPPER,
@@ -94,7 +95,7 @@ async function truncateState(client: Client, table: string): Promise<string | un
 describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
+  const policy = withRoomyGiftLimits(new ConfigPromotionsPolicy(markets, new FakeTaxTopics()));
   const settings = policy.settings(market)!;
   const currency = settings.currency;
   const rulingConfirmed = taxAnsweredIn(market.marketId);

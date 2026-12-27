@@ -1104,6 +1104,9 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'promotions/admin/apology-coupons/:id/decline',
     'promotions/admin/gift-coupons/:id/approve',
     'promotions/admin/gift-coupons/:id/decline',
+    // A platform promotion above the limit for one buyer, decided by a second admin.
+    'promotions/admin/promotion-approvals/:id/approve',
+    'promotions/admin/promotion-approvals/:id/decline',
     // A buyer referral that waits for a person: compared again, released or refused (promotions,
     // marketing plan PR 3.3).
     'promotions/admin/referrals/:id/check',

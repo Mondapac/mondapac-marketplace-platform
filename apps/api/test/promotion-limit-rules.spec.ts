@@ -234,8 +234,8 @@ describe.each([['AU'], ['ZZ']] as const)('the promotion limits of market %s', (c
     const limits = () => new MemoryLimits<PromotionLimit>();
     const policyOf = (repository: MemoryLimits<PromotionLimit>) =>
       new StoredPromotionsPolicy(
+        new ConfigPromotionsPolicy(markets, new FakeTaxTopics()),
         markets,
-        new FakeTaxTopics(),
         repository,
         new FakeUnitOfWork(),
         new FixedClock(T0),
@@ -332,8 +332,8 @@ describe.each([['AU'], ['ZZ']] as const)('the card fee of the shop referrals in 
   });
   const feesOf = (repository: MemoryLimits<PromotionLimit>) => {
     const policy = new StoredPromotionsPolicy(
+      new ConfigPromotionsPolicy(markets, new FakeTaxTopics()),
       markets,
-      new FakeTaxTopics(),
       repository,
       new FakeUnitOfWork(),
       new FixedClock(T0),

@@ -189,6 +189,50 @@ export const CoFundingOptInChanged = defineAuditAction({
   },
 });
 
+/** The platform's promotion can give one buyer more than the limit: it waits for a second admin. */
+export const PromotionApprovalRequested = defineAuditAction({
+  action: 'promotions.promotion.approval-requested',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  after: {
+    approvalId: auditField.id(),
+    worthForOneBuyer: auditField.money(),
+    limit: auditField.money(),
+    worthTogether: auditField.money(),
+    limitTogether: auditField.money(),
+    /** The larger budget of one that runs on meanwhile. */
+    raisedBudget: auditField.optional(auditField.money()),
+  },
+});
+
+/** A second admin approved it: it is live, or has its larger budget. */
+export const PromotionApproved = defineAuditAction({
+  action: 'promotions.promotion.approved',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(codesOf(PROMOTION_STATUSES)) },
+  after: {
+    status: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
+    approvalId: auditField.id(),
+    requestedBy: auditField.id(),
+    worthForOneBuyer: auditField.money(),
+    ...stepUp,
+  },
+});
+
+/** A second admin declined it: it is stopped for good, or keeps the budget it had. */
+export const PromotionApprovalDeclined = defineAuditAction({
+  action: 'promotions.promotion.approval-declined',
+  targetType: PROMOTION_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(codesOf(PROMOTION_STATUSES)) },
+  after: {
+    status: auditField.enumOf(codesOf(PROMOTION_STATUSES)),
+    approvalId: auditField.id(),
+    requestedBy: auditField.id(),
+  },
+});
+
 /** An admin decided an entry of the seller-promotion review queue. */
 export const PromotionReviewDecided = defineAuditAction({
   action: 'promotions.review.decided',
@@ -562,6 +606,9 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   PromotionStoppedForBudget,
   PromotionResumed,
   PromotionBudgetChanged,
+  PromotionApprovalRequested,
+  PromotionApproved,
+  PromotionApprovalDeclined,
   BatchCodesGenerated,
   CouponGranted,
   CouponCancelled,
