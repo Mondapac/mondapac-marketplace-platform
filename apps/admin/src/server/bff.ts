@@ -771,10 +771,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
   DELETE: new Set([]),
   POST: new Set([
     // A key of an outside service (settings; protected key settings.connections.manage): tested,
-    // entered as a draft, brought back, taken away. Each change but the test and the draft asks for a
+    // entered as a draft, brought back, taken away, its account confirmed. Each change but the test and the draft asks for a
     // fresh two-step code; a draft is put in force by its id (see ALLOWED_WITH_ID).
     ...CONNECTION_SERVICES.flatMap(({ code }) =>
-      (['test', 'drafts', 'restore', 'remove', 'leaked'] as const).map((action) =>
+      (['test', 'drafts', 'restore', 'remove', 'leaked', 'confirm'] as const).map((action) =>
         connectionPath(code, action),
       ),
     ),

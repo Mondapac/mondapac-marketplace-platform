@@ -75,6 +75,17 @@ export interface ConnectionService {
   readonly usedIn?: (market: MarketConfig) => boolean;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
+  /**
+   * Whether this server may use the service at all; absent: always. Where it may not, nothing can be
+   * saved for it and a stored set counts as none, but it can still be taken away.
+   */
+  readonly offered?: (config: AppConfig) => boolean;
+  /**
+   * True: a set entered in the panel stays off until an admin confirms that it belongs to Mondapac's
+   * own account at the provider, the one whose terms were checked (ADR-0080 decision 8). Every new set
+   * needs its own confirmation. The server's own value was checked by whoever put it there.
+   */
+  readonly accountConfirmation?: true;
 }
 
 const SERVICE_CODE = /^[a-z][a-z0-9-]{1,39}$/;

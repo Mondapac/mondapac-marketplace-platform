@@ -25,6 +25,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ApplyConnectionDraft } from '../application/use-cases/apply-connection-draft.use-case';
+import { ConfirmConnectionAccount } from '../application/use-cases/confirm-connection-account.use-case';
 import { DraftConnection } from '../application/use-cases/draft-connection.use-case';
 import { MarkConnectionLeaked } from '../application/use-cases/mark-connection-leaked.use-case';
 import { RemoveConnection } from '../application/use-cases/remove-connection.use-case';
@@ -97,6 +98,7 @@ export class AdminConnectionsController {
     private readonly removeService: RemoveConnection,
     private readonly markLeaked: MarkConnectionLeaked,
     private readonly testValues: TestConnection,
+    private readonly confirmAccount: ConfirmConnectionAccount,
   ) {}
 
   @Get()
@@ -368,6 +370,40 @@ export class AdminConnectionsController {
   ): Promise<ChangedConnectionBody> {
     return this.#command('settings.mark-connection-leaked-route', context, request, body, () =>
       this.markLeaked.execute(context, { service, expectedVersion: body.expectedVersion }),
+    );
+  }
+
+  @Post(':service/confirm')
+  @HttpCode(200)
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: "Confirm that a connection's key belongs to Mondapac's own account (admin)",
+    description:
+      'For the services that ask for it (`needsAccount`): until then the service cannot use the ' +
+      `key, and every new key asks again. It switches nothing on. ${STEP_UP}`,
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(SERVICE)
+  @ApiBody({ type: ConnectionCommandRequest })
+  @ApiOkResponse({ type: ChangedConnectionBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHORIZED)
+  @ApiForbiddenResponse(DENIED)
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'settings.conflict, settings.connection-nothing-to-confirm or settings.connection-not-offered',
+  })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  confirm(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Param('service') service: string,
+    @Body() body: Record<string, unknown>,
+  ): Promise<ChangedConnectionBody> {
+    return this.#command('settings.confirm-connection-account-route', context, request, body, () =>
+      this.confirmAccount.execute(context, { service, expectedVersion: body.expectedVersion }),
     );
   }
 

@@ -116,7 +116,11 @@ secret manager as `AI_BEDROCK_API_KEY=AU=<key>` for the API, and into the GitHub
 `assistant-eval` as `ASSISTANT_EVAL_BEDROCK_API_KEY`. The evaluation should have a key of its own, on a second
 IAM user with the same policy, so it can be revoked alone. Put each key's expiry date in the
 secrets register with a reminder 14 days before (FE-20261125-ai-gateway-bedrock-key-rotation-alert);
-rotating means a new key, the secret updated, the API restarted, then the old key deleted. Never paste it in a chat, a ticket or a log.
+rotating means a new key, the secret updated, the API restarted, then the old key deleted. From the
+admin panel instead (ADR-0080 decision 8): **Settings > Connections > Claude on Amazon Bedrock**, enter the
+new key, confirm its account, and delete the old key after 15 seconds; no restart. The page tests a key with
+`bedrock-mantle:CountTokens`, which the policy above allows, so no model runs. Once the page holds this
+route, the variable is ignored. Never paste it in a chat, a ticket or a log.
 
 ## Order of switching AI on in AU
 
@@ -124,7 +128,8 @@ rotating means a new key, the secret updated, the API restarted, then the old ke
 2. A PR fills `dataTerms` (date, reference to this evidence, reviewer Hassan) in both Bedrock rows,
    sets the E5 prices, updates the catalogue test and adds an entry to the ADR-0052 verification
    log. Merge with john's phrase.
-3. Kazem sets `AI_BEDROCK_API_KEY` and restarts the API (keys are read at boot).
+3. Kazem sets `AI_BEDROCK_API_KEY` and restarts the API, or an admin saves the key in **Settings >
+   Connections** and confirms its account. Confirm only a key of the account that E1 to E6 were recorded for.
 4. The `Assistant real-model evaluation` workflow runs on main with the model family (for example
    `claude-haiku-5-5`) and route `bedrock-mantle`. On a pass, a PR adds the entry
    (`measuredOn: 'bedrock-mantle'`) to `apps/api/src/platform/ai/evaluations/results.ts` with the
@@ -141,6 +146,6 @@ rotating means a new key, the secret updated, the API restarted, then the old ke
 - One Market: AI Gateway page, Emergency stop (no step-up needed to turn off).
 - Every Market: `AI_KILL_SWITCH=true` and restart.
 - The key itself: `aws iam update-service-specific-credential --status Inactive` for its id (also
-  the first step if the key may have leaked; then follow [leaked-secret.md](leaked-secret.md)).
+  the first step if the key may have leaked; mark it as leaked in Settings > Connections too, then follow [leaked-secret.md](leaked-secret.md)).
 - If E1 is ever found not `none`: stop AI in AU at once, treat data sent since then as kept by AWS
   for up to its retention period, and open an incident (S2).

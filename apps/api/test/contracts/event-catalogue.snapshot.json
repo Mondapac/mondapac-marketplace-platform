@@ -1863,8 +1863,8 @@
     "type": "settings.connection-changed.v1",
     "aggregateType": "service-connection",
     "fields": {
-      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search)",
-      "action": "enumOf(saved|replaced|restored|removed|leaked)"
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)"
     }
   },
   {

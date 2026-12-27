@@ -58,6 +58,9 @@ export const CONNECTION_SERVICE_CODES = [
   'abn-lookup',
   'mapbox-maps',
   'mapbox-search',
+  'claude-bedrock',
+  'claude-anthropic',
+  'mondapac-intelligence',
 ] as const;
 export type ConnectionServiceCode = (typeof CONNECTION_SERVICE_CODES)[number];
 export const CONNECTION_CHANGE_ACTIONS = [
@@ -66,6 +69,7 @@ export const CONNECTION_CHANGE_ACTIONS = [
   'restored',
   'removed',
   'leaked',
+  'confirmed',
 ] as const;
 
 /**

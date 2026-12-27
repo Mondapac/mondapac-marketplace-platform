@@ -11,6 +11,9 @@ import {
   type ModelRequest,
   type ModelTurn,
 } from './model-provider';
+import { serverModelGateway } from '../../../test/support/server-connections';
+import { ConnectionValues } from '../connections/connection-values';
+import type { ConnectionState } from '../connections/connections';
 
 const AU = 'AU' as MarketId;
 const ZZ = 'ZZ' as MarketId;
@@ -38,7 +41,8 @@ const AU_ONLY = configOf({
   inHouseApiKeys: {},
   removedVariables: [],
 });
-const gatewayOf = (provider: ModelProvider, config = AU_ONLY) => new ModelGateway(config, provider);
+const gatewayOf = (provider: ModelProvider, config = AU_ONLY) =>
+  serverModelGateway(config, provider);
 
 class ScriptedProvider implements ModelProvider {
   readonly calls: ModelCredentials[] = [];
@@ -81,6 +85,18 @@ describe('ModelGateway (ADR-0019 R7, R8; ADR-0052)', () => {
     expect(warnings).toEqual([]);
   });
 
+  it('says that a key is set for a key of any route', () => {
+    for (const route of ['apiKeys', 'bedrockApiKeys', 'inHouseApiKeys']) {
+      const keys = { apiKeys: {}, bedrockApiKeys: {}, inHouseApiKeys: {}, [route]: { AU: KEY } };
+      const gateway = gatewayOf(
+        new ScriptedProvider(() => Promise.resolve(TURN)),
+        configOf({ ...keys, removedVariables: [] }),
+      );
+      expect(gateway.keyConfigured(AU)).toBe(true);
+      expect(gateway.keyConfigured(ZZ)).toBe(false);
+    }
+  });
+
   it('boots with a removed tier variable still set: one ai.config.removed warning, names only (G4d1, R8)', () => {
     const gateway = gatewayOf(
       new ScriptedProvider(() => Promise.resolve(TURN)),
@@ -99,6 +115,32 @@ describe('ModelGateway (ADR-0019 R7, R8; ADR-0052)', () => {
       }),
     ]);
     expect(JSON.stringify(warnings)).not.toContain(KEY);
+  });
+
+  it('asks for the key at each use: a panel key counts, and is gone at once when it is taken away', async () => {
+    const provider = new ScriptedProvider(() => Promise.resolve(TURN));
+    let state: ConnectionState = { source: 'none', revision: 'c:1', reason: 'unconfirmed' };
+    const asked: string[] = [];
+    const gateway = new ModelGateway(AU_ONLY, provider, {
+      stateOf: (marketId, service) => {
+        asked.push(`${marketId} ${service}`);
+        return state;
+      },
+    });
+    const call = async () => (await gateway.complete(AU, FAST_BEDROCK, REQUEST, 1000)).ok;
+    // The environment's key does not stand in for a stored one that may not be used.
+    expect(await call()).toBe(false);
+    expect(gateway.callable(AU, 'bedrock-mantle')).toBe(false);
+    state = {
+      ...{ source: 'panel', revision: 'c:2' },
+      values: new ConnectionValues({ 'api-key': 'panel-canary-key-0002' }),
+    };
+    expect(await call()).toBe(true);
+    expect(provider.calls.map(({ apiKey }) => apiKey)).toEqual(['panel-canary-key-0002']);
+    state = { source: 'none', revision: 'c:3', reason: 'removed' };
+    expect(await call()).toBe(false);
+    expect(provider.calls).toHaveLength(1);
+    expect(new Set(asked)).toEqual(new Set(['AU claude-bedrock']));
   });
 
   it('calls nothing for a Market without the route key (fail closed)', async () => {

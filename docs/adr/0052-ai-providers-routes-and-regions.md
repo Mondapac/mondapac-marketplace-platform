@@ -84,7 +84,8 @@ contract and region before it is used, and the panel must not be able to bypass 
    cap values are admin settings per Market (ADR-0053). Each month the gateway total is compared
    with the provider invoice; a mismatch raises an alert.
 9. **Key rotation** needs a server restart (keys are read at boot), not a release. Reload without a
-   restart is FE-234. *(Superseded in part by ADR-0080, 2026-12-27.)*
+   restart is FE-234. *(Superseded in part by ADR-0080 decision 8, 2026-12-27: a key saved on the
+   Connections page counts without a restart, once its account is confirmed.)*
 
 ## Verification log
 Reference only (decision 2). Each entry: route, date, reviewer, reference. Empty at acceptance: no

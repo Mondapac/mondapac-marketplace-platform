@@ -8845,8 +8845,8 @@
       "version": "integer"
     },
     "after": {
-      "action": "enumOf(saved|replaced|restored|removed|leaked)",
-      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search)",
+      "action": "enumOf(saved|replaced|restored|removed|leaked|confirmed)",
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence)",
       "set": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
@@ -8862,7 +8862,7 @@
     "before": null,
     "after": {
       "seenVersion": "integer",
-      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search)",
+      "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence)",
       "test": "enumOf(working|refused|no-answer|not-tested)"
     }
   }

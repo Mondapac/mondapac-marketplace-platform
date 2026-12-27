@@ -1,6 +1,6 @@
 ---
 title: Keys of outside services
-description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in or ABN Lookup.
+description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, ABN Lookup or Claude.
 reviewed: 2026-12-27
 covers:
   - admin:/settings/connections
@@ -12,6 +12,7 @@ sources:
   - apps/api/src/modules/settings/application/connections.ts
   - apps/api/src/platform/connections/services/mapbox-maps.ts
   - apps/api/src/platform/connections/services/mapbox-search.ts
+  - apps/api/src/platform/connections/services/ai-routes.ts
 ---
 
 Some features ask an outside service for information. The service gives us a key, so that it knows who asks. On this page you save that key yourself. No developer and no restart is needed.
@@ -28,17 +29,33 @@ Some features ask an outside service for information. The service gives us a key
 | **ABN Lookup** | Checks a seller's ABN and business name in the Australian Business Register | Register with ABN Lookup. The **Authentication GUID** comes by email |
 | **Mapbox maps** | Draws the streets under **Deliver to** on the buyer site and under **Seller map** in this panel | In your Mapbox account, on the page **Access tokens** |
 | **Mapbox address search** | Finds the address while a buyer types it under **Deliver to**, in the address book or at checkout, or a seller during sign-up | In your Mapbox account, on the page **Access tokens** |
+| **Claude on Amazon Bedrock** | Lets AI features use Claude on Amazon's servers in Sydney | In Mondapac's AWS account |
+| **Claude at Anthropic** | The same, straight from Anthropic, with invented text only. You see it on test servers, never on the live site | In Mondapac's Anthropic account |
+| **Mondapac Intelligence** | Lets AI features use Mondapac's own model | From the team that runs the model |
 
 ## Add a key
 
 1. Select the service.
 2. Paste the key.
 3. Select **Test and save**. We ask the service one question with the key.
-4. Enter your two-step code. The key is saved, and used from then on.
+4. Enter your two-step code. The key is saved. ABN Lookup uses it from then on. An AI key first needs its account confirmed.
+
+The key of **Mondapac Intelligence** can't be tested yet, so its button says **Save**.
 
 A key that the service refuses is not saved. If the service does not answer, nothing is saved either, and you can choose **Save without a test**.
 
 **Nobody can see a saved key again**, you included. The page shows only its last four characters. The **Client ID** of Google, the **App ID** of Facebook and the token of a Mapbox map are not secret, so the page shows them in full, with a **Copy** button.
+
+## AI keys: confirm the account
+
+A saved AI key is not used yet. The rules on keeping and using what customers write belong to one account, and a key does not show whose account it is. So we ask you.
+
+1. Look up where the key was made. It must be Mondapac's own account.
+2. Open the service. At the top it says **This key is not used yet**.
+3. Select **Confirm account**, tick the box and select **Confirm account** again.
+4. Enter your two-step code.
+
+Every new AI key needs this again. **From the moment you save a new key, the old one stops**, and the service is off until you confirm the new one. If you are not sure whose key it is, don't confirm it. Remove it.
 
 ## The redirect address of Google and Facebook
 
@@ -54,7 +71,7 @@ A test version of the platform needs its own Google client and its own Facebook 
 
 ## Keys and on/off switches
 
-Saving a key moves no switch. Each service has its own. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. The column **On or off** shows it. The two Mapbox services have no switch: they say **Always on**.
+Saving a key moves no switch. Each service has its own. For ABN Lookup it is **Check ABNs automatically** in **Settings**, **Seller sign-up**. It is off until you turn it on. AI features have their switches in **Settings**, **AI Gateway**, and all of them are off today. An AI key also doesn't change the other conditions for using AI. The column **On or off** shows it. The two Mapbox services have no switch: they say **Always on**.
 
 Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in**:
 
@@ -98,6 +115,8 @@ Without a token, buyers can't search or move the pin under **Deliver to**, and i
 | **Working** | The last test went well |
 | **Key refused** | The service refused the key in the last test |
 | **Not checked** | The key was never tested, or the service did not answer. **Last check** says which. It also shows for a moment after the server starts |
+| **Account not confirmed** | An AI key is saved and waits for you. It is not used yet |
+| **Not used here** | This server may not use the service. You can only remove the key |
 | **Key can't be read** | The server cannot open the saved key, so the service is not used |
 
 **From server** beside a status means that a developer set the key on the server. A key you save here takes its place.
@@ -106,7 +125,7 @@ Without a token, buyers can't search or move the pin under **Deliver to**, and i
 
 ## Replace a key
 
-Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**.
+Select **Replace key**, paste the new one and select **Test and save**. The key in use works until the new one is saved. If it is an AI key, confirm the account of the new one. The previous key is kept for 24 hours. In that time you can go back to it with **Restore**. An AI key that you restore may need its account confirmed again.
 
 **Take care with the App ID of Facebook.** Facebook gives each buyer a different number for each app. With another **App ID**, buyers who connected Facebook before can't log in with Facebook any more, and can't connect it again. They can still log in with their email. The page warns you, and you tick a box to confirm it. A new **App secret** for the same app changes nothing for buyers. The same is true for the **Client ID** and **Client secret** of Google: buyers stay connected.
 
@@ -122,7 +141,7 @@ You removed a key and learn later that it leaked? Select **Delete now** beside t
 
 Without a key the service does nothing, also when the switch is on. For ABN Lookup this means that reviewers check each ABN by hand. For Google and Facebook the button disappears from the site, and buyers log in with their email. The Mapbox maps are drawn without streets. Without Mapbox address search people type the whole address, and **Deliver to** has no search and no streets.
 
-If a key leaked, also cancel it at the service. Deleting it here does not stop somebody else from using it.
+If a key leaked, also cancel it at the service. For **Mondapac Intelligence**, ask the team that runs the model to cancel it. Deleting it here does not stop somebody else from using it.
 
 ## Example
 
@@ -144,4 +163,5 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | The map has no streets after you saved a token | The token does not allow the address of this site. Or Mapbox address search has no token: **Deliver to** needs both | Add the address to the token in Mapbox, or add a search token |
 | "Someone changed this first" | Another admin saved a change while your page was open | Look at what is saved now, then try again |
 | "Too many tests" | There is a limit for tests in one hour | Wait for the time the message names |
+| "This server keeps test keys only. Save this key on the live site." | A test computer keeps test keys only. The keys of Claude on Amazon Bedrock and Mondapac Intelligence are for the live site | Save it on the live site |
 | "This server isn't set up to keep keys yet" | The encryption key of the server is missing | Ask a developer to set it |

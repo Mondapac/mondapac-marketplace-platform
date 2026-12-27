@@ -12,12 +12,14 @@ import {
   SettingsViewOnlyBanner,
   toast,
 } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
 import {
+  ConfirmAccountDialog,
   ConnectionProblemBanner,
   hintOf,
   inputTypeOf,
@@ -33,13 +35,16 @@ import { ConnectionStatus, useLastCheck } from './connection-status.tsx';
 import { ConnectionInUse } from './connections-list.tsx';
 import { connectionProblemOf } from './errors.ts';
 import { PinnedFieldWarning } from './pinned-field.tsx';
-import { connectionService } from './services.ts';
+import { connectionService, ownService } from './services.ts';
 import {
   connectionChangesOf,
   connectionPath,
+  CONNECTIONS_HREF,
   CONNECTIONS_PATH,
   connectionsOf,
   type CheckOutcome,
+  holdsUnusedKey,
+  waitsForAccount,
   type Connection,
   type ConnectionChange,
 } from './types.ts';
@@ -74,13 +79,14 @@ export function ConnectionPanel({
 }) {
   const t = useTranslations('connections');
   const chrome = useSettingsChrome();
+  const router = useRouter();
   const instant = useInstant();
   const lastCheck = useLastCheck();
   const problemOf = useConnectionProblem(initial.service);
   const errorText = useFieldErrorText(initial);
   const [connection, setConnection] = useState(initial);
   const [history, setHistory] = useState(initialHistory);
-  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | null>(null);
+  const [open, setOpen] = useState<'replace' | 'restore' | 'remove' | 'confirm' | null>(null);
   const [testing, setTesting] = useState(false);
   const [notice, setNotice] = useState<{
     readonly tone: 'attention' | 'critical';
@@ -98,24 +104,29 @@ export function ConnectionPanel({
   const name = t(`${words}.name`);
 
   /** Reads the service again, with its history; says so when the page still shows the old state. */
-  async function reload(): Promise<boolean> {
+  async function reload(): Promise<Connection | null> {
     const [fresh, history] = await Promise.all([
       callApi<unknown>('GET', CONNECTIONS_PATH),
       callApi<unknown>('GET', connectionPath(connection.service, 'history')),
     ]);
-    const now = fresh.ok
-      ? connectionsOf(fresh.body)?.find(({ service }) => service === connection.service)
-      : undefined;
+    const services = fresh.ok ? connectionsOf(fresh.body) : null;
+    const now = services?.find(({ service }) => service === connection.service);
+    // A service this server does not use leaves the list with its last key, and this page with it.
+    if (services !== null && now === undefined) {
+      router.push(CONNECTIONS_HREF);
+      return null;
+    }
     if (now !== undefined) setConnection(now);
     setHistory(history.ok ? connectionChangesOf(history.body) : null);
     setNotice(now === undefined ? { tone: 'attention', text: t('reload-failed') } : null);
-    return now !== undefined;
+    return now ?? null;
   }
 
   async function done() {
     setOpen(null);
-    await reload();
+    const now = await reload();
     setChanges((count) => count + 1);
+    return now;
   }
 
   async function outdated() {
@@ -136,8 +147,11 @@ export function ConnectionPanel({
     connection,
     csrfToken,
     onSaved: async () => {
-      await done();
-      toast.success(t(goesLive ? `${words}.live.toast` : 'saved-toast'));
+      const now = await done();
+      const waits = now !== null && waitsForAccount(now);
+      toast.success(
+        t(waits ? 'saved-toast-account' : goesLive ? `${words}.live.toast` : 'saved-toast'),
+      );
     },
     onOutdated: () => void outdated(),
   });
@@ -172,19 +186,27 @@ export function ConnectionPanel({
   const { source } = connection;
   const has = source !== 'none';
   const { reason } = connection;
+  const waits = waitsForAccount(connection);
+  const own = ownService(connection.service);
+  // The key of a service that this server does not use.
+  const leftover = reason === 'not-offered' && holdsUnusedKey(connection);
+  const notOffered = connection.blockedBy === 'settings.connection-not-offered';
   const canEnter = canManage && connection.blockedBy === null && reason !== 'starting';
   // A server's value that several Markets share stays: nobody could set it again here.
   const sharedOnServer =
     source === 'server' && connection.blockedBy === 'settings.connection-shared-by-markets';
-  const canRemove = canManage && !sharedOnServer && (has || reason === 'unreadable');
+  // A key that cannot be read, or that this server does not use, can still be taken away.
+  const canRemove = canManage && !sharedOnServer && (has || holdsUnusedKey(connection));
   const inUseHelp =
     connection.inUse === 'off'
       ? t('in-use-help')
       : connection.callback?.address === null && t.has(`${words}.on-without-callback`)
         ? t(`${words}.on-without-callback`)
-        : has || reason === 'starting'
-          ? undefined
-          : t(`${words}.on-without-key`);
+        : waits
+          ? t('account.waits')
+          : has || reason === 'starting'
+            ? undefined
+            : t(`${words}.on-without-key`);
   const { pinnedField, switchHref } = connectionService(connection.service) ?? {};
   const blocked =
     connection.blockedBy === null
@@ -205,9 +227,30 @@ export function ConnectionPanel({
     ),
     blocked === null ? null : (
       <Banner key="blocked" tone="attention">
-        {t(`error.${blocked}`, { service: name })}
+        {t(
+          leftover
+            ? canManage
+              ? 'error.not-offered-key'
+              : 'error.not-offered-view'
+            : `error.${blocked}`,
+          {
+            service: name,
+          },
+        )}
       </Banner>
     ),
+    waits && blocked === null ? (
+      <Banner key="account" tone="attention" title={t('account.title')}>
+        <div className="flex flex-col items-start gap-3">
+          <p>{t(canManage ? 'account.body' : 'account.body-view', { own })}</p>
+          {canManage ? (
+            <Button size="sm" variant="secondary" onClick={() => setOpen('confirm')}>
+              {t('account.open')}
+            </Button>
+          ) : null}
+        </div>
+      </Banner>
+    ) : null,
     reason === 'starting' ? (
       <Banner key="starting" tone="info">
         {t('starting')}
@@ -221,7 +264,7 @@ export function ConnectionPanel({
     connection.lastAction === 'leaked' ? (
       <Banner key="leaked" tone="attention" title={t('leaked.title')}>
         <div className="flex flex-col items-start gap-2">
-          <p>{t('leaked.body', { service: name })}</p>
+          <p>{t('leaked.body', { service: name, own })}</p>
           <ProviderLink service={connection.service} to="cancel-key" />
         </div>
       </Banner>
@@ -291,6 +334,8 @@ export function ConnectionPanel({
           />
         ) : open === 'restore' ? (
           <RestoreDialog {...dialog} onClose={closeDialog} onDone={done} />
+        ) : open === 'confirm' ? (
+          <ConfirmAccountDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : open === 'remove' ? (
           <RemoveDialog {...dialog} onClose={closeDialog} onDone={done} />
         ) : null
@@ -299,9 +344,13 @@ export function ConnectionPanel({
       <SettingsSection
         headingRef={heading}
         title={t(connection.fields.length > 1 ? 'section.keys' : 'section.key')}
-        description={t(
-          `${words}.${has || reason === 'starting' ? 'about' : usesOwnServer ? 'not-set' : 'without'}`,
-        )}
+        description={
+          notOffered
+            ? undefined
+            : t(
+                `${words}.${has || reason === 'starting' ? 'about' : usesOwnServer ? 'not-set' : 'without'}`,
+              )
+        }
       >
         {market}
         {address}
@@ -331,7 +380,12 @@ export function ConnectionPanel({
               );
             })}
             {connection.updatedAt === null ? null : (
-              <SettingRow plain label={t('saved')}>
+              <SettingRow
+                plain
+                label={t(
+                  connection.lastAction === 'confirmed' ? 'history.action.confirmed' : 'saved',
+                )}
+              >
                 <p className={VALUE}>
                   {t('saved-by', {
                     at: instant(connection.updatedAt),
@@ -417,10 +471,16 @@ export function ConnectionPanel({
                 pending={form.pending}
                 onGoOn={() => void form.save(true)}
               />
-              <Button type="submit" loading={form.pending} loadingLabel={t('testing')}>
-                {t('test-and-save')}
+              <Button
+                type="submit"
+                loading={form.pending}
+                loadingLabel={t(connection.tested ? 'testing' : 'saving')}
+              >
+                {t(connection.tested ? 'test-and-save' : 'save')}
               </Button>
-              <p className="m-0 text-sm text-fg-muted">{t('code-next')}</p>
+              <p className="m-0 text-sm text-fg-muted">
+                {t(connection.needsAccount ? 'account.next' : 'code-next', { own })}
+              </p>
             </div>
           </form>
         ) : null}
@@ -444,7 +504,7 @@ export function ConnectionPanel({
             </div>
           </SettingRow>
         )}
-        {connection.inUse === 'always' ? null : (
+        {connection.inUse === 'always' || notOffered ? null : (
           <SettingRow plain label={t(`${words}.switch`)} help={inUseHelp}>
             <div className={VALUE}>
               <ConnectionInUse connection={connection} />

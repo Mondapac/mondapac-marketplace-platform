@@ -7,6 +7,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
+import type { AppConfig } from '../../../platform/config/app-config';
 import type { ConnectionCheckOutcome } from '../../../platform/connections/connection-probe';
 import { ConnectionCatalogue } from '../../../platform/connections/connection-service';
 import type {
@@ -175,6 +176,7 @@ describe.each(['AU', 'ZZ'])('testing a connection in market %s', (code) => {
       },
       testLimit: { take: () => Promise.resolve(wait) },
       switches: new Map([[SERVICE, () => on]]),
+      config: {} as AppConfig,
       markets,
       startedAt: T0,
     };

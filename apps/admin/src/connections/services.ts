@@ -13,8 +13,8 @@ export interface ConnectionServiceInfo {
    * there is warned about and confirmed first (`service.<code>.pinned`).
    */
   readonly pinnedField?: string;
-  /** Where a key is made and cancelled, at the provider. */
-  readonly providerUrl: string;
+  /** Where a key is made and cancelled, at the provider; absent for a service of our own. */
+  readonly providerUrl?: string;
 }
 
 export const CONNECTION_SERVICES = [
@@ -42,7 +42,22 @@ export const CONNECTION_SERVICES = [
     code: 'mapbox-search',
     providerUrl: 'https://console.mapbox.com/account/access-tokens/',
   },
+  {
+    code: 'claude-bedrock',
+    switchHref: '/settings/ai-gateway',
+    providerUrl: 'https://ap-southeast-2.console.aws.amazon.com/bedrock/home?region=ap-southeast-2',
+  },
+  {
+    code: 'claude-anthropic',
+    switchHref: '/settings/ai-gateway',
+    providerUrl: 'https://platform.claude.com/settings/keys',
+  },
+  { code: 'mondapac-intelligence', switchHref: '/settings/ai-gateway' },
 ] as const satisfies readonly ConnectionServiceInfo[];
+
+/** For texts that say where to cancel a key: `yes` for a service of our own, which has no site. */
+export const ownService = (code: string): 'yes' | 'no' =>
+  connectionService(code)?.providerUrl === undefined ? 'yes' : 'no';
 
 export const connectionService = (code: string): ConnectionServiceInfo | undefined =>
   CONNECTION_SERVICES.find((service) => service.code === code);

@@ -37,7 +37,7 @@ import { RevertAiModelsSetting } from './application/use-cases/revert-ai-models-
 import { ViewAiGatewayHistory } from './application/use-cases/view-ai-gateway-history.use-case';
 import { ViewAiModelsHistory } from './application/use-cases/view-ai-models-history.use-case';
 import { ViewAiModels } from './application/use-cases/view-ai-models.use-case';
-import { AiModelChoices } from '../../platform/ai/model-choices';
+import { AiModelChoices, type RouteKind } from '../../platform/ai/model-choices';
 import { AiEvaluationControl } from '../../platform/ai/evaluations/evaluation-control';
 import { AiModelUsage } from '../../platform/ai/usage/ai-model-usage';
 import { InHouseRollbackStatusRead } from '../../platform/ai/own-model/in-house-rollback-status';
@@ -55,6 +55,7 @@ import { SettingsAiGatewayControls } from './application/ai-gateway-controls-rea
 import {
   AI_GATEWAY_CONTROLS,
   AI_IN_HOUSE_ROLLBACK_NOTICES,
+  type AiGatewayControls,
 } from '../../platform/ai/gateway-controls';
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { OUTBOX_WRITER, type OutboxWriter } from '../../platform/events/outbox-writer';
@@ -178,6 +179,8 @@ import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platfo
 import { xlsxParser } from '../../platform/xlsx-import/isolated-xlsx-parser';
 import { SeedBlockedWords } from './application/use-cases/seed-blocked-words.use-case';
 import { ApplyConnectionDraft } from './application/use-cases/apply-connection-draft.use-case';
+import type { ConnectionSwitch } from './application/connections';
+import { ConfirmConnectionAccount } from './application/use-cases/confirm-connection-account.use-case';
 import { DraftConnection } from './application/use-cases/draft-connection.use-case';
 import { EraseExpiredConnections } from './application/use-cases/erase-expired-connections.use-case';
 import { MarkConnectionLeaked } from './application/use-cases/mark-connection-leaked.use-case';
@@ -190,6 +193,8 @@ import {
 } from './application/ports/connection-test-limit';
 import { SubjectConnectionTestLimit } from './infrastructure/subject-connection-test-limit';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
+import type { AppConfig } from '../../platform/config/app-config';
+import { APP_CONFIG } from '../../platform/config/config.module';
 import { ConnectionTester } from '../../platform/connections/connection-check';
 import { ViewConnectionHistory } from './application/use-cases/view-connection-history.use-case';
 import { ViewConnections } from './application/use-cases/view-connections.use-case';
@@ -480,6 +485,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RestoreConnection,
       RemoveConnection,
       MarkConnectionLeaked,
+      ConfirmConnectionAccount,
       TestConnection,
     ].map((type): FactoryProvider => ({
       provide: type,
@@ -496,6 +502,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ConnectionTester,
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
+        APP_CONFIG,
+        AI_GATEWAY_CONTROLS,
+        AiModelChoices,
         MarketRegistry,
         ...PORTS.map(([, token]) => token),
       ],
@@ -512,19 +521,33 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         tester: ConnectionTester,
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
+        config: AppConfig,
+        ai: AiGatewayControls,
+        choices: AiModelChoices,
         markets: MarketRegistry,
         ...values: unknown[]
       ) => {
         const settings = dependenciesOf(values);
         const signIn = (context: CallContext) => signInMethodsNow(settings, context);
+        // Settings that cannot be read are off here too, as they are for the AI Gateway itself.
+        const reached =
+          (route: RouteKind): ConnectionSwitch =>
+          async (context) => {
+            const controls = await ai.read(context).catch(() => null);
+            const { marketId } = context.market;
+            return controls !== null && choices.routeInUse(marketId, route, controls);
+          };
         return new type(gate, {
-          ...{ settings, catalogue, store, vault, live, hosted, markets },
+          ...{ settings, catalogue, store, vault, live, hosted, markets, config },
           ...{ outbox, names, ids, tester, testLimit, startedAt: settings.clock.now() },
           // A service that another page switches on or off names its switch here.
-          switches: new Map<string, (context: CallContext) => boolean | Promise<boolean>>([
+          switches: new Map<string, ConnectionSwitch>([
             ['google-sign-in', async (context) => (await signIn(context)).google],
             ['facebook-sign-in', async (context) => (await signIn(context)).facebook],
             ['abn-lookup', ({ market }) => register.isOn(market.marketId)],
+            ['claude-bedrock', reached('bedrock-mantle')],
+            ['claude-anthropic', reached('anthropic-api')],
+            ['mondapac-intelligence', reached('in-house-http')],
           ]),
         });
       },
