@@ -299,6 +299,13 @@ async function issue(
   const done = await deps.unitOfWork.run<'issued' | 'already-closed', never>(market, async () => {
     // Locks the task: of two workers with the same task the second one finds it closed.
     if (!(await deps.invoices.claimTask(market, task.sellerOrderId))) return ok('already-closed');
+    // Cancelled while the facts were read. A later cancel is a refund of an invoiced sale.
+    const order = await deps.orders.findById(market, task.orderId);
+    const seller = order?.sellerOrders.find((each) => each.id === task.sellerOrderId);
+    if (seller === undefined || seller.cancelledAt !== null) {
+      await deps.invoices.dropTask(market, task.sellerOrderId);
+      return ok('already-closed');
+    }
     const partiesSealed = await deps.cipher.seal(market, task.invoiceId, parties);
     const number = await deps.invoices.nextNumber(market, task.sellerId, INVOICE_SERIES);
     await deps.invoices.issue(market, { ...invoiceOf(number), partiesSealed });

@@ -412,6 +412,7 @@ Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothi
 8. **An invoice is never changed or removed**, not by a refund either (PR 3.2 adds the adjustment note). The names are sealed under a
    key of the invoice itself, so erasing an account does not break the seller's tax record. The product names and, when needed, the
    buyer's name are read right after the payment and sealed in the task under the same key: a product renamed or an account
-   erased before the issue changes nothing. They leave the task when it is closed. Destroying that key at the end of
+   erased before the issue changes nothing. They leave the task when it is closed. Below the
+   limit no name is kept; if the limit is lowered while an order waits and the account is erased meanwhile, its invoice needs a hand. Destroying that key at the end of
    the seven years is not built (FE-20261227-invoice-names-retention).
 9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers, also after the account was erased.

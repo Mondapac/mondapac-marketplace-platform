@@ -5,8 +5,8 @@ import type { ReadFailure } from '../read-flow';
 
 type Input = { readonly orderId: unknown };
 
-/** Writes the invoice tasks of one paid order, while invoices are open in the Market (tax 3.1). Rule
- * `system`: only ordering's own subscription to a paid order calls it.
+/** Writes the invoice tasks of one paid order, while the Market's invoice switch is on (tax 3.1).
+ * Rule `system`: only ordering's own subscription to a paid order calls it.
  */
 export class PlanInvoices extends UseCase<Input, { readonly planned: number }, ReadFailure> {
   static override readonly access: AccessDeclaration = {

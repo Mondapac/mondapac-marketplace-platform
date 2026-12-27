@@ -4,6 +4,7 @@ import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import {
   issueInvoices,
+  planInvoices,
   type InvoicingDependencies,
 } from '../../src/modules/ordering/application/invoicing-flow';
 import type { Invoice } from '../../src/modules/ordering/domain/invoice';
@@ -96,17 +97,17 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
     return result.value;
   };
 
-  /** An order of one seller with its open task: 3 units of 11.00 (1100), registered seller. */
-  async function due(sellerId: Id<'Seller'>) {
+  /** An order of one seller with its open task: per line 3 units of 11.00 (1100), registered seller. */
+  async function due(sellerId: Id<'Seller'>, lineCount = 1) {
     const goods = 3300n;
     const tax = inclusive ? 300n : 495n;
-    const total = inclusive ? goods : goods + tax;
+    const total = (inclusive ? goods : goods + tax) * BigInt(lineCount);
     const [orderId, sellerOrderId, lineId] = [
       ids.next<'Order'>(),
       ids.next<'SellerOrder'>(),
       ids.next<'OrderLine'>(),
     ];
-    const line = {
+    const line = () => ({
       id: lineId,
       sellerOrderId,
       offerId: ids.next<'Offer'>(),
@@ -125,22 +126,26 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
       taxRateBps: inclusive ? 1000 : 1500,
       taxAmount: tax,
       taxCategoryCode: inclusive ? 'taxable' : 'zz_standard',
-    };
+    });
+    const more = Array.from({ length: lineCount - 1 }, () => ({
+      ...line(),
+      id: ids.next<'OrderLine'>(),
+    }));
     const order: OrderState = {
       id: orderId,
       reference: testReference(),
       marketId: market.marketId,
       accountId: ids.next<'Account'>(),
-      status: 'pending-payment',
+      status: 'confirmed',
       cancelReason: null,
-      paymentState: 'none',
+      paymentState: 'captured',
       total: money(total, currency),
       reservationId: ids.next<'Reservation'>(),
       stripeIdempotencyKey: `checkout-${orderId}`,
-      stripePaymentIntentId: null,
+      stripePaymentIntentId: `pi_${orderId}`,
       paymentExpiresAt: T0.add({ minutes: 30 }),
       createdAt: T0,
-      confirmedAt: null,
+      confirmedAt: T0,
       cancelledAt: null,
       version: 1,
       taxStrategyId: null,
@@ -152,7 +157,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
           id: sellerOrderId,
           sellerId,
           position: 1,
-          subtotal: goods,
+          subtotal: goods * BigInt(lineCount),
           shipping: 0n,
           discount: 0n,
           shippingDiscount: 0n,
@@ -187,19 +192,19 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
           deliveryQuote: null,
         },
       ],
-      lines: [line],
+      lines: [line(), ...more],
     };
-    await inUnit(market, async () => {
-      await orders.insert(market, order);
-      const invoiceId = ids.next<'Invoice'>();
-      await deps.cipher.createKey(market, invoiceId);
-      const factsSealed = await deps.cipher.sealFacts(market, invoiceId, {
-        items: [{ orderLineId: lineId, productName: 'Olive oil', variantLabel: '500 ml' }],
-        buyerName: 'Maryam Rahimi',
+    for (const { offerId, variantId } of order.lines) {
+      (deps.labels as FakeLabels).units.set(`${offerId}:${variantId}`, {
+        productName: 'Olive oil',
+        variantLabel: '500 ml',
+        categoryId: null,
+        productId: ids.next<'Product'>(),
+        primaryImageId: null,
       });
-      const task = { sellerOrderId, orderId, sellerId, invoiceId, factsSealed };
-      await invoices.addTasks(market, [task], clock.now());
-    });
+    }
+    await inUnit(market, () => orders.insert(market, order));
+    expect(await planInvoices(deps, context, { orderId })).toEqual(ok({ planned: 1 }));
     return { orderId, sellerOrderId, lineId };
   }
   const issue = () => issueInvoices(deps, context);
@@ -338,12 +343,51 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
     expect(await task()).toEqual([{ state: 'issued', facts_sealed: null }]);
   });
 
-  it('refuses an invoice without the lines of its seller order', async () => {
+  it('plans one task and one key when the event comes twice', async () => {
+    const { orderId, sellerOrderId } = await due(ids.next<'Seller'>());
+    const keys = async () => (await owner.query('SELECT 1 FROM platform.subject_keys')).rowCount;
+    const before = await keys();
+    expect(await planInvoices(deps, context, { orderId })).toEqual(ok({ planned: 0 }));
+    expect(await keys()).toBe(before);
+    const tasks = await owner.query<{ facts_sealed: string }>(
+      'SELECT facts_sealed FROM ordering.invoice_tasks WHERE seller_order_id = $1',
+      [sellerOrderId],
+    );
+    expect(tasks.rows).toHaveLength(1);
+    expect(tasks.rows[0]!.facts_sealed).not.toMatch(/Maryam|Olive/);
+    await issue();
+  });
+
+  it('closes the task of a cancelled seller order without a number', async () => {
     const sellerId = ids.next<'Seller'>();
-    await due(sellerId);
+    const { sellerOrderId } = await due(sellerId);
+    await owner.query(
+      "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+      [sellerOrderId, T0.toString()],
+    );
+    expect(await issue()).toMatchObject({ value: { issued: 0, failed: [] } });
+    const { rows } = await owner.query(
+      'SELECT state, facts_sealed FROM ordering.invoice_tasks WHERE seller_order_id = $1',
+      [sellerOrderId],
+    );
+    expect(rows).toEqual([{ state: 'not-needed', facts_sealed: null }]);
+    expect(await numbersOf(sellerId)).toEqual([]);
+  });
+
+  it('refuses an invoice without one of the lines of its seller order', async () => {
+    const sellerId = ids.next<'Seller'>();
+    await due(sellerId, 2);
     const none = Object.create(invoices) as PrismaInvoiceRepository;
-    none.issue = (at: MarketContext, invoice: Invoice) =>
-      invoices.issue(at, { ...invoice, gross: 0n, tax: 0n, platformPaid: 0n, lines: [] });
+    // The sums are those of the one line that is left: only the count tells.
+    none.issue = (at: MarketContext, invoice: Invoice) => {
+      const [first] = invoice.lines;
+      return invoices.issue(at, {
+        ...invoice,
+        gross: first!.gross,
+        tax: first!.tax,
+        lines: [first!],
+      });
+    };
     expect(await issueInvoices({ ...deps, invoices: none }, context)).toMatchObject({
       value: { issued: 0 },
     });
