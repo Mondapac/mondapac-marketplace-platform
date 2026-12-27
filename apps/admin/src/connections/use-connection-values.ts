@@ -97,11 +97,10 @@ export function useConnectionValues({
 
   async function run(acceptUnchecked: boolean) {
     // The first value a service needs; with a saved set, a field left blank keeps its value.
-    const missing = connection.fields.filter(({ code }) => (values[code] ?? '').trim() === '');
-    if (
-      missing.length === connection.fields.length ||
-      (connection.source !== 'panel' && missing.length > 0)
-    ) {
+    const blank = connection.fields.filter(({ code }) => (values[code] ?? '').trim() === '');
+    const saved = connection.source === 'panel';
+    const missing = blank.filter(({ optional }) => !optional);
+    if (saved ? blank.length === connection.fields.length : missing.length > 0) {
       setFieldErrors(Object.fromEntries(missing.map(({ code }) => [code, 'required'])));
       return;
     }

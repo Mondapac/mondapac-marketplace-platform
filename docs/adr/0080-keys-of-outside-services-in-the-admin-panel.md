@@ -80,6 +80,8 @@ the whole stack (FE-20261227-connections-stack-permission).
    replaces, and only the admin who wrote it can use it. Restore, remove and "leaked" have a code of their own,
    bound to the service and its version. Refused in an acting-as session.
 3. A saved value is **never shown again**. Of a secret or an identifier the last four characters; of a password nothing.
+   The one exception is a field declared `public`: a value every visitor's browser gets anyway (a Mapbox map token, an
+   OAuth client id) or a plain setting. It is shown whole, with Copy.
 4. Every change is a history row, an audit row and a notice in the bell of the admins who may see the page. None of them, and
    no log, event or validation error, holds a value; the request log leaves out every part of this page's addresses that
    could be a pasted key. A test enters known values, runs every command and the clean-up job, and looks for them in the

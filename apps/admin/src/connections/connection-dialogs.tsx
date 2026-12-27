@@ -29,7 +29,7 @@ export const KEY_INPUT = {
   'data-lpignore': 'true',
 } as const;
 export const inputTypeOf = ({ kind }: ConnectionField) =>
-  kind === 'identifier' ? 'text' : 'password';
+  kind === 'identifier' || kind === 'public' ? 'text' : 'password';
 
 /** What stopped a save or a restore, with the way on when only the test had no answer. */
 export function ConnectionProblemBanner({
@@ -125,7 +125,15 @@ export function ReplaceDialog({
               showLabel={t('show')}
               hideLabel={t('hide')}
               label={t(`${words}.field.${field.code}.new`)}
-              help={several && connection.source === 'panel' ? t('replace.blank') : undefined}
+              help={
+                connection.source !== 'panel'
+                  ? field.optional
+                    ? t('optional')
+                    : undefined
+                  : several
+                    ? t('replace.blank')
+                    : undefined
+              }
               value={form.values[field.code] ?? ''}
               disabled={form.pending}
               error={
@@ -187,6 +195,34 @@ interface CommandDialogProps {
   readonly onOutdated: () => void;
 }
 
+/** A value that is no secret, shown whole, with a button that copies it. */
+export function PublicValue({ label, value }: { readonly label: string; readonly value: string }) {
+  const t = useTranslations('connections');
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(value);
+      toast.success(t('copied'));
+    } catch {
+      toast.error(t('copy-failed'));
+    }
+  }
+  return (
+    <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+      <bdi dir="ltr" className="min-w-0 text-sm wrap-anywhere">
+        {value}
+      </bdi>
+      <Button
+        size="sm"
+        variant="secondary"
+        aria-label={t('copy-value', { field: label })}
+        onClick={() => void copy()}
+      >
+        {t('copy')}
+      </Button>
+    </span>
+  );
+}
+
 /** "ends in 41c7", or nothing for a set whose characters may not be shown. */
 export const hintOf = (
   fields: Connection['fields'],
@@ -212,9 +248,19 @@ export function RestoreDialog({
     },
     onOutdated,
   );
-  const now =
-    connection.source === 'panel' ? connection.fields.find(({ hint }) => hint)?.hint : null;
-  const before = hintOf(connection.fields, connection.restorableHints);
+  const inUse = connection.source === 'panel' ? connection.fields : [];
+  // With several keys, name one that the restore changes.
+  const changed = inUse.find(
+    ({ code, hint }) =>
+      hint !== null &&
+      (connection.restorableHints?.[code] ?? null) !== null &&
+      hint !== connection.restorableHints?.[code],
+  );
+  const now = changed?.hint ?? inUse.find(({ hint }) => hint !== null)?.hint ?? null;
+  const before = hintOf(
+    changed === undefined ? connection.fields : [changed],
+    connection.restorableHints,
+  );
   return (
     <Dialog
       open
@@ -239,7 +285,7 @@ export function RestoreDialog({
     >
       <div className="flex flex-col gap-3">
         <p className="m-0">
-          {before !== null && now != null
+          {before !== null && now !== null
             ? t('restore.body', { before, now })
             : before !== null
               ? t('restore.body-removed', { before })

@@ -30,7 +30,7 @@ const EMPTY: Connection = {
   version: 0,
   source: 'none',
   reason: 'not-set',
-  fields: [{ code: 'guid', kind: 'secret', hint: null }],
+  fields: [{ code: 'guid', kind: 'secret', hint: null, value: null, optional: false }],
   lastAction: null,
   updatedAt: null,
   updatedBy: null,
@@ -47,7 +47,7 @@ const SAVED: Connection = {
   version: 2,
   source: 'panel',
   reason: null,
-  fields: [{ code: 'guid', kind: 'secret', hint: '41c7' }],
+  fields: [{ code: 'guid', kind: 'secret', hint: '41c7', value: null, optional: false }],
   lastAction: 'replaced',
   updatedAt: '2026-12-27T09:12:00Z',
   updatedBy: 'Ada Admin',
@@ -153,6 +153,46 @@ describe('the list', () => {
     expect(screen.getByText('On')).toBeTruthy();
     expect(screen.getByText('From server')).toBeTruthy();
     expect(screen.getByText('View only')).toBeTruthy();
+  });
+});
+
+describe('a service with values that are no secret', () => {
+  const TOKEN = 'pk.a-token-every-browser-gets';
+  const MAPS: Connection = {
+    ...EMPTY,
+    fields: [
+      { code: 'guid', kind: 'public', hint: null, value: null, optional: false },
+      { code: 'style', kind: 'public', hint: null, value: null, optional: true },
+    ],
+  };
+
+  it('shows one whole, with a button that copies it', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    vi.stubGlobal('navigator', { clipboard: { writeText } });
+    try {
+      mount({
+        ...SAVED,
+        fields: [{ code: 'guid', kind: 'public', hint: 'gets', value: TOKEN, optional: false }],
+      });
+      expect(screen.getByText(TOKEN)).toBeTruthy();
+      press('Copy Authentication GUID');
+      await waitFor(() => expect(writeText).toHaveBeenCalledWith(TOKEN));
+      await expectToast('Copied.');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('asks for the required fields alone', async () => {
+    answers(SAVED, DRAFT);
+    guarded.mockResolvedValue({ ok: true, status: 200, body: {} });
+    mount(MAPS);
+    press('Test and save');
+    expect(await screen.findAllByText(/^Enter the /)).toHaveLength(1);
+    fireEvent.change(guid(), { target: { value: TOKEN } });
+    press('Test and save');
+    await waitFor(() => expect(posts()).toHaveLength(1));
+    expect(posts()[0]![2]).toEqual({ values: { guid: TOKEN }, expectedVersion: 0 });
   });
 });
 
