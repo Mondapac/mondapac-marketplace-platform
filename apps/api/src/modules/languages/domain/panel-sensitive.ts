@@ -126,6 +126,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'promotions.dialog.',
       'refund-limits.',
       'system-requests.decide.',
+      'tax-answers.',
       'tax.',
       'wallet.credit.',
       'wallet.list.approve',

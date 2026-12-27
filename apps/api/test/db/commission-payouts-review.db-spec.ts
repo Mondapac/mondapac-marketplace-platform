@@ -1,3 +1,5 @@
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { devNull } from 'node:os';
 import type { INestApplicationContext } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
@@ -105,6 +107,10 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       ledger: new PrismaLedgerRepository(prisma),
       rewards: new PrismaCommissionRewardRepository(prisma),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      marketCommission: new MarketCommissionReader(
+        new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        new PrismaMarketCommissionRepository(prisma),
+      ),
       termsOverrides,
       terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsOverrides),
       anchors: new PrismaEligibilityAnchorRepository(prisma),

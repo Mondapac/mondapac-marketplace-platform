@@ -1,3 +1,4 @@
+import { MarketCommissionReader } from './market-commission-reader';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -7,7 +8,10 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
+import {
+  MemoryMarketCommission,
+  payoutStores,
+} from '../../../../test/support/commission-payouts-fakes';
 import {
   holdsOf,
   sellerPageDepsOf,
@@ -121,6 +125,10 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       rates: {} as SellerRateRepository,
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      marketCommission: new MarketCommissionReader(
+        new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        new MemoryMarketCommission(),
+      ),
       ...stores,
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>

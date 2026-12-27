@@ -19,8 +19,8 @@ export interface MarketingSettings {
   readonly campaignEmails: CampaignEmailSettings | null;
   /** Whether shops can invite shops. Off: nothing is offered; the referrals that exist go on. */
   readonly sellerReferral: boolean;
-  /** The Market's normal commission rate, the most a referral rate can be; null when not set. */
-  readonly commissionRateBps: number | null;
+  /** Whether sellers pay a commission in the Market: without one there is nothing to reward with. */
+  readonly takesCommission: boolean;
   /** What an order leaves, for the cost check of the shop referral; null when not set. */
   readonly orderMargin: OrderMargin | null;
 }

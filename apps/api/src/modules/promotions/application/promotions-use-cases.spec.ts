@@ -274,6 +274,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       sellerActivity: activity,
       priceHistory: history,
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),
@@ -2373,7 +2374,10 @@ describe.each([['AU'], ['ZZ']] as const)('promotions core in market %s', (code) 
       });
 
       it('holds the discount to the standard commission of the Market, and says so', async () => {
-        const standard = policy.settings(market)!.standardCommission!;
+        const standard = {
+          rateBps: 1500,
+          taxRateBps: policy.settings(market)!.provisionalTaxRateBps!,
+        };
         const big = await tryIt(platformCart({ reward: { kind: 'PERCENT', bps: 5000 } }));
         const base = policy.settings(market)!.pricesIncludeTax
           ? (20000 * 10000) / (10000 + standard.taxRateBps)
