@@ -39,7 +39,6 @@ export function AreaWaitingLink({
   useEffect(() => {
     if (token !== null) go('link', token);
     // Read once, when the token is known.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [token]);
   // What a button changed moves the keyboard to its heading, so a screen reader hears it.
   useEffect(() => {

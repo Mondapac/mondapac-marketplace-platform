@@ -135,10 +135,12 @@ describe('the page of the link', () => {
     hash = '#w1.token',
   ) => {
     window.history.replaceState(null, '', `/sell/waiting-list${hash}`);
-    const step = vi.fn((name: AreaWaitingStep, _token: string) => {
-      const answer = answers[name];
-      return answer ? Promise.resolve(answer) : Promise.reject(new Error('offline'));
-    });
+    const step = vi.fn<(name: AreaWaitingStep, token: string) => Promise<AreaWaitingLinkAnswer>>(
+      (name) => {
+        const answer = answers[name];
+        return answer ? Promise.resolve(answer) : Promise.reject(new Error('offline'));
+      },
+    );
     await settle(() => void show(<AreaWaitingLink step={step} />));
     return step;
   };
@@ -185,7 +187,7 @@ describe('the page of the link', () => {
 describe('the calls behind them', () => {
   const lines: unknown[] = [];
   const call = (status: number, body: unknown) => {
-    const fetched = vi.fn((_url: string, _init: RequestInit) =>
+    const fetched = vi.fn<(url: string, init: RequestInit) => Promise<Response>>(() =>
       Promise.resolve(new Response(JSON.stringify(body), { status })),
     );
     return {

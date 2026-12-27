@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, EventRecord, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, PendingEvent } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -80,7 +80,7 @@ function setUp(code: string) {
   const store = new InMemoryAreaWaitingStore();
   const counters = new Counters();
   const unitOfWork = new TransactionalUnitOfWork([store]);
-  const events: EventRecord[] = [];
+  const events: PendingEvent[] = [];
   const sent: MailMessage[] = [];
   const areas = new Map<string, DraftServiceArea>([
     ['4119', { code: 'south', sellerOnboardingEnabled: false }],
@@ -89,7 +89,9 @@ function setUp(code: string) {
   ]);
   const state = { months: 12 as number | null, signUpOpen: true, list: true, asked: 0 };
   /** Runs before a mail goes out; throws to make it fail. */
-  const mail = { before: (_message: MailMessage): void | Promise<void> => undefined };
+  const mail: { before: (message: MailMessage) => void | Promise<void> } = {
+    before: () => undefined,
+  };
   const pages = {
     listPage: 'https://shop.example/sell/waiting-list',
     signUpPage: 'https://shop.example/sell',
@@ -129,7 +131,7 @@ function setUp(code: string) {
     counters,
     counterKeys: new HmacRateCounterKeys(SECRET),
     outbox: {
-      append: (_context: CallContext, records: readonly EventRecord[]) => {
+      append: (_context: CallContext, records: readonly PendingEvent[]) => {
         events.push(...records);
         return Promise.resolve();
       },
@@ -184,13 +186,13 @@ beforeEach(() => {
 });
 afterEach(() => {
   // No address, no postcode and no link in any log line of any test.
-  const lines = JSON.stringify(logs.flatMap((spy) => spy.mock.calls));
+  const lines = JSON.stringify(calls());
   expect(lines).not.toMatch(/canary|4119|w1\./);
   jest.restoreAllMocks();
 });
+const calls = () => logs.flatMap((spy) => spy.mock.calls as unknown[][]);
 const logged = (msg: string) =>
-  logs.flatMap((spy) => spy.mock.calls).filter(([line]) => (line as { msg?: string }).msg === msg)
-    .length;
+  calls().filter(([line]) => (line as { msg?: string }).msg === msg).length;
 
 describe.each(TEST_MARKETS)('the waiting list of closed areas in market %s', (code) => {
   describe('the request', () => {

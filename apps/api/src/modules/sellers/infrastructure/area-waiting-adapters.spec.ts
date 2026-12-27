@@ -8,7 +8,7 @@ import { PLATFORM_TENANT_ID } from '../../../platform/market-context/tenant';
 import type { WaitingEmail } from '../domain/area-waiting';
 import { HmacAreaWaitingSecrets } from './area-waiting-adapters';
 
-const [au, zz] = ['AU', 'ZZ'].map((code) => testMarketContext(code!, PLATFORM_TENANT_ID)) as [
+const [au, zz] = ['AU', 'ZZ'].map((code) => testMarketContext(code, PLATFORM_TENANT_ID)) as [
   ReturnType<typeof testMarketContext>,
   ReturnType<typeof testMarketContext>,
 ];
