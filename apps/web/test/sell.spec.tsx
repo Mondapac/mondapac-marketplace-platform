@@ -185,8 +185,12 @@ describe('seller sign-up card', () => {
     await waitFor(() => expect(leave).toHaveBeenCalled());
     const back = new Event('pageshow');
     Object.defineProperty(back, 'persisted', { value: true });
-    act(() => void window.dispatchEvent(back));
-    // `leave` is called inside the transition, so React may end it only after the page is back.
+    // `leave` is called inside the transition, and on a slow machine React may still be rendering its
+    // end here. An `act` that is not awaited can then drop the update of this event; awaited, it does not.
+    await act(async () => {
+      window.dispatchEvent(back);
+      await Promise.resolve();
+    });
     const button = await screen.findByRole<HTMLButtonElement>('button', { name: SUBMIT });
     expect(button.disabled).toBe(false);
     expect(screen.getByLabelText<HTMLInputElement>('Email').value).toBe(GOOD.email);
