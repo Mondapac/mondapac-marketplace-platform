@@ -28,11 +28,13 @@ import {
   SubjectKeyTaxEvidenceVault,
   SubjectKeyTaxReasonCipher,
 } from '../src/modules/sellers/infrastructure/subject-key-tax-evidence';
+import { ADVISER_TOPICS_FACADE } from '../src/modules/tax/contracts/adviser-topics.contract';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
 import { CLOCK } from '../src/platform/clock/clock.module';
 import { MALWARE_SCANNER } from '../src/platform/malware/malware-scanner';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { MemoryObjectStore } from '../src/platform/storage/disk-object-store';
+import { FakeTaxTopics } from './support/fake-tax-topics';
 import { TaggedSubjectKeys } from './support/fake-subject-keys';
 import { fakeHashOf, IdentityFakes } from './support/identity-fakes';
 import { InMemoryRegisterChecks, InMemoryTaxProfiles } from './support/sellers-register-fakes';
@@ -101,6 +103,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
       [REGISTER_CHECK_REPOSITORY, new InMemoryRegisterChecks()],
       [ADMIN_FLAG_REPOSITORY, new InMemoryFlags()],
       [SELLER_PLACED_ORDERS, { bind: () => undefined, countIn: () => Promise.resolve(12) }],
+      [ADVISER_TOPICS_FACADE, new FakeTaxTopics([])],
       [
         MALWARE_SCANNER,
         { configured: true, scan: () => Promise.resolve({ status: 'clean' as const }) },

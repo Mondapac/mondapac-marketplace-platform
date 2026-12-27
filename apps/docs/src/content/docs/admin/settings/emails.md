@@ -1,7 +1,7 @@
 ---
 title: Emails the platform sends
 description: Find any email the platform sends, see who gets it and when, and send yourself a test.
-reviewed: 2026-12-26
+reviewed: 2026-12-27
 covers:
   - admin:/settings/emails
 sources:
@@ -24,6 +24,14 @@ This list has every email that the platform sends by itself: to customers, selle
 4. Select the row. The email opens with its text and a preview.
 
 Some emails stand in the list twice, because they have two versions. The line under the name says when each one is sent.
+
+## The language of an email
+
+A customer gets an email in their own language when that language is published and every text of the email is translated. If one text is missing, the whole email is in English, so an email never mixes two languages.
+
+- **An email that somebody asks for while signed out,** such as a sign-in code or a new password, is in the language of the page they asked from.
+- **Any other email about their account** is in the language they chose in their account.
+- **Emails to sellers, agents and admins** are in English.
 
 ## What the list tells you
 

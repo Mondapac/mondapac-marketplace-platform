@@ -42,6 +42,7 @@ import { MarketRegistry } from '../../src/platform/market-config/market-registry
 import type { HandledOnce, UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { olderReferralPromotion } from '../support/older-referral';
 import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
   FakeSellerCatalogue,
@@ -59,6 +60,7 @@ import {
 } from '../support/test-config';
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // The phase 3 types on the real stores in both Market fixtures: the guards of the new columns and
 // tables (segment, referral and cashback terms, referral codes, referrals, credit issuances, the
@@ -91,16 +93,14 @@ async function truncateState(client: Client, table: string): Promise<string | un
 describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', (code) => {
   const market = marketOf(code);
   const mk = market.marketId;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const currency = settings.currency;
-  const rulingConfirmed = settings.rules.gstRulingConfirmed;
+  const rulingConfirmed = taxAnsweredIn(market.marketId);
   /** The Market's own policy with the tax ruling taken as confirmed. */
   const confirmedPolicy: PromotionsPolicy = {
-    settings: (m) => {
-      const own = policy.settings(m);
-      return own === null ? null : { ...own, rules: { ...own.rules, gstRulingConfirmed: true } };
-    },
+    openTopics: everyTaxTopicOpen,
+    settings: (m) => policy.settings(m),
   };
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
   const ids = new UuidV7IdGenerator(clock);
@@ -168,6 +168,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...facts,

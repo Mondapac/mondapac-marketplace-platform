@@ -59,6 +59,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics, taxAnsweredIn } from '../support/fake-tax-topics';
 
 // The limits of a gift coupon on the real stores in both Market fixtures: when admins race, and what
 // the database itself refuses for every role. Rows are never deleted and other files share the
@@ -71,7 +72,8 @@ const RESTRICT = '23001';
 
 describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code) => {
   const market = marketOf(code);
-  const policy = new ConfigPromotionsPolicy(markets);
+  const taxAnswered = taxAnsweredIn(market.marketId);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const { perCustomerMonthlyMinor: LIMIT, monthlyPerStaffMinor } = settings.giftLimits!;
   const clock = new FixedClock(Temporal.Instant.from('2026-10-25T10:00:00Z'));
@@ -122,6 +124,7 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
@@ -170,7 +173,7 @@ describe.each(TEST_MARKETS)('gift coupon limits in market %s (database)', (code)
           funding: 'PLATFORM',
           startsAt: clock.now().subtract({ hours: 24 }).toString(),
           budgetMinor: '100000',
-          testMode: !settings.rules.gstRulingConfirmed,
+          testMode: !taxAnswered,
           reward: { kind: 'FIXED', amountMinor: '10000' },
           ...extra,
         }),

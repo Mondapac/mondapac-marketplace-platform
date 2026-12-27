@@ -47,9 +47,10 @@ describe('settings map', () => {
           ],
         ],
         ['buyers', ['/settings/buyer-sign-in']],
+        ['money', ['/settings/wallet', '/settings/refund-limits']],
         [
-          'money',
-          ['/settings/tax', '/settings/tax/rates', '/settings/wallet', '/settings/refund-limits'],
+          'law',
+          ['/settings/tax', '/settings/tax/rates', '/settings/tax/rules', '/settings/tax/answers'],
         ],
         ['marketing', ['/settings/promotions', '/settings/free-delivery/areas']],
         ['messages', ['/settings/emails']],
@@ -144,7 +145,9 @@ describe('settings map', () => {
     expect(keys('ai-models')).toEqual(['settings.ai-gateway.view']);
     expect(keys('wallet')).toEqual(['wallet.settings.view']);
     expect(keys('tax-settings')).toEqual(['settings.tax.view']);
+    expect(keys('law-rules')).toEqual(['settings.law-rules.view']);
     expect(keys('tax-rates')).toEqual(['tax.strategy.view']);
+    expect(keys('tax-answers')).toEqual(['tax.adviser-answer.view']);
     expect(keys('refund-limits')).toEqual(['ordering.refund-limits.view']);
     expect(keys('promotions')).toEqual(['promotions.settings.view']);
     expect(keys('free-delivery-areas')).toEqual(['promotions.promotion.manage']);
@@ -176,7 +179,7 @@ describe('settings map', () => {
     expect(keys('buyer-sign-in')).toEqual(['settings.sign-in-methods.view']);
     // One view key per link, repeats included: update this total with every new Settings page.
     expect(keys('mega-menu')).toEqual(['storefront.mega-menu.read']);
-    expect(settingsViewKeys).toHaveLength(42);
+    expect(settingsViewKeys).toHaveLength(44);
   });
 
   it('finds a link with its group, and nothing for an unknown id', () => {
@@ -199,7 +202,8 @@ describe('visibleSettings', () => {
       ['food', ['food-data']],
       ['storefront', ['appearance', 'seo', 'mega-menu', 'social-media', 'site-search']],
       ['buyers', ['buyer-sign-in']],
-      ['money', ['tax-settings', 'tax-rates', 'wallet', 'refund-limits']],
+      ['money', ['wallet', 'refund-limits']],
+      ['law', ['tax-settings', 'tax-rates', 'law-rules', 'tax-answers']],
       ['marketing', ['promotions', 'free-delivery-areas']],
       ['messages', ['emails']],
       ['ai', ['assistant', 'seller-assistant', 'ai', 'ai-gateway', 'ai-models']],

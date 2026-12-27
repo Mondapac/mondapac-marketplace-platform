@@ -20,7 +20,7 @@ import {
   auditCode,
 } from '../domain/audit';
 import { perUseOf } from '../domain/gift-coupon';
-import { instantOf, type PromotionRecord } from '../domain/promotion';
+import { instantOf, type PromotionRecord, taxAllowsType } from '../domain/promotion';
 import { adminAccountId } from './caller';
 import {
   couponRefusal,
@@ -553,7 +553,7 @@ export async function optionsOf(
   return {
     currency: settings.currency,
     timeZone: settings.timeZone,
-    testModeOnly: !settings.rules.gstRulingConfirmed,
+    testModeOnly: !taxAllowsType(settings.rules, 'BATCH_CODE'),
     promotions: live
       .filter(
         (one) =>

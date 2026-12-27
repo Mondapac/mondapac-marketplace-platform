@@ -315,7 +315,7 @@ answer leaves the module; what was opened is never returned, logged or audited.
 - An application that waited before this PR has no answer: it can be approved, writes no period and flags
   the seller `tax-registration-missing`. The GST card of the seller page shows the missing answer and an admin records it there, which clears the flag.
 - The reviewer sees the answer in the register card. A difference with the register holds the approval since tax PR 0.5 (below).
-- `promotions.gstRulingConfirmed` and `tax.invoice.enabled` are not touched. What checkout does for a seller
+- The adviser topics and `tax.invoice.enabled` are not touched. What checkout does for a seller
   that is not registered is a separate decision.
 - Deploy: the migration, then API and worker, then the panels. Between API and seller panel a seller without
   an answer cannot submit, so keep that gap short. After the last old API node is gone, or after an API
@@ -375,8 +375,8 @@ not reachable over HTTP. Only `tax` may import it; it is not on `SellersFacade` 
   approval, and are simply there after it.
 - **Off in every deployed environment.** `SELLER_DRAFTING_BEFORE_APPROVAL=on` is refused at boot unless `NODE_ENV`
   is explicitly `development` or `test`. The purge of these rows and pictures is built (PR 0.6b, below); the
-  refusal stays until a Market has a retention period and the other conditions in
-  `docs/modules/catalog/notes.md` (drafts and their prices) are met too.
+  refusal stays until a Market has a retention period (the conditions in
+  `docs/modules/catalog/notes.md` for drafts and their prices are met).
 - **Requested activities.** `SellersFacade.requestedBusinessActivities(context)` answers the activities the acting
   seller asked for, the main one first (own resources only). Catalog's picker uses it while the seller drafts;
   nothing that submits or sells does.
@@ -406,15 +406,15 @@ Panel only: no API change, no migration.
   12 months rejected). Design: domain design 8.4, data design 10.
 - **What it covers.** Everything `sellers` holds of a seller that was never approved: the application with every
   submission and changes request, checks, tax answer and evidence, hours, status, order alerts, store text and
-  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, the
-  accepted terms, and the accounts and keys in `identity`. The person can sign up again with the same address.
+  pictures, activities, the store address. Then, from the event: product drafts with photos, their prices, certificates
+  and requests for a missing issuer with their files, the SKU and condition texts of deleted
+  Offers, saved filters and column choices of lists, the accepted terms, and the accounts and keys in `identity`.
+  The person can sign up again with the same address.
 - **What it never touches.** A seller that is approved, suspended, waiting, being decided, unknown to `identity`,
   worked within the period, or has anything beyond a draft. The database refuses it too (data design 10.2).
 - **What stays.** Data design 10.3.
 - **Before a Market gets a period:** every API and worker node runs this version (an old node has no
-  subscriber, and its backfill meets the trigger); FE-20261226-purge-certificates-of-abandoned-applicants (work on a
-  certificate does not count as work yet), FE-20261226-purge-lists-and-marketing-rows and
-  FE-20261226-purge-offer-shell-text; the period from counsel.
+  subscriber, and its backfill meets the trigger); the period from counsel.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.
@@ -605,8 +605,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   who is not registered is approved like everybody else (john, 25 Dec 2026).
 - **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
   is off nothing closes, the seller sees only the warning about a difference, and the admin's GST card and Tax settings say what the rule would do.
-- **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`; until tax section PR 1.7 the fail-closed placeholder
-  `ClosedUnregisteredSellersTopic` answers "not open".
+- **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`, bound at start by `SellerTaxTopicsModule` to the tax adviser's topic
+  `unregistered-sellers` (tax section PR 1.7, docs/modules/tax/notes.md). Closed until an admin records the answer.
 - **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone
   counts as "not open", so registered sellers go on. Both write an error log (`sellers.buying-gate.*`). The system twin gets
   `sellers.unavailable` and retries.
@@ -616,7 +616,7 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **Who sees the reason.** The seller, on Home (`GET sellers/own-buying-status`), and an admin with
   `sellers.tax-registration.view`. Every member of the seller's team reads it, on purpose: whoever packs or prices has to know why
   no order comes, and whether a business is registered is public in the register. A buyer never does: the shop answers like any shop that cannot sell.
-- **Before the switch goes on in a Market:** tax section PR 1.7 (else every seller who is not registered closes), the register
+- **Before the switch goes on in a Market:** the topic `unregistered-sellers` open (else every seller who is not registered closes), the register
   key or an admin's confirmation for every seller (Tax settings counts who would close), the wording of the notice approved by
   john, FE-20261226-buying-closed-mail, and the data of `scripts/ops-data` and `scripts/demo-seed`: their sellers have an
   answer that nobody settled, so an admin confirms it with evidence first. FE-20261226-buying-gate-no-number for a Market

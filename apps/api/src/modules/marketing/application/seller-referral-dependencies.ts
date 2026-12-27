@@ -11,7 +11,12 @@ import {
   type ReferralRejectReason,
   type SellerReferral,
 } from '../domain/seller-referral';
-import type { MarketingPolicy, MarketingSettings } from './ports/marketing-policy';
+import type { GeneralCommission } from './ports/general-commission';
+import type {
+  ReferralRewardTax,
+  MarketingPolicy,
+  MarketingSettings,
+} from './ports/marketing-policy';
 import type { ReferralBankAccounts, ReferralSales, ReferralShops } from './ports/referral-facts';
 import type { ReferralRewards } from './ports/referral-rewards';
 import type {
@@ -32,7 +37,8 @@ export interface SellerReferralDependencies {
   readonly sales: ReferralSales;
   readonly bankAccounts: ReferralBankAccounts;
   readonly rewards: ReferralRewards;
-  readonly policy: MarketingPolicy;
+  readonly generalCommission: GeneralCommission;
+  readonly policy: MarketingPolicy & ReferralRewardTax;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   readonly outbox: OutboxWriter;
@@ -46,11 +52,9 @@ export interface SellerReferralDependencies {
 export function referralSettings(
   deps: SellerReferralDependencies,
   context: CallContext,
-): (MarketingSettings & { readonly commissionRateBps: number }) | null {
+): MarketingSettings | null {
   const settings = deps.policy.settings(context.market);
-  if (settings === null || !settings.sellerReferral) return null;
-  const { commissionRateBps } = settings;
-  return commissionRateBps === null ? null : { ...settings, commissionRateBps };
+  return settings?.sellerReferral === true && settings.takesCommission ? settings : null;
 }
 
 /** Marks a referral whose goal is reached as earned, within the referring shop's yearly limit. */

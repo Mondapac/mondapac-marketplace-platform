@@ -412,6 +412,7 @@ import { sendFoodFactsRemindersJob } from './presentation/jobs/send-food-facts-r
 import { PurgeDietReports } from './application/use-cases/purge-diet-reports.use-case';
 import { purgeDietReportsJob } from './presentation/jobs/purge-diet-reports.job';
 import { SELLER_DRAFTS_READER } from './application/ports/seller-drafts.reader';
+import { SELLER_OFFER_TEXTS } from './application/ports/seller-offer-texts';
 import { PurgeSellerDrafts } from './application/use-cases/purge-seller-drafts.use-case';
 import { SellerDraftWorkQuery } from './application/use-cases/seller-draft-work.use-case';
 import {
@@ -1075,6 +1076,7 @@ const PORT = {
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
   sellersWithProductsReader: SELLERS_WITH_PRODUCTS_READER,
   sellerDrafts: SELLER_DRAFTS_READER,
+  sellerOfferTexts: SELLER_OFFER_TEXTS,
   productLinkingReader: PRODUCT_LINKING_READER,
   productGroupsReader: PRODUCT_GROUPS_READER,
   productCardsReader: PUBLISHED_PRODUCT_CARDS_READER,
@@ -3685,6 +3687,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       purgeMark: true,
       sellerDrafts: true,
+      sellerOfferTexts: true,
       products: true,
       offers: true,
       offerFinder: true,

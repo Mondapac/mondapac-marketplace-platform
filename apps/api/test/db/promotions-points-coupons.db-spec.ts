@@ -39,6 +39,7 @@ import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../src/platform/market-config/market-config';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import {
+  everyTaxTopicOpen,
   FakeFlashSales,
   FakePriceHistory,
   FakeProductNames,
@@ -59,6 +60,7 @@ import {
   promotionsRedemptionsOwnerTestDatabaseUrl,
   promotionsRedemptionsTestDatabaseUrl,
 } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Coupons made from points on the real stores in both Market fixtures: calls at once, the one promotion
 // the platform keeps for them, what the database refuses for every role, and one whole order with a
@@ -72,17 +74,17 @@ const NO_PRIVILEGE = '42501';
 
 describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', (code) => {
   const market = marketOf(code);
-  const real = new ConfigPromotionsPolicy(markets);
+  const real = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const { currency } = real.settings(market)!;
   // The tax ruling is open in one fixture, and one sells no rewards for points.
   const policy: PromotionsPolicy = {
+    openTopics: everyTaxTopicOpen,
     settings: (of) => {
       const own = real.settings(of);
       return own === null
         ? null
         : {
             ...own,
-            rules: { ...own.rules, gstRulingConfirmed: true },
             pointsRewardMaxMinor: 2000n,
           };
     },
@@ -129,6 +131,7 @@ describe.each(TEST_MARKETS)('coupons made from points in market %s (database)', 
       sellerActivity: new FakeSellerActivity(),
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3Fakes(),

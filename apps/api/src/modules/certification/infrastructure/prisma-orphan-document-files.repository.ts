@@ -17,11 +17,16 @@ export class PrismaOrphanDocumentFilesRepository implements OrphanDocumentFilesR
     if (shaped.length === 0) return [];
     const tx = this.prisma.tx(market);
     const subjects = [...new Set(shaped.map(subjectOf))];
-    const [sellers, platform, named] = await Promise.all([
+    const [sellers, purged, platform, named] = await Promise.all([
       tx.certificationSellerCertification.findMany({
         where: { marketId: market.marketId, sellerId: { in: subjects } },
         select: { sellerId: true },
         distinct: ['sellerId'],
+      }),
+      // The certificates of a purged seller are gone; a file whose deletion failed then is still ours.
+      tx.certificationPurgedSeller.findMany({
+        where: { marketId: market.marketId, sellerId: { in: subjects } },
+        select: { sellerId: true },
       }),
       tx.certificationPlatformSubject.findUnique({
         where: { marketId: market.marketId },
@@ -32,7 +37,7 @@ export class PrismaOrphanDocumentFilesRepository implements OrphanDocumentFilesR
         select: { objectKey: true },
       }),
     ]);
-    const owned = new Set(sellers.map((row) => row.sellerId));
+    const owned = new Set([...sellers, ...purged].map((row) => row.sellerId));
     if (platform !== null) owned.add(platform.subjectId);
     const referenced = new Set(named.map((row) => row.objectKey));
     return shaped.filter((key) => owned.has(subjectOf(key)) && !referenced.has(key));

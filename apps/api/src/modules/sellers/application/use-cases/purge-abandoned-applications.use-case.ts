@@ -71,8 +71,8 @@ export interface PurgedApplications {
  * Market's period has passed since the last work on them. **A Market without a period purges nothing.**
  *
  * It never touches a seller that is approved, suspended, waiting for a decision or being decided, one
- * `identity` does not know, or one with anything beyond a draft in `catalog` or `pricing`. Work on a
- * draft, an opening hour or a picture counts as work on the application, and so does a new application
+ * `identity` does not know, or one with anything beyond a draft in `catalog`, `pricing` or `certification`. Work
+ * on a draft, a certificate, an opening hour or a picture counts as work on the application, and so does a new application
  * after a rejection, a member that joined or an invitation. A module that cannot answer
  * ends the run: nothing is deleted on a guess. Each seller has a unit of its own, which claims the file
  * and checks again; whatever the seller did meanwhile wins. The other modules delete their part from

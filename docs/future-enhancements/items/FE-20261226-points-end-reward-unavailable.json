@@ -2,7 +2,7 @@
   "id": "FE-20261226-points-end-reward-unavailable",
   "area": "users",
   "title": "Points end although no reward can be made",
-  "desc": "The job only asks whether a reward is on. When its owner cannot make it (promotions off, the wallet gives no credit), Your rewards says points cannot be used, yet they still end. Ask the owners per Market first.",
+  "desc": "The job only asks whether a reward is on. When its owner cannot make it (promotions off, the wallet gives no credit), Your rewards says points cannot be used, yet they still end. Ask the owners per Market first. The same while the tax topic platform-discounts is closed or on hold: only store credit can be made then, and an invite may promise points nobody can use (tax PR 1.7).",
   "src": "marketing PR 6.7 (security and product reviews)",
   "date": "2026-12-26",
   "trig": "before loyalty.enabled",

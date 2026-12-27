@@ -19,7 +19,7 @@ export interface PublishConflict extends Omit<PlanConflict, 'code'> {
 export interface ProgramState {
   /** The program is on, or is being turned on. */
   readonly on: boolean;
-  readonly gstRulingConfirmed: boolean;
+  readonly taxConfirmed: boolean;
 }
 
 /** Not a fault of the plan itself: it only matters once members can get it. */
@@ -39,7 +39,7 @@ export function publishConflicts(
   candidates: readonly CandidatePlan[],
   audience: ProgramAudience,
   context: PieceContext,
-  { on, gstRulingConfirmed }: ProgramState,
+  { on, taxConfirmed }: ProgramState,
   planId: string | null,
 ): readonly PublishConflict[] {
   const conflicts: PublishConflict[] = [...planConflicts(candidates, audience, context)];
@@ -53,7 +53,7 @@ export function publishConflicts(
         path: `offers.${index}`,
       });
     });
-    if (audience !== 'buyer' || gstRulingConfirmed) continue;
+    if (audience !== 'buyer' || taxConfirmed) continue;
     content.benefits.forEach(({ key }, index) => {
       if (benefitPiece(key)?.payer === 'platform') {
         conflicts.push({

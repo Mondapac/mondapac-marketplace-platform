@@ -60,6 +60,7 @@ import {
   type Persistence,
 } from './persistence-support';
 import { payoutRunOwnerTestDatabaseUrl, payoutRunTestDatabaseUrl } from './test-database';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Package 6d on PostgreSQL, in both Market fixtures, on its own copy of the run database: the
 // payouts, their items and the schedule cursors (CHECKs, the guard triggers, the unique indexes,
@@ -1287,7 +1288,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         anchors,
         holds,
         terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), termsRepository),
-        policy: new ConfigCommissionPolicy(markets),
+        policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         payoutPolicy: new FixedPayoutPolicy(
           { AU: 'Australia/Sydney', ZZ: 'Asia/Tokyo' },
           { AU: 'AUD', ZZ: 'JPY' },

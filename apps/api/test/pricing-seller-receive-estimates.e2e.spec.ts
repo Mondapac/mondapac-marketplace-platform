@@ -13,6 +13,7 @@ import {
   COMMISSION_PAYOUTS_FACADE,
   type CommissionPayoutsFacade,
 } from '../src/modules/commission-payouts';
+import { MARKET_COMMISSION_REPOSITORY } from '../src/modules/commission-payouts/application/ports/market-commission.repository';
 import { SELLER_RATE_REPOSITORY } from '../src/modules/commission-payouts/application/ports/seller-rate.repository';
 import { OWN_COMMISSION_SOURCE } from '../src/modules/pricing/application/ports/own-commission';
 import { FacadeOwnCommission } from '../src/modules/pricing/infrastructure/facade-own-commission';
@@ -41,9 +42,9 @@ import { panelHeaders, TEST_MARKETS } from './support/test-config';
 // gate (the seller owner holds both keys), the real `pricing.view-receive-estimates` use case and
 // the real own-commission adapter over the real `commission-payouts.ownCommissionOn` (the Market's
 // default rate from its config, the ledger's rounding). Identity's ports, the Offer source, the
-// seller rate table (empty) and catalog's and tax's answers (the Offer's category and its rate) are
-// in-memory fakes. Proved here: the exact money in each Market, the session, the keys, the closed
-// query, the status of each refusal, no-store and the log line.
+// seller rate table and the Market's dated rates (both empty) and catalog's and tax's answers (the
+// Offer's category and its rate) are in-memory fakes. Proved here: the exact money in each Market, the
+// session, the keys, the closed query, the status of each refusal, no-store and the log line.
 
 const START = Temporal.Instant.from('2026-10-09T10:00:00Z');
 const LIFETIME = { idleTimeoutSeconds: 3600, absoluteLifetimeSeconds: 7200 };
@@ -103,6 +104,8 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
           .useValue(series)
           .overrideProvider(SELLER_RATE_REPOSITORY)
           .useValue({ findMany: () => Promise.resolve([]) })
+          .overrideProvider(MARKET_COMMISSION_REPOSITORY)
+          .useValue({ versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }) })
           .overrideProvider(OWN_COMMISSION_SOURCE)
           .useFactory({
             factory: (payouts: CommissionPayoutsFacade) =>

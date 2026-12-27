@@ -40,7 +40,7 @@ Response time runs from the moment the alert arrives until one person starts wor
 
 | Level | Examples | Channels (T4) | Response time |
 | --- | --- | --- | --- |
-| S1 critical | Successful admin sign-in from an unknown place after several failures; data breach; Stripe key in code; payout accounts of several sellers changed within one hour | SMS and call, plus email, plus Security center page | 15 minutes, 24/7 |
+| S1 critical | Successful admin sign-in from an unknown place after several failures; data breach; Stripe key in code; bank details changed on several seller accounts within one hour | SMS and call, plus email, plus Security center page | 15 minutes, 24/7 |
 | S2 high | Wave of failed sign-ins on seller accounts; Stripe Radar fraud warning; unknown script on the payment page | Email and team chat, plus page | 1 hour in business hours; next morning if outside them |
 | S3 medium | High-severity vulnerability in a dependency; price scraping; webhook signature failure | Page plus daily digest | Same business day |
 | S4 low | Scattered failed sign-ins; repeated CSP report from a browser extension | Weekly report | Weekly review |
