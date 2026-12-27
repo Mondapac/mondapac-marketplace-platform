@@ -12,8 +12,8 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
-import type { FakeCustomerAccounts } from '../../../../test/support/promotions-fakes';
 import {
+  type FakeCustomerAccounts,
   FakeBatchCodeCrypto,
   FakePriceHistory,
   FakeSellerActivity,
@@ -58,6 +58,7 @@ import { RedeemDiscounts } from './use-cases/redeem-discounts.use-case';
 import { ReleaseCancelledRedemptions } from './use-cases/release-cancelled-redemptions.use-case';
 import { SetFirstOrderSettings } from './use-cases/set-first-order-settings.use-case';
 import { SetPromotionsStatus } from './use-cases/set-promotions-status.use-case';
+import { FakeTaxTopics, taxAnsweredIn } from '../../../../test/support/fake-tax-topics';
 
 // Package T2: the redemption of an order's discounts (in memory, both Market fixtures). The
 // redemption writes exactly what the quote gave, or nothing and the fresh quote; it is idempotent
@@ -83,8 +84,8 @@ const order = (n: number) => id<'Order'>(0x0de0 + n);
 
 describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const rules = markets.get(market.marketId).promotions!;
-  const policy = new ConfigPromotionsPolicy(markets);
+  const taxAnswered = taxAnsweredIn(market.marketId);
+  const policy = new ConfigPromotionsPolicy(markets, new FakeTaxTopics());
   const settings = policy.settings(market)!;
   const currency = settings.currency;
   const DAY = { hours: 24 };
@@ -213,7 +214,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions redemption in market %s', (
     funding: 'PLATFORM',
     startsAt: startsAt(),
     budgetMinor: '100000',
-    testMode: !rules.gstRulingConfirmed,
+    testMode: !taxAnswered,
     ...extra,
   });
   const line = (n: number, unitPrice: bigint, quantity: number) => ({

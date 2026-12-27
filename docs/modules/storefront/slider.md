@@ -257,7 +257,7 @@ and with `showLine` the site writes the offer line from the offer's own facts (n
   `slides[i].when.offer`. Turn-on refuses `storefront.slider-slide-offer` (409). No answer is never a guess
   (`access.unavailable`). A product-special slide with the line on must open that product (`offer-product`). An offer
   slide is never the fallback (refused in the document, hidden in the editor).
-- **Australia**: `gstRulingConfirmed` is false, so the first-order discount and platform-funded promotions are held
+- **Australia**: the adviser topic `platform-discounts` is closed, so the first-order discount and platform-funded promotions are held
   with `tax-ruling`: such a slide stays hidden and the editor says why. Platform promotions created while the ruling
   is open are test ones, so they cannot be picked at all.
 - **Public answer**: `PublicSlide.offer` holds the line only (amounts as decimal strings, `endsAt` ISO or null, the

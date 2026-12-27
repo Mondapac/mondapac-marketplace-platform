@@ -16,6 +16,7 @@ import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { Reward } from '../domain/rewards';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 import { ConfigLoyaltyPolicy } from '../infrastructure/config-loyalty-policy';
 import { CorrectionApplier } from './correction-applier';
 import { correctMemberPoints, type CorrectionInput } from './correction-flow';
@@ -43,7 +44,7 @@ const [BUYER, OTHER, ADMIN, SECOND] = [0xa1, 0xa2, 0xad, 0xae].map((n) => uuid<'
 
 describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
   const market = testMarketContext(code, 'default');
-  const own = new ConfigLoyaltyPolicy(markets).program(market)!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(market)!;
   const limits = own.corrections!;
   const admin = (accountId = ADMIN) =>
     testCallContext(
@@ -94,7 +95,10 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
       points,
       programs,
       corrections,
-      policy: { program: () => ({ ...own, ...settings }) },
+      policy: {
+        program: () => ({ ...own, enabled: settings.enabled }),
+        taxConfirmed: () => Promise.resolve(settings.taxConfirmed),
+      },
       people: {
         standing: (context, accountId) =>
           Promise.resolve(

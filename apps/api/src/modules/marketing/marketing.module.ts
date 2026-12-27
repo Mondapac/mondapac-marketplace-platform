@@ -5,6 +5,7 @@ import {
   type InjectionToken,
   type OnModuleInit,
 } from '@nestjs/common';
+import { TaxModule } from '../tax';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
@@ -299,6 +300,7 @@ function sourceUseCaseProvider<U>(
     PromotionsModule,
     SellersModule,
     StorefrontModule,
+    TaxModule,
   ],
   controllers: [
     AdminCampaignListController,

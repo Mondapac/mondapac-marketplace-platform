@@ -11,7 +11,7 @@ import type {
 import type { FirstOrderSettings, PromotionsSettings } from './ports/promotions-policy';
 import { budgetUsedUp } from '../domain/display-status';
 import { hasGoodsTarget } from '../domain/goods-target';
-import type { PromotionRecord } from '../domain/promotion';
+import { type PromotionRecord, taxAllows, taxAllowsType } from '../domain/promotion';
 import { budgetMonthOf } from '../domain/redemption';
 import { isOpenAt } from '../domain/promotion-hours';
 import type { PromotionsFailure } from './failures';
@@ -133,7 +133,7 @@ export function firstOrderOffer(
     timeZone: settings.timeZone,
     // The first-order discount is the platform's money: real orders only once the tax ruling is
     // confirmed (the quote applies the same rule).
-    live: first.enabled && settings.rules.gstRulingConfirmed,
+    live: first.enabled && taxAllows(settings.rules, 'platform-discounts'),
   };
 }
 
@@ -167,7 +167,7 @@ function publicOfferOf(
     open &&
     isOpenAt(record.hours, now) &&
     !record.testMode &&
-    (record.funding === 'SELLER' || settings.rules.gstRulingConfirmed) &&
+    (record.funding === 'SELLER' || taxAllowsType(settings.rules, record.type)) &&
     (record.maxTotalUses === null || used < record.maxTotalUses) &&
     !budgetUsedUp({
       type: record.type,
@@ -308,7 +308,7 @@ function standingOf(
   if (record.status === 'PAUSED') return held('paused');
   if (record.status === 'PENDING_APPROVAL') return held('pending-approval');
   if (record.testMode) return held('test-mode');
-  if (record.funding !== 'SELLER' && !ask.settings.rules.gstRulingConfirmed) {
+  if (record.funding !== 'SELLER' && !taxAllowsType(ask.settings.rules, record.type)) {
     return held('tax-ruling');
   }
   if (!isOpenAt(record.hours, ask.now)) return held('outside-hours');
@@ -420,10 +420,11 @@ export async function describeSiteOffers(
     }
     ids.push(id.value);
   }
-  const settings = deps.policy.settings(context.market);
-  if (settings === null) return err({ code: 'promotions.unavailable' });
   const switched = await activeSettings(deps, context);
   if (!switched.ok && switched.error.code !== 'promotions.disabled') return switched;
+  // Off, everything is held for that alone, so the tax answers are not looked at.
+  const settings = switched.ok ? switched.value : deps.policy.settings(context.market);
+  if (settings === null) return err({ code: 'promotions.unavailable' });
   const off = !switched.ok;
   const now = deps.clock.now();
   return deps.unitOfWork.run<ReadonlyMap<string, SiteOfferStanding>, PromotionsFailure>(
@@ -440,7 +441,7 @@ export async function describeSiteOffers(
         if (off) held({ ref, name, offer: facts }, 'promotions-off');
         else if (first === null || !first.enabled)
           held({ ref, name, offer: facts }, 'first-order-off');
-        else if (!settings.rules.gstRulingConfirmed)
+        else if (!taxAllows(settings.rules, 'platform-discounts'))
           held({ ref, name, offer: facts }, 'tax-ruling');
         else if (first.monthlyBudgetMinor < promisedMinor(first))
           held({ ref, name, offer: facts }, 'budget-too-small');
