@@ -824,6 +824,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
     },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The Market's dated commission values (ADR-0077): a version is only ever cancelled.
+    'commission_payouts.market_commission_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
+    },
     // Marketing 3.6: a commission reward is given once and cancelled once (triggers), its counter
     // moves with the movements, which are insert-only; a source closes and a hold settles once.
     'commission_payouts.commission_reward_sources': {

@@ -2303,7 +2303,9 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Commission settings (Phase 5 package 5), owned by commission-payouts. `defaultRateBps`: the
+     * Commission settings (Phase 5 package 5), owned by commission-payouts. `defaultRateBps` and
+     * `exclusiveCustomer` are only the FIRST values (ADR-0077): once an admin changed one, the dated
+     * versions in the database hold and an edit here has no effect on it. `defaultRateBps`: the
      * Market's commission rate in basis points (AU 1500 = 15 %), 0 to 3000; an admin may set a
      * separate rate per seller. `provisionalTaxRateBps`: the tax rate taken out of a tax-inclusive
      * line before commission (AU GST 1000) until the tax module gives each line's tax. Without

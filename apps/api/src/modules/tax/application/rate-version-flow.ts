@@ -111,6 +111,7 @@ export interface RateVersionListView {
   readonly timeZone: string;
   readonly currency: string;
   readonly pricesIncludeTax: boolean;
+  /** The Market's usual commission, only to fill in "Try an amount"; null when it has none. */
   readonly usualCommissionBps: number | null;
   readonly categories: TaxSettings['categories'];
   readonly builtIn: RateTable;
@@ -204,6 +205,7 @@ export async function listRateVersions(
   if (settings === null) return err({ code: 'tax.unavailable' });
   const now = deps.clock.now();
   const rule = await deps.secondAdmin.rule(context);
+  const usualCommissionBps = await deps.usualCommission.rateBps(context);
   const read = await deps.unitOfWork.run(
     market,
     async () =>
@@ -226,7 +228,7 @@ export async function listRateVersions(
     timeZone: settings.timeZone,
     currency: settings.currency,
     pricesIncludeTax: settings.pricesIncludeTax,
-    usualCommissionBps: settings.usualCommissionBps,
+    usualCommissionBps,
     categories: settings.categories,
     builtIn: settings.builtIn,
     inForceId: inForceAt(scheduled, now)?.id ?? null,

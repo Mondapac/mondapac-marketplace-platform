@@ -127,6 +127,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions with hours in market %s', (
       sellerActivity: activity,
       priceHistory: new FakePriceHistory(),
       sellerCommission: new FakeSellerCommission(),
+      generalCommission: { rateBps: () => Promise.resolve(1500) },
       sellerCatalogue: new FakeSellerCatalogue(),
       productNames: new FakeProductNames(),
       ...phase3,
