@@ -326,7 +326,8 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     for (const refused of ['wallet.balance-changed', 'wallet.credit-held']) {
       next = err({ code: refused });
       const answer = await send('post', path, session, body);
-      expect([answer.status, answer.body.code]).toEqual([409, refused]);
+      expect(answer.status).toBe(409);
+      expect(answer.body).toMatchObject({ code: refused });
     }
   });
 

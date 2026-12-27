@@ -581,7 +581,14 @@
     "reviews-moderation.report-reason",
     "reviews-moderation.stars",
     "reviews-moderation.status",
-    "shipments"
+    "shipments",
+    "wallet.cancel",
+    "wallet.credit",
+    "wallet.error",
+    "wallet.load-failed",
+    "wallet.loading",
+    "wallet.retry",
+    "wallet.settle"
   ],
   "(shell)/settings/admin-alerts": [
     "admin-alerts-settings",
