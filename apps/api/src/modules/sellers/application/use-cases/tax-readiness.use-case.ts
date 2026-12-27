@@ -4,6 +4,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SELLERS_TAX_REGISTRATION_VIEW } from '../../contracts/permissions';
 import type { SellersUnavailable } from '../draft/draft-support';
+import { buyingGateRulesOf } from '../buying-gate/read-buying-gate';
 import type { BuyingGatePolicy, UnregisteredSellersTopic } from '../ports/buying-gate';
 import { adminOnly } from '../service-areas/area-editor';
 import type { TaxReadiness, TaxRegistrationStore } from '../ports/tax-registration.store';
@@ -48,16 +49,16 @@ export class TaxReadinessRead extends UseCase<
   ): Promise<Result<TaxReadinessView, TaxReadinessFailure>> {
     if (adminOnly(context) === null) return err({ code: 'access.denied' });
     const { market } = context;
-    const { unitOfWork, taxRecords, buyingGatePolicy, unregisteredTopic, clock } = this.deps;
+    const { unitOfWork, taxRecords, buyingGatePolicy, clock } = this.deps;
     let result: Result<TaxReadinessView, TaxReadinessFailure>;
     try {
       const enforced = buyingGatePolicy.enforced(market);
-      const unregisteredMaySell = await unregisteredTopic.isOpen(context);
+      const rules = await buyingGateRulesOf(this.deps, context);
       result = await unitOfWork.run<TaxReadinessView, TaxReadinessFailure>(
         market,
         async () =>
           ok({
-            ...(await taxRecords.readiness(market, clock.now(), unregisteredMaySell)),
+            ...(await taxRecords.readiness(market, clock.now(), rules)),
             enforced,
           }),
         { readOnly: true },

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261226-referral-refused-reopen",
+  "area": "admin",
+  "title": "Reopen a friend reward that the system refused",
+  "desc": "A referral refused automatically (same payment card) cannot be reopened: decideHeld changes only HELD rows. The AU Privacy and Terms drafts say a person can look at the decision again through support, so support needs a way to act on it.",
+  "src": "PR 2595, review by Hassan, 26 Dec 2026",
+  "date": "2026-12-26",
+  "trig": "Before rewards for invited friends go on for real buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

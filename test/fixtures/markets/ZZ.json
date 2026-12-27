@@ -73,7 +73,6 @@
     "newSellerDays": 14,
     "priorApprovalDiscountBps": 4000,
     "wasPrice": { "windowDays": 60, "minDaysAtPrice": 20 },
-    "gstRulingConfirmed": true,
     "maxActivePromotionsPerSeller": 20,
     "batchCodes": {
       "codeLength": 12,
@@ -371,7 +370,7 @@
   },
   "sellers": {
     "minimumOrderMax": 500000,
-    "taxRegistrationGate": { "enforced": false },
+    "taxRegistrationGate": { "enforced": false, "difference": "warn" },
     "storeHours": {
       "periodsPerDayMax": 4,
       "specialDaysMax": 60,

@@ -40,9 +40,9 @@ and nothing else. It never decides who invited whom, gives a coupon or moves mon
 
 ## When points are given (PR 6.1, part 2)
 
-Two switches in Market config, both needed: `loyalty.enabled` (AU false) and
-`promotions.gstRulingConfirmed`, the one tax answer for every reward the platform pays. The adviser's
-answer must cover points too. No code flips either.
+Two locks, both needed: `loyalty.enabled` in Market config (AU false) and the adviser topic
+`gifts-and-credit`, which an admin opens by recording the tax adviser's answer; that answer must cover
+points too (docs/modules/tax/notes.md, "The tax adviser's answers").
 
 1. **Paid.** `ordering.order-paid.v1` runs `loyalty.earn-order-points`. It reads the order from
    ordering, the rates in force when it was placed, and the plan the buyer was on then
@@ -182,9 +182,11 @@ stays of an earned level is in `docs/modules/memberships/notes.md`, "Months of a
 During the months purchases earn points at that level's rate. How often (R18: Gold at most twice a year) is `perYear` of the reward, and the free deliveries of such a
 month are `freeDeliveriesPerMonth`: both are set by the admin in the published version.
 
-**ADR-0073:** the tax answer is read in one place, `ConfigLoyaltyPolicy`. When it becomes the topic
-`gifts-and-credit`, it has to be read before the unit and passed in (units do not nest), by a binding
-module. Owners check the topic of their own reward too, after the key.
+**ADR-0073:** the tax answer is the adviser topic `gifts-and-credit`, read through `ConfigLoyaltyPolicy`. Ask
+`openProgram` or `openForRequest` (`application/ports/loyalty-policy.ts`) before the unit and pass the settings
+in: units do not nest. A job throws when the answer cannot be read, so it never takes a written end of points
+off for a fault; a request of a person takes it as closed. Owners check the topic of their own reward too,
+after the key.
 
 **Before `loyalty.enabled`:** `IDENTITY_EMAIL_MARK_HMAC_KEY_K1` set on API and worker (without it the check of
 the returned account cannot be read, so points are taken and every reward waits; seen in the browser try of
@@ -357,7 +359,27 @@ the server decides. One press keeps its `requestKey` until what is asked changes
 column to choose (not shown at first, because the eight others just fit 1280 px), a filter, two columns of the
 file and a tile. `/points-program/report` warns from the level on, and so does the program page.
 
-Not here: points that end soon and members by level (6.7 and 6.9).
+Points that end soon are under "The end of unused points", members by level under "Figures for Analytics".
+
+## Figures for Analytics (PR 6.9)
+
+`LOYALTY_REPORT_FACADE.pointsFigures` (`loyalty.view-points-figures`, the caller's own context, rule
+`loyalty.program.view`) answers the card of the points program on Analytics > Marketing: null in a Market
+without a program, else sums, each with how many buyers it is of, so that reporting can hold back those of 1
+to 4. No buyer is named and nothing is stored.
+
+- **The same sums as the report.** What is owed, its money and `passed` come from `liabilityAt`, which the report
+  uses too, and `given` and `used` from the read behind its months, over the period asked for. `used` is net
+  of points that went back, so it can be below zero in a period; reporting shows that as zero. Its `buyers` are
+  those with points used after what went back.
+- **End soon**: the usable points of open accounts whose written `ends_at` is still to come. Null while nothing
+  ends (`lifeOf`). A purchase takes the end off at once. For up to an hour a written end
+  can be out of date after the months of the program change or its switch went off and on.
+- **Members by level**: the ledger has no levels. The ids of the members (open accounts with an entry) go to
+  `MembershipsFacade.adminBuyerCounts` under the admin's own rights, and only counts come back, for clubs that are on. Null without
+  `memberships.member.view`, when it fails, and above 20,000 members (FE-20261226-points-levels-many-members).
+- **Cost**, measured with 20,000 members and 400,000 entries of one year, all inside the period: the sums of the
+  entries 65 ms, the slowest other read 31 ms (up to about 280 ms for a long period in which few points were used), the ids about 100 ms, the levels about 115 ms, of the 1.5 s a card has.
 
 ## The end of unused points (PR 6.7)
 
@@ -419,7 +441,7 @@ prices them and gives them.
 - An event that is dead leaves a row in `promotions.referral_points` without entries here
   (FE-20261226-referral-points-not-given-check).
 
-## Extra points a shop pays for (PR 6.8, ADR-0076)
+## Extra points a shop pays for (PR 6.8, ADR-0078)
 
 A shop gives extra points on its own goods and pays Mondapac for them. **Closed:** `ClosedShopPointsGate` always says
 no, and `loyalty.shopPoints.enabled` is off in Australia.
@@ -447,8 +469,12 @@ no, and `loyalty.shopPoints.enabled` is off in Australia.
   back: the closed account takes no entry any more.
 - **What a buyer sees**: `mine/earning?shops=...` answers the shops that give extra points now, for up to 50 shops.
 
-**Before the gate opens:** the document a shop gets for the charge, the adviser's other two answers, the topic
-`seller-points` of the tax module in place of `ClosedShopPointsGate`, FE-20261226-shop-points-in-reports and
+**The tax answers** are recorded under the topic `seller-points` of the tax module. It is on hold, so a confirmed answer
+opens nothing yet, and nothing reads it. An answer of `gifts-and-credit` that cannot be read closes a request; the job of an
+order tries again.
+
+**Before the gate opens:** the document a shop gets for the charge, the adviser's open answers, `own-registration` and
+`seller-points` read in place of `ClosedShopPointsGate` and the topic taken off hold, FE-20261226-shop-points-in-reports and
 FE-20261226-shop-points-worth-above-price, and `mine/earning` names only products that are published and that the shop
 sells (today a shop can name any product id, which gives nothing).
 

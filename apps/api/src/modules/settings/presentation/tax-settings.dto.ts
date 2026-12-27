@@ -6,13 +6,6 @@ import { SettingBody, settingBody } from './settings.dto';
 const NULLABLE_NUMBER = { type: Number, nullable: true } as const;
 const REASON = { maxLength: 500, description: 'Why, 1 to 500 characters; always required.' };
 
-export class TaxInvoiceLimitsBody {
-  @ApiProperty({ description: 'From this total with tax (minor units) an invoice is needed.' })
-  requiredMinor!: number;
-  @ApiProperty({ description: 'From this total with tax the invoice names the buyer.' })
-  buyerDetailsMinor!: number;
-}
-
 export class TaxSettingProposalBody {
   @ApiProperty({ format: 'uuid' }) id!: string;
   @ApiProperty({ enum: [...TAX_CONTROL_CODES] }) code!: string;
@@ -38,8 +31,6 @@ export class TaxSettingsBody {
   @ApiProperty({ type: [SettingBody] }) settings!: SettingBody[];
   @ApiProperty({ description: 'ISO 4217, the currency of every amount.' }) currency!: string;
   @ApiProperty({ ...NULLABLE_NUMBER, description: '1 to 12.' }) yearStartMonth!: number | null;
-  @ApiProperty({ type: TaxInvoiceLimitsBody, nullable: true })
-  invoiceLimits!: TaxInvoiceLimitsBody | null;
   @ApiProperty({ type: [TaxSettingProposalBody] }) proposals!: TaxSettingProposalBody[];
   @ApiProperty({
     ...NULLABLE_NUMBER,
@@ -88,15 +79,11 @@ export class TaxProposalRef {
 }
 
 export const taxSettingsBody = (view: TaxSettingsView): TaxSettingsBody => {
-  const { currency, yearStartMonth, invoiceLimitsMinor: limits } = view.facts;
+  const { currency, yearStartMonth } = view.facts;
   return {
     settings: view.settings.map(settingBody),
     currency,
     yearStartMonth,
-    invoiceLimits:
-      limits === null
-        ? null
-        : { requiredMinor: limits.required, buyerDetailsMinor: limits.buyerDetails },
     proposals: view.proposals.map(({ proposedAt, ...proposal }) => ({
       ...proposal,
       proposedAt: proposedAt.toString(),

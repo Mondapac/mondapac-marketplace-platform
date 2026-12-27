@@ -106,7 +106,7 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
     // Store credit an admin asked for, waiting for a second admin before it expires.
     key: 'wallet.credit-requests',
     requires: 'wallet.credit.view',
-    href: '/wallet/credit-requests',
+    href: '/store-credit',
     signal: 'age',
   },
   {

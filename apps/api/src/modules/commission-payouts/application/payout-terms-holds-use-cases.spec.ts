@@ -1,3 +1,4 @@
+import { MarketCommissionReader } from './market-commission-reader';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -7,7 +8,10 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
-import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
+import {
+  MemoryMarketCommission,
+  payoutStores,
+} from '../../../../test/support/commission-payouts-fakes';
 import {
   holdsOf,
   sellerPageDepsOf,
@@ -42,6 +46,7 @@ import { RecordSellerOrderDelivered } from './use-cases/record-seller-order-deli
 import { ReleasePayoutHold } from './use-cases/release-payout-hold.use-case';
 import { SetSellerPayoutTerms } from './use-cases/set-seller-payout-terms.use-case';
 import { ViewSellerPayoutTerms } from './use-cases/view-seller-payout-terms.use-case';
+import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
 
 // Package 6b on both Market fixtures (AU: AUD, hold 7/14 days; ZZ: JPY, hold 10/21 days): the
 // payout terms override with its version, the holds an admin places and releases, the system hold
@@ -119,7 +124,11 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       unitOfWork: new FakeUnitOfWork(),
       rates: {} as SellerRateRepository,
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
-      policy: new ConfigCommissionPolicy(markets),
+      policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+      marketCommission: new MarketCommissionReader(
+        new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
+        new MemoryMarketCommission(),
+      ),
       ...stores,
       sellers: {
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>

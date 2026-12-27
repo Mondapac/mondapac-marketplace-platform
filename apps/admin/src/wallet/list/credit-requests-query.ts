@@ -6,16 +6,17 @@
 import type { ListPagingMode } from '../../sales/cursor-paging.ts';
 import { presetRange } from '../../sales/date-presets.ts';
 import { isUuid } from '../../sales/search-route.ts';
-import { SEARCH_MAX, type Query } from './credit-requests-list-types.ts';
+import { SEARCH_MAX, SEARCH_MIN, type Query } from './credit-requests-list-types.ts';
 
 /**
- * The one search box takes an id only: a request id or a customer account id, matched exactly
- * (`q`). Any other text asks for nothing and the box says it is not an id.
+ * The one search box (`q`): a request id or a customer account id, matched exactly, or the words of
+ * a customer's name or a whole email address. Shorter text than the API takes asks for nothing.
  */
 export type CreditSearch =
   | { readonly kind: 'none' }
-  | { readonly kind: 'not-id' }
-  | { readonly kind: 'id'; readonly value: string };
+  | { readonly kind: 'short' }
+  | { readonly kind: 'id'; readonly value: string }
+  | { readonly kind: 'text'; readonly value: string };
 
 export function creditSearchRoute(text: string): CreditSearch {
   // A pasted tab or line break is a space: the API (and the BFF's value check) take printable text.
@@ -25,7 +26,7 @@ export function creditSearchRoute(text: string): CreditSearch {
     .join('');
   if (value === '') return { kind: 'none' };
   if (isUuid(value)) return { kind: 'id', value: value.toLowerCase() };
-  return { kind: 'not-id' };
+  return Array.from(value).length < SEARCH_MIN ? { kind: 'short' } : { kind: 'text', value };
 }
 
 export interface QueryContext {
@@ -43,7 +44,7 @@ export function selectorParams(query: Query, context: QueryContext): URLSearchPa
   const params = new URLSearchParams();
   params.set('view', query.view);
   const route = creditSearchRoute(query.q);
-  if (route.kind === 'id') params.set('q', route.value);
+  if (route.kind === 'id' || route.kind === 'text') params.set('q', route.value);
   const { filters } = query;
   if (filters.status !== undefined) params.set('status', filters.status);
   if (filters.reason !== undefined) params.set('reason', filters.reason);

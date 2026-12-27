@@ -28,6 +28,7 @@ import {
   CERTIFICATE_SUBMITTED,
   DELIVERY_FALLBACK_OVER_CAP,
   LANGUAGE_TURNED_OFF,
+  LAW_RULE_RISK,
   MAIL_TEXT_CHANGED,
   OFFER_QUEUE_BACKLOG,
   PAGE_SCHEDULE_ALERT,
@@ -58,6 +59,7 @@ import {
   ORDER_ALERTS_HREF,
   type AdminAlertsInForce,
 } from '../alerts-settings/types.ts';
+import { LAW_RULES_HREF } from '../tax/law-rules-types.ts';
 
 /** One for the panel, not one per page: moving to another page neither cuts a ring nor asks again. */
 let panelChime: Chime | undefined;
@@ -83,6 +85,7 @@ const LOOK: Readonly<
   [ASSISTANT_SPEND_CAP_REACHED]: { icon: 'wallet', tone: 'attention', category: 'assistant' },
   [OFFER_QUEUE_BACKLOG]: { icon: 'alert-circle', tone: 'attention', category: 'offer-queue' },
   [AI_IN_HOUSE_ROLLED_BACK]: { icon: 'alert-circle', tone: 'attention', category: 'ai-models' },
+  [LAW_RULE_RISK]: { icon: 'alert-circle', tone: 'attention', category: 'rules' },
   [LANGUAGE_TURNED_OFF]: { icon: 'alert-circle', tone: 'attention', category: 'languages' },
   [PAGE_SCHEDULE_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
   [SLIDER_ALERT]: { icon: 'alert-circle', tone: 'attention', category: 'pages' },
@@ -172,6 +175,7 @@ function hrefOf(notice: AdminNotice): string | null {
   ) {
     return `/orders/${notice.params.orderId}`;
   }
+  if (notice.kind === LAW_RULE_RISK) return LAW_RULES_HREF;
   if (notice.kind === WALLET_BOOKS_MISMATCH) return '/settings/wallet';
   if (notice.kind === EMAIL_CODE_CAP) return BUYER_SIGN_IN_HREF;
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
@@ -312,6 +316,13 @@ export function AdminNotifications({
           strong,
           known: platformLanguage(notice.params.language) === null ? 'no' : 'yes',
           language: languageOf(notice.params.language),
+        });
+      case LAW_RULE_RISK:
+        return t.rich('kind.law-rule-risk', {
+          strong,
+          // ICU select keys take no dash.
+          rule: (notice.params.rule ?? 'other').replaceAll('-', '_'),
+          decision: notice.params.decision ?? 'scheduled',
         });
       case PAGE_SCHEDULE_ALERT:
         return t.rich('kind.page-schedule-alert', {

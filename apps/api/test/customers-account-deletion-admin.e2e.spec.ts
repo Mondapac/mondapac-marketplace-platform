@@ -359,8 +359,8 @@ describe.each(TEST_MARKETS)('admin deletion routes over HTTP in market %s', (cod
       requestId,
       status: 'pending',
       requestedAt: START.toString(),
-      scheduledFor: START.add({ hours: 30 * 24 }).toString(),
-      waitingPeriodDays: 30,
+      scheduledFor: START.add({ hours: 90 * 24 }).toString(),
+      waitingPeriodDays: 90,
     });
     expect(live(7)).toBe(false);
     expect([...requests.rows.values()][0]).toMatchObject({
@@ -377,7 +377,7 @@ describe.each(TEST_MARKETS)('admin deletion routes over HTTP in market %s', (cod
           requestId,
           accountId: BUYER,
           requestedAt: START.toString(),
-          scheduledFor: START.add({ hours: 30 * 24 }).toString(),
+          scheduledFor: START.add({ hours: 90 * 24 }).toString(),
           status: 'pending',
           requestedBy: 'admin',
           cancelledAt: null,
@@ -422,7 +422,7 @@ describe.each(TEST_MARKETS)('admin deletion routes over HTTP in market %s', (cod
     prove(9);
     const made = await http().post(buyerPath(BUYER)).set(admin).send(BODY);
     const requestId = (made.body as { requestId: string }).requestId;
-    const claimedAt = START.add({ hours: 30 * 24 });
+    const claimedAt = START.add({ hours: 90 * 24 });
     await requests.claim(
       marketOf(),
       requestId as Id<'AccountDeletionRequest'>,

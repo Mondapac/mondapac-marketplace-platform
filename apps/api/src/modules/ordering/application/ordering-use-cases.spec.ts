@@ -5518,6 +5518,18 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(gateway.cardPayments).toEqual([]);
     });
 
+    it('opens no order, and gives the goods back, when the general rate ends during checkout', async () => {
+      // The rate read just before its end; the reservation then passes it.
+      const end = clock.now();
+      commission.validUntil = end;
+      expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+      expect(orders.rows.size).toBe(0);
+      expect(inventory.calls).toEqual(['reserve', 'release-own']);
+      expect(gateway.cardPayments).toEqual([]);
+      commission.validUntil = end.add({ milliseconds: 1 });
+      expect((await start()).ok).toBe(true);
+    });
+
     it('sends each paid seller order to the ledger through the worker, once, and retries a refusal', async () => {
       const record = () => new RecordLedger(gate, deps).execute(system, {});
       const order = await placed();
@@ -5736,7 +5748,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(
         order.lines.filter((l) => l !== discounted).every((l) => l.discountAmount === 0n),
       ).toBe(true);
-      // The tax of the line is the tax of what the buyer pays for it: 1900 holding 10% is 173.
+      // The seller paid all of the discount, so the tax is that of what is left: 1900 holding 10% is 173.
       expect(discounted.taxAmount).toBe(173n);
       // The first call only asks each line's rate (for the commission cap); the second taxes it.
       expect(tax.calls.at(-1)![0]!.amount).toBe(1900n);
@@ -5758,6 +5770,88 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(redeemed.request).toMatchObject({ orderId: order.id, customerAccountId: ACCOUNT });
       expect(redeemed.request.request).toBe(promotions.quotes[0]!.request);
       expect(redeemed.request.expected.lines.map((l) => l.discount)).toEqual([100n]);
+    });
+
+    describe('the tax of a discount the platform pays (ADR-0073, addendum)', () => {
+      // The adviser's example: an item of 33.00 with 8.00 off, paid by the platform. Seller B's goods
+      // earn the commission that such a discount is capped by.
+      const itemOf = (taxInclusive: boolean, sellerShare: bigint, platformShare: bigint) => {
+        cart.lines = [
+          line(OFFER_1, SELLER_A, 3300n, 1, { taxInclusive }),
+          line(OFFER_2, SELLER_B, 30_000n, 1, { taxInclusive }),
+        ];
+        promotions.lineDiscount = (l) =>
+          l.productId === (OFFER_1 as string) ? { sellerShare, platformShare } : null;
+      };
+      const goodsLine = async () => {
+        const order = await placed();
+        const part = order.sellerOrders.find((s) => s.sellerId === SELLER_A)!;
+        return { order, part, only: order.lines.find((l) => l.offerId === OFFER_1)! };
+      };
+
+      it('leaves the tax of the goods as it was without the discount', async () => {
+        itemOf(true, 0n, 800n);
+        const { order, only, part } = await goodsLine();
+        expect(tax.calls.at(-1)![0]!.amount).toBe(3300n);
+        expect(only.taxAmount).toBe(300n);
+        // The buyer still pays the price less the whole discount, and the delivery.
+        expect([part.subtotal, part.discount, part.total]).toEqual([3300n, 800n, 2500n + 500n]);
+        expect(gateway.cardPayments[0]!.amount).toBe(order.total.amount);
+        // The summary shown before paying says the same tax as the order holds.
+        const summary = await new CheckoutSummaryOf(gate, deps).execute(customer, {
+          addressId: ADDRESS,
+        });
+        // Seller B's 300.00 holds 27.27.
+        expect(summary.ok && summary.value.tax.amount).toBe(300n + 2727n + part.shippingTax!);
+      });
+
+      it('adds the same tax on top where prices exclude it', async () => {
+        itemOf(false, 0n, 800n);
+        tax.rateBps = 1500;
+        const { only, part } = await goodsLine();
+        expect(only.taxAmount).toBe(495n);
+        expect(part.total).toBe(2500n + 495n + 500n);
+      });
+
+      it("takes only the seller's part of a shared discount off the taxed amount", async () => {
+        itemOf(true, 550n, 250n);
+        expect((await goodsLine()).only.taxAmount).toBe(250n);
+        orders.rows.clear();
+        // Paid by the seller alone: taxed on what the buyer pays, as before.
+        itemOf(true, 800n, 0n);
+        expect((await goodsLine()).only.taxAmount).toBe(227n);
+      });
+
+      it('taxes goods at 0 at 0, and a code paid by the platform like any other discount', async () => {
+        itemOf(true, 0n, 800n);
+        promotions.codes.add('POINTS-8');
+        const started = await startWith({ code: 'POINTS-8' });
+        if (!started.ok) throw new Error('not started');
+        const taxed = orders.rows.get(started.value.orderId)!;
+        expect(taxed.lines.find((l) => l.offerId === OFFER_1)!.taxAmount).toBe(300n);
+        orders.rows.clear();
+        const free = code === 'AU' ? 'gst_free' : 'zz_zero';
+        taxCategories.byOffer.set(OFFER_1, free);
+        tax.categoryRatesBps.set(free, 0);
+        expect((await goodsLine()).only.taxAmount).toBe(0n);
+      });
+
+      it('still taxes a delivery on what the buyer pays for it', async () => {
+        itemOf(true, 0n, 0n);
+        promotions.shippingDiscount = () => 280n;
+        const { part } = await goodsLine();
+        expect([part.shippingDiscount, part.shippingTax]).toEqual([280n, 20n]);
+      });
+
+      it('places no order whose tax would be above what the buyer pays for the goods', async () => {
+        itemOf(true, 0n, 3001n);
+        expect(await start()).toEqual(err({ code: 'ordering.check-unavailable' }));
+        expect(orders.rows.size).toBe(0);
+        expect(inventory.reserved).toEqual([]);
+        // At the tax itself the order can still be refunded.
+        itemOf(true, 0n, 3000n);
+        expect((await goodsLine()).only.taxAmount).toBe(300n);
+      });
     });
 
     it('pays the seller the line less its own share of the discount, never the platform share', async () => {
@@ -6461,7 +6555,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(order.total.amount).toBe(2000n + 750n + 99n + 500n);
       expect(gateway.cardPayments[0]!.amount).toBe(2099n + 500n + 750n);
       // Two calls as the customer for the same lines and suppliers: before the discounts (the rates
-      // the commission cap needs), then on what the buyer pays. Nothing is discounted here.
+      // the commission cap needs), then after them. Nothing is discounted here.
       expect(tax.calls).toHaveLength(2);
       expect(tax.calls[0]).toEqual(tax.calls[1]);
       const productCalls = tax.calls[1]!.slice(0, order.lines.length);

@@ -28,6 +28,7 @@ import { ConfigLoyaltyPolicy } from '../../src/modules/loyalty/infrastructure/co
 import { LateBoundRewardMakers } from '../../src/modules/loyalty/infrastructure/late-bound-reward-makers';
 import { PrismaActivityRepository } from '../../src/modules/loyalty/infrastructure/prisma-activity.repository';
 import { PrismaCorrectionsRepository } from '../../src/modules/loyalty/infrastructure/prisma-corrections.repository';
+import { PrismaMemberPointsReader } from '../../src/modules/loyalty/infrastructure/prisma-member-points.reader';
 import { PrismaPointsRepository } from '../../src/modules/loyalty/infrastructure/prisma-points.repository';
 import { PrismaProgramRepository } from '../../src/modules/loyalty/infrastructure/prisma-program.repository';
 import { PrismaRedemptionRepository } from '../../src/modules/loyalty/infrastructure/prisma-redemption.repository';
@@ -44,6 +45,7 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../suppo
 import { createPersistence, marketOf, modelMap, type Persistence } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { truncateRefusal } from './truncate-support';
+import { FakeTaxTopics } from '../support/fake-tax-topics';
 
 // Points turned into rewards as the application role (marketing PR 6.3): requests at once, the points
 // back once, erasure, and what the checks, triggers and grants refuse whoever writes. Each Market runs
@@ -57,7 +59,7 @@ const REWARD = '01990000-0000-7000-8000-000000000001' as Id<'LoyaltyReward'>;
 describe.each(TEST_MARKETS)('redemptions with the settings of market %s (database)', (code) => {
   const market = testMarketContext(`${code}_RDM`, PLATFORM_TENANT_ID);
   const { marketId } = market;
-  const own = new ConfigLoyaltyPolicy(markets).program(marketOf(code))!;
+  const own = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(marketOf(code))!;
   const { currency } = own;
   const system = testCallContext(market, 'system');
   const clock = new FixedClock(T0);
@@ -108,7 +110,8 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
         hasReturned: () => Promise.resolve(false),
       },
       policy: {
-        program: () => ({ ...own, enabled: true, taxConfirmed: true }),
+        program: () => ({ ...own, enabled: true }),
+        taxConfirmed: () => Promise.resolve(true),
         settings: () => own,
         shopPoints: () => null,
       },
@@ -253,6 +256,28 @@ describe.each(TEST_MARKETS)('redemptions with the settings of market %s (databas
       { state: 'DONE', refusal: null, made: true, check_at: null },
       { state: 'RETURNED', refusal: 'NOT_AVAILABLE', made: false, check_at: null },
     ]);
+  });
+
+  it('counts as users of points only buyers whose points did not all go back', async () => {
+    const start = T0.add({ hours: 72 });
+    clock.set(start);
+    try {
+      refusal = { retry: false, code: 'wallet.disabled' };
+      const back = await buyerWith(600n);
+      expect(await makeReward(deps, system, await held(back.context))).toBe('returned');
+      await held((await buyerWith(600n)).context);
+      const reader = new PrismaMemberPointsReader(db.service);
+      const end = start.add({ hours: 1 });
+      const read = await db.unitOfWork.run(market, async () =>
+        ok({
+          used: (await reader.moved(market, start, end)).used,
+          users: await reader.movers(market, 'SPEND', start, end, 100),
+        }),
+      );
+      expect(read).toEqual(ok({ used: 600n, users: 1 }));
+    } finally {
+      clock.set(T0);
+    }
   });
 
   it('finds what is due by its time, in its own Market only', async () => {

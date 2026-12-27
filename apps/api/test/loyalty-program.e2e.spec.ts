@@ -191,7 +191,6 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
       plans: [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }],
       settings: {
         enabled: false,
-        taxConfirmed: false,
         currency: 'AUD',
         timeZone: 'Australia/Sydney',
         maxRewardMinor: 2000n,
@@ -200,6 +199,7 @@ describe.each(TEST_MARKETS)('the points program over HTTP in market %s', (code) 
         minDeliveryPoints: 300,
         minPlanMonthPoints: 200,
       },
+      taxConfirmed: false,
       activitiesGiven: 40,
       earliestWorseStart: Temporal.PlainDate.from('2027-05-02'),
     });

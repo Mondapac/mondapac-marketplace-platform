@@ -57,7 +57,15 @@ export class AdminCreditBody {
   @ApiProperty({ format: 'uuid', nullable: true, type: String }) journalId!: string | null;
 }
 
+const NAMED = 'Personal data. Null when unknown, or without identity.customer-account.view.';
+
 export class CreditRowBody extends AdminCreditBody {
+  @ApiProperty({ nullable: true, type: String, description: NAMED }) customerName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: NAMED }) customerEmail!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'The display name of the admin.' })
+  requestedByName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: 'The display name of the admin.' })
+  decidedByName!: string | null;
   @ApiProperty({
     enum: [...CREDIT_ROW_ACTIONS],
     isArray: true,
@@ -98,10 +106,23 @@ export class CreditListBody {
     description: 'Previous/Next: the cursor of the next page, or null on the last one.',
   })
   nextCursor!: string | null;
+  @ApiProperty({
+    enum: ['shown', 'hidden', 'unavailable'],
+    description:
+      'Whether customers could be named. hidden: the caller lacks identity.customer-account.view, ' +
+      'so a searched name matches nobody.',
+  })
+  names!: string;
+  @ApiProperty({
+    description: 'The searched name stands for more than 200 customers: only 200 were looked at.',
+  })
+  searchCapped!: boolean;
 }
 
 export class CustomerWalletBody {
   @ApiProperty({ format: 'uuid' }) customerAccountId!: string;
+  @ApiProperty({ nullable: true, type: String, description: NAMED }) customerName!: string | null;
+  @ApiProperty({ nullable: true, type: String, description: NAMED }) customerEmail!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ enum: [...WALLET_STATUSES] }) marketStatus!: string;
   @ApiProperty({ enum: ['active', 'frozen', 'closed', 'none'] }) accountStatus!: string;
@@ -143,6 +164,10 @@ export const adminCreditBody = (view: AdminCreditView): AdminCreditBody => ({
 
 const creditRowBody = (row: AdminCreditRow): CreditRowBody => ({
   ...adminCreditBody(row),
+  customerName: row.customerName,
+  customerEmail: row.customerEmail,
+  requestedByName: row.requestedByName,
+  decidedByName: row.decidedByName,
   actions: [...row.actions],
 });
 
@@ -153,10 +178,14 @@ export const creditListBody = (page: AdminCreditListPage): CreditListBody => ({
   page: page.page,
   pageSize: page.pageSize,
   nextCursor: page.nextCursor,
+  names: page.names,
+  searchCapped: page.searchCapped,
 });
 
 export const customerWalletBody = (view: CustomerWalletSummary): CustomerWalletBody => ({
   customerAccountId: view.customerAccountId,
+  customerName: view.customerName,
+  customerEmail: view.customerEmail,
   currency: view.currency,
   marketStatus: view.marketStatus,
   accountStatus: view.accountStatus,

@@ -7,6 +7,7 @@ import type {
   KpiMoney,
   LinkSalesRow,
   NewBuyersKpis,
+  PointsProgramKpis,
   RunningDiscount,
   RunningFigures,
   ShopReferralsKpis,
@@ -256,6 +257,60 @@ const referrals = (friends: FriendReferralsKpis, shops: ShopReferralsKpis) => ({
   shopReferrals: { status: 'ok' as const, kpis: shops },
 });
 
+export const POINTS: Extract<PointsProgramKpis, { status: 'available' }> = {
+  status: 'available',
+  name: 'Mondapoint',
+  open: true,
+  given: '96200',
+  used: '42000',
+  usedBp: 4366,
+  owed: { points: '318400', amount: aud(318_400), passed: false },
+  pending: '18900',
+  ending: { days: 30, members: 212, points: '5200' },
+  members: 2_338,
+  levels: [
+    { programId: 'club', programName: 'Mondapac Club', name: 'Bronze', members: 1_940 },
+    { programId: 'club', programName: 'Mondapac Club', name: 'Silver', members: 310 },
+    { programId: 'club', programName: 'Mondapac Club', name: 'Gold', members: 88 },
+  ],
+  withoutLevel: 0,
+};
+/** A young program: 1 to 4 customers used points or are about to lose them. */
+export const POINTS_HELD: typeof POINTS = {
+  ...POINTS,
+  used: null,
+  usedBp: null,
+  owed: { points: '4180', amount: null, passed: null },
+  ending: { days: 30, members: 3, points: null },
+  members: 41,
+  levels: [{ programId: 'club', programName: 'Mondapac Club', name: 'Bronze', members: 36 }],
+  withoutLevel: 5,
+};
+/** Closed after it ran, with more owed than the warning level. */
+export const POINTS_CLOSED: typeof POINTS = {
+  ...POINTS,
+  open: false,
+  given: '0',
+  used: '0',
+  usedBp: null,
+  owed: { points: '1318400', amount: aud(1_318_400), passed: true },
+  pending: '0',
+  ending: null,
+  levels: null,
+  withoutLevel: null,
+};
+const points = (kpis: PointsProgramKpis) => ({
+  ...ALL_ON,
+  pointsProgram: { status: 'ok' as const, kpis },
+});
+const POINTS_FEW: PointsProgramKpis = {
+  status: 'not-enough-data',
+  name: 'Mondapoint',
+  open: true,
+  none: false,
+  minimum: 5,
+};
+
 const figures = (orders: number, sales: number, cost: number): RunningFigures => ({
   status: 'available',
   orders,
@@ -358,6 +413,7 @@ type Answer = Pick<
   | 'campaignLinkSales'
   | 'friendReferrals'
   | 'shopReferrals'
+  | 'pointsProgram'
 >;
 const answer = (
   cost: DiscountCostKpis,
@@ -373,6 +429,7 @@ const answer = (
   coupons: { status: 'ok', kpis: coupons },
   campaignLinkSales: { status: 'ok', kpis: linkSales },
   ...referrals({ status: 'off' }, { status: 'off' }),
+  pointsProgram: { status: 'ok', kpis: { status: 'off' } },
 });
 const PREPARING = { status: 'preparing' as const };
 const FEW = { status: 'not-enough-data' as const, minimum: 5 };
@@ -390,6 +447,7 @@ export const ALL_ON: Answer = {
     LINK_SALES,
   ),
   ...referrals(FRIENDS, SHOPS),
+  pointsProgram: { status: 'ok', kpis: POINTS },
 };
 /** The first minutes after a deploy: the older orders are still being read. */
 export const STILL_READING: Answer = answer(
@@ -441,6 +499,7 @@ export const FAILED: Answer = {
   campaignLinkSales: { status: 'error' },
   friendReferrals: { status: 'error' },
   shopReferrals: { status: 'error' },
+  pointsProgram: { status: 'error' },
 };
 /** Nothing sold, nothing running. */
 export const NOTHING: Answer = answer(
@@ -493,6 +552,12 @@ const SCENARIOS: Readonly<Record<string, Answer>> = {
   'mk-ref-few': { ...ALL_ON, ...FEW_REFERRALS },
   'mk-ref-one': { ...ALL_ON, friendReferrals: { status: 'ok', kpis: { status: 'off' } } },
   'mk-ref-failed': { ...ALL_ON, shopReferrals: { status: 'error' } },
+  'mk-pp-held': points(POINTS_HELD),
+  'mk-pp-closed': points(POINTS_CLOSED),
+  'mk-pp-owed-held': points({ ...POINTS_HELD, owed: null, pending: null }),
+  'mk-pp-few': points(POINTS_FEW),
+  'mk-pp-closed-few': points({ ...POINTS_FEW, open: false }),
+  'mk-pp-failed': { ...ALL_ON, pointsProgram: { status: 'error' } },
   'p2-thin': TOO_FEW,
   'p2-failed': FAILED,
 };

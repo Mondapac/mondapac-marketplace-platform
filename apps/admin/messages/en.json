@@ -209,8 +209,7 @@
       "marketing": "Marketing analytics",
       "finance": "Finance analytics"
     },
-    "wallet-credits": "Issue credit",
-    "wallet-requests": "Credit approvals",
+    "store-credit": "Store credit",
     "disputes": "Disputes",
     "products": "Products",
     "payouts": "Payouts",
@@ -1108,6 +1107,45 @@
           "about": "Needs review by an admin"
         },
         "refunds-not-counted": "Older orders are still being read, so coupons given back by refunds are still in the rewards."
+      },
+      "points": {
+        "title": "Points program",
+        "action": "View members",
+        "definition": "Points given and points used count in the period. Points used can come from an earlier period, so they can be more than those given. The figures under Now are as of today, whatever the period, and are those of the points report: points customers can use, and those in rewards that are being made. Waiting points are not in it. The money is what they are worth at the best reward in force.",
+        "off": "The points program is off in this Market, so no points are given. The figures are those from before.",
+        "ending-held": "Hidden so that a few customers cannot be worked out.",
+        "off-few": "The points program is off in this Market, and it has fewer than {minimum} members.",
+        "none": "No customer has points yet.",
+        "too-few": "Shown once the program has {minimum} or more members.",
+        "held-back": "Shown for {minimum} or more customers.",
+        "given": "Given",
+        "used": "Used",
+        "of-given": "{share} of given",
+        "now": "Now",
+        "unused": "points not used yet",
+        "owed": "About {amount} owed to customers",
+        "no-price": "No reward in force gives money, so points have no price.",
+        "report": "Open the points report",
+        "level": {
+          "passed": "At or above the warning level",
+          "under": "Under the warning level"
+        },
+        "pending": {
+          "label": "Waiting points",
+          "about": "Not owed yet, from orders that can still be returned"
+        },
+        "ending": {
+          "label": "End within {days, plural, one {# day} other {# days}}",
+          "about": "{count, plural, one {# member} other {# members}}"
+        },
+        "members": {
+          "label": "Members",
+          "about": "Customers with points, now or before",
+          "by-level": "Members by level",
+          "level": "{level} {count, number}",
+          "club-level": "{club}, {level} {count, number}",
+          "none": "No level {count, number}"
+        }
       }
     },
     "seller-map": {
@@ -4108,6 +4146,7 @@
         "closed": "Buyers can't buy from this seller",
         "meanwhile": "The seller stays approved: it can prepare products, send its orders and get paid. Buyers are not told why.",
         "closes": "After that, buyers can't buy from this seller.",
+        "open": "This difference does not stop buyers. The seller sees a warning on its Dashboard.",
         "off": "The rule that closes a store for buying is off in this market. If it were on, buyers couldn't buy from this seller.",
         "reason": {
           "no-answer": "There is no GST answer yet.",
@@ -11346,7 +11385,8 @@
         "food": "Food & diet",
         "storefront": "Storefront",
         "buyers": "Buyer accounts",
-        "money": "Money & tax",
+        "money": "Money",
+        "law": "Law & tax",
         "marketing": "Marketing",
         "messages": "Messages",
         "ai": "AI",
@@ -11365,6 +11405,8 @@
         "wallet": "Customer wallet",
         "tax-settings": "Tax settings",
         "tax-rates": "Tax rates",
+        "law-rules": "Rules",
+        "tax-answers": "Adviser answers",
         "refund-limits": "Seller refund limits",
         "admins": "Admins",
         "roles": "Roles & permissions",
@@ -11427,7 +11469,9 @@
         "site-search": "search,popular searches,suggested searches,search words,no results,search panel",
         "mega-menu": "header, bar, navigation, topics, default menu",
         "tax-settings": "GST,ABN,BAS,invoice,accountant,tax,second admin",
-        "tax-rates": "GST,tax rate,tax version"
+        "tax-rates": "GST,tax rate,tax version",
+        "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits",
+        "tax-answers": "GST,tax adviser,accountant,letter,question list"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -11439,6 +11483,8 @@
         "fleets": "How a fleet is picked for each order",
         "tax-settings": "What is open before real sales, and the tax settings",
         "tax-rates": "The tax rates in force, and the ones that start later",
+        "law-rules": "The numbers the law sets, and when a change of them starts",
+        "tax-answers": "What the tax adviser confirmed, and what it opens",
         "wallet": "Store credit for customers, on or off",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount and free delivery",
@@ -15733,7 +15779,7 @@
         "not-verified": "Email not verified",
         "deletion-pending": "Deletion pending",
         "joined": "Joined {date}",
-        "issue-credit": "Issue wallet credit",
+        "issue-credit": "Give store credit",
         "view-wallet": "View wallet",
         "more": "More actions",
         "delete": "Delete account…",
@@ -15788,7 +15834,7 @@
         "wallet": {
           "title": "Wallet history",
           "empty": "No wallet activity",
-          "open": "Open the wallet page",
+          "open": "Open store credit",
           "page": "Page {page}",
           "col": {
             "date": "Date",
@@ -17851,6 +17897,7 @@
       "campaign-budget-alert": "{alert, select, near_limit {A <strong>campaign</strong> has used 80% of its budget} used_up {A <strong>campaign</strong> has used its whole budget and its promotions are paused} other {A <strong>campaign</strong> needs your attention}}",
       "wallet-books-mismatch": "The daily check found {mismatches, plural, =0 {places} one {<strong># place</strong>} other {<strong># places</strong>}} where <strong>store credit records</strong> do not match. No money was moved. Ask a developer to look before you change the wallet",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} other {a law or tax rule}}. Check that it is right",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
       "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
@@ -17873,6 +17920,7 @@
       "offer-queue": "Offer review queue",
       "ai-models": "AI models",
       "languages": "Languages",
+      "rules": "Rules",
       "pages": "Pages",
       "phone-notifications": "Phone notifications",
       "campaigns": "Campaigns",
@@ -18148,6 +18196,10 @@
         },
         "tax-control": {
           "change": "change a tax control"
+        },
+        "law-rule": {
+          "schedule": "schedule this rule change",
+          "cancel": "cancel this rule change"
         }
       },
       "assistant": {
@@ -18177,6 +18229,10 @@
         }
       },
       "tax": {
+        "adviser-answer": {
+          "record": "record an answer of the tax adviser",
+          "withdraw": "withdraw an answer of the tax adviser"
+        },
         "rate-version": {
           "schedule": "schedule a tax rate version",
           "cancel": "cancel a scheduled tax rate version"
@@ -18450,20 +18506,20 @@
       }
     },
     "credit": {
-      "title": "Issue credit",
-      "intro": "Give a customer store credit. Larger amounts need a second admin to approve.",
-      "choose": {
-        "title": "Choose a customer",
-        "body": "Find the customer by their sign-in address, then come back with Issue credit.",
-        "action": "Find a customer",
-        "invalid": "That customer link is not valid. Find the customer again."
-      },
-      "form-title": "Issue credit",
+      "title": "Give credit",
+      "title-for": "Give credit to {name}",
+      "balance-title": "Customer's balance",
+      "close": "Close",
+      "invalid-link": "That customer link is not valid. Choose the customer.",
+      "customer-id": "Customer account ID",
+      "customer-id-help": "The full ID. You cannot see customer names, so there is no search here.",
+      "customer-id-error": "Type a full customer account ID.",
+      "show-balance": "Show balance",
       "available": "Available",
       "held": "On hold",
       "balance-cap": "Balance limit",
       "room": "Room left before the limit",
-      "used-today": "Issued today by you",
+      "used-today": "Given today by you",
       "used-today-value": "{used} of {cap}",
       "issue-cap": "Second admin needed",
       "issue-cap-value": "Over {cap} needs a second admin",
@@ -18500,13 +18556,17 @@
       "note-help": "Only admins see this. The customer is not told.",
       "note-counter": "{count}/{max}",
       "note-error": "The note has characters that are not allowed.",
-      "submit": "Issue credit",
+      "submit": "Give credit",
       "check-fields": "Check the highlighted fields and try again."
     },
     "result": {
       "granted": {
-        "title": "Credit issued",
+        "title": "Credit given",
         "body": "{amount} was added to the customer's wallet now."
+      },
+      "refused": {
+        "title": "Credit not given",
+        "body": "This request for {amount} was rejected or expired meanwhile. Nothing was added to the wallet. Give again starts a new one."
       },
       "pending": {
         "title": "Sent for approval",
@@ -18521,12 +18581,13 @@
       },
       "amount": "Amount",
       "reason": "Reason",
-      "reference": "Reference id",
+      "reference": "Reference ID",
       "time": "Time",
-      "open-approvals": "Open approvals"
+      "show-pending": "Show pending",
+      "again": "Give again"
     },
     "list": {
-      "title": "Credit approvals",
+      "title": "Store credit",
       "views-label": "Credit request views",
       "view": {
         "pending": "Pending",
@@ -18562,11 +18623,17 @@
       },
       "search": {
         "label": "Search",
-        "placeholder": "Request ID or customer ID",
-        "help": "A full request ID or customer account ID.",
-        "not-id": "That is not an ID. Type a full request ID or customer account ID."
+        "placeholder": "Customer, or request ID",
+        "help": "Part of a customer's name, a whole email address, or a full request or customer ID.",
+        "short": "Type at least 2 characters.",
+        "hidden": "You cannot see customer names. Search by a full request ID or customer account ID.",
+        "unavailable": "Customer names could not be loaded. IDs are shown instead.",
+        "capped": "Many customers match, so some requests may be missing. Type more of the name, or the whole email address."
       },
       "chip-id": "Request or customer ID is {text}",
+      "chip-customer": "Customer matches {text}",
+      "customer-with-email": "{name} ({email})",
+      "customer-by-id": "customer {id}",
       "filter": {
         "title": "Filter credit requests",
         "name": {
@@ -18623,7 +18690,7 @@
       "empty": {
         "pending": "No credit requests are waiting.",
         "decided": "No decided requests yet.",
-        "granted": "No credit has been issued yet.",
+        "granted": "No credit has been given yet.",
         "all": "No credit requests yet.",
         "no-match": "No credit requests match",
         "no-match-help": "Try other filters or clear them."
@@ -18650,17 +18717,19 @@
         "for": "Actions for {name}",
         "open": "Details…",
         "approve": "Approve…",
-        "reject": "Reject…"
+        "reject": "Reject…",
+        "give": "Give credit…",
+        "balance": "Customer's balance…"
       },
       "approve": {
-        "title": "Approve {amount} for customer {customer}?",
-        "body": "{amount} will be added to customer {customer}'s wallet now. You cannot undo this.",
+        "title": "Approve {amount} for {customer}?",
+        "body": "{amount} will be added to the wallet of {customer} now. You cannot undo this.",
         "type-to-confirm": "Type the request ID {id} to confirm",
         "step-up-note": "Approving adds the credit to the customer's wallet. Next, you will be asked for your two-step code.",
         "confirm": "Approve credit"
       },
       "reject": {
-        "title": "Reject {amount} for customer {customer}?",
+        "title": "Reject {amount} for {customer}?",
         "body": "No credit will be added. Your reason is recorded with the decision.",
         "reason": "Reason",
         "reason-placeholder": "Choose a reason",
@@ -18676,6 +18745,9 @@
       "details": {
         "title": "Credit request",
         "title-named": "Credit request {id}",
+        "customer": "Customer",
+        "customer-id": "Customer account ID",
+        "requested-by": "Requested by",
         "close": "Close",
         "note": "Note",
         "approval-reason": "Why it needed approval",
@@ -18708,11 +18780,11 @@
       "validation-issue": "Check the details and try again.",
       "validation-decide": "Choose a reason.",
       "denied-settings": "You do not have permission to change the wallet.",
-      "denied-issue": "You cannot issue credit. Your account may lack permission, or you may be acting as a seller.",
+      "denied-issue": "You cannot give credit. Your account may lack permission, or you may be acting as a seller.",
       "denied-decide": "You do not have permission to decide credit requests.",
       "session": "Your session needs refreshing. Reload the page and try again.",
       "save-failed": "We could not save the change. Try again.",
-      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice.",
+      "unavailable-issue": "We could not complete this. Nothing was issued if you see no confirmation; try again, and the same request will not be issued twice. Do not reload the page first.",
       "unavailable-decide": "We could not complete this. Try again.",
       "unknown": "Something went wrong. Try again, or ask the team if it keeps happening.",
       "cap-exceeded-decide": "The customer's wallet no longer has room for this amount.",
@@ -26693,7 +26765,7 @@
       "about": "For goods only. The tax on delivery is not included."
     },
     "error": {
-      "invalid": "The rates were refused. Check the fields and try again.",
+      "invalid": "The change was refused. Check the fields and try again.",
       "missing-category": "This draft has no rate for a new tax category. Edit it, then schedule it.",
       "start-invalid": "Choose a start day after today, within 10 years.",
       "changed": "The rates changed meanwhile. Nothing was saved. Look at them again before you confirm.",
@@ -26712,7 +26784,379 @@
       "second-admin-waiting": "A second admin is required. You or the admin who prepared this do not count yet: a Platform Administrator counts 3 days after getting the role, and needs two-step codes switched on.",
       "second-admin-missing": "At least two Platform Administrators must count before a second admin can be required. An admin counts 3 days after getting the role, and needs two-step codes switched on.",
       "setting-changed": "Another admin changed this setting meanwhile. Nothing was saved. Look at it again.",
-      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it."
+      "proposal-not-found": "This change no longer waits. Another admin approved, replaced or withdrew it.",
+      "values-unchanged": "These are already the values. Nothing was saved.",
+      "values-invalid": "The values were refused. Check them and try again.",
+      "start-notice": "This change now needs a later start. Go back and check it again.",
+      "rule-started": "This change has started, or starts within a minute, so it cannot be cancelled. Schedule another change instead.",
+      "rule-followed": "A later change follows this one. Cancel the later one first.",
+      "rule-change-not-found": "This change no longer exists.",
+      "second-admin-no-step": "A second admin is required for tax changes, and rules have no step for a second admin yet. While that is on, rules cannot be changed.",
+      "rule-cancel-notice": "Cancelling this change would take something away, and its start is too near for that. Schedule another change after it instead.",
+      "answer-not-found": "This answer no longer exists.",
+      "answer-changed": "Another admin recorded, discarded or withdrew this answer meanwhile. Nothing was saved.",
+      "answer-prepared": "An answer to this topic is prepared already. Record it or discard it first.",
+      "letter-not-found": "This letter is no longer stored. Choose the file again."
+    }
+  },
+  "tax-answers": {
+    "title": "Adviser answers",
+    "permission-view": "Tax adviser's answers: view",
+    "unavailable": "The adviser's answers could not be loaded. Try again.",
+    "reload-failed": "The answers could not be read again. Reload the page to see how they are now.",
+    "read-only": "You can see the answers and print the questions. Changing them needs the permission to manage the tax adviser's answers.",
+    "print": "Print question list",
+    "new": "Record answer",
+    "prepared": "Prepared",
+    "no-answer": "No answer yet",
+    "no-letter": "None yet",
+    "unknown-admin": "Unknown admin",
+    "actions-for": "Actions for {name}",
+    "col": {
+      "topic": "Topic",
+      "status": "Status",
+      "unlocks": "Unlocks",
+      "answer": "Answer",
+      "evidence": "Evidence",
+      "actions": "Actions"
+    },
+    "menu": {
+      "view": "View",
+      "new": "Record answer…",
+      "record": "Record prepared answer…",
+      "discard": "Discard prepared answer…",
+      "withdraw": "Withdraw answer…"
+    },
+    "topic": {
+      "own-registration": "Mondapac's own GST registration",
+      "unregistered-sellers": "Sellers not registered for GST",
+      "tax-invoice": "Tax invoices for sellers",
+      "adjustment-document": "Refund documents",
+      "commission": "GST on commission",
+      "delivery": "Delivery",
+      "platform-discounts": "Discounts Mondapac pays",
+      "gifts-and-credit": "Gifts, cashback and points",
+      "costs": "Mondapac's own costs",
+      "accounting-method": "Rounding and accounting method",
+      "seller-points": "Extra points that shops pay for"
+    },
+    "unlocks": {
+      "own-registration": "Nothing yet. GST on commission will need it.",
+      "unregistered-sellers": "Buying from sellers who are not registered for GST. Until then their stores stay closed, where that rule is on.",
+      "tax-invoice": "Nothing yet. Numbered tax invoices will need it.",
+      "adjustment-document": "Nothing yet. Numbered refund documents will need it.",
+      "commission": "Lower commission as a reward for sellers, also for inviting other sellers.",
+      "delivery": "Nothing yet. The tax rate for delivery stays the one in Tax rates.",
+      "platform-discounts": "Discounts, coupons and free delivery that Mondapac pays, also when they are a reward for points.",
+      "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, free delivery or a membership, also need Discounts Mondapac pays.",
+      "costs": "Nothing yet. Reports of net revenue will need it.",
+      "accounting-method": "Nothing yet. GST reports will need it.",
+      "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it."
+    },
+    "state": {
+      "waiting": "Waiting",
+      "must-change": "Must change",
+      "on-hold": "On hold",
+      "answered": "Answered",
+      "in-use": "In use"
+    },
+    "state-about": {
+      "waiting": "The topic is closed until an answer is recorded.",
+      "must-change": "The adviser said the plan is not right, so the topic is closed.",
+      "on-hold": "The adviser confirmed this, but part of it is not settled in Mondapac yet. The topic stays closed until a new release changes it, and then opens.",
+      "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
+      "in-use": "The topic is open, and its feature follows it."
+    },
+    "verdict": {
+      "confirmed": "The plan is right",
+      "must-change": "The plan must change"
+    },
+    "letter": {
+      "of": "{day}, {name}",
+      "none": "No letter added",
+      "download": "Download",
+      "download-of": "Download letter: {name}",
+      "deleted": "The letter was deleted after its retention period.",
+      "failed": {
+        "denied": "Your role cannot download this letter.",
+        "missing": "This letter is no longer stored.",
+        "unavailable": "The letter could not be downloaded. Try again."
+      }
+    },
+    "letter-error": {
+      "type": "This is not a PDF, JPG, PNG or WebP file.",
+      "size": "This file is larger than 5 MB.",
+      "pixels": "This picture is too large. Choose a smaller one.",
+      "unreadable": "This file could not be read. Choose another one.",
+      "password": "This file has a password. Save it without one and try again.",
+      "infected": "This file did not pass the malware check.",
+      "busy": "Another file is being checked. Try again in a few seconds.",
+      "scan": "Files cannot be checked for malware right now, so none is accepted. Try again later.",
+      "denied": "Your role cannot add a letter.",
+      "csrf": "Your session needs a refresh. Reload the page and try again.",
+      "throttled": "Too many attempts. Wait a moment and try again.",
+      "unavailable": "The file could not be sent. Try again."
+    },
+    "error": {
+      "invalid": "The answer was refused. Check the fields and try again.",
+      "changed": "This answer was changed meanwhile. Nothing was saved. Look at it again before you confirm."
+    },
+    "form": {
+      "title": "Record answer",
+      "about": "Write down what the adviser answered. It opens nothing yet: next, you confirm it with a reason and your two-step code.",
+      "topic": "Topic",
+      "topic-choose": "Choose a topic",
+      "topic-required": "Choose the topic.",
+      "verdict": "What does the adviser say?",
+      "verdict-required": "Choose what the adviser says.",
+      "confirmed-help": "Opens the topic once the answer is recorded.",
+      "on-hold-help": "The topic stays closed until a new release changes it. Then it opens.",
+      "must-change-help": "The topic stays closed, or closes.",
+      "answer": "Answer",
+      "answer-help": "The adviser's words, or a short summary of them.",
+      "answer-required": "Write the answer.",
+      "answer-long": "Write at most {max} characters.",
+      "name": "Adviser's name",
+      "name-required": "Enter the adviser's name.",
+      "number": "Registration number",
+      "number-help": "The adviser's number in the register of tax advisers.",
+      "number-required": "Enter the registration number.",
+      "day": "Date of the answer",
+      "day-required": "Choose the date of the answer.",
+      "day-wrong": "Choose a date from 2000 up to today.",
+      "letter": "Letter (optional)",
+      "letter-choose": "Choose file",
+      "letter-another": "Choose another file",
+      "letter-clear": "Clear",
+      "letter-sending": "Checking the file…",
+      "letter-help": "PDF, JPG, PNG or WebP, up to 5 MB. It is stored encrypted, and only admins with this page can download it.",
+      "letter-stored": "Or use a letter that is already here",
+      "letter-stored-none": "None",
+      "save": "Continue",
+      "saved": "Answer prepared. Confirm it to record it."
+    },
+    "decision": {
+      "happens": "What happens",
+      "effect": {
+        "opens": "This topic opens.",
+        "stays-open": "This topic stays open.",
+        "closes": "This topic closes.",
+        "stays-closed": "This topic stays closed."
+      },
+      "covers": "It covers: {what}",
+      "before": "It counts from now on. Orders already placed do not change.",
+      "replaces": "It replaces the answer of {day}, which moves to the earlier answers.",
+      "answer": "Answer",
+      "adviser": "Adviser",
+      "letter": "Letter",
+      "reason": "Reason",
+      "reason-short": "Write at least {min} characters.",
+      "reason-long": "Write at most {max} characters.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this answer only.",
+      "reload": "Show it as it is now"
+    },
+    "record": {
+      "title": "Record the answer on {name}?",
+      "confirm": "Record answer",
+      "back": "Not now",
+      "done": "Answer recorded: {name}.",
+      "reason-help": "Say why you record it now. Do not write personal details."
+    },
+    "withdraw": {
+      "title": "Withdraw the answer on {name}?",
+      "confirm": "Withdraw answer",
+      "back": "Keep answer",
+      "done": "Answer withdrawn: {name}.",
+      "reason-help": "Say why it no longer counts. Do not write personal details."
+    },
+    "discard": {
+      "title": "Discard the prepared answer on {name}?",
+      "body": "The prepared answer is deleted. It opened nothing. This cannot be undone.",
+      "confirm": "Discard answer",
+      "keep": "Keep answer",
+      "done": "Prepared answer discarded."
+    },
+    "moved-title": "This answer has changed",
+    "moved-body": "Another admin recorded, discarded or withdrew it. The page shows how it is now.",
+    "moved-ok": "Close",
+    "view": {
+      "none": "The tax adviser has not answered this topic yet.",
+      "recorded": "Recorded answer",
+      "prepared": "Prepared answer",
+      "replaced": "Earlier answer, replaced",
+      "withdrawn": "Earlier answer, withdrawn",
+      "draft": "Prepared answer",
+      "verdict": "The adviser says",
+      "answer": "Answer",
+      "adviser": "Adviser",
+      "number": "Registration number",
+      "day": "Date of the answer",
+      "letter": "Letter",
+      "prepared-by": "Prepared by",
+      "recorded-by": "Recorded by",
+      "replaced-by": "Replaced by",
+      "withdrawn-by": "Withdrawn by",
+      "by-at": "{name}, {at}",
+      "close": "Close"
+    },
+    "questions": {
+      "title": "Questions for the tax adviser",
+      "about": "Mondapac is a marketplace: sellers sell their own goods, Mondapac takes the buyer's payment, keeps a commission and pays the seller the rest. Please answer in writing, with your name, registration number and the date.",
+      "samples": "All amounts are samples. Where GST is worked out, the rate is 10%.",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "example": "Example:",
+      "answer": "Answer",
+      "fields": {
+        "name": "Adviser's name",
+        "number": "Registration number",
+        "day": "Date",
+        "signature": "Signature"
+      },
+      "list": {
+        "own-registration": [
+          {
+            "ask": "Does Mondapac have to register for GST, and from what date?",
+            "example": "In 12 months the sellers sell $400,000 of goods. Mondapac's commission is $60,000, and it charges buyers $20,000 for delivery. Which of these amounts count towards the registration threshold?"
+          },
+          {
+            "ask": "Would it be better to register before the first sale, and what happens to delivery fees charged before that?",
+            "example": "A buyer pays $9.90 for delivery that Mondapac booked while it was not registered. Is there GST in it?"
+          }
+        ],
+        "unregistered-sellers": [
+          {
+            "ask": "Is GST on their goods zero, and is their sales document an ordinary invoice?",
+            "example": "A home baker is not registered. A buyer pays $33.00 for goods and $9.90 for delivery booked by Mondapac. We take GST on the goods as $0.00 and the $0.90 inside the delivery fee as GST on Mondapac's own supply."
+          },
+          {
+            "ask": "If a seller registers between the order and the invoice, which status applies?",
+            "example": "A buyer orders an item for $55.00 on 28 June. The seller's registration starts on 1 July, and the invoice is issued on 2 July. We use the status on the order date, so GST is $0.00 and not $5.00."
+          },
+          {
+            "ask": "How is the 12-month turnover for registration measured, so that we can warn a seller in time?",
+            "example": "A seller sold $60,000 on Mondapac and $20,000 in their own shop, and refunded $2,000. We see only the sales on Mondapac. Are refunds subtracted, and must the next 12 months be projected?"
+          }
+        ],
+        "tax-invoice": [
+          {
+            "ask": "May Mondapac issue tax invoices in the seller's name, and what agreement is needed?",
+            "example": "A buyer orders from two sellers in one basket and gets two invoices, each with that seller's name and business number. Is a clause in the Seller terms enough? What if the seller also issues their own invoice?"
+          },
+          {
+            "ask": "How should the invoices be numbered?",
+            "example": "One series per seller (A-000101, A-000102) or one for the platform (MP-000001). Is a gap a problem, for example 101 and then 103?"
+          },
+          {
+            "ask": "Which details must an invoice show, and from which amounts?",
+            "example": "An order of $1,200.00 is $700.00 from one seller and $500.00 from another. Must the buyer's name or business number appear because of the whole order, or not, because of each invoice? May we also issue an invoice for a small sale of $80.00?"
+          },
+          {
+            "ask": "For how many years must the records be kept?",
+            "example": "A purchase is made on 15 August and refunded on 10 February. From which date do the years run? Which details must stay if the buyer deletes their account?"
+          }
+        ],
+        "adjustment-document": [
+          {
+            "ask": "What must the document for a refund be called, what must it show, and by when is it issued?",
+            "example": "A buyer purchases two items at $55.00 each, returns one and gets $55.00 back. GST falls by $5.00. We plan \"Adjustment note\" for a registered seller and \"Refund note\" for one who is not. Is it needed for small amounts too?"
+          },
+          {
+            "ask": "What if the refund falls in a later reporting period than the sale?",
+            "example": "The sale is on 28 March and the refund on 4 April. In which period does the $5.00 of GST go back?"
+          }
+        ],
+        "commission": [
+          {
+            "ask": "Is it correct to add GST on top of our commission, also for sellers who are not registered?",
+            "example": "An item sells for $110.00 and the commission is 15%. Registered seller: 15% of $100.00 is $15.00, plus $1.50 GST, $16.50 in total. Seller not registered: 15% of $110.00 is $16.50, plus $1.65 GST, $18.15 in total."
+          },
+          {
+            "ask": "How is GST affected when we lower a commission as a reward, or return it because of a refund?",
+            "example": "A sale is $100.00 before GST and the commission drops from 15% to 10%. Do we charge $10.00 plus $1.00, or $15.00 plus $1.50 and pay a separate $5.00 reward? When half of the sale is refunded, do we return half of the commission and its GST with an adjustment document?"
+          },
+          {
+            "ask": "When and how does Mondapac give a seller the tax invoice for its commission?",
+            "example": "In one week the commission is $165.00 and its GST $16.50, so $181.50 is deducted. One invoice per payout, or one a month?"
+          }
+        ],
+        "delivery": [
+          {
+            "ask": "When Mondapac books the courier, who supplies the delivery to the buyer?",
+            "example": "The buyer pays $9.90 and the courier charges Mondapac $12.10. If Mondapac supplies it, we owe $0.90 and claim back $1.10. If the seller supplies it, the $9.90 goes on the seller's invoice."
+          },
+          {
+            "ask": "Which rate applies to the delivery of GST-free goods, or of a mixed basket?",
+            "example": "A basket holds $25.00 of GST-free meat and $5.50 of taxable snacks, and delivery is $9.90. Always taxable: $0.90. Split by value: $0.16. We use the first."
+          }
+        ],
+        "platform-discounts": [
+          {
+            "ask": "Does a discount that Mondapac pays reduce the seller's taxable amount?",
+            "example": "A taxable item costs $33.00. Mondapac pays a discount of $8.00 and the buyer pays $25.00. The seller is still paid from $33.00. Is the seller's GST $2.27 or $3.00? Our software uses $2.27."
+          },
+          {
+            "ask": "Is free delivery that Mondapac pays treated the same way?",
+            "example": "Delivery costs $9.90, Mondapac pays it and the buyer pays nothing. Is GST on it $0.00 or $0.90?"
+          }
+        ],
+        "gifts-and-credit": [
+          {
+            "ask": "How is GST worked out on a gift that comes with other goods?",
+            "example": "A buyer pays $50.00 for goods and gets a gift worth $10.00. Our software splits the $50.00 by value: $41.67 for the goods and $8.33 for the gift. With GST-free goods and a taxable gift, GST is $0.76."
+          },
+          {
+            "ask": "Does cashback change the GST on the sale?",
+            "example": "A buyer pays $50.00 for taxable goods and gets $2.50 of store credit. Does GST on the sale stay $4.55 or fall to $4.32?"
+          },
+          {
+            "ask": "Is spending store credit a way of paying?",
+            "example": "A buyer uses $10.00 of credit and $20.00 by card for $30.00 of taxable goods. Our software keeps GST at $2.73."
+          },
+          {
+            "ask": "Do points and referral rewards have a tax effect when they are given, or when they are used?",
+            "example": "500 points become $5.00 of credit, a coupon, free delivery or a month of membership. A customer gets $10.00 of credit for inviting a friend."
+          }
+        ],
+        "costs": [
+          {
+            "ask": "Can Mondapac claim back the GST on courier invoices and payment fees?",
+            "example": "A courier invoice is $12.10, of which $1.10 is GST. The fee on a card payment is $2.20, of which $0.20 is GST. What about costs from before the registration?"
+          },
+          {
+            "ask": "When a payment dispute is lost, which GST amounts are corrected?",
+            "example": "A buyer paid $110.00. GST on the goods is $10.00, the commission $15.00 and its GST $1.50. The bank returns $110.00 to the buyer. Does the answer differ if Mondapac bears the loss, or if the seller's share is taken back?"
+          }
+        ],
+        "accounting-method": [
+          {
+            "ask": "Should Mondapac account for GST on a cash or an accruals basis?",
+            "example": "A buyer pays on 30 March, and the commission of $15.00 plus $1.50 GST is recorded that day. The seller is paid out in April. In which quarter does the $1.50 belong?"
+          },
+          {
+            "ask": "Is it correct to round GST on each order line, and on each commission entry?",
+            "example": "Three lines of $10.05 each: rounded per line $0.91 three times, $2.73 in total. Rounded on the total of $30.15 it is $2.74. We round each line."
+          }
+        ],
+        "seller-points": [
+          {
+            "ask": "Which document does a shop get for the extra points it pays Mondapac for?",
+            "example": "A shop gives 80 extra points on an order and pays $0.80 plus $0.08 GST, taken from its payout. Is it a line on the weekly tax invoice for commission, or a document of its own?"
+          },
+          {
+            "ask": "Does what the shop pays for the points change the GST on its own sale?",
+            "example": "The goods cost $80.00 and are taxable, so GST on the sale is $7.27. The shop pays $0.80 for the points. Does GST on the sale stay $7.27?"
+          },
+          {
+            "ask": "Is anything corrected when a buyer never uses the points?",
+            "example": "The shop paid $0.88 for 80 points. They end after 12 months without being used, and the shop gets nothing back. Does the $0.08 of GST stay as it is?"
+          },
+          {
+            "ask": "Which day decides the GST rate on what the shop pays?",
+            "example": "The buyer pays on 28 June and the points become final on 14 July. The shop is charged on 14 July. We use the rate of the day the buyer pays."
+          }
+        ]
+      }
     }
   },
   "tax-settings": {
@@ -26724,7 +27168,7 @@
     "saved": "Tax settings saved.",
     "readiness": {
       "title": "Before real sales",
-      "about": "This list is not complete yet. Mondapac's own GST registration, tax invoices and the tax adviser's answers will be added to it.",
+      "about": "This list is not complete yet. Mondapac's own GST registration and tax invoices will be added to it.",
       "open": "{count, plural, one {Not ready for real sales. # check below is open.} other {Not ready for real sales. # checks below are open.}}",
       "unknown": "Some checks could not be read, so this page cannot say that tax is ready.",
       "none": "The checks below are done. That does not mean tax is ready for real sales: more checks will be added.",
@@ -26763,6 +27207,13 @@
         "done": "{count, plural, =0 {There are no approved sellers yet.} one {The only approved seller has a checked status.} other {All {total} approved sellers have a checked status.}}",
         "link": "Open sellers",
         "permission": "Sellers' GST details: view"
+      },
+      "answers": {
+        "name": "Topics the tax adviser has not confirmed",
+        "open": "{open} of {total} topics are closed.",
+        "done": "All {total} topics are confirmed.",
+        "link": "Open adviser answers",
+        "permission": "Tax adviser's answers: view"
       }
     },
     "section": "Settings",
@@ -26783,13 +27234,6 @@
       "help-year": "The period of the tax reports. The tax year starts in {month}. The reports are not built yet.",
       "month": "Month",
       "quarter": "Quarter"
-    },
-    "limits": {
-      "label": "Tax invoice limits",
-      "help": "Set by law, so they cannot be changed here.",
-      "none": "None are set for this Market.",
-      "required": "From {amount}, the buyer can ask for a tax invoice.",
-      "buyer": "From {amount}, the invoice names the buyer."
     },
     "controls": {
       "title": "Protected settings",
@@ -26863,6 +27307,147 @@
       "reason": "Reason:",
       "confirm": "Approve",
       "done": "The change is in force."
+    }
+  },
+  "law-rules": {
+    "title": "Rules",
+    "permission-view": "Law and tax rules: view",
+    "unavailable": "The rules could not be loaded. Try again.",
+    "reload-failed": "The page could not be read again. Reload it to see how it is now.",
+    "read-only": "You can see the rules. Changing them needs the permission to manage law and tax rules.",
+    "unreadable": "Not readable",
+    "unreadable-banner": "A rule in force cannot be read, so nothing uses it now. Schedule a change of that rule to correct it.",
+    "none": "No rule",
+    "starting": "Starting value",
+    "no-next": "None",
+    "from": "From {at}.",
+    "later": "{count, plural, one {# more change after it.} other {# more changes after it.}}",
+    "named": "{name}: {value}",
+    "days": "{count, plural, one {{number} day} other {{number} days}}",
+    "unknown-admin": "Unknown admin",
+    "by-at": "{name}, {at}",
+    "change-button": "Change",
+    "change-label": "Change {name}",
+    "actions-for": "Actions for {name}, {at}",
+    "history": "Changes",
+    "no-history": "No rule has been changed yet.",
+    "close": "Close",
+    "reload": "Show it as it is now",
+    "col": {
+      "rule": "Rule",
+      "in-force": "In force",
+      "since": "Since",
+      "next": "Next change",
+      "status": "Status",
+      "value": "Value",
+      "starts": "Starts",
+      "changed-by": "Changed by",
+      "actions": "Actions"
+    },
+    "state": {
+      "scheduled": "Scheduled",
+      "in-force": "In force",
+      "ended": "Ended",
+      "cancelled": "Cancelled"
+    },
+    "menu": {
+      "view": "View",
+      "cancel": "Cancel change…"
+    },
+    "rule": {
+      "invoice-limits": {
+        "name": "Tax invoice limits",
+        "about": "Order totals, with tax. Nothing uses them yet: tax invoices are not built.",
+        "effect": "Nothing uses these limits yet: tax invoices are not built.",
+        "too-early": "A higher invoice limit needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "tax-year": {
+        "name": "First month of the tax year",
+        "about": "Shown in Tax settings. The tax reports that will use it are not built yet.",
+        "effect": "Tax settings shows the new month. The tax reports that will use it are not built yet.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
+      "tax-status-evidence": {
+        "name": "How long GST evidence is kept",
+        "about": "Files sellers send as proof of their GST status, counted from the end of the period they prove.",
+        "effect": "A longer time keeps files that are not deleted yet.",
+        "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone.",
+        "too-early": "Keeping evidence for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      }
+    },
+    "field": {
+      "requiredMinor": {
+        "name": "Tax invoice needed from",
+        "label": "Tax invoice needed from ({currency})",
+        "help": "From this order total, the buyer can ask for a tax invoice."
+      },
+      "buyerDetailsMinor": {
+        "name": "Buyer named from",
+        "label": "Buyer named from ({currency})",
+        "help": "From this order total, the invoice names the buyer."
+      },
+      "startMonth": {
+        "name": "First month",
+        "label": "First month",
+        "help": "The month the tax year starts in."
+      },
+      "retentionDays": {
+        "name": "Keep for",
+        "label": "Keep for (days)",
+        "help": "5 years is 1827 days, and 7 years is 2557 days."
+      }
+    },
+    "month-required": "Choose a month",
+    "value-invalid": "Enter a value from {min} to {max}.",
+    "value-order": "This cannot be less than \"{name}\".",
+    "day-required": "Choose the start day.",
+    "day-past": "Choose a day after today.",
+    "done-now": "{name}: the change is in force.",
+    "done-scheduled": "{name}: the change is scheduled.",
+    "change": {
+      "title": "Change {name}",
+      "check": "Check change",
+      "same": "These are already the values. Change at least one.",
+      "follows": "A change is already scheduled for {at}. This one starts after it.",
+      "start": "Start",
+      "start-day": "On a day",
+      "start-now": "As soon as I confirm it",
+      "day": "Start day",
+      "day-help": "It starts at 00:00, {place} time."
+    },
+    "review": {
+      "title": "Check the change: {name}",
+      "changes": "What changes",
+      "change": "{name}: from {from} to {to}.",
+      "first": "{name}: {to}. There was no rule before.",
+      "at-once": "As soon as you confirm",
+      "final-now": "It cannot be edited or cancelled. To correct it, schedule another change.",
+      "final-day": "After you schedule it, it cannot be edited. You can cancel it until one minute before it starts.",
+      "after-other": "Another change is scheduled first. The earliest this one can start is {day}.",
+      "use-earliest": "Start on {day}",
+      "reason-help": "Say why, for example which law or which letter of the tax adviser it follows. Do not write personal details.",
+      "code-note": "Next, you will be asked for your two-step code. It works for this change only.",
+      "back": "Back",
+      "confirm": "Schedule",
+      "confirm-now": "Change now",
+      "final-notice": "After you schedule it, it cannot be edited. Cancelling it would take something away too, so you can cancel it only until {days, plural, one {# day} other {# days}} before it starts."
+    },
+    "cancel": {
+      "title": "Cancel the change: {name}?",
+      "body": "This change would have started on {at}:",
+      "effect": "It will never start. What applies before it stays.",
+      "keep": "Keep change",
+      "confirm": "Cancel change",
+      "reason-help": "Say why it should not start. Do not write personal details.",
+      "done": "{name}: the change is cancelled."
+    },
+    "view": {
+      "scheduled": "Scheduled by",
+      "reason": "Reason",
+      "cancelled": "Cancelled by",
+      "cancel-reason": "Why it was cancelled",
+      "cancelling": "Cancelling",
+      "not-now": "Not possible now. A later change follows it, or its start is too near. Cancel the later change first, or schedule another change."
     }
   },
   "serviceAreas": {
@@ -31572,7 +32157,7 @@
       },
       "analytics-marketing": {
         "title": "Marketing analytics",
-        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, and what invites of buyers and sellers brought.",
+        "about": "What discounts cost in a period and who paid for them, how many new buyers came and came back, how much campaign links and codes sold, which discounts running now sell the most, how coupons are used, what invites of buyers and sellers brought, and how the points program does.",
         "good": [
           "Marketing cost counts the discounts of orders paid in the period that still stand, with GST. Store credit taken with points counts on the day it is given. Every cost is in one row only.",
           "Discounts given back by cancelled orders and by refunds are shown on their own lines and are not in the total.",
@@ -31582,7 +32167,8 @@
           "Near limit means a discount used 80% or more of its budget.",
           "Coupons counts codes and personal coupons used in orders paid in the period. The figures under Now are as of today, whatever the period.",
           "Referrals shows friends invited by buyers and shops referred by sellers. Each part needs access to its own page and is left out while it is off with nothing to show.",
-          "An amount or share from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
+          "The points program shows points given and used in the period, and what is owed now. It needs access to the points program and is left out while the program is off with nothing to show.",
+          "An amount, share or sum of points from fewer than 5 orders, buyers or rewards is not shown. Referrals still shows its small counts.",
           "The page needs access to both sales figures and promotions management."
         ],
         "related": [
@@ -32140,34 +32726,23 @@
           }
         ]
       },
-      "wallet-credits": {
-        "title": "Issue credit",
-        "about": "Give a customer store credit.",
+      "store-credit": {
+        "title": "Store credit",
+        "about": "Give a customer store credit, and see every credit an admin gave or asked for.",
         "good": [
-          "Credit above the per-credit or daily limit waits for a second admin in Credit approvals."
-        ],
-        "related": [
-          {
-            "label": "Credit approvals",
-            "href": "/wallet/credit-requests"
-          },
-          {
-            "label": "Customer wallet",
-            "href": "/settings/wallet"
-          }
-        ]
-      },
-      "wallet-credit-requests": {
-        "title": "Credit approvals",
-        "about": "Credit above an admin's limit waits here for a second admin to approve or reject it.",
-        "good": [
+          "Find a request by part of the customer's name, a whole email address, or a full ID.",
+          "Credit above the per-credit or daily limit waits under Pending for a second admin to approve or reject it.",
           "You cannot approve credit you asked for yourself.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
           {
-            "label": "Issue credit",
-            "href": "/wallet/credits"
+            "label": "Customers",
+            "href": "/customers"
+          },
+          {
+            "label": "Customer wallet",
+            "href": "/settings/wallet"
           }
         ]
       },
@@ -33186,8 +33761,67 @@
         ],
         "related": [
           {
+            "label": "Adviser answers",
+            "href": "/settings/tax/answers"
+          },
+          {
             "label": "Invoices",
             "href": "/invoices"
+          }
+        ]
+      },
+      "settings-tax-rules": {
+        "title": "Rules",
+        "about": "The numbers a law or your tax adviser sets for this Market, and every change with its start.",
+        "good": [
+          "A change starts on a day and is never edited. Until one minute before its start you can cancel it. If cancelling takes something away, it needs the same notice.",
+          "Raising an invoice limit needs 3 days' notice. Keeping GST evidence for a shorter time needs 30 days' notice.",
+          "The admins who can change rules get a notice when such a change is scheduled.",
+          "While a second admin is required for tax changes, rules cannot be changed."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          }
+        ]
+      },
+      "settings-tax-answers": {
+        "title": "Adviser answers",
+        "about": "What the tax adviser answered on each topic, with the letter, and what each answer opens.",
+        "good": [
+          "Every topic starts closed. Only a recorded answer that says the plan is right opens one.",
+          "Record only what the adviser answered. The name, registration number and date are required, the letter is optional.",
+          "On hold means the topic stays closed until a new release changes it. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
+          "Withdrawing an answer closes its topic for what is new. Earlier orders do not change.",
+          "An answer is never edited. Record a new one and it replaces the old one."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
+          },
+          {
+            "label": "Tax rates",
+            "href": "/settings/tax/rates"
+          }
+        ]
+      },
+      "settings-tax-answers-questions": {
+        "title": "Questions for the tax adviser",
+        "about": "A list to print or save as a PDF and give to the tax adviser.",
+        "good": [
+          "The amounts are samples. The list holds no data of the platform.",
+          "Record each written answer in Adviser answers."
+        ],
+        "related": [
+          {
+            "label": "Tax settings",
+            "href": "/settings/tax"
           }
         ]
       },
@@ -33198,12 +33832,20 @@
           "A count that cannot be read is never shown as done.",
           "The two protected settings are changed with a reason and a two-step code.",
           "While a second admin is required, the admin who prepares a change cannot approve it.",
-          "Invoice limits come from the law and are only shown."
+          "Invoice limits and the first month of the tax year are on the Rules page."
         ],
         "related": [
           {
             "label": "Tax rates",
             "href": "/settings/tax/rates"
+          },
+          {
+            "label": "Rules",
+            "href": "/settings/tax/rules"
+          },
+          {
+            "label": "Adviser answers",
+            "href": "/settings/tax/answers"
           },
           {
             "label": "Invoices",
@@ -33217,12 +33859,8 @@
         "good": [],
         "related": [
           {
-            "label": "Issue credit",
-            "href": "/wallet/credits"
-          },
-          {
-            "label": "Credit approvals",
-            "href": "/wallet/credit-requests"
+            "label": "Store credit",
+            "href": "/store-credit"
           }
         ]
       },
@@ -35344,7 +35982,8 @@
       "platform-import-finished": "A product import finished",
       "slider-alert": "A slider on the site needs attention",
       "campaign-budget-alert": "A campaign is near or at its budget",
-      "mail-text-changed": "The text of an email was changed"
+      "mail-text-changed": "The text of an email was changed",
+      "law-rule-risk": "A risky change of a law or tax rule was scheduled"
     }
   },
   "emergency-stop": {
@@ -39153,7 +39792,7 @@
       "no-access": "You do not have access to create or change a promotion.",
       "cannot-edit": "This promotion cannot be edited here.",
       "cannot-duplicate": "This promotion cannot be duplicated here.",
-      "test-mode-only": "Platform-funded promotions run in test mode until the GST ruling is in: they are shown and counted, but no buyer gets money off.",
+      "test-mode-only": "Until the tax adviser confirms it, a promotion of this type runs in test mode: it is shown and counted, but no buyer gets money off.",
       "optional": "optional",
       "not-set": "Not set",
       "locked": "Can’t be changed after creation.",
@@ -41423,11 +42062,6 @@
         "apology": "Create a promotion with many different codes and a fixed amount under New coupons, then come back.",
         "apology-test": "Create a promotion with many different codes and a fixed amount under New coupons, in test mode, then come back."
       },
-      "customer": {
-        "label": "Customer",
-        "choose": "Search by name or email",
-        "failed": "The customers could not be loaded."
-      },
       "order": {
         "label": "Order",
         "help": "Paid orders of this customer, newest first. To find an order older than the latest 100, type its full number.",
@@ -41725,6 +42359,11 @@
       }
     },
     "detail": "{reward} · {source}, given {when}"
+  },
+  "customer-select": {
+    "label": "Customer",
+    "choose": "Search by name or email",
+    "failed": "The customers could not be loaded."
   },
   "campaigns": {
     "new": "New campaign",

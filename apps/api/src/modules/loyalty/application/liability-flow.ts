@@ -1,5 +1,5 @@
 import { err, ok, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import { LiabilityAlertSet } from '../domain/audit';
 import { moneyOfPoints } from '../domain/program-cost';
 import { monthOf } from '../domain/activities';
@@ -17,10 +17,7 @@ import { invalid } from './program-flow';
 /** The audited program: a Market has one. */
 const TARGET = 'points-program';
 
-export interface LiabilityReport {
-  /** The Market's program is open; off, the numbers are those of before. */
-  readonly open: boolean;
-  readonly currency: string;
+export interface Liability {
   readonly totals: PointsTotals;
   /** Usable points and those of rewards that are being made. */
   readonly owed: bigint;
@@ -30,9 +27,38 @@ export interface LiabilityReport {
   readonly alert: LiabilityAlert;
   /** The amount owed is at the level or above; null when that cannot be said. */
   readonly passed: boolean | null;
+}
+
+export interface LiabilityReport extends Liability {
+  /** The Market's program is open; off, the numbers are those of before. */
+  readonly open: boolean;
+  readonly currency: string;
   /** This month so far and the whole one before, in the Market's zone: the first day of each. */
   readonly months: readonly { readonly month: string; readonly moved: PointsMoved }[];
   readonly at: Temporal.Instant;
+}
+
+/** What is owed now, for the report and the card of Analytics alike. Inside a unit. */
+export async function liabilityAt(
+  deps: Pick<MembersDependencies, 'members' | 'corrections' | 'programs'>,
+  market: MarketContext,
+  currency: string,
+  at: Temporal.Instant,
+): Promise<Liability> {
+  const totals = await deps.members.totals(market);
+  const alert = await deps.corrections.alert(market);
+  const rewards = (await deps.programs.inForce(market, at))?.rewards ?? [];
+  const owed = totals.usable + totals.held;
+  const owedMinor = moneyOfPoints(rewards, owed);
+  const level = alert.currency === currency ? alert.levelMinor : null;
+  return {
+    totals,
+    owed,
+    owedMinor,
+    pendingMinor: moneyOfPoints(rewards, totals.pending),
+    alert: { ...alert, levelMinor: level },
+    passed: level === null || owedMinor === null ? null : owedMinor >= level,
+  };
 }
 
 export async function viewLiability(
@@ -44,6 +70,8 @@ export async function viewLiability(
   const settings = deps.policy.program(market);
   if (settings === null) return err({ code: 'loyalty.unavailable' });
   const { currency, timeZone } = settings;
+  // Before the unit: `tax` opens one of its own. A fault shows the program as not open.
+  const taxConfirmed = await deps.policy.taxConfirmed(context).catch(() => false);
   return deps.unitOfWork.run<LiabilityReport, MembersFailure>(
     market,
     async () => {
@@ -56,21 +84,10 @@ export async function viewLiability(
         const moved = await deps.members.moved(market, instantOf(day), instantOf(end));
         months.push({ month: day.toString(), moved });
       }
-      const totals = await deps.members.totals(market);
-      const alert = await deps.corrections.alert(market);
-      const rewards = (await deps.programs.inForce(market, at))?.rewards ?? [];
-      const owed = totals.usable + totals.held;
-      const owedMinor = moneyOfPoints(rewards, owed);
-      const level = alert.currency === currency ? alert.levelMinor : null;
       return ok({
-        open: settings.enabled && settings.taxConfirmed,
+        open: settings.enabled && taxConfirmed,
         currency,
-        totals,
-        owed,
-        owedMinor,
-        pendingMinor: moneyOfPoints(rewards, totals.pending),
-        alert: { ...alert, levelMinor: level },
-        passed: level === null || owedMinor === null ? null : owedMinor >= level,
+        ...(await liabilityAt(deps, market, currency, at)),
         months,
         at,
       });

@@ -1,6 +1,7 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { AcceptSellerDocuments } from '../application/use-cases/accept-seller-documents.use-case';
 import type { AdminSellerAcceptance } from '../application/use-cases/admin-seller-acceptance.use-case';
+import type { EraseSellerAcceptances } from '../application/use-cases/erase-seller-acceptances.use-case';
 import type { ViewSellerDocuments } from '../application/use-cases/view-seller-documents.use-case';
 import type {
   AcceptedVersions,
@@ -13,6 +14,7 @@ export class SellerAcceptanceFacadeImplementation implements SellerAcceptanceFac
     private readonly view: ViewSellerDocuments,
     private readonly accept: AcceptSellerDocuments,
     private readonly admin: AdminSellerAcceptance,
+    private readonly erase: EraseSellerAcceptances,
   ) {}
 
   currentSellerDocuments(context: CallContext) {
@@ -28,5 +30,9 @@ export class SellerAcceptanceFacadeImplementation implements SellerAcceptanceFac
     input: Parameters<SellerAcceptanceFacade['sellerAcceptanceOf']>[1],
   ) {
     return this.admin.execute(context, input);
+  }
+
+  eraseSellerAcceptances(context: CallContext, sellerId: Id<'Seller'>) {
+    return this.erase.execute(context, { sellerId });
   }
 }

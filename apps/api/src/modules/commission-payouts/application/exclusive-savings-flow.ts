@@ -1,6 +1,7 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import { exclusiveRateBps } from '../domain/commission';
+import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { sellerIdOf } from './rate-flow';
 
@@ -18,7 +19,7 @@ export const SAVINGS_MONTHS = 12;
 export interface ExclusiveCommissionRuleView {
   /** The seller's rate in force now: its own if an admin set one, else the Market's. */
   readonly standardRateBps: number;
-  /** The rate its exclusive customers' lines carry now (never above `standardRateBps`). */
+  /** The rate the lines of a customer who joins it now carry (never above `standardRateBps`). */
   readonly exclusiveRateBps: number;
   /** How many months after a customer joined the lower rate applies. */
   readonly months: number;
@@ -91,16 +92,20 @@ export async function viewOwnExclusiveCommission(
   const settings = deps.policy.settings(context.market);
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   const zone = settings.timeZone;
-  const windows = savingsMonths(deps.clock.now(), zone);
+  const now = deps.clock.now();
+  const windows = savingsMonths(now, zone);
   return deps.unitOfWork.run<ExclusiveCommissionView, ExclusiveCommissionFailure>(
     context.market,
     async () => {
+      const commission = await deps.marketCommission.read(context.market);
+      if (commission === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const [[own], savings] = await Promise.all([
         deps.rates.findMany(context.market, [sellerId]),
         deps.ledger.savingsBetween(context.market, sellerId, windows),
       ]);
-      const standard = own?.rateBps ?? settings.defaultRateBps;
-      const rule = settings.exclusiveCustomer;
+      const standard = own?.rateBps ?? valueAt(commission.generalRate, now);
+      // The rule for a customer who joins now: an earlier one keeps the rule of the day it joined.
+      const rule = valueAt(commission.exclusiveRule, now);
       return ok({
         rule:
           rule === null

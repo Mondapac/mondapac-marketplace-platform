@@ -1,0 +1,314 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { NextIntlClientProvider } from 'next-intl';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import messages from '../../messages/en.json';
+
+vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+
+import { callApi } from '../api/client.ts';
+import { StepUpProvider } from '../step-up/step-up.tsx';
+import { typedValue } from './law-rules.ts';
+import { LawRulesPanel } from './law-rules-panel.tsx';
+import type { LawRulePreview, LawRules, LawRuleVersion } from './law-rules-types.ts';
+
+const call = vi.mocked(callApi);
+const NOW = '2026-12-27T00:00:00Z';
+const REASON = 'The law changed on 1 July.';
+const version = (patch: Partial<LawRuleVersion> = {}): LawRuleVersion => ({
+  ...{ id: 'v1', rule: 'tax-year', values: { startMonth: 4 }, state: 'scheduled' },
+  ...{ startsAt: '2027-06-30T14:00:00Z', reason: REASON, cancellable: true },
+  ...{ scheduledAt: NOW, scheduledBy: 'Sara', cancelled: null },
+  ...patch,
+});
+const starting = { unreadable: false, versionId: null, since: null };
+const markets = {
+  AU: {
+    ...{ currency: 'AUD', timeZone: 'Australia/Brisbane' },
+    limits: { requiredMinor: 8250, buyerDetailsMinor: 100000 },
+  },
+  // The synthetic Market: another currency without decimals, and no rule for GST evidence.
+  ZZ: {
+    ...{ currency: 'JPY', timeZone: 'Asia/Tokyo' },
+    limits: { requiredMinor: 9000, buyerDetailsMinor: 50000 },
+  },
+};
+const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'AU'): LawRules => ({
+  now: NOW,
+  currency: markets[market].currency,
+  timeZone: markets[market].timeZone,
+  rules: [
+    {
+      rule: 'invoice-limits',
+      fields: [
+        { name: 'requiredMinor', min: 0, max: 100_000_000 },
+        { name: 'buyerDetailsMinor', min: 0, max: 100_000_000 },
+      ],
+      inForce: { ...starting, values: markets[market].limits },
+      lastId: null,
+    },
+    {
+      rule: 'tax-year',
+      fields: [{ name: 'startMonth', min: 1, max: 12 }],
+      inForce: { ...starting, values: { startMonth: 7 } },
+      lastId: null,
+    },
+    {
+      rule: 'tax-status-evidence',
+      fields: [{ name: 'retentionDays', min: 1827, max: 7305 }],
+      inForce: { ...starting, values: market === 'AU' ? { retentionDays: 2557 } : null },
+      lastId: null,
+    },
+  ],
+  versions: [],
+  ...patch,
+});
+/** The page with a change of the tax year waiting. */
+const waiting = (one = version()): LawRules => {
+  const page = pageOf({ versions: [one] });
+  return {
+    ...page,
+    rules: page.rules.map((row) => (row.rule === one.rule ? { ...row, lastId: one.id } : row)),
+  };
+};
+const preview = (patch: Partial<LawRulePreview> = {}): LawRulePreview => ({
+  ...{
+    rule: 'tax-status-evidence',
+    before: { retentionDays: 2557 },
+    after: { retentionDays: 1827 },
+  },
+  ...{ startsAt: '2027-02-28T14:00:00Z', noticeHours: 720, tooEarly: false },
+  cancelNoticeHours: 0,
+  ...{ earliestDay: '2027-01-27', subject: 'tax-status-evidence:abc' },
+  ...patch,
+});
+const ok = <T,>(body: T) => ({ ok: true as const, status: 200, body });
+const fail = (status: number, code: string, details?: object) => ({
+  ok: false as const,
+  failure: { status, code, ...(details === undefined ? {} : { details }) },
+});
+const mount = (initial = pageOf(), canManage = true) =>
+  render(
+    <NextIntlClientProvider locale="en-AU" timeZone="UTC" messages={messages}>
+      <StepUpProvider>
+        <LawRulesPanel initial={initial} canManage={canManage} csrfToken="csrf" />
+      </StepUpProvider>
+    </NextIntlClientProvider>,
+  );
+const press = (name: string | RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+const type = (label: string | RegExp, value: string) =>
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const sentTo = (path: string) =>
+  call.mock.calls.filter(([method, to]) => method === 'POST' && to === path);
+const PREVIEW = 'settings/admin/law-rules/preview';
+const VERSIONS = 'settings/admin/law-rules/versions';
+
+vi.setConfig({ testTimeout: 30_000 });
+beforeEach(() => {
+  call.mockReset();
+  HTMLDialogElement.prototype.showModal = function showModal(this: HTMLDialogElement) {
+    this.setAttribute('open', '');
+  };
+  HTMLDialogElement.prototype.close = function close(this: HTMLDialogElement) {
+    this.removeAttribute('open');
+  };
+});
+afterEach(cleanup);
+
+describe('typed values of a rule', () => {
+  it('reads an amount in the currency of the Market, and whole numbers in their limits', () => {
+    const amount = { name: 'requiredMinor', min: 0, max: 100_000_000 };
+    expect(typedValue(amount, '1,000.00', 'AUD')).toBe(100000);
+    expect(typedValue(amount, '9000', 'JPY')).toBe(9000);
+    expect(typedValue(amount, '9.5', 'JPY')).toBeNull();
+    const days = { name: 'retentionDays', min: 1827, max: 7305 };
+    expect(typedValue(days, ' 1827 ', 'AUD')).toBe(1827);
+    for (const bad of ['1826', '7306', '1827.5', '', 'x']) {
+      expect(typedValue(days, bad, 'AUD')).toBeNull();
+    }
+  });
+});
+
+describe('the Rules page', () => {
+  it('shows every rule in force, in the currency of the Market', () => {
+    mount();
+    expect(screen.getByText('Tax invoice needed from: $82.50')).toBeTruthy();
+    expect(screen.getByText('Buyer named from: $1,000.00')).toBeTruthy();
+    expect(screen.getByText('July')).toBeTruthy();
+    expect(screen.getByText('2,557 days')).toBeTruthy();
+    expect(screen.getAllByText('Starting value')).toHaveLength(3);
+    expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
+    cleanup();
+    mount(pageOf({}, 'ZZ'));
+    expect(screen.getByText(/^Tax invoice needed from: .*9,000$/)).toBeTruthy();
+    expect(screen.getByText('No rule')).toBeTruthy();
+  });
+
+  it('only shows without the manage key', () => {
+    mount(waiting(), false);
+    expect(screen.queryByRole('button', { name: /^Change/ })).toBeNull();
+    expect(screen.getByText(/^You can see the rules/)).toBeTruthy();
+    press(/^Actions for First month/);
+    expect(screen.queryByRole('menuitem', { name: /Cancel change/ })).toBeNull();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'View' }));
+    expect(within(screen.getByRole('dialog')).getByText(REASON)).toBeTruthy();
+  });
+
+  it('says so when a rule in force cannot be read', () => {
+    const page = pageOf();
+    mount({
+      ...page,
+      rules: page.rules.map((row) => ({
+        ...row,
+        inForce: { ...row.inForce, values: null, unreadable: true },
+      })),
+    });
+    expect(screen.getAllByText('Not readable')).toHaveLength(3);
+    expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
+  });
+
+  it('schedules exactly the change that was checked, with a code for it', async () => {
+    mount();
+    press('Change How long GST evidence is kept');
+    type('Keep for (days)', '1827');
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(ok(preview()));
+    press('Check change');
+    expect(await screen.findByText('Keep for: from 2,557 days to 1,827 days.')).toBeTruthy();
+    const change = {
+      ...{ rule: 'tax-status-evidence', values: { retentionDays: 1827 }, followsId: null },
+      ...{ startsNow: false, startsOn: '2027-03-01' },
+    };
+    expect(sentTo(PREVIEW).map(([, , body]) => body)).toEqual([change]);
+    expect(screen.getByText(/This cannot be undone/)).toBeTruthy();
+    expect(screen.getByText('1 Mar 2027, 00:00 Brisbane')).toBeTruthy();
+
+    press('Schedule');
+    expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
+    expect(sentTo(VERSIONS)).toEqual([]);
+    type(/^Reason/, ` ${REASON} `);
+    call.mockResolvedValueOnce(ok({ id: 'v2' }));
+    call.mockResolvedValueOnce(ok(waiting()));
+    press('Schedule');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sentTo(VERSIONS)[0]).toEqual([
+      'POST',
+      VERSIONS,
+      { ...change, reason: REASON },
+      ...sentTo(VERSIONS)[0]!.slice(3),
+    ]);
+    // The answer of the server drives the page.
+    expect(await screen.findAllByText('April')).toHaveLength(2);
+  });
+
+  it('asks the code for the subject of the preview', async () => {
+    mount();
+    press('Change First month of the tax year');
+    type('First month', '4');
+    fireEvent.click(screen.getByRole('radio', { name: 'As soon as I confirm it' }));
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'tax-year', before: { startMonth: 7 }, after: { startMonth: 4 } },
+          ...{ startsAt: null, noticeHours: 0, subject: 'tax-year:abc' },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText('First month: from July to April.')).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ startsNow: true });
+    type(/^Reason/, REASON);
+    call.mockResolvedValueOnce(
+      fail(403, 'second-factor.required', { actionKey: 'settings.law-rule.schedule' }),
+    );
+    press('Change now');
+    expect(await screen.findByText(/schedule this rule change/)).toBeTruthy();
+    call.mockResolvedValue(fail(503, 'access.unavailable'));
+    fireEvent.paste(screen.getAllByRole('textbox', { name: /Digit 1 of 6/ })[0]!, {
+      clipboardData: { getData: () => '123456' },
+    });
+    await waitFor(() =>
+      expect(call.mock.calls.map(([, , body]) => body)).toContainEqual({
+        ...{ actionKey: 'settings.law-rule.schedule', code: '123456' },
+        subject: 'tax-year:abc',
+      }),
+    );
+  });
+
+  it('offers the first possible day when a change needs notice, and never schedules it early', async () => {
+    mount();
+    press('Change How long GST evidence is kept');
+    type('Keep for (days)', '1827');
+    fireEvent.click(screen.getByRole('radio', { name: 'As soon as I confirm it' }));
+    call.mockResolvedValueOnce(ok(preview({ startsAt: null, tooEarly: true })));
+    press('Check change');
+    expect(await screen.findByText(/needs 30 days of notice/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Change now' })).toBeNull();
+    call.mockResolvedValueOnce(ok(preview({ startsAt: '2027-01-26T14:00:00Z' })));
+    press('Start on 27 January 2027');
+    expect(await screen.findByRole('button', { name: 'Schedule' })).toBeTruthy();
+    expect(sentTo(PREVIEW)[1]?.[2]).toMatchObject({ startsNow: false, startsOn: '2027-01-27' });
+    // The way back keeps what was typed.
+    press('Back');
+    expect(screen.getByLabelText<HTMLInputElement>('Keep for (days)').value).toBe('1827');
+    expect(screen.getByLabelText<HTMLInputElement>('Start day').value).toBe('2027-01-27');
+  });
+
+  it('sends nothing for values it would refuse', () => {
+    mount();
+    press('Change Tax invoice limits');
+    press('Check change');
+    expect(screen.getByText(/already the values/)).toBeTruthy();
+    expect(screen.getByText('Choose the start day.')).toBeTruthy();
+    type('Tax invoice needed from (AUD)', 'x');
+    expect(screen.getByText('Enter a value from $0.00 to $1,000,000.00.')).toBeTruthy();
+    type('Tax invoice needed from (AUD)', '2000');
+    expect(screen.getByText('This cannot be less than "Tax invoice needed from".')).toBeTruthy();
+    type('Start day', '2026-12-27');
+    expect(screen.getByText('Choose a day after today.')).toBeTruthy();
+    press('Check change');
+    expect(call).not.toHaveBeenCalled();
+  });
+
+  it('starts from the change that waits, and reads the page again when another admin was first', async () => {
+    mount(waiting());
+    press('Change First month of the tax year');
+    expect(screen.getByLabelText<HTMLSelectElement>('First month').value).toBe('4');
+    expect(screen.getByText(/already scheduled for 1 July 2027/)).toBeTruthy();
+    type('First month', '5');
+    type('Start day', '2027-08-01');
+    call.mockResolvedValueOnce(fail(409, 'settings.conflict'));
+    press('Check change');
+    expect(await screen.findByText(/Another admin changed this setting/)).toBeTruthy();
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ followsId: 'v1' });
+    call.mockResolvedValueOnce(ok(pageOf()));
+    press('Show it as it is now');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
+  });
+
+  it('cancels a change with a reason, and shows why it could not', async () => {
+    mount(waiting());
+    press(/^Actions for First month/);
+    fireEvent.click(screen.getByRole('menuitem', { name: /Cancel change/ }));
+    press('Cancel change');
+    expect(screen.getByText('Write at least 10 characters.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type(/^Reason/, REASON);
+    call.mockResolvedValueOnce(fail(409, 'settings.law-rule-started'));
+    press('Cancel change');
+    expect(await screen.findByText(/so it cannot be cancelled/)).toBeTruthy();
+    expect(sentTo(`${VERSIONS}/v1/cancel`)[0]?.[2]).toEqual({ reason: REASON });
+    expect(screen.getByRole('button', { name: 'Show it as it is now' })).toBeTruthy();
+  });
+
+  it('says that rules wait while a second admin is required', async () => {
+    mount();
+    press('Change First month of the tax year');
+    type('First month', '4');
+    type('Start day', '2027-07-01');
+    call.mockResolvedValueOnce(fail(409, 'tax.second-admin-no-step'));
+    press('Check change');
+    expect(await screen.findByText(/rules cannot be changed/)).toBeTruthy();
+  });
+});

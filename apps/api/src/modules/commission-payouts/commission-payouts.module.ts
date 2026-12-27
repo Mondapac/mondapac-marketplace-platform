@@ -1,4 +1,5 @@
 import { CountFailedPayouts } from './application/use-cases/count-failed-payouts.use-case';
+import { TaxModule } from '../tax';
 import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './application/use-cases/count-payout-holds.use-case';
 import { CountDisputesDue } from './application/use-cases/count-disputes-due.use-case';
@@ -125,7 +126,14 @@ import {
   SellerDisputesController,
 } from './presentation/dispute.controller';
 import { PAYOUT_TERMS_RESOLVER } from './application/payout-terms-resolver';
-import { COMMISSION_POLICY, type CommissionPolicy } from './application/ports/commission-policy';
+import { MARKET_COMMISSION_READER } from './application/market-commission-reader';
+import { generalRateFacade } from './infrastructure/general-rate-facade';
+import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
+import {
+  COMMISSION_POLICY,
+  type CommissionPolicy,
+  type CommissionRewardTax,
+} from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
 import { PAYOUT_TERMS_REPOSITORY } from './application/ports/payout-terms.repository';
@@ -179,7 +187,11 @@ import {
   HOLD_ROW_KEYS,
   type SellerPageListDependencies,
 } from './application/seller-page-lists-flow';
-import { COMMISSION_PAYOUTS_FACADE, COMMISSION_PAYOUTS_PERMISSIONS } from './contracts';
+import {
+  COMMISSION_PAYOUTS_FACADE,
+  COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
+  COMMISSION_PAYOUTS_PERMISSIONS,
+} from './contracts';
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from './domain/audit';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
 import {
@@ -211,6 +223,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['ledger', LEDGER_REPOSITORY],
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
+  ['marketCommission', MARKET_COMMISSION_READER],
   ['termsOverrides', PAYOUT_TERMS_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
@@ -485,7 +498,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
 
 /**
  * Commission-payouts (Phase 5 package 5, speed mode): the platform commission and the seller
- * ledger. The Market rate is Market config (AU 15 %); an admin may set a separate rate per
+ * ledger. The Market rate is a dated value (ADR-0077; the first one from Market config, AU 15 %); an admin may set a separate rate per
  * seller. `ordering` reads the rates through `COMMISSION_PAYOUTS_FACADE` at checkout and freezes
  * them on the order lines; its worker sends each paid seller order here, and the insert-only
  * ledger records the sale, the delivery fee and the commission; a succeeded refund sends its facts
@@ -501,7 +514,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * (payments reaches this module through ordering, so this module cannot import them).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, SellersModule],
+  imports: [IdentityModule, ListsModule, SellersModule, TaxModule],
   controllers: [
     AdminCommissionController,
     SellerLedgerController,
@@ -657,7 +670,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         reader: LedgerReportReader,
-        policy: CommissionPolicy,
+        policy: CommissionRewardTax,
       ) => new CommissionRewardCostQuery(gate, { unitOfWork, reader, policy }),
     },
     {
@@ -683,6 +696,11 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           netRevenue,
           rewardCost,
         ),
+    },
+    {
+      provide: COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
+      inject: [ViewGeneralCommissionRate],
+      useFactory: generalRateFacade,
     },
     PersistenceModule.outboxWriterFor('commission-payouts'),
     PersistenceModule.securityEventsFor('commission-payouts'),
@@ -741,6 +759,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PlaceSellerSuspendedHold,
       NoteSellerReinstated,
       ViewCommissionRate,
+      ViewGeneralCommissionRate,
       SetCommissionRate,
       ClearCommissionRate,
       ViewSellerPayoutTerms,
@@ -857,6 +876,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   // part of the module's entry point).
   exports: [
     COMMISSION_PAYOUTS_FACADE,
+    COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
     COMMISSION_PAYOUTS_RELEASED_SALES_FACADE,
     COMMISSION_PAYOUTS_REWARDS_FACADE,
     COMMISSION_PAYOUTS_REPORTING_FACADE,

@@ -24,7 +24,12 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { SHEET_WRITER } from '../../platform/list-export';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
-import { changeTrailProvider, IDENTITY_FACADE, IdentityModule } from '../identity';
+import {
+  changeTrailProvider,
+  IDENTITY_FACADE,
+  IdentityModule,
+  type IdentityFacade,
+} from '../identity';
 import {
   CREDIT_ROW_KEYS,
   type AdminCreditListDependencies,
@@ -37,6 +42,7 @@ import {
   type PointsCreditReader,
 } from './application/ports/admin-credit-report.reader';
 import { ADMIN_CREDIT_REPOSITORY } from './application/ports/admin-credit.repository';
+import { CREDIT_PEOPLE } from './application/ports/credit-people';
 import { MARKET_SETTING_REPOSITORY } from './application/ports/market-setting.repository';
 import { WALLET_POLICY } from './application/ports/wallet-policy';
 import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
@@ -88,6 +94,7 @@ import {
   WALLET_STEP_UP_ACTIONS,
 } from './contracts';
 import { WALLET_EVENTS } from './domain/events';
+import { IdentityCreditPeople } from './infrastructure/identity-credit-people';
 import { walletProviders } from './infrastructure/wallet-providers';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
@@ -116,6 +123,7 @@ const PORTS: readonly [keyof AdminCreditDependencies, InjectionToken][] = [
   ['credits', ADMIN_CREDIT_REPOSITORY],
   ['outbox', OUTBOX_WRITER],
   ['identity', IDENTITY_FACADE],
+  ['people', CREDIT_PEOPLE],
   ['trail', CHANGE_TRAIL],
   ['review', SYSTEM_REQUEST_RECORDER],
 ];
@@ -149,6 +157,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       USE_CASE_GATE,
       UNIT_OF_WORK,
       ADMIN_CREDIT_LIST_READER,
+      CREDIT_PEOPLE,
       CreditApproveProbe,
       SHEET_WRITER,
       CLOCK,
@@ -157,6 +166,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       gate: UseCaseGate,
       unitOfWork: AdminCreditListDependencies['unitOfWork'],
       list: AdminCreditListDependencies['list'],
+      people: AdminCreditListDependencies['people'],
       approve: CreditApproveProbe,
       sheetWriter: AdminCreditListDependencies['sheetWriter'],
       clock: AdminCreditListDependencies['clock'],
@@ -165,6 +175,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       return new type(gate, {
         unitOfWork,
         list,
+        people,
         probes: { [approveKey]: approve },
         sheetWriter,
         clock,
@@ -207,6 +218,11 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       WALLET_STATUS_REVERTER,
     ),
     ...walletProviders,
+    {
+      provide: CREDIT_PEOPLE,
+      inject: [IDENTITY_FACADE],
+      useFactory: (identity: IdentityFacade) => new IdentityCreditPeople(identity),
+    },
     ...[
       GrantCredit,
       ClawBackCredit,

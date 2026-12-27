@@ -3,7 +3,7 @@ import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { FieldIssue } from './rewards';
 import { earningOf, type OrderPointsState, type PaidPart } from './order-points';
 
-// Extra points a shop gives on its own goods and pays for (marketing plan section 10, PR 6.8; ADR-0076).
+// Extra points a shop gives on its own goods and pays for (marketing plan section 10, PR 6.8; ADR-0078).
 // They come beside the points of a part of an order and follow them: waiting with them, final with them,
 // taken back with a refund of the goods they were for. The shop pays for the ones that become final.
 

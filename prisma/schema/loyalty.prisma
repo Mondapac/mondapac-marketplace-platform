@@ -446,7 +446,7 @@ model LoyaltyShopPrice {
   @@schema("loyalty")
 }
 
-/// The extra points a shop gives on its own goods and pays for (marketing PR 6.8, ADR-0076).
+/// The extra points a shop gives on its own goods and pays for (marketing PR 6.8, ADR-0078).
 /// Append-only: an order takes the highest version set when it was placed.
 model LoyaltyShopTerms {
   marketId         String              @map("market_id") @db.VarChar(8)

@@ -182,8 +182,12 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'wallet/admin/settings',
     // The Market's tax rates and their versions (tax), read again after a change.
     'tax/admin/rate-versions',
+    // The tax adviser's answers, read again after a change (tax; protected key).
+    'tax/admin/adviser-answers',
     // The Tax settings page (settings) and the three counts of its readiness list (catalog, sellers).
     'settings/admin/tax',
+    // The law and tax rules (settings), read again after a change (protected key).
+    'settings/admin/law-rules',
     'catalog/admin/category-tax/readiness',
     'catalog/admin/product-tax-differences/readiness',
     // The tax categories "Correct tax" offers (protected key `catalog.tax-category.override`).
@@ -955,8 +959,14 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A draft of the tax rates and what is done with one (tax; protected key), and "Try an amount".
     'tax/admin/rate-versions',
     'tax/admin/rate-versions/try',
+    // An answer of the tax adviser, prepared, and its letter (a larger body) (tax; protected key).
+    'tax/admin/adviser-answers',
+    'tax/admin/adviser-letters',
     // Propose another value for a tax control (settings; protected key, with a reason).
     'settings/admin/tax/proposals',
+    // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
+    'settings/admin/law-rules/preview',
+    'settings/admin/law-rules/versions',
     // One base64 picture for a site logo slot (storefront Appearance): the body cap of this path
     // is the larger image one.
     'storefront/admin/appearance/logo/images',
@@ -1424,9 +1434,15 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'tax/admin/rate-versions/:id/discard',
     'tax/admin/rate-versions/:id/schedule',
     'tax/admin/rate-versions/:id/cancel',
+    // Discard a prepared answer of the tax adviser, or record or withdraw one (tax): the last two ask
+    // for a two-step code of that answer.
+    'tax/admin/adviser-answers/:id/discard',
+    'tax/admin/adviser-answers/:id/record',
+    'tax/admin/adviser-answers/:id/withdraw',
     // Approve a proposed tax control with a two-step code for it, or withdraw it (settings).
     'settings/admin/tax/proposals/:id/approve',
     'settings/admin/tax/proposals/:id/withdraw',
+    'settings/admin/law-rules/versions/:id/cancel',
     // Send a blog post's draft for review (blog); the backend's automatic checks may refuse.
     'blog/admin/posts/:id/submit',
     // Duplicate a blog post in this Market as a new draft, a full copy (blog upgrade 5.1).
@@ -1700,6 +1716,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // The GST card's answer and one evidence file, an attachment the API audits (sellers).
     'sellers/admin/:id/tax-registration',
     'sellers/admin/:id/tax-registration/evidence/:id',
+    // A letter of the tax adviser, an attachment the API audits (tax).
+    'tax/admin/adviser-letters/:id',
     // One courier invoice, its lines and their export (shipping).
     'shipping/admin/courier-invoices/:id',
     'shipping/admin/courier-invoices/:id/lines',
@@ -3496,6 +3514,8 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
 };
 /** Free text typed in a list's search box: 1 to 80 characters. */
 const SEARCH_TEXT = /^[\s\S]{1,80}$/;
+/** The Store credit search: 2 to 80 characters of a customer's name or email, or an id. */
+const CREDIT_SEARCH_TEXT = /^[^\p{Cc}]{2,80}$/u;
 /** The filters of a Changes view and its export (attributes and categories, revision history). */
 const ATTRIBUTE_CHANGE_SHAPES: Readonly<Record<string, RegExp>> = {
   group: /^(settings|added|removed|changed|translations)$/,
@@ -4447,8 +4467,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status: /^(pending|decided|granted|approved|rejected|expired)$/,
     reason: /^(goodwill|service-recovery|promotion|correction)$/,
     approvalReason: /^(issue-cap|daily-cap)$/,
-    // A request id or a customer account id, exact.
-    q: UUID,
+    // A request or customer account id, or a customer's name or email (the API judges it).
+    q: CREDIT_SEARCH_TEXT,
     // An admin account id, or `me` for the caller.
     requestedBy:
       /^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/,
@@ -4509,8 +4529,8 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     status: /^(pending|decided|granted|approved|rejected|expired)$/,
     reason: /^(goodwill|service-recovery|promotion|correction)$/,
     approvalReason: /^(issue-cap|daily-cap)$/,
-    // A request id or a customer account id, exact.
-    q: UUID,
+    // A request or customer account id, or a customer's name or email (the API judges it).
+    q: CREDIT_SEARCH_TEXT,
     // An admin account id, or `me` for the caller.
     requestedBy:
       /^(me|[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12})$/,
@@ -5818,6 +5838,8 @@ const SCOPE_KEYS: ReadonlySet<string> = new Set([
   'commission-payouts/admin/sellers/:id/payout-holds:sellerOrderId',
   'commission-payouts/admin/sellers/:id/payout-holds/export:sellerOrderId',
   'customers/admin/deletion-requests:q',
+  // One customer's credits by name: a search the list cannot take is never the whole Market's.
+  'wallet/admin/credit-requests:q',
 ]);
 
 /** The path with each UUID segment named `:id`, the way the route tables are keyed. */
@@ -6417,8 +6439,12 @@ const COURIER_INVOICE_FILE_PATHS: ReadonlySet<string> = new Set([
 ]);
 const MAX_COURIER_INVOICE_BODY_BYTES = 7_200 * 1024;
 
-/** An evidence file of a GST change (sellers): at most 5 MiB as base64, the API's own cap. */
-const TAX_EVIDENCE_PATH = /^sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence$/i;
+/**
+ * An evidence file of a GST change (sellers) or a letter of the tax adviser (tax): at most 5 MiB as
+ * base64, the API's own cap.
+ */
+const TAX_EVIDENCE_PATH =
+  /^(?:sellers\/admin\/[0-9a-f-]{36}\/tax-registration\/evidence|tax\/admin\/adviser-letters)$/i;
 
 /** The body cap of a request: the larger upload caps on their own paths, 16 KB for the rest. */
 function bodyCapOf(method: string, target: string): number {

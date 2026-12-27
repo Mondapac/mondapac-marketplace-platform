@@ -20,7 +20,7 @@ minor units; the kind gives the direction. `market_id` and `tenant_id` are on ev
 | `refund-commission` | credit    | yes  | refund id  | same; carries the original `rate_bps` and the base reversed    |
 | `dispute-debit`     | debit     | no   | dispute id | an admin's dispute decision: the seller repays (package 8b)      |
 | `dispute-reinstate` | credit    | no   | dispute id | the reversal of that decision after a reinstatement            |
-| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0076; closed)              |
+| `seller-points`     | debit     | no   | charge id  | extra points a seller pays for (ADR-0078; closed)              |
 | `seller-points-tax` | debit     | no   | charge id  | the tax on top; carries the tax rate and the charge            |
 | `refund-seller-points`, `refund-seller-points-tax` | credit | no | charge id | what a later refund gives back of both |
 
@@ -312,8 +312,8 @@ quote and by the hold. Nothing grants a reward yet; marketing's second pull requ
   `staleRewardHolds` and `settleRewardHolds` (rule `system`, ordering's sweep).
 - `commissionRates` answers what a shop may use now (`rewards`). It is for checkout's sums, never for the
   buyer.
-- **The tax key.** `promotions.gstRulingConfirmed` of the Market: false or missing means nothing is given,
-  quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
+- **The tax key.** The adviser topic `commission` (docs/modules/tax/notes.md, "The tax adviser's
+  answers"): closed means nothing is given, quoted or held. It is not asked when a held reward is used, released or returned, nor to close a source.
 - **Paid.** The hold becomes `USED` in the ledger's own unit. If the line's commission is less than what was
   held, the rest goes back, so a reward never stops a seller order from reaching the ledger.
 - **Cancelled.** `ordering.order-cancelled.v1` gives the hold back once; ordering's 15-minute sweep is the
@@ -356,7 +356,7 @@ sales without GST: $15.00 commission and $1.50 tax, $16.50 taken.
   before 3.4 writes the first row; after that row nobody goes back to a version before 3.3 (it would skip the
   kind and pay the seller too much), and the down of the migration refuses.
 
-## Extra points a seller pays for (marketing plan PR 6.8, ADR-0076, 2026-12-26)
+## Extra points a seller pays for (marketing plan PR 6.8, ADR-0078, 2026-12-26)
 
 `recordSellerPoints` of the facade (rule `system`, loyalty only) debits a seller order for the extra points its shop gave,
 or credits a part of it back. **Nothing calls it with real points yet**: the gate in `loyalty` is closed.

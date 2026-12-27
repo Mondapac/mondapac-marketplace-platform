@@ -66,6 +66,13 @@ export interface OwnedSellerQuery {
   readonly limit: number;
 }
 
+/** One seller of `lastActivityOf`. */
+export interface SellerActivityRecord {
+  readonly sellerId: Id<'Seller'>;
+  readonly state: SellerAccessStateCode;
+  readonly lastActivityAt: Temporal.Instant;
+}
+
 /** The registered sellers of a Market per access state (sellers design R-6, the counts). */
 export type SellerStateCounts = Readonly<Record<SellerAccessStateCode, number>>;
 
@@ -129,6 +136,15 @@ export interface SellerAccountReader {
    * statement for the reports that count them all.
    */
   statesNotRejected(market: MarketContext): Promise<SellerAccessStateRecord[]>;
+
+  /**
+   * The registered sellers among at most 100 ids, each with its state and the last thing that happened to
+   * it here: the change of its state, a member that joined, or an invitation. An unknown one is absent.
+   */
+  lastActivityOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<SellerActivityRecord[]>;
 
   /** Registered rejected sellers whose count of re-applications is at or above `limit`. */
   rejectedAtLimit(market: MarketContext, limit: number): Promise<number>;

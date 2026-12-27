@@ -374,10 +374,10 @@ describe.each(TEST_MARKETS)('seller cultures in market %s (database integration)
           [sellerId, culture],
         ),
       ).toBeNull();
-      // Never deleted, and the identity of a row never changes.
+      // Deleted only for a purged application, and the identity of a row never changes.
       expect(
         await sqlState(sql, `DELETE FROM sellers.seller_cultures WHERE seller_id = $1`, [sellerId]),
-      ).toBe('42501');
+      ).toBe('23001');
       for (const column of ['culture_id', 'culture_code', 'seller_id', 'market_id', 'tenant_id']) {
         const value = column === 'culture_id' ? uuid7() : column === 'seller_id' ? uuid7() : 'zz-x';
         expect(

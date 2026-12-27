@@ -139,8 +139,8 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   three old seller plans and the audit entry in one unit.
 - **Published is not live** (`domain/evaluation/publish-conflicts.ts`). While a program is off, a
   version may hold a planned piece. A program goes on only when its live versions hold none, no offer
-  (nothing sells one yet), a default plan, and nothing the platform pays for buyers while the Market's
-  `gstRulingConfirmed` is false. While it is on, every publish meets the same rules. The records a
+  (nothing sells one yet), a default plan, and nothing the platform pays for buyers while the
+  adviser topics `platform-discounts` and `gifts-and-credit` are not both open. While it is on, every publish meets the same rules. The records a
   condition names (a customer group, an area) are not looked up: every such condition is still
   `planned`. The PR that makes one work must add the check.
 - **Members** keep the version they hold to the end of its period; the default plan and sellers always
@@ -170,7 +170,7 @@ versions/:id/restore`, `POST plans/:id/estimate`, `POST programs/:id/status`. Re
   the caps of Settings › AI, enforced by the AI gateway.
 
 - **Deploy** the API and the admin panel of PR 0.4 together: the API no longer has `POST
-  plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
+plans/:plan/entitlements/:key`, which the older Settings page calls. Until both are out, a save on
   that page fails and changes nothing.
 
 ## Members and what an admin does to them (membership plan v5.2 section 14, build PR 1.2)
@@ -356,8 +356,8 @@ On the buyer site (`apps/web/src/account/club`):
   the plan's). **Nothing reads it yet**, because `delivery.free` is still `planned`: the PR that makes it
   work reads this number first (FE-20261225-points-plan-free-deliveries); a test in `plan-months.spec.ts`
   fails as soon as the benefit becomes available, as a reminder.
-- **Tax.** Refused while the Market's `gstRulingConfirmed` is false, after the look-up of the key.
-  ADR-0073 replaces that flag by its topics later.
+- **Tax.** Refused while the adviser topics `platform-discounts` and `gifts-and-credit` are not both open,
+  after the look-up of the key.
 - **Erasure.** The account is checked before the write and again after it; the months of an
   account erased in between are removed. Not yet when the process ends between the write and that second
   look (FE-20261225-points-months-erased-account).
@@ -373,6 +373,8 @@ On the buyer site (`apps/web/src/account/club`):
   level, up to the caller's limit, with `more`) answer an admin with `memberships.member.view`. They
   read the same rows as the Members list, for buyer programs only, also while a program is off: the
   caller shows the program's status beside the level.
+- `adminBuyerCounts` (at most 20,000 accounts, the same key; marketing PR 6.9) answers how many of them are on
+  each plan of the programs that are **on**, in rank order, and never who. The points card of Analytics asks it.
 
 ## Deferred
 
