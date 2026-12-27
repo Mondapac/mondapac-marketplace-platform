@@ -57,6 +57,7 @@ import {
   type ServiceAreaReader,
 } from '../../../platform/market-config/service-area-reader';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import {
   CUSTOMER_PAYMENTS_READER,
   type CustomerPaymentsReader,
@@ -184,6 +185,12 @@ import {
 } from '../application/ports/work-queue-count.reader';
 import { PrismaAdminDocumentListReader } from './prisma-admin-document-list.reader';
 import { PrismaAdminRefundListReader } from './prisma-admin-refund-list.reader';
+import {
+  PAYMENT_WINDOW_REPOSITORY,
+  type PaymentWindowRepository,
+} from '../application/ports/payment-window.repository';
+import { PrismaPaymentWindowRepository } from './prisma-payment-window.repository';
+import { StoredPaymentWindow } from './stored-payment-window.reader';
 import {
   MARKET_ZONES,
   SHIP_TO_RETENTION_REPOSITORY,
@@ -344,6 +351,12 @@ export const orderingProviders: readonly FactoryProvider[] = [
       new PrismaShipToRetentionRepository(prisma),
   },
   {
+    provide: PAYMENT_WINDOW_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PaymentWindowRepository =>
+      new PrismaPaymentWindowRepository(prisma),
+  },
+  {
     provide: MARKET_ZONES,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): MarketZones => new RegistryMarketZones(markets),
@@ -457,16 +470,30 @@ export const orderingProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ORDERING_POLICY,
-    inject: [MarketRegistry, SERVICE_AREA_READER, SETTINGS_FACADE],
+    inject: [
+      MarketRegistry,
+      SERVICE_AREA_READER,
+      SETTINGS_FACADE,
+      UNIT_OF_WORK,
+      PAYMENT_WINDOW_REPOSITORY,
+    ],
     useFactory: (
       markets: MarketRegistry,
       areas: ServiceAreaReader,
       settings: SettingsFacade,
+      unitOfWork: UnitOfWork,
+      windows: PaymentWindowRepository,
     ): OrderingPolicy =>
-      new ConfigOrderingPolicy(markets, areas, new FacadeAcceptanceRules(settings), {
-        read: async (context) =>
-          (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
-      }),
+      new ConfigOrderingPolicy(
+        markets,
+        areas,
+        new FacadeAcceptanceRules(settings),
+        {
+          read: async (context) =>
+            (await settings.storeHoursLimits(context))?.pickupDaysAheadMax ?? null,
+        },
+        new StoredPaymentWindow(unitOfWork, windows),
+      ),
   },
   {
     provide: DELIVERY_METHOD_POLICY,

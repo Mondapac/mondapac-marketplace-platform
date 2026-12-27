@@ -209,6 +209,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'memberships/admin/versions/compare',
     // The Market's ship-to retention (ordering): whether and when delivery addresses are deleted.
     'ordering/admin/ship-to-retention',
+    // How long a new order waits for its card payment (ordering).
+    'ordering/admin/payment-window',
     // The courier invoices (shipping; the Invoices tab of Delivery costs) and their export.
     'shipping/admin/courier-invoices',
     'shipping/admin/courier-invoices/export',
@@ -646,6 +648,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'notifications/admin/automatic-emails/welcome',
     'notifications/admin/automatic-emails/coupon-ending',
     'notifications/admin/automatic-emails/win-back',
+    // When each one goes out: asks a two-step code for exactly this change.
+    'notifications/admin/automatic-emails/welcome/times',
+    'notifications/admin/automatic-emails/coupon-ending/times',
+    'notifications/admin/automatic-emails/win-back/times',
     // The mega menu's switch and default menu, and the menu of a page (storefront; protected key
     // storefront.mega-menu.publish). Both act at once.
     'storefront/admin/mega-menu-settings',
@@ -778,6 +784,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The Market's ship-to retention (ordering); `ordering.ship-to-retention.manage` is
     // protected, so it may ask a fresh two-step code.
     'ordering/admin/ship-to-retention',
+    // How long a new order waits for its card payment (ordering): asks a two-step code for exactly
+    // this change.
+    'ordering/admin/payment-window',
     // The promotions Market switch and the first-order discount (promotions); a monthly budget
     // above the Market threshold asks a fresh two-step code.
     'promotions/admin/settings',

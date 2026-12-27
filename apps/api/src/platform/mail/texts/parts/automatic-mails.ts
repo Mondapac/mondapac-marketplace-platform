@@ -121,7 +121,7 @@ export const MAIL_PARTS = {
     ],
     samples: { discount: '10%', minimum: '$30.00', cap: '$15.00', shopUrl: SHOP_URL },
   },
-  // Up to three days before a coupon in the customer's account ends; the second one when several
+  // Before a coupon in the customer's account ends; the second one when several
   // do. No code, shop or amount: they are on the Rewards page, after sign-in.
   'notifications.coupon-ending': {
     family: 'marketing',
@@ -148,7 +148,7 @@ export const MAIL_PARTS = {
     ],
     samples: { count: '3', endsAt: ENDS_AT, rewardsUrl: REWARDS_URL },
   },
-  // Once, 60 days after the last order. It names no order and no product.
+  // Once, some time after the last order. It names no order and no product.
   'notifications.win-back': {
     family: 'marketing',
     parts: [

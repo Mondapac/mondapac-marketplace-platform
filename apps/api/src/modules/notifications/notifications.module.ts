@@ -104,6 +104,7 @@ import { AUTOMATIC_MAIL_REPOSITORY } from './application/ports/automatic-mail.re
 import type { AutomaticMailDependencies } from './application/automatic-mail-flow';
 import { SendAutomaticMails } from './application/use-cases/send-automatic-mails.use-case';
 import type { AutomaticMailAdminDependencies } from './application/automatic-mail-switch-flow';
+import { ChangeAutomaticMailTimes } from './application/use-cases/change-automatic-mail-times.use-case';
 import { SwitchAutomaticMail } from './application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from './application/use-cases/view-automatic-mails.use-case';
 import { AdminAutomaticMailsController } from './presentation/admin-automatic-mails.controller';
@@ -1046,6 +1047,7 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
     pointsEndProvider,
     automaticMailAdminProvider(ViewAutomaticMails),
     automaticMailAdminProvider(SwitchAutomaticMail),
+    automaticMailAdminProvider(ChangeAutomaticMailTimes),
     {
       provide: CHANGE_ACTOR_SOURCE,
       inject: [IDENTITY_FACADE],

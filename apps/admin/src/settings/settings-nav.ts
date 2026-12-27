@@ -48,6 +48,10 @@ import {
   REFUND_LIMITS_VIEW_PERMISSION,
 } from '../refund-limits/types.ts';
 import {
+  PAYMENT_WINDOW_MANAGE_PERMISSION,
+  PAYMENT_WINDOW_VIEW_PERMISSION,
+} from '../payment-window/types.ts';
+import {
   SHIP_TO_RETENTION_MANAGE_PERMISSION,
   SHIP_TO_RETENTION_VIEW_PERMISSION,
 } from '../ship-to-retention/types.ts';
@@ -239,6 +243,15 @@ export const settingsGroups: readonly SettingsGroup[] = [
         href: '/settings/order-acceptance',
         view: [ORDER_ACCEPTANCE_VIEW_PERMISSION],
         manage: [ORDER_ACCEPTANCE_MANAGE_PERMISSION],
+      },
+      {
+        id: 'payment-window',
+        labelKey: 'settings.hub.link.payment-window',
+        descriptionKey: 'settings.hub.about.payment-window',
+        keywordsKey: 'settings.hub.words.payment-window',
+        href: '/settings/payment-window',
+        view: [PAYMENT_WINDOW_VIEW_PERMISSION],
+        manage: [PAYMENT_WINDOW_MANAGE_PERMISSION],
       },
       {
         id: 'order-alerts',

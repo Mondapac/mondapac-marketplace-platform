@@ -200,6 +200,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/settings/ai-models', slug: 'settings-ai-models' },
     { route: '/settings/seller-assistant', slug: 'settings-seller-assistant' },
     { route: '/settings/account-deletion', slug: 'settings-account-deletion' },
+    { route: '/settings/payment-window', slug: 'settings-payment-window' },
     { route: '/settings/ship-to-retention', slug: 'settings-ship-to-retention' },
     { route: '/account/profile', slug: 'account-profile' },
     { route: '/account/security', slug: 'account-security' },

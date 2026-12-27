@@ -20,6 +20,7 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ChangeAutomaticMailTimes } from '../application/use-cases/change-automatic-mail-times.use-case';
 import { SwitchAutomaticMail } from '../application/use-cases/switch-automatic-mail.use-case';
 import { ViewAutomaticMails } from '../application/use-cases/view-automatic-mails.use-case';
 import { AUTOMATIC_MAILS } from '../domain/automatic-mail';
@@ -27,6 +28,9 @@ import {
   automaticMailsBody,
   AutomaticMailsBody,
   AutomaticMailSwitchBody,
+  automaticMailTimesBody,
+  AutomaticMailTimesBody,
+  ChangeAutomaticMailTimesRequest,
   SwitchAutomaticMailRequest,
 } from './automatic-mail.dto';
 import { closedBody, refusal } from './http-answers';
@@ -45,6 +49,7 @@ export class AdminAutomaticMailsController {
   constructor(
     private readonly view: ViewAutomaticMails,
     private readonly change: SwitchAutomaticMail,
+    private readonly changeTimes: ChangeAutomaticMailTimes,
   ) {}
 
   @Get()
@@ -110,6 +115,64 @@ export class AdminAutomaticMailsController {
     this.log('switch-automatic-email-route', context, result.ok ? 'set' : result.error.code);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return { isOn: result.value.isOn, version: result.value.version };
+  }
+
+  @Put(':message/times')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Set when an automatic email goes out (admin)',
+    description:
+      'Needs notifications.automatic-mail.manage (protected) and the two-step code ' +
+      'notifications.automatic-mail.change-times for the subject ' +
+      '"<message>:<startHours>:<stopHours, or ->:<expectedVersion>". Audited with the times before ' +
+      'and after. In force from the next run, only for customers whose moment is still to come by ' +
+      'the old and by the new times: nobody of the past is emailed, and nobody twice. The times it ' +
+      'has change nothing.',
+  })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiParam({ name: 'message', enum: AUTOMATIC_MAILS })
+  @ApiBody({ type: ChangeAutomaticMailTimesRequest })
+  @ApiOkResponse({ type: AutomaticMailTimesBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf, second-factor.required or enrolment-required',
+  })
+  @ApiNotFoundResponse({ ...ERROR, description: 'notifications.automatic-mail-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'notifications.conflict: another admin changed them first (details.lastChanged)',
+  })
+  async putTimes(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('message') message: string,
+    @Body() requestBody: unknown,
+  ): Promise<AutomaticMailTimesBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, [
+      'startHours',
+      'stopHours',
+      'reason',
+      'expectedVersion',
+    ]);
+    if (invalid !== null) throw invalid;
+    const { startHours, stopHours, reason, expectedVersion } = requestBody as Record<
+      string,
+      unknown
+    >;
+    const result = await this.changeTimes.execute(context, {
+      message,
+      startHours,
+      stopHours,
+      reason,
+      expectedVersion,
+    });
+    this.log('change-automatic-email-times-route', context, result.ok ? 'set' : result.error.code);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return automaticMailTimesBody(result.value);
   }
 
   private log(route: string, context: CallContext, outcome: string): void {

@@ -259,6 +259,35 @@
     "on": "On",
     "off": "Off",
     "changed": "{who}, {when}",
+    "hours": "{count, plural, one {# hour} other {# hours}}",
+    "days": "{count, plural, one {# day} other {# days}}",
+    "times": {
+      "change": "Change time",
+      "change-of": "Change time: {name}",
+      "changed": "Time changed by {who}, {when}: {reason}",
+      "title": "When “{name}” goes out",
+      "start": {
+        "welcome": "Hours after the customer agrees to marketing email",
+        "coupon-ending": "Earliest: hours before the coupon ends",
+        "win-back": "Days after the last paid order"
+      },
+      "stop": "Latest: hours before the coupon ends",
+      "help-hours": "A whole number of hours from {min, number} to {max, number}.",
+      "help-days": "A whole number of days from {min, number} to {max, number}.",
+      "reason": "Why are you changing it?",
+      "reason-help": "Admins see it on this page. At least 10 characters.",
+      "effect": "The new time counts only for customers whose moment is still to come, so nobody gets a late email or the same one twice.",
+      "skipped": "{message, select, coupon {If you change the earliest hour, customers} other {Customers}} who are between the old and the new time when you save, or whose email is still waiting, get no email of this kind this time.{message, select, coupon { If you change only the latest hour, coupons that are or were too close to their end get none.} other {}} Changing it back does not bring it back.",
+      "save": "Save",
+      "cancel": "Cancel",
+      "done": "The new time of {name} is saved",
+      "error": {
+        "number": "Enter a whole number from {min, number} to {max, number}.",
+        "reason": "Write a reason of 10 to 300 characters.",
+        "same": "This is the time it has now. Change it, or cancel.",
+        "generic": "The time was not saved. Check it and try again."
+      }
+    },
     "col": {
       "email": "Email",
       "state": "State",
@@ -267,15 +296,15 @@
     "email": {
       "welcome": {
         "name": "Welcome",
-        "when": "From one hour after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
+        "when": "From {start} after a customer first agrees to marketing email, offers included, if they have not ordered yet. Names the first-order discount when they can use it."
       },
       "coupon-ending": {
         "name": "Coupon ends soon",
-        "when": "Up to three days before a coupon the customer can use ends, but not in the last 12 hours."
+        "when": "Up to {start} before a coupon the customer can use ends, but not in the last {stop}."
       },
       "win-back": {
         "name": "It has been a while",
-        "when": "60 to 67 days after the last paid order. It has no coupon."
+        "when": "From {start} after the last paid order, for a week. It has no coupon."
       }
     },
     "done": {
@@ -11516,6 +11545,7 @@
         "assistant": "Shopping assistant",
         "seller-assistant": "Seller assistant",
         "account-deletion": "Account deletion",
+        "payment-window": "Payment time limit",
         "ship-to-retention": "Order address retention",
         "delivery": "Delivery rules",
         "fleets": "Delivery fleets",
@@ -11558,6 +11588,7 @@
       "words": {
         "assistant": "Smart assistant,chat,buyer assistant",
         "seller-assistant": "seller assistant,AI,chat,price list,quota",
+        "payment-window": "card payment,unpaid order,pay by,timeout,minutes,3D Secure,bank check,checkout,expire",
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
@@ -11616,6 +11647,7 @@
         "ai-gateway": "AI emergency stop, capability switches and spending caps",
         "ai-models": "Which models each AI task may use, in order, and the saver model",
         "account-deletion": "Whether customers can delete their account, and the wait",
+        "payment-window": "How long a new order waits for its card payment",
         "ship-to-retention": "When old orders' addresses and phone numbers are erased",
         "admins": "Who can sign in to this panel, and invitations",
         "roles": "Sets of permissions to give admins",
@@ -18406,6 +18438,9 @@
         }
       },
       "ordering": {
+        "payment-window": {
+          "change": "change the payment time limit"
+        },
         "ship-to-retention": {
           "change": "change order address retention"
         },
@@ -18474,6 +18509,7 @@
       },
       "notifications": {
         "automatic-mail": {
+          "change-times": "change when this automatic email goes out",
           "switch-on": "switch on this automatic email"
         },
         "mail-text": {
@@ -26415,6 +26451,33 @@
       },
       "show-all-revisions": "Show all revisions",
       "showing-revision": "Showing changes in revision {number}."
+    }
+  },
+  "payment-window": {
+    "title": "Payment time limit",
+    "permission-view": "Payment time limit: view",
+    "unavailable": "The payment time limit could not be loaded. Try again later.",
+    "section": "Card orders",
+    "intro": "How long a new order waits for its card payment, for example while the customer confirms it with the bank.",
+    "read-only": "You can see this setting but not change it. Changing it needs the payment time limit manage permission.",
+    "minutes": "Minutes to pay",
+    "minutes-help": "A whole number from {min, number} to {max, number}.",
+    "reason": "Why are you changing it?",
+    "reason-help": "Admins see it on this page. At least 10 characters.",
+    "fact-new": "A change counts for orders placed after you save. An order already placed keeps its own limit.",
+    "fact-stock": "The goods of an unpaid order are kept for {minutes, plural, one {# minute} other {# minutes}}, whatever you set here. A payment after that goes through only while they are still in stock.",
+    "fact-cancel": "An order that is still unpaid is cancelled about an hour after its limit.",
+    "changed": "Changed by {who}, {when}: {reason}",
+    "saved": "New orders now have {minutes, plural, one {# minute} other {# minutes}} to pay.",
+    "reload": "Reload latest",
+    "error": {
+      "minutes": "Enter a whole number of minutes from {min, number} to {max, number}.",
+      "reason": "Write a reason of 10 to 300 characters.",
+      "stale": "Another admin changed this setting first. Reload to see the latest, then change it again.",
+      "invalid": "The setting was refused. Check the minutes and the reason, and try again.",
+      "denied": "You do not have permission to change this setting.",
+      "unavailable": "The setting could not be saved right now. Try again later.",
+      "unknown": "The setting could not be saved. Try again."
     }
   },
   "ship-to-retention": {
@@ -35642,6 +35705,21 @@
           }
         ]
       },
+      "settings-payment-window": {
+        "title": "Payment time limit",
+        "about": "How long a new order waits for its card payment, such as a customer who still has to confirm it with the bank.",
+        "good": [
+          "A change counts for orders placed after it. An order already placed keeps its own limit.",
+          "The goods of an unpaid order are kept for a shorter time, shown on the page. A payment after that goes through only while they are still in stock.",
+          "Saving asks for a reason and a two-step code."
+        ],
+        "related": [
+          {
+            "label": "Order acceptance",
+            "href": "/settings/order-acceptance"
+          }
+        ]
+      },
       "settings-ship-to-retention": {
         "title": "Order address retention",
         "about": "Permanently deletes the delivery address, phone and buyer note of orders completed at least the chosen number of months ago.",
@@ -36151,7 +36229,8 @@
           "They go only to customers who agreed to offers by email.",
           "A customer never gets more marketing messages than the limit, campaigns included, and none in quiet hours. Both are under Settings > Law & tax > Rules.",
           "A small part of the customers is left out of each email, so that its effect can be measured later.",
-          "Switching one on asks for a two-step code. Switching one off does not."
+          "Switching one on asks for a two-step code. Switching one off does not.",
+          "You can change when each one goes out. New times count only for customers whose moment is still to come, so nobody gets a late email or the same one twice."
         ],
         "related": [
           {

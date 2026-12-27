@@ -256,17 +256,17 @@ export const MAILS = {
   'notifications.coupon-ending': typed(AUTOMATIC_MAILS['notifications.coupon-ending'], {
     name: 'Coupon ends soon',
     topic: 'offers',
-    sentWhen: 'up to three days before a coupon of the customer ends',
+    sentWhen: 'before a coupon of the customer ends, at the time set in Automatic emails',
   }),
   'notifications.coupons-ending': typed(AUTOMATIC_MAILS['notifications.coupons-ending'], {
     name: 'Coupons end soon',
     topic: 'offers',
-    sentWhen: 'up to three days before several coupons of the customer end',
+    sentWhen: 'before several coupons of the customer end, at the time set in Automatic emails',
   }),
   'notifications.win-back': typed(AUTOMATIC_MAILS['notifications.win-back'], {
     name: 'It has been a while',
     topic: 'offers',
-    sentWhen: 'once, 60 days after the last order',
+    sentWhen: 'once, the number of days after the last order set in Automatic emails',
   }),
   'notifications.points-change': typed(POINTS_MAILS['notifications.points-change'], {
     name: 'Points program changes',

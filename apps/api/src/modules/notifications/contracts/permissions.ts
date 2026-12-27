@@ -28,14 +28,14 @@ export const NOTIFICATIONS_CUSTOMER_CART_REMINDER_VIEW = definePermission('notif
   protected: false,
 });
 
-/** See the automatic emails to customers, their switches and counts. Protected. */
+/** See the automatic emails to customers, their switches, times and counts. Protected. */
 export const NOTIFICATIONS_AUTOMATIC_MAIL_VIEW = definePermission('notifications', {
   key: 'notifications.automatic-mail.view',
   scope: 'platform',
   protected: true,
 });
 
-/** Switch an automatic email to customers on or off. Protected. */
+/** Switch an automatic email to customers on or off, and set when it goes out. Protected. */
 export const NOTIFICATIONS_AUTOMATIC_MAIL_MANAGE = definePermission('notifications', {
   key: 'notifications.automatic-mail.manage',
   scope: 'platform',
