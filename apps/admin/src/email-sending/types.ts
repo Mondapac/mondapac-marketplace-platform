@@ -5,7 +5,6 @@
 export const EMAIL_SENDING_PATH = 'settings/admin/email-sending';
 export const EMAIL_SENDING_HREF = '/settings/email-sending';
 export const EMAIL_SENDING_CODE = 'mail-sending-ses';
-export const EMAIL_SENDING_STEP_UP = 'settings.mail-sending.change';
 export const EMAIL_TEST_PATH = 'notifications/admin/email-sending/test';
 export const BLOCKED_ADDRESS_PATH = 'notifications/admin/email-sending/blocked-address';
 export const RELEASE_ADDRESS_PATH = 'notifications/admin/email-sending/blocked-address/release';

@@ -108,6 +108,8 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'settings.connections-no-key-store': 409,
     'settings.connection-high-risk': 409,
     'settings.connection-shared-by-markets': 409,
+    'settings.connection-server-not-ready': 409,
+    'settings.mail-sending-not-ready': 409,
     'settings.connections-unavailable': 503,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
