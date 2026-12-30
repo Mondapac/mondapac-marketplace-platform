@@ -10,7 +10,7 @@ sources:
 
 The tax category of a product decides the GST on it. When a seller's product has the wrong one, you can correct it yourself. The seller gets an email.
 
-- <i class="i-package"></i> **Where:** in the menu of the admin panel, open **Catalog**, then **Products**.
+- <i class="i-package"></i> **Where:** in the menu of the admin panel, under **Catalogue**, select **Products**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators, and admins with a role that has **Override** under **Tax category**. You also need two-step verification.
 
 To let another admin do it, a Platform Administrator opens **Settings**, then **Roles & permissions**, and selects **New role** or edits a custom role. Under **Tax category**, tick **Override**. The default roles from Mondapac do not have it and cannot be changed.

@@ -248,14 +248,14 @@ header.header > div:first-child {
     font-weight: 600;
   }
   .sl-markdown-content .mp-table-wide td[role]:not(:first-child) {
-    position: relative;
-    min-height: 1.75em;
+    display: flow-root;
     padding-inline-start: 7.5rem;
   }
   .sl-markdown-content .mp-table-wide td:not(:first-child)::before {
-    position: absolute;
-    inset-inline-start: 0;
+    /* A float, so that a label of two lines makes its row higher. */
+    float: inline-start;
     width: 7rem;
+    margin-inline-start: -7.5rem;
     color: var(--sl-color-gray-3);
     content: attr(data-label);
     content: attr(data-label) / '';
