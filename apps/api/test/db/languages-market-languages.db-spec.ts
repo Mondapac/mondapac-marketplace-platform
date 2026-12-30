@@ -235,15 +235,6 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
     const panels = deps as PanelLanguagesDependencies;
     expect(await addLanguage(deps, system, { language })).toMatchObject({ ok: false });
     expect(await addLanguage(deps, system, { language }, order)).toMatchObject({ ok: true });
-    expect(
-      await changeLanguageState(
-        deps,
-        system,
-        'publish',
-        { language, expectedVersion: 1, withoutNativeReview: true },
-        order,
-      ),
-    ).toMatchObject({ ok: true, value: { language: { state: 'published', version: 2 } } });
     const panel = { language, surface: 'seller-panel' };
     expect(
       await markPanelPagesSeen(
@@ -253,12 +244,29 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
         { ...order, check: { at: T0, by: { releaseCheck: 'release-check-test' } } },
       ),
     ).toMatchObject({ ok: true });
-
+    expect(
+      await changeLanguageState(
+        deps,
+        system,
+        'publish',
+        { language, expectedVersion: 1, withoutNativeReview: true },
+        order,
+      ),
+    ).toMatchObject({ ok: true, value: { language: { state: 'published', version: 2 } } });
     const site = await sql.query(
       `SELECT added_by_account_id, added_by_order, updated_by_account_id, updated_by_order
          FROM languages.market_languages WHERE market_id = $1 AND language = $2`,
       [market.marketId, language],
     );
+    // Every spec file shares this database, and a published language asks for its texts everywhere
+    // (a certification type's, for example): it goes off again at once, as in the first test.
+    expect(
+      await new TurnOffLanguage(gate, deps).execute(admin(market), {
+        language,
+        expectedVersion: 2,
+        reason: 'End of the test',
+      }),
+    ).toMatchObject({ ok: true, value: { language: { state: 'turned-off' } } });
     expect(site.rows).toEqual([
       {
         added_by_account_id: null,
@@ -287,8 +295,8 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
       { to_state: 'published', changed_by_account_id: null },
     ]);
     for (const statement of [
-      `UPDATE languages.market_languages SET updated_by_order = NULL WHERE market_id = $1 AND language = $2`,
-      `UPDATE languages.market_languages SET updated_by_order = 'Two words' WHERE market_id = $1 AND language = $2`,
+      `UPDATE languages.market_languages SET updated_by_account_id = NULL WHERE market_id = $1 AND language = $2`,
+      `UPDATE languages.market_languages SET updated_by_account_id = NULL, updated_by_order = 'Two words' WHERE market_id = $1 AND language = $2`,
       `UPDATE languages.panel_languages SET pages_seen_release_check = NULL WHERE market_id = $1 AND language = $2`,
     ]) {
       await expect(sql.query(statement, [market.marketId, language])).rejects.toMatchObject({
