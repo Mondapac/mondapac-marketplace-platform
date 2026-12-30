@@ -517,11 +517,11 @@ async function dropUnstored(
   { sellerOrderId, fleet, carrierReference }: CarrierBooking,
 ): Promise<void> {
   const { market } = context;
-  const live = await deps.unitOfWork.run(
-    market,
-    async () => ok(await deps.bookings.findBySellerOrder(market, sellerOrderId)),
-    { readOnly: true },
-  );
+  const live = await deps.unitOfWork
+    .run(market, async () => ok(await deps.bookings.findBySellerOrder(market, sellerOrderId)), {
+      readOnly: true,
+    })
+    .catch(() => err(UNAVAILABLE));
   if (live.ok && live.value?.fleet === fleet && live.value.carrierReference === carrierReference) {
     return;
   }
