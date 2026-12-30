@@ -171,7 +171,7 @@ varies, was, endsAt }` on search items, best sellers, specials and showcase item
   the cart pricing's price (`cartPrice`), so the cart takes the sale off as a discount.
 - **Visibility:** the same re-check as the search route (catalog published and listed, seller may
   sell); a failed source or check is 503 `search.unavailable`. No badge, no stock filter (as search).
-- **Product page:** `GET /search/product-detail/:productId` (anonymous, `no-store`, no query string)
+- **Product page:** `GET /search/product-detail/:productId` (anonymous, `no-store`, `language` optional)
   composes the buyer product page. The product's indexed Offers (first 20 by id) are re-checked as
   above; catalog's `publishedProduct` (rule anonymous) gives the published name, texts, categories
   and published Variants in the Market default locale; pricing's `effectivePrices`, inventory's
@@ -181,6 +181,15 @@ varies, was, endsAt }` on search items, best sellers, specials and showcase item
   without a priced unit are left out, Offers come lowest unit price first (ties by Offer id), and at
   most 200 (Offer, Variant) keys are asked. 404 `search.product-not-found` when nothing is left; a
   failed source or check is 503 `search.unavailable`. Adds `images` (at most 8 public photos in the published revision's order: `imageId`, `width`, `height`, `alt`). Adds `variantImages` (for each sold Variant that picked photos: `variantId` and `imageIds`, the picks that are public photos of the product now, main photo first; a Variant not listed shows the product's photos; variants V4). Adds `variantTypes` (how the buyer chooses between the sold Variants: `code`, `name`, `displayStyle`, `options` with `code`, `label` and `swatch`, already in display order; empty when there is nothing to choose or the options do not tell the Variants apart) and `axes` (`typeCode`, `optionCode`) on each unit. Each Offer adds `badges` (certification badges: `typeCode`, `typeName`, `basis`, `sellerClaim`, `issuerName`, `validUntilLocalDate`, `verifiedWithIssuer`), read in one call of catalog's `offerBadges` for the Offers on the page (rule anonymous, at most 20). Search decides nothing: catalog asks certification's `evaluateClaims` live in the request and copies the badge of the decision (see `catalog.offer-badges` in docs/design/domain/catalog.md, 9.1 "Offer badges"). Badges fail closed and the page does not: a badge source that fails gives `badges: []` on every Offer and a 200. No attribute or tag yet.
+- **Attributes in the buyer's language (30 Dec 2026):** `language` on `search/product-detail/:id` and on
+  `search/products` (one language code such as `fa`; anything else, or a repeated one, is 400). On the
+  product page it names the specifications, units, Variant types, options and Variant labels; on the
+  listing, the filters and their options. Each falls back to the Market default language by itself. The
+  product's own name and texts stay in the default language, because the page address is made of the
+  name (`attributeLocale` of catalog's `publishedProduct`). Codes, filter values and results never
+  depend on it. The site sends it only for a language that is not the default, so the API must be
+  released before the site. Open: FE-20261230-cart-variant-label-language,
+  FE-20261230-food-filter-titles-language.
 - **Photos:** each item of `search/products`, `bestsellers` and `specials` has `primaryImage` (the same
   `{imageId, width, height, alt}` or `null`). The refs come from catalog's `publishedProductImages`
   (rule anonymous, published revision only, taken-down photos skipped), read for the shown items only;

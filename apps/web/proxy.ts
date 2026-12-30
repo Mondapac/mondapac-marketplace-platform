@@ -1,6 +1,7 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { analyticsIdOf } from './src/analytics/ga4-config.ts';
 import { readPublishedLocalesWith } from './src/i18n/catalogue-source.ts';
+import { LANGUAGE_COOKIE, languageChoiceOf } from './src/i18n/language-choice.ts';
 import { DEFAULT_LOCALE } from './src/i18n/locale.ts';
 import {
   PREVIEW_PATH,
@@ -265,7 +266,10 @@ async function missingRoute(request: NextRequest): Promise<string | null> {
       share: keep,
       timeoutMs: PROXY_READ_TIMEOUT_MS,
     });
-  if (product && (await productIsMissing(product[1]!, read, config !== null)))
+  // The language a guest picked. A signed-in buyer's is on the account, which is not read here: that
+  // page then asks once more in its own language.
+  const language = languageChoiceOf(request.cookies.get(LANGUAGE_COOKIE)?.value) ?? undefined;
+  if (product && (await productIsMissing(product[1]!, read, config !== null, language)))
     return `/missing${path}`;
   if (store && (await storeIsMissing(store[1]!, read, config !== null))) return `/missing${path}`;
   return null;

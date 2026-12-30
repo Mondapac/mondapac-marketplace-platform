@@ -9,6 +9,8 @@ import type { PublishedProductReader } from '../ports/published-product.reader';
 export interface PublishedProductInput {
   readonly productId: string;
   readonly locale: string;
+  /** The locale of the attribute names and values; absent: `locale`. */
+  readonly attributeLocale?: string | undefined;
 }
 
 export interface PublishedProductDependencies {
@@ -56,6 +58,10 @@ export class PublishedProductQuery extends UseCase<
     if (typeof input.locale !== 'string' || !LOCALE.test(input.locale)) {
       fields.push({ path: 'locale', code: 'format' });
     }
+    const attributes = input.attributeLocale;
+    if (attributes !== undefined && (typeof attributes !== 'string' || !LOCALE.test(attributes))) {
+      fields.push({ path: 'attributeLocale', code: 'format' });
+    }
     if (fields.length > 0 || product === null || !product.ok) {
       return err({ code: 'validation.failed', fields });
     }
@@ -68,6 +74,7 @@ export class PublishedProductQuery extends UseCase<
           await this.deps.publishedProductReader.read(context.market, product.value, {
             requested: input.locale,
             fallback,
+            ...(attributes === undefined ? {} : { attributes }),
           }),
         ),
       { readOnly: true },

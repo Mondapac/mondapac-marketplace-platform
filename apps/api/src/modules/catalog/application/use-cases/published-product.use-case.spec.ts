@@ -142,6 +142,21 @@ describe.each(TEST_MARKETS)('publishedProduct in market %s', (code) => {
     ]);
   });
 
+  it('asks for the attribute names in their own language, and refuses one that is not a tag', async () => {
+    known.set(productId, published(productId));
+
+    expect((await facade.publishedProduct(anonymous, productId, 'en', 'fa')).ok).toBe(true);
+    expect(reads.map((read) => read.locales)).toEqual([
+      { requested: 'en', fallback: policy.locales(market).default, attributes: 'fa' },
+    ]);
+
+    expect(await facade.publishedProduct(anonymous, productId, 'en', 'not a tag')).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'attributeLocale', code: 'format' }] },
+    });
+    expect(reads).toHaveLength(1);
+  });
+
   it('answers null for an unknown or unpublished product', async () => {
     const result = await facade.publishedProduct(anonymous, productId, 'en-AU');
 

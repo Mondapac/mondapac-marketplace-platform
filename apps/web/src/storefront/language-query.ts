@@ -20,6 +20,13 @@ export const languageQuery = (language: string): string => {
 };
 
 /**
+ * The path of the product page's read, with the buyer's language for the attribute names and values.
+ * The proxy's existence check asks the same path (./miss.ts), so both share one kept answer.
+ */
+export const productDetailPath = (id: string, language: string = DEFAULT_LOCALE): string =>
+  `search/product-detail/${encodeURIComponent(id.toLowerCase())}${languageQuery(language)}`;
+
+/**
  * The path of the live category tree in the buyer's language: the API falls back to English name
  * by name, and answers English for a language the Market does not offer. The path is the key of
  * every cache a tree read goes through, so two languages never share an answer.

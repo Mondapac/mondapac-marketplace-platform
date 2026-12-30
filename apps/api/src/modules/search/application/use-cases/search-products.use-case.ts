@@ -267,8 +267,19 @@ export class SearchProducts extends UseCase<
     const query = parseSearchQuery(input);
     if (!query.ok) return query;
     const { market } = context;
-    const { text, categoryId, direct, storeSlug, brandSlug, sort, page, pageSize, filters, price } =
-      query.value;
+    const {
+      text,
+      categoryId,
+      direct,
+      storeSlug,
+      brandSlug,
+      sort,
+      page,
+      pageSize,
+      filters,
+      price,
+      language,
+    } = query.value;
     const asked = filters.choices.length + filters.ranges.length > 0;
     const { textSearchConfig, ratingBoost } = this.deps.policy.settings(market);
     // `top-rated` exists only while the Market's rating boost is on.
@@ -329,7 +340,8 @@ export class SearchProducts extends UseCase<
     // filter on one (an admin could mark it) is left out.
     let food: FoodFilterSet | null = null;
     if (filterable) {
-      const locale = this.deps.policy.settings(market).locale;
+      // Names only: codes, matches and counts are the same in every language.
+      const locale = language ?? this.deps.policy.settings(market).locale;
       const offered = await this.deps.filterSource.filters(context, {
         categoryId,
         locale,
@@ -480,6 +492,7 @@ export class SearchProducts extends UseCase<
           hits.value.rows,
           hits.value.numbers,
           food === null ? null : { set: food, rows: hits.value.coverageRows },
+          language ?? this.deps.policy.settings(market).locale,
         )
       : null;
     if (
@@ -631,6 +644,7 @@ export class SearchProducts extends UseCase<
     allRows: readonly FacetRow[],
     numbers: readonly NumberRow[],
     foodScope: { readonly set: FoodFilterSet; readonly rows: readonly FacetRow[] } | null,
+    locale: string,
   ): Promise<{ filters: FacetFilterView[]; complete: boolean }> {
     const food = foodScope?.set ?? null;
     // A read cut at the cap (facets or numbers) cannot give true counts or true slider bounds.
@@ -663,7 +677,7 @@ export class SearchProducts extends UseCase<
       };
       const named = await this.deps.filterSource.filters(context, {
         categoryId: null,
-        locale: this.deps.policy.settings(context.market).locale,
+        locale,
         brandSlugs: found('brand'),
         countryCodes: found('country-of-origin'),
       });

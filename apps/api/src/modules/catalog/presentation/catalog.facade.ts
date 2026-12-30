@@ -218,8 +218,13 @@ export class CatalogFacadeImplementation implements CatalogFacade {
     context: CallContext,
     productId: Id<'Product'>,
     locale: string,
+    attributeLocale?: string,
   ): Promise<Result<PublishedProduct | null, AccessDenied | CatalogValidationFailed>> {
-    return this.useCases.publishedProduct.execute(context, { productId, locale });
+    return this.useCases.publishedProduct.execute(context, {
+      productId,
+      locale,
+      attributeLocale,
+    });
   }
 
   brandProductIds(

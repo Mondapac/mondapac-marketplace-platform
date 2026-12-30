@@ -1,4 +1,4 @@
-import type { AttributeSchema } from '@mondapac/shared-kernel';
+import { pickText, type AttributeSchema } from '@mondapac/shared-kernel';
 
 /** Separates the option labels of a variant's axes: `Large · Red`. */
 export const VARIANT_LABEL_SEPARATOR = ' · ';
@@ -35,6 +35,31 @@ export function buildVariantLabels(
     if (parts.length === axes.length) labels[locale] = parts.join(VARIANT_LABEL_SEPARATOR);
   }
   return labels;
+}
+
+/**
+ * The label of a published variant in the asked language. A revision keeps the labels its options had
+ * when it was submitted, so a language added later has none there: the label is then built from the
+ * options' labels of today (`options`, one map per axis in the family's order), but only when the
+ * same options still give the stored label in the default language. A label a seller once typed, or
+ * one whose options were renamed since, is never replaced: the default language's shows. Pure.
+ */
+export function variantLabelIn(
+  stored: Readonly<Record<string, string>>,
+  options: readonly Readonly<Record<string, string>>[],
+  locales: { readonly requested: string; readonly fallback: string },
+): string | null {
+  const own = pickText(stored, locales.requested, locales.requested);
+  if (own !== null) return own;
+  const original = pickText(stored, locales.fallback, locales.fallback);
+  if (original === null || options.length === 0) return original;
+  const built = (locale: string): string | null => {
+    const parts = options.map((labels) => pickText(labels, locale, locale)?.trim() ?? null);
+    return parts.includes(null) ? null : parts.join(VARIANT_LABEL_SEPARATOR);
+  };
+  return built(locales.fallback) === original.trim()
+    ? (built(locales.requested) ?? original)
+    : original;
 }
 
 /** One locale in which a stored variant label is not the automatic one. */

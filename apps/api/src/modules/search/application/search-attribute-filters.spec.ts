@@ -531,6 +531,22 @@ describe('SearchProducts with attribute filters', () => {
       },
     );
 
+    it("names the filters in the buyer's language and asks the index the same thing", async () => {
+      on(50);
+      const ask = { category: CATEGORY, filter: 'diet:halal' };
+      await value(ask);
+      const before = narrowed.splice(0);
+      asked.length = 0;
+      foodAsks.length = 0;
+
+      await value({ ...ask, language: 'fa' });
+
+      expect(asked.length).toBeGreaterThan(0);
+      expect(asked.every((request) => request.locale === 'fa')).toBe(true);
+      expect(foodAsks.map((a) => a.locale)).toEqual(['fa']);
+      expect(narrowed).toEqual(before);
+    });
+
     it('never offers a catalog filter on a raw Food facts attribute', async () => {
       on(0);
       offered = [

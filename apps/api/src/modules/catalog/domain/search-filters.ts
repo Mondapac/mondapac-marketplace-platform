@@ -115,22 +115,45 @@ function followChains(redirects: Readonly<Record<string, string>>): Record<strin
 export function buildGlobalFilters(input: {
   readonly brands: readonly { readonly slug: string; readonly name: string }[];
   readonly countryCodes: readonly string[];
+  /**
+   * The published attributes behind the two filters, for a language other than the default: their
+   * names and the country labels come from there, one by one, else in English as without it.
+   */
+  readonly named?: {
+    readonly definitions: ReadonlyMap<string, LoadedSearchDefinition>;
+    readonly locale: string;
+  };
 }): SearchFilterDefinition[] {
+  const { named } = input;
+  const nameOf = (code: string, english: string): string =>
+    named === undefined
+      ? english
+      : (pick(named.definitions.get(code)?.names ?? {}, named.locale, named.locale) ?? english);
+  const countryOptions = named?.definitions.get(ORIGIN_ATTRIBUTE)?.options;
   const brands = [...input.brands]
     .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug))
     .slice(0, MAX_FILTER_OPTIONS)
     .map((brand) => ({ code: brand.slug, label: brand.name }));
   const countries: SearchFilterOption[] = [];
   for (const code of new Set(input.countryCodes)) {
-    const label = countryName(code);
-    if (label !== null) countries.push({ code, label });
+    const english = countryName(code);
+    if (english === null) continue;
+    const labels = countryOptions?.get(code)?.labels ?? {};
+    const label = named === undefined ? null : pick(labels, named.locale, named.locale);
+    countries.push({ code, label: label ?? english });
   }
-  countries.sort((a, b) => a.label.localeCompare(b.label));
+  countries.sort((a, b) => a.label.localeCompare(b.label, named?.locale));
   return [
-    { code: BRAND_FACET, name: 'Brand', kind: 'choice', options: brands, redirects: {} },
+    {
+      code: BRAND_FACET,
+      name: nameOf(BRAND_FACET, 'Brand'),
+      kind: 'choice',
+      options: brands,
+      redirects: {},
+    },
     {
       code: ORIGIN_ATTRIBUTE,
-      name: 'Country of origin',
+      name: nameOf(ORIGIN_ATTRIBUTE, 'Country of origin'),
       kind: 'choice',
       options: countries.slice(0, MAX_FILTER_OPTIONS),
       redirects: {},

@@ -31,6 +31,7 @@ const ALLOWED = [
   'price',
   'page',
   'pageSize',
+  'language',
 ] as const;
 const STORE_ALLOWED = ['q', 'page', 'pageSize'] as const;
 const SUGGEST_ALLOWED = ['q'] as const;
@@ -92,6 +93,7 @@ function requestOf(query: Record<string, unknown>): SearchProductsRequest {
     filter: list('filter'),
     range: list('range'),
     price: text('price'),
+    language: text('language'),
     page: whole('page'),
     pageSize: whole('pageSize'),
   };
@@ -249,6 +251,14 @@ export class SearchController {
   })
   @ApiQuery({ name: 'page', required: false, description: '1 to 100, default 1.' })
   @ApiQuery({ name: 'pageSize', required: false, description: '1 to 48, default 24.' })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description:
+      "The buyer's language code: names and labels of the filters come in it, each falling back to " +
+      "the Market's default (a translated allergen or diet carries its default name behind it). It " +
+      'changes no code, no match and no order.',
+  })
   @ApiOkResponse({ type: ProductSearchPageBody })
   @ApiBadRequestResponse({ description: 'validation.failed (details.fields)' })
   @ApiTooManyRequestsResponse({ description: 'request.throttled' })

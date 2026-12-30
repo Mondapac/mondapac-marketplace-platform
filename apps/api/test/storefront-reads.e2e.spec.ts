@@ -624,6 +624,15 @@ describe.each(TEST_MARKETS)('storefront reads over HTTP in market %s', (code) =>
     expect(calls).toEqual([]);
   });
 
+  it("passes the buyer's language of the product page, once and as text", async () => {
+    expect((await get(`/search/product-detail/${PRODUCT}?language=fa`)).status).toBe(200);
+    expect(calls.at(-1)?.input).toEqual({ productId: PRODUCT, language: 'fa' });
+
+    const twice = await get(`/search/product-detail/${PRODUCT}?language=fa&language=ar`);
+    expect(twice.status).toBe(400);
+    expect(calls).toHaveLength(1);
+  });
+
   it('maps the product page refusals: bad id 400, not found 404, unavailable 503', async () => {
     next.detail = err({
       code: 'validation.failed',

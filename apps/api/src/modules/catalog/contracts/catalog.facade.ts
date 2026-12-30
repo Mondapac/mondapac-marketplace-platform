@@ -648,11 +648,15 @@ export interface CatalogFacade {
    * escape it. Variants are the rows of the published revision whose registry variant is
    * `published` (not proposed, not retired). No image, attribute or tag is read: images wait for
    * the media slice, and a tag is never read by an anonymous rule. In-process only.
+   * `attributeLocale` (absent: `locale`) is the language of the attribute names and values:
+   * specifications, variant types and their options, and the Variant labels built from them. Each
+   * falls back to the Market's default on its own; the product's own texts stay in `locale`.
    */
   publishedProduct(
     context: CallContext,
     productId: Id<'Product'>,
     locale: string,
+    attributeLocale?: string,
   ): Promise<Result<PublishedProduct | null, AccessDenied | CatalogValidationFailed>>;
 
   /**
