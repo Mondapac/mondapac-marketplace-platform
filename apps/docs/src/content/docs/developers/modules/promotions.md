@@ -45,6 +45,7 @@ A cart has cheese for $30.00 and tea for $10.00, and the code gives $5.00 off. T
 - Write the numbers of the case first, as a test, then the code.
 - Limits are counted when the order is placed, not when the page is shown.
 - Never say how close a limit is to its end in a public answer.
+- Buyers read the name of one type only, the store follower gift. `NAMED_TO_BUYERS` in `domain/promotion.ts` lists the types whose name is checked for certification claims when a seller saves. If you show buyers another name, add its type there.
 - A new kind of promotion needs its place in the four layers. Agree on it before you build.
 
 ## If something goes wrong

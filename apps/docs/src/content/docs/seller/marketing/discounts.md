@@ -1,7 +1,7 @@
 ---
 title: Discounts
 description: Create a sale, a code, a bundle or another discount, and see what it costs you.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/discounts
   - seller:/discounts/new
@@ -46,7 +46,7 @@ Mondapac switches the types on one by one. If a type says that it is not switche
 ## Create a discount
 
 1. Select **New discount** and choose the type. You cannot change the type later.
-2. Type a **Name** for you and your team, for example "Ramadan dates". Customers see the discount, not this name.
+2. Type a **Name** for you and your team, for example "Ramadan dates". Customers see the discount, not this name. The name of a **Store followers** discount is different: customers read it beside the **Follow** button of your store.
 3. Fill in the discount, for example 15 percent, and choose the products. **Sale**, **Flash sale**, **Near-expiry sale**, **Buy X get Y** and **Multi-buy** need at least one product, and a **Bundle** needs at least two. For the other types you can leave the products empty: then the discount covers all your products.
 4. Set the **Limits**. A **Total budget** is the most the discount may cost you. The discount stops by itself when the budget is used up.
 5. Set the **Schedule**. A **Flash sale** and a **Near-expiry sale** need an end. You can limit the other types to certain days or hours, for example every Tuesday.
@@ -101,5 +101,6 @@ Hana sells soap for $6.00 and wants customers to try more scents.
 | "Discounts are not available yet"                          | Discounts are switched off in your market                  | Wait. The page works when they are on                                            |
 | "You already have … active discounts"                      | Your market allows a limited number at once                | Pause one that you no longer need                                                |
 | "This sale does not get the discount."                     | The test sale is below the minimum spend or has too few units | Change the test, or lower the minimum                                          |
+| "This name can't mention a certification, a religious standard or a diet." | Customers read the name of a **Store followers** discount, and only a checked certificate may make such a claim | Choose another name, for example "Welcome gift". Your certificates show on your store page |
 | Customers do not get the discount                          | It is not **Active**, or the cart does not meet its limits | Open the discount and compare its rule, products and hours with the cart         |
 | "If you save, buyers stop getting this discount until it is approved." | Your change needs a check                      | Save only if you can wait, or duplicate the discount and change the copy         |

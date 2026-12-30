@@ -342,6 +342,97 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       ? (result.error.fields as { path: string; code: string }[]).map((f) => `${f.path}:${f.code}`)
       : [];
 
+  describe('the name of a follower gift, which buyers read', () => {
+    const visitor = testCallContext(market, 'anonymous', 'promo3-anon-abcdef');
+    const buyersRead = async () => {
+      const read = await make(ViewStoreFollowGift).execute(visitor, { sellerId: SELLER });
+      if (!read.ok) throw new Error(JSON.stringify(read.error));
+      return read.value.gifts.map((gift) => gift.name);
+    };
+    const CLAIM = 'Halal certified welcome gift';
+
+    it('never goes live with a certification claim', async () => {
+      const made = await make(CreateOwnPromotion).execute(seller(), follower({ name: CLAIM }));
+
+      expect(await buyersRead()).toEqual([]);
+      expect(fields(made)).toEqual(['name:claim-term']);
+      expect(promotions.records.size).toBe(0);
+    });
+
+    it.each([
+      ['Persian', 'هدیهٔ گواهی حلال'],
+      ['Persian with a joiner', 'هدیهٔ حلا\u200Cل'],
+      ['Arabic', 'هدية حلال معتمدة'],
+      ['Chinese', '清真认证礼物'],
+      ['Hindi', 'हलाल उपहार'],
+      ['Turkish', 'Helal sertifikalı hediye'],
+      ['German', 'Bio-Geschenk'],
+      ['Russian', 'Подарок халяль'],
+      ['Japanese', 'ハラール認証ギフト'],
+      ['Korean', '할랄 선물'],
+      ['spelled out', 'H a l a l gift'],
+      ['another certificate', 'Certified organic gift'],
+    ])('is refused with a claim in any language (%s)', async (_, name) => {
+      const made = await make(CreateOwnPromotion).execute(seller(), follower({ name }));
+
+      expect(made.ok).toBe(false);
+      expect(promotions.records.size).toBe(0);
+    });
+
+    it("is refused with a term only the Market's certification types know", async () => {
+      p3.nameClaims.terms = ['tayyib seal'];
+      const name = 'Our Tayyib Seal gift';
+
+      const made = await make(CreateOwnPromotion).execute(seller(), follower({ name }));
+
+      expect(fields(made)).toEqual(['name:claim-term']);
+    });
+
+    it('cannot be given a claim by an edit, nor by an edit that calls it another type', async () => {
+      const { id: promotionId } = await sellerCreate(follower());
+      const edit = (over: Record<string, unknown>) =>
+        make(EditOwnPromotion).execute(seller(), { ...follower(over), promotionId });
+
+      expect(fields(await edit({ name: CLAIM }))).toEqual(['name:claim-term']);
+      expect(fields(await edit({ name: CLAIM, type: 'CART_DISCOUNT' }))).toEqual([
+        'type:immutable',
+      ]);
+      expect(await buyersRead()).toEqual(['For followers']);
+      expect((await edit({ name: 'Thank you, followers' })).ok).toBe(true);
+      expect(await buyersRead()).toEqual(['Thank you, followers']);
+    });
+
+    it('is not saved while certification does not answer, and is asked outside any unit', async () => {
+      const { id: promotionId } = await sellerCreate(follower());
+      const unitsOpen: number[] = [];
+      jest.spyOn(p3.nameClaims, 'holdsClaim').mockImplementation(() => {
+        unitsOpen.push(units.open);
+        return Promise.resolve(null);
+      });
+      const unavailable = { ok: false, error: { code: 'promotions.unavailable' } };
+
+      const body = follower({ name: 'New name' });
+      expect(await make(CreateOwnPromotion).execute(seller(), body)).toEqual(unavailable);
+      expect(await make(EditOwnPromotion).execute(seller(), { ...body, promotionId })).toEqual(
+        unavailable,
+      );
+      expect(unitsOpen).toEqual([0, 0]);
+      expect(await buyersRead()).toEqual(['For followers']);
+    });
+
+    it('is the only name checked: buyers never read the others', async () => {
+      p3.nameClaims.broken = true;
+      const made = await make(CreateOwnPromotion).execute(
+        seller(),
+        follower({ type: 'CART_DISCOUNT', name: 'Halal lamb week' }),
+      );
+
+      expect(made.ok).toBe(true);
+      expect(p3.nameClaims.asked).toEqual([]);
+      expect(await buyersRead()).toEqual([]);
+    });
+  });
+
   describe('who may make which type', () => {
     it('lets an admin make the platform types and a seller the follower offer only', async () => {
       for (const body of [group(), cashback()]) {

@@ -248,6 +248,9 @@ describe('the summary and what the API refuses', () => {
     expect(problemsFromApi([{ path: 'promotion.name', code: 'odd' }], 'PERCENT').problems).toEqual({
       name: 'value',
     });
+    expect(problemsFromApi([{ path: 'name', code: 'claim-term' }], 'PERCENT').problems).toEqual({
+      name: 'claim-term',
+    });
     expect(problemsFromApi([{ path: 'somewhere', code: 'odd' }], 'FIXED').unplaced).toBe(true);
   });
 });

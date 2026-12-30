@@ -18,6 +18,7 @@ import type {
   CatalogGroups,
   GoodsGroups,
 } from '../../src/modules/promotions/application/ports/goods-groups';
+import type { NameClaimCheck } from '../../src/modules/promotions/application/ports/name-claim-check';
 import type { BuyerUse } from '../../src/modules/promotions/domain/person-worth';
 import {
   COUNTED_APOLOGY_STATUSES,
@@ -2039,6 +2040,18 @@ export class FakeCustomerOrderHistory implements CustomerOrderHistory {
   }
 }
 
+/** Certification's terms for a name: the ones a test sets; `broken` could not be asked. */
+export class FakeNameClaimCheck implements NameClaimCheck {
+  terms: readonly string[] = ['halal'];
+  broken = false;
+  readonly asked: string[] = [];
+  holdsClaim(_context: CallContext, name: string): Promise<boolean | null> {
+    this.asked.push(name);
+    if (this.broken) return Promise.resolve(null);
+    return Promise.resolve(this.terms.some((term) => name.toLowerCase().includes(term)));
+  }
+}
+
 /** Which goods the categories, brands and collections of a test stand for; `broken` is unknown. */
 export class FakeGoodsGroups implements GoodsGroups {
   readonly products = new Map<string, CatalogGroups>();
@@ -2899,6 +2912,7 @@ export function phase3Fakes() {
     gifts: new MemoryGiftCoupons(() => coupons),
     promotionApprovals: new MemoryPromotionApprovals(),
     goodsGroups: new FakeGoodsGroups(),
+    nameClaims: new FakeNameClaimCheck(),
     orderHistory: new FakeCustomerOrderHistory(),
     storeFollows: new FakeStoreFollows(),
     groupMembership: new FakeGroupMembership(),

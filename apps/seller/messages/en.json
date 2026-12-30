@@ -10310,7 +10310,8 @@
       "basics": "Basics",
       "name": {
         "label": "Name",
-        "help": "A name for you and your team. Buyers see the discount, not the name."
+        "help": "A name for you and your team. Buyers see the discount, not the name.",
+        "help-followers": "Buyers see this name beside the Follow button of your store."
       },
       "locked": "The type can’t be changed after creation.",
       "locked-code": "The type and the code can’t be changed after creation.",
@@ -10414,6 +10415,7 @@
       "error": {
         "required": "Fill in this field.",
         "too-long": "Use at most 120 characters.",
+        "claim-term": "This name can't mention a certification, a religious standard or a diet. Change the name.",
         "code": "Use 4 to 32 capital letters, digits or hyphens, starting with a letter or digit.",
         "code-taken": "This code is already used. Try another.",
         "amount": "Enter an amount such as {example}.",
