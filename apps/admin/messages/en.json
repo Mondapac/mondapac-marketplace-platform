@@ -18075,14 +18075,14 @@
         },
         "off": {
           "title": "Turn off account deletion?",
-          "body": "The option is hidden for buyers. {count, plural, one {# pending request continues} other {# pending requests continue}} and the buyer can still cancel them. Support can still delete an account from the buyer's profile.",
-          "body-more": "The option is hidden for buyers. 100 or more pending requests continue and the buyer can still cancel them. Support can still delete an account from the buyer's profile.",
-          "body-unknown": "The option is hidden for buyers. Pending requests continue and the buyer can still cancel them. Support can still delete an account from the buyer's profile.",
+          "body": "The option is hidden for buyers. {count, plural, one {# pending request continues} other {# pending requests continue}} and the buyer can still cancel them. Support can still delete an account from the buyer's profile. You will be asked for a two-step code.",
+          "body-more": "The option is hidden for buyers. 100 or more pending requests continue and the buyer can still cancel them. Support can still delete an account from the buyer's profile. You will be asked for a two-step code.",
+          "body-unknown": "The option is hidden for buyers. Pending requests continue and the buyer can still cancel them. Support can still delete an account from the buyer's profile. You will be asked for a two-step code.",
           "action": "Turn off"
         },
         "days": {
           "title": "Change the waiting period to {days} days?",
-          "body": "Applies to new requests only.",
+          "body": "Applies to new requests only. You will be asked for a two-step code.",
           "action": "Save"
         }
       }
@@ -32665,7 +32665,7 @@
   },
   "system-requests": {
     "title": "System requests",
-    "subtitle": "Changes already live on the platform that another admin must review.",
+    "subtitle": "Changes that another admin must review. Most are already live; a few wait for approval.",
     "no-access": "You do not have access to System requests.",
     "no-access-body": "Ask an admin who manages roles to give you the permission to view system requests.",
     "back-home": "Back to the dashboard",
@@ -33100,14 +33100,14 @@
       },
       "area-help": {
         "people": "Admins, roles and access.",
-        "money": "Commission, payouts and the wallet.",
+        "money": "A seller's own commission rate and payout terms, turning store credit on or off, points corrections over the limit, and memberships. The general commission rate and payout terms are not reviewed here.",
         "delivery": "Delivery rules and fleets.",
-        "catalogue": "Categories, attributes and brands.",
-        "certification": "Certificate types and issuers.",
+        "catalogue": "Categories, attributes and feature sets.",
+        "certification": "Certificate types and claim basis policies.",
         "marketplace": "Market settings.",
-        "content": "Pages, blog and slides."
+        "content": "Publishing email texts. Pages, menus, blog and slides are not reviewed here."
       },
-      "money-note": "Money changes are always reviewed as high risk.",
+      "money-note": "While review is on, money changes always count as high risk.",
       "review-switch": "Review changes in {area}",
       "risk-select": "Risk for {area}",
       "unsaved": "Unsaved",
@@ -33379,7 +33379,7 @@
       "resolves": "Resolves critical alerts",
       "or": "{a} or {b}",
       "escalation": "Critical escalation",
-      "escalation-help": "Until someone acknowledges, the next person is contacted every {minutes} minutes, for up to {steps} steps.",
+      "escalation-help": "Until someone acknowledges, the next person gets a message every {minutes} minutes, for up to {steps} steps. Then no more messages are sent, and the alert stays open on the Alerts tab.",
       "escalation-after": "After the last person the chain starts again from the top.",
       "step-now": "Now",
       "step-plus": "+{minutes} min",
@@ -36006,9 +36006,9 @@
       },
       "system-requests": {
         "title": "System requests",
-        "about": "Changes already live on the platform that another admin must review.",
+        "about": "Changes that another admin must review. Most are already live; a few wait for approval.",
         "good": [
-          "The change is live now: approve it to keep it, or put the previous value back.",
+          "When a change is already live, approve it to keep it, or put the previous value back. A change that waits starts only when you approve it.",
           "Which changes need a review is set in Approval rules."
         ],
         "related": [
@@ -36020,9 +36020,9 @@
       },
       "system-requests-requestId": {
         "title": "System request",
-        "about": "One live change: what changed, who made it, and the value before. Approve it or put the previous value back.",
+        "about": "One change: what was or would be changed, who made it, and the value before.",
         "good": [
-          "The change is live now: approve it to keep it, or put the previous value back.",
+          "When the change is already live, approve it to keep it, or put the previous value back. A change that waits starts only when you approve it.",
           "Which changes need a review is set in Approval rules."
         ],
         "related": [
@@ -37805,7 +37805,7 @@
         "title": "Approval rules",
         "about": "Which kinds of changes need another admin's review.",
         "good": [
-          "Changes still go live at once; a reviewer approves them or puts the previous value back.",
+          "Most changes go live at once; a reviewer approves them or puts the previous value back. A few sensitive ones wait for approval.",
           "While you are the only admin, turn off \"New certificate types need a second admin\" to activate a type yourself."
         ],
         "related": [

@@ -37,6 +37,8 @@ It takes about half an hour the first time, most of it waiting: the platform lim
 | Sample data | 22 stores, 107 products, 30 buyers and their orders, reviews, pages and a blog |
 | A busy store | A full day of orders for Kedron Family Butchers, at every stage |
 | Panel settings | The switches an admin has in the panel |
+| Courier day | Nine Scheduled deliveries with the test fleet, at every stage, and one courier invoice with lines to decide |
+| Admin queues | Brands, tags, business activities, customer groups, and one or two waiting items in each review queue of the admin panel |
 | Apps | The API, the worker, the two panels and the buyer site |
 
 Payments go to a stand-in on the same machine, not to Stripe. Mails land in Mailpit.
@@ -99,6 +101,24 @@ To stop the apps, run `bash apps/docs/pictures/stack.sh down`. To start them aga
 | Stock locations, Stock, New offers | Add a second location, Cool room, and give Diced lamb some stock there |
 
 The sample stores may stand in a real street. No picture shows its name: in the local database, change the first line of the address of Kedron's stock location to 1 Example Street.
+
+## Samples for the Admin guide, daily work
+
+`admin-queues.mjs` and `courier-day.mjs` make the samples of the Admin guide, daily work. `stack.sh up` runs both. Run one again by hand when a queue is empty, because somebody decided on its items: it adds only what is missing.
+
+- Run one script at a time. Each one signs in with the two-step code of the sample admin, and a code works once. After too many wrong codes the platform stops the sign-in of that admin for a day.
+- The list of issuers holds the names of real organisations. Take the picture of the sample issuer, not of the list.
+
+## Samples for the Admin guide, from Analytics to Settings
+
+The pictures of the Admin guide, from Analytics to Settings, need promotions, a campaign, referral rewards, popups and some settings that `stack.sh up` does not make.
+
+1. In `.local/markets/AU.json`, under `marketing`, set `sellerReferral` and `campaignLinks` to `{ "enabled": true }`, and `campaignDisplay` to `true`.
+2. Write `.local/on-call.json` with invented names, `example.com` addresses and no real phone number, in the shape of `config/security/on-call.example.json`.
+3. Start the apps again: `SECURITY_ON_CALL_FILE=$PWD/.local/on-call.json bash apps/docs/pictures/stack.sh apps`.
+4. Make the samples: `node apps/docs/pictures/admin-samples.mjs`. A second run changes nothing. Run it only on the picture stack of this machine, never through a tunnel.
+
+`shoot.mjs` and `admin-samples.mjs` sign in as the same admin, and a two-step code works once. Wait half a minute between them.
 
 ## What stays off
 
