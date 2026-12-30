@@ -22,6 +22,7 @@ import { SELLER_RATE_SETTING } from '../domain/seller-setting';
 import { announceDifference } from './category-difference-flow';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CategoryDifferenceRepository } from './ports/category-difference.repository';
+import type { OfferCategoryRepository } from './ports/offer-category.repository';
 import type { SellerSettingRepository } from './ports/seller-setting.repository';
 import { announceSellerSetting } from './seller-setting-flow';
 import { marketCourses } from './seller-setting-scope';
@@ -48,6 +49,7 @@ export type AnnouncementDependencies = Pick<
 > & {
   readonly sellerSettings: SellerSettingRepository;
   readonly differences: CategoryDifferenceRepository;
+  readonly offerCategories: Pick<OfferCategoryRepository, 'waitingMoves'>;
   readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
 };
 
@@ -187,7 +189,7 @@ export async function dueAnnouncements(
         }
         due.push({
           ...{ versionId: id, sellerId: null, setting, moment, startsAt },
-          ...{ before: before.value, after: value, later: null, category: null },
+          ...{ before: before.value, after: value, later: null, category: null, moved: null },
           byCategory: byCategory(setting === 'general-rate' && used.length > 0),
           ...{ timeZone: settings.timeZone, currency: settings.currency },
         });
@@ -195,6 +197,7 @@ export async function dueAnnouncements(
       return ok([
         ...due,
         ...(await dueForCategories(deps, market, settings, now)),
+        ...(await dueForMoved(deps, market, settings, now)),
         ...(await dueForOneSeller(deps, market, settings, now)),
       ]);
     },
@@ -247,11 +250,46 @@ async function dueForCategories(
     due.push({
       ...{ versionId: id, sellerId: null, setting: 'category-difference', moment, startsAt },
       ...{ before: { rateBps: before }, after: { rateBps: after }, later: null },
-      category: { id: categoryId, path: categoryPath },
+      ...{ category: { id: categoryId, path: categoryPath }, moved: null },
       ...{ byCategory: byCategory(false), timeZone, currency },
     });
   }
   return due;
+}
+
+/** What single sellers have to be told of products that were moved to a category with a higher commission. */
+async function dueForMoved(
+  deps: AnnouncementDependencies,
+  market: CallContext['market'],
+  { timeZone, currency }: { readonly timeZone: string; readonly currency: string },
+  now: Temporal.Instant,
+): Promise<readonly CommissionAnnouncement[]> {
+  const moves = await deps.offerCategories.waitingMoves(market, now);
+  if (moves.length === 0) return [];
+  const commission = await deps.marketCommission.read(market);
+  if (commission === null) throw new Error('commission-payouts.rate-unavailable');
+  const own = await deps.sellerSettings.ratesOf(market, [
+    ...new Set(moves.map(({ sellerId }) => sellerId)),
+  ]);
+  return moves.flatMap((move): readonly CommissionAnnouncement[] => {
+    const { id, sellerId, startsAt, cancelled } = move;
+    // Another change took its place, or the seller has a rate of its own by now.
+    if (cancelled !== null && !cancelled.told) return [];
+    if (valueAt(own.get(sellerId) ?? [{ startsAt: null, value: null }], now) !== null) return [];
+    const general = valueAt(commission.generalRate, startsAt);
+    const before = withDifference(general, move.beforeBps);
+    const after = withDifference(general, move.afterBps);
+    if (after <= before) return [];
+    return [
+      {
+        ...{ versionId: id, sellerId, setting: 'category-move', startsAt, timeZone, currency },
+        moment: cancelled === null ? 'scheduled' : 'cancelled',
+        ...{ before: { rateBps: before }, after: { rateBps: after }, later: null, category: null },
+        moved: { from: move.from, to: move.to, products: move.products },
+        byCategory: byCategory(false),
+      },
+    ];
+  });
 }
 
 /** Told ahead: what was decided to be worse for the seller, with all that was planned then. */
@@ -330,7 +368,7 @@ async function dueForOneSeller(
         due.push({
           ...{ versionId: id, sellerId, setting, moment, startsAt: rate.startsAt },
           ...{ before: { rateBps: rate.before }, after: { rateBps: rate.after }, later: null },
-          ...{ category: null, byCategory: mixed, timeZone, currency },
+          ...{ category: null, moved: null, byCategory: mixed, timeZone, currency },
         });
       }
       continue;
@@ -341,7 +379,7 @@ async function dueForOneSeller(
       ...{ versionId: id, sellerId, setting, moment, startsAt, timeZone, currency },
       before: { number: first!.before },
       after: { number: first!.after },
-      ...{ category: null, byCategory: byCategory(false) },
+      ...{ category: null, moved: null, byCategory: byCategory(false) },
       later:
         later === undefined ? null : { value: { number: later.after }, startsAt: later.startsAt },
     });
@@ -361,7 +399,7 @@ export async function untouchedSellers(
   const isCategory = setting === 'category-difference';
   const kind = isCategory
     ? SELLER_RATE_SETTING
-    : setting === SELLER_RATE_SETTING
+    : setting === SELLER_RATE_SETTING || setting === 'category-move'
       ? null
       : sellerSettingOf(setting);
   if (kind === null) return ok(new Set());

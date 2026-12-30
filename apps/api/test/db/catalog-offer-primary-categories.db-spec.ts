@@ -8,6 +8,8 @@ import { Offer } from '../../src/modules/catalog/domain/offer';
 import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
 import { PrismaCategoryPathsReader } from '../../src/modules/catalog/infrastructure/prisma-category-paths.reader';
+import { CommissionOffersQuery } from '../../src/modules/catalog/application/use-cases/commission-offers.use-case';
+import { PrismaCommissionOffersReader } from '../../src/modules/catalog/infrastructure/prisma-commission-offers.reader';
 import { PrismaOfferPrimaryCategoriesReader } from '../../src/modules/catalog/infrastructure/prisma-offer-primary-categories.reader';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
@@ -97,7 +99,12 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
   /** A PLATFORM product; with `categories`, a published revision whose primary is `primary`. */
   async function product(
     target: typeof market,
-    revision?: { categories: string[]; primary: string },
+    revision?: {
+      readonly categories: string[];
+      readonly primary: string;
+      /** A second revision, by the seller unless `by` says otherwise, is the published one. */
+      readonly then?: { readonly primary: string; readonly by?: 'admin' | 'acting-as' };
+    },
   ): Promise<Id<'Product'>> {
     const created = Product.create({
       id: uuid7() as Id<'Product'>,
@@ -167,10 +174,29 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
         is_primary: categoryId === revision.primary,
       });
     }
+    let published = revisionId;
+    if (revision.then !== undefined) {
+      const { primary, by } = revision.then;
+      published = uuid7();
+      await owner.query(
+        `INSERT INTO catalog.product_revisions
+         SELECT (jsonb_populate_record(r, jsonb_build_object('id', $2::uuid, 'revision_no', 2,
+           'base_revision_id', r.id, 'author_kind', $3::text, 'acting_admin_account_id', $4::uuid))).*
+         FROM catalog.product_revisions AS r WHERE r.id = $1`,
+        [
+          ...[revisionId, published, by === 'admin' ? 'admin' : 'seller'],
+          by === 'acting-as' ? uuid7() : null,
+        ],
+      );
+      await insert('product_revision_categories', {
+        ...base,
+        ...{ revision_id: published, category_id: primary, position: 0, is_primary: true },
+      });
+    }
     await owner.query(
       `UPDATE catalog.products SET status = 'published', published_revision_id = $3
          WHERE market_id = $1 AND id = $2`,
-      [target.marketId, created.value.state.id, revisionId],
+      [target.marketId, created.value.state.id, published],
     );
     return created.value.state.id;
   }
@@ -254,6 +280,58 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
       [inLeaf]: [leaf, root],
       [inMerged]: [target, root],
     });
+  });
+
+  it('answers every Offer a page at a time, and who chose its category', async () => {
+    const [root, leaf] = [await category(market), await category(market)];
+    const start = uuid7() as Id<'Offer'>;
+    const first = { categories: [root], primary: root };
+    const made = [
+      await product(market, first),
+      await product(market, { ...first, then: { primary: leaf } }),
+      await product(market, { ...first, then: { primary: root } }),
+      await product(market, { ...first, then: { primary: leaf, by: 'admin' } }),
+      await product(market, { ...first, then: { primary: leaf, by: 'acting-as' } }),
+      await product(market),
+    ];
+    const offerIds: Id<'Offer'>[] = [];
+    for (const productId of made) offerIds.push(await offer(market, productId));
+    const deleted = await offer(market, made[0]!);
+    await owner.query(
+      "UPDATE catalog.offers SET status = 'deleted', deleted_at = now() WHERE id = $1",
+      [deleted],
+    );
+    const reader = new PrismaCommissionOffersReader(db.service);
+    const page = (after: Id<'Offer'>, limit: number) =>
+      run(market, () => reader.page(market, after, limit));
+    const rows = await page(start, 50);
+    const own = rows.filter(({ offerId }) => [...offerIds, deleted].includes(offerId));
+    expect(
+      own.map((row) => [row.offerId, row.productId, row.categoryId, row.chosenBySeller]),
+    ).toEqual(
+      [root, leaf, root, leaf, leaf, null].map((categoryId, index) => [
+        ...[offerIds[index], made[index], categoryId, index === 1],
+      ]),
+    );
+    expect(await page(offerIds[0]!, 1)).toEqual([rows[1]]);
+
+    const read = new CommissionOffersQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      commissionOffersReader: reader,
+      categoryPaths: new PrismaCategoryPathsReader(db.service),
+    });
+    const answer = await read.execute(testCallContext(market, 'system', 'commission-offers-db'), {
+      after: offerIds[3]!,
+    });
+    expect(answer).toMatchObject({
+      ok: true,
+      value: { offers: [{ path: [leaf] }, { path: [] }], next: null },
+    });
+    expect(await read.execute(testCallContext(market, 'anonymous'), { after: null })).toMatchObject(
+      {
+        ok: false,
+      },
+    );
   });
 
   it("never answers another Market's Offer", async () => {

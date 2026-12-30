@@ -108,7 +108,7 @@ export function commissionChangeMail(
 ): EnglishMail | null {
   if (change.moment === 'started' || change.setting === 'dispute-lead-days') return null;
   const { setting, later, timeZone } = change;
-  const { byCategory, category } = change;
+  const { byCategory, category, moved } = change;
   const before = rateText(valueText(change, change.before, to.locale), byCategory.before);
   const after = rateText(valueText(change, change.after, to.locale), byCategory.after);
   const day = dayOf(change, to.locale);
@@ -129,6 +129,23 @@ export function commissionChangeMail(
           'notifications.seller-category-commission-kept',
           null,
           { day, category: path, before, signInPage },
+          edited,
+        );
+  }
+  if (setting === 'category-move') {
+    if (moved === null) throw new Error('commission-payouts.no-move');
+    const count = String(moved.products);
+    return isChange
+      ? englishMail(
+          'notifications.seller-moved-products-commission-change',
+          null,
+          { day, count, from: moved.from, to: moved.to, before, signInPage, after, start },
+          edited,
+        )
+      : englishMail(
+          'notifications.seller-moved-products-commission-kept',
+          null,
+          { day, count, category: moved.from, before, signInPage },
           edited,
         );
   }

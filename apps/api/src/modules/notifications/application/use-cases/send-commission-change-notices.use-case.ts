@@ -19,6 +19,7 @@ import {
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
+  SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED,
   SELLER_PAYOUT_SETTING_CHANGED,
 } from '../../domain/in-app-notice';
 import { isNoticeDue, nextNoticeTry, type NoticeRecord } from '../../domain/points-change-notice';
@@ -247,7 +248,7 @@ export class SendCommissionChangeNotices extends UseCase<
   }
 
   #noticeOf(
-    { setting, moment, before, after, category, startsAt, timeZone }: CommissionAnnouncement,
+    { setting, moment, before, after, category, moved, startsAt, timeZone }: CommissionAnnouncement,
     sellerId: Id<'Seller'>,
     createdAt: NewNotice['createdAt'],
   ): NewNotice {
@@ -284,6 +285,17 @@ export class SendCommissionChangeNotices extends UseCase<
       throw new RunFailed('commission.no-rate');
     }
     const rates = { ...params, fromBps: Number(before.rateBps), toBps: Number(after.rateBps) };
+    if (moved !== null) {
+      return {
+        ...notice,
+        kind: SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED,
+        params: {
+          ...rates,
+          products: moved.products,
+          category: endOf(moved.to, MAX_NOTICE_CATEGORY),
+        },
+      };
+    }
     if (category !== null) {
       const name = endOf(category.path, MAX_NOTICE_CATEGORY);
       return {

@@ -87,3 +87,9 @@ export interface CategoryPreview {
   readonly timeZone: string;
   readonly sellers: { readonly touched: number; readonly all: number } | null;
 }
+
+/** The rate with the points: never under 0 or over the highest rate, as the API counts it. */
+export const rateWith = (
+  { generalRateBps, maxDifferenceBps }: Pick<CategoriesPage, 'generalRateBps' | 'maxDifferenceBps'>,
+  points: number,
+): number => Math.min(Math.max(generalRateBps + points, 0), maxDifferenceBps);

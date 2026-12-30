@@ -8,12 +8,12 @@ import type {
   OwnCommissionPreview,
 } from '../contracts/commission-payouts.facade';
 import {
-  differenceAt,
-  nextDifferenceStart,
+  categoriesInUse,
   withDifference,
   type CategoryDifferences,
   type CategoryPath,
 } from '../domain/category-difference';
+import { nextOfferDifferenceStart, offerDifferenceAt } from '../domain/offer-category';
 import {
   commissionTaxWords,
   exclusiveRateBps,
@@ -125,17 +125,6 @@ const offerIdOf = (value: unknown): Id<'Offer'> | null => {
 
 type OfferPaths = ReadonlyMap<Id<'Offer'>, CategoryPath>;
 
-/** Whether any category has points of its own at `now`, or will have. One that ended counts no more. */
-const isUsed = (differences: CategoryDifferences, now: Temporal.Instant): boolean =>
-  [...differences.values()].some(
-    (versions) =>
-      valueAt(versions, now) !== null ||
-      versions.some(
-        ({ startsAt, value }) =>
-          value !== null && startsAt !== null && startsAt.epochMilliseconds > now.epochMilliseconds,
-      ),
-  );
-
 /**
  * The categories of these Offers, asked before the unit because catalog opens its own. Null while no
  * category has a difference: then nothing is asked, and catalog cannot stop a checkout. Throws when catalog
@@ -153,7 +142,9 @@ async function offerPaths(
   const used = await deps.unitOfWork.run<boolean, never>(
     context.market,
     async () =>
-      ok(isUsed(await deps.marketCommission.differences(context.market), deps.clock.now())),
+      ok(
+        categoriesInUse(await deps.marketCommission.differences(context.market), deps.clock.now()),
+      ),
     { readOnly: true },
   );
   if (!used.ok || !used.value) return null;
@@ -169,7 +160,7 @@ const pathOf = (
   paths: OfferPaths | null,
   offerId: Id<'Offer'>,
   now: Temporal.Instant,
-): CategoryPath | undefined => (isUsed(differences, now) ? paths?.get(offerId) : []);
+): CategoryPath | undefined => (categoriesInUse(differences, now) ? paths?.get(offerId) : []);
 
 /** The system read behind the facade: the rates in force for the Offers of up to 100 distinct sellers. */
 export async function readCommissionRates(
@@ -230,6 +221,8 @@ export async function readCommissionRates(
         exclusive !== null && rule !== null && exclusiveWindowOpen(exclusive.since, now, rule)
           ? { sellerId: exclusive.sellerId, rule }
           : null;
+      // An Offer that was moved pays no more than its seller was told of (`category-move-flow.ts`).
+      const kept = await deps.offerCategories.of(context.market, [...(paths?.keys() ?? [])]);
       const own = await deps.sellerSettings.ratesOf(context.market, ids);
       const live = rewardsOpen ? await deps.rewards.liveOf(context.market, ids, now) : [];
       const rates = new Map<Id<'Seller'>, CommissionRate>();
@@ -246,8 +239,9 @@ export async function readCommissionRates(
           if (ownRate === null) {
             const path = pathOf(differences, paths, offerId, now);
             if (path === undefined) return unreadable(context, new Error('no-category'));
-            categoryDifferenceBps = differenceAt(differences, path, now);
-            starts.push(nextDifferenceStart(differences, path, now));
+            const told = kept.get(offerId);
+            categoryDifferenceBps = offerDifferenceAt(differences, path, told, now);
+            starts.push(nextOfferDifferenceStart(differences, path, told, now));
           }
           const inForce = ownRate ?? withDifference(generalRateBps, categoryDifferenceBps);
           const rateBps = rule === null ? inForce : exclusiveRateBps(inForce, rule);
@@ -371,7 +365,8 @@ export async function ownCommissionsOn(
         const differences = await deps.marketCommission.differences(context.market);
         const path = pathOf(differences, paths, offerId, now);
         if (path === undefined) return unreadable(context, new Error('no-category'));
-        differenceBps = differenceAt(differences, path, now);
+        const kept = await deps.offerCategories.of(context.market, [offerId]);
+        differenceBps = offerDifferenceAt(differences, path, kept.get(offerId), now);
       }
       const rateBps = ownRate ?? withDifference(marketRateBps, differenceBps);
       return ok(

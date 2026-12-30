@@ -22172,6 +22172,11 @@
     }
   },
   "categories": {
+    "commission-effect": {
+      "higher": "Commission here goes from {before} to {after}. Sellers without a rate of their own get an email, and pay the higher rate for orders from 30 days later. Until then they pay {before}.",
+      "lower": "Commission here goes from {before} to {after}, for new orders at once. Sellers with a rate of their own keep it.",
+      "unknown": "We couldn't check whether the commission changes. If it goes up, sellers get an email and pay it from 30 days later."
+    },
     "page": {
       "page-name": "Category page",
       "tab": {

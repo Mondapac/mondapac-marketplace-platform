@@ -591,9 +591,25 @@ waits and dated versions of 4.14.
 - **An archived or merged category** carries no product. Its difference can only be taken away, at once; until then it still counts when
   the wait of a seller's own rate is judged.
 - **Exclusive customers' page** of a seller on the general rate says that some categories have another commission (`categoriesDiffer`).
-- **Known limits:** a product that moves to another category, a merge of two categories, a new parent, or archiving the primary category of a
-  product (it then has none, so the general rate counts) changes the commission of new orders at once, without a wait or a notice
-  (FE-20261230-category-move-commission-notice, due before the first real difference). A change of one seller's rate does not take the lock of
+- **A product that comes into other categories** (owner, 30 Dec 2026; a move of a product or a category, a merge, an import): the move itself
+  happens at once, and so does a lower commission. A higher one starts on the first midnight at least 30 days after its seller is told.
+  - **How it is seen:** the job `commission-payouts.category-moves` (every 30 minutes) reads every Offer that is not deleted from `catalog` with its path
+    and compares it with the one written down in `offer_categories`. So `catalog` announces nothing, and no way of moving can be forgotten. While no
+    category has a difference in force or planned, nothing is written down and what there was is cleared.
+  - **What an order pays:** the lower of the points in the categories of now and in those the seller was told of (`offerDifferenceAt`). That holds
+    from the move on, also before the job ran. `validUntil` counts the start of the change. A change of a difference itself has its own notice, so
+    the old categories are read as they are now, not frozen.
+  - **Told:** `category_moves`, one per seller, way and effect. A category that moved with everything in it is one change. "Higher" is judged from now until the
+    start; what gets higher after that is told as a change of that category. A seller with a rate of its own now is followed at once and told nothing.
+  - **Moved again while it waits:** back, or to no more than before: the waiting change is off, and told as cancelled once none of its Offers waits. To a
+    category with no more than was told: the same start. To a higher one: a new change with its own 30 days takes its place.
+  - **The seller's own choice** of another category (it wrote the published revision, not an admin for it) counts at once, without a mail: it sees the
+    estimate. Up to 30 minutes the lower one still counts.
+  - **In no category** (the primary one was archived): the Offer goes on with the lower of the general rate and what it paid.
+- **Before a move** the admin's dialogs (move, merge, move all products) show the commission before and after to who holds
+  `commission-payouts.market-commission.view`. A category that keeps a difference of its own shows nothing. The import of a tree does not show it.
+- **Known limits:** an Offer that was not seen by the job yet (made and moved within 30 minutes) pays the rate of its categories of now. The
+  start of such a change is in no audit row and no admin alert; its record is `category_moves`. A change of one seller's rate does not take the lock of
   this section, so the two scheduled in the same moment may miss each other's check, as in 4.17. The preview of a promotion's draft and the cost
   check of the referral rewards count with the general rate. A hidden category is named "Hidden category" in the mail. The public plan calculator does not count differences
   (FE-20261230-plan-calculator-category-commission). A seller sees the rate of an Offer, but no list of the categories

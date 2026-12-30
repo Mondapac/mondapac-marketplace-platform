@@ -220,6 +220,11 @@ import {
   COMMISSION_CATEGORIES,
   type CommissionCategories,
 } from '../application/ports/commission-categories';
+import {
+  OFFER_CATEGORY_REPOSITORY,
+  type OfferCategoryRepository,
+} from '../application/ports/offer-category.repository';
+import { PrismaOfferCategoryRepository } from './prisma-offer-category.repository';
 import { FacadeCommissionCategories } from './facade-commission-categories';
 import { PrismaCategoryDifferenceRepository } from './prisma-category-difference.repository';
 import { PrismaSellerSettingRepository } from './prisma-seller-setting.repository';
@@ -347,6 +352,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CategoryDifferenceRepository =>
       new PrismaCategoryDifferenceRepository(prisma),
+  },
+  {
+    provide: OFFER_CATEGORY_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OfferCategoryRepository =>
+      new PrismaOfferCategoryRepository(prisma),
   },
   {
     provide: COMMISSION_CATEGORIES,

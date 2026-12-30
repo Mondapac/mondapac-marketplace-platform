@@ -46,6 +46,17 @@ export type CategoryDifferences = ReadonlyMap<Id<'Category'>, readonly DatedValu
 /** The categories of a product: its primary one first, then each one above it, the root last. */
 export type CategoryPath = readonly Id<'Category'>[];
 
+/** Whether any category has points of its own at `now`, or will have. One that ended counts no more. */
+export const categoriesInUse = (differences: CategoryDifferences, now: Temporal.Instant): boolean =>
+  [...differences.values()].some(
+    (versions) =>
+      valueAt(versions, now) !== null ||
+      versions.some(
+        ({ startsAt, value }) =>
+          value !== null && startsAt !== null && startsAt.epochMilliseconds > now.epochMilliseconds,
+      ),
+  );
+
 /** The points of the nearest category with a difference; null: no category of the path has one. */
 export function differenceAt(
   differences: CategoryDifferences,

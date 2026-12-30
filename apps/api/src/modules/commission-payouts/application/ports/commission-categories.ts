@@ -9,9 +9,19 @@ export interface CommissionCategoryNode {
   readonly name: string | null;
 }
 
+/** An Offer with the categories it counts in; an empty path: in none. */
+export interface CommissionOffer {
+  readonly offerId: Id<'Offer'>;
+  readonly productId: Id<'Product'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly path: CategoryPath;
+  /** The seller itself chose this category. */
+  readonly chosenBySeller: boolean;
+}
+
 /**
  * The categories as `catalog` holds them, asked with the caller's context unchanged and never inside a
- * unit. Both throw when catalog cannot answer: a commission is never worked out on a guess.
+ * unit. Each throws when catalog cannot answer: a commission is never worked out on a guess.
  */
 export interface CommissionCategories {
   /** The path of every Offer; one without a published category is absent. */
@@ -22,6 +32,12 @@ export interface CommissionCategories {
 
   /** Every category of the Market, siblings in the admin's order. */
   all(context: CallContext): Promise<readonly CommissionCategoryNode[]>;
+
+  /** The Offers that are not deleted, a page at a time in the order of their ids; as the system. */
+  offersAfter(
+    context: CallContext,
+    after: Id<'Offer'> | null,
+  ): Promise<{ readonly offers: readonly CommissionOffer[]; readonly next: Id<'Offer'> | null }>;
 }
 
 export const COMMISSION_CATEGORIES = Symbol('COMMISSION_CATEGORIES');

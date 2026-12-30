@@ -11,6 +11,23 @@ export interface CommissionCategory {
   readonly name: string | null;
 }
 
+/** An Offer with the categories it counts in, as `offerCategoryPaths` answers them; empty: in none. */
+export interface CommissionOffer {
+  readonly offerId: Id<'Offer'>;
+  readonly productId: Id<'Product'>;
+  readonly sellerId: Id<'Seller'>;
+  readonly path: readonly Id<'Category'>[];
+  /** The seller itself chose this category with the product's published revision. */
+  readonly chosenBySeller: boolean;
+}
+
+export interface CommissionOffersPage {
+  /** In the order of their ids. */
+  readonly offers: readonly CommissionOffer[];
+  /** Ask the next page after this one; null: that was the last. */
+  readonly next: Id<'Offer'> | null;
+}
+
 /**
  * What `commission-payouts` asks about categories, to count a commission difference per category (ADR-0077).
  * Ids and the names a buyer sees; no price, seller or Offer data. Rule `anonymous`: a buyer's checkout, a
@@ -42,6 +59,12 @@ export interface CatalogCommissionFacade {
       AccessDenied | { readonly code: 'catalog.categories-unavailable' }
     >
   >;
+
+  /** Every Offer that is not deleted, on sale or not, a page at a time. Rule `system`. */
+  commissionOffers(
+    context: CallContext,
+    after: Id<'Offer'> | null,
+  ): Promise<Result<CommissionOffersPage, AccessDenied>>;
 }
 
 export const CATALOG_COMMISSION_FACADE = Symbol('CATALOG_COMMISSION_FACADE');
