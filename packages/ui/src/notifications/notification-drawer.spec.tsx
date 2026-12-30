@@ -127,7 +127,7 @@ describe('NotificationDrawer', () => {
     const html = drawer({
       list: {
         kind: 'ready',
-        items: [{ ...item, ownerName: 'Maryam' }],
+        items: [{ ...item, ownerName: 'Maryam R.' }],
         hasMore: false,
         loadingMore: false,
       },
