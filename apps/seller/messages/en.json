@@ -8630,6 +8630,21 @@
           }
         ]
       },
+      "earnings-payouts-payoutId-invoice": {
+        "title": "Tax invoice",
+        "about": "Mondapac's tax invoice for the commission it kept from this payout, and every adjustment note after it.",
+        "good": [
+          "The invoice is ready about a minute after the payout is paid. It does not change afterwards.",
+          "A later refund gives commission back: on an adjustment note below the invoice, or on the next invoice.",
+          "Print or save as PDF puts the invoice and every note on a page of their own."
+        ],
+        "related": [
+          {
+            "label": "Earnings",
+            "href": "/earnings"
+          }
+        ]
+      },
       "accounting-payout-account": {
         "title": "Payout account",
         "about": "Where your payouts go.",

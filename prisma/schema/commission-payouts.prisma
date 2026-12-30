@@ -1014,7 +1014,7 @@ model CommissionPayoutsDocument {
 }
 
 /// One posting of the ledger on a document: the commission of a seller order, or what one refund gave
-/// back of it. A posting is on one document only (a unique index NULLS NOT DISTINCT, hand-written).
+/// back of it. A posting is on one document only (a unique index NULLS NOT DISTINCT).
 model CommissionPayoutsDocumentLine {
   marketId          String                    @map("market_id") @db.VarChar(8)
   tenantId          String                    @map("tenant_id")
@@ -1039,6 +1039,8 @@ model CommissionPayoutsDocumentLine {
   document          CommissionPayoutsDocument @relation(fields: [marketId, documentId, lineCount], references: [marketId, id, lineCount], onDelete: Restrict, onUpdate: Restrict, map: "commission_document_lines_document_fkey")
 
   @@id([marketId, documentId, position])
+  /// One document per posting; the migration creates it NULLS NOT DISTINCT.
+  @@unique([marketId, sellerOrderId, refundId], map: "commission_document_lines_posting_key")
   @@map("commission_document_lines")
   @@schema("commission_payouts")
 }

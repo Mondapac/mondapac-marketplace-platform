@@ -35516,6 +35516,21 @@
           }
         ]
       },
+      "payouts-payoutId-invoice": {
+        "title": "Tax invoice",
+        "about": "Mondapac's tax invoice to the seller for the commission it kept from this payout, and every adjustment note after it.",
+        "good": [
+          "The invoice is ready about a minute after the payout is paid. Nobody can change it afterwards.",
+          "A later refund gives commission back: on an adjustment note below the invoice, or on the next invoice.",
+          "The seller's details show only when your role can see business details."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          }
+        ]
+      },
       "held-money": {
         "title": "Held money",
         "about": "All the money that waits on its way to a seller, why it waits and what to do about it.",
