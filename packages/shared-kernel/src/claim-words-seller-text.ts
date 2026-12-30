@@ -13,10 +13,14 @@ import { MARKED_SCRIPTS } from './claim-words-by-language';
 const GLUED = new RegExp(
   [
     'h+a+l+a+l+',
-    // "Sharam" and "Bharam" are names.
-    '(?<![sb])haram',
+    // "Sharam", "Bharam", "Dharam" and "Aharam" are names, "Muharam" is a month.
+    '(?<![sbd]|mu|(?<!\\p{L})a)haram',
+    'helal',
+    's[hy]ariah',
+    'kashrut',
     'ko+sher',
-    `veg${'an'}`,
+    // Not "VEG-AND-FRUIT".
+    `veg${'an'}(?!d)`,
     'vegetar',
     'organic',
     'organik',
@@ -28,7 +32,7 @@ const GLUED = new RegExp(
     'permitted',
     'gluten',
     'allerg',
-    'zabiha?h',
+    'zabih',
     'dhabih',
     't(?:h?ay|oy)yib',
     'muslim',
@@ -38,8 +42,8 @@ const GLUED = new RegExp(
     'fairtrade',
     'nongmo',
     'c(?:o?e)liac',
-    '(?:pork|alcohol|lard|gelatin|lactose|dairy|nuts?|eggs?|soy|meat|milk|wheat|sesame|sugar|gmo)free',
-    '(?:no|non|zero)(?:pork|alcohol|lard|gelatin|lactose|dairy|gmo)',
+    '(?:pork|alcohol|lard|gelatin|lactose|dairy|nuts?|eggs?|soy|meat|milk|wheat|sesame|sugar|gmo)free(?!sh|de)',
+    '(?:no|non|zero|without)(?:pork|alcohol|lard|gelatin|lactose|dairy|nuts?|gmo)',
     'халял',
     'халал',
     'кошер',
@@ -54,7 +58,7 @@ const GLUED = new RegExp(
   'iu',
 );
 
-const FREE_OF = String.raw`(?:بدون|فاقد|بلا|عاری\s+از|خالی(?:ه)?\s+من)`;
+const FREE_OF = String.raw`(?:بدون|فاقد|بلا|عاری\s+از|خال(?:ی|یه)?\s+من)`;
 const FOODS_FA_AR = String.raw`(?:ال)?(?:خوک|خنزیر|الکل|کحول|گلوتن|غلوتین|لاکتوز|ژلاتین|جیلاتین|شکر|سکر|قند|لبنیات|البان|شیر|حلیب|گوشت|لحم|لحوم|تخم\s?مرغ|بیض|اجیل|مکسرات|بادام|سویا|صویا|گندم|قمح)`;
 /** Persian and Arabic phrases in the folded letters: religious law, "approved", "free of". */
 const PHRASES = new RegExp(
@@ -62,7 +66,7 @@ const PHRASES = new RegExp(
     String.raw`(?<!\p{L})(?:ال)?شرع(?!\p{L})`,
     String.raw`تایید\s*شده`,
     String.raw`(?<!\p{L})(?:معتمده|المعتمد)(?!\p{L})`,
-    `(?<!\\p{L})${FREE_OF}\\s+(?:هیچ\\s+|ای\\s+)?${FOODS_FA_AR}`,
+    `(?<!\\p{L})${FREE_OF}[\\s\\p{P}\\p{S}]*(?:هیچ\\s+|ای\\s+)?${FOODS_FA_AR}`,
   ].join('|'),
   'u',
 );
@@ -81,8 +85,7 @@ const OWN_LISTS = ['zh', 'hi'] as const;
 const holds = (text: string): boolean =>
   hasClaimWord(text) || OWN_LISTS.some((language) => carriesClaimOf(language, text));
 
-/** Whether a name or a code that a seller wrote claims a certification, a diet or "free of". */
-export function hasClaimWordInSellerText(input: string): boolean {
+function claims(input: string): boolean {
   const text = input.normalize('NFKC');
   return (
     holds(input) ||
@@ -91,4 +94,10 @@ export function hasClaimWordInSellerText(input: string): boolean {
     PHRASES.test(foldForClaims(text)) ||
     claimReadings(input).some((reading) => GLUED.test(reading.replace(SIGNS, '')))
   );
+}
+
+/** Whether a name or a code that a seller wrote claims a certification, a diet or "free of". */
+export function hasClaimWordInSellerText(input: string): boolean {
+  // Some readings take a capital I for an l, which hides "C3RTIFIED": a code is all capitals.
+  return claims(input) || (input.includes('I') && claims(input.replaceAll('I', 'i')));
 }

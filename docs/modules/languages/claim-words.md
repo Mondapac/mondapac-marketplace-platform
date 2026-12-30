@@ -18,7 +18,9 @@ records what is checked for a language before it can be published (ADR-0068 deci
   code. Nobody approves them first, and a claim can be hidden on purpose, so this check is the strictest and takes no exception: words
   glued together (GETCERTIFIED), a sign inside a word of any script (할.랄), a number or a capital behind a word (BIO10), "approved"
   inside a code, tayyib, the own lists of Chinese and Hindi, and plain Persian and Arabic phrases (بدون خوک, هدية معتمدة). Not for
-  translations or model output, where it would refuse ordinary words of a long text.
+  translations or model output, where it would refuse ordinary words of a long text. Known to pass there: short words glued to
+  others (GETBIO, ECOFOOD), names of certifying bodies that the Market's terms do not hold, "without" of other languages glued to a food
+  (OHNESCHWEIN), some paraphrases (بی الکل, لا يحتوي على الخنزير), and a digit inside a word that is not Latin (清1真).
 - "Confirmed", "verified" and "approved" are no claims in any of these languages. Korean 인증 and
   Japanese 認証 mean both "certification" and "authentication": on its own the word is a claim, with
   a sign-in word (see below) it is not. A translator whose "verified" is refused uses
