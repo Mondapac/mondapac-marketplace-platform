@@ -180,7 +180,8 @@ new, and decision 4.5 counts the tax adviser's topics alone.
    it (bot protection, keys, a trial) is named on the page. A feature an admin already switches in the panel
    (seller sign-up, the food barcode source) gets no second lock here. `google-one-tap` has no switch of its
    own: opening it starts the feature where Google sign-in is on. It is **on hold** in code at first: since Connections an admin
-   can save another Google client, and until that client is pinned a credential collected on another website could sign in here. The three flags were off in every Market, so
+   can save another Google client, and until that client is pinned a credential collected on another website could sign in here. So is `push-marketing`, until the
+   consent records which limits the buyer saw. The three flags were off in every Market, so
    they go in the same change as their readers move, unlike 4.4.
 
 ### 5. Who supplies the delivery (assumption)

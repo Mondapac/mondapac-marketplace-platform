@@ -279,19 +279,19 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
 
   it('opens a legal topic for the modules that ask through the platform port, and closes it again', async () => {
     const legal = new AdviserLegalTopics(deps);
-    expect(await legal.isOpen(guest, 'push-marketing')).toBe(false);
-    const id = await prepared('push-marketing');
+    expect(await legal.isOpen(guest, 'guest-sign-up-forms')).toBe(false);
+    const id = await prepared('guest-sign-up-forms');
     expect(await record(id)).toEqual(ok({ id, version: 2 }));
     for (const context of [guest, system]) {
-      expect(await legal.isOpen(context, 'push-marketing')).toBe(true);
+      expect(await legal.isOpen(context, 'guest-sign-up-forms')).toBe(true);
       expect(await legal.isOpen(context, 'google-one-tap')).toBe(false);
     }
-    expect(await topicOf('push-marketing')).toMatchObject({ state: 'in-use' });
+    expect(await topicOf('guest-sign-up-forms')).toMatchObject({ state: 'in-use' });
     const ended = { answerId: id, version: 2, reason: REASON };
     expect(await new WithdrawAdviserAnswer(gate, deps).execute(admin, ended)).toMatchObject({
       ok: true,
     });
-    expect(await legal.isOpen(guest, 'push-marketing')).toBe(false);
+    expect(await legal.isOpen(guest, 'guest-sign-up-forms')).toBe(false);
   });
 
   it('opens a topic only with a recorded, confirmed answer, and closes it when it is withdrawn', async () => {

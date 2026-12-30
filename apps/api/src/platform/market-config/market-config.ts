@@ -2762,8 +2762,8 @@ const marketSchema = z
      * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
      * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
      * points, that gets nothing. `pushMode` (PR 5.5): the same for the phone notifications of
-     * campaigns, off when absent; they need `notifications.customerPush` too. `linkOrigin`: the buyer site the button opens, one of
-     * `mailLayout.linkOrigins`.
+     * campaigns, off when absent; they need the legal topic `push-marketing` too.
+     * `linkOrigin`: the buyer site the button opens, one of `mailLayout.linkOrigins`.
      * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
      * link, code or terms are offered, and referrals that exist finish on their own terms.
      */

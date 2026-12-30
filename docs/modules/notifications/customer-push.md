@@ -12,7 +12,8 @@ Code in `apps/api/src/modules/notifications/`: `domain/customer-push.ts`,
 ## Switches
 
 The legal topic `push-marketing` of the Adviser answers page (ADR-0073 decision 4.6): closed until an admin
-records the lawyer's answer with a two-step code. The server also
+records the lawyer's answer with a two-step code, and on hold in code until the consent records which limits the
+buyer saw (FE-20261226-push-consent-shown-limits). The server also
 needs its `WEB_PUSH_VAPID_*` keys. While either is missing, `publicKey` is null and no device is added
 or confirmed. Turning a device off always works.
 

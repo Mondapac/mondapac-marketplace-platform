@@ -28368,7 +28368,7 @@
       "accounting-method": "Nothing yet. GST reports will need it.",
       "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it.",
       "guest-sign-up-forms": "Popups in which a guest makes an account. Each form still needs its own approval in Popups. Bot protection and the policy texts must be ready first.",
-      "push-marketing": "Customers can turn on offers and news as notifications on a phone or computer. It also needs the notification keys on the server.",
+      "push-marketing": "Customers can turn on offers and news as notifications on a phone or computer. On hold until a new release keeps with each consent which limits the customer saw. It also needs the notification keys on the server.",
       "google-one-tap": "The small Google window for guests who agreed to it in the cookie choice. On hold until a new release pins the Google client. After that it starts at once where Google sign-in is on, so these must be ready first: Google's keys with this site as an allowed address, the Privacy and Cookie policies, the PCI adviser's confirmation, and a trial with a real Google account."
     },
     "state": {

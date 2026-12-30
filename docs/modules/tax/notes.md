@@ -166,7 +166,8 @@ sale and refund".
   `platform-free-delivery`: the adviser did not answer how GST counts on a delivery that Mondapac pays, and checkout has no
   rule for it. The PR that takes the topic off both lists makes sure of that answer and builds the rule; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
   recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built, and
-  `google-one-tap`, until the Google client is pinned (FE-20261227-connections-one-tap-pinned-client). It never holds
+  `google-one-tap`, until the Google client is pinned (FE-20261227-connections-one-tap-pinned-client), and
+  `push-marketing`, until the consent records which limits the buyer saw (FE-20261226-push-consent-shown-limits). It never holds
   back real payments (ADR-0073 decision 4.5).
 - **Before the release that split the topic** (free delivery on its own): no Market may hold a recorded, confirmed
   answer on `platform-discounts` in `tax.adviser_answers`, or discounts open while old workers still run. Record it after

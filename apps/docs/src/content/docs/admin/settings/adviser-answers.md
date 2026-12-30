@@ -59,7 +59,7 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | **Tax invoices for sellers** | [Numbered invoices](/admin/accounting/invoices-of-an-order/) for paid orders, once invoices are also switched on for the market |
 | **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market |
 | Sign-up forms for guests (lawyer) | Popups in which a guest makes an account. Each form still needs its own approval in **Popups** |
-| Marketing notifications on devices (lawyer) | Customers can turn on offers and news as notifications on a phone or computer, once the server has its notification keys |
+| Marketing notifications on devices (lawyer) | Customers can turn on offers and news as notifications on a phone or computer, once the server has its notification keys. It is on hold for now, see below |
 | Quick sign-in with Google (lawyer) | The small Google window for guests who agreed to it in the cookie choice. It is on hold for now, see below |
 | Extra points that shops pay for | Nothing yet. The document that a shop gets for them is not built |
 | The other three topics | Nothing yet. The features that will need them are not built |
@@ -72,6 +72,8 @@ Some parts need more than one topic:
 **Free delivery Mondapac pays** is on hold for now. You can record its answer, but this free delivery stays closed because it is not settled yet how GST counts on it. A new release changes that. Then the topic opens with the answer you recorded.
 
 **Extra points that shops pay for** is on hold too, until a new release adds the document that a shop gets for them.
+
+**Marketing notifications on devices** is on hold until a new release keeps, with each consent, which limits the customer saw.
 
 **Quick sign-in with Google** is on hold until a new release makes sure that only the right Google client can be used for it.
 

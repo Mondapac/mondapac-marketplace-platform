@@ -92,6 +92,7 @@ export const TOPICS_ON_HOLD: readonly Topic[] = [
   'platform-free-delivery',
   'seller-points',
   'google-one-tap',
+  'push-marketing',
 ];
 
 export const isLegal = (topic: string): boolean =>
