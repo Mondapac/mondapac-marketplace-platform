@@ -244,6 +244,29 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
     expect(await flagged()).toEqual(['category:eggs']);
   });
 
+  it('never writes a flag of old words over one of newer words', async () => {
+    const read = names!;
+    const newer = [{ ...read[0]!, name: 'ماهی تازه' }, ...read.slice(1)];
+    // While the admin's call reads the old names, a load writes new ones and flags them.
+    const { fixedLists } = deps;
+    let raced = false;
+    deps = {
+      ...deps,
+      fixedLists: {
+        ...fixedLists,
+        names: async (...args) => {
+          if (raced) return fixedLists.names(...args);
+          raced = true;
+          names = newer;
+          value(await load(['category:fish']));
+          return read;
+        },
+      },
+    };
+    expect(await flag()).toMatchObject({ error: { code: 'languages.conflict' } });
+    expect(await flagged()).toEqual(['category:fish']);
+  });
+
   it('refuses a bad input, an unknown language and lists that cannot be read', async () => {
     expect(await flag({ list: 'sellers' })).toMatchObject({ error: { code: 'validation.failed' } });
     expect(await flag({ language: 7 })).toMatchObject({ error: { code: 'validation.failed' } });

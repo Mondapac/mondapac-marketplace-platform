@@ -3,7 +3,7 @@
 import { Badge, Banner, Button, Dialog, saveFile, SettingsSection, toast } from '@mondapac/ui';
 import { formatNumber } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { toXlsx } from '../assistant-insights/export-file.ts';
 import { languageProblemOf } from './errors.ts';
@@ -45,18 +45,26 @@ export function FixedTextsSection({
   const [stale, setStale] = useState(false);
   const number = (value: number) => formatNumber(value, locale);
 
+  // After a call the button that was used can be gone or off: the open window's first button takes the
+  // focus, else the heading.
+  const called = useRef(false);
+  useEffect(() => {
+    if (pending) called.current = true;
+    if (pending || !called.current) return;
+    called.current = false;
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body || active.matches(':disabled')) {
+        (cancel.current ?? heading.current)?.focus();
+      }
+    });
+  }, [pending]);
+
   async function refresh() {
     const result = await callApi<FixedTextFlags>('GET', fixedTextsPath(language));
     if (result.ok) setData(result.body);
     else if (result.failure.status === 401) window.location.assign('/session-ended');
     setStale(!result.ok);
-    // The button that was used can be gone or off now: the heading takes the focus.
-    setTimeout(() => {
-      const active = document.activeElement;
-      if (active === null || active === document.body || active.matches(':disabled')) {
-        heading.current?.focus();
-      }
-    });
     return result.ok;
   }
 
@@ -194,10 +202,13 @@ export function FixedTextsSection({
       {asking === null ? null : (
         <Dialog
           open
-          title={t(asking.kind === 'flag' ? 'flag-title' : 'reviewed-title', {
-            list: t(`list.${asking.list}`),
-            count: askedTexts.length,
-          })}
+          title={t(
+            asking.kind === 'flag' ? 'flag-title' : nothing ? 'nothing-title' : 'reviewed-title',
+            {
+              list: t(`list.${asking.list}`),
+              count: askedTexts.length,
+            },
+          )}
           onClose={pending ? () => undefined : () => setAsking(null)}
           initialFocus={cancel}
           actions={

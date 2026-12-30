@@ -44,7 +44,7 @@ export type FixedTextFlagsFailure =
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
   /** The Market has not added the language (the default language has no translations). */
   | { readonly code: 'languages.not-found' }
-  /** The language changed state at the same moment: try again. */
+  /** The language or a flag of these names changed at the same moment: try again. */
   | { readonly code: 'languages.conflict' }
   /** An owner of the lists is not bound or could not be read. */
   | { readonly code: 'languages.fixed-lists-unavailable' }
@@ -77,6 +77,16 @@ const digestOf = (texts: readonly FixedListText[]): string | null =>
           .join('\n'),
       );
 
+/** The flags of a language: `flagKey` to the fingerprint of the flagged words. */
+type FlagMap = ReadonlyMap<string, string>;
+
+const flagsOf = async (
+  deps: FixedTextFlagsDependencies,
+  market: MarketContext,
+  language: string,
+): Promise<FlagMap> =>
+  new Map((await deps.flags.list(market, language)).map((flag) => [flag.ref, flag.textHash]));
+
 /** The names whose words are the ones that were flagged. */
 async function flaggedOf(
   deps: FixedTextFlagsDependencies,
@@ -84,9 +94,7 @@ async function flaggedOf(
   language: string,
   names: readonly FixedListText[],
 ): Promise<readonly FixedListText[]> {
-  const flags = new Map(
-    (await deps.flags.list(market, language)).map((flag) => [flag.ref, flag.textHash] as const),
-  );
+  const flags = await flagsOf(deps, market, language);
   return names.filter((text) => flags.get(text.flagKey) === hashOf(text));
 }
 
@@ -98,28 +106,40 @@ const invalid = (path: string, code: string): FixedTextFlagsFailure => ({
 const isList = (value: unknown): value is FixedListName =>
   (FIXED_LISTS as readonly unknown[]).includes(value);
 
+interface NamesRead {
+  readonly language: string;
+  readonly names: readonly FixedListText[];
+  /** The flags as they were before the names were read. */
+  readonly before: FlagMap;
+}
+
 /** The names of the lists in an added language, read outside any unit; the default has none. */
 async function namesIn(
   deps: FixedTextFlagsDependencies,
   context: CallContext,
   language: unknown,
-): Promise<Result<{ language: string; names: readonly FixedListText[] }, FixedTextFlagsFailure>> {
+): Promise<Result<NamesRead, FixedTextFlagsFailure>> {
   if (typeof language !== 'string' || !/^[a-z]{2,3}$/.test(language)) {
     return err(invalid('language', 'value'));
   }
   const { market } = context;
   const original = deps.defaults.defaultLanguage(market);
-  const added = await deps.unitOfWork.run<boolean, never>(
+  const added = await deps.unitOfWork.run<FlagMap | null, never>(
     market,
-    async () => ok((await deps.languages.find(market, language)) !== null),
+    async () =>
+      ok(
+        (await deps.languages.find(market, language)) === null
+          ? null
+          : await flagsOf(deps, market, language),
+      ),
     { readOnly: true },
   );
-  if (!added.ok || !added.value || language === original) {
+  if (!added.ok || added.value === null || language === original) {
     return err({ code: 'languages.not-found' });
   }
   const names = await deps.fixedLists.names(market, language, original);
   if (names === null) return err({ code: 'languages.fixed-lists-unavailable' });
-  return ok({ language, names });
+  return ok({ language, names, before: added.value });
 }
 
 /** `languages.view-fixed-text-flags`: per list how many names wait for a specialist, and which. */
@@ -188,7 +208,7 @@ export async function flagFixedTexts(
   const read = await namesIn(deps, context, input.language);
   if (!read.ok) return read;
   const names = read.value.names.filter((text) => text.list === list);
-  return writeFlags(deps, context, read.value.language, names, list);
+  return writeFlags(deps, context, read.value, names, list);
 }
 
 /**
@@ -207,7 +227,7 @@ export async function flagFixedTextRefs(
   if (!read.ok) return read;
   const wanted = new Set(input.refs);
   const names = read.value.names.filter((text) => wanted.has(text.ref));
-  const written = await writeFlags(deps, context, read.value.language, names, null);
+  const written = await writeFlags(deps, context, read.value, names, null);
   if (!written.ok) return written;
   const known = new Set(names.map((text) => text.ref));
   return ok({
@@ -219,7 +239,7 @@ export async function flagFixedTextRefs(
 async function writeFlags(
   deps: FixedTextFlagsDependencies,
   context: CallContext,
-  language: string,
+  { language, before }: NamesRead,
   names: readonly FixedListText[],
   /** Null when the names are of several lists. */
   list: FixedListName | null,
@@ -232,6 +252,11 @@ async function writeFlags(
       if (row === null) return err({ code: 'languages.not-found' });
       // Held first: a flag of newer words, written beside this, is seen here or waits.
       if (!(await deps.languages.hold(market, row.id, row.version))) {
+        return err({ code: 'languages.conflict' });
+      }
+      // A flag that moved since the names were read is of words that this call has not seen.
+      const now = await flagsOf(deps, market, language);
+      if (names.some(({ flagKey }) => now.get(flagKey) !== before.get(flagKey))) {
         return err({ code: 'languages.conflict' });
       }
       if (names.length === 0) return ok({ flagged: 0 });

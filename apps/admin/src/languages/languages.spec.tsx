@@ -967,9 +967,15 @@ describe('Names that need human review', () => {
     show(flags);
     fireEvent.click(button('Mark as reviewed: Categories'));
     const dialog = screen.getByRole('dialog', { name: 'Mark 1 name as reviewed: Categories' });
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+    const confirm = within(dialog).getByRole('button', { name: 'Mark as reviewed' });
+    confirm.focus();
+    fireEvent.click(confirm);
     expect(await within(dialog).findByText(/Nothing in this list needs a review/)).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Mark as reviewed' })).toBeNull();
+    expect(
+      within(dialog).getByRole('heading', { name: 'Nothing to review: Categories' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Close'));
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });

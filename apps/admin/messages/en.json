@@ -31553,6 +31553,7 @@
       "reviewed-body": "Do this only if someone who knows the language has compared these names with the English. The names stay as they are.",
       "reviewed-done": "{count, plural, one {# name marked as reviewed} other {# names marked as reviewed}}",
       "names-label": "Names to mark as reviewed",
+      "nothing-title": "Nothing to review: {list}",
       "nothing": "Nothing in this list needs a review now.",
       "close": "Close",
       "stale": "The page could not load the newest names. Reload it to see them.",

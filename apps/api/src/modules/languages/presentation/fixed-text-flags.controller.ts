@@ -142,6 +142,7 @@ export class AdminFixedTextFlagsController {
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({ ...ERROR, description: 'languages.conflict: try again' })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async flag(
     @Call() context: CallContext,
@@ -174,7 +175,10 @@ export class AdminFixedTextFlagsController {
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse(NOT_FOUND)
-  @ApiConflictResponse({ ...ERROR, description: 'languages.fixed-texts-changed' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'languages.fixed-texts-changed or languages.conflict',
+  })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   async reviewed(
     @Call() context: CallContext,
