@@ -1,0 +1,52 @@
+---
+title: security
+description: Rules that watch the security events, the alerts they open and who is told.
+reviewed: 2026-12-30
+covers:
+  - module:security
+sources:
+  - apps/api/src/modules/security/domain/severity.ts
+  - apps/api/src/modules/security/contracts/permissions.ts
+---
+
+Every module writes **security events**: a sign-in that failed, a role that changed, a refused request. `security` reads them, looks for patterns and opens an alert. It is the engine of the **Security centre** in the admin panel.
+
+It does not block anybody. Limits and refusals belong to the platform code and to `identity`.
+
+## Main ideas
+
+- <i class="i-list-checks"></i> **Rule.** A pattern to look for, with a severity. Rules are code, so every change is reviewed. This page does not repeat them.
+- <i class="i-alert-triangle"></i> **Alert.** A rule matched. An alert is open, then acknowledged by somebody, then resolved with a reason.
+- <i class="i-flag"></i> **Severity.** S1 is critical and is for now, also at night. S2 is high, S3 medium, S4 low.
+- <i class="i-users"></i> **On-call list.** Who is told, in which order.
+
+## What talks to it
+
+- The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.
+- The home page of the admin panel shows how many alerts are open.
+
+Events are written through the platform's writer for security events, not by a call to this module.
+
+## Work in the background
+
+One job applies the rules every minute, a second sends the messages of new alerts, and a third sends a summary of the less urgent ones.
+
+## Example
+
+Somebody tries many passwords against one admin account. `identity` slows the sign-in down and writes an event for each try. The job sees the pattern and opens one alert, not twenty. The person on call gets a message, presses **Acknowledge**, follows the runbook and resolves the alert with what they found.
+
+## When you change it
+
+- The security tester reviews every change of a rule. A test holds a copy of the rules, so a change is always visible in the pull request.
+- A new event type goes into the closed list of event types first, in `apps/api/src/platform/security-events`.
+- Never put a password, a code or a whole address into an event.
+- Do not write the numbers of a rule in a document, a commit message or a ticket that others can read.
+
+## If something goes wrong
+
+| You see | Look at |
+| --- | --- |
+| The page says that the rules have not run lately | The worker is down. Treat this as urgent |
+| An alert opened but no message came | The timeline of the alert says what was sent and what failed |
+
+What people do with an alert is on [Incident response](/developers/operation/incident-response/).
