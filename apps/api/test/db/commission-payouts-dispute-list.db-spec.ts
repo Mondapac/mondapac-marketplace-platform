@@ -39,6 +39,7 @@ const NO_FILTER: DisputeListFilter = {
   minAmount: null,
   maxAmount: null,
   orderIds: null,
+  owner: null,
 };
 const NEWEST = { key: 'opened', direction: 'desc' } as const;
 

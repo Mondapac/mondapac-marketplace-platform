@@ -313,7 +313,7 @@ describe('settling the store credit of a customer', () => {
       expect(screen.getByText(/^Nothing is settled yet/)).toBeTruthy();
       expect(screen.getByText(/^It expires 3 Jan/)).toBeTruthy();
       expect(document.activeElement?.contains(title)).toBe(true);
-      expect(screen.getByRole('link', { name: 'See settlements' }).getAttribute('href')).toBe(
+      expect(screen.getByRole('link', { name: 'See requests' }).getAttribute('href')).toBe(
         '/store-credit/settlements',
       );
       expect(screen.queryByRole('button', { name: /settle/i })).toBeNull();
@@ -325,7 +325,7 @@ describe('settling the store credit of a customer', () => {
       wallet = { ...AUD, settlementWaits: true };
       await open();
       expect(screen.getByText(/already waits for a second admin/)).toBeTruthy();
-      expect(screen.getByRole('link', { name: 'See settlements' })).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'See requests' })).toBeTruthy();
       expect(screen.queryByRole('checkbox')).toBeNull();
     });
 

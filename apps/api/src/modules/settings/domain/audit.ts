@@ -165,6 +165,12 @@ export const SETTING_TARGET_IDS = [
   'seller-sign-up',
   // Whether the business register is asked (Connections PR 2).
   'seller-register-lookup',
+  // Whether a courier takes new orders (Connections PR 6b).
+  'courier-mondapac-drive',
+  'courier-uber-direct',
+  'courier-zoom2u',
+  'courier-doordash-drive',
+  'courier-auspost',
   // Whether email goes out through Amazon SES (Connections PR 9).
   'mail-sending-ses',
   // Tax settings (tax section PR 1.1).

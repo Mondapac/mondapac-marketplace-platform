@@ -15,13 +15,13 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
 import { TICKET_PATTERN } from '../account-deletion/types.ts';
 import { callApi } from '../api/client.ts';
-import { shortInstantInZone } from '../shared/format.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
 import { decimalsOf, formatMinor } from './money.ts';
+import { RequestWaits, WaitingRequestsLink } from './request-waits.tsx';
 import {
+  ACCOUNT_NUMBER,
   REFUND_OUTCOMES,
-  SETTLEMENTS_HREF,
   type CreditSettlement,
   type CustomerWallet,
   type RefundOutcome,
@@ -29,8 +29,6 @@ import {
 
 const FORM_ID = 'settle-credit';
 const PAYMENT_REFERENCE = /^[A-Za-z0-9][A-Za-z0-9._#/-]{2,63}$/;
-/** As the API: a number this long may be a card or a bank account. */
-const ACCOUNT_NUMBER = /([0-9][._#/-]*){12}/;
 
 const isTicket = (text: string) => TICKET_PATTERN.test(text) && !ACCOUNT_NUMBER.test(text);
 const isPaymentReference = (text: string) =>
@@ -260,7 +258,7 @@ export function SettleCreditDialog({
           </div>
         )}
         {waiting !== null ? (
-          <SettlementWaits settlement={waiting} zone={zone} />
+          <RequestWaits request={waiting} body={t('settle.waits.body')} zone={zone} />
         ) : load.state === 'loading' ? (
           <FormSkeleton label={t('loading')} slowLabel={tr('slow')} sections={[{ fields: 3 }]} />
         ) : load.state === 'failed' ? (
@@ -305,7 +303,7 @@ export function SettleCreditDialog({
                 {stopped === 'waits' ? (
                   <>
                     {' '}
-                    <SettlementsLink />
+                    <WaitingRequestsLink />
                   </>
                 ) : null}
               </Banner>
@@ -389,45 +387,5 @@ export function SettleCreditDialog({
         )}
       </div>
     </Dialog>
-  );
-}
-
-/** What the dialog says once the request waits; it takes the focus, the form is gone. */
-function SettlementWaits({
-  settlement,
-  zone,
-}: {
-  readonly settlement: CreditSettlement;
-  readonly zone: string;
-}) {
-  const t = useTranslations('wallet');
-  const locale = useLocale();
-  const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
-  return (
-    <div ref={ref} tabIndex={-1} className="flex flex-col gap-4 outline-none">
-      <Banner tone="info" title={t('settle.waits.title')}>
-        {t('settle.waits.body')}
-      </Banner>
-      {settlement.expiresAt === null ? null : (
-        <p>
-          {t('settle.waits.expires', {
-            when: shortInstantInZone(settlement.expiresAt, locale, zone),
-          })}
-        </p>
-      )}
-      <p>
-        <SettlementsLink />
-      </p>
-    </div>
-  );
-}
-
-function SettlementsLink() {
-  const t = useTranslations('wallet');
-  return (
-    <a className="font-medium text-link underline" href={SETTLEMENTS_HREF}>
-      {t('settlements.open')}
-    </a>
   );
 }

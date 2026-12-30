@@ -4,6 +4,8 @@ import type {
   AdminCreditListPage,
   AdminCreditRow,
 } from '../application/use-cases/list-admin-credit-requests.use-case';
+import type { TakeBackView } from '../application/use-cases/view-take-back.use-case';
+import type { CreditSummaryView } from '../application/use-cases/view-credit-summary.use-case';
 import type { CustomerWalletSummary } from '../application/use-cases/view-customer-wallet.use-case';
 import {
   ADMIN_CREDIT_REASONS,
@@ -13,6 +15,7 @@ import {
   MAX_NOTE_LENGTH,
 } from '../domain/admin-credit';
 import { CREDIT_ROW_ACTIONS } from '../domain/admin-credit-list';
+import { TAKE_BACK_REASONS } from '../domain/credit-settlement';
 import { WALLET_STATUSES } from '../domain/wallet-status';
 
 // Bodies of the admin credit routes (package 2a). Amounts are minor-unit strings; ids and codes.
@@ -67,11 +70,20 @@ export class CreditRowBody extends AdminCreditBody {
   @ApiProperty({ nullable: true, type: String, description: 'The display name of the admin.' })
   decidedByName!: string | null;
   @ApiProperty({
+    nullable: true,
+    type: String,
+    description:
+      'Minor units of it not spent, not set aside for an order and not expired; null when it was not given.',
+  })
+  left!: string | null;
+  @ApiProperty({ description: 'Minor units of it that admins took back.' }) takenBack!: string;
+  @ApiProperty({
     enum: [...CREDIT_ROW_ACTIONS],
     isArray: true,
     description:
       'The row Actions menu: open always; approve and reject on a pending request of another ' +
-      'admin that has not expired, for a caller with wallet.credit.approve.',
+      'admin that has not expired, for a caller with wallet.credit.approve; take-back while ' +
+      'something is left of it, for a caller with wallet.credit.settle.',
   })
   actions!: string[];
 }
@@ -177,6 +189,8 @@ const creditRowBody = (row: AdminCreditRow): CreditRowBody => ({
   customerEmail: row.customerEmail,
   requestedByName: row.requestedByName,
   decidedByName: row.decidedByName,
+  left: row.left?.toString() ?? null,
+  takenBack: row.takenBack.toString(),
   actions: [...row.actions],
 });
 
@@ -208,4 +222,64 @@ export const customerWalletBody = (view: CustomerWalletSummary): CustomerWalletB
   dailyCap: view.dailyCap.toString(),
   usedToday: view.usedToday.toString(),
   settlementWaits: view.settlementWaits,
+});
+
+export class TakeBackCreditRequest {
+  @ApiProperty({ description: 'Minor units, digits only: up to `left`.', example: '2500' })
+  amount!: string;
+  @ApiProperty({ description: 'ISO 4217; must be the Market currency.' }) currency!: string;
+  @ApiProperty({ enum: [...TAKE_BACK_REASONS], description: 'For the admins only.' })
+  reasonCode!: string;
+  @ApiProperty({
+    required: false,
+    maxLength: 64,
+    description: 'The support ticket, if there is one. Not a name or an email.',
+  })
+  ticketRef?: string;
+  @ApiProperty({ description: '8 to 128 of A-Z a-z 0-9 . _ : -; one per take-back.' })
+  idempotencyKey!: string;
+}
+
+export class TakeBackViewBody {
+  @ApiProperty({ format: 'uuid' }) creditRequestId!: string;
+  @ApiProperty() currency!: string;
+  @ApiProperty({ description: 'Minor units that were given.' }) amount!: string;
+  @ApiProperty({ description: 'Minor units taken back so far.' }) takenBack!: string;
+  @ApiProperty({
+    description: 'Minor units not spent, not set aside for an order and not expired.',
+  })
+  left!: string;
+  @ApiProperty({ description: 'The most the calling admin takes back alone now, minor units.' })
+  alone!: string;
+  @ApiProperty({ description: "A request about this customer's credit waits: no other is taken." })
+  requestWaits!: boolean;
+}
+
+export const takeBackViewBody = (view: TakeBackView): TakeBackViewBody => ({
+  creditRequestId: view.creditRequestId,
+  currency: view.currency,
+  amount: view.amount.toString(),
+  takenBack: view.takenBack.toString(),
+  left: view.left.toString(),
+  alone: view.alone.toString(),
+  requestWaits: view.requestWaits,
+});
+
+export class CreditSummaryBody {
+  @ApiProperty() currency!: string;
+  @ApiProperty({ description: 'Minor units all customers hold, with what orders set aside.' })
+  owed!: string;
+  @ApiProperty({ description: 'Minor units of promotional credit that end within 30 days.' })
+  expiresSoon!: string;
+  @ApiProperty({ description: 'Minor units admins asked to give, waiting for a second admin.' })
+  waiting!: string;
+  @ApiProperty({ description: 'How many requests that is.' }) waitingCount!: number;
+}
+
+export const creditSummaryBody = (view: CreditSummaryView): CreditSummaryBody => ({
+  currency: view.currency,
+  owed: view.owed.toString(),
+  expiresSoon: view.expiresSoon.toString(),
+  waiting: view.waiting.toString(),
+  waitingCount: view.waitingCount,
 });

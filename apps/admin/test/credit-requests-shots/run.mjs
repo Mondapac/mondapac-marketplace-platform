@@ -44,7 +44,7 @@ const steps = {
     await page.getByRole('menu').waitFor();
   },
   details: async (page) => {
-    await page.getByRole('button', { name: FIRST }).first().click();
+    await page.getByRole('button', { name: FIRST }).nth(2).click();
     await page.getByRole('menuitem', { name: 'Details…' }).click();
     await page.getByRole('dialog', { name: /^Credit request/ }).waitFor();
   },
@@ -89,7 +89,54 @@ Object.assign(steps, {
   'give-done': (page) => giveSend(page, '25'),
   'give-pending': (page) => giveSend(page, '90'),
 });
-const everywhere = ['list', 'give', 'give-customer', 'give-pending'];
+const takeOpen = async (page) => {
+  await page.getByRole('button', { name: FIRST }).nth(2).click();
+  await page.getByRole('menuitem', { name: 'Take back credit…' }).click();
+  await page.getByRole('dialog', { name: /^Take back credit/ }).waitFor();
+  await page.getByLabel(/^Amount/).waitFor();
+};
+const takeFor = async (page, amount) => {
+  await takeOpen(page);
+  await page.getByLabel(/^Amount/).fill(amount);
+  await page.getByLabel('Reason').selectOption('wrong-customer');
+};
+const queueAsk = async (page, kind) => {
+  await page
+    .getByRole('button', { name: /^Actions for take-back/ })
+    .first()
+    .click();
+  await page.getByRole('menuitem', { name: kind }).click();
+  await page.getByRole('dialog').waitFor();
+};
+Object.assign(steps, {
+  'figures-failed': async () => {},
+  'take-back': (page) => takeFor(page, '25'),
+  'take-back-over': (page) => takeFor(page, '120'),
+  'take-back-wrong': async (page) => {
+    await takeFor(page, '900');
+    await page.getByRole('button', { name: 'Take back credit', exact: true }).click();
+  },
+  'take-back-waits': async (page) => {
+    await takeFor(page, '120');
+    await page.getByRole('button', { name: /^Ask to take back/ }).click();
+    await page.getByText('Sent for approval').waitFor();
+  },
+  queue: async () => {},
+  'queue-approve': (page) => queueAsk(page, 'Approve…'),
+  'queue-reject': (page) => queueAsk(page, 'Reject…'),
+});
+/** The address of a shot: the queue is a page of its own. */
+const addressOf = (name) =>
+  name.startsWith('queue') ? '?queue' : name === 'figures-failed' ? '?figures=fail' : '';
+const everywhere = [
+  'list',
+  'give',
+  'give-customer',
+  'give-pending',
+  'take-back-over',
+  'queue',
+  'queue-approve',
+];
 // SHOTS=give,list WIDTHS=360 SCHEMES=light takes a part of them.
 const part = (name, all) => process.env[name]?.split(',') ?? all;
 for (const scheme of part('SCHEMES', ['light', 'dark'])) {
@@ -105,7 +152,7 @@ for (const scheme of part('SCHEMES', ['light', 'dark'])) {
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://localhost:${port}/${addressOf(name)}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -119,7 +166,7 @@ for (const scheme of part('SCHEMES', ['light', 'dark'])) {
       console.log(name, width, scheme, 'horizontal overflow:', over);
       await page.screenshot({
         path: join(out, `${name}-${width}-${scheme}.png`),
-        fullPage: name === 'list',
+        fullPage: name === 'list' || name === 'queue',
       });
       await ctx.close();
     }

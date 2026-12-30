@@ -8,6 +8,7 @@ import { ContentFilter } from '../content-filter/content-filter';
 import { LiveBlockedWords } from '../content-filter/live-blocked-words';
 import { LiveMailSendingSwitch } from '../mail/live-mail-sending-switch';
 import { LiveBusinessRegisterSwitch } from './business-register-switch';
+import { LiveCourierSwitches } from './courier-switches';
 import { loadMarketConfigs } from './market-config';
 import { MarketRegistry } from './market-registry';
 import { loadServiceAreaConfig, type ServiceAreaConfig } from './service-area-config';
@@ -43,6 +44,12 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
       provide: LiveBusinessRegisterSwitch,
       inject: [MarketRegistry],
       useFactory: (markets: MarketRegistry) => new LiveBusinessRegisterSwitch(markets),
+    },
+    // Whether each courier takes new orders: settings publishes the admins' switches into it.
+    {
+      provide: LiveCourierSwitches,
+      inject: [MarketRegistry],
+      useFactory: (markets: MarketRegistry) => new LiveCourierSwitches(markets),
     },
     // Whether each Market's email goes out through Amazon SES: the same, asked by the mail adapter.
     LiveMailSendingSwitch,
@@ -106,6 +113,7 @@ const SERVICE_AREA_CONFIG = Symbol('SERVICE_AREA_CONFIG');
     ContentFilter,
     LiveBlockedWords,
     LiveBusinessRegisterSwitch,
+    LiveCourierSwitches,
     LiveMailSendingSwitch,
     BlockedContentScanSources,
     RetentionCounters,

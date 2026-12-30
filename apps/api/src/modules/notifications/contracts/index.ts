@@ -26,3 +26,10 @@ export {
   type AdminCartRemindersRequest,
   type CustomerRemindersFacade,
 } from './customer-reminders.facade';
+export {
+  BUYER_ORDER_MAIL_KINDS,
+  NOTIFICATIONS_ORDER_MAILS_FACADE,
+  type BuyerOrderMailKind,
+  type BuyerOrderMails,
+  type OrderMailsFacade,
+} from './order-mails.facade';

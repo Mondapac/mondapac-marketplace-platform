@@ -594,3 +594,20 @@ reason the last run wrote. No amount is stored: `PrismaHeldMoneyReader` works th
 - **Release** is the existing route, with a reason and a fresh two-step code. Nothing moves in bulk.
 - **Export:** counts only in the audit row; a store name that a sheet would run as a formula is made inert.
 - **Release order:** migration, every API and worker node, then the panel.
+
+## Evidence pack, owner, notes and totals of disputes (accounting PR 3.1, 2026-12-27)
+
+Design: docs/design/domain/commission-payouts.md 4.10; tables: docs/design/data/commission-payouts.md 3.20; page for admins:
+apps/docs, "Payment disputes".
+
+- **Keys:** `dispute.follow-up` and `dispute.evidence` are in no default role except the Platform Administrator's. Give them to the
+  roles that work on disputes at release. The buyer's part of the pack also needs `ordering.order.view` and
+  `identity.customer-account.view`.
+- **Emails** are recorded from this release on. An order without a record shows "No record", never "No emails sent".
+- **"Sent" means handed to the mail provider.** We do not know if an email arrived, and the pack says so.
+- **A buyer's erasure during a case** destroys the notes and answers of that case. The owner of the platform decides whether an open
+  dispute should delay the erasure.
+- **Reminder:** a notice in the seller's panel only. An email needs a text the owner approved (FE-20261227-dispute-reminder-email).
+- **Release:** migration, then every worker, then the API, then the panels. An older worker would drop the new reminder event, so the seller
+  would hear nothing and the 24-hour wait would block a second one. The older panel ignores the new fields; the new panel shows
+  "could not be loaded" on the new cards against an older API.

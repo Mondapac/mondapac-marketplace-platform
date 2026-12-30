@@ -140,6 +140,7 @@ describe.each(TEST_MARKETS)('delivery reviews in market %s (database)', (code) =
         markets,
         new FixedServiceAreaReader(areas),
         () => null,
+        () => false,
       ),
       quotes: undefined as never,
       ledger: undefined as never,

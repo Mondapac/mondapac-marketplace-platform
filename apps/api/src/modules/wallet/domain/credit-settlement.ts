@@ -1,4 +1,5 @@
-import type { ApprovalReason } from './admin-credit';
+import type { Temporal } from '@mondapac/shared-kernel';
+import { isPastExpiry, type ApprovalReason } from './admin-credit';
 import type { Lot } from './lots';
 
 // Settling all the store credit a customer has left (before their account is deleted), with the
@@ -85,6 +86,32 @@ export function refundAnswer(
   return [{ path: 'refundOutcome', code: 'value' }];
 }
 
+/**
+ * What a request takes from a customer's wallet: `settle`, all that is left with the customer's
+ * agreement; `take-back`, one wrong credit an admin gave, up to what is not spent of it.
+ */
+export const SETTLEMENT_KINDS = ['settle', 'take-back'] as const;
+export type SettlementKind = (typeof SETTLEMENT_KINDS)[number];
+
+export const isSettlementKind = (value: unknown): value is SettlementKind =>
+  typeof value === 'string' && (SETTLEMENT_KINDS as readonly string[]).includes(value);
+
+/** The reason code of a take-back's journal, whatever the admin's reason. */
+export const TAKEN_BACK_REASON = 'credit-taken-back';
+
+/** Why an admin takes a credit back: a closed list, for the admins only. */
+export const TAKE_BACK_REASONS = [
+  'wrong-customer',
+  'wrong-amount',
+  'duplicate',
+  'not-justified',
+  'misuse',
+] as const;
+export type TakeBackReason = (typeof TAKE_BACK_REASONS)[number];
+
+export const isTakeBackReason = (value: unknown): value is TakeBackReason =>
+  typeof value === 'string' && (TAKE_BACK_REASONS as readonly string[]).includes(value);
+
 export const SETTLEMENT_STATUSES = [
   'settled',
   'pending',
@@ -114,6 +141,16 @@ export type SettlementRejectReason = (typeof SETTLEMENT_REJECT_REASONS)[number];
 export const isSettlementRejectReason = (value: unknown): value is SettlementRejectReason =>
   typeof value === 'string' && (SETTLEMENT_REJECT_REASONS as readonly string[]).includes(value);
 
+/** The reject reasons of a take-back: there is no agreement and no payment to look for. */
+const TAKE_BACK_REJECT_REASONS: readonly SettlementRejectReason[] = [
+  'wrong-details',
+  'duplicate',
+  'policy',
+];
+
+export const rejectReasonFits = (kind: SettlementKind, reason: SettlementRejectReason): boolean =>
+  kind === 'settle' || TAKE_BACK_REJECT_REASONS.includes(reason);
+
 /**
  * Whether a settlement needs a second admin: the refund part (the customer's own money) above the
  * per-issue cap, or both parts together past what is left of the admin's day. Exactly at a cap is
@@ -130,3 +167,39 @@ export function settlementApprovalNeeded(input: {
   if (input.usedToday + input.promo + input.refund > input.dailyCap) return 'daily-cap';
   return null;
 }
+
+/** What a take-back is measured against. */
+export interface TakeBackLimits {
+  /** What was already taken back of this credit, by any admin, with or without a second one. */
+  readonly takenBack: bigint;
+  /** What the admin settled and took back that day. */
+  readonly usedToday: bigint;
+  readonly issueCap: bigint;
+  readonly dailyCap: bigint;
+}
+
+/**
+ * Whether a take-back needs a second admin. The customer did not agree to it, so the per-issue cap is on
+ * the amount, together with all that was taken back of the same credit before: a
+ * credit is not taken back in small parts past the cap. The admin's day is the one of settlements.
+ */
+export function takeBackApprovalNeeded(
+  amount: bigint,
+  { takenBack, usedToday, issueCap, dailyCap }: TakeBackLimits,
+): ApprovalReason | null {
+  if (takenBack + amount > issueCap) return 'issue-cap';
+  if (usedToday + amount > dailyCap) return 'daily-cap';
+  return null;
+}
+
+/** The most that goes without a second admin now; the rule of {@link takeBackApprovalNeeded}. */
+export function takeBackAlone(limits: TakeBackLimits): bigint {
+  const credit = limits.issueCap - limits.takenBack;
+  const day = limits.dailyCap - limits.usedToday;
+  const least = credit < day ? credit : day;
+  return least > 0n ? least : 0n;
+}
+
+/** What is left of a credit: not spent, not set aside for an order, and not past its last day. */
+export const leftOf = (lot: Pick<Lot, 'remaining' | 'expiresAt'>, now: Temporal.Instant): bigint =>
+  isPastExpiry(lot.expiresAt, now) ? 0n : lot.remaining;

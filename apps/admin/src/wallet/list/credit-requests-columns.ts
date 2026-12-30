@@ -14,6 +14,8 @@ export const OPTIONAL_COLUMNS = [
   'decision-reason',
   'note',
   'journal',
+  'left',
+  'taken-back',
 ] as const;
 export type OptionalColumn = (typeof OPTIONAL_COLUMNS)[number];
 
@@ -27,7 +29,15 @@ export const cleanColumns = (saved: readonly unknown[] | undefined): readonly Op
 
 /** The optional columns of the API's export (`CREDIT_EXPORT_COLUMNS`); the file always has the rest. */
 type ExportColumn =
-  'note' | 'approval-reason' | 'expires' | 'decided-by' | 'decided' | 'decision-reason' | 'journal';
+  | 'note'
+  | 'approval-reason'
+  | 'expires'
+  | 'decided-by'
+  | 'decided'
+  | 'decision-reason'
+  | 'journal'
+  | 'left'
+  | 'taken-back';
 
 /**
  * The export columns for the columns on screen, in the shown order. Reason and Requested by are

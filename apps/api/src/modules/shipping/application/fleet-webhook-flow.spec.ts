@@ -42,15 +42,26 @@ const FAKE_SECRET = 'fake-test-webhook-secret-0123456789abc';
 const FAKE_REF = 'fake-01990000-0000-7000-8000-000000000501';
 
 class ScriptedFleet implements CarrierGateway {
+  /** Whether its settings and keys are there. */
   on = true;
+  /** The admin's switch for new orders. */
+  takesOrders = true;
   readonly asked: string[] = [];
   answers = new Map<
     string,
     Result<{ status: FleetDeliveryStatus; carrierStatus: string }, CarrierFailure>
   >();
   constructor(readonly fleet: FleetCode) {}
+  reachable(): boolean {
+    return this.on;
+  }
+
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(): FleetCapabilities | null {
-    return this.on ? ({ fleet: this.fleet } as FleetCapabilities) : null;
+    return this.on && this.takesOrders ? ({ fleet: this.fleet } as FleetCapabilities) : null;
   }
   book(): never {
     throw new Error('not used');
@@ -241,6 +252,13 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
       expect(await receive(body, 'garbage')).toEqual(err({ code: 'shipping.fleet-off' }));
     });
 
+    it('still counts for a delivery on its way after an admin switched the fleet off', async () => {
+      const booking = seed('uber_direct', UBER_ID);
+      uber.takesOrders = false;
+      expect(await receive(bodyOf('delivered'))).toEqual(ok('applied'));
+      expect(stored(booking).progress).toBe('delivered');
+    });
+
     it('is not found, as when the fleet is off, without a signing secret for the Market', async () => {
       deps = { ...deps, uberWebhookSignature: new UberWebhookSignature(fixedWebhookSecrets({})) };
       expect(await receive(bodyOf('delivered'))).toEqual(err({ code: 'shipping.fleet-off' }));
@@ -399,6 +417,14 @@ describe.each(TEST_MARKETS)('fleet status flows in market %s', (code) => {
       auspost.on = false;
       expect(await poll()).toEqual(ok({ fleets: 0, asked: 0, changed: 0, failed: 0 }));
       expect(zoom.asked).toEqual([]);
+    });
+
+    it('goes on asking about the deliveries of a fleet that an admin switched off', async () => {
+      const open = seed('zoom2u', 'zoom-open');
+      zoom.takesOrders = false;
+      zoom.answers.set('zoom-open', ok({ status: 'delivered', carrierStatus: 'DELIVERED' }));
+      expect(await poll()).toMatchObject({ value: { asked: 1, changed: 1 } });
+      expect(stored(open).progress).toBe('delivered');
     });
 
     it('skips bookings that are final, and polls an unchanged one without an event', async () => {

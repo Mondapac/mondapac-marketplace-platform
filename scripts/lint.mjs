@@ -14,7 +14,7 @@
 // Usage: node scripts/lint.mjs [extra eslint args, e.g. --fix]. Through pnpm, extra args reach
 // the whole `pnpm lint` line (and so prettier), so pass ESLint flags by calling this script
 // directly.
-// Knobs: LINT_HEAP_MB (heap per shard, default 6144), LINT_MODULE_SHARDS (API module shards, default 4),
+// Knobs: LINT_HEAP_MB (heap per shard, default 8192), LINT_MODULE_SHARDS (API module shards, default 4),
 // LINT_PART=i/n (run only every n-th shard, starting at the i-th; CI runs parts 1/3, 2/3 and 3/3 as
 // parallel jobs, which together lint exactly the shards of one full run; unset = all shards).
 import { spawnSync } from 'node:child_process';
@@ -35,7 +35,9 @@ function positiveInt(name, fallback) {
   }
   return value;
 }
-const HEAP_MB = positiveInt('LINT_HEAP_MB', 6144);
+// 8 GB: the first API module shard outgrew 6 GB on 30 December 2026. The CI runner has 16 GB, and the
+// shards of a job run one after the other.
+const HEAP_MB = positiveInt('LINT_HEAP_MB', 8192);
 // How many shards the API modules are split into.
 const MODULE_SHARDS = positiveInt('LINT_MODULE_SHARDS', 4);
 

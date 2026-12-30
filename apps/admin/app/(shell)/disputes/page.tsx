@@ -1,6 +1,7 @@
 import { LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
+import { DisputeTotals } from '../../../src/disputes/dispute-totals.tsx';
 import { DisputesList } from '../../../src/disputes/disputes-list.tsx';
 import {
   DUE_PRESETS,
@@ -88,6 +89,7 @@ export default async function DisputesPage({
     <AdminShell session={session} activeId="disputes" title={title}>
       <PageHeader title={title} className="mb-2" />
       <div className="flex flex-col gap-4">
+        <DisputeTotals />
         <DisputesList
           // A link to another view, deadline or seller is a fresh list.
           key={`${view}:${due ?? ''}:${sellerId ?? ''}`}
