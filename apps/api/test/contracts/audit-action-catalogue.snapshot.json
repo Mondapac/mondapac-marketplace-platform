@@ -3561,6 +3561,7 @@
     },
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "nativeReviewed": "optional(boolean)",
       "state": "enumOf(draft|published|turned-off|removed)",
       "version": "integer"
     }
@@ -3667,6 +3668,17 @@
     }
   },
   {
+    "action": "languages.translation.human-reviewed",
+    "targetType": "languages.translation",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "version": "integer"
+    }
+  },
+  {
     "action": "languages.translation.saved",
     "targetType": "languages.translation",
     "targetId": "id",
@@ -3721,6 +3733,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "humanReview": "optional(boolean)",
       "kind": "optional(enumOf(site|email|page|admin|seller))",
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
       "oneArea": "optional(boolean)",
