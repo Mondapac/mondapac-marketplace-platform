@@ -139,10 +139,10 @@ describe('DeliverySection', () => {
     expect(summary.textContent).toContain('Uber Direct');
   });
 
-  it('opens at once for a delivery problem and shows the courier card with the raw status', () => {
+  it('opens at once for a delivery problem and shows the courier card with its status, the raw one as a hint', () => {
     show({ delivery: answer(detail({ progress: 'exception', carrierStatus: 'DELIVERY_FAILED' })) });
     expect(section()?.open).toBe(true);
-    expect(screen.getByText('DELIVERY_FAILED')).toBeTruthy();
+    expect(screen.getByTitle('DELIVERY_FAILED').textContent).toBe('Delivery failed');
     expect(screen.getByText('del_8f3')).toBeTruthy();
     expect(screen.getAllByText('Delivery failed').length).toBeGreaterThan(0);
     const link = screen.getByRole('link', { name: /open tracking/i });

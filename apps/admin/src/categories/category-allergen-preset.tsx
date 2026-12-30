@@ -25,6 +25,7 @@ import { CategoryProblemBanner } from './category-problem.tsx';
 import { useCategoryCall } from './use-category-call.ts';
 import { API_CATEGORIES, type AllergenPresetBody, type DetailBody } from './types.ts';
 import { listText } from '../shared/intl.ts';
+import { useAllergenWords } from '../shared/code-words.ts';
 
 type Load = 'loading' | 'ready' | 'failed';
 
@@ -40,12 +41,6 @@ const isPreset = (body: unknown): body is AllergenPresetBody => {
     Array.isArray(view.own.contains) &&
     Array.isArray(view.own.mayContain)
   );
-};
-
-/** The allergen codes are Market data; the page shows them as words (`pine-nut` as `Pine nut`). */
-const wordsOf = (code: string) => {
-  const text = code.replace(/-/g, ' ');
-  return text.charAt(0).toUpperCase() + text.slice(1);
 };
 
 /** What the form shows for the groups: only members the Market offers; none for an older API. */
@@ -79,6 +74,8 @@ export function CategoryAllergenPresetSection({
   readonly categoryName?: (id: string) => string | undefined;
 }) {
   const t = useTranslations('categories.allergen-preset');
+  // The allergen codes are Market data.
+  const wordsOf = useAllergenWords();
   const call = useCategoryCall(csrfToken);
   const [load, setLoad] = useState<Load>('loading');
   const [view, setView] = useState<AllergenPresetBody | null>(null);
@@ -332,6 +329,8 @@ function AllergenPicker({
 }) {
   const pageLocale = useLocale();
   const t = useTranslations('categories.allergen-preset');
+  // The allergen codes are Market data.
+  const wordsOf = useAllergenWords();
   const rowName = t(row === 'contains' ? 'row-contains' : 'row-may-contain');
   const [query, setQuery] = useState('');
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set());

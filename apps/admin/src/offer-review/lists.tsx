@@ -23,11 +23,11 @@ import {
   bulkApprovalCheck,
   changeName,
   firstName,
-  typeLabel,
   type ChangeRow,
   type FirstRow,
 } from './types.ts';
 import { listText, partsText } from '../shared/intl.ts';
+import { useCertificateTypeWords, useValueWords } from '../shared/code-words.ts';
 
 // The routes search product name, product code and store name by 2 to 100 characters.
 export const SEARCH = { max: 100, accepts: (text: string) => [...text].length >= 2 };
@@ -174,6 +174,9 @@ export function FirstPublicationsList({
 }: ListProps<FirstRow>) {
   const pageLocale = useLocale();
   const t = useTranslations('offer-review.first');
+  const th = useTranslations('offer-review.handling');
+  const typeLabel = useCertificateTypeWords();
+  const wordOf = useValueWords();
   const tq = useTranslations('catalog.queue.bulk');
   const tr = useTranslations('offer-review.reason');
   const [bulk, setBulk] = useState<ReviewBulk | null>(null);
@@ -196,7 +199,10 @@ export function FirstPublicationsList({
             cell: (row) => (
               <OpenName
                 name={firstName(row)}
-                detail={partsText([row.sellerSku, row.conditionCode], pageLocale)}
+                detail={partsText(
+                  [row.sellerSku, wordOf(row.conditionCode) ?? row.conditionCode],
+                  pageLocale,
+                )}
                 label={t('open-named', { name: firstName(row) })}
                 onOpen={() => onOpen(row)}
               />
@@ -227,7 +233,11 @@ export function FirstPublicationsList({
                   ),
           };
         case 'handling':
-          return { id, header, cell: (row) => row.handling ?? t('handling-missing') };
+          return {
+            id,
+            header,
+            cell: (row) => (row.handling === null ? t('handling-missing') : th(row.handling)),
+          };
         default:
           return {
             id,
@@ -383,6 +393,7 @@ export function EditsList({
 }: ListProps<ChangeRow>) {
   const pageLocale = useLocale();
   const t = useTranslations('offer-review.edits');
+  const wordOf = useValueWords();
   const tr = useTranslations('offer-review.reason');
 
   const rowActions = useCallback(
@@ -410,7 +421,13 @@ export function EditsList({
                 detail={
                   row.offer === null
                     ? ''
-                    : partsText([row.offer.sellerSku, row.offer.conditionCode], pageLocale)
+                    : partsText(
+                        [
+                          row.offer.sellerSku,
+                          wordOf(row.offer.conditionCode) ?? row.offer.conditionCode,
+                        ],
+                        pageLocale,
+                      )
                 }
                 label={t('open-named', { name: changeName(row) })}
                 onOpen={() => onOpen(row)}

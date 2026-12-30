@@ -111,11 +111,3 @@ export function actionWords(action: string): string {
   const words = action.split('.').slice(1).join(' ').replace(/-/g, ' ');
   return words.charAt(0).toUpperCase() + words.slice(1);
 }
-
-/** A field name as words: `holdDaysCarrier` reads "hold days carrier". */
-export function fieldWords(field: string): string {
-  return field
-    .replace(/([a-z0-9])([A-Z])/g, '$1 $2')
-    .replace(/[-_]/g, ' ')
-    .toLowerCase();
-}

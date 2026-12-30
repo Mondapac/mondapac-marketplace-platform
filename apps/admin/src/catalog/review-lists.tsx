@@ -17,6 +17,7 @@ import { ReviewBulkDialog, type ReviewBulk } from './review-bulk.tsx';
 import { OfferDecisionDialog, type OfferDecision } from './offer-decision-dialog.tsx';
 import { revisionHref } from './review-queue-params.ts';
 import { REVISION_REASONS, type QueuePage, type ReviewRow, type RevisionRow } from './types.ts';
+import { useValueWords } from '../shared/code-words.ts';
 
 const API_QUEUE = 'catalog/admin/review-queue';
 const KNOWN_REASONS: ReadonlySet<string> = new Set(REVISION_REASONS);
@@ -264,6 +265,8 @@ export function OffersList({
   readonly onTotals: (totals: Totals) => void;
 }) {
   const t = useTranslations('catalog.review');
+  const th = useTranslations('offer-review.handling');
+  const wordOf = useValueWords();
   const tr = useTranslations();
   const tl = useTranslations('catalog.queue.offers');
   const tb = useTranslations('catalog.queue.bulk');
@@ -307,12 +310,12 @@ export function OffersList({
             ),
           };
         case 'condition':
-          return { id, header, cell: (row) => row.conditionCode };
+          return { id, header, cell: (row) => wordOf(row.conditionCode) ?? row.conditionCode };
         case 'handling':
           return {
             id,
             header,
-            cell: (row) => row.handling ?? t('field.handling-missing'),
+            cell: (row) => (row.handling === null ? t('field.handling-missing') : th(row.handling)),
           };
         case 'seller':
           return {
