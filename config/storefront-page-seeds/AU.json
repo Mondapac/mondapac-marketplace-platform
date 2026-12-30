@@ -532,6 +532,11 @@
                     {
                       "text": "For sellers: business details, ABN, licences, certificates and payout details."
                     }
+                  ],
+                  [
+                    {
+                      "text": "Your email address and postcode, if you ask us on our sell page to tell you when we open to sellers in your area."
+                    }
                   ]
                 ]
               },
@@ -579,6 +584,19 @@
                 "spans": [
                   {
                     "text": "We treat these as sensitive information. We keep them only with your clear consent, and encrypted. We use them to point out foods you may want to avoid and, when this is switched on, to leave those foods out of a basket the shopping assistant plans for you. Sellers never see them. We don't use them for product suggestions, offers or marketing. You can change or delete them in your account at any time."
+                  }
+                ]
+              },
+              {
+                "type": "heading",
+                "level": 3,
+                "text": "Waiting list for sellers"
+              },
+              {
+                "type": "paragraph",
+                "spans": [
+                  {
+                    "text": "If we don't take sellers in your area yet, you can leave your email address and postcode on our sell page. You don't need an account. We use them only to send you a link to confirm your address and, when we open to sellers there, one email to tell you. You can leave the list at any time with the link in our first email."
                   }
                 ]
               },
@@ -656,7 +674,7 @@
                 "type": "paragraph",
                 "spans": [
                   {
-                    "text": "The sellers in your order (your first name, a code the shop knows you by and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); our email, hosting and support providers; and authorities when the law requires it. We don't sell personal information."
+                    "text": "The sellers in your order (your first name, a code the shop knows you by and your note to the shop, but not your address, phone or email); courier partners (name, address, phone and delivery notes); Stripe (payments); Google (sign-in, the font in our emails and, if you allow it, analytics); the notification service of your browser, such as Google, Apple, Mozilla or Microsoft, if you turn notifications on; Meta (sign-in with Facebook, when it is switched on); our AI provider (when AI features are switched on); Mapbox (address search); Amazon Web Services (sends our emails, from its data centres in Sydney); our hosting and support providers; and authorities when the law requires it. We don't sell personal information."
                   }
                 ]
               },
@@ -713,7 +731,7 @@
                   ],
                   [
                     {
-                      "text": "{{Zoom2u (courier) and our email and hosting providers, with their countries}}"
+                      "text": "{{Zoom2u (courier) and our hosting provider, with their countries}}"
                     }
                   ]
                 ]
@@ -865,6 +883,16 @@
                   [
                     {
                       "text": "The record of your marketing choices, and the history of points and of invites to friends: up to 7 years. After you delete your account, this history no longer shows your name or email."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "Applications to sell with us: about 6 months after you last worked on an application you didn't finish, and about 12 months after you last worked on one we didn't approve. Your seller account, drafts and files are deleted with it. We keep it longer only when the law requires it, or when it holds a record of our team's checks, such as a GST status they confirmed."
+                    }
+                  ],
+                  [
+                    {
+                      "text": "The waiting list for sellers: we delete your email address and postcode after we email you that we have opened in your area, when you leave the list, after 48 hours if you don't confirm your address, or after about 12 months if your area is still closed."
                     }
                   ],
                   [

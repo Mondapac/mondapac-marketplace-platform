@@ -116,6 +116,7 @@ describe('the checked-in starting texts', () => {
     ) as {
       commissionPayouts: { payoutTerms: { holdDaysCarrier: number; holdDaysSellerClick: number } };
       identity: { erasedEmailMarkDays: number };
+      sellers: { applicationRetention: { unfinishedMonths: number; rejectedMonths: number } };
     };
     const words = (key: string) => JSON.stringify(seeds.AU![key]);
     // A draft and the software change together: the buyer reads one, the job follows the other.
@@ -128,6 +129,12 @@ describe('the checked-in starting texts', () => {
     );
     // The default of customers' DEFAULT_ACCOUNT_DELETION_SETTINGS (its own spec pins it to 90).
     expect(words('privacy')).toContain('are erased 90 days later');
+    const { unfinishedMonths, rejectedMonths } = market.sellers.applicationRetention;
+    expect(words('privacy')).toContain(
+      `about ${unfinishedMonths} months after you last worked on an application you didn't finish, and about ${rejectedMonths} months after you last worked on one we didn't approve`,
+    );
+    // The law rule `area-waiting-list` starts at 12 months in every Market (law-rule-market.ts).
+    expect(words('privacy')).toContain('or after about 12 months if your area is still closed');
   });
 
   it('finds a gap inside a list too, so a page with one is not published', () => {
