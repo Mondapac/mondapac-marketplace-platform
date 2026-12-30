@@ -84,7 +84,10 @@ export function ColoursCard({
     onEdit(
       {
         code: free,
-        name: t('copy-of', { name: source.name }).slice(0, 40),
+        // On a right-to-left page the text can hold direction marks, which a stored name may not.
+        name: t('copy-of', { name: source.name })
+          .replace(/[\u2066-\u2069]/gu, '')
+          .slice(0, 40),
         colors: source.colors,
         archived: false,
       },

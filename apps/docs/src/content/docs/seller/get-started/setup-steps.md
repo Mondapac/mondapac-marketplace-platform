@@ -1,7 +1,7 @@
 ---
 title: The setup steps
 description: Tell us about your business, your store and where you work.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - seller:/account-setup
   - seller:/account-setup/continue

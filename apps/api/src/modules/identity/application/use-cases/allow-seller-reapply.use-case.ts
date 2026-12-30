@@ -12,6 +12,7 @@ import type { SellerAccessWrongState } from '../../domain/seller-access';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
+import type { PurgedApplications } from '../ports/purged-applications';
 import type { ReapplyAllowanceRepository } from '../ports/reapply-allowance.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SellerAccessRepository } from '../ports/seller-access.repository';
@@ -42,6 +43,7 @@ export interface AllowSellerReapplyDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly sellerAccess: SellerAccessRepository;
   readonly reapplyAllowances: ReapplyAllowanceRepository;
+  readonly purgedApplications: PurgedApplications;
   readonly accounts: AccountRepository;
   readonly grants: RoleGrantReader;
   readonly effectiveKeys: EffectiveKeyResolver;
@@ -63,6 +65,9 @@ export interface AllowSellerReapplyDependencies {
  * seller that may apply again: `seller-access.wrong-state`, so it never adds two. The reason is
  * sealed under the seller's key in `reapply_allowances`; the event, the audit row and the log hold
  * ids and numbers only.
+ *
+ * A seller whose application `sellers` has purged is `seller.unknown`, asked before the unit: its access is
+ * about to be erased, so there is nothing left to apply with. `sellers` cannot answer: nothing is allowed.
  */
 export class AllowSellerReapply extends UseCase<
   AllowSellerReapplyInput,
@@ -110,6 +115,9 @@ export class AllowSellerReapply extends UseCase<
     const limit = this.deps.policy.sellerReapplyLimit(market);
     if (limit === null) return err({ code: 'access.unavailable' });
     const { sellerId } = input;
+    if (await this.deps.purgedApplications.wasPurged(context, sellerId)) {
+      return err({ code: 'seller.unknown' });
+    }
     const self = { accountId: actor.accountId, population: 'admin' as const, sellerId: null };
     return this.deps.unitOfWork.run(
       market,

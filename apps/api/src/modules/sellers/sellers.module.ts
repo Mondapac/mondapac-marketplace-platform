@@ -570,6 +570,7 @@ import {
   SELLER_STANDING_READER,
 } from './application/ports/abandoned-applications';
 import { SellerWasPurged } from './application/use-cases/seller-was-purged.use-case';
+import { PurgeMarkOfSeller } from './application/use-cases/purge-mark-of-seller.use-case';
 import { ErasePurgedSellerAcceptances } from './application/use-cases/erase-purged-seller-acceptances.use-case';
 import { ErasePurgedSellerAccess } from './application/use-cases/erase-purged-seller-access.use-case';
 import { PurgeAbandonedApplications } from './application/use-cases/purge-abandoned-applications.use-case';
@@ -2806,6 +2807,8 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerWasPurged, { unitOfWork: true, abandoned: true }),
+    // For identity, through SellerPurgeMarkBindingModule only.
+    useCaseProvider(PurgeMarkOfSeller, { unitOfWork: true, abandoned: true }),
     {
       provide: SELLER_PURGE_MARK,
       inject: [SellerWasPurged],
@@ -2945,6 +2948,7 @@ const REVIEW_DECISION_PORTS = {
     UNREGISTERED_SELLERS_TOPIC,
     SELLER_DRAFT_WORK,
     SELLER_PURGE_MARK,
+    PurgeMarkOfSeller,
     // platform/ai's seller-switch port (ADR-0019 decision 7), bound by AiModule.register.
     SELLER_AI_SWITCH,
     APPROVED_SELLER_ZONES,
