@@ -3,6 +3,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketId } from '@mondapac/shared-kernel';
 import { uuidV7 } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
+import { PrismaBrandReader } from '../../src/modules/catalog/infrastructure/prisma-brand.reader';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
 import { Product } from '../../src/modules/catalog/domain/product';
 import { configurableProductType } from '../../src/modules/catalog/domain/product-types/configurable';
@@ -170,6 +171,27 @@ describe.each(TEST_MARKETS)('catalog products in market %s (database integration
     expect(found?.state).toEqual(product.state);
     expect(found?.persistedVersion).toBe(1);
     expect(found?.state.variants).toHaveLength(1);
+  });
+
+  it("stores the seller's own-brand mark on and off, so the seller may propose a brand", async () => {
+    const product = newProduct(market.marketId, {
+      code: await inUnit(() => repository.nextProductCode(market)),
+    });
+    await inUnit(() => repository.add(market, product));
+    const { id, ownerSellerId } = product.state;
+    const brands = new PrismaBrandReader(persistence.service);
+    const mayPropose = () =>
+      inUnit(() => brands.sellerHasOwnBrandProduct(market, ownerSellerId as Id<'Seller'>));
+    expect(await mayPropose()).toBe(false);
+
+    for (const ownBrand of [true, false]) {
+      const loaded = (await inUnit(() => repository.findById(market, id)))!;
+      expect(loaded.setOwnBrand({ ownBrand, now: T1 })).toEqual({ ok: true, value: true });
+      await inUnit(() => repository.save(market, loaded));
+
+      expect((await inUnit(() => repository.findById(market, id)))?.state).toEqual(loaded.state);
+      expect(await mayPropose()).toBe(ownBrand);
+    }
   });
 
   it('does not find a product of another Market, nor an unknown id', async () => {

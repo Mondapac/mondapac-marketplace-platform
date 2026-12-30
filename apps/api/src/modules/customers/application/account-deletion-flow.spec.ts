@@ -695,7 +695,7 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       foodPreferences.save(market, {
         accountId,
         sealed: 'v1.sealed',
-        consentVersion: 'food-preferences-1',
+        consentVersion: 'food-preferences-2',
         consentSource: 'account',
         consentedAt: T0,
         createdAt: T0,

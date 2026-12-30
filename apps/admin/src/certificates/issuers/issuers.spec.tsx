@@ -116,6 +116,20 @@ describe('issuers list', () => {
     expect(screen.getAllByText('Halal').length).toBe(2);
   });
 
+  it('puts each value under its own heading', () => {
+    wrap(
+      <IssuersTable zone="Australia/Brisbane" rows={[row()]} typeNames={names} morePages={false} />,
+    );
+    const cells = within(screen.getAllByRole('row')[1]!).getAllByRole('cell');
+    const under = (heading: string) =>
+      cells[screen.getAllByRole('columnheader').findIndex((head) => head.textContent === heading)]
+        ?.textContent;
+    expect(under('Issuer')).toBe('Halal Certification Authority');
+    expect(under('State')).toBe('Proposed');
+    expect(under('Type')).toBe('Halal');
+    expect(under('Accreditation number')).toBe('HCA-0042');
+  });
+
   it('opens an issuer from its Actions menu', () => {
     wrap(
       <IssuersTable zone="Australia/Brisbane" rows={[row()]} typeNames={names} morePages={false} />,

@@ -1,4 +1,4 @@
-# Staging pilot deployment (single EC2 instance + docker-compose, john's cost-minimal choice over
+# Staging pilot deployment (single EC2 instance + docker-compose, the owner's cost-minimal choice over
 # managed services): runs Postgres, Redis, ClamAV and the four app images (api, admin, seller,
 # web) on one host. NOT the Phase 7 production design (docs/design/data/platform.md 10.7 is still
 # open); treat this as a staging-only simplification until that lands:
@@ -130,6 +130,9 @@ services:
       # Keys saved in the admin panel (ADR-0080): off until both are set in .env.production.
       - CONNECTION_KEY_WRAPPER
       - CONNECTION_KEY_KMS_KEY_ARN
+      # AI break-glass (ADR-0026 decision 8): "true" keeps every AI capability off, whatever the panel
+      # says. It never turns AI on. Left out of the container while unset.
+      - AI_KILL_SWITCH
       # Address search (Mapbox): the value it had as the seller panel's own.
       - MAPBOX_SEARCH_TOKEN=${SELLER_MAPBOX_SEARCH_TOKEN:-}
       - OBJECT_STORE_S3_BUCKET

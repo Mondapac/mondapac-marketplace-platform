@@ -54,7 +54,7 @@ const answers: Record<string, unknown> = {
   },
   'customers/me/food-preferences': {
     saved: true,
-    consentVersion: 'food-preferences-1',
+    consentVersion: 'food-preferences-2',
     consentedAt: '2026-12-01T00:00:00.000Z',
     updatedAt: '2026-12-01T00:00:00.000Z',
     diets: [],

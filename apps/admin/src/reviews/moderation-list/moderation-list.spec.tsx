@@ -195,6 +195,28 @@ describe('Review moderation list: page numbers and views', () => {
     expect(screen.getByText('Blocked word · Political, Web address')).toBeTruthy();
   });
 
+  it('names every trust signal in words, never by its code', async () => {
+    serve(() =>
+      pageOf([
+        row({
+          signalCodes: [
+            'delivered-too-fast',
+            'burst-of-new-reviewers',
+            'same-address-as-seller',
+            'same-payment-fingerprint',
+          ],
+        }),
+      ]),
+    );
+    mount();
+    await findRow();
+    expect(
+      screen.getByText(
+        'Delivered very soon after payment, Many first-time reviewers for this seller in one day, Same address as the seller, Same payment method as the seller',
+      ),
+    ).toBeTruthy();
+  });
+
   it('shows the view counts and sends the view, back on page 1', async () => {
     serve(() => pageOf([row()], { total: 80 }));
     mount();

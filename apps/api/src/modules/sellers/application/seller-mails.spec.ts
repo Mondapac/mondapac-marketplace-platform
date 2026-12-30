@@ -81,6 +81,8 @@ it('locks decisions, promises, what happens to an application and what AI is giv
       'other-activities',
       'reason',
     ],
+    'sellers.application-reminder unfinished': ['stop', 'limit', 'account-line', 'footer'],
+    'sellers.application-reminder ready': ['stop', 'limit', 'account-line', 'footer'],
     'sellers.area-waiting-confirm': ['request', 'promise', 'not-confirmed', 'leave', 'footer'],
     'sellers.area-open': ['open', 'one-email', 'footer'],
     'sellers.ai-access-enabled': ['decision', 'check-text', 'data-used', 'optional'],

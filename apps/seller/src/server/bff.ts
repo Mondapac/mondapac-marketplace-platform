@@ -291,6 +291,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'identity/seller/second-factor/recovery-codes',
     // Anonymous: the one-time token of the owner's reset link is in the body (slice 12, A11).
     'identity/seller/second-factor/reset/confirm',
+    // Anonymous: the token of a reminder mail's link is in the body (seller sign-up PR 4.1).
+    'sellers/application-reminders/stop',
     'identity/seller/sign-out',
     'identity/seller/team/invitations',
     // The owner's one confirmation of "Update team access"; body `{revision}`.

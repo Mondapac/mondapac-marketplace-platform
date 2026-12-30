@@ -14,7 +14,7 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'account.auth.code.start-note',
   'account.auth.code.welcome.agree',
   'account.auth.social-agree',
-  'account.food.consent',
+  'account.food.consent-2',
   'checkout.agree-account',
   'checkout.agree-order',
   'info-page.english-only',

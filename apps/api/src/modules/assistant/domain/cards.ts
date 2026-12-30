@@ -293,7 +293,17 @@ export type AssistantNotice =
   | 'unavailable'
   | 'refused'
   | 'tool-failed'
-  | 'blocked-word';
+  | 'blocked-word'
+  | 'food-consent';
+
+/**
+ * Notices shown to the buyer but never stored with the conversation: the text of a stored message
+ * is sealed, its notice codes are not, and this one says that the buyer saved food preferences.
+ */
+const NEVER_STORED: ReadonlySet<AssistantNotice> = new Set(['food-consent']);
+
+export const storedNotices = (notices: Iterable<AssistantNotice>): AssistantNotice[] =>
+  [...notices].filter((notice) => !NEVER_STORED.has(notice));
 
 /**
  * The kind of every card in a reply, as stored with it (ids only, no text). A cart-action card is

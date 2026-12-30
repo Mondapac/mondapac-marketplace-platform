@@ -1,5 +1,6 @@
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import type { FoodProfilePurpose } from '../domain/food-preferences';
 
 export type CustomerLastOrderFailure =
   | AccessDenied
@@ -45,6 +46,11 @@ export interface SellerOrderCustomer {
  */
 export type OwnFoodPreferences =
   | { readonly status: 'none' }
+  /**
+   * A profile is kept, but the buyer agreed to a text that does not name the purpose asked. Never
+   * treat it as `none`: plan nothing and ask the buyer to agree again.
+   */
+  | { readonly status: 'consent-outdated' }
   | {
       readonly status: 'saved';
       readonly allergens: readonly {
@@ -162,13 +168,14 @@ export interface CustomersReadFacade {
   ): Promise<Result<boolean, DeliveryAddressSavedFailure>>;
 
   /**
-   * The signed-in buyer's own food preferences (DA5), for the cart warning and the assistant. Rule
-   * `own-resources`, a customer session only. The profile is health-related data: use it only for
+   * The signed-in buyer's own food preferences (DA5), for the one purpose named: the kept consent
+   * must cover it. Rule `own-resources`, a customer session only. The profile is health-related data: use it only for
    * the buyer's own view (never "For you", promotions, analytics, a seller or a log; codes only).
    * Any failure: the caller fails closed (it cannot check, never "no clash").
    */
   ownFoodPreferences(
     context: CallContext,
+    purpose: FoodProfilePurpose,
   ): Promise<Result<OwnFoodPreferences, OwnFoodPreferencesFailure>>;
 }
 

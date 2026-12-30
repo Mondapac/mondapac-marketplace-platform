@@ -44,8 +44,12 @@ async function settle(page) {
 
 async function signIn(page, app, who) {
   await page.goto(`${ORIGINS[app]}${app === 'web' ? '/account' : '/sign-in'}`);
-  await page.getByLabel(/email/i).first().fill(emailOf(app, who));
+  const email = page.getByLabel(/email/i).first();
+  await email.fill(emailOf(app, who));
+  // The buyer site asks for an emailed code first; the samples log in with their password.
+  if (app === 'web') await page.getByText('Use password instead').click();
   const password = page.locator('input[type=password]').first();
+  if ((await email.inputValue()) === '') await email.fill(emailOf(app, who));
   await password.fill(PASSWORD);
   await password.press('Enter');
   if (app === 'admin') {
@@ -55,6 +59,14 @@ async function signIn(page, app, who) {
   }
   if (app === 'web') await settle(page);
   else await page.waitForURL((url) => !url.pathname.startsWith('/sign-in'));
+}
+
+/** Answers the cookie bar of the buyer site, so that it covers no picture. */
+async function answerCookies(page) {
+  await page.goto(ORIGINS.web);
+  const answer = page.getByRole('button', { name: 'Necessary only' });
+  await answer.click();
+  await answer.waitFor({ state: 'hidden' });
 }
 
 async function save(page, shot) {
@@ -112,6 +124,7 @@ try {
     const page = await context.newPage();
     page.setDefaultTimeout(15_000);
     try {
+      if (app === 'web') await answerCookies(page);
       if (who !== '') await signIn(page, app, who);
       for (const shot of list) {
         try {

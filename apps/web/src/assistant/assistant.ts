@@ -225,7 +225,8 @@ export type AssistantNotice =
   | 'unavailable'
   | 'refused'
   | 'tool-failed'
-  | 'blocked-word';
+  | 'blocked-word'
+  | 'food-consent';
 
 const NOTICES: readonly AssistantNotice[] = [
   'see-cards',
@@ -238,6 +239,7 @@ const NOTICES: readonly AssistantNotice[] = [
   'refused',
   'tool-failed',
   'blocked-word',
+  'food-consent',
 ];
 
 const PAGES: readonly SitePage[] = [

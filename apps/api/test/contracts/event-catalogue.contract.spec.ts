@@ -449,6 +449,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'sellers.ai-access-notice',
       // Seller sign-up journey PR 0.1: the receipt of a submitted application.
       'sellers.application-receipt-mail',
+      // Seller sign-up journey PR 4.1: the reminder of an unfinished application.
+      'sellers.application-reminder-mail',
       // Multi-culture package 2 (ADR-0048): a new seller's default "universal" cultures.
       'sellers.apply-signup-cultures',
       // Seller sign-up journey PR 1.4: the mail that confirms an address of the waiting list.

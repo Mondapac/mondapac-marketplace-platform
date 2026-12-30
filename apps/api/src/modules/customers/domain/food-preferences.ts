@@ -42,7 +42,27 @@ export const FOOD_ALLERGENS_MAX = PREFERENCE_ALLERGENS.length;
  * The version of the consent text the buyer agrees to. A new text gets a new version; a save
  * that names another version is refused, so every stored consent names the text the buyer saw.
  */
-export const FOOD_CONSENT_VERSION = 'food-preferences-1';
+export const FOOD_CONSENT_VERSION = 'food-preferences-2';
+
+/** Every version a kept consent may name, oldest first. A kept version is never raised in code. */
+export const FOOD_CONSENT_VERSIONS = ['food-preferences-1', FOOD_CONSENT_VERSION] as const;
+
+/** What another module may ask the profile for; each needs a consent whose text named it. */
+export const FOOD_PROFILE_PURPOSES = ['assistant-basket'] as const;
+export type FoodProfilePurpose = (typeof FOOD_PROFILE_PURPOSES)[number];
+
+/**
+ * The consent texts that cover each purpose, as an exact list: a new text is added here by hand.
+ * `food-preferences-1` named only the warnings while the buyer shops (which the buyer's own page
+ * reads as its owner); `food-preferences-2` also names the basket the assistant plans.
+ */
+const CONSENT_COVERS: Readonly<Record<FoodProfilePurpose, ReadonlySet<string>>> = {
+  'assistant-basket': new Set(['food-preferences-2']),
+};
+
+/** Whether a kept consent covers this use; an unknown version or purpose does not. */
+export const consentCovers = (version: string, purpose: FoodProfilePurpose): boolean =>
+  Object.hasOwn(CONSENT_COVERS, purpose) && CONSENT_COVERS[purpose].has(version);
 
 /**
  * Where the consent was given: the account page, or (later) the assistant's "save this?" question.

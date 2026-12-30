@@ -28,5 +28,11 @@ apps/api/src/generated/
 docs/future-enhancements/_generated/
 __pycache__/
 
+# Database dumps (they hold personal data, and this repository is public)
+*.dump
+*.dump.*
+*.pgdump
+*.sql.gz
+
 # Redis snapshot written by a local redis-server
 dump.rdb

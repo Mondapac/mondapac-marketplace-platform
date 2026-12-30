@@ -79,6 +79,7 @@ const saved = (allergens: { code: string; level: string }[]) => ({
   status: 200,
   body: {
     saved: true,
+    // The older text covered these warnings: they go on without a new OK.
     consentVersion: 'food-preferences-1',
     consentedAt: '2026-12-19T10:00:00Z',
     updatedAt: '2026-12-19T11:00:00Z',
@@ -276,7 +277,7 @@ describe('the cart warning', () => {
   it('shows nothing without saved preferences, signed out or in the sample store', async () => {
     answers['GET customers/me/food-preferences'] = {
       status: 200,
-      body: { saved: false, consentVersion: 'food-preferences-1' },
+      body: { saved: false, consentVersion: 'food-preferences-2' },
     };
     draw();
     await waitFor(() => expect(calls('food-preferences')).toHaveLength(1));

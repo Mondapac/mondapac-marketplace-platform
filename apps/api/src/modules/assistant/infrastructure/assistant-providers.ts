@@ -82,7 +82,7 @@ import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
 import { ServiceAssistantTools } from './service-assistant-tools';
 import { FacadeSellerAssistantTools } from './facade-seller-assistant-tools';
-import { FacadeBasketSources } from './facade-basket-sources';
+import { FacadeBasketSources, profileForBasket } from './facade-basket-sources';
 import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
@@ -297,15 +297,10 @@ export const assistantProviders: readonly FactoryProvider[] = [
               dietFacts: (context, offerIds) =>
                 catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
               profile: async (context) => {
-                const read = await customers.ownFoodPreferences(context);
-                if (!read.ok) return read;
-                return ok(
-                  read.value.status === 'saved'
-                    ? { allergens: read.value.allergens, diets: read.value.diets }
-                    : null,
-                );
+                const read = await customers.ownFoodPreferences(context, 'assistant-basket');
+                return read.ok ? profileForBasket(read.value) : read;
               },
-              display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
+              display: (context) => settings.foodDataSettings(context),
             },
           ),
         ),

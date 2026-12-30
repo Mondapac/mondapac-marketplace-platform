@@ -37,7 +37,8 @@ whole reply: `conversation {id}`, one `card` per card, one `text {text}` per che
   `see-certification` (a certification sentence was dropped), `tool-failed`, `unavailable` (the
   model failed or timed out: a support card comes with it), `refused`, `cart-actions-not-ready`
   (the Market's scope is `read-only`), `cart-sign-in` (a cart line or the cart was asked for by a
-  buyer who is not signed in; the cart page link comes with it), `support-form-not-ready`.
+  buyer who is not signed in; the cart page link comes with it), `support-form-not-ready`,
+  `food-consent` (see "Diet and allergy basket"; shown once, never stored).
 
 ## What the model gets and does
 
@@ -397,7 +398,18 @@ nothing below runs and `plan_basket` plans as in stage 1.
   alternatives and its options see only what is kept, so a left-out product is never picked,
   offered or swapped in. The kept candidates are the same objects (stage 2 fields pass through).
 - **Failure**: an unreadable profile (signed in) or any unreadable `dietFacts` batch fails the plan
-  (`tool-failed`); a diet asked while the Market shows no food facts answers "not available"
+  (`tool-failed`). Food preferences saved under a consent text that does not name the basket
+  (customers `consent-outdated`) plan nothing either, before any search and whatever the buyer asks
+  now: the model reads the same answer as for any failed plan, and the buyer gets the fixed notice
+  `food-consent` with a link to Food preferences. That notice is never stored with the conversation
+  (`storedNotices`), because notice codes are not sealed. The real-model case
+  `real-plan-needs-consent` checks that the model builds no basket from single searches instead; it
+  has not been run yet: before `dietBasket` is switched on, run the whole set again on AU and ZZ, also
+  when an older pass of the same prompt version is recorded. The consent text promises that saved
+  foods are left out of a planned basket, so where buyers can save food preferences switch
+  `dietBasket` on together with "Basket proposals from a list", never after it, and keep
+  `food-buyer-display` on. A failed read of that display switch fails the plan of a signed-in buyer. Before an API
+  release is rolled back, switch `dietBasket` off: the older API does not look at the consent version. A diet asked while the Market shows no food facts answers "not available"
   without a card.
 - **Card**: `basket-proposal` gains `diet` (only when a filter applied): `allergens [{ code, level,
   source }]`, `diets [{ code, source }]`, `relaxed`, `excludedNotRecorded`, `excludedNotMatching`

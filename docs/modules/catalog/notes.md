@@ -1553,3 +1553,10 @@ deleted Offers, which no index by seller covers; the index waits for volume (`FE
 `SellersSellerEligibilityReader` reads `approved` of `sellingEligibility`: the seller's product pages, imports and the review of
 its products and Offers go on while its GST status closes it for buying. Whether a buyer sees or buys an Offer is `eligible`, which
 `search` and `cart` ask themselves, and checkout asks `cart` for its lines.
+
+## The own-brand mark is stored (2026-12-30)
+
+`PUT catalog/seller/products/:id/own-brand` answered 200, but `PrismaProductRepository.save` left `own_brand` out of its
+update, so the mark was lost and every `POST catalog/seller/brands` was refused with `brand.own-brand-required`. `save` now
+writes it. The unit and HTTP tests used in-memory repositories; the round trip on PostgreSQL, up to the check that lets the
+seller propose, is in `test/db/catalog-products.db-spec.ts`. A field the aggregate can change belongs in `save` and in that file.

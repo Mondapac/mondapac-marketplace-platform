@@ -40,6 +40,7 @@ describe('relay second-factor paths', () => {
     'identity/seller/second-factor/remove',
     'identity/seller/second-factor/recovery-codes',
     'identity/seller/second-factor/reset/confirm',
+    'sellers/application-reminders/stop',
     'identity/seller/step-up/verify',
   ])('forwards POST %s', async (path) => {
     const upstream = upstreamOk();
