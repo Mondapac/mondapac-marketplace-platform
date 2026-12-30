@@ -14,7 +14,7 @@ import {
 } from '@mondapac/ui';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import { Fragment, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
@@ -96,11 +96,12 @@ export function ConnectionPanel({
     readonly tone: 'attention' | 'critical';
     readonly text: string;
   } | null>(null);
-  // Counts the changes that went through, here or by someone else. The form or button that was used is often gone by then, so
-  // the heading of the key takes the focus.
+  // Counts the changes that went through, here or by someone else. The form or button that was used
+  // is often gone by then, so the heading of the key takes the focus, in the same step that shows the
+  // change: a later effect would leave the admin without focus till then.
   const heading = useRef<HTMLHeadingElement>(null);
   const [changes, setChanges] = useState(0);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const at = document.activeElement;
     if (changes > 0 && (at === null || at === document.body)) heading.current?.focus();
   }, [changes]);

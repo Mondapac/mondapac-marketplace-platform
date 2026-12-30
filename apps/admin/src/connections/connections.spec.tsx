@@ -440,6 +440,26 @@ describe('a service without a key', () => {
     expect(document.body.innerHTML).not.toContain(GUID);
   });
 
+  it('has the focus on the heading as soon as the change of another admin shows', async () => {
+    answers(SAVED, refused('settings.conflict'));
+    mount();
+    fireEvent.change(guid(), { target: { value: GUID } });
+    // The form goes away with the pressed button. Read right after the change of the page, before
+    // anything React left for later: a wait would hide a moment without focus.
+    const focused = new Promise<Element | null>((resolve) => {
+      const seen = new MutationObserver(() => {
+        if (screen.queryByText(/Someone changed this first/) === null) return;
+        seen.disconnect();
+        resolve(document.activeElement);
+      });
+      seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+    });
+    screen.getByRole('button', { name: 'Test and save' }).focus();
+    press('Test and save');
+    const at = await focused;
+    expect(at).toBe(screen.getByRole('heading', { name: 'Key' }));
+  });
+
   it('has no form where this server keeps no keys', () => {
     mount({ ...EMPTY, blockedBy: 'settings.connections-no-key-store' });
     expect(screen.getByText(/isn't set up to keep keys yet/)).toBeTruthy();
