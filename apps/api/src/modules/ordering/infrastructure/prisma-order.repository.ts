@@ -1506,6 +1506,23 @@ export class PrismaOrderRepository implements OrderRepository {
     });
   }
 
+  async firstPaidAt(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<string, Temporal.Instant>> {
+    const rows = await this.prisma.tx(market).orderingSellerOrder.groupBy({
+      by: ['sellerId'],
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        paidAt: { not: null },
+        cancelledAt: null,
+      },
+      _min: { paidAt: true },
+    });
+    return new Map(rows.map((row) => [row.sellerId, toInstant(row._min.paidAt!)]));
+  }
+
   countOrdersPlacedIn(
     market: MarketContext,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],

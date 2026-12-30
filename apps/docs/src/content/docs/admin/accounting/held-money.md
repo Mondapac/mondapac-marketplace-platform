@@ -1,7 +1,7 @@
 ---
 title: See held money and what to do about it
 description: Find the money that waits on its way to a seller, see why it waits, release a hold or remind the seller.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/held-money
 sources:
@@ -45,7 +45,7 @@ A blocked seller leaves the list after the next payout run that can pay. Until t
 | **Bank change waiting period** | Nothing. It ends on the date in the row |
 | **Payment disputed** | Open the dispute. The hold ends with the dispute |
 | **Refund in progress** | Nothing, or open the order. The hold ends with the refund |
-| **Admin review** | Finish your review, then release the hold |
+| **Admin review** | Finish your review, then release the hold. The system places one too, when a [seller has no payout account](/admin/sellers/sellers-without-a-payout-account/) for a long time. That is off by default. You release it in the same way |
 | **Bank change** | Release it if an admin placed it. If the system placed it, it ends by itself |
 | **Seller suspended** | Open the seller. This hold never ends by itself |
 

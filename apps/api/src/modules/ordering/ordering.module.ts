@@ -188,6 +188,7 @@ import { ConfirmPayment } from './application/use-cases/confirm-payment.use-case
 import { OwnOpenOrdersBetween } from './application/use-cases/own-open-orders-between.use-case';
 import { SellerHealthCountsQuery } from './application/use-cases/seller-health-counts.use-case';
 import { OrdersPlacedIn } from './application/use-cases/orders-placed-in.use-case';
+import { FirstPaidOrders } from './application/use-cases/first-paid-orders.use-case';
 import { SellerOrdersPlacedIn } from './application/use-cases/seller-orders-placed-in.use-case';
 import { MyDeliveredSellerOrders } from './application/use-cases/my-delivered-seller-orders.use-case';
 import { SellerOrderCustomerNames } from './application/use-cases/seller-order-customer-names.use-case';
@@ -934,6 +935,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
       MyDeliveredSellerOrders,
       SellerHealthCountsQuery,
       SellerOrdersPlacedIn,
+      FirstPaidOrders,
       OrdersPlacedIn,
       OwnOpenOrdersBetween,
       BookAcceptedCarrierDelivery,
@@ -1329,6 +1331,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         CompareOrderContact,
         ComparablePaymentsQuery,
         SellerOrdersPlacedIn,
+        FirstPaidOrders,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1360,6 +1363,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         contactComparison: CompareOrderContact,
         comparable: ComparablePaymentsQuery,
         placedIn: SellerOrdersPlacedIn,
+        firstPaid: FirstPaidOrders,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1391,6 +1395,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
           contactComparison,
           comparable,
           placedIn,
+          firstPaid,
         ),
     },
     {

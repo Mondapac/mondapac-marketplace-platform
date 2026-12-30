@@ -1,7 +1,7 @@
 ---
 title: Check a seller's Stripe account
 description: See which sellers can receive money, read an account at Stripe again, and remind a seller who has not finished.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/payout-accounts
   - admin:/payout-accounts/[sellerId]

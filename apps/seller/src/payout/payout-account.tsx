@@ -14,7 +14,7 @@ import {
   type StepUpCodeOutcome,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstant, known } from '../catalog/format.ts';
 import { CODE_LENGTH, useStepUpCodeLabels } from '../step-up/step-up.tsx';
@@ -52,11 +52,14 @@ export function PayoutAccountView({
   csrfToken,
   canManage,
   back,
+  notice,
 }: {
   readonly initial: PayoutAccount;
   readonly csrfToken: string;
   readonly canManage: boolean;
   readonly back: StripeReturn;
+  /** What follows while the account is not ready; it may draw nothing. */
+  readonly notice?: ReactNode;
 }) {
   const t = useTranslations('payout');
   const locale = useLocale();
@@ -136,7 +139,13 @@ export function PayoutAccountView({
     <SettingsPage
       title={t('title')}
       banner={
-        banners.length === 0 ? undefined : <div className="flex flex-col gap-3">{banners}</div>
+        banners.length === 0 && notice === undefined ? undefined : (
+          // The notice may draw nothing: no empty gap above the page then.
+          <div className="flex flex-col gap-3 empty:hidden">
+            {notice}
+            {banners}
+          </div>
+        )
       }
     >
       <SettingsSection title={t('status.title')}>

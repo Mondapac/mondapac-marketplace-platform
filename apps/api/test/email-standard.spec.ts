@@ -26,6 +26,7 @@ import {
   areaOpenMail,
   areaWaitingConfirmMail,
   changesRequestedMail,
+  payoutAccountMail,
   sellerTermsMail,
   taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
@@ -583,6 +584,22 @@ function sellerNoticeSamples(): Sample[] {
         ),
         state,
       ),
+    ),
+    ...(['asked', 'asked-stops', 'reminder', 'reminder-stops', 'stopped', 'review'] as const).map(
+      (state) =>
+        account(
+          `sellers-payout-account-${state}`,
+          'sellers.payout-account',
+          payoutAccountMail(
+            {
+              state,
+              lastDay: 'Tuesday 26 January (AEST)',
+              signInPage: 'https://seller.au.mondapac.test/sign-in',
+            },
+            NO_EDITED_TEXTS,
+          ),
+          state,
+        ),
     ),
     account(
       'sellers-area-waiting-confirm',

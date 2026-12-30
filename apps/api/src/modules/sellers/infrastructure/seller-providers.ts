@@ -249,6 +249,17 @@ import {
   type TermsAcceptancePolicy,
   type TermsRequestRepository,
 } from '../application/ports/terms-requests';
+import {
+  PAYOUT_ACCOUNT_CASE_REPOSITORY,
+  PAYOUT_ACCOUNT_FACTS,
+  PAYOUT_ACCOUNT_POLICY,
+  type PayoutAccountCaseRepository,
+  type PayoutAccountFactsReader,
+  type PayoutAccountPolicy,
+} from '../application/ports/payout-account-cases';
+import { FacadePayoutAccountPolicy } from './facade-payout-account-policy';
+import { LateBoundPayoutAccountFacts } from './late-bound-payout-account-facts';
+import { PrismaPayoutAccountCaseRepository } from './prisma-payout-account-case.repository';
 import { FacadeTermsAcceptancePolicy } from './facade-terms-acceptance-policy';
 import { PrismaTermsRequestRepository } from './prisma-terms-request.repository';
 import { PrismaTaxEvidenceRepository } from './prisma-tax-evidence.repository';
@@ -682,6 +693,22 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): TermsRequestRepository =>
       new PrismaTermsRequestRepository(prisma),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_POLICY,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): PayoutAccountPolicy =>
+      new FacadePayoutAccountPolicy(settings),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_FACTS,
+    useFactory: (): PayoutAccountFactsReader => new LateBoundPayoutAccountFacts(),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_CASE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutAccountCaseRepository =>
+      new PrismaPayoutAccountCaseRepository(prisma),
   },
   {
     provide: BUYING_GATE_POLICY,

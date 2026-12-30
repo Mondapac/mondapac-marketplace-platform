@@ -182,6 +182,7 @@ model SellersSellerFile {
   healthRequests                 SellersSellerHealthRequest[]
   buyingGateState                SellersBuyingGateState?
   termsRequests                  SellersTermsRequest[]
+  payoutAccountCases             SellersPayoutAccountCase[]
 
   /// The target of composite foreign keys, and the batch read of sellerSummaries (S3).
   @@unique([marketId, sellerId])
@@ -488,8 +489,8 @@ model SellersBuyingGateState {
   marketId     String            @map("market_id") @db.VarChar(8)
   tenantId     String            @map("tenant_id")
   sellerId     String            @map("seller_id") @db.Uuid
-  /// no-answer | not-settled | difference-overdue | not-registered | terms-not-accepted (CHECK); NULL:
-  /// open again.
+  /// no-answer | not-settled | difference-overdue | not-registered | terms-not-accepted |
+  /// no-payout-account (CHECK); NULL: open again.
   closedReason String?           @map("closed_reason")
   changedAt    DateTime          @map("changed_at") @db.Timestamptz(6)
   version      Int
@@ -1456,5 +1457,40 @@ model SellersTermsRequest {
   @@index([marketId, sellerId, askedAt])
   /// Unique, partial (hand-written): (market_id, seller_id) WHERE accepted_at IS NULL AND closed_at IS NULL.
   @@map("terms_requests")
+  @@schema("sellers")
+}
+
+/// An approved seller with paid orders and no payout account (lawyer's answer 8, Seller terms section 3): until
+/// when it can finish it, and what it was told. No amount and no bank or Stripe detail.
+model SellersPayoutAccountCase {
+  id              String            @id @db.Uuid
+  marketId        String            @map("market_id") @db.VarChar(8)
+  tenantId        String            @map("tenant_id")
+  sellerId        String            @map("seller_id") @db.Uuid
+  openedAt        DateTime          @map("opened_at") @db.Timestamptz(6)
+  /// The first moment after the last day to finish the account, in `time_zone`.
+  dueAt           DateTime          @map("due_at") @db.Timestamptz(6)
+  /// When a person is asked to review the case.
+  reviewAt        DateTime          @map("review_at") @db.Timestamptz(6)
+  /// The seller's own zone when the case was opened.
+  timeZone        String            @map("time_zone")
+  /// The seller was told that its new sales stop at `due_at`; only ever taken back.
+  stops           Boolean
+  /// Stripe checks what the seller gave: nothing stops meanwhile.
+  checking        Boolean
+  /// When the first mail went out. Null: nobody was told, so sales never stop.
+  toldAt          DateTime?         @map("told_at") @db.Timestamptz(6)
+  remindedAt      DateTime?         @map("reminded_at") @db.Timestamptz(6)
+  stoppedNoticeAt DateTime?         @map("stopped_notice_at") @db.Timestamptz(6)
+  reviewNoticeAt  DateTime?         @map("review_notice_at") @db.Timestamptz(6)
+  /// The account is ready, nothing is owed, or the rule asks for nothing any more.
+  closedAt        DateTime?         @map("closed_at") @db.Timestamptz(6)
+  version         Int
+  sellerFile      SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  /// The history of one seller; and the foreign key.
+  @@index([marketId, sellerId, openedAt])
+  /// Unique, partial (hand-written): (market_id, seller_id) WHERE closed_at IS NULL.
+  @@map("payout_account_cases")
   @@schema("sellers")
 }

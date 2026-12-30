@@ -177,6 +177,21 @@ import {
   TERMS_ACCEPTANCE_POLICY,
   TERMS_REQUEST_REPOSITORY,
 } from './application/ports/terms-requests';
+import { FollowPayoutAccounts } from './application/use-cases/follow-payout-accounts.use-case';
+import { OwnPayoutAccountCase } from './application/use-cases/own-payout-account-case.use-case';
+import { PayoutAccountCaseRead } from './application/use-cases/payout-account-case-read.use-case';
+import { SendPayoutAccountMail } from './application/use-cases/send-payout-account-mail.use-case';
+import {
+  PAYOUT_ACCOUNT_CASE_REPOSITORY,
+  PAYOUT_ACCOUNT_FACTS,
+  PAYOUT_ACCOUNT_POLICY,
+} from './application/ports/payout-account-cases';
+import { followPayoutAccountsJob } from './presentation/jobs/follow-payout-accounts.job';
+import { payoutAccountMailSubscriptions } from './presentation/subscribers/payout-account-mail.subscriptions';
+import {
+  OwnPayoutAccountCaseController,
+  PayoutAccountCaseController,
+} from './presentation/payout-account-case.controller';
 import { askSellerTermsJob } from './presentation/jobs/ask-seller-terms.job';
 import { termsMailSubscriptions } from './presentation/subscribers/terms-mail.subscriptions';
 import {
@@ -630,6 +645,9 @@ const PORT = {
   buyingGateStates: BUYING_GATE_STATES,
   termsPolicy: TERMS_ACCEPTANCE_POLICY,
   termsRequests: TERMS_REQUEST_REPOSITORY,
+  payoutAccountPolicy: PAYOUT_ACCOUNT_POLICY,
+  payoutAccountFacts: PAYOUT_ACCOUNT_FACTS,
+  payoutAccountCases: PAYOUT_ACCOUNT_CASE_REPOSITORY,
   unregisteredTopic: UNREGISTERED_SELLERS_TOPIC,
   taxRegistrations: TAX_REGISTRATION_READER,
   approvedNumbers: APPROVED_NUMBER_CHECK_READER,
@@ -806,6 +824,7 @@ const SELLING_ELIGIBILITY_PORTS = {
   accessReader: true,
   policy: true,
   termsPolicy: true,
+  payoutAccountPolicy: true,
 } as const;
 
 /** The ports that say where a seller stands with the Seller terms (lawyer's answer 10). */
@@ -813,6 +832,14 @@ const TERMS_REQUEST_PORTS = {
   unitOfWork: true,
   termsRequests: true,
   termsPolicy: true,
+  clock: true,
+} as const;
+
+/** The ports that say where a seller stands without a payout account (lawyer's answer 8). */
+const PAYOUT_ACCOUNT_CASE_PORTS = {
+  unitOfWork: true,
+  payoutAccountCases: true,
+  payoutAccountPolicy: true,
   clock: true,
 } as const;
 
@@ -961,6 +988,8 @@ const REVIEW_DECISION_PORTS = {
     OwnSellerHealthController,
     OwnBuyingStatusController,
     OwnTermsRequestController,
+    OwnPayoutAccountCaseController,
+    PayoutAccountCaseController,
     SellerTermsController,
     OwnTaxRegistrationController,
     StoreSettingsController,
@@ -1602,6 +1631,7 @@ const REVIEW_DECISION_PORTS = {
       buyingGateStates: true,
       sellingFacts: true,
       termsPolicy: true,
+      payoutAccountPolicy: true,
       outbox: true,
       ids: true,
     }),
@@ -1630,6 +1660,25 @@ const REVIEW_DECISION_PORTS = {
       clock: true,
     }),
     useCaseProvider(SellerTermsRead, { ...TERMS_REQUEST_PORTS, files: true }),
+    useCaseProvider(FollowPayoutAccounts, {
+      ...PAYOUT_ACCOUNT_CASE_PORTS,
+      buyingGateStates: true,
+      sellingFacts: true,
+      accessReader: true,
+      payoutAccountFacts: true,
+      outbox: true,
+      ids: true,
+    }),
+    useCaseProvider(SendPayoutAccountMail, {
+      ...PAYOUT_ACCOUNT_CASE_PORTS,
+      payoutAccountFacts: true,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    useCaseProvider(OwnPayoutAccountCase, PAYOUT_ACCOUNT_CASE_PORTS),
+    useCaseProvider(PayoutAccountCaseRead, { ...PAYOUT_ACCOUNT_CASE_PORTS, files: true }),
     // Tax section PR 4.1: what a seller reports about its own registration.
     useCaseProvider(OwnTaxRegistrationRead, {
       unitOfWork: true,
@@ -2856,6 +2905,7 @@ const REVIEW_DECISION_PORTS = {
         PurgeTaxEvidence,
         SweepBuyingGate,
         AskSellerTerms,
+        FollowPayoutAccounts,
         RecheckRegisters,
         SeedSellerCultures,
         SeedServiceAreas,
@@ -2872,6 +2922,7 @@ const REVIEW_DECISION_PORTS = {
         purgeTaxEvidence: PurgeTaxEvidence,
         sweepBuyingGate: SweepBuyingGate,
         askSellerTerms: AskSellerTerms,
+        followPayoutAccounts: FollowPayoutAccounts,
         recheckRegisters: RecheckRegisters,
         seedCultures: SeedSellerCultures,
         seedAreas: SeedServiceAreas,
@@ -2887,6 +2938,7 @@ const REVIEW_DECISION_PORTS = {
         purgeTaxEvidenceJob(purgeTaxEvidence),
         sweepBuyingGateJob(sweepBuyingGate),
         askSellerTermsJob(askSellerTerms),
+        followPayoutAccountsJob(followPayoutAccounts),
         recheckRegistersJob(recheckRegisters),
         seedSellerCulturesJob(seedCultures),
         seedServiceAreasJob(seedAreas),
@@ -2905,6 +2957,7 @@ const REVIEW_DECISION_PORTS = {
         SendApplicationReceiptMail,
         SendChangesRequestedMail,
         SendTermsMail,
+        SendPayoutAccountMail,
         SendTaxDifferenceMail,
       ],
       (
@@ -2917,6 +2970,7 @@ const REVIEW_DECISION_PORTS = {
         applicationReceiptMail: SendApplicationReceiptMail,
         changesRequestedMail: SendChangesRequestedMail,
         termsMail: SendTermsMail,
+        payoutAccountMail: SendPayoutAccountMail,
         taxDifferenceMail: SendTaxDifferenceMail,
       ) => [
         ...sellerFileSubscriptions(createFile, afterSubmission, applySignupCultures),
@@ -2926,6 +2980,7 @@ const REVIEW_DECISION_PORTS = {
         ...applicationReceiptMailSubscriptions(applicationReceiptMail),
         ...changesRequestedMailSubscriptions(changesRequestedMail),
         ...termsMailSubscriptions(termsMail),
+        ...payoutAccountMailSubscriptions(payoutAccountMail),
         ...taxDifferenceMailSubscriptions(taxDifferenceMail),
       ],
     ),
@@ -2962,6 +3017,8 @@ const REVIEW_DECISION_PORTS = {
     SELLER_CERTIFICATE_DIRECTORY,
     STORE_CERTIFICATE_LABELS,
     SELLER_HEALTH_SIGNALS,
+    // Bound to payments and ordering by SellerPayoutAccountModule.
+    PAYOUT_ACCOUNT_FACTS,
     STORE_OPEN_ORDERS,
     LATER_ORDER_METHODS,
     SELLERS_CULTURE_DEMOTE_PORT,

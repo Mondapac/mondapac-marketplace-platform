@@ -5,6 +5,8 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { AccessState } from '../../domain/seller-status';
 import { readBuyingGate, type BuyingGateDependencies } from '../buying-gate/read-buying-gate';
 import type { UnregisteredSellersTopic } from '../ports/buying-gate';
+import { stoppedByPayoutAccount } from '../payout-account/payout-account-gate';
+import type { PayoutAccountPolicy } from '../ports/payout-account-cases';
 import type { SellerAccessReader } from '../ports/seller-access-reader';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import type { TermsAcceptancePolicy } from '../ports/terms-requests';
@@ -30,7 +32,7 @@ export type SellingEligibilityAnswer = ReadonlyMap<
   {
     /** May sell now: `approved` and not closed for buying. The field to read. */
     readonly eligible: boolean;
-    /** The same without the tax registration conditions (ADR-0073 decision 3.2) and the Seller terms. */
+    /** The same without the tax registration conditions (ADR-0073 decision 3.2), the Seller terms and the payout account. */
     readonly approved: boolean;
   }
 >;
@@ -50,6 +52,7 @@ export interface SellingEligibilityDependencies extends BuyingGateDependencies {
   readonly accessReader: SellerAccessReader;
   readonly policy: SellerMarketPolicy;
   readonly termsPolicy: TermsAcceptancePolicy;
+  readonly payoutAccountPolicy: PayoutAccountPolicy;
 }
 
 /** The runtime's canonical IANA zone names; an alias, an offset or a wrong case fails closed. */
@@ -78,7 +81,7 @@ const logger = new Logger('SellingEligibility');
 /** Names the fault and the Market, never a seller or a reason. */
 function logGateFault(
   context: CallContext,
-  what: 'read-failed' | 'topic-failed' | 'terms-rule-failed',
+  what: 'read-failed' | 'topic-failed' | 'terms-rule-failed' | 'payout-account-rule-failed',
   error: unknown,
 ): void {
   logger.error({
@@ -123,7 +126,8 @@ const topicOrClosed = (
  *
  * Whether or not that gate is enforced, a seller that did not accept a new version of the Seller terms
  * in time is not `eligible` while the rule `seller-terms-acceptance` stops sales. When that rule cannot
- * be read, a request actor goes on as if it does not stop them: a fault never stops a shop.
+ * be read, a request actor goes on as if it does not stop them: a fault never stops a shop. The same
+ * goes for a seller without a payout account and the rule `seller-payout-account`.
  */
 export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
@@ -204,15 +208,29 @@ export async function sellingEligibilityFor(
     mayAnswerYes(access.get(sellerId), facts.get(sellerId), identifierRequired),
   );
   if (options?.only === 'approved') return ok(answer(new Set(approved), new Set()));
+  const approvedFacts = new Map(approved.map((sellerId) => [sellerId, facts.get(sellerId)!]));
   let stopped: ReadonlySet<Id<'Seller'>> = new Set();
   try {
-    const termsOf = new Map(approved.map((sellerId) => [sellerId, facts.get(sellerId)!]));
-    stopped = await stoppedByTerms(deps.termsPolicy, context, termsOf, deps.clock.now());
+    stopped = await stoppedByTerms(deps.termsPolicy, context, approvedFacts, deps.clock.now());
   } catch (error) {
     logGateFault(context, 'terms-rule-failed', error);
     if (retries) return err({ code: 'sellers.unavailable' });
   }
-  const accepted = approved.filter((sellerId) => !stopped.has(sellerId));
+  let unpayable: ReadonlySet<Id<'Seller'>> = new Set();
+  try {
+    unpayable = await stoppedByPayoutAccount(
+      deps.payoutAccountPolicy,
+      context,
+      approvedFacts,
+      deps.clock.now(),
+    );
+  } catch (error) {
+    logGateFault(context, 'payout-account-rule-failed', error);
+    if (retries) return err({ code: 'sellers.unavailable' });
+  }
+  const accepted = approved.filter(
+    (sellerId) => !stopped.has(sellerId) && !unpayable.has(sellerId),
+  );
   try {
     const rule = await deps.buyingGatePolicy.read(context);
     // A guess is good enough for one request, not for an answer a job acts on.

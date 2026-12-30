@@ -136,3 +136,23 @@ export const sellerTermsMail = (
     { lastDay: facts.lastDay, signInPage: facts.signInPage ?? '' },
     edited,
   );
+
+export type PayoutAccountMailState = keyof (typeof STATE_PARTS)['sellers.payout-account'];
+
+/** A seller with paid orders has no payout account (lawyer's answer 8). */
+export const payoutAccountMail = (
+  facts: {
+    readonly state: PayoutAccountMailState;
+    /** The last day to finish, in the seller's own zone; a text that names no day leaves it out. */
+    readonly lastDay: string;
+    /** The seller panel's sign-in page; without one the mail has no button. */
+    readonly signInPage: string | null;
+  },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'sellers.payout-account',
+    facts.state,
+    { lastDay: facts.lastDay, signInPage: facts.signInPage ?? '' },
+    edited,
+  );

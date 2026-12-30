@@ -597,6 +597,44 @@ export const MAILS = {
       },
     ],
   }),
+  'sellers.payout-account': seller({
+    name: 'Payout account missing',
+    topic: 'account',
+    sentWhen: 'when a seller has paid orders and no payout account',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'asked',
+        sentWhen: 'after the first paid order, when sales do not depend on it',
+        texts: STORE_STATES['sellers.payout-account'].asked,
+      },
+      {
+        id: 'asked-stops',
+        sentWhen: 'after the first paid order, when sales stop without a payout account',
+        texts: STORE_STATES['sellers.payout-account']['asked-stops'],
+      },
+      {
+        id: 'reminder',
+        sentWhen: 'some days before the last day, when sales do not depend on it',
+        texts: STORE_STATES['sellers.payout-account'].reminder,
+      },
+      {
+        id: 'reminder-stops',
+        sentWhen: 'some days before the sales stop',
+        texts: STORE_STATES['sellers.payout-account']['reminder-stops'],
+      },
+      {
+        id: 'stopped',
+        sentWhen: 'when the days are over and the sales have stopped',
+        texts: STORE_STATES['sellers.payout-account'].stopped,
+      },
+      {
+        id: 'review',
+        sentWhen: 'when a person starts to review the case',
+        texts: STORE_STATES['sellers.payout-account'].review,
+      },
+    ],
+  }),
   'sellers.activity-request.approved': sellerTyped(
     STORE_MAILS['sellers.activity-request.approved'],
     {

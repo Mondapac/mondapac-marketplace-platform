@@ -213,6 +213,22 @@ export const SellerTermsNoticeDue = defineEvent({
 });
 
 /**
+ * A seller with paid orders and no payout account is to be told something: until when to finish it, that
+ * the day comes near, that its new sales have stopped, or that a person reviews its case (lawyer's answer
+ * 8). Ids only: the handlers read the case again. The aggregate is the case and its version. Consumers:
+ * sellers (the mail) and commission-payouts (`review`: the hold a person releases).
+ */
+export const SellerPayoutAccountNoticeDue = defineEvent({
+  type: 'sellers.payout-account-notice-due.v1',
+  aggregateType: 'seller-payout-account-case',
+  payload: {
+    caseId: eventField.id(),
+    sellerId: eventField.id(),
+    notice: eventField.enumOf(['asked', 'reminder', 'stopped', 'review'] as const),
+  },
+});
+
+/**
  * A check of the business register opened a difference with the tax answer of an approved seller
  * (ADR-0073 decisions 3.3 and 3.8; tax section PR 1.2). The seller id only: neither answer is in it. Its
  * own aggregate id at version 1. Consumer: `sellers` itself, for the mail to the seller.
@@ -266,6 +282,7 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   HandledAllergensChangedEvent,
   SellerBuyingGateChanged,
   SellerTermsNoticeDue,
+  SellerPayoutAccountNoticeDue,
   TaxRegistrationDiffers,
   SellerFilePurged,
   AreaWaitingRequested,

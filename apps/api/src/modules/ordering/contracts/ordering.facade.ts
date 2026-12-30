@@ -758,6 +758,21 @@ export interface OrderingFacade {
     sellerId: Id<'Seller'>,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<Result<number, SellerOrdersPlacedInFailure>>;
+
+  /**
+   * When the first paid order of each of at most 100 sellers that was not cancelled was paid; a seller
+   * without one is absent. Rule `system`: the job of `sellers` counts the days without a payout account
+   * from it (lawyer's answer 8). Never inside a unit.
+   */
+  firstPaidOrders(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<string, Temporal.Instant>,
+      AccessDenied | { readonly code: 'validation.failed' }
+    >
+  >;
 }
 
 /** Nest token of the {@link OrderingFacade}, provided and exported by `OrderingModule`. */

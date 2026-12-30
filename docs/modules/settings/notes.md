@@ -750,7 +750,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
   `notifications`, `points-notice` by `loyalty`, `plan-notice` by `memberships`. `seller-terms-acceptance` is read by `sellers`
-  (its starting value asks nobody; unreadable, nobody is asked and no seller is stopped or opened), `buyer-terms-notice` by `notifications` (its starting value
+  (its starting value asks nobody; unreadable, nobody is asked and no seller is stopped or opened), and so is
+  `seller-payout-account` (its starting value does nothing; the same when it is unreadable), `buyer-terms-notice` by `notifications` (its starting value
   tells nobody; unreadable, nothing is sent). Each reads through a port of its own,
   before its unit. When a rule is missing or cannot be read, no earlier price shows, no marketing message leaves, and
   nothing is published that would need the notice. `marketing-mail` allows 1 or 2 messages, because

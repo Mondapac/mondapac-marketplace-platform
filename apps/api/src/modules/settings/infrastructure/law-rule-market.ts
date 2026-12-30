@@ -16,6 +16,13 @@ const PLAN_NOTICE_DAYS = 30;
 const MARKETING_MAILS = { maxMessages: 2, perDays: 7 };
 /** Nobody is asked until an admin decides so; then the days the Seller terms promise. */
 const SELLER_TERMS = { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 } as const;
+/** Nothing follows until an admin decides so; then the days the Seller terms promise. */
+const PAYOUT_ACCOUNT = {
+  whenMissing: 'nothing',
+  stopDays: 30,
+  reminderDays: 7,
+  reviewDays: 60,
+} as const;
 /** No customer is told until an admin decides so; then the days the Terms of use promise. */
 const BUYER_TERMS = { whenTermsChange: 'not-told', noticeDays: 14 } as const;
 
@@ -85,6 +92,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'plan-notice': { days: PLAN_NOTICE_DAYS },
       'seller-registration-warning': warning ?? null,
       'seller-terms-acceptance': SELLER_TERMS,
+      'seller-payout-account': PAYOUT_ACCOUNT,
       'buyer-terms-notice': notifications?.termsPage === undefined ? null : BUYER_TERMS,
       'buying-gate': { gate: enforced ? 'on' : 'off', difference },
     },

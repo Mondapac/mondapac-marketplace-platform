@@ -31,6 +31,7 @@ import {
   areaOpenMail,
   areaWaitingConfirmMail,
   changesRequestedMail,
+  payoutAccountMail,
   sellerTermsMail,
   taxDifferenceMail,
 } from '../src/modules/sellers/application/seller-mails';
@@ -349,6 +350,17 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
           NONE,
         ),
       ]),
+    ),
+    ...Object.fromEntries(
+      (['asked', 'asked-stops', 'reminder', 'reminder-stops', 'stopped', 'review'] as const).map(
+        (state) => [
+          `store.payout-account:${state}`,
+          payoutAccountMail(
+            { state, lastDay: 'Tuesday 26 January (AEST)', signInPage: `${PANEL}/sign-in` },
+            NONE,
+          ),
+        ],
+      ),
     ),
     'store.tax-difference-warns': taxDifferenceMail(
       { buying: 'warns', settleBy: 'Sunday 10 January (AEST)', signInPage: `${PANEL}/sign-in` },

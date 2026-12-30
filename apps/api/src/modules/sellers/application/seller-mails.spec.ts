@@ -62,6 +62,12 @@ it('locks decisions, promises, what happens to an application and what AI is giv
         ['subject', 'heading', 'decision', 'effect', 'button-note', 'account-line', 'footer'],
       ]),
     ),
+    ...Object.fromEntries(
+      Object.keys(STATE_PARTS['sellers.payout-account']).map((state) => [
+        `sellers.payout-account ${state}`,
+        ['subject', 'heading', 'decision', 'effect', 'money', 'bank-details', ...end],
+      ]),
+    ),
     'sellers.tax-difference warns': [...difference, ...end],
     'sellers.tax-difference may-close': [...difference, ...end],
     'sellers.tax-difference closed': [...difference, ...end],

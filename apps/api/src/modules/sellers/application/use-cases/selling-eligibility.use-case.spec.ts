@@ -8,6 +8,7 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { FakePayoutAccountPolicy } from '../../../../../test/support/sellers-payout-account-fakes';
 import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -146,6 +147,7 @@ describe.each([
   let access: Access;
   let buyingGate: InMemoryBuyingGate;
   let terms: FakeTermsPolicy;
+  let payoutAccount: FakePayoutAccountPolicy;
   let rule: BusinessIdentifierRule | null;
   let facade: SellersFacadeImplementation;
   let request: SellingEligibility;
@@ -156,6 +158,7 @@ describe.each([
     operatingTimezone: code === 'AU' ? 'Australia/Brisbane' : 'Pacific/Auckland',
     openClaimConflict: false,
     termsDueAt: null,
+    payoutAccountDueAt: null,
   };
   const approvedSeller = (
     facts: Partial<ApprovedSellingFacts> = {},
@@ -182,12 +185,14 @@ describe.each([
     } as unknown as SellerMarketPolicy;
     buyingGate = new InMemoryBuyingGate({ enforced: false });
     terms = new FakeTermsPolicy();
+    payoutAccount = new FakePayoutAccountPolicy();
     const deps = {
       unitOfWork,
       sellingFacts: store,
       accessReader: access,
       policy,
       termsPolicy: terms,
+      payoutAccountPolicy: payoutAccount,
       ...buyingGate.ports(),
       clock,
     };
@@ -308,6 +313,51 @@ describe.each([
     it('stops no shop when the rule cannot be read, and lets a job try again', async () => {
       terms.fails = true;
       const late = approvedSeller({ termsDueAt: now });
+      expect(await answersOf([late])).toEqual([{ eligible: true, approved: true }]);
+      expect(await jobs.execute(system(), { sellerIds: [late] })).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+    });
+  });
+
+  describe('without a payout account (lawyer`s answer 8)', () => {
+    const now = clock.now();
+    const answersOf = async (sellerIds: string[]) => {
+      const result = await request.execute(anonymous(), { sellerIds });
+      if (!result.ok) throw new Error(result.error.code);
+      return [...result.value.values()];
+    };
+
+    it('closes a seller whose days are over, and leaves it approved', async () => {
+      payoutAccount.value = { ...payoutAccount.value, whenMissing: 'stop-sales' };
+      const late = approvedSeller({ payoutAccountDueAt: now });
+      const inTime = approvedSeller({ payoutAccountDueAt: now.add({ seconds: 1 }) });
+      expect(await answersOf([late, inTime, approvedSeller()])).toEqual([
+        { eligible: false, approved: true },
+        { eligible: true, approved: true },
+        { eligible: true, approved: true },
+      ]);
+    });
+
+    it.each(['nothing', 'remind-only'] as const)(
+      'closes nobody while the rule is %s',
+      async (whenMissing) => {
+        payoutAccount.value = { ...payoutAccount.value, whenMissing };
+        expect(await answersOf([approvedSeller({ payoutAccountDueAt: now })])).toEqual([
+          { eligible: true, approved: true },
+        ]);
+      },
+    );
+
+    it('reads the rule only when a seller is overdue', async () => {
+      await answersOf([approvedSeller({ payoutAccountDueAt: now.add({ hours: 1 }) })]);
+      expect(payoutAccount.reads).toBe(0);
+    });
+
+    it('stops no shop when the rule cannot be read, and lets a job try again', async () => {
+      payoutAccount.fails = true;
+      const late = approvedSeller({ payoutAccountDueAt: now });
       expect(await answersOf([late])).toEqual([{ eligible: true, approved: true }]);
       expect(await jobs.execute(system(), { sellerIds: [late] })).toEqual({
         ok: false,

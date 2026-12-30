@@ -22,8 +22,14 @@ export type BuyingClosedReason = (typeof BUYING_CLOSED_REASONS)[number];
 
 /** A new version of the Seller terms was not accepted in time (`terms-request.ts`). */
 export const TERMS_NOT_ACCEPTED = 'terms-not-accepted';
+/** The seller has paid orders and no payout account, and its days are over (`payout-account-case.ts`). */
+export const NO_PAYOUT_ACCOUNT = 'no-payout-account';
 /** Every reason a seller can be closed for buying: what the sweep keeps, never shown to buyers. */
-export const BUYING_GATE_REASONS = [...BUYING_CLOSED_REASONS, TERMS_NOT_ACCEPTED] as const;
+export const BUYING_GATE_REASONS = [
+  ...BUYING_CLOSED_REASONS,
+  TERMS_NOT_ACCEPTED,
+  NO_PAYOUT_ACCOUNT,
+] as const;
 export type BuyingGateReason = (typeof BUYING_GATE_REASONS)[number];
 
 /** What the gate knows of a seller: the period in force and its standing for the number of today. */

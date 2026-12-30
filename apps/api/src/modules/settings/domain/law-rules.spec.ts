@@ -227,6 +227,41 @@ describe('the law and tax rules', () => {
     }
   });
 
+  it('gives sellers without a payout account notice of a stronger step or fewer days only', () => {
+    const rule = { whenMissing: 'stop-sales', stopDays: 30, reminderDays: 7, reviewDays: 60 };
+    const notice = (before: AnyLawRuleValues | null, after: AnyLawRuleValues) =>
+      LAW_RULES['seller-payout-account'].noticeHours(before, after);
+    const off = { ...rule, whenMissing: 'nothing' };
+    const remind = { ...rule, whenMissing: 'remind-only' };
+    for (const [before, after] of [
+      [null, remind],
+      [off, remind],
+      [remind, rule],
+      [{ ...rule, stopDays: 45 }, rule],
+      [{ ...rule, reviewDays: 90 }, rule],
+    ] as const) {
+      expect(notice(before, after)).toBe(RISKY_NOTICE_HOURS);
+    }
+    for (const [before, after] of [
+      [null, off],
+      [rule, remind],
+      [remind, off],
+      [rule, { ...rule, stopDays: 45, reminderDays: 1, reviewDays: 90 }],
+    ] as const) {
+      expect(notice(before, after)).toBe(0);
+    }
+    expect(lawRuleIssues('seller-payout-account', rule)).toEqual([]);
+    for (const [change, field, code] of [
+      [{ stopDays: 29 }, 'stopDays', 'range'],
+      [{ reviewDays: 59 }, 'reviewDays', 'range'],
+      [{ stopDays: 60 }, 'reviewDays', 'order'],
+    ] as const) {
+      expect(lawRuleIssues('seller-payout-account', { ...rule, ...change })).toEqual([
+        { path: `values.${field}`, code },
+      ]);
+    }
+  });
+
   it('starts a day at its midnight in the Market`s zone, whatever the clock change', () => {
     expect(startOfDay('2027-07-01', 'Australia/Brisbane')).toEqual(at('2027-06-30T14:00:00Z'));
     // Beirut has no midnight on this day: its first moment counts.
