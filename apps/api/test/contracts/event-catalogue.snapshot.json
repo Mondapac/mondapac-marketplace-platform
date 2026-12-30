@@ -626,6 +626,14 @@
     }
   },
   {
+    "type": "commission-payouts.category-difference-decided.v1",
+    "aggregateType": "category-difference-version",
+    "fields": {
+      "versionId": "id",
+      "decision": "enumOf(scheduled|cancelled|started)"
+    }
+  },
+  {
     "type": "commission-payouts.market-commission-decided.v1",
     "aggregateType": "market-commission-version",
     "fields": {

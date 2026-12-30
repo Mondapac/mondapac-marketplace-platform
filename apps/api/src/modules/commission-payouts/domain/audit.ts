@@ -421,6 +421,56 @@ export const MarketCommissionStarted = defineAuditAction({
   },
 });
 
+/** The audit target type of one dated version of a category's commission difference (ADR-0077). */
+export const CATEGORY_DIFFERENCE_VERSION_TARGET = 'commission-payouts.category-difference-version';
+
+/** The category's own difference, in basis points; none: it follows the category above it. */
+const categoryDifference = {
+  categoryId: auditField.id(),
+  differenceBps: auditField.optional(auditField.integer()),
+};
+const categoryDecision = {
+  reasonGiven: auditField.boolean(),
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin scheduled a difference; `effect*`: what the category's products carry before and after. */
+export const CategoryDifferenceScheduled = defineAuditAction({
+  action: 'commission-payouts.category-difference.schedule',
+  targetType: CATEGORY_DIFFERENCE_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: {
+    ...categoryDifference,
+    effectBps: auditField.integer(),
+    supersedesId: auditField.id(),
+  },
+  after: {
+    ...categoryDifference,
+    ...categoryDecision,
+    effectBps: auditField.integer(),
+    startsAt: auditField.instant(),
+    noticeHours: auditField.integer(),
+  },
+});
+
+/** An admin cancelled a scheduled difference before its start. */
+export const CategoryDifferenceCancelled = defineAuditAction({
+  action: 'commission-payouts.category-difference.cancel',
+  targetType: CATEGORY_DIFFERENCE_VERSION_TARGET,
+  actors: ['authenticated'],
+  before: { ...categoryDifference, startsAt: auditField.instant() },
+  after: categoryDecision,
+});
+
+/** A scheduled difference came into force; written by a job shortly after its start. */
+export const CategoryDifferenceStarted = defineAuditAction({
+  action: 'commission-payouts.category-difference.start',
+  targetType: CATEGORY_DIFFERENCE_VERSION_TARGET,
+  actors: ['system'],
+  after: { ...categoryDifference, startsAt: auditField.instant() },
+});
+
 /** The audit target type of one dated version of a seller's own payout term or commission rate (ADR-0077). */
 export const SELLER_SETTING_VERSION_TARGET = 'commission-payouts.seller-setting-version';
 
@@ -520,6 +570,9 @@ export const COMMISSION_PAYOUTS_AUDIT_ACTIONS = [
   MarketCommissionScheduled,
   MarketCommissionCancelled,
   MarketCommissionStarted,
+  CategoryDifferenceScheduled,
+  CategoryDifferenceCancelled,
+  CategoryDifferenceStarted,
   SellerSettingScheduled,
   SellerSettingCancelled,
   SellerSettingStarted,

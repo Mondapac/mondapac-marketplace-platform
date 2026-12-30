@@ -189,7 +189,14 @@ describe('the chain of one setting', () => {
 });
 
 describe('the preview on the last sales', () => {
-  const line = { ownRate: false, standardRateBps: null, rewarded: false, lines: 1, base: 10_000n };
+  const line = {
+    ownRate: false,
+    standardRateBps: null,
+    categoryDifferenceBps: null,
+    rewarded: false,
+    lines: 1,
+    base: 10_000n,
+  };
   const sales = [
     { ...line, lines: 3 },
     { ...line, ownRate: true, base: 99_999n },
@@ -203,6 +210,19 @@ describe('the preview on the last sales', () => {
       standard: { lines: 3, base: 10_000n, now: 1_500n, after: 1_600n },
       exclusive: { lines: 1, base: 20_000n, now: 1_500n, after: 1_600n },
       rewarded: { lines: 2, base: 5_000n },
+    });
+  });
+
+  it('keeps the points of a category on both sides, never under 0', () => {
+    const values = { before: { rateBps: 1500 }, after: { rateBps: 1600 }, rule: RULE };
+    const inCategory = [
+      { ...line, categoryDifferenceBps: -500 },
+      { ...line, categoryDifferenceBps: -1550 },
+      { ...line, categoryDifferenceBps: 300, standardRateBps: 1800 },
+    ];
+    expect(previewSales('general-rate', values, inCategory)).toMatchObject({
+      standard: { lines: 2, base: 20_000n, now: 1_000n, after: 1_150n },
+      exclusive: { lines: 1, base: 10_000n, now: 900n, after: 950n },
     });
   });
 

@@ -13,8 +13,11 @@ import type { SELLER_RATE_SETTING } from '../domain/seller-setting';
 
 /** What a change is told apart by when it is asked whom it reaches. */
 export interface AnnouncedChange {
-  /** `commission-rate`: one seller's own rate, with a value of the form of the general rate. */
-  readonly setting: MarketCommissionSetting | typeof SELLER_RATE_SETTING;
+  /**
+   * `commission-rate`: one seller's own rate; `category-difference`: the commission in one category. Both
+   * with a value of the form of the general rate.
+   */
+  readonly setting: MarketCommissionSetting | typeof SELLER_RATE_SETTING | 'category-difference';
   readonly startsAt: Temporal.Instant;
 }
 
@@ -23,7 +26,8 @@ export interface AnnouncedChange {
  * its own payout terms or rate (ADR-0077, commission settings PR 2, 3 and 5).
  */
 export interface CommissionAnnouncement extends AnnouncedChange {
-  readonly versionId: Id<'MarketCommissionVersion'> | Id<'SellerSettingVersion'>;
+  readonly versionId:
+    Id<'MarketCommissionVersion'> | Id<'SellerSettingVersion'> | Id<'CategoryDifferenceVersion'>;
   /** The one seller it is for; null: every seller the Market's value reaches. */
   readonly sellerId: Id<'Seller'> | null;
   /**
@@ -38,6 +42,10 @@ export interface CommissionAnnouncement extends AnnouncedChange {
     readonly value: MarketCommissionValue;
     readonly startsAt: Temporal.Instant;
   } | null;
+  /** The category a `category-difference` is for, with the names from the root to it; else null. */
+  readonly category: { readonly id: Id<'Category'>; readonly path: string } | null;
+  /** Whether the value is a general rate that is another one in some categories. */
+  readonly byCategory: { readonly before: boolean; readonly after: boolean };
   /** The Market's currency, of a payout minimum. */
   readonly currency: string;
   /** The Market's zone: a change starts at midnight there. */

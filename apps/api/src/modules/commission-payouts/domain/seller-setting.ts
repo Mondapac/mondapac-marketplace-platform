@@ -67,21 +67,40 @@ export interface SellerSettingVersion {
 
 type Numbers = { readonly before: number | null; readonly after: number | null };
 
-/** What a change does along this course of the Market's value, and the hours its strictest reading needs. */
+/** A Market's value through time. */
+type Course = readonly DatedValue<number>[];
+
+/** What a change from `from` on does to a seller at worst, whichever of these courses it meets. */
+export const strictestDirection = (
+  setting: SellerSetting,
+  numbers: Numbers,
+  from: Temporal.Instant,
+  courses: readonly Course[],
+): ChangeDirection =>
+  sellerChangeDirection(
+    setting,
+    courses.flatMap((general) => effectiveSteps({ ...numbers, startsAt: from, general })),
+  );
+
+/**
+ * What a change does along this course of the Market's value, and the hours its strictest reading needs.
+ * `others`: the courses the Market's value also takes for some products (a category's difference). The
+ * strictest of all counts, the steps are those of the first.
+ */
 function judge(
   setting: SellerSetting,
   numbers: Numbers,
   startsAt: Temporal.Instant,
-  market: readonly DatedValue<number>[],
+  market: Course,
   now: Temporal.Instant,
+  others: readonly Course[],
 ) {
   const steps = effectiveSteps({ ...numbers, startsAt, general: market });
-  const direction = sellerChangeDirection(setting, steps);
+  const over = (from: Temporal.Instant) =>
+    strictestDirection(setting, numbers, from, [market, ...others]);
+  const direction = over(startsAt);
   // A waiting change of the Market can still be cancelled: what the change does without it counts too.
-  const withoutIt = sellerChangeDirection(
-    setting,
-    effectiveSteps({ ...numbers, startsAt: now, general: market }),
-  );
+  const withoutIt = over(now);
   return { steps, direction, needs: noticeHoursOf(strictest([direction, withoutIt])) };
 }
 
@@ -93,10 +112,11 @@ export function judgeSellerChange(
   setting: SellerSetting,
   numbers: Numbers,
   startsAt: Temporal.Instant,
-  market: readonly DatedValue<number>[],
+  market: Course,
   now: Temporal.Instant,
+  others: readonly Course[] = [],
 ): { readonly steps: readonly EffectiveStep[]; readonly direction: ChangeDirection } | null {
-  const { steps, direction, needs } = judge(setting, numbers, startsAt, market, now);
+  const { steps, direction, needs } = judge(setting, numbers, startsAt, market, now, others);
   return needs > noticeHoursOf(direction) ? null : { steps, direction };
 }
 
@@ -107,13 +127,13 @@ export function judgeSellerChange(
 export function wouldNeedMore(
   { setting, number, startsAt, noticeHours }: SellerSettingVersion,
   before: number | null,
-  market: readonly DatedValue<number>[],
+  market: Course,
   now: Temporal.Instant,
+  others: readonly Course[] = [],
 ): boolean {
   if (startsAt === null) return false;
-  return (
-    judge(setting, { before, after: number }, startsAt, market, now).needs > (noticeHours ?? 0)
-  );
+  const { needs } = judge(setting, { before, after: number }, startsAt, market, now, others);
+  return needs > (noticeHours ?? 0);
 }
 
 /** By then the notices about a change of the Market are out: their job runs every 15 minutes. */

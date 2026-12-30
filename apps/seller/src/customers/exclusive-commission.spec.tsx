@@ -52,7 +52,7 @@ const months = (amounts: Record<string, { amount: string; currency: string }[]>)
     return { month, saved: amounts[month] ?? [] };
   });
 const RULE = {
-  ...{ standardRateBps: 1000, exclusiveRateBps: 650, months: 6 },
+  ...{ standardRateBps: 1000, exclusiveRateBps: 650, categoriesDiffer: false, months: 6 },
   ...{ commissionTaxRateBps: null, commissionTaxIncluded: false },
 };
 const body = (over: Partial<ExclusiveCommission> = {}): ExclusiveCommission => ({
@@ -115,6 +115,12 @@ describe('special commission card', () => {
     servePerks(call, { commission: [ok(body({ rule }))] });
     mount();
     expect(await screen.findByText(words)).toBeTruthy();
+  });
+
+  it('says that some categories have another commission', async () => {
+    servePerks(call, { commission: [ok(body({ rule: { ...RULE, categoriesDiffer: true } }))] });
+    mount();
+    expect(await screen.findByText(/Some categories have a different commission/)).toBeTruthy();
   });
 
   it('shows a JPY Market without decimals', async () => {

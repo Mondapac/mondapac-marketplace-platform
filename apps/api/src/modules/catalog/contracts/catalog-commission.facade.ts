@@ -1,0 +1,47 @@
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { AccessDenied } from '../../../platform/authz';
+import type { CatalogBatchTooLarge, CatalogValidationFailed } from './catalog.facade';
+
+/** A platform category that can hold products, as the commission settings show it. */
+export interface CommissionCategory {
+  readonly id: Id<'Category'>;
+  /** Itself, then each category above it, the root last: the same path a product in it counts by. */
+  readonly path: readonly Id<'Category'>[];
+  /** In the Market's default language; null while the category is hidden from buyers. */
+  readonly name: string | null;
+}
+
+/**
+ * What `commission-payouts` asks about categories, to count a commission difference per category (ADR-0077).
+ * Ids and the names a buyer sees; no price, seller or Offer data. Rule `anonymous`: a buyer's checkout, a
+ * seller's estimate and an admin's page ask with their own context. Not exposed over HTTP.
+ */
+export interface CatalogCommissionFacade {
+  /**
+   * Per Offer (at most 200) the categories it counts in: the primary one of its product's published
+   * revision, then each one above it, the root last, by the tree of the claim rules: a merged category
+   * counts as the one it was merged into, an archived one is left out, a hidden one counts. Empty when the
+   * primary one itself is archived. An Offer without a published primary category is absent.
+   */
+  offerCategoryPaths(
+    context: CallContext,
+    offerIds: readonly Id<'Offer'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<Id<'Offer'>, readonly Id<'Category'>[]>,
+      AccessDenied | CatalogValidationFailed | CatalogBatchTooLarge
+    >
+  >;
+
+  /** Every active or hidden platform category of the Market, siblings in the admin's order. */
+  commissionCategories(
+    context: CallContext,
+  ): Promise<
+    Result<
+      readonly CommissionCategory[],
+      AccessDenied | { readonly code: 'catalog.categories-unavailable' }
+    >
+  >;
+}
+
+export const CATALOG_COMMISSION_FACADE = Symbol('CATALOG_COMMISSION_FACADE');

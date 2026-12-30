@@ -472,6 +472,23 @@ One row per decision about a Market's commission value. Nothing here is in force
   `seller_commission_rates` became a first version, as above; that table stays as history and the application lost its right to write it.
   No new index: checkout reads the sellers of a cart by the unique chain keys, which begin with the Market and the seller.
 
+### 3.18.1 `category_difference_versions`, `category_difference_starts` (commission settings PR 8; migration 20261225193700)
+- One row per decision about one category, with the columns, triggers and rights of 3.18 and `category_id` (an id of `catalog`, no foreign key).
+  `difference_bps` null: none of its own from then on. A first version is always null and is only written with its follower
+  (deferred constraint trigger).
+- `category_path`, `effect_before_bps`, `effect_after_bps`: the names and the points the products carried, as they were at the decision. A CHECK ties
+  `notice_hours` (0, 72 or 720) to the two effects, and the start to `notice_hours`.
+- Unique: one first version per Market and category; one uncancelled follower per version. The foreign key of `supersedes_id` holds the Market and
+  the category. Index (`market_id`, `created_at` DESC, `id` DESC) serves the history.
+- **Lock:** the rule "one waiting change along a path" is about several rows, so each schedule first takes a transaction advisory lock per Market
+  (class 1717, named statement `commission-payouts.lock-category-differences`), then reads. A cancel (one conditional update) and a
+  start (one row per version) need none.
+- Every checkout reads all uncancelled versions of the Market. That is a row per decision, tens in a year; look again near 2,000.
+- `ordering.order_lines.commission_category_difference_bps` and `ledger_entries.category_difference_bps`: the points inside the frozen rate. Null: none
+  counted, as on every row of before. Only on a line with a rate, and on `commission` rows.
+- The migration adds the two columns last: checkouts wait only for that. The migration back drops both and the tables; it is
+  refused once a difference was decided.
+
 ### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
 
 Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per

@@ -82,25 +82,29 @@ describe('FacadeOwnCommission', () => {
   it('asks for every amount in one reading and passes the numbers on, the tax too', async () => {
     const { source, seen } = adapter();
     const taxed = { commission: 239n, commissionTaxRateBps: 1000, commissionTax: 24n };
-    expect(await source.commissionsOn(context, [1590n, 950n], true, 0)).toEqual([
+    expect(await source.commissionsOn(context, [1590n, 950n], true, 0, OFFER)).toEqual([
       { ...taxed, sellerReceives: 1327n },
       { ...taxed, sellerReceives: 687n },
     ]);
     expect(seen).toEqual([
-      ['payouts', context, { amounts: [1590n, 950n], taxInclusive: true, taxRateBps: 0 }],
+      [
+        'payouts',
+        context,
+        { amounts: [1590n, 950n], taxInclusive: true, taxRateBps: 0, offerId: OFFER },
+      ],
     ]);
   });
 
   it('asks nothing for no amounts', async () => {
     const { source, seen } = adapter();
-    expect(await source.commissionsOn(context, [], true, 0)).toEqual([]);
+    expect(await source.commissionsOn(context, [], true, 0, OFFER)).toEqual([]);
     expect(seen).toEqual([]);
   });
 
   it('answers null when the commission is refused or the call throws', async () => {
     const refused = adapter({ commission: 'refused' }).source;
-    expect(await refused.commissionsOn(context, [100n], true, 0)).toBeNull();
+    expect(await refused.commissionsOn(context, [100n], true, 0, OFFER)).toBeNull();
     const throws = adapter({ commission: 'throws' }).source;
-    expect(await throws.commissionsOn(context, [100n], true, 0)).toBeNull();
+    expect(await throws.commissionsOn(context, [100n], true, 0, OFFER)).toBeNull();
   });
 });

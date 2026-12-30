@@ -5,7 +5,7 @@ import type { CommissionedSales } from '../domain/market-commission-change';
 
 /**
  * {@link CommissionPreviewReader} on this module's own tables. The index (market_id, recorded_at, id)
- * finds the lines of the last days; the answer has one row per seller and rate, never a line.
+ * finds the lines of the last days; the answer has one row per seller, rate and difference, never a line.
  */
 export class PrismaCommissionPreviewReader implements CommissionPreviewReader {
   constructor(private readonly prisma: PrismaService) {}
@@ -22,7 +22,7 @@ export class PrismaCommissionPreviewReader implements CommissionPreviewReader {
     const sums: CommissionedSales[] = [];
     for (const rewarded of [false, true]) {
       const rows = await this.prisma.tx(market).commissionPayoutsLedgerEntry.groupBy({
-        by: ['sellerId', 'standardRateBps'],
+        by: ['sellerId', 'standardRateBps', 'categoryDifferenceBps'],
         where: {
           marketId: market.marketId,
           recordedAt: { gte: new Date(query.since.epochMilliseconds) },
@@ -37,6 +37,7 @@ export class PrismaCommissionPreviewReader implements CommissionPreviewReader {
         sums.push({
           ownRate: own.has(row.sellerId),
           standardRateBps: row.standardRateBps,
+          categoryDifferenceBps: row.categoryDifferenceBps,
           rewarded,
           lines: row._count._all,
           base: row._sum.baseAmount ?? 0n,

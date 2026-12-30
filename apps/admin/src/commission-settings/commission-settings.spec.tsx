@@ -72,6 +72,7 @@ const PAGE: CommissionPage = {
   settings: [GENERAL, EXCLUSIVE, ...PAYOUTS, DEADLINE],
   versions: [],
   sellersWithOwnRate: 14,
+  categoriesWithDifference: 2,
   rewardsAllowed: false,
   safety: {
     largestTransfer: { amount: '500000', currency: 'AUD' },

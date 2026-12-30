@@ -108,7 +108,10 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
           .overrideProvider(SELLER_SETTING_REPOSITORY)
           .useValue({ ratesOf: () => Promise.resolve(new Map()) })
           .overrideProvider(MARKET_COMMISSION_REPOSITORY)
-          .useValue({ versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }) })
+          .useValue({
+            versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }),
+            categoryDifferences: () => Promise.resolve(new Map()),
+          })
           .overrideProvider(COMMISSION_TAX_RULES)
           .useValue(commissionTax)
           .overrideProvider(OWN_COMMISSION_SOURCE)

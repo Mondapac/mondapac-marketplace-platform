@@ -324,6 +324,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // ADR-0077: one first version of a commission setting, one uncancelled follower of a version.
   'commission_payouts.market_commission_versions_first_key':
     'CREATE UNIQUE INDEX market_commission_versions_first_key ON commission_payouts.market_commission_versions USING btree (market_id, setting) WHERE (starts_at IS NULL)',
+  // Commission settings PR 8: one first version per category, one live follower per version.
+  'commission_payouts.category_difference_versions_first_key':
+    'CREATE UNIQUE INDEX category_difference_versions_first_key ON commission_payouts.category_difference_versions USING btree (market_id, category_id) WHERE (starts_at IS NULL)',
+  'commission_payouts.category_difference_versions_supersedes_key':
+    'CREATE UNIQUE INDEX category_difference_versions_supersedes_key ON commission_payouts.category_difference_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   'commission_payouts.market_commission_versions_supersedes_key':
     'CREATE UNIQUE INDEX market_commission_versions_supersedes_key ON commission_payouts.market_commission_versions USING btree (supersedes_id) WHERE (cancelled_at IS NULL)',
   // Accounting 1.3: the nightly money check.

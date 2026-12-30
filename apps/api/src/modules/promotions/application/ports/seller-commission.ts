@@ -43,11 +43,13 @@ export interface SellerCommission {
    */
   lineTaxRate(context: CallContext, offerId: Id<'Offer'> | null): Promise<LineTaxRate | null>;
 
+  /** The rate of `offerId`'s category counts, as at checkout; null: the general one, an estimate. */
   commissionOn(
     context: CallContext,
     amount: bigint,
     taxInclusive: boolean,
     taxRateBps: number,
+    offerId: Id<'Offer'> | null,
   ): Promise<OwnCommission | null>;
 }
 

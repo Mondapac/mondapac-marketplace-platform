@@ -1,7 +1,7 @@
 ---
 title: Invite customers
 description: Share your own link or QR code, and keep the customers who join through it.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/invite-customers
 sources:

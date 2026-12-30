@@ -132,6 +132,61 @@ model CommissionPayoutsSellerSettingStart {
   @@schema("commission_payouts")
 }
 
+/// The commission difference of a category as dated versions (ADR-0077; commission and payout settings PR 8):
+/// points added to the general rate for the products of the category, and of those below it without a
+/// difference of their own. The same chain, triggers and rules as `seller_setting_versions`, once per
+/// category. No row: no difference. The category is catalog's (a plain id, no foreign key).
+model CommissionPayoutsCategoryDifferenceVersion {
+  id              String    @id @db.Uuid
+  marketId        String    @map("market_id") @db.VarChar(8)
+  tenantId        String    @map("tenant_id")
+  categoryId      String    @map("category_id") @db.Uuid
+  /// -3000 to 3000 basis points (CHECK); null: none of its own, the category follows the one above it.
+  differenceBps   Int?      @map("difference_bps")
+  /// The names from the root to the category when it was decided. Null on the first version only, as the
+  /// next seven.
+  categoryPath    String?   @map("category_path")
+  /// The difference the products of the category carried until the start, and carry from it on.
+  effectBeforeBps Int?      @map("effect_before_bps")
+  effectAfterBps  Int?      @map("effect_after_bps")
+  /// 720 when the effect is worse for sellers, 72 when it is better, else 0 (CHECK).
+  noticeHours     Int?      @map("notice_hours") @db.SmallInt
+  startsAt        DateTime? @map("starts_at") @db.Timestamptz(6)
+  supersedesId    String?   @map("supersedes_id") @db.Uuid
+  createdAt       DateTime  @map("created_at") @db.Timestamptz(6)
+  /// The admin account that scheduled it (a plain id, no foreign key), and why.
+  scheduledBy     String?   @map("scheduled_by") @db.Uuid
+  reason          String?
+  cancelledAt     DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  cancelledBy     String?   @map("cancelled_by") @db.Uuid
+  cancelReason    String?   @map("cancel_reason")
+
+  follows   CommissionPayoutsCategoryDifferenceVersion?  @relation("CategoryDifferenceChain", fields: [marketId, categoryId, supersedesId], references: [marketId, categoryId, id], onDelete: Restrict, onUpdate: Restrict, map: "category_difference_versions_supersedes_fkey")
+  followers CommissionPayoutsCategoryDifferenceVersion[] @relation("CategoryDifferenceChain")
+  start     CommissionPayoutsCategoryDifferenceStart?
+
+  @@unique([marketId, categoryId, id])
+  /// The target of the foreign key of `category_difference_starts`, which carries the Market (PM6).
+  @@unique([marketId, id])
+  @@index([marketId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("category_difference_versions")
+  @@schema("commission_payouts")
+}
+
+/// The start of a category's version was recorded: once, as `market_commission_starts`.
+model CommissionPayoutsCategoryDifferenceStart {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  versionId  String   @map("version_id") @db.Uuid
+  tenantId   String   @map("tenant_id")
+  recordedAt DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  version CommissionPayoutsCategoryDifferenceVersion @relation(fields: [marketId, versionId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, versionId])
+  @@map("category_difference_starts")
+  @@schema("commission_payouts")
+}
+
 /// The seller ledger: one row per money fact of a seller. `sale` and `shipping` are credits and
 /// `commission` a debit; their reversals after a refund are the opposite: `refund-sale` and
 /// `refund-shipping` are debits, `refund-commission` a credit. `dispute-debit` is a debit and
@@ -173,6 +228,8 @@ model CommissionPayoutsLedgerEntry {
   /// seller only (CHECK: both or neither): the rate the line would have carried, and the commission
   /// not taken (for a reversal, the part of the saving it gives back). Never negative.
   standardRateBps Int?   @map("standard_rate_bps")
+  /// A `commission` row only: the category difference its rate was worked out with (PR 8); null: none counted.
+  categoryDifferenceBps Int?   @map("category_difference_bps")
   /// The hand-written partial index (market_id, seller_id, occurred_at) WHERE saved_amount IS NOT
   /// NULL (migration 20261118130200, CONCURRENTLY) serves the seller's savings by month.
   savedAmount   BigInt?  @map("saved_amount")

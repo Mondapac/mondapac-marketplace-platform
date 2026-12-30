@@ -20,7 +20,9 @@ import {
   MARKET_COMMISSION_SCHEDULE_STEP_UP,
 } from '../contracts/step-up';
 import { MarketCommissionCancelled, MarketCommissionScheduled } from '../domain/audit';
+import { coursesWith, differencesInUse } from '../domain/category-difference';
 import type { ExclusiveCommissionRule } from '../domain/commission';
+import { valueAt, type DatedValue } from '../domain/market-commission';
 import { MarketCommissionDecided, type MARKET_COMMISSION_DECISIONS } from '../domain/events';
 import {
   chainAt,
@@ -91,7 +93,7 @@ export interface MarketCommissionDependencies {
   /** The payout terms through time. */
   readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
   /** The general rate through time. */
-  readonly marketCommission: Pick<MarketCommissionReader, 'read'>;
+  readonly marketCommission: Pick<MarketCommissionReader, 'read' | 'differences'>;
   readonly sellerSettings: Pick<
     SellerSettingRepository,
     'keepingOwn' | 'havingOwn' | 'waiting' | 'find'
@@ -109,6 +111,16 @@ export interface MarketCommissionDependencies {
   readonly clock: Clock;
 }
 
+/**
+ * Waiting changes of single sellers were decided with a shorter wait than they would need after this
+ * change: they have to be cancelled first. The first {@link NAMED_SELLERS} of them.
+ */
+export interface SellerChangesPending {
+  readonly code: 'commission-payouts.seller-changes-pending';
+  readonly sellers: readonly { readonly id: Id<'Seller'>; readonly name: string | null }[];
+  readonly total: number;
+}
+
 export type MarketCommissionFailure =
   | {
       readonly code: 'validation.failed';
@@ -120,15 +132,7 @@ export type MarketCommissionFailure =
   | { readonly code: 'commission-payouts.version-conflict' }
   /** A change of this setting already waits: cancel it first. */
   | { readonly code: 'commission-payouts.market-commission-pending' }
-  /**
-   * Waiting changes of single sellers were decided with a shorter wait than they would need after this
-   * change: they have to be cancelled first. The first {@link NAMED_SELLERS} of them.
-   */
-  | {
-      readonly code: 'commission-payouts.seller-changes-pending';
-      readonly sellers: readonly { readonly id: Id<'Seller'>; readonly name: string | null }[];
-      readonly total: number;
-    }
+  | SellerChangesPending
   | { readonly code: 'commission-payouts.market-commission-not-found' }
   /** The change came into force, or does so within two minutes. */
   | { readonly code: 'commission-payouts.market-commission-started' }
@@ -268,6 +272,8 @@ export interface MarketCommissionView {
   readonly settings: readonly MarketCommissionSettingView[];
   readonly versions: readonly MarketCommissionVersionView[];
   readonly sellersWithOwnRate: number;
+  /** The categories with a difference of their own in force. */
+  readonly categoriesWithDifference: number;
   /** Whether commission rewards (seller referral) may be given and used in this Market. */
   readonly rewardsAllowed: boolean;
   readonly safety: SafetyLimits;
@@ -296,11 +302,12 @@ export async function viewMarketCommission(
           live: await deps.versions.live(market),
           history: await deps.versions.history(market, HISTORY_LIMIT),
           ownRate: (await deps.sellerSettings.havingOwn(market, SELLER_RATE_SETTING, now)).size,
+          differences: await deps.versions.categoryDifferences(market),
         }),
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { live, history, ownRate } = read.value;
+    const { live, history, ownRate, differences } = read.value;
     const names = await deps.names.namesOf(
       context,
       history.flatMap(({ scheduledBy, cancelled }) =>
@@ -355,6 +362,9 @@ export async function viewMarketCommission(
         ];
       }),
       sellersWithOwnRate: ownRate,
+      categoriesWithDifference: [...differences.values()].filter(
+        (versions) => valueAt(versions, now) !== null,
+      ).length,
       rewardsAllowed,
       safety: deps.safety.of(market),
     });
@@ -454,42 +464,65 @@ export const isTooEarly = (startsOn: unknown, earliest: string, noticeHours: num
  * the Market's value as it was planned until now. A change of that value must not shorten what they,
  * or another admin, were promised.
  */
-async function sellersHeldUp(
-  deps: MarketCommissionDependencies,
+export async function sellersHeldUp(
+  deps: Pick<MarketCommissionDependencies, 'sellerSettings' | 'marketCommission' | 'terms'>,
   market: MarketContext,
-  change: Pick<PreparedChange, 'setting' | 'after' | 'startsAt'>,
+  own: SellerSetting,
+  planned: {
+    /** Another value of the Market, and from when. */
+    readonly value?: DatedValue<number>;
+    /** A difference a category gets on the general rate. */
+    readonly differenceBps?: number;
+  },
   now: Temporal.Instant,
 ): Promise<readonly Id<'Seller'>[]> {
-  const own = sellerSettingOf(change.setting);
-  if (own === null) return [];
   const waiting = await deps.sellerSettings.waiting(market, own, now);
   if (waiting.length === 0) return [];
-  const courses = await marketCourses(deps, market, [own]);
-  const value = fieldOf(change.after, own === SELLER_RATE_SETTING ? 'rateBps' : 'number');
-  if (courses === null || value === null) throw new Error('commission-payouts.rate-unavailable');
-  const course = [...courses(own).values, { startsAt: change.startsAt, value }];
+  const courses = await marketCourses(deps, market, [own], now);
+  if (courses === null) throw new Error('commission-payouts.rate-unavailable');
+  const { values } = courses(own);
+  const course = planned.value === undefined ? values : [...values, planned.value];
+  const others =
+    own === SELLER_RATE_SETTING
+      ? coursesWith(course, [
+          ...differencesInUse(await deps.marketCommission.differences(market), now),
+          ...(planned.differenceBps === undefined ? [] : [planned.differenceBps]),
+        ])
+      : [];
   const held: Id<'Seller'>[] = [];
   for (const { version, before } of waiting) {
-    if (wouldNeedMore(version, before, course, now)) held.push(version.sellerId);
+    if (wouldNeedMore(version, before, course, now, others)) held.push(version.sellerId);
   }
   return held;
 }
 
+/** The refusal that names the first of them; the names are added outside the unit. */
+export const sellersPending = (held: readonly Id<'Seller'>[]) =>
+  err({
+    code: 'commission-payouts.seller-changes-pending' as const,
+    sellers: held.slice(0, NAMED_SELLERS).map((id) => ({ id, name: null })),
+    total: held.length,
+  });
+
+const isSellersPending = (error: { readonly code: string }): error is SellerChangesPending =>
+  error.code === 'commission-payouts.seller-changes-pending';
+
 /** Adds the store names to a refusal that names sellers, outside the unit: a call into another module. */
-async function withStoreNames<T>(
+export async function withStoreNames<T, E extends { readonly code: string }>(
   deps: Pick<MarketCommissionDependencies, 'storeNames'>,
   context: CallContext,
-  result: Result<T, MarketCommissionFailure>,
-): Promise<Result<T, MarketCommissionFailure>> {
-  if (result.ok || result.error.code !== 'commission-payouts.seller-changes-pending') return result;
-  const { sellers } = result.error;
+  result: Result<T, E | SellerChangesPending>,
+): Promise<Result<T, E | SellerChangesPending>> {
+  if (result.ok || !isSellersPending(result.error)) return result;
+  const { error } = result;
+  const { sellers } = error;
   const found = await deps.storeNames.storeNames(
     context,
     sellers.map(({ id }) => id),
   );
   if (found === 'unavailable') return result;
   return err({
-    ...result.error,
+    ...error,
     sellers: sellers.map(({ id }) => ({ id, name: found.get(id) ?? null })),
   });
 }
@@ -527,13 +560,18 @@ async function prepareChange(
   const before = current === null ? firstValue(setting, first) : current.value;
   const direction = directionOf(setting, before, after);
   if (direction === 'same') return invalid('value', 'unchanged');
-  const held = await sellersHeldUp(deps, market, { setting, after, startsAt }, now);
-  if (held.length > 0) {
-    const sellers = held.slice(0, NAMED_SELLERS).map((id) => ({ id, name: null }));
-    return err({
-      code: 'commission-payouts.seller-changes-pending',
-      ...{ sellers, total: held.length },
-    });
+  const own = sellerSettingOf(setting);
+  if (own !== null) {
+    const number = fieldOf(after, own === SELLER_RATE_SETTING ? 'rateBps' : 'number');
+    if (number === null) return err({ code: 'commission-payouts.rate-unavailable' });
+    const held = await sellersHeldUp(
+      deps,
+      market,
+      own,
+      { value: { startsAt, value: number } },
+      now,
+    );
+    if (held.length > 0) return sellersPending(held);
   }
   const noticeHours = noticeHoursOf(direction);
   const earliest = earliestDay(noticeHours, now, settings.timeZone).toString();

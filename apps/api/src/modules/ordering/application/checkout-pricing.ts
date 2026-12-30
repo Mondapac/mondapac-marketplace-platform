@@ -223,7 +223,7 @@ export async function quoteDiscounts(
         taxInclusive: line.taxInclusive,
         // The line's own tax rate by its category (0 when GST-free), as the ledger takes it out.
         taxBps: lineTaxRates[index]!,
-        rateBps: input.rates.get(seller)!.rateBps,
+        rateBps: input.rates.get(seller)!.offers.get(line.offerId)!.rateBps,
       }),
     }));
     const rewards = rewardByLine(

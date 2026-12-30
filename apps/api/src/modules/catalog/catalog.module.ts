@@ -290,6 +290,8 @@ import { PENDING_PRODUCT_REVISIONS_READER } from './application/ports/pending-pr
 import { ActiveOfferCountsQuery } from './application/use-cases/active-offer-counts.use-case';
 import { OfferTaxCategoriesQuery } from './application/use-cases/offer-tax-categories.use-case';
 import { OfferShippingSafetyQuery } from './application/use-cases/offer-shipping-safety.use-case';
+import { CommissionCategoriesQuery } from './application/use-cases/commission-categories.use-case';
+import { OfferCategoryPathsQuery } from './application/use-cases/offer-category-paths.use-case';
 import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-primary-categories.use-case';
 import { ReadOfferReviewQueue } from './application/use-cases/read-offer-review-queue.use-case';
 import { PendingProductRevisionsQuery } from './application/use-cases/pending-product-revisions.use-case';
@@ -365,6 +367,8 @@ import { OnSaleSpansSystemQuery } from './application/use-cases/on-sale-spans-sy
 import { OnSaleSpansQuery } from './application/use-cases/on-sale-spans.use-case';
 import { SeedCategoryTree } from './application/use-cases/seed-category-tree.use-case';
 import { CATALOG_ASSISTANT_FACADE } from './contracts/catalog-assistant.facade';
+import { CATALOG_COMMISSION_FACADE } from './contracts/catalog-commission.facade';
+import { CatalogCommissionFacadeImplementation } from './presentation/catalog-commission.facade';
 import { CATALOG_SELLER_ASSISTANT_FACADE } from './contracts/catalog-seller-assistant.facade';
 import { CATALOG_FACADE } from './contracts/catalog.facade';
 import { CATALOG_ACTIVITIES_FACADE } from './contracts/catalog-activities.facade';
@@ -5023,6 +5027,16 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       primaryCategoriesReader: true,
     }),
+    useCaseProvider(OfferCategoryPathsQuery, {
+      unitOfWork: true,
+      primaryCategoriesReader: true,
+      categoryPaths: true,
+    }),
+    useCaseProvider(CommissionCategoriesQuery, {
+      unitOfWork: true,
+      treeReader: true,
+      policy: true,
+    }),
     useCaseProvider(PendingProductRevisionsQuery, {
       unitOfWork: true,
       pendingRevisionsReader: true,
@@ -5298,6 +5312,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       useFactory: (tree: CategoryTreeQuery) => new CatalogAssistantFacadeImplementation(tree),
     },
     {
+      provide: CATALOG_COMMISSION_FACADE,
+      inject: [OfferCategoryPathsQuery, CommissionCategoriesQuery],
+      useFactory: (paths: OfferCategoryPathsQuery, categories: CommissionCategoriesQuery) =>
+        new CatalogCommissionFacadeImplementation(paths, categories),
+    },
+    {
       provide: CATALOG_SELLER_ASSISTANT_FACADE,
       inject: [OwnOffersList, OwnOfferRead, OwnPlatformProductSearch, IMPORT_FILE_PARSERS],
       useFactory: (
@@ -5315,6 +5335,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     CATALOG_FACADE,
     CATALOG_INDEX_FACADE,
     CATALOG_ASSISTANT_FACADE,
+    CATALOG_COMMISSION_FACADE,
     CATALOG_SELLER_ASSISTANT_FACADE,
     CATALOG_FILTERS_FACADE,
     CATALOG_ACTIVITIES_FACADE,

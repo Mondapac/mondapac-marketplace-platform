@@ -59,6 +59,11 @@ export class SellerSettingBody {
     description: "The waiting change of the Market's value.",
   })
   marketNext!: NextMarketNumberBody | null;
+  @ApiProperty({
+    description:
+      'Categories have a commission difference, which counts only without a rate of its own. Never for a payout term.',
+  })
+  categoriesDiffer!: boolean;
 }
 
 export class SellerSettingCancelledBody {
@@ -184,9 +189,15 @@ export class SellerSettingPreviewBody {
   steps!: SellerSettingStepBody[];
   @ApiProperty({
     enum: ['worse', 'better', 'neutral', 'same'],
-    description: 'For the seller. `worse`: the seller is told when it is scheduled.',
+    description:
+      'For the seller, at worst over the general rate and every category with a difference. `worse`: the seller is told when it is scheduled.',
   })
   direction!: string;
+  @ApiProperty({
+    description:
+      'Categories have a commission difference, which counts only without a rate of its own. Never for a payout term.',
+  })
+  categoriesDiffer!: boolean;
   @ApiProperty() noticeHours!: number;
   @ApiProperty({ format: 'date-time' }) startsAt!: string;
   @ApiProperty({ example: '2027-03-01' }) earliestDay!: string;
@@ -272,6 +283,7 @@ export const sellerSettingPreviewBody = (
   after: preview.after,
   steps: preview.steps.map((step) => ({ ...step, startsAt: step.startsAt.toString() })),
   direction: preview.direction,
+  categoriesDiffer: preview.categoriesDiffer,
   noticeHours: preview.noticeHours,
   startsAt: preview.startsAt.toString(),
   earliestDay: preview.earliestDay,

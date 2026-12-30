@@ -1,5 +1,94 @@
 // Jest Snapshot v1, https://jestjs.io/docs/snapshot-testing
 
+exports[`category-commission:change is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "f3b82651da8982486b7ac82526c4d29432929ee424b23387823b224131cc95f8",
+  "subject": "Commission for Pantry > Dates changes on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Commission change
+
+From 1 March 2027, 00:00 Brisbane time, the commission on your sales in Pantry > Dates goes from 15% to 16.5%. This is also for the categories inside it, unless one has a commission of its own.
+
+The new rate is for orders placed from that moment. Orders placed before it keep the rate they were placed with.
+
+Category: Pantry > Dates
+Commission now: 15%
+New commission: 16.5%
+Starts: 1 March 2027, 00:00 Brisbane time
+
+Nothing to do. You can see the commission of each order on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`category-commission:kept is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "3a62e0ae6edacf32ddf45d4b441bc4cec8ae6158e01352b43e6df0ff9441bf01",
+  "subject": "The commission change for Pantry > Dates on 1 March 2027 is cancelled",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your commission stays the same
+
+We told you that the commission on your sales in Pantry > Dates would change on 1 March 2027. That change won't happen: the commission there stays 15%.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`commission-rate:by-category is what the reader got before, byte by byte 1`] = `
+{
+  "htmlSha256": "f8e08d47986c07b7fdfc6487413160026689d4f81c1f0fdea67ecadc6f1773cc",
+  "subject": "Mondapac's commission changes on 1 March 2027",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Commission change
+
+From 1 March 2027, 00:00 Brisbane time, the commission on your sales goes from 15% (different in some categories) to 16.5% (different in some categories).
+
+The new rate is for orders placed from that moment. Orders placed before it keep the rate they were placed with.
+
+Commission now: 15% (different in some categories)
+New commission: 16.5% (different in some categories)
+Starts: 1 March 2027, 00:00 Brisbane time
+
+Nothing to do. You can see the commission of each order on the Earnings page.
+
+Open your seller panel (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`commission-rate:change is what the reader got before, byte by byte 1`] = `
 {
   "htmlSha256": "9c1cb49986fb15d0ad27b88303006cfbd7670150c3a98ef0907b7786391f62ac",

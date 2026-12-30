@@ -58,6 +58,7 @@ import {
 import { marketOf } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionCategories } from '../support/commission-payouts-fakes';
 import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 // Area money of Admin Inbox › System requests on the real recorder and the real commission-payouts
@@ -105,6 +106,8 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     const reviews = app.select(SystemRequestsModule);
     const sellerSettings = new PrismaSellerSettingRepository(prisma);
     const marketNumbers = new PrismaMarketCommissionRepository(prisma);
+    // Another spec plans differences of categories in the same database.
+    marketNumbers.categoryDifferences = () => Promise.resolve(new Map());
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
       ledger: new PrismaLedgerRepository(prisma),
@@ -112,6 +115,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       rewards: new PrismaCommissionRewardRepository(prisma),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       commissionTax: new FakeCommissionTax(),
+      categories: new FakeCommissionCategories(),
       marketCommission: new MarketCommissionReader(
         new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         marketNumbers,

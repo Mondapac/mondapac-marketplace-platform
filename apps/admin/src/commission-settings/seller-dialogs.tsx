@@ -54,6 +54,8 @@ export interface SellerSubject {
     readonly ownSwitch: string;
     readonly ownSwitchHelp: string;
     readonly steps: string;
+    /** Said when the general value is another one in some categories. */
+    readonly categories?: string;
   };
   readonly problemOf: (failure: ApiFailure) => string;
   readonly errorText: (problem: string) => string;
@@ -296,6 +298,9 @@ export function SellerChangeDialog({
             </Line>
           )}
         </dl>
+        {preview.categoriesDiffer === true && text.categories !== undefined ? (
+          <p className="m-0 text-sm">{text.categories}</p>
+        ) : null}
         {tooEarly ? null : (
           <>
             {direction === 'same' ? null : (

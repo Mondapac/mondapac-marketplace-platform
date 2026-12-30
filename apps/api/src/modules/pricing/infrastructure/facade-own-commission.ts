@@ -39,6 +39,7 @@ export class FacadeOwnCommission implements OwnCommissionSource {
     amounts: readonly bigint[],
     taxInclusive: boolean,
     taxRateBps: number,
+    offerId: Id<'Offer'>,
   ): Promise<readonly OwnLineCommission[] | null> {
     if (amounts.length === 0) return [];
     try {
@@ -46,6 +47,7 @@ export class FacadeOwnCommission implements OwnCommissionSource {
         amounts,
         taxInclusive,
         taxRateBps,
+        offerId,
       });
       if (!answer.ok) return null;
       return answer.value.map(

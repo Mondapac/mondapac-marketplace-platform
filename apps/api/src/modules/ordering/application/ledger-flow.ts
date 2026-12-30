@@ -51,6 +51,7 @@ function paidFacts(record: SellerOrderRecord) {
       taxRateBps: line.taxRateBps,
       commissionRateBps: line.commissionRateBps!,
       commissionStandardRateBps: line.commissionStandardRateBps ?? null,
+      commissionCategoryDifferenceBps: line.commissionCategoryDifferenceBps ?? null,
     })),
   };
 }

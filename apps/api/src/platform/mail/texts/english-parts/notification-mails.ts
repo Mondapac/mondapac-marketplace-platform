@@ -216,6 +216,65 @@ export const MAIL_PARTS = {
     ],
     { ...SIGN_IN, day: '1 March 2027', before: '15%' },
   ),
+  // The commission in one category (ADR-0077, PR 8). Its names come from our own category tree.
+  'notifications.seller-category-commission-change': account(
+    [
+      subject('Commission for {category} changes on {day}', kept('category', 'day')),
+      heading('Commission change'),
+      condition(
+        paragraph(
+          'opening',
+          'What changes, and when',
+          'From {start}, the commission on your sales in {category} goes from {before} to {after}. This is also for the categories inside it, unless one has a commission of its own.',
+          kept('start', 'category', 'before', 'after'),
+        ),
+      ),
+      condition(
+        paragraph(
+          'orders',
+          'Which orders it is for',
+          'The new rate is for orders placed from that moment. Orders placed before it keep the rate they were placed with.',
+        ),
+      ),
+      fact('category', 'Category', 'category'),
+      fact('before', 'Commission now', 'before', 'line'),
+      fact('after', 'New commission', 'after', 'line'),
+      fact('start', 'Starts', 'start', 'line'),
+      nextStep('Nothing to do. You can see the commission of each order on the Earnings page.'),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    {
+      ...SIGN_IN,
+      category: 'Pantry > Dates',
+      day: '1 March 2027',
+      start: '1 March 2027, 00:00 Brisbane time',
+      before: '12%',
+      after: '14%',
+    },
+  ),
+  'notifications.seller-category-commission-kept': account(
+    [
+      subject(
+        'The commission change for {category} on {day} is cancelled',
+        kept('category', 'day'),
+      ),
+      heading('Your commission stays the same'),
+      condition(
+        paragraph(
+          'opening',
+          'What was cancelled',
+          "We told you that the commission on your sales in {category} would change on {day}. That change won't happen: the commission there stays {before}.",
+          kept('category', 'day', 'before'),
+        ),
+      ),
+      ...signInButton('Open your seller panel'),
+      accountLine,
+      footerLine,
+    ],
+    { ...SIGN_IN, category: 'Pantry > Dates', day: '1 March 2027', before: '12%' },
+  ),
   'notifications.seller-exclusive-commission-change': account(
     [
       subject('Commission for exclusive customers changes on {day}', kept('day')),

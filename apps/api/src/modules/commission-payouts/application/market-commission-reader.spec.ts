@@ -58,9 +58,11 @@ describe.each(TEST_MARKETS)('market commission reader in market %s', (code) => {
     const down = new MarketCommissionReader(policy, {
       versions: failing,
       disputeLeadDays: failing,
+      categoryDifferences: failing,
     });
     await expect(down.read(market)).rejects.toThrow('damaged');
     await expect(down.disputeLeadDays(market)).rejects.toThrow('damaged');
+    await expect(down.differences(market)).rejects.toThrow('damaged');
   });
 
   it('reads the lead days of disputes alone, by the same rules', async () => {

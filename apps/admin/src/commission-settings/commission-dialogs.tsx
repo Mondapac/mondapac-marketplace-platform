@@ -338,7 +338,7 @@ export function CommissionChangeDialog({
 }
 
 /** The first sellers whose planned change stands in the way, each a link to its page. */
-function SellersInTheWay({
+export function SellersInTheWay({
   sellers,
 }: {
   readonly sellers: NonNullable<NonNullable<ApiFailure['details']>['sellers']>;

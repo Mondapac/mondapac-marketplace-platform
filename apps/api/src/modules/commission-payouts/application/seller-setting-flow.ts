@@ -104,6 +104,8 @@ export interface SellerSettingView {
   } | null;
   /** The waiting change of the Market's value. */
   readonly marketNext: { readonly number: number; readonly startsAt: Temporal.Instant } | null;
+  /** Categories have a commission difference: `market` is another rate there. Never for a payout term. */
+  readonly categoriesDiffer: boolean;
 }
 
 export interface SellerSettingVersionView {
@@ -170,7 +172,7 @@ export async function viewSellerSettings(
       market,
       async () =>
         ok({
-          courses: await marketCourses(deps, market, scope.settings),
+          courses: await marketCourses(deps, market, scope.settings, now),
           live: await deps.sellerSettings.live(market, sellerId, scope.settings),
           history: await deps.sellerSettings.history(
             ...([market, sellerId, scope.settings, HISTORY_LIMIT] as const),
@@ -201,12 +203,13 @@ export async function viewSellerSettings(
       timeZone: settings.timeZone,
       settings: scope.settings.map((setting) => {
         const { current, next } = chainAt(ofSetting(live, setting), now);
-        const { values: market, range } = courses(setting);
+        const { values: market, others, range } = courses(setting);
         const marketStart = nextStartAfter(market, now);
         return {
           ...{ setting, range },
           own: numberOf(current),
           market: valueAt(market, now),
+          categoriesDiffer: others.length > 0,
           since: current?.startsAt ?? null,
           versionId: current?.id ?? null,
           next:
@@ -308,6 +311,11 @@ export interface PreparedSellerChange {
   /** What the seller really has, at the start and at each planned change of the Market after it. */
   readonly steps: readonly EffectiveStep[];
   readonly direction: ChangeDirection;
+  /**
+   * Categories have a commission difference, which counts only without a rate of its own: `direction` is the
+   * strictest over the general rate and every such category, `steps` say the general rate only.
+   */
+  readonly categoriesDiffer: boolean;
   readonly noticeHours: 0 | 72 | 720;
   readonly startsAt: Temporal.Instant;
   readonly earliestDay: string;
@@ -342,7 +350,7 @@ async function prepareSellerChange(
   const setting = settingIn(scope, input.setting);
   if (setting === null) return invalid('setting', 'value');
   const settings = deps.policy.settings(market);
-  const courses = await marketCourses(deps, market, [setting]);
+  const courses = await marketCourses(deps, market, [setting], now);
   if (settings === null || courses === null) return err({ code: scope.unavailable });
   const general = courses(setting);
   if (after !== null && !inRange(after, general.range)) return invalid('number', 'range');
@@ -360,7 +368,9 @@ async function prepareSellerChange(
   }
   const before = numberOf(current);
   if (before === after) return invalid('number', 'unchanged');
-  const judged = judgeSellerChange(setting, { before, after }, startsAt, general.values, now);
+  const judged = judgeSellerChange(
+    ...([setting, { before, after }, startsAt, general.values, now, general.others] as const),
+  );
   if (judged === null) return err({ code: 'commission-payouts.market-change-pending' });
   const { steps, direction } = judged;
   const noticeHours = noticeHoursOf(direction);
@@ -368,9 +378,12 @@ async function prepareSellerChange(
   const content = JSON.stringify([
     ...[sellerId, before, after, startToken(input.startsOn, startsAt), followsId],
     steps.map((step) => [step.before, step.after]),
+    // Only when a category has a difference: the direction may come from it.
+    ...(general.others.length === 0 ? [] : [direction]),
   ]);
   return ok({
     ...{ sellerId, setting, before, after, steps, direction, noticeHours, startsAt, current },
+    categoriesDiffer: general.others.length > 0,
     earliestDay: earliest,
     tooEarly: isTooEarly(input.startsOn, earliest, noticeHours),
     atOnce: noticeHours === 0,
@@ -569,7 +582,7 @@ export async function wouldExpose(
   now: Temporal.Instant,
 ): Promise<boolean | null> {
   const { sellerId, setting } = version;
-  const courses = await marketCourses(deps, market, [setting]);
+  const courses = await marketCourses(deps, market, [setting], now);
   if (courses === null) return null;
   const { current } = chainAt(await deps.sellerSettings.live(market, sellerId, [setting]), now);
   return exposesToMarket(version, numberOf(current), courses(setting).values, now);

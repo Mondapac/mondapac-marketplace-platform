@@ -1,4 +1,5 @@
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { CategoryDifferences } from '../domain/category-difference';
 import type { DatedValue, MarketCommission } from '../domain/market-commission';
 import type { CommissionPolicy } from './ports/commission-policy';
 import type { MarketCommissionRepository } from './ports/market-commission.repository';
@@ -20,7 +21,10 @@ const orFirst = <T>(stored: readonly DatedValue<T>[], first: T): readonly DatedV
 export class MarketCommissionReader {
   constructor(
     private readonly policy: CommissionPolicy,
-    private readonly stored: Pick<MarketCommissionRepository, 'versions' | 'disputeLeadDays'>,
+    private readonly stored: Pick<
+      MarketCommissionRepository,
+      'versions' | 'disputeLeadDays' | 'categoryDifferences'
+    >,
   ) {}
 
   /** Null when the Market has no commission settings: rates are unavailable (fail closed). */
@@ -32,6 +36,11 @@ export class MarketCommissionReader {
       generalRate: orFirst(generalRate, first.generalRateBps),
       exclusiveRule: orFirst(exclusiveRule, first.exclusiveRule),
     };
+  }
+
+  /** The categories' own differences on the general rate; empty: every category has the general rate. */
+  differences(market: MarketContext): Promise<CategoryDifferences> {
+    return this.stored.categoryDifferences(market);
   }
 
   /** The lead days alone. Null when the Market has no commission settings: sellers get no deadline. */

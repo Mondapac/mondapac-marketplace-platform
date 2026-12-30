@@ -126,6 +126,20 @@ export const MarketCommissionDecided = defineEvent({
 });
 
 /**
+ * A change of a category's commission difference was scheduled, cancelled or came into force (ADR-0077):
+ * every admin who may change it is told at once. No value, category, name or reason. The aggregate is
+ * the version: scheduled is 1, and either cancelled or started is 2.
+ */
+export const CategoryDifferenceDecided = defineEvent({
+  type: 'commission-payouts.category-difference-decided.v1',
+  aggregateType: 'category-difference-version',
+  payload: {
+    versionId: eventField.id(),
+    decision: eventField.enumOf(MARKET_COMMISSION_DECISIONS),
+  },
+});
+
+/**
  * A change of one seller's own payout terms or commission rate was scheduled, cancelled or came into
  * force (ADR-0077): every admin who may change them is told at once. No value, name or reason. The
  * aggregate is the version: scheduled is 1, and either cancelled or started is 2.
@@ -150,5 +164,6 @@ export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerReinstatedHoldRemains,
   LedgerRecorded,
   MarketCommissionDecided,
+  CategoryDifferenceDecided,
   SellerSettingDecided,
 ];

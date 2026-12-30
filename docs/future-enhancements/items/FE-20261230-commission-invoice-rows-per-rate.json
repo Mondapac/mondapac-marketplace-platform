@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-commission-invoice-rows-per-rate",
+  "area": "orders",
+  "title": "Commission tax invoice: one row for each rate of an order",
+  "desc": "An order whose lines have different commission rates is one row, Commission (several rates). Splitting it needs the rate in the key of the invoice rows.",
+  "src": "docs/design/domain/commission-payouts.md 4.21 (commission settings PR 8); tax section PR 3.5",
+  "date": "2026-12-30",
+  "trig": "Commission tax invoices are on, and a category has a difference",
+  "prio": "پایین",
+  "status": "موکول"
+}

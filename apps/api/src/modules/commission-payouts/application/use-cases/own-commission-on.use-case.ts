@@ -1,4 +1,4 @@
-import type { CallContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { OwnCommissionPreview } from '../../contracts/commission-payouts.facade';
 import type { CommissionPayoutsDependencies } from '../commission-payouts-dependencies';
@@ -15,6 +15,7 @@ export class OwnCommissionOn extends UseCase<
     readonly amounts: readonly bigint[];
     readonly taxInclusive: boolean;
     readonly taxRateBps: number;
+    readonly offerId: Id<'Offer'> | null;
   },
   readonly OwnCommissionPreview[],
   RatesFailure

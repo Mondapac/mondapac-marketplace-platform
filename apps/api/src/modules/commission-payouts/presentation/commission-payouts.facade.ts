@@ -15,6 +15,7 @@ import type { SellerLostDisputes } from '../application/use-cases/seller-lost-di
 import type {
   CommissionPayoutsFacade,
   ExclusiveBuyer,
+  SellerOffers,
   PaidSellerOrder,
   RefundedSellerOrder,
   SellerCashback,
@@ -66,10 +67,10 @@ export class CommissionPayoutsFacadeImplementation implements CommissionPayoutsF
 
   commissionRates(
     context: CallContext,
-    sellerIds: readonly Id<'Seller'>[],
+    sellers: readonly SellerOffers[],
     exclusive: ExclusiveBuyer | null = null,
   ) {
-    return this.rates.execute(context, { sellerIds, exclusive });
+    return this.rates.execute(context, { sellers, exclusive });
   }
 
   async ownCommissionOn(

@@ -15,8 +15,8 @@ import {
   noticeHoursOf,
   startAtOnce,
 } from '../domain/market-commission-change';
-import { effectiveSteps, inRange } from '../domain/payout-settings';
-import { sellerChangeDirection } from '../domain/seller-setting';
+import { inRange } from '../domain/payout-settings';
+import { strictestDirection } from '../domain/seller-setting';
 import type { SellerNames } from './ports/seller-names';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { movesPayoutSlots } from './market-commission-flow';
@@ -183,7 +183,7 @@ export class SellerSettingReverter implements SystemChangeReverter {
     }
 
     const settings = deps.policy.settings(market);
-    const courses = await marketCourses(deps, market, [setting]);
+    const courses = await marketCourses(deps, market, [setting], now);
     if (settings === null || courses === null) {
       throw new Error('commission-payouts: the Market has no usable value of this setting');
     }
@@ -194,11 +194,10 @@ export class SellerSettingReverter implements SystemChangeReverter {
     if (!held || next !== null) return 'changed-since';
     if (before.number !== null && !inRange(before.number, general.range)) return 'gone';
     // Judged with and without every waiting change of the Market, as strictly as the worst of them.
-    const steps = effectiveSteps({
-      ...{ before: version.number, after: before.number, startsAt: now },
-      general: general.values,
-    });
-    const noticeHours = noticeHoursOf(sellerChangeDirection(setting, steps));
+    const numbers = { before: version.number, after: before.number };
+    const noticeHours = noticeHoursOf(
+      strictestDirection(setting, numbers, now, [general.values, ...general.others]),
+    );
     const restoresAt =
       noticeHours === 0
         ? startAtOnce(now)

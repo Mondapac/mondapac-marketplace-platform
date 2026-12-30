@@ -75,6 +75,8 @@ export interface CommissionPage {
   readonly settings: readonly CommissionSetting[];
   readonly versions: readonly CommissionVersion[];
   readonly sellersWithOwnRate: number;
+  /** The categories with a commission difference of their own in force. */
+  readonly categoriesWithDifference: number;
   readonly rewardsAllowed: boolean;
   readonly safety: {
     readonly largestTransfer: Amount | null;

@@ -16,6 +16,16 @@ const RATE: CommissionAnnouncement = {
   timeZone: 'Australia/Brisbane',
   later: null,
   currency: 'AUD',
+  category: null,
+  byCategory: { before: false, after: false },
+};
+const CATEGORY: CommissionAnnouncement = {
+  ...RATE,
+  setting: 'category-difference',
+  category: {
+    id: '01990000-0000-7000-8000-0000000000ca' as Id<'Category'>,
+    path: 'Pantry > Dates',
+  },
 };
 const RULE: CommissionAnnouncement = {
   ...RATE,
@@ -41,6 +51,9 @@ export function commissionChangeMails(signInPage: string): Readonly<Record<strin
   return {
     'commission-rate:change': mail(RATE),
     'commission-rate:kept': mail({ ...RATE, moment: 'cancelled' }),
+    'commission-rate:by-category': mail({ ...RATE, byCategory: { before: true, after: true } }),
+    'category-commission:change': mail(CATEGORY),
+    'category-commission:kept': mail({ ...CATEGORY, moment: 'cancelled' }),
     'exclusive-commission:change': mail(RULE),
     'exclusive-commission:ended': mail({ ...RULE, after: null }),
     'exclusive-commission:kept': mail({ ...RULE, moment: 'cancelled' }),

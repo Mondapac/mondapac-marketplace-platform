@@ -86,7 +86,12 @@ describe('Exclusive perks page by the keys of the session', () => {
           ok: true,
           status: 200,
           body: {
-            rule: { standardRateBps: 1500, exclusiveRateBps: 1000, months: 12 },
+            rule: {
+              standardRateBps: 1500,
+              exclusiveRateBps: 1000,
+              categoriesDiffer: false,
+              months: 12,
+            },
             zone: 'Australia/Brisbane',
             months: [],
             thisMonth: [],

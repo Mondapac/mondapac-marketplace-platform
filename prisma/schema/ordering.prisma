@@ -322,6 +322,9 @@ model OrderingOrderLine {
   /// the seller's rate in force at placement (CHECK: only then, and never below the line's rate).
   /// Null on every other line and on lines lowered before it was frozen.
   commissionStandardRateBps Int?        @map("commission_standard_rate_bps")
+  /// The difference of the product's category the rate was worked out with, in basis points (ADR-0077): null
+  /// when none was counted, also for a seller with a rate of its own.
+  commissionCategoryDifferenceBps Int?  @map("commission_category_difference_bps")
   /// The tax rate in basis points and the tax of the line in minor units, frozen when the order
   /// was placed (ADR-0039); both null only on lines placed before tax was recorded (CHECK).
   taxRateBps        Int?                 @map("tax_rate_bps")

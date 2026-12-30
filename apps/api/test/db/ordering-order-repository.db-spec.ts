@@ -972,6 +972,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
         commissionRateReason: 'exclusive' as const,
         exclusiveSeller: true,
         commissionStandardRateBps: 1500,
+        commissionCategoryDifferenceBps: -300,
       })),
     };
     await value(market, () => repository.insert(market, order));

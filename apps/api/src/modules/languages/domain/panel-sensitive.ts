@@ -101,6 +101,7 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'buyer-referral.panel.',
       'commission-settings.',
       'commission.back',
+      'commission.categories-review',
       'commission.change-title',
       'commission.general-now',
       'commission.new-rate',

@@ -243,6 +243,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'commission-payouts/admin/dispute-owners',
     // The commission of the Market, read again after a change (commission-payouts; protected key).
     'commission-payouts/admin/market-commission',
+    'commission-payouts/admin/category-differences',
     'commission-payouts/admin/disputes/export',
     // The Market-wide Ledger page (accounting plan 2.3).
     'commission-payouts/admin/ledger',
@@ -1073,6 +1074,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // A change of the Market's commission: what it does, and scheduling it with a two-step code.
     'commission-payouts/admin/market-commission/preview',
     'commission-payouts/admin/market-commission/versions',
+    'commission-payouts/admin/category-differences/preview',
+    'commission-payouts/admin/category-differences/versions',
     // A change of a law and tax rule: what it does, and scheduling it with a two-step code.
     'settings/admin/law-rules/preview',
     'settings/admin/law-rules/versions',
@@ -1669,6 +1672,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/disputes/:id/evidence-pack',
     // Cancel a change of the Market's commission before its start, behind a two-step code.
     'commission-payouts/admin/market-commission/versions/:id/cancel',
+    'commission-payouts/admin/category-differences/versions/:id/cancel',
     // Close a difference of the money checks with a reason (commission-payouts), behind a two-step
     // code. It corrects no book and releases no hold.
     'commission-payouts/admin/money-checks/differences/:id/close',

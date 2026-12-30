@@ -15,6 +15,11 @@
   to that seller. Mails: `notifications.seller-payout-terms-change` and `-kept`, for something worse and for its cancellation.
 - **One seller's own rate** (PR 5): the notice and the mails of the general rate, with what this seller pays before and after, only to that
   seller.
+- **One category** (PR 8): `seller.category-commission-changed` with the category's names, and the rate before and after, to approved sellers
+  without a rate of their own now and at the start, also when they sell nothing in it today. Mails: `notifications.seller-category-commission-change` and `-kept`. A name longer
+  than 160 characters keeps its end in the panel.
+- **General rate while categories differ:** its mail says "(different in some categories)" after the rates. When a seller's own rate
+  begins or ends at the same general number, the panel says that the commission changes in some categories.
 - **Panel notice:** `seller.commission-rate-changed` and `seller.exclusive-commission-changed`, listed to members who hold
   `commission-payouts.earnings.view`. The reason of the admin is in no notice and no mail.
 - **Mail** for `scheduled` and `cancelled` only, to the owner: `notifications.seller-commission-rate-change`,
