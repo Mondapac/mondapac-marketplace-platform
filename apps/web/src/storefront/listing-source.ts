@@ -13,7 +13,8 @@ import { categoryPictureUrl } from './category-picture.ts';
 import { departmentsOf } from './departments.ts';
 import { liveParams, type LiveFilters } from '../catalog/live-filters.ts';
 import { isObject, searchCardOf } from './home-source.ts';
-import { categoriesPath } from './language-query.ts';
+import { categoriesPath, languageCodeOf } from './language-query.ts';
+import { DEFAULT_LOCALE } from '../i18n/locale.ts';
 import { WALK_CHUNK, walkPage } from './product-walk.ts';
 
 export { searchCardOf };
@@ -114,7 +115,7 @@ export interface LiveQuery {
   readonly sort?: 'top-rated';
   readonly page: number;
   readonly pageSize: number;
-  /** The buyer's language, so the tree is the one the rest of the page reads. */
+  /** The buyer's language: the tree the rest of the page reads, and the names of the filters. */
   readonly language?: string | undefined;
 }
 
@@ -219,6 +220,8 @@ export async function liveProducts(
   if (query.sort !== undefined) params.set('sort', query.sort);
   params.set('page', String(query.page));
   params.set('pageSize', String(query.pageSize));
+  const language = languageCodeOf(query.language ?? DEFAULT_LOCALE);
+  if (language !== null) params.set('language', language);
   const answer = await read(`search/products?${params.toString()}`);
   if (answer.kind === 'off') return undefined;
   const body = answer.kind === 'ok' ? answer.body : null;

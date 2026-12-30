@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-cart-variant-label-language",
+  "area": "storefront",
+  "title": "Name the chosen option in the buyer's language in the cart and orders",
+  "desc": "The product page names options in the buyer's language, but the cart, checkout, orders and emails show the Variant label in the Market's default language: catalog's lineDisplays is asked in it. Carry the language through the cart routes; an order keeps the label it was placed with, so decide there what to freeze.",
+  "src": "apps/api/src/modules/cart/infrastructure/; docs/modules/search/search.md",
+  "date": "2026-12-30",
+  "trig": "after the first buyer language is published",
+  "prio": "پایین",
+  "status": "موکول"
+}

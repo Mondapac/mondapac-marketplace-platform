@@ -18,6 +18,7 @@ const text = (value: string | null, extra: Partial<SearchQuery> = {}): SearchQue
   pageSize: 24,
   filters: { choices: [], ranges: [] },
   price: null,
+  language: null,
   ...extra,
 });
 

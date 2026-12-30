@@ -1,5 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
+import { isLanguageCode } from './language';
 import { parseFilters, parsePrice, type ParsedFilters, type PriceRange } from './search-filter';
 
 export const MIN_QUERY_LENGTH = 2;
@@ -63,6 +64,8 @@ export interface SearchProductsRequest {
   readonly range?: string | readonly string[] | undefined;
   /** The price filter (variants V8): `<min>..<max>` in minor units, either end may be left out. */
   readonly price?: string | undefined;
+  /** The buyer's language, for the names of the filters only; absent: the Market's default. */
+  readonly language?: string | undefined;
   readonly page?: number | undefined;
   readonly pageSize?: number | undefined;
 }
@@ -86,6 +89,8 @@ export interface SearchQuery {
   readonly filters: ParsedFilters;
   /** The price filter (V8), or null. */
   readonly price: PriceRange | null;
+  /** The language of the filter names, or null for the Market's default. */
+  readonly language: string | null;
   readonly page: number;
   readonly pageSize: number;
 }
@@ -204,6 +209,9 @@ export function parseSearchQuery(
     if (brandSlug !== null) return invalid('price', 'with-brand');
   }
 
+  if (request.language !== undefined && !isLanguageCode(request.language)) {
+    return invalid('language', 'invalid');
+  }
   const page = request.page ?? 1;
   if (!Number.isInteger(page) || page < 1 || page > MAX_PAGE) return invalid('page', 'range');
   const pageSize = request.pageSize ?? DEFAULT_PAGE_SIZE;
@@ -219,6 +227,7 @@ export function parseSearchQuery(
     sort,
     filters: filters.value,
     price: price.value,
+    language: request.language ?? null,
     page,
     pageSize,
   });

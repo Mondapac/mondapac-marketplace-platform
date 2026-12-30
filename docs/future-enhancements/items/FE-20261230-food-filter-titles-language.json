@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-food-filter-titles-language",
+  "area": "storefront",
+  "title": "Translate the titles of the food filters",
+  "desc": "The filter titles Diet and Free from are English in every language, and the computed diets such as low-sugar carry their code as label. The site should name them by code with its own texts; Free from needs a new site text in every starting language.",
+  "src": "docs/modules/search/search.md, Food filters",
+  "date": "2026-12-30",
+  "trig": "before the food filters are switched on in a second language",
+  "prio": "پایین",
+  "status": "موکول"
+}

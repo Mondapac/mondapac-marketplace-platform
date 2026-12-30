@@ -359,3 +359,24 @@ describe('variant filters, prices and GTIN of a listing (variants V8)', () => {
     expect(page?.exactMatch).toBeUndefined();
   });
 });
+
+describe("the buyer's language", () => {
+  it('goes with the search read, so the filters are named in it; the filter codes do not change', async () => {
+    const paths: string[] = [];
+    const read = (path: string): Promise<ApiRead<unknown>> => {
+      paths.push(path);
+      return Promise.resolve({ kind: 'ok', body: path.startsWith('catalog/') ? TREE : PAGE });
+    };
+    const filters = {
+      choices: [{ attr: 'country-of-origin', values: ['au'] }],
+      price: null,
+    };
+    const query = { q: 'lamb', filters, page: 1, pageSize: 12 };
+    await liveProducts({ ...query, language: 'en' }, read);
+    await liveProducts({ ...query, language: 'fa-u-ca-gregory-nu-latn' }, read);
+
+    const [english, persian] = paths.filter((path) => path.startsWith('search/'));
+    expect(english).not.toContain('language');
+    expect(persian).toBe(`${english}&language=fa`);
+  });
+});

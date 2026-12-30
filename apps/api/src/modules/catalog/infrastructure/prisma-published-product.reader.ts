@@ -14,9 +14,10 @@ import {
   type SpecificationOption,
 } from '../domain/published-specifications';
 import { variantCodeOf } from '../domain/product';
+import { variantLabelIn } from '../domain/variant-labels';
 import { asTexts } from './prisma-offer-listings.reader';
 import { readVariantTypes } from './published-variant-types';
-import { axisValuesOf, readAxisFacts } from './variant-axis-values';
+import { axisValuesOf, optionLabelsOf, readAxisFacts } from './variant-axis-values';
 
 /**
  * {@link PublishedProductReader}: the product by `(market_id, id)` with status `published`, then
@@ -41,8 +42,17 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
   async read(
     market: MarketContext,
     productId: Id<'Product'>,
-    locales: { readonly requested: string; readonly fallback: string },
+    locales: {
+      readonly requested: string;
+      readonly fallback: string;
+      readonly attributes?: string;
+    },
   ): Promise<PublishedProduct | null> {
+    // Attribute names and values may be asked in another language than the product's own texts.
+    const named = {
+      requested: locales.attributes ?? locales.requested,
+      fallback: locales.fallback,
+    };
     const tx = this.prisma.tx(market);
     const product = await tx.catalogProduct.findFirst({
       // A paused product is not shown (catalog design 4.1a).
@@ -112,25 +122,22 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
           });
     const family = await this.family(tx, market, revisionId);
     const specifications =
-      family === null ? [] : await this.specifications(tx, market, family, locales);
+      family === null ? [] : await this.specifications(tx, market, family, named);
     const rowsShown = revisionVariants.filter((row) => published.has(row.variantId));
     const axisFacts = await readAxisFacts(
       tx,
       market.marketId,
       rowsShown.map((row) => row.optionValues),
     );
-    const axisLists = axisValuesOf(axisFacts, locales);
+    const axisLists = axisValuesOf(axisFacts, named);
+    const axisOrder = (family?.groups ?? []).flatMap((group) =>
+      group.attributes.map((a) => a.code),
+    );
     // One Variant leaves nothing to choose, so its types are not read.
     const variantTypes =
       rowsShown.length < 2
         ? []
-        : await readVariantTypes(
-            tx,
-            market.marketId,
-            axisFacts,
-            (family?.groups ?? []).flatMap((group) => group.attributes.map((a) => a.code)),
-            locales,
-          );
+        : await readVariantTypes(tx, market.marketId, axisFacts, axisOrder, named);
     const shown = rowsShown.map((row, index) => ({
       row,
       variantNo: published.get(row.variantId)!,
@@ -143,12 +150,19 @@ export class PrismaPublishedProductReader implements PublishedProductReader {
       shortDescription: text.shortDescription,
       description: text.description,
       categoryIds: categories.map((row) => row.categoryId as Id<'Category'>),
-      variants: shown.map(({ row, variantNo, axes }) => {
+      variants: shown.map(({ row, variantNo, axes }, index) => {
         const labels = asTexts(row.labels);
         return {
           variantId: row.variantId as Id<'Variant'>,
           position: row.position,
-          label: labels === null ? null : pickText(labels, locales.requested, locales.fallback),
+          label:
+            labels === null
+              ? null
+              : variantLabelIn(
+                  labels,
+                  optionLabelsOf(axisFacts, axisFacts.maps[index]!, axisOrder),
+                  named,
+                ),
           variantNo,
           variantCode: variantCodeOf(product.productCode, variantNo),
           axes,

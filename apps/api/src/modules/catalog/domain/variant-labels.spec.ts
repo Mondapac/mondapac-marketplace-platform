@@ -1,5 +1,5 @@
 import type { AttributeField, AttributeSchema } from '@mondapac/shared-kernel';
-import { buildVariantLabels, differingLabels } from './variant-labels';
+import { buildVariantLabels, differingLabels, variantLabelIn } from './variant-labels';
 
 const field = (
   code: string,
@@ -108,5 +108,32 @@ describe('differingLabels', () => {
 
   it('ignores a locale the Market does not support', () => {
     expect(differingLabels({ fr: 'x' }, {}, locales)).toEqual([]);
+  });
+});
+
+describe('variantLabelIn', () => {
+  const locales = { requested: 'fa', fallback: 'en' };
+  const size = { en: 'Large', fa: 'بزرگ' };
+  const colour = { en: 'Red', fa: 'قرمز' };
+
+  it('takes the stored label of the language first', () => {
+    expect(variantLabelIn({ en: 'Large', fa: 'خیلی بزرگ' }, [size], locales)).toBe('خیلی بزرگ');
+  });
+
+  it('is built from the options when the revision is older than the language', () => {
+    expect(variantLabelIn({ en: 'Large · Red' }, [size, colour], locales)).toBe('بزرگ · قرمز');
+  });
+
+  it.each([
+    ['a typed label', { en: 'Family pack' }, [size]],
+    ['an option renamed since', { en: 'Big' }, [size]],
+    ['an option without a name in the language', { en: 'Large · Blue' }, [size, { en: 'Blue' }]],
+    ['no option', { en: 'Large' }, []],
+  ])('keeps the default language for %s', (_case, stored, options) => {
+    expect(variantLabelIn(stored, options, locales)).toBe(stored.en);
+  });
+
+  it('is null without a label in either language', () => {
+    expect(variantLabelIn({ ar: 'كبير' }, [size], locales)).toBeNull();
   });
 });

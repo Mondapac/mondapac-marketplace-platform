@@ -7,6 +7,7 @@ import type { ImageRef } from '../../domain/image-ref';
 import { imageRefsOf } from '../product-images';
 import { saleKeyOf, type SaleUnitRef, type UnitSale } from '../ports/sale-prices';
 import { allowedWasPrices, salesOf } from '../sale-facts';
+import { isLanguageCode } from '../../domain/language';
 import {
   detailKeyOf,
   type DetailAxis,
@@ -27,6 +28,8 @@ export const BADGES_DEADLINE_MS = 1500;
 
 export interface ProductDetailRequest {
   readonly productId: string;
+  /** The buyer's language, for the attribute names and values only; absent: the Market's default. */
+  readonly language?: string | undefined;
 }
 
 /** One sellable Variant of an Offer with its buyer price and public stock state. */
@@ -149,7 +152,8 @@ const UNAVAILABLE = { code: 'search.unavailable' } as const;
  * `search.view-product-detail`: the buyer product page's data. Rule `anonymous`: no session, the
  * request's Market. The product's indexed Offers (at most {@link MAX_DETAIL_OFFERS}) that catalog
  * and sellers still show are the candidates; catalog gives the published content in the Market's
- * default locale, and each candidate's published sell units that are also Variants of that content
+ * default locale (its attribute names and values in the asked `language`, one by one, else in the
+ * default: the product's own name stays the one the page address is made of), and each candidate's published sell units that are also Variants of that content
  * are priced (pricing), given a public stock state (inventory, `status` and `onlyLeft` only, never
  * the exact count) and a seller (public store name and minimum order). A unit without a price in
  * the Market currency is dropped, an Offer without a priced unit is dropped, and Offers come
@@ -187,6 +191,9 @@ export class ViewProductDetail extends UseCase<
     if (parsed === null || !parsed.ok) {
       return err({ code: 'validation.failed', fields: [{ path: 'productId', code: 'format' }] });
     }
+    if (input.language !== undefined && !isLanguageCode(input.language)) {
+      return err({ code: 'validation.failed', fields: [{ path: 'language', code: 'invalid' }] });
+    }
     const productId = parsed.value;
     const { market } = context;
     const { locale, currency } = this.deps.policy.settings(market);
@@ -202,7 +209,7 @@ export class ViewProductDetail extends UseCase<
     const candidates = read.value.filter((hit) => visible.has(hit.offerId));
     if (candidates.length === 0) return err(NOT_FOUND);
 
-    const found = await this.deps.sources.product(context, productId, locale);
+    const found = await this.deps.sources.product(context, productId, locale, input.language);
     if (found === null) return err(UNAVAILABLE);
     const { product } = found;
     if (product === null) return err(NOT_FOUND);
