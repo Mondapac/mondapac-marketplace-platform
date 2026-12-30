@@ -22,9 +22,11 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import type { TakeBackCreditSource } from '../application/take-back-flow';
 import { TakeBackCredit } from '../application/use-cases/take-back-credit.use-case';
-import { ViewTakeBack } from '../application/use-cases/view-take-back.use-case';
+import {
+  ViewTakeBack,
+  type TakeBackCreditSource,
+} from '../application/use-cases/view-take-back.use-case';
 import { ApproveSettlement } from '../application/use-cases/approve-settlement.use-case';
 import { ListWaitingSettlements } from '../application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from '../application/use-cases/reject-settlement.use-case';

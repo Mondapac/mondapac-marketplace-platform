@@ -4,7 +4,7 @@ import { WALLET_CREDIT_SETTLE } from '../../contracts/permissions';
 import type { SettleCreditDependencies, SettleCreditFailure } from '../settle-credit-flow';
 import { viewTakeBack, type TakeBackCreditSource, type TakeBackView } from '../take-back-flow';
 
-export type { TakeBackView };
+export type { TakeBackCreditSource, TakeBackView };
 
 type Input = TakeBackCreditSource;
 
