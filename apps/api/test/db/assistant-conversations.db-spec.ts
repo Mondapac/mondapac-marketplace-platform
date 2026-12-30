@@ -120,6 +120,17 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
   };
   const read = <T>(target: MarketContext, work: () => Promise<T>) => inUnit(target, work);
 
+  /** Until another session waits on the assistant's account lock (class 1718). */
+  async function untilLockWaited(): Promise<void> {
+    for (;;) {
+      const waiting = await sql.query(
+        `SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND classid = 1718 AND NOT granted`,
+      );
+      if (waiting.rowCount !== 0) return;
+      await new Promise((resolve) => setTimeout(resolve, 10));
+    }
+  }
+
   /** A committed guest conversation with `retentionDays`, last written `at`. */
   async function guestConversation(retentionDays: 0 | 30, at = T0, target = market) {
     const conversationId: string = ids.next<'Conversation'>();
@@ -325,6 +336,81 @@ describe.each(TEST_MARKETS)('assistant conversations store in market %s (databas
     await expect(
       read(other, () => conversations.transcript(other, conversationId)),
     ).resolves.toEqual([]);
+  });
+
+  it('erases every conversation of one buyer with messages and keys, never another owner or Market', async () => {
+    const accountId = ids.next<'Account'>();
+    const kept = await accountConversation(accountId, 'erase me', T0);
+    const noText = await accountConversation(accountId, 'n/a', T0, 0);
+    const another = await accountConversation(ids.next<'Account'>(), 'someone else', T0);
+    const elsewhere = await accountConversation(accountId, 'other market', T0, 365, other);
+    const seller: string = ids.next<'Conversation'>();
+    await inUnit(market, () =>
+      conversations.create(market, {
+        id: seller,
+        owner: { kind: 'seller-user', accountId, sellerId: ids.next<'Seller'>() },
+        turns: 0,
+        retentionDays: 30,
+        startedAt: T0,
+      }),
+    );
+    const erase = (limit: number) =>
+      inUnit(market, () => conversations.eraseOfAccount(market, accountId, limit));
+
+    await expect(erase(1)).resolves.toBe(1);
+    await expect(erase(200)).resolves.toBe(1);
+    await expect(erase(200)).resolves.toBe(0);
+
+    const rows = await sql.query<{ id: string }>(
+      'SELECT id FROM assistant.conversations WHERE id = ANY($1)',
+      [[kept, noText, another, elsewhere, seller]],
+    );
+    expect(rows.rows.map((row) => row.id).sort()).toEqual([another, elsewhere, seller].sort());
+    const messages = await sql.query(
+      'SELECT 1 FROM assistant.messages WHERE conversation_id = ANY($1)',
+      [[kept, noText]],
+    );
+    expect(messages.rowCount).toBe(0);
+    await expect(
+      read(market, () => keys.isDestroyed(market, kept as Id<'Conversation'>)),
+    ).resolves.toBe(true);
+    await expect(
+      read(market, () => keys.isDestroyed(market, another as Id<'Conversation'>)),
+    ).resolves.toBe(false);
+  });
+
+  it('starts no conversation for an erased account, also when the turn waited for the erasure', async () => {
+    const accountId = ids.next<'Account'>();
+    const conversationId: string = ids.next<'Conversation'>();
+    await inUnit(market, () => keys.createKey(market, accountId));
+    const start = () =>
+      inUnit(market, () =>
+        conversations.create(market, {
+          id: conversationId,
+          owner: { kind: 'account', accountId },
+          turns: 0,
+          retentionDays: 30,
+          startedAt: T0,
+        }),
+      );
+    let erasing = (): void => undefined;
+    const lockTaken = new Promise<void>((resolve) => {
+      erasing = resolve;
+    });
+    // Its own unit of work, as a turn of another request has.
+    const late = lockTaken.then(start);
+    await inUnit(market, async () => {
+      await conversations.eraseOfAccount(market, accountId, 200);
+      erasing();
+      // The turn waits on the account's lock while the key is destroyed.
+      await untilLockWaited();
+      await keys.destroyKey(market, accountId);
+    });
+    await expect(late).resolves.toBe(false);
+    await expect(start()).resolves.toBe(false);
+    await expect(
+      read(market, () => conversations.find(market, conversationId)),
+    ).resolves.toBeNull();
   });
 
   it("deletes only the owner's conversation, with its messages and key, as the application role", async () => {

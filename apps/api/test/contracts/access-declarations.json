@@ -17,6 +17,10 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "assistant.forget-buyer-conversations",
+    "rule": "system"
+  },
+  {
     "name": "assistant.list-conversations",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -128,6 +132,10 @@
   },
   {
     "name": "cart.count-abandoned-carts",
+    "rule": "system"
+  },
+  {
+    "name": "cart.forget-buyer-cart",
     "rule": "system"
   },
   {

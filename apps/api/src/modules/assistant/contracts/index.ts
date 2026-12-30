@@ -2,6 +2,7 @@
 // admin's read of one customer's conversation dates.
 // Other modules may import only what this file exports, through ../index.ts.
 export { ASSISTANT_AUDIT_ACTIONS } from '../domain/audit';
+export { ASSISTANT_PRIVACY_FACADE, type AssistantPrivacyFacade } from './assistant-privacy.facade';
 export {
   CUSTOMER_CONVERSATIONS_FACADE,
   type AdminConversationDates,

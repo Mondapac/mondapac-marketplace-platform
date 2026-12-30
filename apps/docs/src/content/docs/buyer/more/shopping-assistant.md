@@ -38,7 +38,7 @@ It can also lead you to a page, such as the one about delivery. If Mondapac has 
 
 What you type, and what the assistant looks up for you, such as your cart, goes to an AI service that writes the answer. **Do not type card details, passwords, log-in codes or anything about your health.**
 
-Your chat is kept for a limited time and then deleted. **About this assistant** in the chat says how long. When you are logged in, you can delete a chat under **Your conversations**.
+Your chat is kept for a limited time and then deleted. **About this assistant** in the chat says how long. When you are logged in, you can delete a chat under **Your conversations**. If you delete your account, all its chats are deleted too.
 
 ## Example
 

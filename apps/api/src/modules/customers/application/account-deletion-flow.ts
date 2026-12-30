@@ -364,7 +364,7 @@ export interface ExecuteAccountDeletionsOutput {
  * means the remaining steps are finished instead (a failed answer leaves it `executing`);
  * (5) identity erases the account (its subject key destroyed, the row, credential, sessions and
  * links deleted; `already-erased` on a re-run), recording the request id in its audit row; (6)
- * engagement forgets the account and reviews detaches the author of the account's reviews and
+ * engagement, assistant (chats) and cart (cart and saved items) forget the account and reviews detaches the author of the account's reviews and
  * ratings (they stay as "Former customer", owner decisions ح6 and ن11), and catalog removes the
  * account id from its reports of a mistake in food facts (the reason codes stay); (7) one unit deletes the
  * account's `customers.addresses` rows and food preferences, closes the request `completed` (only from `executing`, and only this run's claim),
@@ -526,6 +526,16 @@ export async function executeAccountDeletions(
       }
       const forgotten = await deps.engagement.forgetAccount(context, request.accountId);
       if (!forgotten.ok) {
+        failed += 1;
+        continue;
+      }
+      const unchatted = await deps.assistant.forgetBuyer(context, request.accountId);
+      if (!unchatted.ok) {
+        failed += 1;
+        continue;
+      }
+      const emptied = await deps.cart.forgetBuyer(context, request.accountId);
+      if (!emptied.ok) {
         failed += 1;
         continue;
       }
