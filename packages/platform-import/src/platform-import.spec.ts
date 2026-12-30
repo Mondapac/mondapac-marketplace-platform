@@ -203,3 +203,11 @@ describe('formula guard', () => {
     expect(guardCell('a,b "c"')).toBe('a,b "c"');
   });
 });
+
+it('guards a formula behind an invisible joiner, and a name with one inside stays as it is', () => {
+  const formula = '\u200C \u200D=HYPERLINK("x")';
+  expect(startsLikeFormula(formula)).toBe(true);
+  expect(guardCell(formula)).toBe(`'${formula}`);
+  expect(unguardCell(guardCell(formula))).toBe(formula);
+  expect(csvCell('کش\u200Cبک')).toBe('کش\u200Cبک');
+});

@@ -13,6 +13,7 @@ describe('hasHiddenCharacter', () => {
     'a\u2068b',
     'a\u200Bb',
     'کش\u200C\u202Eبک',
+    '\ud83d\u200D\ude00',
     '\u200C',
     ' \u200D ',
   ])('refuses %j', (text) => expect(hasHiddenCharacter(text)).toBe(true));

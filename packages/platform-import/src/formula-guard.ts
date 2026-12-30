@@ -3,16 +3,17 @@
 
 /**
  * Spreadsheets run a cell that starts with one of these as a formula (CSV injection, OWASP). The
- * test looks past leading whitespace (some locales and import settings trim it) and covers the
- * fullwidth signs `＝ ＋ － ＠` (U+FF1D, U+FF0B, U+FF0D, U+FF20) that a spreadsheet may fold.
+ * test looks past leading whitespace (some locales and import settings trim it) and the invisible
+ * joiners (U+200C, U+200D) that a name may hold, and covers the fullwidth
+ * signs `＝ ＋ － ＠` (U+FF1D, U+FF0B, U+FF0D, U+FF20) that a spreadsheet may fold.
  */
-const FORMULA_START = /^\s*[=+\-@\t\r＝＋－＠]/u;
+const FORMULA_START = /^[\s\u200C\u200D]*[=+\-@\t\r＝＋－＠]/u;
 
 /**
  * A text the guard must quote: a formula start, or a text that already starts with quotes in front
  * of one (genuine text `'=1` is written `''=1`, so that reading takes off exactly one quote).
  */
-const NEEDS_QUOTE = /^'*\s*[=+\-@\t\r＝＋－＠]/u;
+const NEEDS_QUOTE = /^'*[\s\u200C\u200D]*[=+\-@\t\r＝＋－＠]/u;
 
 /** True when a spreadsheet would read the text as a formula. */
 export function startsLikeFormula(value: string): boolean {

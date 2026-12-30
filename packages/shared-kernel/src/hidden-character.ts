@@ -10,6 +10,8 @@ export const withoutJoiners = (text: string): string => text.replace(JOINERS, ''
  * the whole text. `parsePlainText` is the stricter rule for content that is published.
  */
 export function hasHiddenCharacter(text: string): boolean {
+  // The text itself is tested: without a joiner between them, two halves of a character look whole.
+  if (/[^\P{C}\u200C\u200D]/u.test(text)) return true;
   const seen = withoutJoiners(text);
-  return /\p{C}/u.test(seen) || (seen !== text && seen.trim() === '');
+  return seen !== text && seen.trim() === '';
 }
