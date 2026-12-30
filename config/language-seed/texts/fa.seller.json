@@ -1615,7 +1615,6 @@
 "49bfe319e313":"دست‌کم یک محصول انتخاب کنید.",
 "49c266baaaa7":"جستجو",
 "49e49bb4401e":"تولید متن",
-"49e96d7cdf58":"مقدار",
 "49ee6da7f26e":"کد تحویل 4 رقمی را از مشتری بپرسید و اینجا بنویسید. سفارش را فقط پس از پذیرفته شدن کد تحویل دهید.",
 "4a005c9e795f":"روی دستگاهی که نباید زنگ بزند خاموش کنید.",
 "4a17959bf03c":"در حال بررسی این فایل…",
@@ -2859,7 +2858,6 @@
 "84604e1f71e3":"اتصال ناموفق بود. چیزی تغییر نکرد. دوباره تلاش کنید.",
 "846403d9d6ec":"وضعیتی که به کار می‌بریم",
 "8478a7ae4745":"{count, plural, one {# تغییر ذخیره شد.} other {# تغییر ذخیره شد.}}",
-"848f54e89660":"اجراها",
 "84cb7871b741":"نظرها",
 "84e4b85cfa6a":"سفارش‌های یک مشتری از فروشگاه شما.",
 "84ec74aa1a91":"نیازمند پاسخ شما",
@@ -4796,7 +4794,6 @@
 "d6f133acef0d":"دستهٔ مالیاتی داده نشده است: پیش‌فرض بازار به کار رفت",
 "d6f7d3f2b83a":"{done} ذخیره شد. تأیید لغو شد، پس بقیه به شکل پیش‌نویس نگه داشته می‌شود.",
 "d707dc2f1936":"لوگو",
-"d70b9e24bca2":"ساخته شد",
 "d71c2be8ff24":"آخرین نسخهٔ شما در انتظار بررسی است. همچنان می‌توانید ویرایش کنید و دوباره برای بررسی بفرستید.",
 "d71e7ff86463":"این خروجی گرفتن ممکن نیست. صفحه را دوباره بارگذاری کنید و دوباره تلاش کنید.",
 "d73916165d0b":"برای کمیسیون این پرداخت فاکتور مالیاتی وجود ندارد.",
@@ -5775,7 +5772,10 @@
 "fff93edbbd09":"در حال بارگیری امتیازهای اضافهٔ شما"
 },
 "keys":{
-"seller-panel.catalog.import.failures.sku":["d7a47d79efb2","SKU فروشنده"]
+"seller-panel.catalog.edit.net-quantity.amount-in-card":["49e96d7cdf58","مقدار"],
+"seller-panel.catalog.history.summary.created":["d70b9e24bca2","ساخته شد"],
+"seller-panel.catalog.import.failures.sku":["d7a47d79efb2","SKU فروشنده"],
+"seller-panel.catalog.import.finished.created":["d70b9e24bca2","ساخته شد"]
 }},
 {"model":"claude-opus-5-6","run":"topup-2026-12-30",
 "texts":{
@@ -6052,7 +6052,33 @@
 "fe33c925ce22":"جزایر مارشال",
 "fffb8c1e511d":"جورجیای جنوبی و جزایر ساندویچ جنوبی"
 },
-"keys":{}}],
+"keys":{}},
+{"model":"claude-opus-5-6","run":"two-meanings-2026-12-30",
+"texts":{
+"49e96d7cdf58":"مبلغ",
+"848f54e89660":"بازهٔ اجرا",
+"d70b9e24bca2":"زمان ساخت"
+},
+"keys":{
+"seller-panel.catalog.tagSuggestions.filters.open":["ed077f3d8125","باز"],
+"seller-panel.catalog.tagSuggestions.list.tab.open":["ed077f3d8125","باز"],
+"seller-panel.catalog.tagSuggestions.status.open":["ed077f3d8125","باز"],
+"seller-panel.earnings.col.order":["6be090825c99","سفارش"],
+"seller-panel.earnings.kind.sale":["3f2500b82dab","فروش"],
+"seller-panel.help.pages.orders-sellerOrderId.title":["6be090825c99","سفارش"],
+"seller-panel.orders.col.order":["6be090825c99","سفارش"],
+"seller-panel.orders.delivered-on":["906115657390","زمان تحویل"],
+"seller-panel.orders.invoice.order":["6be090825c99","سفارش"],
+"seller-panel.payouts.held.col.order":["6be090825c99","سفارش"],
+"seller-panel.payouts.invoice.to":["f4b06ef6d3c8","به"],
+"seller-panel.payouts.orders.col.order":["6be090825c99","سفارش"],
+"seller-panel.referrals.shops.column.joined":["69318b0c6a92","زمان عضویت"],
+"seller-panel.reviews.list.col.review":["aff0766a5290","نظر"],
+"seller-panel.store-hours.closed":["c21ead0614e7","تعطیل"],
+"seller-panel.store-hours.open":["ed077f3d8125","باز"],
+"seller-panel.store-status.word.closed":["c21ead0614e7","بسته"],
+"seller-panel.store-status.word.open":["ed077f3d8125","باز"]
+}}],
 "doubts":{
 "000941a8212e":["claim"],
 "00f8d9b22d2a":["claim"],

@@ -13,7 +13,10 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import type { OpenChangeReviews } from '../../../system-requests';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
-import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import {
+  MAX_UNIT_TIMEOUT_MS,
+  type UnitOfWork,
+} from '../../../../platform/unit-of-work/unit-of-work';
 import {
   AttributeStartingNamesAddedAudit,
   PlatformCategoryStartingNamesAddedAudit,
@@ -243,37 +246,42 @@ export class AddStartingNames extends UseCase<
         const done = await unitOfWork.run<
           { written: number; more: boolean; clashed: number },
           never
-        >(market, async () => {
-          // Read again in each unit: what an admin saved meanwhile counts.
-          let nodes = await store.loadAll(market, MAX_TREE_NODES);
-          let count = 0;
-          let clashed = 0;
-          // A second admin decides about these: a rejected edit is put back only when nothing came after it.
-          const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
-          for (const node of nodes) {
-            const added = names.flatMap((of) => {
-              const text = categoryText(node, of, english);
-              const entry = { kind: 'category', id: node.id, language: of.language } as const;
-              if (text === null || !words.has(namedEntryKey(entry))) return [];
-              if (siblingNameClashes(nodes, node.parentId, node.id, [text]).length === 0) {
-                return [text];
+        >(
+          market,
+          async () => {
+            // Read again in each unit: what an admin saved meanwhile counts.
+            let nodes = await store.loadAll(market, MAX_TREE_NODES);
+            let count = 0;
+            let clashed = 0;
+            // A second admin decides about these: a rejected edit is put back only when nothing came after it.
+            const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
+            for (const node of nodes) {
+              const added = names.flatMap((of) => {
+                const text = categoryText(node, of, english);
+                const entry = { kind: 'category', id: node.id, language: of.language } as const;
+                if (text === null || !words.has(namedEntryKey(entry))) return [];
+                if (siblingNameClashes(nodes, node.parentId, node.id, [text]).length === 0) {
+                  return [text];
+                }
+                clashed += 1;
+                return [];
+              });
+              if (added.length === 0) continue;
+              if (reviewed.has(node.id)) {
+                clashed += 1;
+                continue;
               }
-              clashed += 1;
-              return [];
-            });
-            if (added.length === 0) continue;
-            if (reviewed.has(node.id)) {
-              clashed += 1;
-              continue;
+              if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed });
+              const texts = [...node.texts, ...added];
+              await this.#saveCategory(context, node, texts, added.length);
+              nodes = nodes.map((other) => (other.id === node.id ? { ...other, texts } : other));
+              count += 1;
             }
-            if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed });
-            const texts = [...node.texts, ...added];
-            await this.#saveCategory(context, node, texts, added.length);
-            nodes = nodes.map((other) => (other.id === node.id ? { ...other, texts } : other));
-            count += 1;
-          }
-          return ok({ written: count, more: false, clashed });
-        });
+            return ok({ written: count, more: false, clashed });
+            // It runs at the start of a worker, beside every other start-up job.
+          },
+          { timeoutMs: MAX_UNIT_TIMEOUT_MS },
+        );
         if (!done.ok) return { written, waiting };
         written += done.value.written;
         waiting = done.value.clashed;
@@ -390,6 +398,7 @@ export class AddStartingNames extends UseCase<
             );
             return ok('written');
           },
+          { timeoutMs: MAX_UNIT_TIMEOUT_MS },
         );
         if (!done.ok) continue;
         if (done.value === 'written') written += 1;

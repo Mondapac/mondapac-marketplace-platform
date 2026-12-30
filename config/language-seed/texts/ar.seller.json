@@ -1615,7 +1615,6 @@
 "49bfe319e313":"اختر منتجًا واحدًا على الأقل.",
 "49c266baaaa7":"بحث",
 "49e49bb4401e":"توليد",
-"49e96d7cdf58":"الكمية",
 "49ee6da7f26e":"اطلب من العميل رمز الاستلام المكون من 4 أرقام واكتبه هنا. لا تسلّم الطلب إلا بعد قبول الرمز.",
 "4a005c9e795f":"أوقفه على الجهاز الذي لا ينبغي أن يرن.",
 "4a17959bf03c":"جارٍ فحص هذا الملف…",
@@ -1939,7 +1938,6 @@
 "59f1a443696a":"الوقت المتبقي: {h, plural, zero {# ساعة} one {ساعة واحدة} two {ساعتان} few {# ساعات} many {# ساعة} other {# ساعة}}{m, plural, =0 {} zero { و# دقيقة} one { ودقيقة واحدة} two { ودقيقتان} few { و# دقائق} many { و# دقيقة} other { و# دقيقة}}",
 "5a047d7ffd18":"عند حفظ أكثر من 50 قيمة، أو تغيير سعر بأكثر من 20%، أو جعل المخزون 0، يُطلب منك إلقاء نظرة أخرى أولًا.",
 "5a1f096a0d8d":"تشغيل",
-"5a23444828db":"الإدارة",
 "5a3f5bb4c7ed":"لا يمكن إجراء هذا البحث. غيّر النص أو عوامل التصفية، أو امسحها.",
 "5a4c7da23627":"المخزون الجديد",
 "5a59996ce8d2":"احذف منتجًا لإضافة آخر.",
@@ -4285,7 +4283,6 @@
 "c09c780a034b":"العودة إلى الوضع العادي الآن",
 "c0bcd4c0f8e7":"بياناتك",
 "c0bdba7a07ad":"تدفع حتى {amount}. يُخصم ذلك مما تستلمه.",
-"c0bf75bd78bf":"التغيير",
 "c0c1faa9185c":"تم استئناف «{name}».",
 "c0c8483570c4":"عروض البيع التي تمت مراجعتها: {count} من {target}",
 "c0e78428b834":"اختر عدد الوحدات التي لا يمكنك إرسالها من كل عنصر.",
@@ -4796,7 +4793,6 @@
 "d6f133acef0d":"لم تُحدَّد فئة ضريبية: استُخدمت القيمة الافتراضية للسوق",
 "d6f7d3f2b83a":"تم حفظ {done}. أُلغي التأكيد، لذلك يُحتفظ بالباقي كمسودات.",
 "d707dc2f1936":"الشعار",
-"d70b9e24bca2":"تم الإنشاء",
 "d71c2be8ff24":"أحدث نسخة لديك بانتظار المراجعة. لا يزال بإمكانك التعديل والإرسال مرة أخرى.",
 "d71e7ff86463":"لا يمكن تنفيذ هذا التصدير. أعد تحميل الصفحة وحاول مرة أخرى.",
 "d73916165d0b":"لا توجد فاتورة ضريبية لعمولة هذه الدفعة.",
@@ -5776,6 +5772,8 @@
 },
 "keys":{
 "seller-panel.catalog.badges.status.requested":["713a7d8f5e57","بانتظار تحققنا"],
+"seller-panel.catalog.edit.net-quantity.amount-in-card":["49e96d7cdf58","الكمية"],
+"seller-panel.catalog.history.summary.created":["d70b9e24bca2","تم الإنشاء"],
 "seller-panel.catalog.import.column.condition":["39b36d38d6eb","حالة المنتج (Condition)"],
 "seller-panel.catalog.import.column.dangerousGoods":["94508929b765","بضائع خطرة (Dangerous goods)"],
 "seller-panel.catalog.import.column.description":["526e0087cc3f","الوصف (Description)"],
@@ -5790,7 +5788,9 @@
 "seller-panel.catalog.import.column.title":["7e8cd2056da7","العنوان (Title)"],
 "seller-panel.catalog.import.column.type":["6fee4ea29a07","نوع المنتج (Product type)"],
 "seller-panel.catalog.import.column.width":["66194cc31a4f","العرض (Width (mm))"],
-"seller-panel.catalog.import.failures.sku":["d7a47d79efb2","SKU الخاص بالبائع"]
+"seller-panel.catalog.import.failures.sku":["d7a47d79efb2","SKU الخاص بالبائع"],
+"seller-panel.catalog.import.finished.created":["d70b9e24bca2","تم الإنشاء"],
+"seller-panel.payout.changes.kind.unknown":["c0bf75bd78bf","التغيير"]
 }},
 {"model":"claude-opus-5-6","run":"topup-2026-12-30",
 "texts":{
@@ -6067,7 +6067,32 @@
 "fe33c925ce22":"جزر مارشال",
 "fffb8c1e511d":"جورجيا الجنوبية وجزر ساندويتش الجنوبية"
 },
-"keys":{}}],
+"keys":{}},
+{"model":"claude-opus-5-6","run":"two-meanings-2026-12-30",
+"texts":{
+"49e96d7cdf58":"المبلغ",
+"5a23444828db":"إدارة",
+"c0bf75bd78bf":"تغيير",
+"d70b9e24bca2":"تاريخ الإنشاء"
+},
+"keys":{
+"seller-panel.catalog.tagSuggestions.filters.open":["ed077f3d8125","مفتوح"],
+"seller-panel.catalog.tagSuggestions.list.tab.open":["ed077f3d8125","مفتوح"],
+"seller-panel.catalog.tagSuggestions.status.open":["ed077f3d8125","مفتوح"],
+"seller-panel.discounts.list.sort.field.starts":["e4bb9f1ece9a","البداية"],
+"seller-panel.earnings.col.order":["6be090825c99","الطلب"],
+"seller-panel.earnings.kind.sale":["3f2500b82dab","بيع"],
+"seller-panel.help.pages.orders-sellerOrderId.title":["6be090825c99","الطلب"],
+"seller-panel.orders.col.order":["6be090825c99","الطلب"],
+"seller-panel.orders.delivered-on":["906115657390","تاريخ التوصيل"],
+"seller-panel.orders.invoice.order":["6be090825c99","الطلب"],
+"seller-panel.payouts.held.col.order":["6be090825c99","الطلب"],
+"seller-panel.payouts.orders.col.order":["6be090825c99","الطلب"],
+"seller-panel.referrals.shops.column.joined":["69318b0c6a92","تاريخ الانضمام"],
+"seller-panel.reviews.list.col.review":["aff0766a5290","التقييم"],
+"seller-panel.store-hours.open":["ed077f3d8125","مفتوح"],
+"seller-panel.store-status.word.open":["ed077f3d8125","مفتوح"]
+}}],
 "doubts":{
 "000941a8212e":["claim"],
 "00f8d9b22d2a":["claim"],

@@ -73,7 +73,9 @@ export function OffersTable({
         return offer.submittedAt === null ? (
           <span className="text-fg-muted">{notGiven}</span>
         ) : (
-          formatInstant(offer.submittedAt, locale, zone)
+          <span className="whitespace-nowrap">
+            {formatInstant(offer.submittedAt, locale, zone)}
+          </span>
         );
     }
   };

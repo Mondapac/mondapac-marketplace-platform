@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-starting-languages-panel-looks",
+  "area": "seller",
+  "title": "Panels in four languages: small looks to tidy",
+  "desc": "From the review of the pictures: long menu labels are cut with dots (Arabic Payout account, Persian Payouts to sellers), the status filter of Categories is cut in Persian, the sentence of the sort line reads stiffly where a column name is a participle, the date column of the seller's Offers and the last column of the admin's Sellers list need a sideways scroll at 1280 px, and N/A beside 'vs previous 30 days' reads as broken text in Persian and Chinese.",
+  "src": "PR of the starting languages, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "With the next work on the panels' shell or lists",
+  "prio": "متوسط",
+  "status": "موکول"
+}

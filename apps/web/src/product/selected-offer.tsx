@@ -465,9 +465,13 @@ export function SelectedBuyBar() {
         </b>
         <PackDateLine packDate={offer.packDate} />
         <small>
-          {variant === undefined
-            ? t('including-gst')
-            : `${variantName(t, product, variant)} · ${t('including-gst')}`}
+          {variant === undefined ? null : (
+            <>
+              <bdi>{variantName(t, product, variant)}</bdi>
+              {' · '}
+            </>
+          )}
+          {t('including-gst')}
         </small>
       </div>
       <BuyControl offer={offer} variant="bar" />

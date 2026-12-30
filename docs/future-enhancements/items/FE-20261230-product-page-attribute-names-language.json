@@ -2,10 +2,10 @@
   "id": "FE-20261230-product-page-attribute-names-language",
   "area": "storefront",
   "title": "Product page: attribute names and values in the buyer's language",
-  "desc": "The product page reads the product in the Market's default language, so a buyer who chose Persian, Arabic, Chinese or Hindi sees the names of attributes (Country of origin, Storage, Pack size) and their values in English. The names and values exist in the catalogue in those languages. The read needs the buyer's language, with the English as the fallback; the country names are FE-20261225-country-of-origin-translated.",
+  "desc": "The product page reads the product in the Market's default language, so a buyer who chose Persian, Arabic, Chinese or Hindi sees the names of attributes (Country of origin, Storage, Pack size) and their values in English. The names and values exist in the catalogue in those languages. The read needs the buyer's language, with the English as the fallback; the country names are FE-20261225-country-of-origin-translated. The Products list of the admin panel shows the main category in English for the same reason, while the Categories page shows the translated name.",
   "src": "PR of the starting languages, 30 Dec 2026",
   "date": "2026-12-30",
   "trig": "Right after the starting languages are published",
-  "prio": "high",
+  "prio": "بالا",
   "status": "موکول"
 }
