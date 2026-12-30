@@ -10,7 +10,7 @@ offByDefault:
     - The emails about the request and its end are sent
     - The buyer confirms the request with a code
     - Logging in or choosing a new password cancels an open request, or the owner accepts that it does not
-    - Saved items, carts, notifications and assistant chats are deleted too, or this page and the Privacy policy say that they stay
+    - Notifications are deleted too, or this page and the Privacy policy say that they stay
 covers:
   - admin:/settings/account-deletion
 sources:
