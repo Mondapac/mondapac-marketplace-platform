@@ -1049,15 +1049,17 @@ describe('relay allowlist for seller decisions', () => {
     },
   );
 
-  it('relays the promotion limits, their approval by a second admin included', async () => {
-    const base = 'promotions/admin/limits';
-    expect((await call('POST', base)).status).toBe(200);
-    for (const step of ['approve', 'cancel']) {
-      expect((await call('POST', `${base}/${ID}/${step}`)).status).toBe(200);
-      expect((await call('POST', `${base}/nope/${step}`)).status).toBe(404);
-    }
-    expect((await call('PUT', base)).status).toBe(404);
-  });
+  it.each(['promotions/admin/limits', 'loyalty/admin/limits'])(
+    'relays %s, the approval by a second admin included',
+    async (base) => {
+      expect((await call('POST', base)).status).toBe(200);
+      for (const step of ['approve', 'cancel']) {
+        expect((await call('POST', `${base}/${ID}/${step}`)).status).toBe(200);
+        expect((await call('POST', `${base}/nope/${step}`)).status).toBe(404);
+      }
+      expect((await call('PUT', base)).status).toBe(404);
+    },
+  );
 
   it('relays the commission rate for a seller UUID (GET, PUT, DELETE) and the ledger (GET)', async () => {
     const send = (method: string, path: string) =>

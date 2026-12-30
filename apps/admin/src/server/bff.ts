@@ -302,6 +302,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The dated limits of the Promotion rules page and their latest changes (promotions).
     'promotions/admin/limits',
     'promotions/admin/limits/history',
+    'loyalty/admin/limits',
+    'loyalty/admin/limits/history',
     // The service areas with their names (sellers, ADR-0041), read-only.
     'sellers/admin/service-areas',
     // The Seller sign-up and Delivery switches of every area with their counts, and the history
@@ -870,6 +872,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'loyalty/admin/program/cancel',
     // Another amount of one of those limits (promotions, shipping, sellers): asks a two-step code for
     // this change.
+    'loyalty/admin/limits',
     'promotions/admin/limits',
     'shipping/admin/delivery-limits',
     'sellers/admin/minimum-order-limit',
@@ -1545,6 +1548,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // each with a two-step code for it (promotions, shipping, sellers).
     'promotions/admin/limits/:id/approve',
     'promotions/admin/limits/:id/cancel',
+    'loyalty/admin/limits/:id/approve',
+    'loyalty/admin/limits/:id/cancel',
     'shipping/admin/delivery-limits/:id/cancel',
     'sellers/admin/minimum-order-limit/:id/cancel',
     // Discard a prepared answer of the tax adviser, or record or withdraw one (tax): the last two ask

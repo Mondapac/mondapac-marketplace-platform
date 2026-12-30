@@ -140,6 +140,7 @@ describe.each(['AU', 'ZZ'])('the figures of the points program in market %s', (c
         { adminBuyerCounts } as unknown as MembershipsFacade,
         {} as never,
         {} as never,
+        {} as never,
       ).memberLevels(admin, ids);
     expect(await levelsBy(() => Promise.resolve({ ok: true, value: LEVELS }))).toEqual(LEVELS);
     expect(await levelsBy(() => Promise.resolve({ ok: false, error: {} }))).toBeNull();

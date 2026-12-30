@@ -2713,21 +2713,23 @@ const marketSchema = z
      * `maxPerMajor` for each major unit (AU 5). `startPricePer100Minor`: what it pays for 100 points
      * until an admin sets a price (AU A$1.00, tax not included). Off or absent, no shop gives any; on,
      * it still needs the answers of the tax adviser (ADR-0081).
+     * The money, share and points here, but those of `shopPoints`, are starting values: an admin changes
+     * them on Marketing > Points program within the same bounds.
      * Without this section the admin side is unavailable.
      */
     loyalty: z
       .strictObject({
         enabled: z.boolean(),
-        maxRewardMinor: z.number().int().positive().max(100_000_000),
-        maxReturnBps: z.number().int().min(1).max(5000),
+        maxRewardMinor: z.number().int().min(100).max(10_000),
+        maxReturnBps: z.number().int().min(100).max(3000),
         lossNoticeOn: z.boolean(),
-        minDeliveryPoints: z.number().int().min(1).max(100_000),
-        minPlanMonthPoints: z.number().int().min(1).max(80_000),
+        minDeliveryPoints: z.number().int().min(100).max(10_000),
+        minPlanMonthPoints: z.number().int().min(100).max(10_000),
         corrections: z
           .strictObject({
-            buyerMonthPoints: z.number().int().min(1).max(1_000_000),
-            staffMonthPoints: z.number().int().min(1).max(1_000_000),
-            maxPoints: z.number().int().min(1).max(1_000_000),
+            buyerMonthPoints: z.number().int().min(1).max(20_000),
+            staffMonthPoints: z.number().int().min(1).max(200_000),
+            maxPoints: z.number().int().min(1).max(200_000),
           })
           .refine(
             ({ buyerMonthPoints, staffMonthPoints, maxPoints }) =>

@@ -81,6 +81,7 @@ const views = [
   ['cancel', 'scheduled', 'A change starts on', press('Cancel this change'), false],
   ['history', 'earning', 'The points give back', press('History'), false],
   ['name', 'earning', 'The points give back', press('Change the name'), false],
+  ['limits', 'earning', 'Limits of the points program', nothing, true],
   ['viewer', 'viewer', 'In force now', nothing, true],
   ['members', 'members', 'Omar Haddad', nothing, true],
   ['members-filter', 'members', 'Omar Haddad', press('Filter'), false],

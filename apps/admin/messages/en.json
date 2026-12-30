@@ -18928,6 +18928,11 @@
         },
         "program": {
           "publish": "change the points program"
+        },
+        "points-limit": {
+          "change": "change a limit of the points program",
+          "approve": "approve a change of a points program limit",
+          "cancel": "cancel a change of a points program limit"
         }
       },
       "marketing": {
@@ -44326,6 +44331,44 @@
       "way-once": "Once",
       "way-monthly": "Once a month",
       "ways-most": "At most {cap} points a month for one buyer, {budget} for all buyers"
+    },
+    "limits": {
+      "title": "Limits of the points program",
+      "description": "A change that can cost more starts 72 hours later, and other changes start at once. A higher limit for points given by hand also needs a second admin, and the 72 hours start when they approve. Each limit is changed on its own.",
+      "group": {
+        "rewards": "Rewards",
+        "corrections": "Points given or taken by hand"
+      },
+      "setting": {
+        "max-reward": {
+          "name": "Highest money value of one reward",
+          "help": "Checked when the program is published. Rewards buyers have now stay, but the next version of the program cannot have a higher one."
+        },
+        "max-return": {
+          "name": "Largest share of a purchase points can give back",
+          "help": "Checked when the program is published. It counts the best rate and the best reward together."
+        },
+        "min-delivery-points": {
+          "name": "Fewest points for a free delivery",
+          "help": "Checked when the program is published. Fewer points give a free delivery for less spending."
+        },
+        "min-plan-month-points": {
+          "name": "Fewest points for one month of a plan",
+          "help": "Checked when the program is published. A reward of several months needs this many for each month."
+        },
+        "correction-buyer-month": {
+          "name": "Points by hand for one buyer a month",
+          "help": "All admins together, given and taken added up. Going above this needs a second admin. It cannot be above the two limits below."
+        },
+        "correction-staff-month": {
+          "name": "Points by hand from one admin a month",
+          "help": "All buyers together, given and taken added up. Going above this needs a second admin."
+        },
+        "correction-max": {
+          "name": "Most points in one correction",
+          "help": "Nobody can correct more at once, also not with a second admin."
+        }
+      }
     },
     "problem": {
       "network": "The connection failed. Check it and try again.",

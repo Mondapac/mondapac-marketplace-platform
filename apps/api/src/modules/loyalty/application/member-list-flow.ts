@@ -208,8 +208,9 @@ const rowOf = (member: MemberPoints, names: Names, mayCorrect: boolean): MemberR
 
 /** The key alone is not enough: nobody corrects while the program is not open or has no limits. */
 async function mayCorrect(deps: MembersDependencies, context: CallContext): Promise<boolean> {
-  const settings = await openForRequest(deps, context);
-  if (settings === null || settings.corrections === null) return false;
+  if ((await openForRequest(deps, context)) === null) return false;
+  // Only whether the Market has them at all: no admin's change adds or removes them.
+  if ((await deps.policy.inForce(context.market))?.corrections == null) return false;
   return (await deps.mayCorrect.execute(context, {}).catch(() => ({ ok: false }))).ok;
 }
 
@@ -337,6 +338,7 @@ export async function viewMember(
     deps.people.names(context, [accountId]),
     mayCorrect(deps, context),
   ]);
+  const corrections = correct ? (await deps.policy.inForce(market))?.corrections : null;
   const read = await deps.unitOfWork.run<
     {
       readonly member: MemberPoints | null;
@@ -387,7 +389,6 @@ export async function viewMember(
     lastChange: null,
   };
   const row = rowOf((member ?? none) as MemberPoints, people, correct);
-  const { corrections } = settings;
   return ok({
     member: row,
     worthMinor,
@@ -400,7 +401,7 @@ export async function viewMember(
     })),
     next: read.value.entries.length > ENTRIES_PAGE ? entries.at(-1)!.seq : null,
     limits:
-      !correct || corrections === null || row.closedAt !== null
+      corrections == null || row.closedAt !== null
         ? null
         : {
             maxPoints: corrections.maxPoints,
