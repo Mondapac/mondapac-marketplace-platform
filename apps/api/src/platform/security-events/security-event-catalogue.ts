@@ -210,6 +210,22 @@ export const StripeDisputeUnmatched = defineSecurityEvent({
 });
 
 /**
+ * A stored Stripe event that nobody applies any more (accounting 1.5): given up after its last try,
+ * or a card payment event that was refused. An order may wait with its money taken, or a dispute or
+ * a payout account is not up to date, so an admin looks at the page Stripe events.
+ */
+export const StripeEventNotApplied = defineSecurityEvent({
+  type: 'payments.stripe-event.not-applied',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: {
+    kind: eventField.enumOf(['card-payment', 'dispute', 'transfer', 'payout-account'] as const),
+    outcome: eventField.enumOf(['failed', 'rejected'] as const),
+  },
+});
+
+/**
  * An alert of the transfer execution (package 6c): an amount above the Market's ceiling, an
  * insufficient platform balance, a day's executed total above its threshold, a transfer found for
  * a key that was abandoned (fence breach), a transfer above the limit made with an admin's permit,
@@ -389,6 +405,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       PasswordReset,
       StripeWebhookSignatureFailed,
       StripeDisputeUnmatched,
+      StripeEventNotApplied,
       TransferAlert,
       LiveCheckFailed,
       DisputeOrderMismatch,

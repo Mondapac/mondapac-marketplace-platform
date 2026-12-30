@@ -3,6 +3,7 @@
 import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
+import { BuyingGateImpact } from './buying-gate-impact.tsx';
 import { useRuleWords, wordsOf } from './law-rules.ts';
 import type { LawRule, LawRuleField, LawRulePreview, LawRules } from './law-rules-types.ts';
 import { startInMarket } from './rates.ts';
@@ -27,12 +28,15 @@ export function LawRuleReview({
   rule,
   preview,
   by,
+  onCounted,
 }: {
   readonly page: LawRules;
   readonly rule: LawRule;
   readonly preview: LawRulePreview;
   /** `proposer`: it starts nothing before another admin approves it. */
   readonly by: 'admin' | 'proposer' | 'approver';
+  /** The change's subject, once what it does is counted ({@link BuyingGateImpact}). */
+  readonly onCounted: (subject: string) => void;
 }) {
   const t = useTranslations('law-rules');
   const locale = useLocale();
@@ -116,6 +120,9 @@ export function LawRuleReview({
               ))}
             </ul>
             {deletes ? null : <p className="m-0 mt-1 text-sm text-fg-muted">{effect}</p>}
+            {rule.rule === 'buying-gate' ? (
+              <BuyingGateImpact preview={preview} onCounted={onCounted} />
+            ) : null}
           </dd>
         </div>
         {tooEarly ? null : (

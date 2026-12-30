@@ -252,10 +252,7 @@ describe('the accounting Overview', () => {
           '/disputes?view=needs-response&due=next-24-hours',
         ],
         ['2 payouts wait for approval1 overdueOpen payouts', '/payouts?status=awaiting-approval'],
-        [
-          '1 Stripe event was not appliedOldest 30mOpen events',
-          '/work-queue?view=all&queue=payments.failed-webhooks',
-        ],
+        ['1 Stripe event was not appliedOldest 30mOpen events', '/stripe-events'],
       ]);
     });
 

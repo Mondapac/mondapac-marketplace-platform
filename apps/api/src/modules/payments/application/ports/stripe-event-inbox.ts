@@ -46,6 +46,14 @@ export type AccountEventType = (typeof ACCOUNT_EVENT_TYPES)[number];
 export const isAccountEventType = (type: KeptEventType): type is AccountEventType =>
   (ACCOUNT_EVENT_TYPES as readonly string[]).includes(type);
 
+/**
+ * After this many started attempts of one round an event is marked `failed` for an admin: at the
+ * end of the last one when it did not succeed, or without applying it when a run finds it already
+ * taken this many times (an event that kills the process on every attempt). An admin who runs it
+ * again starts a new round (accounting 1.5).
+ */
+export const MAX_ATTEMPTS = 12;
+
 /** How a kept event ended. */
 export type EventOutcome =
   | 'confirmed'
@@ -78,8 +86,10 @@ export interface ReceivedEvent {
 
 /** A stored event waiting to be applied. */
 export interface PendingEvent extends ReceivedEvent {
-  /** Attempts started so far (taken by `claim`), not attempts that failed. */
+  /** Attempts started so far (taken by `claim`), not attempts that failed; it only ever grows. */
   readonly attempts: number;
+  /** `attempts` when an admin last put it back in the queue, else 0: where its round began. */
+  readonly attemptsBase: number;
 }
 
 /**

@@ -78,11 +78,11 @@ export async function eligibleOnly(
 ): Promise<ApprovedStoreFacts[]> {
   const yes = new Set<Id<'Seller'>>();
   for (const batch of chunks(stores, MAX_SELLER_SUMMARY_IDS)) {
-    const answer = await sellingEligibilityFor(
-      deps,
-      context,
-      batch.map((store) => store.sellerId),
-    );
+    const ids = batch.map((store) => store.sellerId);
+    // A job never acts on a guess: it gets a fault and tries again.
+    const answer = await (context.actor.kind === 'system'
+      ? sellingEligibilityFor(deps, context, ids, { faults: 'unavailable' })
+      : sellingEligibilityFor(deps, context, ids));
     if (!answer.ok) throw new Error('the may-sell contract refused the batch');
     for (const [sellerId, { eligible }] of answer.value) if (eligible) yes.add(sellerId);
   }

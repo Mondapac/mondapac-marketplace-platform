@@ -100,7 +100,10 @@ export class SendTaxDifferenceMail extends UseCase<
     const parsed = parseId<'Seller'>(input.sellerId);
     if (!parsed.ok) throw new Error('tax-difference-mail: the event holds a bad id');
     const sellerId = parsed.value;
-    const gate = (await readBuyingGate(deps, context, [sellerId])).get(sellerId)!;
+    const rule = await deps.buyingGatePolicy.read(context);
+    // The mail says whether buying stops: on a guess it is tried again later.
+    if (!rule.fresh) throw new Error('the rule of the buying gate cannot be read');
+    const gate = (await readBuyingGate(deps, context, [sellerId], rule)).get(sellerId)!;
     if (gate.difference === null) return 'difference.settled';
     const read = await deps.unitOfWork.run(
       market,
@@ -115,7 +118,7 @@ export class SendTaxDifferenceMail extends UseCase<
     const { settleBy, overdue } = gate.difference;
     const composed = taxDifferenceMail(
       {
-        buying: !deps.buyingGatePolicy.enforced(market)
+        buying: !rule.enforced
           ? 'warns'
           : gate.reason !== null
             ? 'closed'

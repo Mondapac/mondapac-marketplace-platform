@@ -48,7 +48,11 @@ function calls(): { method: string; target: string; file: string }[] {
         continue;
       found.push({
         method: match[1]!,
-        target: template.replace(/\$\{encodeURIComponent\([^}]*\)\}|\$\{[^}]*\}/g, ID),
+        target: template.replace(
+          /\$\{encodeURIComponent\([^}]*\)\}|\$\{[^}]*\}/g,
+          // An event of Stripe goes by its own id.
+          template.startsWith('payments/admin/stripe-events/') ? 'evt_1AbCdEf' : ID,
+        ),
         file: path.relative(src, file),
       });
     }

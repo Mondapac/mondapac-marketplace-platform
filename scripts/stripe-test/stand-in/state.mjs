@@ -155,6 +155,8 @@ function capture(state, intent) {
     id: newId('ch_'),
     object: 'charge',
     captured: true,
+    disputed: false,
+    amount_refunded: 0,
     balance_transaction: {
       id: newId('txn_'),
       object: 'balance_transaction',
@@ -204,6 +206,7 @@ function refund(state, form) {
     metadata: metadataOf(form),
   };
   state.refunds[made.id] = made;
+  if (intent.latest_charge) intent.latest_charge.amount_refunded = refundedOf(state, intent.id);
   return fine(made);
 }
 

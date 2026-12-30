@@ -86,6 +86,13 @@ export interface LawRuleValues extends RetentionRuleValues {
     /** Full days between a customer's email and the day the new version applies from. */
     readonly noticeDays: number;
   };
+  /** When a seller is closed for buying over its indirect-tax status (ADR-0073 decision 3). */
+  readonly 'buying-gate': {
+    /** Whether a seller whose status is not settled is closed. */
+    readonly gate: 'off' | 'on';
+    /** While it is on: what an unsettled later difference with the register does after its deadline. */
+    readonly difference: 'warn' | 'close';
+  };
 }
 export type LawRule = keyof LawRuleValues;
 /** Every option of every choice: a list of its own, because the audit needs it literal. */
@@ -101,6 +108,10 @@ export const LAW_RULE_OPTIONS = [
   'stop-sales',
   'not-told',
   'email',
+  'off',
+  'on',
+  'warn',
+  'close',
 ] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
@@ -134,6 +145,8 @@ export interface LawRuleDefinition {
   readonly mostNoticeHours: number;
   /** Cancelling never needs notice here, so that a mistake is stopped until the last minute. */
   readonly cancelFree?: true;
+  /** The other admins hear of every change and cancellation, also of one that needs no notice. */
+  readonly alwaysTold?: true;
 }
 
 /** The notice that giving up a change needs: `after` never starts, and `back` goes on. */
@@ -354,6 +367,23 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'buying-gate': {
+    fields: [
+      { name: 'gate', options: ['off', 'on'] },
+      { name: 'difference', options: ['warn', 'close'] },
+    ],
+    // Whatever can close more sellers waits; what opens them does not, so that a mistake ends at once.
+    noticeHours: (before, after) => {
+      const closesMore =
+        after.gate === 'on' &&
+        (before?.gate !== 'on' || (after.difference === 'close' && before.difference !== 'close'));
+      return closesMore ? RISKY_NOTICE_HOURS : 0;
+    },
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+    // Off gives up a tax control, and a cancelled "off" leaves stores closed: nobody finds out later.
+    alwaysTold: true,
+  },
 };
 /** The rules in the page's order: a list of its own, because audit and events need it literal. */
 export const LAW_RULE_NAMES = [
@@ -376,6 +406,7 @@ export const LAW_RULE_NAMES = [
   'seller-registration-warning',
   'seller-terms-acceptance',
   'buyer-terms-notice',
+  'buying-gate',
 ] as const satisfies readonly LawRule[];
 /** The rules records are deleted by: only these can be put on hold. */
 export const RETENTION_RULE_NAMES = [

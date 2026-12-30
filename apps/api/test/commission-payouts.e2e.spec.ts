@@ -1779,7 +1779,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         ...body,
         nextRun: { at: START.toString(), day: '2026-10-15', needed: part('600') },
       });
-      next = ok({ count: 2, amounts: [money(900n)] });
+      next = ok({ count: 2, amounts: [{ amount: 900n, currency }] });
       const disputes = await call('get', 'admin', DISPUTES, session);
       expect([disputes.status, disputes.body]).toEqual([200, { count: 2, amounts: [part('900')] }]);
       expect(disputes.headers['cache-control']).toBe('no-store');

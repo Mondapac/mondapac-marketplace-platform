@@ -86,6 +86,7 @@ describe.each(TEST_MARKETS)('invoices in market %s (database)', (code) => {
             taxNumber: { scheme: 'abn', number: '51 824 753 556' },
           }),
         buyerNameOf: () => Promise.resolve('Maryam Rahimi'),
+        maySeeSeller: () => Promise.resolve(true),
       },
       cipher: new SubjectKeyInvoicePartiesCipher(
         new NodeSubjectKeyService(

@@ -54,6 +54,12 @@ import {
   type ConnectedAccountListReader,
 } from '../application/ports/connected-account-list.reader';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
+import { ADMIN_NAMES, type AdminNames } from '../application/ports/admin-names';
+import {
+  STRIPE_EVENT_LIST_STORE,
+  type StripeEventListStore,
+} from '../application/ports/stripe-event-list.store';
+import { IDENTITY_FACADE, type IdentityFacade } from '../../identity';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SHEET_WRITER, ExceljsSheetWriter, type SheetWriter } from '../../../platform/list-export';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
@@ -72,10 +78,12 @@ import { ConfigPaymentsPolicy } from './config-payments-policy';
 import { PrismaConnectedAccountListReader } from './prisma-connected-account-list.reader';
 import { SellersSellerNames } from './sellers-seller-names';
 import { PrismaConnectedAccountStore } from './prisma-connected-account-store';
+import { IdentityAdminNames } from './identity-admin-names';
 import { HmacExternalAccountKeyring } from './hmac-external-account-keyring';
 import { PrismaDisputeStore } from './prisma-dispute-store';
 import { PrismaFeeStore } from './prisma-fee-store';
 import { PrismaStripeEventInbox } from './prisma-stripe-event-inbox';
+import { PrismaStripeEventListStore } from './prisma-stripe-event-list.store';
 import { PrismaTransferPermitStore } from './prisma-transfer-permit-store';
 import { PrismaTransferStore } from './prisma-transfer-store';
 import { StripeConnectGateway } from './stripe-connect-gateway';
@@ -97,6 +105,17 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     provide: STRIPE_EVENT_INBOX,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): StripeEventInbox => new PrismaStripeEventInbox(prisma),
+  },
+  {
+    provide: STRIPE_EVENT_LIST_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): StripeEventListStore =>
+      new PrismaStripeEventListStore(prisma),
+  },
+  {
+    provide: ADMIN_NAMES,
+    inject: [IDENTITY_FACADE],
+    useFactory: (identity: IdentityFacade): AdminNames => new IdentityAdminNames(identity),
   },
   {
     provide: STRIPE_SIGNATURE,

@@ -65,7 +65,11 @@ export interface InvoiceView {
   /** The day on the invoice: the seller's own. */
   readonly issuedOn: Temporal.PlainDate;
   /** Null once the legal retention ended and the names were removed. PERSONAL DATA. */
-  readonly seller: InvoiceParties['seller'] | null;
+  readonly seller:
+    | InvoiceParties['seller']
+    /** For an admin who may not see the business details of sellers. */
+    | { readonly legalName: null; readonly storeName: string; readonly taxNumber: null }
+    | null;
   /**
    * `not-needed`: the order is below the limit. `named`: with the name. `withheld`: the invoice names
    * the buyer, but this reader may not see it. `removed`: the legal retention ended.

@@ -97,6 +97,14 @@
     "lookback": "PT1H"
   },
   {
+    "code": "stripe-event-not-applied",
+    "kind": "each",
+    "severity": "s2",
+    "title": "A Stripe event was not applied",
+    "types": ["payments.stripe-event.not-applied"],
+    "lookback": "PT1H"
+  },
+  {
     "code": "retired-category-relaxing-policy",
     "kind": "each",
     "severity": "s2",

@@ -16,17 +16,24 @@ export interface BuyingGateReader {
   ): Promise<ReadonlyMap<Id<'Seller'>, BuyingGateFacts>>;
 }
 
-/** The Market's rules of the gate: the one place they are read, so a setting can replace a value. */
+/** What the law and tax rule `buying-gate` says now (ADR-0073 decisions 3.4 and 3.8, ADR-0076). */
+export interface BuyingGateSwitch {
+  /** Whether the gate closes anybody. */
+  readonly enforced: boolean;
+  /** Whether a later difference closes a settled seller after its deadline; false: it only warns. */
+  readonly differenceCloses: boolean;
+  /** False: the rule could not be read, and this is the last good answer or the safe one. */
+  readonly fresh: boolean;
+}
+
+/** The one place the rule of the gate is read. */
 export interface BuyingGatePolicy {
-  /** Whether the gate closes anybody: true unless the Market's configuration says off. */
-  enforced(market: MarketContext): boolean;
   /**
-   * Whether a later difference with the register closes a settled seller once its deadline has passed
-   * (ADR-0073 decision 3.8); false: it only warns. Asked outside any unit.
-   * Never throws: an adapter that cannot read its value answers the last good one or `false`, because a
-   * fault here would close every approved seller.
+   * Asked outside any unit. Never throws, because a fault here would close every approved seller: a rule
+   * that cannot be read answers the last good one, else on and "warn". Whoever stores or announces what
+   * the gate says does so only with a fresh answer.
    */
-  differenceCloses(context: CallContext): Promise<boolean>;
+  read(context: CallContext): Promise<BuyingGateSwitch>;
 }
 
 /**

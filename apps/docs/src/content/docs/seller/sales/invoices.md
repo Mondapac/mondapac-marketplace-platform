@@ -1,7 +1,7 @@
 ---
 title: Invoices
 description: See the invoice that Mondapac issued in your name for an order, and print it.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - seller:/orders/[sellerOrderId]/invoice
 offByDefault:

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-refused-card-payment-needs-attention",
+  "area": "orders",
+  "title": "Count refused card payments in Needs attention",
+  "desc": "A refused card payment raises an alert because the buyer's money may be held or taken, but it is only in the tab Refused, not in Needs attention or the dashboard's queue. It has no state that says a person looked at it, so counting it needs one first. For the product owner to decide.",
+  "src": "Reza (UI/UX), review of accounting PR 1.5",
+  "date": "2026-12-27",
+  "trig": "The first refused card payment, or before live payments",
+  "prio": "متوسط",
+  "status": "موکول"
+}

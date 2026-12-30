@@ -79,6 +79,7 @@ const OTHER_GROUPS: readonly string[] = [
   'disputes',
   'store-credit',
   'money-checks',
+  'stripe-events',
 ];
 
 describe('Inbox menu items', () => {
@@ -112,7 +113,7 @@ describe('Inbox menu items', () => {
 });
 
 describe('Accounting menu items', () => {
-  it('give Payouts, Held money, Disputes, Money checks and Store credit a counter, and the Overview, Seller accounts and Ledger none', () => {
+  it('give Payouts, Held money, Disputes, Money checks, Stripe events and Store credit a counter, and the Overview, Seller accounts and Ledger none', () => {
     const accounting = adminNav.items.filter((item) => item.group === 'accounting');
     expect(accounting.map((item) => [item.id, item.badgeSource])).toEqual([
       ['accounting-overview', undefined],
@@ -121,6 +122,7 @@ describe('Accounting menu items', () => {
       ['payout-accounts', undefined],
       ['disputes', 'disputes'],
       ['money-checks', 'money-checks'],
+      ['stripe-events', 'stripe-events'],
       ['store-credit', 'store-credit'],
       ['ledger', undefined],
     ]);
@@ -144,7 +146,7 @@ describe('Accounting menu items', () => {
     mount(true, false);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toContain(
-        'payouts=2/info;held-money=-/-;disputes=3/critical;store-credit=-/-;money-checks=-/-',
+        'payouts=2/info;held-money=-/-;disputes=3/critical;store-credit=-/-;money-checks=-/-;stripe-events=-/-',
       ),
     );
     expect(screen.getByTestId('disputes-words').textContent).toBe(
@@ -256,7 +258,7 @@ describe('InboxNavBadges', () => {
     mount(true, true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=-/-;inbox-seller-requests=-/-;inbox-tax-checks=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-',
+        'work-queue=-/-;inbox-seller-requests=-/-;inbox-tax-checks=-/-;inbox-certificates=4/info;inbox-review-queue=-/-;inbox-price-holds=-/-;inbox-offer-reviews=26/info;inbox-diet-reviews=-/-;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-;stripe-events=-/-',
       ),
     );
   });
@@ -324,7 +326,7 @@ describe('InboxNavBadges', () => {
     mount(true, true);
     await waitFor(() =>
       expect(screen.getByRole('status').textContent).toBe(
-        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-tax-checks=-/-;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-',
+        'work-queue=2/critical;inbox-seller-requests=4/critical;inbox-tax-checks=-/-;inbox-certificates=-/-;inbox-review-queue=-/-;inbox-price-holds=2/info;inbox-offer-reviews=6/info;inbox-diet-reviews=6/info;shipments=-/-;orders=-/-;payouts=-/-;held-money=-/-;disputes=-/-;store-credit=-/-;money-checks=-/-;stripe-events=-/-',
       ),
     );
     expect(call).toHaveBeenCalledWith('GET', DIET_REVIEWS_BADGE_PATH);

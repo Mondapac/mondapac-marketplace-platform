@@ -21,7 +21,7 @@ import { ACCOUNT_DELETION_REQUESTS_VIEW } from '../customers';
 import { ORDERING_ORDER_VIEW, ORDERING_SELLER_ORDER_VIEW } from '../ordering';
 import {
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
-  PAYMENTS_CUSTOMER_PAYMENT_VIEW,
+  PAYMENTS_STRIPE_EVENT_VIEW,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
 } from '../payments';
 import { PRICING_PRICE_HOLD_VIEW } from '../pricing';
@@ -202,7 +202,7 @@ describe('the bound work-queue sources', () => {
         key: 'payments.failed-webhooks',
         panel: 'admin',
         level: 'today',
-        requires: [PAYMENTS_CUSTOMER_PAYMENT_VIEW.key],
+        requires: [PAYMENTS_STRIPE_EVENT_VIEW.key],
         live: false,
         staleAfterMinutes: 60,
       },

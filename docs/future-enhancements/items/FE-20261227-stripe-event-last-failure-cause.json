@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-stripe-event-last-failure-cause",
+  "area": "orders",
+  "title": "Store why a Stripe event failed last",
+  "desc": "The page Stripe events shows that an event failed, not why. Store the last failure code of the worker (Stripe did not answer, the order cannot be finished, an unreadable answer) on the event and show it as a column and on its page.",
+  "src": "Accounting PR 1.5, docs/design/domain/payments.md 4.14",
+  "date": "2026-12-27",
+  "trig": "When admins ask support why an event failed",
+  "prio": "متوسط",
+  "status": "موکول"
+}

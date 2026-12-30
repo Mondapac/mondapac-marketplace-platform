@@ -12,7 +12,7 @@ import type {
   TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
 import { identifierIndexKeyOf } from '../domain/business-identifier';
-import { buyingClosedReason, type BuyingGateRules } from '../domain/buying-gate';
+import { buyingClosedReason, type BuyingGateFacts } from '../domain/buying-gate';
 import {
   TAX_CHECK_RESULTS,
   TAX_SETTLERS,
@@ -156,11 +156,14 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
   async readiness(
     market: MarketContext,
     now: Temporal.Instant,
-    rules: BuyingGateRules,
+    unregisteredMaySell: boolean,
   ): Promise<TaxReadiness> {
     const tx = this.prisma.tx(market);
     const { marketId } = market;
-    const counts = { approved: 0, differs: 0, notChecked: 0, closed: 0 };
+    const counts = { approved: 0, differs: 0, notChecked: 0 };
+    const closedWhen = { warn: 0, close: 0 };
+    const closes = (facts: BuyingGateFacts | null, differenceCloses: boolean) =>
+      buyingClosedReason(facts, now, { unregisteredMaySell, differenceCloses }) !== null;
     let after: string | null = null;
     for (;;) {
       const files: ApprovedFileRow[] = await tx.sellersSellerFile.findMany({
@@ -177,13 +180,14 @@ export class PrismaTaxRegistrationStore implements TaxRegistrationStore {
       for (const file of files) {
         counts.approved += 1;
         const facts = inForce.get(file.sellerId as Id<'Seller'>) ?? null;
-        if (buyingClosedReason(facts, now, rules) !== null) counts.closed += 1;
+        if (closes(facts, false)) closedWhen.warn += 1;
+        if (closes(facts, true)) closedWhen.close += 1;
         const standing = facts?.standing ?? null;
         const state = standing === null ? 'not-checked' : standingStateOf(standing);
         if (state === 'differs') counts.differs += 1;
         else if (state === 'not-checked') counts.notChecked += 1;
       }
-      if (files.length < READINESS_BATCH) return counts;
+      if (files.length < READINESS_BATCH) return { ...counts, closedWhen };
       after = files[files.length - 1]!.sellerId;
     }
   }

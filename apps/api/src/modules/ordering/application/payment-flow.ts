@@ -1,7 +1,7 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
-import { paidByAnother, SAME_CART_LOOKBACK } from '../domain/repeat-checkout';
+import { paidByAnother } from '../domain/repeat-checkout';
 import {
   cancelOrder,
   cardDueOf,
@@ -143,7 +143,7 @@ async function update(
 /**
  * Voids the authorisation. A provider that cannot be reached asks the caller to retry. One that
  * refuses because the intent is cancelled already (a hold that lapsed, a repeat after Stripe forgot
- * the key) holds no money: that is a void too.
+ * the key) holds no money: that is a void too. So is one whose money was all refunded since.
  */
 async function voidMoney(
   deps: OrderingDependencies,
@@ -156,7 +156,7 @@ async function voidMoney(
   if (done.ok) return true;
   if (done.error.code !== 'payment.provider-rejected') return false;
   const state = await deps.gateway.paymentIntentState(paymentIntentId);
-  return state.ok && state.value === 'cancelled';
+  return state.ok && (state.value === 'cancelled' || state.value === 'returned');
 }
 
 /**
@@ -164,6 +164,7 @@ async function voidMoney(
  * is what proves that no money can move any more. A capture that did pass, its answer
  * lost, is refused when it is repeated after Stripe forgot the key (a day; the worker repeats an order
  * with credit at any age): so a refusal is believed only when Stripe says where the money stands.
+ * Money that went back since is not taken; when only a part did, a person has to settle it first.
  */
 async function captureMoney(
   deps: OrderingDependencies,
@@ -176,7 +177,7 @@ async function captureMoney(
   if (captured.ok) return 'taken';
   if (captured.error.code === 'payment.provider-unavailable') return 'retry';
   const state = await deps.gateway.paymentIntentState(paymentIntentId);
-  if (!state.ok) return 'retry';
+  if (!state.ok || state.value === 'part-returned') return 'retry';
   return state.value === 'taken' ? 'taken' : 'refused';
 }
 
@@ -318,6 +319,32 @@ export async function completePayment(
   const orderId = authorised.id;
   // Never confirmed without its card while the card owes anything.
   if (input.paymentIntentId === null && cardDueOf(authorised) !== 0n) return RETRY;
+  // Money taken by an earlier try that stopped half way pays for the order only while it is still
+  // here: an admin may have refunded it in Stripe since, days before the event is run again
+  // (accounting 1.5). All of it back: the order ends, unpaid. A part of it, or a dispute: never
+  // confirmed; it is tried again until a person has settled the rest.
+  if (input.captured && input.paymentIntentId !== null) {
+    const money = await deps.gateway.paymentIntentState(input.paymentIntentId);
+    if (!money.ok) return RETRY;
+    if (money.value === 'returned') {
+      const settled = await release(
+        deps,
+        context,
+        authorised,
+        'payment-failed',
+        'voided',
+        'give-back',
+      );
+      if (!settled.ok) return settled;
+      // Confirmed by another run meanwhile: never answer that this payment was let go.
+      if (settled.value === null) {
+        const now = await reload(deps, context, orderId);
+        if (now === null || now.status === 'confirmed') return RETRY;
+      }
+      return ok('voided');
+    }
+    if (money.value !== 'taken') return RETRY;
+  }
   // The same cart already paid by another order of the customer while this one waited (a second
   // tab, the bank's check finished in the first): this one is voided, never captured, so the
   // buyer is never charged twice (FE-20261128, Hassan M1). Read before the stock is committed; a
@@ -410,6 +437,13 @@ export async function completePayment(
     return settled.ok ? ok('voided') : settled;
   }
 
+  // Asked once more right before the order counts as paid: the steps above take a while, and a refund
+  // made in Stripe meanwhile must not leave a paid order without its money.
+  if (input.captured && input.paymentIntentId !== null) {
+    const still = await deps.gateway.paymentIntentState(input.paymentIntentId);
+    if (!still.ok || still.value !== 'taken') return RETRY;
+  }
+
   const confirmed = await update(
     deps,
     context,
@@ -487,19 +521,13 @@ async function paidTwinOf(
   order: OrderState,
 ): Promise<OrderState | null | undefined> {
   try {
-    const read = await deps.unitOfWork.run<readonly OrderState[], never>(
+    const read = await deps.unitOfWork.run<OrderState | null, never>(
       context.market,
-      async () =>
-        ok(
-          await deps.orders.findConfirmedSince(
-            context.market,
-            order.accountId,
-            order.createdAt.subtract(SAME_CART_LOOKBACK),
-          ),
-        ),
+      async () => ok(await deps.orders.findPaidTwin(context.market, order)),
       { readOnly: true },
     );
-    return read.ok ? paidByAnother(order, read.value) : undefined;
+    if (!read.ok) return undefined;
+    return read.value === null ? null : paidByAnother(order, [read.value]);
   } catch {
     return undefined;
   }
@@ -543,8 +571,8 @@ async function giveBackCommitted(
 /**
  * Releases the stock hold and cancels a pending order. `whenCommitted`: stock already committed
  * means a confirm is in progress and asks for a retry; `give-back` only once the one payment that can
- * confirm the order is voided. A confirm still running then has its capture refused, and gives the
- * same lines back.
+ * confirm the order is voided or its money went back. A confirm still running then has its capture
+ * refused, or (money taken before) asks where the money is right before it confirms.
  */
 async function release(
   deps: OrderingDependencies,

@@ -124,8 +124,8 @@ sale and refund".
 ## Buying closes until a seller's registration is settled (tax section PR 0.6, 26 Dec 2026)
 
 - `sellers` decides it and `tax` knows nothing of it: docs/modules/sellers/notes.md, "Closed for buying until the GST status is
-  settled". The Market files of AU and ZZ say
-  `sellers.taxRegistrationGate.enforced: false`; a Market file without the line has the rule ON.
+  settled". It is the law and tax rule
+  `buying-gate`, off at the start in AU and ZZ; the topic `unregistered-sellers` counts as in use while it is on.
 - No event is sent when the adviser topic `unregistered-sellers` changes: the sweep sees it within 5 minutes.
 - **For PR 1.2:** the monthly check writes the standing; nothing has to tell the gate.
 
@@ -212,6 +212,8 @@ sale and refund".
   `config/storefront-page-seeds/AU.json`. The same pull request removes `offByDefault` from the three docs pages.
 - **Release.** The migration first, then every API and worker node, then the buyer site and the panels. Nothing changes for anybody
   while the switch is off.
+- **Who sees whom:** an admin sees the seller's legal name and number only with `sellers.business-details.view` (`InvoicePeople.maySeeSeller`, one audit
+  row of `sellers` per invoice shown); without the key the store name stays. A fault counts as no.
 - **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code, the class of a fault and no name.
 
 ## Notes of refunds (tax section PR 3.2, 27 Dec 2026)

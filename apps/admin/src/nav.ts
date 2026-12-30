@@ -432,6 +432,16 @@ export const adminNav: NavConfig = {
       badgeSource: 'money-checks',
     },
     {
+      // Accounting 1.5: events of Stripe that were not applied; the badge counts what needs a person.
+      id: 'stripe-events',
+      icon: 'zap',
+      labelKey: 'nav.stripe-events',
+      href: '/stripe-events',
+      group: 'accounting',
+      anyOf: ['payments.stripe-event.view'],
+      badgeSource: 'stripe-events',
+    },
+    {
       id: 'store-credit',
       icon: 'receipt',
       labelKey: 'nav.store-credit',
