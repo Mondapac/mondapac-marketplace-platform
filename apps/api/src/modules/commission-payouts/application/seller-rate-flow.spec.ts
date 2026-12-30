@@ -338,6 +338,27 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
       expect(await revert()).toBe('reverted');
     });
 
+    it('can always be taken away when the seller was told of the rise before it', async () => {
+      const rise = midnight(dayIn(31));
+      const decided = (decidedAt: Temporal.Instant) => {
+        stores.marketNumbers.stored = {
+          generalRate: [
+            { startsAt: null, value: general },
+            { startsAt: rise, value: general + 500, decidedAt },
+          ],
+          exclusiveRule: [],
+        };
+      };
+      const start = clock.now();
+      clock.set(start.add({ hours: 24 * 5 }));
+      const id = await scheduled({ number: 0, startsOn: dayIn(4) });
+      // Minutes before the seller's own change: the notice may not have gone out.
+      decided(clock.now().subtract({ minutes: 10 }));
+      expect(await cancel(id)).toEqual(pending);
+      decided(start);
+      expect(await revert()).toBe('reverted');
+    });
+
     it('may go when it starts after the rise, which the seller was told of', async () => {
       const id = await scheduled({ startsOn: dayIn(20) });
       generalRises(general + 500, midnight(dayIn(10)));

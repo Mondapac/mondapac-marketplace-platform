@@ -116,13 +116,21 @@ export function wouldNeedMore(
   );
 }
 
+/** By then the notices about a change of the Market are out: their job runs every few minutes. */
+const TOLD_WITHIN = { hours: 1 };
+
 /**
  * Whether a seller would meet a planned change of the Market's value with less than the notice it is promised
  * if its own waiting change were taken away now. While that one waits, the seller is not told of a change of
- * the Market it would never have met.
+ * the Market it would never have met. A change decided before its own one, long enough for the notice, was told.
  */
 export function exposesToMarket(
-  { setting, number, startsAt }: Pick<SellerSettingVersion, 'setting' | 'number' | 'startsAt'>,
+  {
+    setting,
+    number,
+    startsAt,
+    createdAt,
+  }: Pick<SellerSettingVersion, 'setting' | 'number' | 'startsAt' | 'createdAt'>,
   before: number | null,
   market: readonly DatedValue<number>[],
   now: Temporal.Instant,
@@ -130,12 +138,18 @@ export function exposesToMarket(
   if (startsAt === null || number === null || before !== null) return false;
   const present = valueAt(market, now);
   const promised = now.add({ hours: WORSE_NOTICE_HOURS });
+  const toldBefore = (at: Temporal.Instant) => {
+    const decidedAt = market.find((version) => version.startsAt?.equals(at))?.decidedAt;
+    return (
+      decidedAt !== undefined && Temporal.Instant.compare(decidedAt.add(TOLD_WITHIN), createdAt) < 0
+    );
+  };
   for (let at = nextStartAfter(market, now); at !== null; at = nextStartAfter(market, at)) {
     if (Temporal.Instant.compare(at, promised) >= 0) return false;
     const met = valueAt(market, at);
     const worseThan = (value: number) => directionOf(setting, value, met) === 'worse';
     const kept = Temporal.Instant.compare(startsAt, at) <= 0;
-    if (kept && worseThan(present) && worseThan(number)) return true;
+    if (kept && !toldBefore(at) && worseThan(present) && worseThan(number)) return true;
   }
   return false;
 }

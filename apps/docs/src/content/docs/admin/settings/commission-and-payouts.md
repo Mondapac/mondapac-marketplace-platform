@@ -75,7 +75,7 @@ A seller can have a commission rate of its own. The general rate then no longer 
 3. Select **Check change**. You see what the seller pays from each day, also when a change of the general rate is already planned.
 4. Write a reason, select **Schedule** and enter your code.
 
-A higher rate for this seller waits 30 days and the seller gets an email. A lower one waits 3 days and the seller gets a notice in the panel. Going back to the general rate counts as a higher rate when the seller then pays more, also when the reason is a rise of the general rate that is still to come. A change that leaves what the seller pays as it is may start at once. You cannot cancel a waiting change when a planned rise of the general rate would then reach the seller with less than 30 days of notice: cancel the planned rise first, or wait until the seller's own change starts. An order keeps the rate it was placed with.
+A higher rate for this seller waits 30 days and the seller gets an email. A lower one waits 3 days and the seller gets a notice in the panel. Going back to the general rate counts as a higher rate when the seller then pays more, also when the reason is a rise of the general rate that is still to come. A change that leaves what the seller pays as it is may start at once. You cannot cancel a waiting change when a rise of the general rate, planned after it, would then reach the seller with less than 30 days of notice: cancel the planned rise first, or wait until the seller's own change starts. An order keeps the rate it was placed with.
 
 The change opens a request in **System requests**, in the same way as for payout terms, described below. This needs the permission to edit commission rates.
 

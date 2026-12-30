@@ -490,8 +490,10 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
   total): `commission-payouts.seller-changes-pending`. Known limit: two such changes scheduled in the same moment do not see each other.
 - **A cancel keeps the 30 days too:** while a seller's own change waits, the seller is not told of a planned change of the general value
   that its own change keeps from it. Taking the own change away less than 30 days before that start is refused
-  (`exposesToMarket`: `market-change-pending` for a cancel, `system-requests.other-change-waits` for a reject or withdraw). Cancel
-  the general change first, or decide once the own change started: then it goes back with the waits above.
+  (`exposesToMarket`: `market-change-pending` for a cancel, `system-requests.other-change-waits` for a reject or withdraw). A
+  general change decided more than an hour before the own one does not count: the seller was told of it, so a wrong low value can still
+  be rejected at any time. Accepted: a seller told of a higher own value may, after its cancel, meet a smaller planned rise with less
+  notice; it never pays more than it was told. Cancel the general change first, or decide once the own change started: then it goes back with the waits above.
 - **Bound to what was seen:** the two-step code names the seller, the setting, both values, the start, what it follows and what the
   seller gets at each step. The order of the checks and the refusal of an acting-as session are those of 4.14.
 - **Reviewed:** every change for one seller opens a System request in the same unit (area money, high risk). A reject before the

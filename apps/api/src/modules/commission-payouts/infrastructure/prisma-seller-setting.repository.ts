@@ -49,17 +49,22 @@ function toVersion(row: Row): SellerSettingVersion {
 
 /** The uncancelled rows as dated numbers, by setting. */
 export function datedNumbers<T extends number | null>(
-  rows: readonly { readonly setting: string; readonly startsAt: Date | null }[],
+  rows: readonly {
+    readonly setting: string;
+    readonly startsAt: Date | null;
+    readonly createdAt?: Date;
+  }[],
   numberOf: (index: number) => T,
 ): DatedPayoutNumbers<T> {
   const found = Object.fromEntries(
     PAYOUT_SETTINGS.map((setting) => [setting, [] as DatedValue<T>[]]),
   ) as Record<PayoutSetting, DatedValue<T>[]>;
-  rows.forEach(({ setting, startsAt }, index) => {
+  rows.forEach(({ setting, startsAt, createdAt }, index) => {
     if (!isPayoutSetting(setting)) return;
     found[setting].push({
       startsAt: startsAt === null ? null : toInstant(startsAt),
       value: numberOf(index),
+      ...(createdAt === undefined ? {} : { decidedAt: toInstant(createdAt) }),
     });
   });
   return found;
