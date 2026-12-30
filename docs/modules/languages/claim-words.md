@@ -96,7 +96,7 @@ are never claims.
 ### The two readings of Chinese and Hindi
 Two readers worked without seeing each other. Each wrote false claims as a careless translator or a dishonest
 seller would, and ordinary texts of a shop, and ran them through the check. All texts are tests
-(`claim-words-readings.spec-data.ts`), also the ones that still pass.
+(`claim-words-readings.json`), also the ones that still pass.
 
 | | zh | hi |
 | --- | --- | --- |
@@ -107,6 +107,19 @@ seller would, and ordinary texts of a shop, and ran them through the check. All 
 | Refused now without need | 15 | 6 |
 
 The new words were chosen with these texts at hand, so a fresh text passes more often than the table says.
+**The security review wrote its own texts on 30 December 2026**, before it had seen the lists:
+
+| | zh | hi |
+| --- | --- | --- |
+| False claims written | 124 | 122 |
+| Passed before | 29 | 43 |
+| Pass now | 4 | 6 |
+| Ordinary texts written | 60 | 60 |
+| Refused without need | 1 | 0 |
+
+It found one hole (认证应用, the sign-in app, also reads "certified and used in"), which is closed, and it
+**approved zh and hi as covered on 30 December 2026**, on the condition of that repair.
+
 The check is one of three controls: a person approves every text, and a certificate badge never comes from a
 translation (ADR-0019 R1). On the 11,963 Chinese and the 11,963 Hindi drafts of 30 December 2026 the new words refuse
 no text of the site, the mails or the pages that the old ones let through.

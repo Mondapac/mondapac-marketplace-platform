@@ -453,8 +453,7 @@ export async function changeLanguageState(
       return result;
     }
     legalPagesSigned = answer.ready;
-    nativeReviewed = (answer.nativeReviewer ?? null) !== null;
-    if (!nativeReviewed && goesOn !== true) {
+    if ((answer.nativeReviewer ?? null) === null && goesOn !== true) {
       const result = err({ code: 'languages.native-review-missing' as const });
       logOutcome(context, transition, language, result);
       return result;
@@ -470,9 +469,24 @@ export async function changeLanguageState(
       if (row.version !== seen) return err({ code: 'languages.conflict' });
       const next = nextState(row.state, transition, row.firstPublishedAt !== null);
       if (!next.ok) return err(next.error);
-      if (transition === 'publish' && !isOwnerOrder(by)) {
-        const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
-        if (!spent.ok) return err(stepUpFailure(spent.error));
+      if (transition === 'publish') {
+        // Held first: a native review signed since the gate answered is seen here, and none is signed
+        // until this unit ends.
+        if (!(await deps.languages.hold(context.market, row.id, seen))) {
+          return err({ code: 'languages.conflict' });
+        }
+        const native = await deps.signOffs.nativeReview(context.market, row.id);
+        if (native !== null && native.reviewer === by) {
+          return err({ code: 'languages.native-reviewer-cannot-publish' });
+        }
+        nativeReviewed = native !== null;
+        if (!nativeReviewed && goesOn !== true) {
+          return err({ code: 'languages.native-review-missing' });
+        }
+        if (!isOwnerOrder(by)) {
+          const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
+          if (!spent.ok) return err(stepUpFailure(spent.error));
+        }
       }
       const version = row.version + 1;
       const toState: LanguageHistoryState = next.value;

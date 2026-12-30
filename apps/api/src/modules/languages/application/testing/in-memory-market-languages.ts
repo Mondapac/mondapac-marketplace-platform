@@ -116,4 +116,16 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
       .reverse();
     return Promise.resolve(rows.slice(0, limit));
   }
+
+  publishedBy(market: MarketContext, language: string, admin: Id<'Account'>): Promise<boolean> {
+    return Promise.resolve(
+      (this.historyRows.get(market.marketId) ?? []).some(
+        (row) =>
+          row.language === language &&
+          row.surface === 'site' &&
+          row.toState === 'published' &&
+          row.changedBy === admin,
+      ),
+    );
+  }
 }

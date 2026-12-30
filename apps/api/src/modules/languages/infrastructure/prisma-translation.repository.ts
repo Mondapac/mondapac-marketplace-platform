@@ -1170,7 +1170,9 @@ export class PrismaTranslationRepository implements TranslationRepository {
         ...authorData(change),
         approvedByAccountId: change.approvedByAccountId,
         approvedByOrder: change.approvedByOrder ?? null,
-        needsHumanReview: change.needsHumanReview,
+        ...(change.needsHumanReview === undefined
+          ? {}
+          : { needsHumanReview: change.needsHumanReview }),
         version: change.expectedVersion + 1,
         updatedAt: toDate(change.at),
       },

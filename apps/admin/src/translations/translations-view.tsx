@@ -199,6 +199,7 @@ export function TranslationsView({
             csrfToken={csrfToken}
             onClose={() => setDialog(null)}
             onFinished={() => {
+              store.forget(dialog.rows.map((row) => row.id));
               setDialog(null);
               setRefresh((value) => value + 1);
             }}

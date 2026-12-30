@@ -151,7 +151,8 @@ export class AdminLanguageGateController {
     description:
       'Needs languages.translation.approve; refused in an acting-as session. Once per language ' +
       '(409 languages.native-review-done), before or after it is published. The signer may not publish ' +
-      'the language (409 languages.native-reviewer-cannot-publish at publish). Audited.',
+      'the language (409 languages.native-reviewer-cannot-publish at publish), and who published it ' +
+      'may not sign (409 languages.publisher-cannot-sign). Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(LANGUAGE)
@@ -160,7 +161,11 @@ export class AdminLanguageGateController {
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
-  @ApiConflictResponse({ ...ERROR, description: 'languages.native-review-done' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'languages.native-review-done, languages.publisher-cannot-sign or languages.conflict',
+  })
   async nativeReview(
     @Call() context: CallContext,
     @Param('language') language: string,

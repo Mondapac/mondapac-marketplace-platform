@@ -192,6 +192,24 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       changedBy: decidedByOf(row.changedByAccountId, row.changedByOrder),
     }));
   }
+
+  async publishedBy(
+    market: MarketContext,
+    language: string,
+    admin: Id<'Account'>,
+  ): Promise<boolean> {
+    const row = await this.prisma.tx(market).languagesMarketLanguageHistory.findFirst({
+      where: {
+        marketId: market.marketId,
+        language,
+        surface: 'site',
+        toState: 'published',
+        changedByAccountId: admin,
+      },
+      select: { id: true },
+    });
+    return row !== null;
+  }
 }
 
 /** One insert-only history row, of the site's language or a panel's. */

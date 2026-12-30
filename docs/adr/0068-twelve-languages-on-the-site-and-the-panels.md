@@ -97,7 +97,7 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    - **The native reader's sign-off is not required** (project owner, 30 December 2026). The gate shows "Not reviewed
      by a native reader", and an admin publishes only by saying so. The audit row then holds
      `nativeReviewed: false`; nothing ever says that a native reader signed. The sign-off can be given
-     before or after the first publish, and whoever signs still cannot publish.
+     before or after the first publish; who signs cannot publish the language, and who published it cannot sign.
    - **A Market may start with more languages than English, by the owner's order** (project owner, 30 December
      2026: the Australian Market starts with Persian, Arabic, Simplified Chinese and Hindi). The AI texts come
      with the release (`config/language-seed`), pass the checks of a save and go live without a person's
@@ -132,7 +132,9 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    server accepts only languages published on the site. With the switch on, a guest's choice is kept
    in a cookie and a signed-in buyer's in the profile. Addresses still carry no language,
    `Accept-Language` is not read, and search engines and a guest who chose nothing get the Market's
-   default language. The API still refuses a language that is not published. Any response that can
+   default language. **Changed on 30 December 2026** (the project coordinator's choice, with the starting languages): until an
+   admin saves the appearance settings the switch is on, with Persian, Arabic, Chinese and Hindi ticked, so that guests
+   see the languages a Market starts with. Settings that an admin saved stay as they are. The API still refuses a language that is not published. Any response that can
    differ by that cookie is `private, no-store`, so guest pages are no longer left out of the
    caching rule of ADR-0057 decision 10.
 9. **AI may draft translations of the fixed lists.** The owner's plan has these lists among the

@@ -20,6 +20,8 @@ export interface RowChange {
 export interface RowStore {
   readonly get: (id: string) => RowChange | undefined;
   readonly set: (id: string, change: RowChange) => void;
+  /** The list is read again: these rows show what it answers. */
+  readonly forget: (ids: readonly string[]) => void;
   readonly subscribe: (listener: () => void) => () => void;
 }
 
@@ -30,6 +32,10 @@ export function createRowStore(): RowStore {
     get: (id) => changes.get(id),
     set(id, change) {
       changes.set(id, change);
+      for (const listener of listeners) listener();
+    },
+    forget(ids) {
+      for (const id of ids) changes.delete(id);
       for (const listener of listeners) listener();
     },
     subscribe(listener) {

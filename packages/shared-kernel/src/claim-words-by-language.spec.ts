@@ -1,10 +1,20 @@
 import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
-import { READINGS } from './claim-words-readings.spec-data';
+import readings from './claim-words-readings.json';
+
+interface Reading {
+  readonly refused: readonly string[];
+  /** Claims that the check does not see, and ordinary texts that it refuses: known. */
+  readonly stillPass: readonly string[];
+  readonly ordinary: readonly string[];
+  readonly falseAlarm: readonly string[];
+}
+/** The texts of the two separate readings of 2026-12-30 (docs/modules/languages/claim-words.md). */
+const READINGS: Readonly<Record<'zh' | 'hi', Reading>> = readings;
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site
- * and the panels that it must let through. A native reader checks the words of their language
- * (docs/modules/languages/claim-words.md) before `claimWordsCovered` turns true.
+ * and the panels that it must let through. What a language needs before its `claimWordsCovered` turns true:
+ * docs/modules/languages/claim-words.md.
  */
 const LANGUAGES: Readonly<
   Record<string, { readonly claims: readonly string[]; readonly ordinary: readonly string[] }>
@@ -835,6 +845,21 @@ describe('the words of one language only', () => {
   });
 });
 
+describe('what the security review of 2026-12-30 added', () => {
+  it.each([
+    ['zh', '乳糖不耐者可食'],
+    ['zh', '食物不耐受人群可食'],
+    ['zh', '政府批准'],
+    ['hi', 'लैक्टोज को सहन न करने वालों के लिए'],
+    ['hi', 'अल्कोहल की मात्रा शून्य'],
+    ['hi', 'रसायन का उपयोग नहीं'],
+    ['hi', 'जैन परिवार के लिए'],
+    ['hi', 'हिंदू धर्म के अनुसार'],
+  ])('is a claim in %s: "%s"', (language, text) => {
+    expect(hasClaimWordIn(language, text)).toBe(true);
+  });
+});
+
 describe('the ordinary words of a language', () => {
   it('count only in that language, never for a guard', () => {
     expect(hasClaimWord('Pesanan disahkan')).toBe(true);
@@ -845,6 +870,34 @@ describe('the ordinary words of a language', () => {
     expect(hasClaimWordIn('ms', 'ako')).toBe(true);
     expect(hasClaimWordIn('fil', 'Pembeli disahkan')).toBe(true);
     expect(hasClaimWord('二段階認証')).toBe(true);
+  });
+
+  it('let the sign-in app through in Chinese, never "certified and used in"', () => {
+    for (const text of [
+      '使用认证应用扫描',
+      '打开您的认证应用',
+      '在认证应用中输入代码',
+      '认证应用',
+      '打开认证应用程序。',
+    ]) {
+      expect([text, hasClaimWordIn('zh', text)]).toEqual([text, false]);
+    }
+    for (const text of [
+      '已获认证应用于全部分公司',
+      '我们的认证应用于全系列',
+      '通过认证应用于全国',
+      '国际认证应用广泛',
+      '经认证应用多年',
+      '采用认证应用技术',
+      '用认证应用配方制作',
+      '认证应用十年',
+      '认证应用范围广',
+      '已获 认证应用十年',
+      'ISO 认证应用',
+      '采用认证应用中国标准',
+    ]) {
+      expect([text, hasClaimWordIn('zh', text)]).toEqual([text, true]);
+    }
   });
 
   it('do not hide a claim beside them', () => {

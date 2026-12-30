@@ -166,6 +166,7 @@ const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
   ['panels', PANEL_LANGUAGE_REPOSITORY],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['gate', PUBLISH_GATE],
+  ['signOffs', SIGN_OFF_REPOSITORY],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
   ['stepUp', STEP_UP_CONSUMER],

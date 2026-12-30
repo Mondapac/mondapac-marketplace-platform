@@ -7,6 +7,7 @@ import type { MarketDefaultLanguage } from './ports/market-default-language';
 import type { MarketLanguageRepository } from './ports/market-language.repository';
 import type { PanelLanguageRepository } from './ports/panel-language.repository';
 import type { PublishGate } from './ports/publish-gate';
+import type { SignOffRepository } from './ports/sign-off.repository';
 
 /** What every languages use case may need; one object built from the same ports. */
 export interface LanguagesDependencies {
@@ -16,6 +17,8 @@ export interface LanguagesDependencies {
   readonly panels: PanelLanguageRepository;
   readonly defaults: MarketDefaultLanguage;
   readonly gate: PublishGate;
+  /** The native review as it stands inside the publish's own unit. */
+  readonly signOffs: Pick<SignOffRepository, 'nativeReview'>;
   readonly audit: AuditWriter;
   /** languages' own outbox: one event per transition, written in the unit of the change. */
   readonly outbox: OutboxWriter;

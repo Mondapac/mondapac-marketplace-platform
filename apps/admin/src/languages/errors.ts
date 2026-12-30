@@ -13,6 +13,7 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'languages.native-reviewer-cannot-publish': 'native-reviewer',
   'languages.native-review-missing': 'native-review-missing',
   'languages.native-review-done': 'native-review-done',
+  'languages.publisher-cannot-sign': 'publisher-cannot-sign',
   'languages.legal-english-missing': 'legal-english-missing',
   'languages.legal-english-changed': 'legal-english-changed',
   'languages.legal-pages-unavailable': 'unavailable',

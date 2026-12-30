@@ -55,7 +55,7 @@ For a panel:
 - A second person approved the sensitive texts.
 - Somebody opened the main pages and marked them as seen. For the languages you start with, this check may come with the software; the line then says so.
 
-When every other check is done, select **Publish** and enter your two-step code. The person who signed the native review cannot publish the same language.
+When every other check is done, select **Publish** and enter your two-step code. The person who signed the native review cannot publish the same language, and the person who published it cannot sign its native review.
 
 **Preview on site** shows the language before buyers can choose it.
 
@@ -76,6 +76,7 @@ The Persian texts of the admin panel are ready, but those of the website are not
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "You signed the native review of this language, so someone else must publish it." | Two people are needed | Ask another admin to publish |
+| "You published this language, so someone else must sign its native review." | Two people are needed | Ask another person who speaks the language to sign off |
 | "No native reader has signed this language." | The box in the window was not ticked | Tick it, or ask a person who speaks the language to sign off first |
 | "Some checks are not done yet." | Something changed since you opened the page | Reload it and look at the list |
 | "This language is, or was, published … so it cannot be removed." | Only a draft that nobody ever saw can be removed | Turn it off instead |

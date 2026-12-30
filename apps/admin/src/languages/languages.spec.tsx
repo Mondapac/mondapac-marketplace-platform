@@ -558,7 +558,7 @@ describe('LanguagePanel', () => {
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith('GET', 'languages/admin/languages/fa/gate'),
     );
-    await waitFor(() => expect(screen.getByText('Every check is done.')).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('Every required check is done.')).toBeTruthy());
   });
 
   it("writes the times of the checks in the admin's zone, on the server as in the browser", () => {

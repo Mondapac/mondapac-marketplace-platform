@@ -258,7 +258,10 @@ export function offeredLanguages(
   return offered.length > 1 ? offered : [];
 }
 
-/** The look before the first admin change: exactly what the site shows today. */
+/**
+ * The look before the first admin change. The language picker is on with the languages that a Market starts
+ * with (config/language-seed): it shows the ones that are published, and nothing while none is.
+ */
 export const DEFAULT_LOOK: AppearanceLook = Object.freeze({
   defaultPalette: DEFAULT_PALETTE_CODE,
   buyerChoice: true,
@@ -267,8 +270,8 @@ export const DEFAULT_LOOK: AppearanceLook = Object.freeze({
   corners: 'soft',
   textSize: 'standard',
   fonts: Object.freeze({ enHeading: 'default', enBody: 'default', fa: 'default', ar: 'default' }),
-  languagePicker: false,
-  pickerLanguages: Object.freeze([]),
+  languagePicker: true,
+  pickerLanguages: Object.freeze(['ar', 'fa', 'hi', 'zh']),
 });
 
 /** The sections of the look that differ between two versions (for the audit trail). */

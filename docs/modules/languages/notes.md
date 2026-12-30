@@ -607,8 +607,20 @@ there: the picker and the guest's cookie follow the published list. See
   `translation-list/languages`, the column in the CSV, and "Only texts that need human review" in the translator's file. That file
   comes back through the ordinary upload: the texts the translator changed lose the flag. A text that was right stays flagged
   until somebody marks it (FE-20261230-human-review-in-the-file).
-- **Migration** `20261225195000`: the column, a partial index, and the flag on every AI row stored before it whose words no person changed.
-  Before the panel is released all API and worker nodes run the new version; an older node writes rows without the flag.
+- "Mark as reviewed" moves no version, so an approval or a sync that read the text earlier never writes the flag: only a new AI draft,
+  other words, or a new doubt does (`TranslationChange.needsHumanReview`). A new AI draft over a flagged text keeps the flag.
+- **A key added to `HUMAN_REVIEW_KEYS` later** flags what is saved from then on. The AI texts stored before need a migration
+  like this one.
+- **Publish and native review:** the publisher and the signer of a language are two people, in either order: who signed gets
+  `languages.native-reviewer-cannot-publish`, who published gets `languages.publisher-cannot-sign`. Both hold the language's row first, so
+  the two at the same moment cannot pass each other.
+- **Migration** `20261225195000`: the column, a partial index (not in the Prisma schema, which knows none), and the flag on the AI texts
+  stored before it, also a consent, cookies or review text whose words are still the AI's after the first of its two approvals.
+- **Deploy:** the migration, then every API and worker node, then the panel. An older node runs on the new column but saves AI drafts
+  without the flag, and a person's edit there leaves it on; an older API refuses the new field of the publish; an older panel gets 409
+  `languages.native-review-missing` when it publishes an unsigned language.
+- **Rollback:** the panel, then the API and workers; the older version runs with the column in place. `down.sql` drops the flags for good:
+  download the flagged texts first.
 - Fixed lists and certificate names have no draft state and get their flag in their own way (next part).
 
 ## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)

@@ -44,7 +44,7 @@ export interface AiSource {
 
 /**
  * The flag "Needs human review" of a text that is saved now (ADR-0068 decision 5). An AI text has it when the
- * rule of the draft tools or its file asks for it. A person's own words never need it; the same words saved
+ * rule of the draft tools or its file asks for it, or the text before it had it. A person's own words never need it; the same words saved
  * again are no edit and keep it. It stops nothing: an approval keeps it, and a person marks it as reviewed.
  */
 export function humanReviewOf(
@@ -59,7 +59,11 @@ export function humanReviewOf(
   before: { readonly text: string; readonly needsHumanReview: boolean } | null,
 ): boolean {
   if (saved.ai !== null) {
-    return saved.asked || needsHumanReview({ ...saved, doubts: saved.ai.doubts });
+    return (
+      saved.asked ||
+      (before?.needsHumanReview ?? false) ||
+      needsHumanReview({ ...saved, doubts: saved.ai.doubts })
+    );
   }
   return before !== null && before.needsHumanReview && sameWords(before.text, saved.text);
 }

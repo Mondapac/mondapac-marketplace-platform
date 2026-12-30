@@ -334,29 +334,32 @@ describe.each([
       return admin.ok ? admin.value.pickerLanguages : null;
     };
 
-    it('is off until an admin turns it on, and offers the default and the ticked languages', async () => {
-      expect(await offered()).toEqual([]);
+    it('is on with the published starting languages, and offers the default and the ticked ones', async () => {
+      expect(await offered()).toEqual(['en', 'fa', 'ar']);
       const admin = await viewAdminLook(deps, contextIn(market));
       expect(admin.ok && admin.value).toMatchObject({
-        languagePicker: false,
-        pickerLanguages: [],
+        languagePicker: true,
+        pickerLanguages: ['ar', 'fa', 'hi', 'zh'],
         siteLanguages: ['en', 'fa', 'ar'],
       });
-      const saved = await save({ languagePicker: true, pickerLanguages: ['fa', 'ar'] });
+      const saved = await save({ languagePicker: true, pickerLanguages: ['fa'] });
       expect(saved.ok && saved.value).toMatchObject({
         version: 1,
         languagePicker: true,
-        pickerLanguages: ['ar', 'fa'],
+        pickerLanguages: ['fa'],
       });
       expect(audit[0]?.after).toEqual({ version: 1, changed: ['header'] });
-      expect(await offered()).toEqual(['en', 'fa', 'ar']);
+      expect(await offered()).toEqual(['en', 'fa']);
       // The other Market has its own switch.
       const elsewhere = await viewPublicLook(deps, contextIn(other, 'customer'));
-      expect(elsewhere.ok && elsewhere.value.headerLanguages).toEqual([]);
+      expect(elsewhere.ok && elsewhere.value.headerLanguages).toEqual(['en', 'fa', 'ar']);
+      const off = await save({ expectedVersion: 1, languagePicker: false });
+      expect(off.ok).toBe(true);
+      expect(await offered()).toEqual([]);
     });
 
     it('takes only languages published on the site, never the default', async () => {
-      for (const language of ['de', 'zh', 'en']) {
+      for (const language of ['de', 'el', 'en']) {
         const refused = await save({ languagePicker: true, pickerLanguages: ['fa', language] });
         expect(fieldsOf(refused)).toEqual([{ path: 'pickerLanguages', code: 'value' }]);
       }

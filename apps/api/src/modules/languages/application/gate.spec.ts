@@ -484,6 +484,30 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(failure(await signNative(admin()))).toEqual({ code: 'languages.native-review-done' });
   });
 
+  it('refuses the native sign-off of who published the language, also before it was added again', async () => {
+    const published = (changedBy: Id<'Account'>, surface: 'site' | 'admin-panel') => ({
+      id: id<'MarketLanguageChange'>(0x801),
+      surface,
+      languageId: id<'MarketLanguage'>(0x7ff),
+      language: 'fa',
+      version: 2,
+      fromState: 'draft' as const,
+      toState: 'published' as const,
+      reason: null,
+      changedAt: T0,
+      changedBy,
+    });
+    languages.historyRows.set(market.marketId, [published(REVIEWER, 'site')]);
+    expect(failure(await signNative())).toEqual({ code: 'languages.publisher-cannot-sign' });
+    expect(signOffs.native.size).toBe(0);
+    // Another admin's publish, or one of a panel, is no reason.
+    languages.historyRows.set(market.marketId, [
+      published(ADMIN, 'site'),
+      published(REVIEWER, 'admin-panel'),
+    ]);
+    ok(await signNative());
+  });
+
   it('fails closed on the fixed lists when an owner is missing or a count fails', async () => {
     lists = fullLists().filter((count) => count.list !== 'certificates');
     expect(ok(await view()).checks[2]).toEqual({

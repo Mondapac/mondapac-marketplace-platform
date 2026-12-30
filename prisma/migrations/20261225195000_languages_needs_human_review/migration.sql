@@ -12,12 +12,20 @@ ALTER TABLE "languages"."translations"
   ADD COLUMN "needs_human_review" BOOLEAN NOT NULL DEFAULT false;
 
 -- The AI texts that are there already: the rule of `needsHumanReview` (packages/translation-kit) as far as
--- a statement can say it. The keys that only people translated until now have no AI text.
-UPDATE "languages"."translations"
+-- a statement can say it. The keys that only people translated until now have no AI text. The first approval
+-- of a consent, cookies or review text makes the approver its author (two people stand behind it): there the
+-- words are still the AI's when the history has the same text from it.
+UPDATE "languages"."translations" AS t
 SET "needs_human_review" = TRUE
-WHERE "author_kind" = 'ai' AND "status" <> 'obsolete'
-  AND ("ai_doubts" && ARRAY['claim', 'new-claim', 'certificate-name', 'meaning']::TEXT[]
-    OR "key" LIKE 'consent.%' OR "key" LIKE 'cookies.%' OR "key" LIKE 'review-policy.%');
+WHERE (t."author_kind" = 'ai'
+    AND (t."ai_doubts" && ARRAY['claim', 'new-claim', 'certificate-name', 'meaning']::TEXT[]
+      OR t."key" LIKE 'consent.%' OR t."key" LIKE 'cookies.%' OR t."key" LIKE 'review-policy.%'
+      OR t."key" LIKE 'product.food.%' OR t."key" LIKE 'account.food.%'))
+  OR ((t."key" LIKE 'consent.%' OR t."key" LIKE 'cookies.%' OR t."key" LIKE 'review-policy.%')
+    AND EXISTS (
+      SELECT 1 FROM "languages"."translation_revisions" AS r
+      WHERE r."market_id" = t."market_id" AND r."translation_id" = t."id"
+        AND r."changed_by_kind" = 'ai' AND r."text" = t."text"));
 
 -- Hand-written (Prisma knows no partial index): the count per language, and the translator's file of the
 -- flagged texts. Few rows have the flag, and none once the last review is done.

@@ -4,5 +4,5 @@
     "rootDir": "./src",
     "types": []
   },
-  "exclude": ["**/*.spec.ts", "**/*.spec-data.ts"]
+  "exclude": ["**/*.spec.ts"]
 }

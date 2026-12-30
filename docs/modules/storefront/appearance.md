@@ -39,7 +39,8 @@ Corner radii in pixels (card, tile, hero): Sharp 2, 6, 8; Soft 5, 14, 18 (today)
 text multiplies the text scale by 1.08.
 
 `language_picker` (default `false`) and `picker_languages` (default empty; bare codes, at most 50, by
-CHECK) hold the Store header card. A version saved without them reads as "off".
+CHECK) hold the Store header card. A version saved without them reads as "off". Before the first save the picker
+is on with the starting languages ticked (`DEFAULT_LOOK`, `ar`, `fa`, `hi`, `zh`).
 
 ## API
 
@@ -144,7 +145,7 @@ files we ship are the publisher's own, so they keep the name. The font-id column
 
 ## Store header: the language picker (translation plan 3.2, ADR-0068 decision 8)
 
-Off by default. With it off, or with nothing but the default language to offer, the header is exactly as
+On until an admin saves something else, with the starting languages ticked. With it off, or with nothing but the default language to offer, the header is exactly as
 before: every rule that changes it is under `[data-lang]` in `src/shell/language-picker.css`.
 
 - **Admin card** (`store-header-card.tsx`): the switch, and one tick per published language. The default

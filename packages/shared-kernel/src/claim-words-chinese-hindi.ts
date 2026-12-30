@@ -45,6 +45,7 @@ export const CLAIMS_OF_LANGUAGE: Readonly<Record<string, readonly string[]>> = {
     String.raw`(?<![\p{N},.])0\.0+\s?[%度]?\s?${CHINESE_FREE_OF}`,
     String.raw`可能含有?.{0,4}${CHINESE_FREE_OF}`,
     String.raw`穆夫提|信教的|宗教信仰|吃[斋齋]|官方[检檢][验驗]|哈勒里|(?:打|[喷噴])[农農][药藥]|${CHINESE_FREE_OF}[^。，,]{0,4}(?:未[检檢]出|[阴陰]性|零使用)|未[检檢]出[^。，,]{0,2}${CHINESE_FREE_OF}|[没沒](?:放|用|加)${CHINESE_FREE_OF}`,
+    String.raw`(?:乳糖|[乳奶]制品|[麸麩][质質]|食物)[^。，,]{0,3}不耐|(?:政府|官方)[^。，,]{0,4}批准`,
   ],
   hi: [
     String.raw`${HINDI_WORD}ह[ाे]?(?:ल्)?ल[ाॉ]ल|${HINDI_WORD}ह[\s.\-]+ला[\s.\-]*ल${HINDI_STOP}`,
@@ -76,6 +77,8 @@ export const CLAIMS_OF_LANGUAGE: Readonly<Record<string, readonly string[]>> = {
     String.raw`${HINDI_WORD}${HINDI_FREE_OF}[^।.,]{0,20}?(?:किए[\s-]+)?${HINDI_WORD}बिना${HINDI_STOP}`,
     String.raw`फ[ेै][अय]र[\s-]*ट्रेड|(?:पौधों|वनस्पति)[\s-]+से${HINDI_STOP}(?![\s-]+(?:सजावट|बनी[\s-]+चटाई))`,
     String.raw`मुफ्ती|फतव|${HINDI_WORD}दीन[\s-]+के|मांसाहार|(?:वैष्णव|ब्राह्मण)[\s-]+भोजन|प्रसाद|आईएसओ|हैसेप|गुणवत्ता[\s-]+प्रमाण|(?:पौधों|वनस्पति)[\s-]+की[\s-]+सामग्री`,
+    String.raw`लैक्टो[जस][\s-]+(?:को[\s-]+)?(?:सहन|असहिष्णु)|(?:अल्कोहल|शराब|चीनी|शुगर|लैक्टोज)[^।.,]{0,14}शून्य|(?:रसायन|रासायनिक[\s-]+खाद|उर्वरक)[^।.,]{0,24}नहीं`,
+    String.raw`${HINDI_WORD}जैन[\s-]+(?:लोग|धर्म|परिवार|समुदाय)|(?:हिंदू|हिन्दू)[\s-]+धर्म`,
     // Hindi in Latin letters.
     String.raw`(?<!\p{L})(?:sha+ka+ha+r|jaivik|satt?vik|(?:pure|shudh?d?h?|100\s?%)[\s-]*veg|jain[\s-]+(?:food|bhojan|khana)|prama+nit|musal?ma+n|vegeterian|jhatka|shara+i|eggless|bina[\s-]+(?:ande|pya+[jz]|gosht|doodh))`,
   ],
@@ -93,7 +96,9 @@ export const CHINESE_ORDINARY: readonly string[] = [
   String.raw`(?<!\p{L})认证(?:成功|和授权)(?=${CHINESE_END})`,
   '(?:输入|获取|发送)认证码',
   '基于密码的认证',
-  '认证应用(?:程序)?',
+  // The app that makes the code. "Certified and used in" has the same signs: so only after the words that open an
+  // app or at the start, and only before the end or what one does with an app.
+  String.raw`(?<=(?:^|[。，,.!！?？;；、(（])\s*|您的|你的|使用|打开|在|从|个)认证应用(?:程序)?(?=${CHINESE_END}|扫描|[中里](?!国|东)|显示|生成|输入)(?![\p{Script=Han}]*认证)`,
   '有机玻璃',
   '高清真彩',
 ];

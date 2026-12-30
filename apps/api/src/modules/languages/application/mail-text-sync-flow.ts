@@ -266,7 +266,6 @@ async function followSmallFix(
           ai: row.ai,
           approvedByAccountId: status.status === 'reviewed' ? row.approvedByAccountId : null,
           approvedByOrder: status.status === 'reviewed' ? row.approvedByOrder : null,
-          needsHumanReview: row.needsHumanReview,
           at,
         },
         {
