@@ -106,6 +106,8 @@ The sample stores may stand in a real street. No picture shows its name: in the 
 
 `admin-queues.mjs` and `courier-day.mjs` make the samples of the Admin guide, daily work. `stack.sh up` runs both. Run one again by hand when a queue is empty, because somebody decided on its items: it adds only what is missing.
 
+Every script that makes samples stops before the first one, unless the API uses a database with the mark of the sample data. A new script calls `adminOnMarkedDatabase` (`apps/docs/pictures/marked-database.mjs`) first.
+
 - Run one script at a time. Each one signs in with the two-step code of the sample admin, and a code works once. After too many wrong codes the platform stops the sign-in of that admin for a day.
 - The list of issuers holds the names of real organisations. Take the picture of the sample issuer, not of the list.
 

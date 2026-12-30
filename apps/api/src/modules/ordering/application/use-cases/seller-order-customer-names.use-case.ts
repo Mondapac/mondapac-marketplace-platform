@@ -25,7 +25,7 @@ interface SellerOrderCustomerNamesInput {
 }
 
 /**
- * `seller-order-customer-names`: the short customer name ("Maryam R.") of each of the seller's
+ * `seller-order-customer-names`: the customer's first name ("Maryam") of each of the seller's
  * own paid seller orders asked for, for the order notices under the panel bell; `notifications`
  * calls it through the ordering facade with the seller's `CallContext` unchanged. Rule
  * `permissions [ordering.seller-order.view]`, denied while the seller is not approved; the seller

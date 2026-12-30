@@ -97,10 +97,18 @@ export function itemUnavailableRefundMail(
 }
 
 /** The customer's "Ready for pickup": the reference and the order link; never the pickup code. */
-export function orderReadyPickupMail(input: OrderMailInput): TypedMail {
+export function orderReadyPickupMail(
+  input: OrderMailInput & {
+    /** Until when to collect it, as the buyer reads it; null leaves the sentence out. */
+    readonly collectBy: string | null;
+  },
+): TypedMail {
   return renderMail(
     'notifications.order-ready-pickup',
-    orderValues(input),
+    {
+      ...orderValues(input),
+      ...(input.collectBy === null ? {} : { collectBy: input.collectBy }),
+    },
     input.translated,
     input.edited,
   );

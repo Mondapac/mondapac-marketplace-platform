@@ -1180,7 +1180,7 @@ describe('settings', () => {
     expect(screen.queryByLabelText(/Mobile number/)).toBeNull();
     expect(screen.getByLabelText<HTMLInputElement>('Email').readOnly).toBe(true);
     expect(main().textContent).toContain(
-      'Sellers you order from see your first name and last initial.',
+      'Sellers you order from see your first name and a code only.',
     );
     fireEvent.change(name, { target: { value: 'Jo Q Citizen' } });
     fireEvent.click(within(main()).getByRole('button', { name: 'Save changes' }));

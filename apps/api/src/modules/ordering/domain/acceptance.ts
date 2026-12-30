@@ -337,7 +337,7 @@ export function collectDeadlineOf(
     readonly fulfilment: string;
     readonly readyAt: Temporal.Instant | null;
     readonly cancelledAt: Temporal.Instant | null;
-    /** Stored where the Market's store hours switch was on at the ready mark; else null. */
+    /** Stored at the ready mark; null for a part made ready before the platform stored it. */
     readonly collectDeadlineAt: Temporal.Instant | null;
   },
   graceHours: number,

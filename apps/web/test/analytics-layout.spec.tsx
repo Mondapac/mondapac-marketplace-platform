@@ -70,9 +70,10 @@ vi.mock('../src/storefront/photo-source.ts', () => ({
   photoBase: () => Promise.resolve(null),
 }));
 
-// Both root layouts draw this document.
+// Both root layouts draw this document; only the shop's allows analytics.
 const { SiteDocument } = await import('../src/shell/site-document.tsx');
-const render = async () => renderToStaticMarkup(await SiteDocument({ children: 'page' }));
+const render = async (analyticsAllowed = true) =>
+  renderToStaticMarkup(await SiteDocument({ children: 'page', analyticsAllowed }));
 
 beforeEach(() => {
   request.host = 'storefront.localhost:3003';
@@ -120,6 +121,19 @@ describe('root layout analytics', () => {
     request.consent = 'v2.p1.a1';
     await render();
     expect(request.ga4).toEqual({ id: 'G-ABC123XYZ9', nonce: 'nonce123==', enabled: true });
+  });
+});
+
+describe('checkout analytics', () => {
+  it('renders no tag in a document that does not allow it, even after Accept', async () => {
+    request.consent = 'v2.p1.a1';
+    await render(false);
+    expect(request.ga4).toBeUndefined();
+    // Left out: not allowed, so a layout that forgets to say so loads nothing.
+    renderToStaticMarkup(await SiteDocument({ children: 'page' }));
+    expect(request.ga4).toBeUndefined();
+    // The cookie choice is the whole site's, so checkout still offers it.
+    expect(request.shell?.analyticsAvailable).toBe(true);
   });
 });
 

@@ -197,10 +197,10 @@ describe.each(TEST_MARKETS)('CustomerShortNames in market %s', (code) => {
 
   beforeEach(() => setUp());
 
-  it('answers the short name to the Seller Owner, once per customer, in a read-only unit', async () => {
+  it('answers the first name to the Seller Owner, once per customer, in a read-only unit', async () => {
     const answer = await read.execute(as(OWNER), { accountIds: [MARYAM, MARYAM] });
 
-    expect(answer).toEqual({ ok: true, value: [{ accountId: MARYAM, shortName: 'Maryam R.' }] });
+    expect(answer).toEqual({ ok: true, value: [{ accountId: MARYAM, shortName: 'Maryam' }] });
     expect(units.at(-1)).toEqual({ readOnly: true });
   });
 
@@ -260,7 +260,7 @@ describe.each(TEST_MARKETS)('CustomerShortNames in market %s', (code) => {
     const log = jest.spyOn(Logger.prototype, 'log');
     const answer = await read.execute(as(OWNER), { accountIds: ['nope', 7 as never, MARYAM] });
 
-    expect(answer).toEqual({ ok: true, value: [{ accountId: MARYAM, shortName: 'Maryam R.' }] });
+    expect(answer).toEqual({ ok: true, value: [{ accountId: MARYAM, shortName: 'Maryam' }] });
     expect(log).toHaveBeenCalledWith(expect.objectContaining({ rows: 1, malformedIds: 2 }));
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/nope|Maryam/u);
     log.mockRestore();

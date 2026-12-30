@@ -1,4 +1,4 @@
-import { parseDisplayName, shortDisplayName } from './display-name';
+import { firstDisplayName, parseDisplayName, shortDisplayName } from './display-name';
 
 describe('parseDisplayName (identity design 2.1, HF13; data design 3.3)', () => {
   it.each([
@@ -43,7 +43,20 @@ describe('parseDisplayName (identity design 2.1, HF13; data design 3.3)', () => 
   });
 });
 
-describe('shortDisplayName (seller order notices, john 2026-10-17)', () => {
+describe('firstDisplayName (seller order notices)', () => {
+  it.each([
+    ['no name', null, null],
+    ['a blank name', '   ', null],
+    ['one word', 'Maryam', 'Maryam'],
+    ['two words, without the last initial', '  Maryam Rahimi', 'Maryam'],
+    ['Arabic script', 'عائشة الرحمن', 'عائشة'],
+    ['a long first word, cut', `${'n'.repeat(40)} Smith`, 'n'.repeat(30)],
+  ])('%s', (_case, name, first) => {
+    expect(firstDisplayName(name)).toBe(first);
+  });
+});
+
+describe('shortDisplayName (the public review list)', () => {
   it.each([
     ['no name', null, null],
     ['a blank name', '   ', null],

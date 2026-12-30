@@ -144,6 +144,7 @@ const NOTICE: OrderNotice = {
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
       acceptedAtPayment: true,
+      collectBy: null,
       lines: [
         { offerId: id<'Offer'>(0x31), quantity: 2 },
         { offerId: id<'Offer'>(0x32), quantity: 1 },
@@ -155,6 +156,7 @@ const NOTICE: OrderNotice = {
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
       acceptedAtPayment: true,
+      collectBy: null,
       lines: [{ offerId: id<'Offer'>(0x33), quantity: 4 }],
     },
   ],
@@ -684,14 +686,14 @@ describe.each([['AU'], ['ZZ']] as const)('in-app notices in market %s', (code) =
     it("adds the customer's short name at read time, with one ordering call per page", async () => {
       customerNames = () =>
         Promise.resolve(
-          ok([{ sellerOrderId: id<'SellerOrder'>(0x21), customerShortName: 'Maryam R.' }]),
+          ok([{ sellerOrderId: id<'SellerOrder'>(0x21), customerShortName: 'Maryam' }]),
         );
 
       const result = await list(member(MEMBER_1, SELLER_A));
 
       expect(result.ok && result.value.items.map((item) => item.customerShortName)).toEqual([
-        'Maryam R.',
-        'Maryam R.',
+        'Maryam',
+        'Maryam',
       ]);
       expect(namesAsked).toEqual([[id(0x21)]]);
       // Nothing about the customer is written back to the notice.

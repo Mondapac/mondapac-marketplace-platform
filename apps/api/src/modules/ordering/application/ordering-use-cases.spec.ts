@@ -7495,16 +7495,16 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     const ofSeller = (orderId: string, sellerId: Id<'Seller'>) =>
       orders.rows.get(orderId)!.sellerOrders.find((s) => s.sellerId === sellerId)!.id;
 
-    it("answers the short name of the shop's own paid seller orders only, in one lookup", async () => {
+    it("answers the first name of the buyer of the shop's own paid seller orders only, in one lookup", async () => {
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
       const mine = ofSeller(order.id, SELLER_A);
       const theirs = ofSeller(order.id, SELLER_B);
 
       const answer = await names(sellerOf(SELLER_A, 0x81), [mine, theirs, mine, 'nope']);
 
-      expect(answer).toEqual(ok([{ sellerOrderId: mine, customerShortName: 'Maryam R.' }]));
+      expect(answer).toEqual(ok([{ sellerOrderId: mine, customerShortName: 'Maryam' }]));
       expect(labels.calls.filter((c) => c.lookup === 'short-names')).toEqual([
         { lookup: 'short-names', count: 1 },
       ]);
@@ -7512,7 +7512,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('leaves out an unpaid seller order and asks identity nothing', async () => {
       const order = await placed();
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
 
       const answer = await names(sellerOf(SELLER_A, 0x82), [ofSeller(order.id, SELLER_A)]);
 
@@ -7527,7 +7527,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // A member without identity.customer-short-name.view: identity answers nothing.
       expect(await names(sellerOf(SELLER_A, 0x83), [mine])).toEqual(ok([]));
       labels.fail.add('short-names');
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
       expect(await names(sellerOf(SELLER_A, 0x83), [mine])).toEqual(ok([]));
     });
 
