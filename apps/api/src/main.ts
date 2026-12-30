@@ -1,3 +1,5 @@
+// First, before the imports that take seconds to load: a stop signal counts from here on.
+import { releaseStopSignals, stopWith } from './stop-signals';
 import 'reflect-metadata';
 import { loadEnvFile } from './load-env-file';
 import { loadAppConfig } from './platform/config/app-config';
@@ -12,8 +14,9 @@ import { startWorker } from './start-worker';
  * runs the photo studio jobs. All build the same module graph. Only this file and `platform/worker/` read the role (P 12.2 rule 3).
  *
  * A missing or unknown `APP_ROLE` fails boot here, before either role starts (no default;
- * main.spec.ts). The worker exits 0 after a clean stop on SIGTERM or SIGINT and 1 if the stop
- * fails; its path never calls `enableShutdownHooks`, so nothing re-raises the signal.
+ * main.spec.ts). Both workers exit 0 after a clean stop on SIGTERM or SIGINT, also when the signal
+ * arrives while they still start (`stop-signals.ts`), and 1 if the stop fails; their path never
+ * calls `enableShutdownHooks`, so nothing re-raises the signal.
  */
 async function bootstrap(): Promise<void> {
   loadEnvFile();
@@ -23,31 +26,18 @@ async function bootstrap(): Promise<void> {
   if (config.appRole === 'worker') {
     const worker = await startWorker(config);
     if (worker === undefined) process.exit(1);
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => {
-        worker.stop().then(
-          () => process.exit(0),
-          () => process.exit(1),
-        );
-      });
-    }
+    stopWith(() => worker.stop());
     return;
   }
 
   if (config.appRole === 'photo-worker') {
     const photoWorker = await startPhotoWorker(config);
     if (photoWorker === undefined) process.exit(1);
-    for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-      process.once(signal, () => {
-        photoWorker.stop().then(
-          () => process.exit(0),
-          () => process.exit(1),
-        );
-      });
-    }
+    stopWith(() => photoWorker.stop());
     return;
   }
 
+  await releaseStopSignals();
   const api = await startApi(config);
   if (api === undefined) process.exit(1);
 }
