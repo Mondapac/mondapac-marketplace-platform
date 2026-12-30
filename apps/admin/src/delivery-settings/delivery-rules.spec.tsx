@@ -190,8 +190,6 @@ describe('the limits on the Delivery rules page', () => {
     });
     mount();
     await change('Lowest price a fleet may quote', '45', 'Change now');
-    expect(screen.getByRole('alert').textContent).toContain(
-      'The lowest value must stay below the highest value',
-    );
+    expect(screen.getByRole('alert').textContent).toContain('This clashes with another limit here');
   });
 });

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-line-discount-cap-tax-check",
+  "area": "admin",
+  "title": "Check the highest discount on one item against the tax inside prices",
+  "desc": "Settings > Promotion rules lets an admin set the highest discount on one item up to 90%, while the start-up check of the Market file also asks that the discount leaves at least the tax inside a price. At 10% GST every value is fine. Where the tax inside prices is above 11.11%, checkout could refuse orders. Fix: the same check when the limit changes and when a tax rate goes up.",
+  "src": "Commission, payouts and money settings PR 7",
+  "date": "2026-12-27",
+  "trig": "Before a Market with more than 11.11% tax inside its prices opens",
+  "prio": "متوسط",
+  "status": "موکول"
+}

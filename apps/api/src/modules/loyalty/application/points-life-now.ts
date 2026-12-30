@@ -1,7 +1,7 @@
 import type { Clock, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { PointsAccount } from '../domain/ledger';
 import { plannedEnd, type PointsLife } from '../domain/points-life';
-import type { ProgramSettings } from './ports/loyalty-policy';
+import type { ProgramBasics } from './ports/loyalty-policy';
 import type { ProgramRepository } from './ports/program.repository';
 import type { RedemptionRepository } from './ports/redemption.repository';
 
@@ -19,7 +19,7 @@ interface LifeDependencies {
 export async function lifeOf(
   { programs, redemptions, clock }: LifeDependencies,
   market: MarketContext,
-  settings: ProgramSettings | null,
+  settings: ProgramBasics | null,
 ): Promise<PointsLife | null> {
   if (settings === null || !settings.lossNoticeOn) return null;
   if (!(await redemptions.switchState(market)).on) return null;

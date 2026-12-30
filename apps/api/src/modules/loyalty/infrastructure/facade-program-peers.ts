@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
+import type { IdentityFacade } from '../../identity';
 import type { MembershipsFacade } from '../../memberships';
 import type { ReportingKpiFacade } from '../../reporting';
 import type { ProgramPeers } from '../application/ports/program-peers';
@@ -16,6 +17,7 @@ export class FacadeProgramPeers implements ProgramPeers {
     >,
     private readonly reporting: Pick<ReportingKpiFacade, 'marketplaceFinance'>,
     private readonly actors: ChangeActorSource,
+    private readonly identity: Pick<IdentityFacade, 'settledPlatformAdmins'>,
   ) {}
 
   async plans(context: CallContext) {
@@ -77,5 +79,10 @@ export class FacadeProgramPeers implements ProgramPeers {
     } catch {
       return new Map<string, string>();
     }
+  }
+
+  async settledAdmins(context: CallContext) {
+    const answer = await this.identity.settledPlatformAdmins(context);
+    return answer.ok ? answer.value : null;
   }
 }

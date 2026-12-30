@@ -18665,11 +18665,11 @@
         },
         "quote-min": {
           "name": "Lowest price a fleet may quote",
-          "help": "A price below it is treated as a mistake of the fleet and is never charged."
+          "help": "A price below it is treated as a mistake of the fleet and is never charged. It must stay below the highest price a fleet may quote."
         },
         "quote-max": {
           "name": "Highest price a fleet may quote",
-          "help": "A price above it is treated as a mistake of the fleet and is never charged."
+          "help": "A price above it is treated as a mistake of the fleet and is never charged. It must stay above the lowest price a fleet may quote."
         },
         "uber-direct-max-order": {
           "name": "Most valuable order for Uber Direct",
@@ -18975,6 +18975,11 @@
         },
         "program": {
           "publish": "change the points program"
+        },
+        "points-limit": {
+          "change": "change a limit of the points program",
+          "approve": "approve a change of a points program limit",
+          "cancel": "cancel a change of a points program limit"
         }
       },
       "marketing": {
@@ -44748,6 +44753,44 @@
       "way-monthly": "Once a month",
       "ways-most": "At most {cap} points a month for one buyer, {budget} for all buyers"
     },
+    "limits": {
+      "title": "Limits of the points program",
+      "description": "A change that can cost more starts 72 hours later, and other changes start at once. A higher limit for points given by hand also needs a second admin, and the 72 hours start when they approve. Each limit is changed on its own.",
+      "group": {
+        "rewards": "Rewards",
+        "corrections": "Points given or taken by hand"
+      },
+      "setting": {
+        "max-reward": {
+          "name": "Highest money value of one reward",
+          "help": "Checked when the program is published. Rewards buyers have now stay, but the next version of the program cannot include a reward worth more than this limit."
+        },
+        "max-return": {
+          "name": "Largest share of a purchase points can give back",
+          "help": "Checked when the program is published. It counts the best rate and the best reward together."
+        },
+        "min-delivery-points": {
+          "name": "Fewest points for a free delivery",
+          "help": "Checked when the program is published. Fewer points give a free delivery for less spending."
+        },
+        "min-plan-month-points": {
+          "name": "Fewest points for one month of a plan",
+          "help": "Checked when the program is published. A reward of several months needs this many for each month."
+        },
+        "correction-buyer-month": {
+          "name": "Points by hand for one buyer a month",
+          "help": "All admins together, given and taken added up. Going above this needs a second admin. It cannot be above the two limits below."
+        },
+        "correction-staff-month": {
+          "name": "Points by hand from one admin a month",
+          "help": "All buyers together, given and taken added up. Going above this needs a second admin."
+        },
+        "correction-max": {
+          "name": "Most points in one correction",
+          "help": "Nobody can correct more at once, also not with a second admin."
+        }
+      }
+    },
     "problem": {
       "network": "The connection failed. Check it and try again.",
       "unavailable": "The points program can’t be reached right now. Try again in a minute.",
@@ -47619,7 +47662,7 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
+      "order": "This clashes with another limit here, now or after a change that waits. Check the notes under each limit. Nothing was saved.",
       "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
       "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",

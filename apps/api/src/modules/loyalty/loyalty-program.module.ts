@@ -35,7 +35,12 @@ export class LoyaltyProgramModule implements OnModuleInit {
   onModuleInit(): void {
     this.people.bind(new FacadeMemberPeers(this.identity));
     this.peers.bind(
-      new FacadeProgramPeers(this.memberships, this.reporting, changeActorSourceOf(this.identity)),
+      new FacadeProgramPeers(
+        this.memberships,
+        this.reporting,
+        changeActorSourceOf(this.identity),
+        this.identity,
+      ),
     );
   }
 }

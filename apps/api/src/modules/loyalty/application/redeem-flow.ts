@@ -18,7 +18,7 @@ import { isUuid, type FieldIssue, type Reward } from '../domain/rewards';
 import { customerOf } from './caller';
 import type { NamedPlan } from './ports/buyer-plans';
 import { lifeOf, writtenEnd } from './points-life-now';
-import { openForRequest, type ProgramSettings } from './ports/loyalty-policy';
+import { openForRequest, type ProgramBasics } from './ports/loyalty-policy';
 import type { RedeemDependencies, RedeemFailure } from './redemption-dependencies';
 import { reasonOf } from './run-tally';
 import { openShopPointsForRequest } from './shop-points';
@@ -378,7 +378,7 @@ async function redeemInUnit(
   context: CallContext,
   { accountId, rewardId, programVersion, requestKey }: RedeemRequest,
   offered: ReadonlySet<Reward['id']>,
-  settings: ProgramSettings | null,
+  settings: ProgramBasics | null,
 ): Promise<Result<Redemption, RedeemFailure>> {
   const { market } = context;
   const account = await deps.points.lockAccount(market, accountId, null);
