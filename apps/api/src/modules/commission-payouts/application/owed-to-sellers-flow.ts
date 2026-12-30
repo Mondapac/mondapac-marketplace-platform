@@ -23,6 +23,8 @@ const logger = new Logger('OwedToSellers');
 
 /** Adding up some millions of ledger rows takes seconds. */
 export const OWED_TIMEOUT_MS = 20_000;
+/** Slower than this, a stored total is due (FE-20261230-owed-to-sellers-snapshot). */
+export const OWED_SLOW_MS = 1_500;
 /** How long one answer is shared. */
 export const OWED_KEPT_FOR = Temporal.Duration.from({ seconds: 60 });
 
@@ -64,6 +66,7 @@ async function count(
     async () => ok(await nextPayoutRun(deps.looks, market, timeZone, { now, signal })),
     { readOnly: true },
   );
+  const started = performance.now();
   // Reads only; a statement that adds up in the database needs a read-write unit.
   const books = await deps.unitOfWork.run(
     market,
@@ -71,6 +74,13 @@ async function count(
     { timeoutMs: OWED_TIMEOUT_MS },
   );
   if (!run.ok || !books.ok) throw new Error('the money owed to sellers cannot be read');
+  const durationMs = Math.round(performance.now() - started);
+  logger[durationMs > OWED_SLOW_MS ? 'warn' : 'log']({
+    msg: 'commission-payouts.owed-to-sellers-counted',
+    marketId: market.marketId,
+    sellers: books.value.length,
+    durationMs,
+  });
   const owed = owedToSellers(books.value);
   const next = run.value;
   return {
@@ -131,6 +141,7 @@ export async function viewOwedToSellers(
   if (!isPlatformAdminActor(context.actor)) return err({ code: 'access.denied' });
   const settings = deps.policy.settings(market);
   if (settings === null) return err({ code: 'commission-payouts.unavailable' });
+  const started = performance.now();
   try {
     return ok(await counts.read(deps, market, settings));
   } catch (error) {
@@ -138,6 +149,7 @@ export async function viewOwedToSellers(
     logger.warn({
       msg: 'commission-payouts.owed-to-sellers-failed',
       thrown: error instanceof Error ? error.constructor.name : typeof error,
+      durationMs: Math.round(performance.now() - started),
       marketId: market.marketId,
       correlationId: context.correlationId,
     });

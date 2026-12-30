@@ -155,10 +155,10 @@ describe('the accounting Overview', () => {
 
   it('says what sellers owe us and what no run pays, only when there is any', () => {
     show({ owed: ok(owed()) });
-    expect(screen.queryByText(/sellers owe us|no payout run/u)).toBeNull();
+    expect(screen.queryByText(/sellers still owe us|no payout run/u)).toBeNull();
     cleanup();
     show({ owed: ok(owed({ sellersOwe: aud('700'), notScheduled: aud('900') })) });
-    expect(screen.getByText(/Some sellers owe us \$7\.00/u)).toBeTruthy();
+    expect(screen.getByText(/Some sellers still owe us \$7\.00/u)).toBeTruthy();
     expect(screen.getByText(/We also owe sellers \$9\.00/u)).toBeTruthy();
   });
 
@@ -248,10 +248,10 @@ describe('the accounting Overview', () => {
         rows().map((row) => [row.textContent, within(row).getByRole('link').getAttribute('href')]),
       ).toEqual([
         [
-          '1 dispute needs a reply within 24 hoursDue in 20hOpen disputes',
+          '1 dispute needs a reply nowDue in 20hOpen disputes',
           '/disputes?view=needs-response&due=next-24-hours',
         ],
-        ['2 payouts wait for approval1 overdueOpen payouts', '/payouts?status=awaiting-approval'],
+        ['2 payouts wait for approval1 overdueReview payouts', '/payouts?status=awaiting-approval'],
         ['1 Stripe event was not appliedOldest 30mOpen events', '/stripe-events'],
       ]);
     });
@@ -284,7 +284,7 @@ describe('the accounting Overview', () => {
       for (const row of rows()) {
         expect(row.textContent).toMatch(/^3 /u);
         expect(row.textContent).not.toContain('accounting.');
-        expect(within(row).getByRole('link').textContent).toMatch(/^Open /u);
+        expect(within(row).getByRole('link').textContent).toMatch(/^(Open|Review) /u);
       }
     });
   });

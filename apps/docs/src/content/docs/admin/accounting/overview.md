@@ -36,8 +36,8 @@ The heading has the total. It is the sum of five amounts, and each amount of mon
 
 What a seller owes Mondapac is taken off that seller's own money first. Two lines under the amounts show only when there is something to say:
 
-- **Some sellers owe us … more than their own money here.** This is not taken off the total, because it does not lower what we owe the other sellers.
-- **We also owe sellers … that no payout run pays by itself.** This can happen after a correction on an order that was already paid out. It is not in the total.
+- **Some sellers still owe us …** This is not taken off the total, because it does not lower what we owe the other sellers.
+- **We also owe sellers … that no payout run will pay.** This can happen after a correction on an order that was already paid out. It is not in the total.
 
 The amounts are counted again at most once a minute. The time under them says when.
 
@@ -46,13 +46,13 @@ The amounts are counted again at most once a minute. The time under them says wh
 The heading has the date and time of the next run, in your time zone.
 
 - **Needed** is an estimate: the money ready for this run, and approved payouts that are not sent. Payouts that wait for approval are not counted. The run works out each payout again before it sends money.
-- **Available in Stripe** and **On the way in Stripe** are the balance the last payout run read. The page does not ask Stripe itself. A balance older than 30 minutes is not shown.
+- **Available in Stripe** and **On the way in Stripe** come from our last automatic check of the Stripe balance, about every 15 minutes. Opening the page does not start a new check. A balance older than 30 minutes is not shown.
 
 | Message | What it means |
 | --- | --- |
 | **Not enough money in Stripe for the next run** | The run is within 24 hours and the balance is too low. Payouts that are not covered wait for the next run with enough money |
 | **Stripe has … less than the next run needs** | The same, but the run is more than 24 hours away |
-| **We can't tell if there is enough money in Stripe for the next run** | The run is within 24 hours and there is no fresh balance |
+| **We can't tell if there is enough money in Stripe for the next run** | The run is within 24 hours and there is no fresh balance. If the message stays, tell the technical team |
 
 **Not planned yet** means that no seller has a payout ahead.
 

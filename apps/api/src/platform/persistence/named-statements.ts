@@ -174,7 +174,8 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
       );
     }
     if (sql === OWED_TO_SELLERS_TEXT) {
-      const currency: unknown = values.find(isCurrency);
+      // By its place: a Market id may look like a currency.
+      const currency: unknown = values[2];
       const now: unknown = values.find(isUtcInstant);
       if (!isCurrency(currency) || !isUtcInstant(now)) return false;
       const expected = owedToSellersStatement(market, currency, now).values;

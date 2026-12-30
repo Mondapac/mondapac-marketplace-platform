@@ -672,7 +672,7 @@ At the density of the data above a month is a fifth of this. With 128,945 rows i
 
 - A covering index over the ledger (224 MB) did not bring the big case near a second, and every posting would pay for it: not added. No migration.
 - So it is read on demand only (the Overview page), one answer is shared for 60 seconds, and the unit of work has 20 seconds. No list, badge or run may use it.
-- **Look again at 500,000 ledger rows** of one Market, or when the read passes 1.5 s: then keep a stored total (FE-20261230-owed-to-sellers-snapshot).
+- **Look again at 500,000 ledger rows** of one Market, or when the read passes 1.5 s: every real count logs `commission-payouts.owed-to-sellers-counted` with `durationMs`, as a warning above 1,500 ms. Then keep a stored total (FE-20261230-owed-to-sellers-snapshot).
 
 ## 7. Grants
 

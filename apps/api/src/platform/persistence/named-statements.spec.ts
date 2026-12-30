@@ -2,6 +2,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Prisma } from '../../generated/prisma/client';
 import { NamedStatementRefusedError } from '../unit-of-work/errors';
 import {
+  owedToSellersStatement,
   isApprovedStatement,
   lockStockItemsStatement,
   lockTimeoutStatement,
@@ -1220,6 +1221,13 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts.owed-to-sellers in mark
     unsent: '8',
     to_send: '9',
   };
+
+  it('is not misled by a Market id that looks like a currency', () => {
+    const nzl = { ...market, marketId: 'NZL' as typeof market.marketId };
+    const own = owedToSellersStatement(nzl, params.currency, params.now);
+    expect(approved(own, nzl)).toBe(true);
+    expect(approved(own)).toBe(false);
+  });
 
   it('binds the unit Market and tenant to every table, and only reads', async () => {
     const { runner, seen } = runnerAnswering([

@@ -631,7 +631,7 @@ Panel page `/accounting`, the first item under Accounting. Domain: docs/design/d
   routes that were there: `payout-funding`, the work queue and the store credit summary. No new permission, no migration.
 - **Each part needs the key of its own read** and is left out without it. The next payout run needs `payout.view` and `settlement.view`.
 - **A failed read never shows as zero**, and "Nothing needs you right now" is said only when every queue was read.
-- **The Stripe balance is the one the last run read.** Older than 30 minutes, unreadable or never read: it is not shown and not compared.
+- **The Stripe balance is the one of the last automatic check (every 15 minutes).** Older than 30 minutes, unreadable or never read: it is not shown and not compared.
 - **The test of the total** (`test/db/commission-payouts-owed-to-sellers.db-spec.ts`) checks it seller by seller against the payout planner
   and Held money, for two Markets. A new ledger kind or payout state must keep it green.
 - **Release:** every API node, then the panel. Against an older API two parts say they could not be loaded.

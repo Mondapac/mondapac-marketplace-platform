@@ -86,22 +86,28 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
         where: { marketId, sellerId, freedAt: null },
         select: { sellerOrderId: true, amountMinor: true, payoutId: true },
       });
-      const counted = await tx.commissionPayoutsPayout.findMany({
-        where: { marketId, sellerId, state: { in: [...COUNTED_STATES] } },
-        select: { id: true, sellerId: true, nettedMinor: true, currency: true },
+      // One read, so a payout that is just being sent is in one of the two lists, never in neither.
+      const payouts = await tx.commissionPayoutsPayout.findMany({
+        where: { marketId, sellerId, state: { in: [...COUNTED_STATES, ...UNSENT_NETTING_STATES] } },
+        select: { id: true, sellerId: true, nettedMinor: true, currency: true, state: true },
       });
+      const unsentStates = new Set<string>(UNSENT_NETTING_STATES);
+      const counted = payouts.filter(({ state }) => !unsentStates.has(state));
+      const nettedBy = (some: typeof payouts) => {
+        const sums = new Map<string, bigint>();
+        for (const payout of some) {
+          if (payout.currency !== currency) continue;
+          sums.set(payout.sellerId, (sums.get(payout.sellerId) ?? 0n) + payout.nettedMinor);
+        }
+        return sums;
+      };
       const late = await tx.commissionPayoutsPayoutPosting.groupBy({
         by: ['sellerId'],
         where: { marketId, sellerId, currency, kind: { in: [...LATE_KINDS] } },
         _sum: { receivableMinor: true },
       });
       // What these keep back when they are sent is not taken off the seller's other money too.
-      const unsent = await tx.commissionPayoutsPayout.groupBy({
-        by: ['sellerId'],
-        where: { marketId, sellerId, currency, state: { in: [...UNSENT_NETTING_STATES] } },
-        _sum: { nettedMinor: true },
-      });
-      const liveNetted = new Map(unsent.map((row) => [row.sellerId, row._sum.nettedMinor]));
+      const liveNetted = nettedBy(payouts.filter(({ state }) => unsentStates.has(state)));
       const lateBySeller = new Map(late.map((row) => [row.sellerId, row._sum.receivableMinor]));
 
       const nets = new Map<string, Map<OrderId, bigint>>(chunk.map((id) => [id, new Map()]));
@@ -117,11 +123,7 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
           .filter((item) => countedIds.has(item.payoutId))
           .map((item) => [item.sellerOrderId as OrderId, item.amountMinor]),
       );
-      const netted = new Map<string, bigint>();
-      for (const payout of counted) {
-        if (payout.currency !== currency) continue;
-        netted.set(payout.sellerId, (netted.get(payout.sellerId) ?? 0n) + payout.nettedMinor);
-      }
+      const netted = nettedBy(counted);
 
       const isOpen = ([id, net]: [OrderId, bigint]) => net > 0n && !inPayout.has(id);
       const openIds = [...nets.values()].flatMap((own) =>

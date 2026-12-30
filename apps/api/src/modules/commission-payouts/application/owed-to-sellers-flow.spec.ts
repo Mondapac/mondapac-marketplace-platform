@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import {
@@ -10,7 +11,11 @@ import { TEST_MARKETS } from '../../../../test/support/test-config';
 import type { AccessDeclaration } from '../../../platform/authz';
 import type { UnitOfWorkOptions } from '../../../platform/unit-of-work/unit-of-work';
 import type { SellerBooks } from '../domain/owed-to-sellers';
-import { OWED_TIMEOUT_MS, type OwedToSellersDependencies } from './owed-to-sellers-flow';
+import {
+  OWED_SLOW_MS,
+  OWED_TIMEOUT_MS,
+  type OwedToSellersDependencies,
+} from './owed-to-sellers-flow';
 import type { SellerLooks } from './ports/money-to-sellers.reader';
 import { ViewOwedToSellers } from './use-cases/view-owed-to-sellers.use-case';
 
@@ -129,6 +134,30 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s', (code) => 
     time.now = AHEAD_NOW.add({ seconds: 60 });
     expect(await useCase.execute(context)).toMatchObject({ value: { countedAt: time.now } });
     expect(asked).toHaveLength(2);
+  });
+
+  it('logs how long each real count took, louder when a stored total is due', async () => {
+    const log = jest.spyOn(Logger.prototype, 'log').mockImplementation();
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation();
+    const clock = jest.spyOn(performance, 'now');
+    const { useCase, time } = setUp();
+    const line = { msg: 'commission-payouts.owed-to-sellers-counted', sellers: 1 };
+    try {
+      clock.mockReturnValue(0);
+      await useCase.execute(context);
+      await useCase.execute(context);
+      expect(log.mock.calls).toEqual([[expect.objectContaining({ ...line, durationMs: 0 })]]);
+      expect(warn).not.toHaveBeenCalled();
+      time.now = AHEAD_NOW.add({ seconds: 61 });
+      let at = 0;
+      clock.mockImplementation(() => (at += OWED_SLOW_MS + 1));
+      await useCase.execute(context);
+      expect(warn.mock.calls).toEqual([
+        [expect.objectContaining({ ...line, durationMs: OWED_SLOW_MS + 1 })],
+      ]);
+    } finally {
+      jest.restoreAllMocks();
+    }
   });
 
   it('never shares a count with another Market', async () => {

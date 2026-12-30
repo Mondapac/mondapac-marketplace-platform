@@ -40,7 +40,10 @@ function Row({ row, now }: { readonly row: WorkQueueRow; readonly now: number })
         {state.kind === 'ok' ? t(`needs-you.queue.${row.key}`, { count: state.count }) : row.label}
       </span>
       {text === '' ? null : <Badge tone={tone}>{text}</Badge>}
-      {state.kind === 'error' ? null : (
+      {state.kind === 'error' ? (
+        // Keeps the badge in its column.
+        <span aria-hidden className="hidden sm:block sm:w-48" />
+      ) : (
         <a
           className="inline-flex min-h-11 items-center font-medium text-link underline sm:w-48 sm:justify-end lg:min-h-0"
           href={row.href ?? queueRowHref(row.key)}

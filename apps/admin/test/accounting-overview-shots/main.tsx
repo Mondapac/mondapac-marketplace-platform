@@ -27,7 +27,7 @@ const owed = {
 };
 const queue = (key: string, n: number) => ({
   key,
-  level: n < 2 ? 'critical' : 'today',
+  level: key === 'commission-payouts.disputes-due' ? 'critical' : 'today',
   status: n === 7 ? 'error' : 'ok',
   count: n === 1 ? 1 : n * 3 + 2,
   overdue: n === 2 ? 3 : 0,

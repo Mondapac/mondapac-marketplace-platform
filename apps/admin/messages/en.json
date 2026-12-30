@@ -21615,7 +21615,7 @@
       "queue": {
         "commission-payouts": {
           "payouts-to-approve": "{count, plural, one {# payout waits} other {# payouts wait}} for approval",
-          "disputes-due": "{count, plural, one {# dispute needs} other {# disputes need}} a reply within 24 hours",
+          "disputes-due": "{count, plural, one {# dispute needs} other {# disputes need}} a reply now",
           "money-differences": "{count, plural, one {# money difference is} other {# money differences are}} open",
           "failed-payouts": "{count, plural, one {# payout} other {# payouts}} failed in the last 7 days",
           "payout-holds": "{count, plural, one {# payout hold is} other {# payout holds are}} active"
@@ -21630,7 +21630,7 @@
       },
       "open": {
         "commission-payouts": {
-          "payouts-to-approve": "Open payouts",
+          "payouts-to-approve": "Review payouts",
           "disputes-due": "Open disputes",
           "money-differences": "Open money checks",
           "failed-payouts": "Open failed payouts",
@@ -21651,15 +21651,15 @@
       "open-payouts": "Open payouts",
       "failed": "Money owed to sellers could not be loaded.",
       "counted": "Counted {time}",
-      "sellers-owe": "Some sellers owe us {amount} more than their own money here. It is not taken off the total.",
-      "not-scheduled": "We also owe sellers {amount} that no payout run pays by itself. It is not in the total."
+      "sellers-owe": "Some sellers still owe us {amount} after we take it off their own money. The total is not lowered by it.",
+      "not-scheduled": "We also owe sellers {amount} that no payout run will pay. It is not in the total."
     },
     "next-run": {
       "title": "Next payout run",
       "title-at": "Next payout run: {time}",
       "none": "Next payout run: not planned yet",
       "failed": "The next payout run could not be loaded.",
-      "unknown": "We can't tell if there is enough money in Stripe for the next run.",
+      "unknown": "We can't tell if there is enough money in Stripe for the next run. The balance is normally read every 15 minutes. If this message stays, tell the technical team.",
       "short-title": "Not enough money in Stripe for the next run",
       "short": "{needed} is needed and {available} is available. {short} is missing. Payouts that are not covered will wait.",
       "short-early": "Stripe has {short} less than the next run needs. {pending} is on the way."
@@ -35959,7 +35959,7 @@
           "You see only the parts your role can read.",
           "The five amounts under Money owed to sellers add up to the total. What a seller owes us is taken off that seller's own money.",
           "Needed is an estimate. The payout run works out each payout again before it sends the money.",
-          "The Stripe balance is the one the last payout run read. A balance older than 30 minutes is not shown.",
+          "The Stripe balance is read automatically about every 15 minutes. A balance older than 30 minutes is not shown.",
           "Amounts can be up to a minute old.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
