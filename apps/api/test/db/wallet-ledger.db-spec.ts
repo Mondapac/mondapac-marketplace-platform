@@ -2916,7 +2916,8 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     // What reporting reads of them: by id, and a page at a time.
     const units = { unitOfWork: db.unitOfWork, reader: new PrismaPointsCreditReader(db.service) };
     const creditId = (firstCredit!.payload as { creditId: Id<'WalletJournal'> }).creditId;
-    const given = { creditId, amount: 300n, currency, givenAt: from };
+    // Only a credit an admin gave can be taken back, so this one never is.
+    const given = { creditId, amount: 300n, currency, givenAt: from, takenBack: 0n };
     const [welcome] = await rows(
       `SELECT id FROM wallet.journals WHERE market_id = $1 AND reason_code = 'welcome' LIMIT 1`,
       [market.marketId],

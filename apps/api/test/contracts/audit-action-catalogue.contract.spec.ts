@@ -322,6 +322,8 @@ const MONEY_FIELD_ALLOW_LIST: readonly string[] = [
   'wallet.admin-credit.approved.after.amount',
   'wallet.admin-credit.issued.after.amount',
   'wallet.admin-credit.requested.after.amount',
+  // Accounting PR 2.6: what was taken back of it.
+  'wallet.admin-credit.taken-back.after.amount',
   // Marketing 3.1a: the credit an order gave back to its customer, and the part that had expired.
   'wallet.order-credit.returned.after.amount',
   'wallet.order-credit.returned.after.expired',

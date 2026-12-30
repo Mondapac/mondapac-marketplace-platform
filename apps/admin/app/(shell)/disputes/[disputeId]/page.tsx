@@ -1,6 +1,7 @@
 import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import type { DisputeCaseWork } from '../../../../src/disputes/case-types.ts';
 import { DisputeDetailView } from '../../../../src/disputes/dispute-detail.tsx';
 import {
   ATTRIBUTE_PERMISSION,
@@ -55,7 +56,10 @@ export default async function DisputePage({
       </div>,
     );
   if (!session.permissionKeys.includes(VIEW_PERMISSION)) return message('no-access');
-  const result = await serverGet<DisputeDetail>(`commission-payouts/admin/disputes/${disputeId}`);
+  const [result, work] = await Promise.all([
+    serverGet<DisputeDetail>(`commission-payouts/admin/disputes/${disputeId}`),
+    serverGet<DisputeCaseWork>(`commission-payouts/admin/disputes/${disputeId}/work`),
+  ]);
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'forbidden') return message('no-access');
   if (result.kind === 'not-found') return message('not-found');
@@ -71,6 +75,7 @@ export default async function DisputePage({
   return shell(
     <DisputeDetailView
       initial={result.body}
+      initialWork={work.kind === 'ok' ? work.body : null}
       zone={localZone(session.timezone, session.marketTimezone)}
       canDecide={session.permissionKeys.includes(ATTRIBUTE_PERMISSION)}
       canOpenOrders={session.permissionKeys.includes(ORDER_VIEW_PERMISSION)}

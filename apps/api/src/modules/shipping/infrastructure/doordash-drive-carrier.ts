@@ -277,6 +277,14 @@ export class DoorDashDriveCarrier implements CarrierGateway {
     private readonly clock: Clock,
   ) {}
 
+  reachable(market: MarketContext): boolean {
+    return this.capabilities(market) !== null;
+  }
+
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(market: MarketContext): FleetCapabilities | null {
     return this.policy.capabilities(market);
   }

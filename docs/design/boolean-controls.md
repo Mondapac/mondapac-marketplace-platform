@@ -45,6 +45,8 @@ A third state word stands only where off is not off yet: a legal hold whose end 
   its confirmation dialog.
 - One section never mixes both behaviours. The one exception is the product "Active" toggle, which
   saves at once, with the caption "Saves at once" (`SwitchRow caption`).
+- A section outside the page's form may hold switches that save on their own, if each one asks first
+  and the section says so (Couriers on Delivery fleets).
 - Read-only: the toggle is disabled and the help text says why.
 
 A form read with `FormData` passes `name` (and optionally `value`): a hidden input is sent while the

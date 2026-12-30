@@ -40,6 +40,11 @@ import {
 } from '../application/ports/commission-change-notice.repository';
 import { PrismaCommissionChangeNoticeRepository } from './prisma-commission-change-notice.repository';
 import { PrismaTermsNoticeRepository } from './prisma-terms-notice.repository';
+import {
+  BUYER_ORDER_MAIL_REPOSITORY,
+  type BuyerOrderMailRepository,
+} from '../application/ports/buyer-order-mail.repository';
+import { PrismaBuyerOrderMailRepository } from './prisma-buyer-order-mail.repository';
 import { PrismaPointsChangeNoticeRepository } from './prisma-points-change-notice.repository';
 import {
   AUTOMATIC_MAIL_REPOSITORY,
@@ -214,6 +219,12 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     provide: MAIL_TEST_LIMIT,
     inject: [SubjectRateLimits],
     useFactory: (counters: SubjectRateLimits): MailTestLimit => new SubjectMailTestLimit(counters),
+  },
+  {
+    provide: BUYER_ORDER_MAIL_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BuyerOrderMailRepository =>
+      new PrismaBuyerOrderMailRepository(prisma),
   },
   {
     provide: COMMISSION_CHANGE_NOTICE_REPOSITORY,

@@ -50,8 +50,6 @@ admin:/content/slides/new
 admin:/content/slides/order
 admin:/content/translations/import
 admin:/coupons
-admin:/disputes
-admin:/disputes/[disputeId]
 admin:/memberships/library
 admin:/memberships/members
 admin:/memberships/plans

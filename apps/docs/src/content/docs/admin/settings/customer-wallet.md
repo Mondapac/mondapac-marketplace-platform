@@ -49,7 +49,7 @@ This page controls store credit for every customer of a Market. You choose here 
 | **Show credit as expiring soon** | 30 days | 1 to 90 days | At once |
 | **Confirm spending above** | $200 | $0 to $1,000 | Higher: after 72 hours. Lower: at once |
 
-The two limits on what an admin gives alone also decide when [settling the credit of a customer](/admin/accounting/store-credit/#settle-credit-before-an-account-is-deleted) needs a second admin.
+The two limits on what an admin gives alone also decide when [settling the credit of a customer](/admin/accounting/store-credit/#settle-credit-before-an-account-is-deleted) or [taking back a wrong credit](/admin/accounting/store-credit/#take-back-a-wrong-credit) needs a second admin.
 
 A change never touches the past. Credit that a customer already has keeps its end date, and a customer who holds more than a new, lower limit keeps it all. **Confirm spending above** has an effect only where customers can pay with store credit.
 

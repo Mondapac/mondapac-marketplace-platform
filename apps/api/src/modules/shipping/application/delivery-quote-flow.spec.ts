@@ -202,6 +202,7 @@ describe.each([
           declaredFleetAreas(() => deps.fleets),
         ),
         () => null,
+        () => false,
       ),
       quotes,
       ledger,
@@ -441,6 +442,18 @@ describe.each([
         quote: money(1000),
         margin: money(100),
         total: money(1100),
+      });
+    });
+
+    it('quotes again when the fleet of the stored quote was switched off since', async () => {
+      const instant = await quoted('instant');
+      expect(instant.fleet).toBe('mondapac_drive');
+      drive.declared = null;
+      const charged = await charge({ quoteId: instant.quoteId });
+      expect(charged.ok).toBe(false);
+      expect(!charged.ok && charged.error).toMatchObject({
+        code: 'shipping.quote-changed',
+        quote: { fleet: 'uber_direct', quote: money(1500) },
       });
     });
 

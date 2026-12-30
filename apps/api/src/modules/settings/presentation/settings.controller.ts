@@ -49,6 +49,8 @@ import { ChangeAdminAlertsSettings } from '../application/use-cases/change-admin
 import { ViewAdminAlertsHistory } from '../application/use-cases/view-admin-alerts-history.use-case';
 import { ReadAdminAlerts } from '../application/use-cases/read-admin-alerts.use-case';
 import { ViewSellerSignUpSetting } from '../application/use-cases/view-seller-sign-up-setting.use-case';
+import { ChangeCourierSwitches } from '../application/use-cases/change-courier-switches.use-case';
+import { ViewCourierSwitches } from '../application/use-cases/view-courier-switches.use-case';
 import { ChangeSellerSignUpSetting } from '../application/use-cases/change-seller-sign-up-setting.use-case';
 import { ViewStorefrontListingSettings } from '../application/use-cases/view-storefront-listing-settings.use-case';
 import { ChangeStorefrontListingSettings } from '../application/use-cases/change-storefront-listing-settings.use-case';
@@ -117,6 +119,7 @@ import {
   SETTINGS_ORDER_ACCEPTANCE_STEP_UP,
   SETTINGS_FOOD_DATA_STEP_UP,
   SETTINGS_BUSINESS_DETAILS_STEP_UP,
+  SETTINGS_COURIERS_STEP_UP,
   SETTINGS_SELLER_SIGN_UP_STEP_UP,
   SETTINGS_REVIEWS_STEP_UP,
   SETTINGS_SIGN_IN_METHODS_STEP_UP,
@@ -279,6 +282,8 @@ export class AdminSettingsController {
     private readonly changeAgents: ChangeAgentsSettings,
     private readonly viewSellerSignUp: ViewSellerSignUpSetting,
     private readonly changeSellerSignUp: ChangeSellerSignUpSetting,
+    private readonly viewCouriers: ViewCourierSwitches,
+    private readonly changeCouriers: ChangeCourierSwitches,
     private readonly viewStorefrontListing: ViewStorefrontListingSettings,
     private readonly changeStorefrontListing: ChangeStorefrontListingSettings,
     private readonly viewFoodData: ViewFoodDataSettings,
@@ -1910,6 +1915,79 @@ export class AdminSettingsController {
     logRoute(
       this.#logger,
       'settings.change-seller-sign-up-setting-route',
+      context,
+      result.ok ? 'set' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsChangeListBody(result.value);
+  }
+
+  @Get('couriers')
+  @ApiOperation({
+    summary: 'Which couriers take new orders in the Market (admin)',
+    description:
+      'Needs settings.connections.view. One setting (on or off; off by default) for each courier the ' +
+      'Market has settings of: courier-mondapac-drive, courier-uber-direct, courier-zoom2u, ' +
+      'courier-doordash-drive and courier-auspost, with its version (0 while the Market starts from ' +
+      'its configuration). A courier that is on without its keys still gets no order.',
+  })
+  @ApiOkResponse({ type: SettingsListBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async courierSwitches(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.viewCouriers.execute(context, {});
+    logRoute(
+      this.#logger,
+      'settings.view-courier-switches-route',
+      context,
+      result.ok ? 'read' : result.error.code,
+    );
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return settingsListBody(result.value);
+  }
+
+  @Put('couriers')
+  @HttpCode(200)
+  @RequiresStepUp(SETTINGS_COURIERS_STEP_UP)
+  @ApiOperation({
+    summary: 'Switch couriers on or off for new orders (admin)',
+    description:
+      'Needs settings.connections.manage (protected); refused in an acting-as session. Every change ' +
+      'needs a fresh two-step proof of this admin (`POST identity/admin/step-up/verify` for ' +
+      'settings.couriers.change; without it 403 second-factor.required with details.actionKey). ' +
+      '`changes` holds each setting with the version the admin saw; a stale version is 409 ' +
+      'settings.conflict. Off, the courier gets no quote request and no booking; deliveries it ' +
+      'already has are still followed and can be cancelled. Other servers follow within 15 seconds. ' +
+      REVIEWED,
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: ChangeOfferReviewRequest })
+  @ApiOkResponse({ type: SettingsChangeListBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: 'access.denied, request.csrf or second-factor.required',
+  })
+  @ApiConflictResponse({ ...ERROR, description: 'settings.conflict' })
+  async putCourierSwitches(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, ['changes', 'note']);
+    if (invalid !== null) throw invalid;
+    const { changes, note } = requestBody as { changes?: unknown; note?: unknown };
+    const result = await this.changeCouriers.execute(context, { changes, note });
+    logRoute(
+      this.#logger,
+      'settings.change-courier-switches-route',
       context,
       result.ok ? 'set' : result.error.code,
     );

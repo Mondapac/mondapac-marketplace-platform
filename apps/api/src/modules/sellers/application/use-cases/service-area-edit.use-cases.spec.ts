@@ -1,3 +1,4 @@
+import { switchesOfFile } from '../../../../../test/support/courier-keys';
 import { InMemorySellerAreaStamps } from '../../../../../test/support/in-memory-seller-area-stamps';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
@@ -150,7 +151,7 @@ function setUp() {
     },
     sellerCounts: { countsOf: () => Promise.resolve(new Map(counts)) },
     areaStamps: stamps,
-    serviceAreaRules: new MarketConfigServiceAreaRules(markets),
+    serviceAreaRules: new MarketConfigServiceAreaRules(markets, switchesOfFile(markets)),
     serviceAreaOutlines: {
       build: (_market: MarketId, entries: readonly string[]) => {
         built.push([...entries]);
@@ -771,7 +772,7 @@ describe('the bundled AU file', () => {
         serviceAreaStore: t.store,
         sellerCounts: { countsOf: () => Promise.resolve(new Map()) },
         areaStamps: new InMemorySellerAreaStamps(),
-        serviceAreaRules: new MarketConfigServiceAreaRules(markets),
+        serviceAreaRules: new MarketConfigServiceAreaRules(markets, switchesOfFile(markets)),
         serviceAreaOutlines: new PostalAreaOutlines(TEST_POSTAL_AREA_DIRS),
       },
     );

@@ -1408,6 +1408,11 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('PUT', 'settings/admin/ai')).status).toBe(200);
     expect((await call('POST', 'settings/admin/ai')).status).toBe(404);
     expect((await call('DELETE', 'settings/admin/ai')).status).toBe(404);
+    // The switches of the couriers: read and saved, nothing else.
+    expect((await read('settings/admin/couriers')).status).toBe(200);
+    expect((await call('PUT', 'settings/admin/couriers')).status).toBe(200);
+    expect((await call('POST', 'settings/admin/couriers')).status).toBe(404);
+    expect((await call('DELETE', 'settings/admin/couriers')).status).toBe(404);
     expect((await call('PUT', `sellers/admin/${ID}/ai-access`)).status).toBe(200);
     expect((await call('PUT', 'sellers/admin/nope/ai-access')).status).toBe(404);
     expect((await call('POST', `sellers/admin/${ID}/ai-access`)).status).toBe(404);
@@ -4352,6 +4357,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['PUT', 'promotions/admin/free-delivery'],
     ['GET', 'wallet/admin/credit-requests'],
     ['GET', 'wallet/admin/credit-requests/export'],
+    ['GET', 'wallet/admin/credit-summary'],
+    ['GET', `wallet/admin/credit-requests/${id}/take-back`],
+    ['POST', `wallet/admin/credit-requests/${id}/take-back`],
     ['POST', 'wallet/admin/credits'],
     ['GET', 'wallet/admin/limits'],
     ['GET', 'wallet/admin/limits/history'],
@@ -5179,6 +5187,31 @@ describe('relay of the wallet and step-up routes', () => {
     );
     expect(wide.response.status).toBe(400);
     expect(wide.upstream).not.toHaveBeenCalled();
+  });
+
+  it('passes the owner filter, the totals period and the routes of the work on a case', async () => {
+    const upstream = async (path: string) =>
+      (await run('GET', path, readHeaders)).upstream.mock.calls[0]?.[0];
+    const base = 'commission-payouts/admin';
+    expect(await upstream(`${base}/disputes?owner=me`)).toBe(
+      `http://api.test/${base}/disputes?owner=me`,
+    );
+    expect(await upstream(`${base}/disputes?owner=${id}`)).toBe(`http://api.test/${base}/disputes`);
+    expect(await upstream(`${base}/disputes/export?format=csv&owner=none&columns=owner`)).toBe(
+      `http://api.test/${base}/disputes/export?format=csv&columns=owner&owner=none`,
+    );
+    expect(await upstream(`${base}/dispute-totals?period=12m&x=1`)).toBe(
+      `http://api.test/${base}/dispute-totals?period=12m`,
+    );
+    expect(await upstream(`${base}/dispute-totals?period=1d`)).toBe(
+      `http://api.test/${base}/dispute-totals`,
+    );
+    expect(await upstream(`${base}/disputes/${id}/work`)).toBe(
+      `http://api.test/${base}/disputes/${id}/work`,
+    );
+    // The pack is made by a POST only: a link or a prefetch never opens one.
+    const read = await run('GET', `${base}/disputes/${id}/evidence-pack`, readHeaders);
+    expect(read.upstream).not.toHaveBeenCalled();
   });
 
   it('passes the held-price super list query and its export in shape, dropping the rest', async () => {

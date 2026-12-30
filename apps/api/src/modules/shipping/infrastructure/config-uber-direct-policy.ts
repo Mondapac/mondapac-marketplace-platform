@@ -30,12 +30,12 @@ export class ConfigUberDirectPolicy {
     private readonly keysOf: CourierKeysOf,
   ) {}
 
-  /** The settings for a call, or null when Uber Direct is off for the Market. */
+  /** The settings for a call, or null when Uber Direct has no settings or keys in the Market. */
   settings(marketId: MarketId): UberDirectMarketSettings | null {
     const market = this.markets.get(marketId);
     const config = market.shipping?.uberDirect;
     const country = market.customers?.address.countryCode;
-    if (config === undefined || !config.enabled || country === undefined) return null;
+    if (config === undefined || country === undefined) return null;
     const keys = this.keysOf(marketId);
     if (keys === null) return null;
     return {

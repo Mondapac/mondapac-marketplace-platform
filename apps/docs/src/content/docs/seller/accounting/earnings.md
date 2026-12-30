@@ -71,7 +71,7 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 - <i class="i-package"></i> **Not delivered yet:** the holding period starts when the order is delivered.
 - <i class="i-clock"></i> **Holding period:** wait until the day that is shown.
 - <i class="i-arrow-left"></i> **Refund in progress:** it is held until the refund is finished.
-- <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery.
+- <i class="i-alert-circle"></i> **Payment disputed:** the customer has questioned the payment with their bank. Select **Contact us** before the time shown, and send anything that can help, such as proof of delivery. If we still wait for your answer, we send a reminder to your notifications.
 
 ## When Mondapac changes the commission or your payouts
 

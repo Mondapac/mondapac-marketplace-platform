@@ -95,6 +95,7 @@ describe.each(TEST_MARKETS)('test fleet webhook over HTTP in market %s', (code) 
                     {
                       fleet: 'fake_test',
                       capabilities: () => ({ fleet: 'fake_test' }) as FleetCapabilities,
+                      reachable: () => true,
                     } as never,
                   ]
                 : [],

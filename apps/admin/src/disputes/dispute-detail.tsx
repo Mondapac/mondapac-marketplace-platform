@@ -7,6 +7,7 @@ import {
   Button,
   Card,
   DataList,
+  LinkButton,
   toast,
   type DataListRow,
   PageHeader,
@@ -19,9 +20,12 @@ import { shortInstantInZone } from '../shared/format.ts';
 import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { BucketBadge } from './bucket-badge.tsx';
+import type { DisputeCaseWork } from './case-types.ts';
 import { DecisionDialog, type DecisionTarget } from './decision-dialog.tsx';
+import { EvidenceCard } from './evidence-card.tsx';
 import { EvidenceDueText } from './evidence-due.tsx';
 import { MoneyStateBadge } from './money-state-badge.tsx';
+import { OwnerNotesCard } from './owner-notes-card.tsx';
 import { useReasonText } from './use-reason-text.ts';
 import {
   REASON_CODES,
@@ -41,12 +45,13 @@ const TIMELINE_KINDS = [
 ];
 
 /**
- * One dispute case: the summary, a part for each seller order (where a decision is recorded) and
- * the timeline. The case is read by the page server; a saved decision reads it again from the
+ * One dispute case: the summary, what the evidence needs, a part for each seller order (where a
+ * decision is recorded), the owner and the notes, and the timeline. The case is read by the page server; a saved decision reads it again from the
  * relay, and nothing on screen is guessed.
  */
 export function DisputeDetailView({
   initial,
+  initialWork,
   zone,
   canDecide,
   canOpenOrders,
@@ -55,6 +60,8 @@ export function DisputeDetailView({
   csrfToken,
 }: {
   readonly initial: DisputeDetail;
+  /** The case's evidence checklist, owner and notes; null when they could not be read. */
+  readonly initialWork: DisputeCaseWork | null;
   readonly zone: string;
   /** The session holds commission-payouts.dispute.attribute (the API decides again). */
   readonly canDecide: boolean;
@@ -69,6 +76,7 @@ export function DisputeDetailView({
   const reasonText = useReasonText();
   const locale = useLocale();
   const [detail, setDetail] = useState(initial);
+  const [work, setWork] = useState(initialWork);
   const [target, setTarget] = useState<DecisionTarget | null>(null);
   const [notice, setNotice] = useState<'stale' | null>(null);
   const [now] = useState(() => Date.now());
@@ -99,6 +107,17 @@ export function DisputeDetailView({
     }
     if (result.failure.status === 401) window.location.assign('/session-ended');
     return false;
+  }
+
+  // The owner, a note, an answer or a reminder was saved: the cards show it.
+  async function refreshWork(): Promise<void> {
+    const result = await callApi<DisputeCaseWork>(
+      'GET',
+      `commission-payouts/admin/disputes/${encodeURIComponent(detail.disputeId)}/work`,
+    );
+    if (result.ok) setWork(result.body);
+    else if (result.failure.status === 401) window.location.assign('/session-ended');
+    else toast.error(t('work-stale'));
   }
 
   const summary: DataListRow[] = [
@@ -192,6 +211,16 @@ export function DisputeDetailView({
         })}
         headingRef={headingRef}
         badges={<BucketBadge bucket={detail.bucket} />}
+        actions={
+          work?.canOpenEvidence === true ? (
+            <LinkButton
+              href={`/disputes/${encodeURIComponent(detail.disputeId)}/evidence`}
+              variant={detail.bucket === 'needs-response' ? 'primary' : 'secondary'}
+            >
+              {t('pack.open')}
+            </LinkButton>
+          ) : undefined
+        }
       />
       {detail.needsReview ? (
         <Banner tone="attention">
@@ -209,6 +238,19 @@ export function DisputeDetailView({
       <Card title={t('summary.title')}>
         <DataList missing="-" rows={summary} />
       </Card>
+      {work === null ? (
+        <Card title={t('evidence-list.title')}>
+          <p className="text-fg-muted">{t('work-not-loaded')}</p>
+        </Card>
+      ) : (
+        <EvidenceCard
+          work={work}
+          closed={detail.closed}
+          zone={zone}
+          csrfToken={csrfToken}
+          onChanged={() => void refreshWork()}
+        />
+      )}
       <Card title={t('part.title')}>
         <p className="text-sm text-fg-muted">{t('footnote')}</p>
         <ul className="flex flex-col gap-4">
@@ -278,6 +320,14 @@ export function DisputeDetailView({
           })}
         </ul>
       </Card>
+      {work === null ? null : (
+        <OwnerNotesCard
+          work={work}
+          zone={zone}
+          csrfToken={csrfToken}
+          onChanged={() => void refreshWork()}
+        />
+      )}
       <Card title={t('timeline.title')}>
         <ol className="flex flex-col gap-3">
           {detail.timeline.map((entry, index) => {

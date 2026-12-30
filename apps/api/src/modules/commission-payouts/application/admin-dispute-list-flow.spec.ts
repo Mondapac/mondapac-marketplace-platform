@@ -9,6 +9,7 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import {
+  FakeAdminNames,
   FakeOrderLabels,
   FakeSellerNames,
   MarketLedger,
@@ -81,6 +82,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
   let reader: MemoryAdminDisputeList;
   let names: FakeSellerNames;
   let labels: FakeOrderLabels;
+  let admins: FakeAdminNames;
   let unit: FakeUnitOfWork;
   let search: FakeStoreSearch;
   let decide: ScriptedProbe;
@@ -95,6 +97,7 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
     names.names.set(SELLER_A, 'Halal Corner');
     names.names.set(SELLER_B, 'Spice Lane');
     labels = new FakeOrderLabels();
+    admins = new FakeAdminNames();
     unit = new FakeUnitOfWork();
     // Ordering is read before or after the module's own unit, never inside it.
     labels.onRead = () => expect(unit.open).toBe(0);
@@ -106,6 +109,8 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       list: reader,
       disputes,
       orderLabels: labels,
+      work: reader,
+      adminNames: admins,
       sellerNames: names,
       storeSearch: search,
       probes: { [attributeKey]: decide },
@@ -276,6 +281,26 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
       const narrowed = must(await list({ money: 'none' }));
       expect(narrowed.total).toBe(1);
       expect(narrowed.counts.all).toBe(3);
+    });
+
+    it('names who looks after each case, and filters by own cases and unowned ones', async () => {
+      const other = id<'Account'>(0xae);
+      const [mine, theirs, nobodys] = [await add(), await add(), await add()];
+      reader.owners.set(mine.disputeId, ADMIN).set(theirs.disputeId, other);
+      admins.names.set(ADMIN, 'Amina');
+      const page = must(await list({ sort: 'opened', direction: 'asc' }));
+      expect(page.disputes.map((row) => row.owner)).toEqual([
+        { accountId: ADMIN, name: 'Amina' },
+        // A name that cannot be read is not "nobody".
+        { accountId: other, name: null },
+        null,
+      ]);
+      expect(ids(must(await list({ owner: 'me' })))).toEqual([mine.disputeId]);
+      expect(ids(must(await list({ owner: 'none' })))).toEqual([nobodys.disputeId]);
+      expect(await list({ owner: other })).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed', fields: [{ path: 'owner' }] },
+      });
     });
 
     it('sorts by opened, amount, evidence due (none last) and updated, the id breaking ties', async () => {
@@ -587,6 +612,25 @@ describe.each([['AU'], ['ZZ']] as const)('the admin Disputes list in market %s',
           .slice(1)
           .map((line) => line.split(',')[0]),
       ).toEqual([a.disputeId, b.disputeId]);
+    });
+
+    it('writes the owner by name, an unreadable one by id and none as empty', async () => {
+      const other = id<'Account'>(0xae);
+      const [mine, theirs] = [await add(), await add()];
+      await add();
+      reader.owners.set(mine.disputeId, ADMIN).set(theirs.disputeId, other);
+      admins.names.set(ADMIN, 'Amina');
+      const lines = await linesOf(
+        must(await exportOf({ columns: 'owner', sort: 'opened', direction: 'asc' })),
+      );
+      expect(lines.map((line) => line.split(',').at(-1))).toEqual([
+        'Owner',
+        'Amina',
+        `Admin ${other}`,
+        '',
+      ]);
+      const own = await linesOf(must(await exportOf({ owner: 'me' })));
+      expect(own).toHaveLength(2);
     });
 
     it('writes the chosen rows in the order given; a case of another Market refuses the file', async () => {

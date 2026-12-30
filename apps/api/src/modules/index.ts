@@ -26,6 +26,7 @@ import { PaymentsModule } from './payments';
 import { CommissionPayoutsModule } from './commission-payouts';
 import { CommissionPayoutsDisputesModule } from './commission-payouts/disputes-binding.module';
 import { OrderingPlacedOrdersModule } from './ordering/placed-orders-binding.module';
+import { DisputeEvidenceModule } from './commission-payouts/dispute-evidence.module';
 import { CommissionPayoutsUsualCommissionModule } from './commission-payouts/usual-commission-binding.module';
 import { MarketingPaymentsModule } from './marketing/payments-binding.module';
 import { MembershipsOrderEventsModule } from './memberships/memberships-order-events.module';
@@ -111,7 +112,8 @@ export const CORE_MODULES = [
  * sellers nightly run. `SellerStoreStatusModule` binds the open orders a store confirms before it
  * closes for days to ordering, and what it offers for a later order to shipping.
  * `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
- * and ordering, which reach commission-payouts. `MarketingPaymentsModule` binds the bank account
+ * and ordering, which reach commission-payouts. `DisputeEvidenceModule` binds the work on a
+ * dispute and its evidence pack to ordering, shipping, notifications and customers. `MarketingPaymentsModule` binds the bank account
  * comparison of the shop referral to payments (payments reaches marketing through ordering).
  * `PromotionsOrderEventsModule` subscribes promotions to ordering's events (ordering imports
  * promotions). `MembershipsOrderEventsModule` feeds the buyer club's order counting from ordering
@@ -137,6 +139,7 @@ export const BINDING_MODULES = [
   CustomersReadModelsModule,
   CustomersSectionsModule,
   CommissionPayoutsDisputesModule,
+  DisputeEvidenceModule,
   CommissionPayoutsUsualCommissionModule,
   OrderingPlacedOrdersModule,
   MarketingPaymentsModule,

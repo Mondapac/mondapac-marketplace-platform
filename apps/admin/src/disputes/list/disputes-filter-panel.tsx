@@ -6,14 +6,15 @@ import { DATE_PRESETS } from '../../sales/date-presets.ts';
 import {
   DUE_PRESETS,
   MONEY_STATES,
+  OWNERS,
   STATUSES,
   filtersOf,
   type Filters,
 } from './disputes-list-types.ts';
 
 /**
- * The filter builder: Stripe's status, what happened to the money, the evidence deadline and
- * when the case was opened (a date preset on the clock of the list's zone). The stage is a view,
+ * The filter builder: Stripe's status, what happened to the money, the evidence deadline,
+ * the owner and when the case was opened (a date preset on the clock of the list's zone). The stage is a view,
  * so it is not a filter.
  */
 export function DisputesFilterPanel({
@@ -42,6 +43,11 @@ export function DisputesFilterPanel({
       id: 'evidenceDue',
       label: t('name.evidenceDue'),
       options: DUE_PRESETS.map((value) => ({ value, label: t(`due.${value}`) })),
+    },
+    {
+      id: 'owner',
+      label: t('name.owner'),
+      options: OWNERS.map((value) => ({ value, label: t(`owner.${value}`) })),
     },
     {
       id: 'opened',

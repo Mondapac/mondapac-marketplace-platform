@@ -335,7 +335,8 @@ model WalletAdminCreditRequest {
   /// The grant's journal; set exactly when granted or approved (CHECK).
   journalId            String?   @map("journal_id") @db.Uuid
 
-  journal WalletJournal? @relation(fields: [marketId, journalId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  journal   WalletJournal?                  @relation(fields: [marketId, journalId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+  takeBacks WalletCreditSettlementRequest[]
 
   @@unique([marketId, id])
   @@unique([marketId, idempotencyKey])
@@ -387,7 +388,9 @@ model WalletCreditSettlement {
 
 /// Every settlement an admin asked for: `settled` at once within the caps of an admin's credit, else
 /// `pending` for a second admin. One that was carried out has the same id in `credit_settlements`
-/// (both ways checked at commit). Written once and decided once (guard triggers); never deleted.
+/// (both ways checked at commit). A take-back of a wrong admin credit is a row of this table too: it
+/// has a `clawback` journal with the key `sys:take-back:<id>` instead (checked the same way).
+/// Written once and decided once (guard triggers); never deleted.
 model WalletCreditSettlementRequest {
   id                   String    @id @db.Uuid
   marketId             String    @map("market_id") @db.VarChar(8)
@@ -404,7 +407,13 @@ model WalletCreditSettlementRequest {
   paymentReference     String?   @map("payment_reference")
   /// The same in lower case, letters and digits only (CHECK): one payment is named by one settlement that stands.
   paymentReferenceKey  String?   @map("payment_reference_key")
-  ticketRef            String    @map("ticket_ref")
+  /// Null only for a take-back without one (CHECK).
+  ticketRef            String?   @map("ticket_ref")
+  /// settle, or take-back: an admin's wrong credit, up to what is not spent (CHECK).
+  kind                 String    @default("settle")
+  /// The admin credit a take-back takes from, and why; set exactly for a take-back (CHECK).
+  creditRequestId      String?   @map("credit_request_id") @db.Uuid
+  takeBackReason       String?   @map("take_back_reason")
   /// settled, pending, approved, rejected or expired (CHECK).
   status               String
   /// issue-cap or daily-cap; null exactly when settled at once (CHECK).
@@ -423,7 +432,8 @@ model WalletCreditSettlementRequest {
   idempotencyKey       String    @map("idempotency_key")
   fingerprint          String
 
-  wallet WalletAccount @relation(fields: [marketId, walletAccountId, currency], references: [marketId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  wallet WalletAccount             @relation(fields: [marketId, walletAccountId, currency], references: [marketId, id, currency], onDelete: Restrict, onUpdate: Restrict)
+  credit WalletAdminCreditRequest? @relation(fields: [marketId, creditRequestId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, id])
   @@unique([marketId, idempotencyKey])
@@ -433,6 +443,8 @@ model WalletCreditSettlementRequest {
   @@index([marketId, requestedByAccountId, localDay])
   /// The admin list by status, newest first.
   @@index([marketId, status, requestedAt(sort: Desc), id(sort: Desc)])
+  /// Partial (credit_request_id set) in the migration: what was taken back of a credit.
+  @@index([marketId, creditRequestId])
   /// Partial (pending) in the migration: the expiry sweep.
   @@index([marketId, expiresAt, id])
   @@map("credit_settlement_requests")

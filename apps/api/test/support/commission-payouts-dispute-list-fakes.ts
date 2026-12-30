@@ -21,7 +21,10 @@ import type { MarketLedger, MemoryDisputes } from './commission-payouts-dispute-
 
 const inMarket = (market: MarketContext, k: string) => k.startsWith(`${market.marketId}:`);
 
-function matches(c: DisputeCase, filter: DisputeListFilter): boolean {
+function matches(c: DisputeCase, filter: DisputeListFilter, owner: string | null): boolean {
+  if (filter.owner === 'none' ? owner !== null : filter.owner !== null && filter.owner !== owner) {
+    return false;
+  }
   if (filter.bucket !== null && c.bucket !== filter.bucket) return false;
   if (filter.status !== null && c.status !== filter.status) return false;
   if (filter.moneyState !== null && moneyStateOf(c) !== filter.moneyState) return false;
@@ -78,7 +81,16 @@ export class MemoryAdminDisputeList implements AdminDisputeListReader {
   constructor(
     private readonly disputes: MemoryDisputes,
     private readonly ledger: MarketLedger,
+    /** Who looks after each case, by dispute id. */
+    readonly owners: Map<string, Id<'Account'>> = new Map(),
   ) {}
+
+  /** `DisputeCaseWorkRepository.ownersOf` over the same owners. */
+  ownersOf(_market: MarketContext, disputeIds: readonly Id<'Dispute'>[]) {
+    return Promise.resolve(
+      new Map([...this.owners].filter(([id]) => disputeIds.includes(id as Id<'Dispute'>))),
+    );
+  }
 
   #rows(market: MarketContext): DisputeCase[] {
     this.reads += 1;
@@ -96,7 +108,7 @@ export class MemoryAdminDisputeList implements AdminDisputeListReader {
     after: DisputeListCursor | null = null,
   ) {
     const rows = this.#rows(market)
-      .filter((c) => matches(c, filter))
+      .filter((c) => matches(c, filter, this.owners.get(c.disputeId) ?? null))
       .filter(
         (c) =>
           after === null ||
@@ -118,7 +130,10 @@ export class MemoryAdminDisputeList implements AdminDisputeListReader {
   }
 
   count(market: MarketContext, filter: DisputeListFilter) {
-    return Promise.resolve(this.#rows(market).filter((c) => matches(c, filter)).length);
+    return Promise.resolve(
+      this.#rows(market).filter((c) => matches(c, filter, this.owners.get(c.disputeId) ?? null))
+        .length,
+    );
   }
 
   countByBucket(market: MarketContext): Promise<DisputeBucketCounts> {

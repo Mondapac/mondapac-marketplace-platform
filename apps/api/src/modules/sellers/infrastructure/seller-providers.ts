@@ -56,6 +56,7 @@ import {
 } from '../../../platform/market-config/seller-sign-up-switch';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
+import { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 import { LiveBusinessRegisterSwitch } from '../../../platform/market-config/business-register-switch';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
@@ -992,9 +993,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: SERVICE_AREA_RULES,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): ServiceAreaRuleSource =>
-      new MarketConfigServiceAreaRules(markets),
+    inject: [MarketRegistry, LiveCourierSwitches],
+    useFactory: (markets: MarketRegistry, couriers: LiveCourierSwitches): ServiceAreaRuleSource =>
+      new MarketConfigServiceAreaRules(markets, couriers),
   },
   {
     provide: SERVICE_AREA_OUTLINE_BUILDER,

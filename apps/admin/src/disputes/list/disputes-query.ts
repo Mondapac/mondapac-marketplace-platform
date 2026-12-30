@@ -59,6 +59,7 @@ export function selectorParams(query: Query, context: QueryContext): URLSearchPa
   if (filters.evidenceDue !== undefined) {
     params.set('dueBefore', dueBeforeOf(filters.evidenceDue, context.now));
   }
+  if (filters.owner !== undefined) params.set('owner', filters.owner);
   if (filters.opened !== undefined) {
     const range = presetRange(filters.opened, context.zone, context.now);
     if (range !== null) {

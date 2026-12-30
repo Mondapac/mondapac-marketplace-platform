@@ -4,7 +4,12 @@ import {
   ADMIN_CREDIT_REJECT_REASONS,
   APPROVAL_REASONS,
 } from './admin-credit';
-import { REFUND_OUTCOMES, SETTLEMENT_REJECT_REASONS } from './credit-settlement';
+import {
+  REFUND_OUTCOMES,
+  SETTLEMENT_KINDS,
+  SETTLEMENT_REJECT_REASONS,
+  TAKE_BACK_REASONS,
+} from './credit-settlement';
 import { RETURN_REASONS } from './return-reasons';
 import { WALLET_LIMIT_SETTINGS } from './wallet-limits';
 import { WALLET_STATUS_REASONS, WALLET_STATUSES } from './wallet-status';
@@ -134,6 +139,23 @@ export const AdminCreditExpired = defineAuditAction({
   after: { status: auditField.enumOf(['expired'] as const), requestedBy: auditField.id() },
 });
 
+/**
+ * An admin took back a wrong credit, or a part of it, within the caps; the credit itself stays as it
+ * was given. Above a cap the actions of a settlement say it, with the kind `take-back`.
+ */
+export const AdminCreditTakenBack = defineAuditAction({
+  action: 'wallet.admin-credit.taken-back',
+  targetType: ADMIN_CREDIT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    takeBackId: auditField.id(),
+    customerAccountId: auditField.id(),
+    amount: auditField.money(),
+    reasonCode: auditField.enumOf(TAKE_BACK_REASONS),
+    ...stepUp,
+  },
+});
+
 /** The audit target type of the credit an order spent; the target id is its hold's. */
 export const ORDER_CREDIT_TARGET = 'wallet.order-credit';
 
@@ -175,21 +197,33 @@ export const CustomerCreditSettled = defineAuditAction({
   after: { ...settledParts, ...stepUp },
 });
 
-/** An admin asked to settle more than the caps allow; a second admin decides. Nothing moved. */
+/**
+ * What a request takes: a settlement, or a wrong admin credit, which it then names with the reason.
+ * Rows from before the take-back (accounting PR 2.6) have none of the three.
+ */
+const requestKind = { kind: auditField.optional(auditField.enumOf(SETTLEMENT_KINDS)) };
+const requested = {
+  ...requestKind,
+  creditRequestId: auditField.optional(auditField.id()),
+  takeBackReason: auditField.optional(auditField.enumOf(TAKE_BACK_REASONS)),
+  ...settledParts,
+};
+
+/** An admin asked for more than the caps allow; a second admin decides. Nothing moved. */
 export const CreditSettlementRequested = defineAuditAction({
   action: 'wallet.credit-settlement.requested',
   targetType: CREDIT_SETTLEMENT_TARGET,
   actors: ['authenticated'],
   after: {
     status: auditField.enumOf(['pending'] as const),
-    ...settledParts,
+    ...requested,
     approvalReason: auditField.enumOf(APPROVAL_REASONS),
     expiresAt: auditField.instant(),
     ...stepUp,
   },
 });
 
-/** A second admin approved a pending settlement, and it was carried out. */
+/** A second admin approved a pending request, and it was carried out. */
 export const CreditSettlementApproved = defineAuditAction({
   action: 'wallet.credit-settlement.approved',
   targetType: CREDIT_SETTLEMENT_TARGET,
@@ -198,12 +232,12 @@ export const CreditSettlementApproved = defineAuditAction({
   after: {
     status: auditField.enumOf(['approved'] as const),
     requestedBy: auditField.id(),
-    ...settledParts,
+    ...requested,
     ...stepUp,
   },
 });
 
-/** A second admin rejected a pending settlement; the customer keeps the credit. */
+/** A second admin rejected a pending request; the customer keeps the credit. */
 export const CreditSettlementRejected = defineAuditAction({
   action: 'wallet.credit-settlement.rejected',
   targetType: CREDIT_SETTLEMENT_TARGET,
@@ -211,19 +245,24 @@ export const CreditSettlementRejected = defineAuditAction({
   before: { status: auditField.enumOf(['pending'] as const) },
   after: {
     status: auditField.enumOf(['rejected'] as const),
+    ...requestKind,
     requestedBy: auditField.id(),
     reasonCode: auditField.enumOf(SETTLEMENT_REJECT_REASONS),
     ...stepUp,
   },
 });
 
-/** Nobody decided a pending settlement in time; the worker's sweep expired it. */
+/** Nobody decided a pending request in time; the worker's sweep expired it. */
 export const CreditSettlementExpired = defineAuditAction({
   action: 'wallet.credit-settlement.expired',
   targetType: CREDIT_SETTLEMENT_TARGET,
   actors: ['system'],
   before: { status: auditField.enumOf(['pending'] as const) },
-  after: { status: auditField.enumOf(['expired'] as const), requestedBy: auditField.id() },
+  after: {
+    status: auditField.enumOf(['expired'] as const),
+    ...requestKind,
+    requestedBy: auditField.id(),
+  },
 });
 
 /** The audit target type of a change of one of the wallet's numbers; the target id is the change's. */
@@ -281,6 +320,7 @@ export const WALLET_AUDIT_ACTIONS = [
   AdminCreditApproved,
   AdminCreditRejected,
   AdminCreditExpired,
+  AdminCreditTakenBack,
   OrderCreditReturned,
   CustomerCreditSettled,
   CreditSettlementRequested,
