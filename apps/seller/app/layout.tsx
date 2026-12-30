@@ -3,19 +3,25 @@ import { directionOf } from '@mondapac/ui/format';
 import { PREVIEW_EXIT_PATH } from '@mondapac/panel-server/language-preview';
 import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
+import { getTranslations } from 'next-intl/server';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
 import english from '../messages/en.json';
 import { readPanelLanguage } from '../src/i18n/panel-language.ts';
+import { manifestPath } from '../src/i18n/web-manifest.ts';
 import { textsOf } from '../src/i18n/route-texts.tsx';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'Mondapac Seller',
-  // Safari reads the icon and the name under it from here, not from the manifest.
-  icons: { apple: '/icons/apple-touch-icon.png' },
-  appleWebApp: { capable: true, title: 'Seller panel' },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const [t, { language }] = await Promise.all([getTranslations('panel.app'), readPanelLanguage()]);
+  return {
+    title: t('title'),
+    manifest: manifestPath(language),
+    // Safari reads the icon and the name under it from here, not from the manifest.
+    icons: { apple: '/icons/apple-touch-icon.png' },
+    appleWebApp: { capable: true, title: t('short') },
+  };
+}
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   // Reading the request headers makes every page dynamic, so the proxy's nonce reaches Next's

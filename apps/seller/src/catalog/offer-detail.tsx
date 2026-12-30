@@ -2,8 +2,9 @@ import { Banner, Card } from '@mondapac/ui';
 import { getLocale, getTimeZone, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { ShelfPicker, type ShelfChoice } from '../categories/shelf-picker.tsx';
+import { conditionName } from './code-names.ts';
 import { FieldList } from './field-list.tsx';
-import { formatInstant, known, OFFER_STATUSES, readable } from './format.ts';
+import { formatInstant, known, OFFER_STATUSES } from './format.ts';
 import { OfferActions } from './offer-actions.tsx';
 import { OfferHeader } from './offer-header.tsx';
 import { ProbationBar } from './probation-bar.tsx';
@@ -108,7 +109,7 @@ export async function OfferDetail({
         <FieldList
           rows={[
             { label: t('catalog.offers.col.sku'), value: offer.sellerSku },
-            { label: t('catalog.offer.condition'), value: readable(offer.conditionCode) },
+            { label: t('catalog.offer.condition'), value: conditionName(t, offer.conditionCode) },
             {
               label: t('catalog.offers.col.listed'),
               value: offer.listed ? t('catalog.offers.listed.yes') : t('catalog.offers.listed.no'),

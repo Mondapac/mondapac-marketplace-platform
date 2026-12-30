@@ -1,7 +1,7 @@
 ---
 title: Offers
 description: Put a product on sale with your own price, stock and badges.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/offers
   - seller:/offers/[offerId]

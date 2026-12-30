@@ -1,7 +1,7 @@
 ---
 title: Your first day
 description: From approval to your first order, in the right order.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 sources:
   - apps/seller/messages/en.json#dashboard.get-ready
   - apps/seller/src/dashboard/**

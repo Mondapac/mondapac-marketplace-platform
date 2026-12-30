@@ -62,6 +62,18 @@ export const offeredLanguages = cache(async (): Promise<readonly string[]> => {
   return market === null ? [PANEL_ENGLISH] : languageSource().offered(market, publicRead);
 });
 
+/**
+ * The texts anyone may read of a language the panel offers (the API's list `panel-sign-in.ts`), for
+ * an answer that knows no user; English for any other language.
+ */
+export async function publicPanelLanguage(asked: string | null): Promise<PanelLanguage> {
+  const market = await marketOf();
+  const language = panelLanguageCode(asked ?? undefined);
+  if (market === null || language === null) return inEnglish();
+  if (!(await offeredLanguages()).includes(language)) return inEnglish();
+  return shown(language, await languageSource().signIn(market, language, publicRead));
+}
+
 const inEnglish = (): PanelLanguage => ({
   language: PANEL_ENGLISH,
   locale: panelConfig().locale,
@@ -113,6 +125,5 @@ export const readPanelLanguage = cache(async (): Promise<PanelLanguage> => {
     const own = locale === null ? chosen : panelLanguageCode(locale);
     return own === null ? inEnglish() : shown(own, await source.own(market, own, sessionRead));
   }
-  if (chosen === null || !(await offeredLanguages()).includes(chosen)) return inEnglish();
-  return shown(chosen, await source.signIn(market, chosen, publicRead));
+  return publicPanelLanguage(chosen);
 });

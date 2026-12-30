@@ -13,7 +13,7 @@ import { useTranslations } from 'next-intl';
 import { useRef, useState, type FormEvent } from 'react';
 import { flushSync } from 'react-dom';
 import { callApi } from '../api/client.ts';
-import { readable } from './format.ts';
+import { conditionName } from './code-names.ts';
 import { offerEditProblemOf } from './offer-edit-errors.ts';
 import type { OfferView, ProductOptions } from './types.ts';
 
@@ -170,7 +170,7 @@ export function OfferEditForm({
           label={t('catalog.create.condition')}
           value={conditionCode}
           error={fieldError('conditionCode')}
-          options={conditions.map((code) => ({ value: code, label: readable(code) }))}
+          options={conditions.map((code) => ({ value: code, label: conditionName(t, code) }))}
           onChange={(event) => setConditionCode(event.target.value)}
         />
         <Select

@@ -56,7 +56,9 @@ vi.mock('../server/session.ts', () => ({
     ),
 }));
 
+import { GET as manifest } from '../../app/manifest.webmanifest/route.ts';
 import { languageChoice, readPanelLanguage } from './panel-language.ts';
+import { manifestPath } from './web-manifest.ts';
 
 const SESSION = '__Host-session-seller-AU=secret';
 const PREVIEW = `__Host-language-preview-AU=mlc1_${'c'.repeat(43)}`;
@@ -181,5 +183,37 @@ describe('languageChoice', () => {
     expect(await languageChoice(null)).toEqual({ languages, value: 'fa' });
     expect(await languageChoice('zh')).toEqual({ languages, value: 'zh' });
     expect(await languageChoice('ko')).toEqual({ languages, value: 'en' });
+  });
+});
+
+describe('the name of the installed app', () => {
+  const app = { 'seller-panel.panel.app.title': 'فروشندهٔ Mondapac' };
+  const get = async (language: string) =>
+    (await (
+      await manifest(new Request(`http://seller.localhost:3001${manifestPath(language)}`))
+    ).json()) as Record<string, unknown>;
+
+  it('is in the language the page asks for, read without the session', async () => {
+    state.cookie = SESSION;
+    answers['languages/seller/sign-in-texts/fa'] = { language: 'fa', messages: app };
+    expect(await get('fa')).toMatchObject({
+      id: '/',
+      name: 'فروشندهٔ Mondapac',
+      short_name: 'Seller panel',
+      lang: 'fa-AU',
+      dir: 'rtl',
+    });
+    expect(askedPaths()).toEqual([
+      'languages/seller/sign-in-texts',
+      'languages/seller/sign-in-texts/fa',
+    ]);
+    expect(headersOf('languages/seller/sign-in-texts/fa').get('cookie') ?? '').toBe('');
+  });
+
+  it('is English on the old address and for a language the panel does not offer', async () => {
+    expect(manifestPath('en')).toBe('/manifest.webmanifest');
+    for (const language of ['en', 'de', '../x']) {
+      expect(await get(language)).toMatchObject({ name: 'Mondapac Seller', lang: 'en-AU' });
+    }
   });
 });

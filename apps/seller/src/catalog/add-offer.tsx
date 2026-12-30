@@ -2,7 +2,7 @@
 
 import { Card, Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { readable } from './format.ts';
+import { conditionName, typeName } from './code-names.ts';
 import type { ProductOptions } from './types.ts';
 
 /**
@@ -39,7 +39,7 @@ export function YourOfferCard({
         value={typeCode}
         placeholder={t('catalog.create.choose-type')}
         error={error('typeCode')}
-        options={options.productTypes.map((code) => ({ value: code, label: readable(code) }))}
+        options={options.productTypes.map((code) => ({ value: code, label: typeName(t, code) }))}
         onChange={(event) => onType(event.target.value)}
       />
       <Select
@@ -48,7 +48,7 @@ export function YourOfferCard({
         value={conditionCode}
         placeholder={t('catalog.create.choose-condition')}
         error={error('conditionCode')}
-        options={options.conditions.map((code) => ({ value: code, label: readable(code) }))}
+        options={options.conditions.map((code) => ({ value: code, label: conditionName(t, code) }))}
         onChange={(event) => onCondition(event.target.value)}
       />
       <TextField

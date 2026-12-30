@@ -185,6 +185,17 @@ describe('cashback card', () => {
     ]);
   });
 
+  it('saves the name as plain text on a right-to-left page', async () => {
+    servePerks(call, { discount: [ok({ items: [discount('AUD')] })], writes: [ok({})] });
+    mount(true, 'fa-AU');
+    fireEvent.click(await screen.findByRole('button', { name: /Create exclusive cashback/ }));
+    fireEvent.change(screen.getByLabelText(/Cashback \(%\)/), { target: { value: '5' } });
+    fireEvent.change(screen.getByLabelText(/Most credited per order/), { target: { value: '20' } });
+    fireEvent.click(screen.getByRole('button', { name: /Create cashback/ }));
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0]![2]).toMatchObject({ name: 'Exclusive cashback' });
+  });
+
   it('asks for minor units when no promotion shows the currency, and refuses decimals', async () => {
     servePerks(call, { writes: [ok({})] });
     mount();
