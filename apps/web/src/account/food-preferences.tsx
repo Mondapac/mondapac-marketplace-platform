@@ -57,6 +57,7 @@ export function FoodPreferencesPage({
   const [agreed, setAgreed] = useState(false);
   const [busy, setBusy] = useState<null | 'save' | 'delete'>(null);
   const [note, setNote] = useState<Note>(null);
+  const changedId = useId();
   const noteRef = useRef<HTMLParagraphElement>(null);
   useLayoutEffect(() => {
     // Delete takes its own button away: the result note gets the focus instead.
@@ -163,7 +164,8 @@ export function FoodPreferencesPage({
   const outdated =
     kept?.saved === true &&
     kept.consentVersion !== FOOD_CONSENT_VERSION &&
-    note !== 'consent-changed';
+    note !== 'consent-changed' &&
+    !agreed;
   return (
     <AccountFrame title={title}>
       <p className="ac-note">
@@ -206,7 +208,7 @@ export function FoodPreferencesPage({
               <DietCard vocabulary={vocabulary} diets={diets} onToggle={toggleDiet} />
               <section className="ac-card fp-keep">
                 {outdated ? (
-                  <p className="ac-note ac-warn">
+                  <p className="ac-note ac-warn" id={changedId}>
                     <Icon name="warn" />
                     <span>{t('consent-changed')}</span>
                   </p>
@@ -215,12 +217,13 @@ export function FoodPreferencesPage({
                   <input
                     type="checkbox"
                     checked={agreed}
+                    aria-describedby={outdated ? changedId : undefined}
                     onChange={(event) => {
                       setNote(null);
                       setAgreed(event.target.checked);
                     }}
                   />
-                  <span>{t('consent')}</span>
+                  <span>{t('consent-2')}</span>
                 </label>
                 {empty ? (
                   <p className="fp-hint">{t('pick-one')}</p>

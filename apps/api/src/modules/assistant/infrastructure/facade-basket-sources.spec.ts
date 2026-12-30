@@ -1,7 +1,7 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { SearchAssistantFacade } from '../../search';
-import { FacadeBasketSources, type FoodReads } from './facade-basket-sources';
+import { FacadeBasketSources, profileForBasket, type FoodReads } from './facade-basket-sources';
 
 const context = testCallContext(testMarketContext('AU', 'default'), 'anonymous');
 const searching = (answer: Awaited<ReturnType<SearchAssistantFacade['searchProducts']>>) =>
@@ -112,5 +112,17 @@ describe('FacadeBasketSources', () => {
       err({ code: 'unavailable' }),
     );
     expect(await reading(() => Promise.resolve(ok(null)))).toEqual(ok(null));
+  });
+
+  it('never reads an outdated consent as "nothing saved"', () => {
+    const saved = {
+      allergens: [{ code: 'peanut', level: 'allergy' as const }],
+      diets: ['vegetarian'],
+    };
+    expect(profileForBasket({ status: 'none' })).toEqual(ok(null));
+    expect(profileForBasket({ status: 'saved', ...saved })).toEqual(ok(saved));
+    expect(profileForBasket({ status: 'consent-outdated' })).toEqual(
+      err({ code: 'consent-outdated' }),
+    );
   });
 });

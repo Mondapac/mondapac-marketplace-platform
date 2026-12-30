@@ -82,7 +82,7 @@ import { BasketAssistantTools } from './basket-assistant-tools';
 import { FacadeAssistantTools } from './facade-assistant-tools';
 import { ServiceAssistantTools } from './service-assistant-tools';
 import { FacadeSellerAssistantTools } from './facade-seller-assistant-tools';
-import { FacadeBasketSources } from './facade-basket-sources';
+import { FacadeBasketSources, profileForBasket } from './facade-basket-sources';
 import {
   GatewayAssistantRuntime,
   GatewaySellerAssistantRuntime,
@@ -298,16 +298,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
                 catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
               profile: async (context) => {
                 const read = await customers.ownFoodPreferences(context, 'assistant-basket');
-                if (!read.ok) return read;
-                // Never "no profile": the plan would then ignore a saved allergy.
-                if (read.value.status === 'consent-outdated') {
-                  return err({ code: 'consent-outdated' as const });
-                }
-                return ok(
-                  read.value.status === 'saved'
-                    ? { allergens: read.value.allergens, diets: read.value.diets }
-                    : null,
-                );
+                return read.ok ? profileForBasket(read.value) : read;
               },
               display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
             },

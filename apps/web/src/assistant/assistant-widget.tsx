@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
 import {
+  Fragment,
   useCallback,
   useEffect,
   useRef,
@@ -1099,18 +1100,22 @@ export function AssistantWidget({
               reply.products.length === 0 || (code !== 'see-cards' && code !== 'see-certification'),
           )
           .map((code) => (
-            <div className="asnote" key={code}>
-              {t(`notice-${code}`)}
-            </div>
+            <Fragment key={code}>
+              <div className="asnote">{t(`notice-${code}`)}</div>
+              {code === 'food-consent' ? (
+                <div className="aslinks">
+                  <button
+                    className="aslk"
+                    type="button"
+                    onClick={() => go('/account/food-preferences')}
+                  >
+                    {accountTitles('food')}
+                    <Icon name="chevr" />
+                  </button>
+                </div>
+              ) : null}
+            </Fragment>
           ))}
-        {reply.notices.includes('food-consent') ? (
-          <div className="aslinks">
-            <button className="aslk" type="button" onClick={() => go('/account/food-preferences')}>
-              {accountTitles('food')}
-              <Icon name="chevr" />
-            </button>
-          </div>
-        ) : null}
         {reply.notices.includes('unavailable') ? (
           <div className="aslinks">
             <button className="aslk" type="button" onClick={() => go(searchPath(entry.query))}>

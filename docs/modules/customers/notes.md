@@ -1050,7 +1050,9 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   those foods out of a basket the assistant plans. A save must name the current one. A row saved
   under the older text stays valid for what that text named: the product and cart warnings, which
   the buyer's own page reads, go on. The GET returns the stored `consentVersion`, and the account
-  page asks to read and tick again when it differs. No code or migration raises a stored version.
+  page asks to read and tick again when it differs. The text's message key carries the number
+  (`account.food.consent-2`), so a translation of the older text is never shown under the new version.
+  Release the API before the site: the older API refuses a save that names version 2. No code or migration raises a stored version.
 - `CustomersReadFacade.ownFoodPreferences(context, purpose)`: the signed-in buyer's own profile for
   another module, for one named purpose (only `assistant-basket` today); `own-resources`, customer
   session only. `CONSENT_COVERS` lists by hand which texts cover a purpose; any other version is

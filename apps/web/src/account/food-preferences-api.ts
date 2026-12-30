@@ -5,7 +5,11 @@ import { call, type ApiResult } from './customer-api.ts';
 // consent box of the current text, used only for their own shopping, never shown to a seller.
 // Codes only travel; nothing here is logged.
 
-/** The version of the consent text this site shows (`account.food.consent`). */
+/**
+ * The version of the consent text this site shows (`account.food.consent-2`). The key carries the
+ * number: a new text gets a new key, so a translation of the older text is never shown under the
+ * new version (an untranslated text shows in English).
+ */
 export const FOOD_CONSENT_VERSION = 'food-preferences-2';
 
 export type AvoidLevel = 'allergy' | 'preference';

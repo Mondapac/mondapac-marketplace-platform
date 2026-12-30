@@ -1,5 +1,6 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { OwnFoodPreferences } from '../../customers';
 import type { SearchAssistantFacade } from '../../search';
 import type { SellUnit } from '../domain/basket-units';
 import type { BasketSources, FoodProfileFailure } from '../application/ports/basket-sources';
@@ -23,6 +24,24 @@ export interface FoodReads {
     context: CallContext,
   ) => Promise<Result<SavedFoodProfile | null, { readonly code: string }>>;
   readonly display: (context: CallContext) => Promise<boolean>;
+}
+
+/**
+ * The saved profile a plan uses, from what customers answered. A profile the buyer did not agree
+ * to use for a basket is an error, never null: null means "nothing saved", and the plan would
+ * then ignore a saved allergy.
+ */
+export function profileForBasket(
+  kept: OwnFoodPreferences,
+): Result<SavedFoodProfile | null, { readonly code: 'consent-outdated' }> {
+  switch (kept.status) {
+    case 'none':
+      return ok(null);
+    case 'saved':
+      return ok({ allergens: kept.allergens, diets: kept.diets });
+    case 'consent-outdated':
+      return err({ code: 'consent-outdated' });
+  }
 }
 
 /** No food reads wired: every answer is the closed one. */

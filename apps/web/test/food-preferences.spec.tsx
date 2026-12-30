@@ -339,7 +339,11 @@ describe('the page', () => {
     expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Vegetarian' }).checked).toBe(
       true,
     );
+    expect(consentBox().getAttribute('aria-describedby')).toBe(
+      screen.getByText(/Our wording has changed/).parentElement!.id,
+    );
     fireEvent.click(consentBox());
+    expect(screen.queryByText(/Our wording has changed/)).toBeNull();
     fireEvent.click(saveButton());
     await screen.findByText('Saved.');
     expect(screen.queryByText(/Our wording has changed/)).toBeNull();
@@ -347,7 +351,7 @@ describe('the page', () => {
   });
 
   it('names the assistant basket in the consent text', () => {
-    expect(messages.account.food.consent).toBe(
+    expect(messages.account.food['consent-2']).toBe(
       'I agree that you keep my food preferences to point out foods I may want to avoid while I shop here and, when I ask the shopping assistant to plan a basket, to leave those foods out. Sellers never see them, and I can change or delete them at any time.',
     );
   });
