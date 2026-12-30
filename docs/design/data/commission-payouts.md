@@ -663,6 +663,17 @@ At the density of the data above a month is a fifth of this. With 128,945 rows i
 - Sorting or counting the biggest seller over all time stays above the target; it is the same cost the seller page has. Measure again, and look at a balance and count cache (6.2), at 10 million rows.
 - An order reads by `(market_id, order_id)` and an index that starts with `(market_id, seller_order_id)`; the existing seller ledger keeps its own index.
 
+**The money owed to all sellers, measured (accounting 2.1, 2026-12-30).** The statement `commission-payouts.owed-to-sellers` adds up every ledger row of one Market. PostgreSQL 16, 4 cores, `work_mem` 4 MB, warm cache.
+
+| Ledger rows / payout items / payouts | Parallel | No parallel workers |
+|---|---|---|
+| 244,000 / 80,000 / 16,000 | 0.43 s | about the same |
+| 2,531,500 / 800,000 / 250,000 | 5.3 to 5.8 s | 4.6 to 4.75 s |
+
+- A covering index over the ledger (224 MB) did not bring the big case near a second, and every posting would pay for it: not added. No migration.
+- So it is read on demand only (the Overview page), one answer is shared for 60 seconds, and the unit of work has 20 seconds. No list, badge or run may use it.
+- **Look again at 500,000 ledger rows** of one Market, or when the read passes 1.5 s: then keep a stored total (FE-20261230-owed-to-sellers-snapshot).
+
 ## 7. Grants
 
 Under platform.md 10.2: hand-written in each `migration.sql`, block `-- Grants (database-designer): docs/design/data/commission-payouts.md section 7`, to `mondapac_app` only, mirrored by `REVOKE` in `down.sql`. `GRANT USAGE ON SCHEMA "commission_payouts"` in W1. **No `DELETE` and no `TRUNCATE` on any table** (PD14), with one exception ruled by Ali (L7, 2026-10-08): the platform prune of `outbox` and `inbox` is the only `DELETE` allowed on those two tables; its grant arrives with the platform prune job, as in the other modules (ID-data 3.8). Trigger functions get no grant.

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-owed-money-no-run-pays",
+  "area": "orders",
+  "title": "Decide how money no payout run pays reaches the seller",
+  "desc": "After a refund, a reversal or a lost and won back dispute a seller can be owed money on an order that is already in a paid payout. No run pays it again by itself. The Overview shows it apart (notScheduled); decide whether the run should pay it.",
+  "src": "Accounting PR 2.1",
+  "date": "2026-12-30",
+  "trig": "before live payouts",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -212,7 +212,12 @@ describe('admin nav: Work queue', () => {
 
 describe('admin nav: Wallet', () => {
   it('lists the one credit page for wallet.credit.view; the switch is a settings page', () => {
-    expect(ids(['wallet.credit.view'])).toEqual(['home', 'work-queue', 'store-credit']);
+    expect(ids(['wallet.credit.view'])).toEqual([
+      'home',
+      'work-queue',
+      'accounting-overview',
+      'store-credit',
+    ]);
     expect(ids(['wallet.settings.view'])).toEqual(['home', 'settings']);
   });
 
@@ -230,7 +235,9 @@ describe('admin nav: Wallet', () => {
 
   it('puts the one credit item in Accounting with its route and icon', () => {
     const wallet = adminNav.items.filter(
-      (item) => item.id !== 'work-queue' && item.anyOf?.includes('wallet.credit.view'),
+      (item) =>
+        !['work-queue', 'accounting-overview'].includes(item.id) &&
+        item.anyOf?.includes('wallet.credit.view'),
     );
     expect(wallet.map((item) => [item.id, item.href, item.icon, item.group])).toEqual([
       ['store-credit', '/store-credit', 'receipt', 'accounting'],
@@ -290,6 +297,7 @@ describe('admin nav: daily work only', () => {
       'points-program',
       'campaigns',
       'automatic-emails',
+      'accounting-overview',
       'payouts',
       'held-money',
       'payout-accounts',
@@ -371,7 +379,12 @@ describe('admin nav: Settings', () => {
 
 describe('admin nav: Disputes', () => {
   it('is there for commission-payouts.dispute.view, in Accounting after the seller accounts', () => {
-    expect(ids(['commission-payouts.dispute.view'])).toEqual(['home', 'work-queue', 'disputes']);
+    expect(ids(['commission-payouts.dispute.view'])).toEqual([
+      'home',
+      'work-queue',
+      'accounting-overview',
+      'disputes',
+    ]);
     const money = adminNav.items
       .filter((item) => item.group === 'accounting')
       .map((item) => item.id);
@@ -395,6 +408,7 @@ describe('admin nav: Money checks', () => {
     expect(ids(['commission-payouts.money-check.view'])).toEqual([
       'home',
       'work-queue',
+      'accounting-overview',
       'money-checks',
     ]);
     expect(adminNav.items.find((item) => item.id === 'money-checks')).toMatchObject({
@@ -409,7 +423,12 @@ describe('admin nav: Money checks', () => {
 
 describe('admin nav: Payouts', () => {
   it('sits in Accounting right before Held money, for commission-payouts.payout.view', () => {
-    expect(ids(['commission-payouts.payout.view'])).toEqual(['home', 'work-queue', 'payouts']);
+    expect(ids(['commission-payouts.payout.view'])).toEqual([
+      'home',
+      'work-queue',
+      'accounting-overview',
+      'payouts',
+    ]);
     expect(ids(['commission-payouts.payout.approve'])).toEqual(['home']);
     const order = adminNav.items.map((item) => item.id);
     expect(order.indexOf('payouts')).toBe(order.indexOf('held-money') - 1);

@@ -92,6 +92,7 @@
     "translations"
   ],
   "(shell)/coupons": ["attributes.select", "coupons", "customer-select", "promotions.unavailable"],
+  "(shell)/accounting": ["accounting"],
   "(shell)/payouts": ["orders.reference", "payouts"],
   "(shell)/held-money": [
     "held-money",

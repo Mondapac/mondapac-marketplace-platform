@@ -222,6 +222,7 @@
     "disputes": "Disputes",
     "money-checks": "Money checks",
     "products": "Products",
+    "accounting-overview": "Overview",
     "payouts": "Payouts",
     "held-money": "Held money",
     "attributes": "Attributes",
@@ -21419,6 +21420,134 @@
       "failed": "The statement could not be made. Try again in a moment."
     }
   },
+  "accounting": {
+    "title": "Accounting overview",
+    "no-access": "You don't have access to the accounting overview.",
+    "back-home": "Back to dashboard",
+    "loading": "Loading the overview",
+    "slow": "This is taking too long. Reload the page.",
+    "what": "What is {label}?",
+    "needs-you": {
+      "title": "Needs you today",
+      "none": "Nothing needs you right now.",
+      "failed": "The list of what needs you could not be loaded.",
+      "queue": {
+        "commission-payouts": {
+          "payouts-to-approve": "{count, plural, one {# payout waits} other {# payouts wait}} for approval",
+          "disputes-due": "{count, plural, one {# dispute needs} other {# disputes need}} a reply within 24 hours",
+          "money-differences": "{count, plural, one {# money difference is} other {# money differences are}} open",
+          "failed-payouts": "{count, plural, one {# payout} other {# payouts}} failed in the last 7 days",
+          "payout-holds": "{count, plural, one {# payout hold is} other {# payout holds are}} active"
+        },
+        "payments": {
+          "failed-webhooks": "{count, plural, one {# Stripe event was} other {# Stripe events were}} not applied",
+          "restricted-accounts": "{count, plural, one {# seller account is} other {# seller accounts are}} restricted"
+        },
+        "wallet": {
+          "credit-requests": "{count, plural, one {# store credit request waits} other {# store credit requests wait}} for a decision"
+        }
+      },
+      "open": {
+        "commission-payouts": {
+          "payouts-to-approve": "Open payouts",
+          "disputes-due": "Open disputes",
+          "money-differences": "Open money checks",
+          "failed-payouts": "Open failed payouts",
+          "payout-holds": "Open held money"
+        },
+        "payments": {
+          "failed-webhooks": "Open events",
+          "restricted-accounts": "Open seller accounts"
+        },
+        "wallet": {
+          "credit-requests": "Open requests"
+        }
+      }
+    },
+    "owed": {
+      "title": "Money owed to sellers",
+      "title-total": "Money owed to sellers: {total}",
+      "open-payouts": "Open payouts",
+      "failed": "Money owed to sellers could not be loaded.",
+      "counted": "Counted {time}",
+      "sellers-owe": "Some sellers owe us {amount} more than their own money here. It is not taken off the total.",
+      "not-scheduled": "We also owe sellers {amount} that no payout run pays by itself. It is not in the total."
+    },
+    "next-run": {
+      "title": "Next payout run",
+      "title-at": "Next payout run: {time}",
+      "none": "Next payout run: not planned yet",
+      "failed": "The next payout run could not be loaded.",
+      "unknown": "We can't tell if there is enough money in Stripe for the next run.",
+      "short-title": "Not enough money in Stripe for the next run",
+      "short": "{needed} is needed and {available} is available. {short} is missing. Payouts that are not covered will wait.",
+      "short-early": "Stripe has {short} less than the next run needs. {pending} is on the way."
+    },
+    "balance": {
+      "read": "Stripe balance read at {time}",
+      "stripe": "Stripe balance",
+      "never": "Not checked yet",
+      "not-available": "Not available",
+      "last-tried": "Last tried {time}",
+      "last-read": "Last read {time}"
+    },
+    "customers": {
+      "title": "Customers",
+      "open-disputes": "Open disputes list",
+      "credit-failed": "Store credit could not be loaded.",
+      "disputes-failed": "Open disputes could not be loaded."
+    },
+    "tile": {
+      "ready": {
+        "label": "Ready",
+        "means": "Money that can go out in each seller's next payout.",
+        "scope": "In each seller's next payout"
+      },
+      "waiting": {
+        "label": "In the waiting time",
+        "means": "Paid orders still in the waiting time before payout.",
+        "scope": "Not delivered, or not due yet"
+      },
+      "in-payouts": {
+        "label": "In payouts not sent yet",
+        "means": "Payouts already made but not sent.",
+        "scope": "Waiting for approval or being sent"
+      },
+      "held": {
+        "label": "Held",
+        "means": "Money stopped by a hold.",
+        "scope": "Stopped by a hold"
+      },
+      "blocked": {
+        "label": "Blocked",
+        "means": "Money that is due but can't be paid yet, for example when an account is not ready or the amount is below the minimum.",
+        "scope": "Due, but can't be paid yet"
+      },
+      "needed": {
+        "label": "Needed",
+        "means": "An estimate: money ready for this run, plus approved payouts not sent. Payouts waiting for approval are not counted.",
+        "scope": "An estimate for this run"
+      },
+      "available": {
+        "label": "Available in Stripe",
+        "means": "Money in our Stripe balance that payouts can use now."
+      },
+      "on-the-way": {
+        "label": "On the way in Stripe",
+        "means": "Money Stripe has taken but not released to us yet."
+      },
+      "store-credit": {
+        "label": "Store credit we owe",
+        "means": "Store credit customers hold and have not spent.",
+        "scope": "All customers"
+      },
+      "open-disputes": {
+        "label": "Open disputes",
+        "means": "The money in disputes that are not decided yet: those that need a reply or a decision, and those the bank is looking at.",
+        "scope": "{count, plural, =0 {No open disputes} one {# dispute} other {# disputes}}"
+      }
+    }
+  },
   "held-money": {
     "title": "Held money",
     "no-access": "You don't have access to held money.",
@@ -35544,6 +35673,32 @@
           "You need your two-step code to close a difference."
         ],
         "related": [
+          {
+            "label": "Money checks",
+            "href": "/money-checks"
+          }
+        ]
+      },
+      "accounting": {
+        "title": "Accounting overview",
+        "about": "The money we owe sellers and customers, whether the next payout run is covered, and what needs you today.",
+        "good": [
+          "You see only the parts your role can read.",
+          "The five amounts under Money owed to sellers add up to the total. What a seller owes us is taken off that seller's own money.",
+          "Needed is an estimate. The payout run works out each payout again before it sends the money.",
+          "The Stripe balance is the one the last payout run read. A balance older than 30 minutes is not shown.",
+          "Amounts can be up to a minute old.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          },
+          {
+            "label": "Held money",
+            "href": "/held-money"
+          },
           {
             "label": "Money checks",
             "href": "/money-checks"

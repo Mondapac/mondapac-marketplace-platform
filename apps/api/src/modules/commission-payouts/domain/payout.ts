@@ -41,6 +41,14 @@ export const COUNTED_STATES: readonly PayoutState[] = [
   'settled-by-netting',
 ];
 
+/** Live or queued, its money not counted as paid: what it nets is still to be kept back. */
+export const UNSENT_NETTING_STATES: readonly PayoutState[] = [
+  'pending',
+  'awaiting-approval',
+  'queued',
+  'approved',
+];
+
 /** A payout that ended here did not pay: its seller orders are proposed again. */
 export const FREEING_STATES: readonly PayoutState[] = ['voided', 'not-sent', 'failed'];
 

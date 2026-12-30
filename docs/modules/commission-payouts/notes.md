@@ -621,3 +621,17 @@ apps/docs, "Payment disputes".
 - **Release:** migration, then every worker, then the API, then the panels. An older worker would drop the new reminder event, so the seller
   would hear nothing and the 24-hour wait would block a second one. The older panel ignores the new fields; the new panel shows
   "could not be loaded" on the new cards against an older API.
+
+## The accounting Overview (accounting PR 2.1, 2026-12-30)
+
+Panel page `/accounting`, the first item under Accounting. Domain: docs/design/domain/commission-payouts.md 4.19; speed: docs/design/data/commission-payouts.md
+6.3; page for admins: apps/docs, "Accounting overview".
+
+- **Two new routes**, both read only: `owed-to-sellers` (`settlement.view`) and `open-disputes` (`dispute.view`). The rest of the page reads
+  routes that were there: `payout-funding`, the work queue and the store credit summary. No new permission, no migration.
+- **Each part needs the key of its own read** and is left out without it. The next payout run needs `payout.view` and `settlement.view`.
+- **A failed read never shows as zero**, and "Nothing needs you right now" is said only when every queue was read.
+- **The Stripe balance is the one the last run read.** Older than 30 minutes, unreadable or never read: it is not shown and not compared.
+- **The test of the total** (`test/db/commission-payouts-owed-to-sellers.db-spec.ts`) checks it seller by seller against the payout planner
+  and Held money, for two Markets. A new ledger kind or payout state must keep it green.
+- **Release:** every API node, then the panel. Against an older API two parts say they could not be loaded.
