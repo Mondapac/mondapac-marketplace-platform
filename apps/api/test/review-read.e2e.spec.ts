@@ -8,6 +8,7 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { APPLICATION_REMINDER_STORE } from '../src/modules/sellers/application/ports/application-reminders';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
 import { TAX_REGISTRATION_STORE } from '../src/modules/sellers/application/ports/tax-registration.store';
@@ -109,6 +110,8 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
           .useValue(files)
           .overrideProvider(BUSINESS_FILE_REVISION_REPOSITORY)
           .useValue(revisions)
+          .overrideProvider(APPLICATION_REMINDER_STORE)
+          .useValue({ sentOf: () => Promise.resolve(null) })
           .overrideProvider(REVISION_CONTENT_SEALER)
           .useValue(sealer)
           .overrideProvider(REGISTER_CHECK_REPOSITORY)
@@ -403,6 +406,7 @@ describe('the review page over HTTP (integration, slice 7a-read)', () => {
         origin: 'invitation',
         owner: null,
         submitted: false,
+        reminders: null,
         createdAt: START.toString(),
       });
       const body = progress.body as { missing: string[]; steps: unknown[] };
