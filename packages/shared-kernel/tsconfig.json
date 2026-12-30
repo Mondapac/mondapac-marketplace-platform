@@ -1,7 +1,6 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": {
-    "resolveJsonModule": true,
     "rootDir": ".",
     "outDir": "./dist",
     "types": ["jest"]

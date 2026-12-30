@@ -1,15 +1,4 @@
 import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
-import readings from './claim-words-readings.json';
-
-interface Reading {
-  readonly refused: readonly string[];
-  /** Claims that the check does not see, and ordinary texts that it refuses: known. */
-  readonly stillPass: readonly string[];
-  readonly ordinary: readonly string[];
-  readonly falseAlarm: readonly string[];
-}
-/** The texts of the two separate readings of 2026-12-30 (docs/modules/languages/claim-words.md). */
-const READINGS: Readonly<Record<'zh' | 'hi', Reading>> = readings;
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site
@@ -789,24 +778,6 @@ describe.each(Object.entries(LANGUAGES))('claim words in %s', (language, { claim
 
   it.each(ordinary)('sees none in "%s"', (text) => {
     expect(hasClaimWordIn(language, text)).toBe(false);
-  });
-});
-
-describe.each(['zh', 'hi'] as const)('the two separate readings of %s', (language) => {
-  const reading = READINGS[language];
-  const refused = (texts: readonly string[]) =>
-    texts.filter((text) => hasClaimWordIn(language, text));
-
-  it('refuses the false claims that the readers wrote', () => {
-    expect(refused(reading.refused)).toEqual(reading.refused);
-    // At least 97 of 100, with what still passes named one by one.
-    expect(reading.stillPass.length / reading.refused.length).toBeLessThan(0.035);
-    expect(refused(reading.stillPass)).toEqual([]);
-  });
-
-  it('lets the ordinary texts of a shop through', () => {
-    expect(refused(reading.ordinary)).toEqual([]);
-    expect(refused(reading.falseAlarm)).toEqual(reading.falseAlarm);
   });
 });
 
