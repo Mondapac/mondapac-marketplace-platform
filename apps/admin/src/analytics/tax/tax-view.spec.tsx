@@ -133,7 +133,9 @@ describe('Mondapac’s own GST', () => {
     expect(card(OWN).queryByText(/incomplete/)).toBeNull();
     cleanup();
     show(own({ figures: { ...NOT_CLAIMED_FIGURES, notClaimedInOtherCurrencies: 1 } }));
-    expect(card(OWN).getByText(/^1 cost whose GST is not claimed back was/)).toBeTruthy();
+    expect(
+      card(OWN).getByText(/^1 cost in another currency is left out of the amounts/),
+    ).toBeTruthy();
   });
 
   it('says whether refunds are off the income', () => {

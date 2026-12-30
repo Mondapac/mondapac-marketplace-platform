@@ -139,8 +139,8 @@ const isOf = (side: OwnTaxSide, id: OwnTaxRowId) =>
   (SIDES[side] as readonly OwnTaxRowId[]).includes(id);
 
 /**
- * Each side is null when nothing of it is known. A row without documents is a 0, but not beside a row
- * whose tax is unknown: a side that nobody knows is never 0.
+ * Each side is null when nothing of it is known. A row without documents, or with only costs whose tax
+ * is not claimed, is a 0, but not while another part of its side is unknown.
  */
 export interface OwnTaxTotals {
   readonly collected: bigint | null;
@@ -339,7 +339,7 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
     foreign.reduce((all, cost) => all + cost.documents, 0) - notClaimedInOtherCurrencies;
   return {
     rows,
-    totals: ownTaxTotals(rows),
+    totals: ownTaxTotals(rows, ordersWithUnknownFees > 0 || feesInOtherCurrencies > 0),
     incomplete:
       waiting > 0 ||
       rows.some(({ missing }) => missing > 0) ||
@@ -357,12 +357,15 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
   };
 }
 
-function ownTaxTotals(rows: readonly OwnTaxRow[]): OwnTaxTotals | null {
+/** `hasCostsInNoRow`: costs whose tax is claimed, but not known here. */
+function ownTaxTotals(rows: readonly OwnTaxRow[], hasCostsInNoRow: boolean): OwnTaxTotals | null {
   const sumOf = (side: OwnTaxSide): bigint | null => {
     const own = rows.filter(({ id }) => isOf(side, id));
     const known = own.filter(({ tax }) => tax !== null);
-    const holdsNothing = known.every(({ documents }) => documents === 0);
-    if (known.length < own.length && holdsNothing) return null;
+    const lacksSome = known.length < own.length || (side === 'paid' && hasCostsInNoRow);
+    if (lacksSome && known.every(({ documents, notClaimed }) => documents === notClaimed)) {
+      return null;
+    }
     return known.reduce((all, { tax }) => all + (tax ?? 0n), 0n);
   };
   const collected = sumOf('collected');

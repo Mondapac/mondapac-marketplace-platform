@@ -163,7 +163,7 @@ export async function readOwnTax(
       signal?.throwIfAborted();
       costs.push({ ...claims, groups: await ownTax.costs(market, days) });
     }
-    // An unknown fee leaves out nothing on a day on which none is claimed.
+    // An unknown fee leaves out no tax on a day on which none is claimed (its cost is not in `net`).
     const lastWithFees = costDays
       .flatMap(({ cardFees, days }) => (cardFees === 'not-claimed' ? [] : days))
       .reduce<MarketDay | null>((last, { to }) => (last === null || to > last ? to : last), null);

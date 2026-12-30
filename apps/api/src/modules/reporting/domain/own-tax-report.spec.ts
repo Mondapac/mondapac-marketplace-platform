@@ -191,6 +191,14 @@ describe('the figures of Mondapac`s own tax', () => {
     // Of a Market without the rule, with no invoice in the period.
     const claims = { courierInvoices: null, cardFees: null };
     expect(figures({ supplies: [supply({})], costs: fees, claims }).totals?.paid).toBeNull();
+    // A fee whose tax is not claimed says nothing of invoices whose tax nobody recorded.
+    const invoices = cost({ documents: 3, amount: 90n, tax: 0n, withoutTax });
+    const notClaimed = { courierInvoices: 'claimed', cardFees: 'not-claimed' } as const;
+    const fee = cost({ cost: 'dispute' });
+    expect(
+      figures({ supplies: [supply({})], costs: [invoices, fee], claims: notClaimed }).totals,
+    ).toEqual({ collected: 100n, paid: null, toPay: null });
+    expect(figures({ costs: [fee], claims: notClaimed }).totals?.paid).toBe(0n);
     // Nothing at all is a known 0.
     expect(figures({}).totals).toEqual({ collected: 0n, paid: 0n, toPay: 0n });
   });
@@ -245,8 +253,11 @@ describe('the figures of Mondapac`s own tax', () => {
     const answer = figures({ ordersWithUnknownFees: 2, costs: [cost({ currency: 'XXX' })] });
     expect(answer).toMatchObject({
       ...{ incomplete: true, ordersWithUnknownFees: 2, feesInOtherCurrencies: 1 },
-      totals: { paid: 0n },
+      // None of the tax in the costs is known: that is not 0.
+      totals: { collected: 0n, paid: null, toPay: null },
     });
+    const known = figures({ ordersWithUnknownFees: 2, costs: [cost({})] });
+    expect(known).toMatchObject({ incomplete: true, totals: { paid: 50n } });
   });
 });
 

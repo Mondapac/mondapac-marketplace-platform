@@ -59,7 +59,7 @@ Whether refunds are taken off that income is set by **Refunds and cancelled orde
 
 ### The same figures beside Net revenue
 
-**Analytics**, then **Finance**, shows the card **Net revenue breakdown**. For admins who may open the Tax page it ends with **Mondapac's GST**: the GST collected, the GST claimed back on costs, and what is left to pay for the days of that page. These are the figures of the Tax page. **So far (incomplete)** stands under each amount that lacks something. When Mondapac is not registered for GST, the card says only that. The Tax page can still show refunds from the time it was registered.
+**Analytics**, then **Finance**, shows the card **Net revenue breakdown**. For admins who may open the Tax page it ends with **Mondapac's GST**: the GST collected, the GST claimed back on costs, and what is left to pay for the days of that page. These are the figures of the Tax page. When any part is missing, **So far (incomplete)** stands under each GST amount. When Mondapac is not registered for GST, the card says only that. The Tax page can still show refunds from the time it was registered.
 
 GST is not a part of **Net revenue**. The commission in the breakdown is without GST. The delivery result and the fees include it, because the GST of one delivery is not known when its cost is counted.
 
