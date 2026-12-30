@@ -18362,7 +18362,7 @@
     "slow": "Still loading…",
     "out-of-date": {
       "title": "This page is out of date",
-      "message": "What you typed is still here. Save or copy it, then reload the page.",
+      "message": "What you entered is still here. Save or copy it, then reload the page.",
       "reload": "Reload page"
     },
     "stalled": {

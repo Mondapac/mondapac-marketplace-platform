@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
-import { createContext, useContext, useState } from 'react';
+import { createContext, useContext, useState, useTransition } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
-import { SafeRefresh } from './safe-refresh.tsx';
+import { isRefreshHeld, SafeRefresh } from './safe-refresh.tsx';
 
 const Router = createContext<{ refresh: () => void } | null>(null);
 const refresh = vi.fn();
@@ -12,9 +12,12 @@ const fetched = vi.fn<() => Promise<Response>>();
 function Page() {
   const router = useContext(Router);
   const [open, setOpen] = useState(true);
+  const [pending, start] = useTransition();
   return (
     <>
       <button onClick={() => router?.refresh()}>Refresh</button>
+      <button onClick={() => start(() => router?.refresh())}>Refresh and wait</button>
+      {pending ? <p>Working</p> : null}
       <button onClick={() => setOpen(false)}>Close</button>
       <input aria-label="Search" type="search" />
       {open ? <input aria-label="Note" /> : null}
@@ -67,17 +70,47 @@ it('refreshes a page with typed text while the server runs the same build', asyn
   expect(onHeld).not.toHaveBeenCalled();
 });
 
-it.each([
-  ['another build', () => Promise.resolve(new Response('b'))],
-  ['a server that is down', () => Promise.resolve(new Response('a', { status: 502 }))],
-  ['no network', () => Promise.reject(new TypeError('Failed to fetch'))],
-])('keeps the page and says so once on %s', async (_, answer) => {
-  fetched.mockImplementation(answer);
+it('keeps the page on another build, and says so once unless the reader presses again', async () => {
+  fetched.mockImplementation(() => Promise.resolve(new Response('b')));
   type('Note', 'half a sentence');
   await press('Refresh');
   await vi.waitFor(() => expect(onHeld).toHaveBeenCalledTimes(1));
+  expect(isRefreshHeld()).toBe(true);
   await press('Refresh');
   await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
   expect(onHeld).toHaveBeenCalledTimes(1);
+  vi.stubGlobal('navigator', { userActivation: { isActive: true } });
+  await press('Refresh');
+  await vi.waitFor(() => expect(onHeld).toHaveBeenCalledTimes(2));
   expect(refresh).not.toHaveBeenCalled();
+});
+
+it.each([
+  ['a server that is down', () => Promise.resolve(new Response('a', { status: 502 }))],
+  ['no network', () => Promise.reject(new TypeError('Failed to fetch'))],
+])('waits quietly on %s and refreshes when it answers again', async (_, answer) => {
+  fetched.mockImplementationOnce(answer);
+  type('Note', 'half a sentence');
+  await press('Refresh');
+  await vi.waitFor(() => expect(isRefreshHeld()).toBe(true));
+  expect(refresh).not.toHaveBeenCalled();
+  fetched.mockImplementation(() => Promise.resolve(new Response('a')));
+  act(() => void window.dispatchEvent(new Event('online')));
+  await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
+  expect(isRefreshHeld()).toBe(false);
+  expect(onHeld).not.toHaveBeenCalled();
+});
+
+it("keeps a caller's own pending state while it asks", async () => {
+  let answer: (response: Response) => void = () => undefined;
+  fetched.mockImplementation(() => new Promise((resolve) => (answer = resolve)));
+  type('Note', 'half a sentence');
+  await press('Refresh and wait');
+  expect(screen.getByText('Working')).toBeTruthy();
+  await act(async () => {
+    answer(new Response('a'));
+    await Promise.resolve();
+  });
+  await vi.waitFor(() => expect(screen.queryByText('Working')).toBeNull());
+  expect(refresh).toHaveBeenCalledTimes(1);
 });

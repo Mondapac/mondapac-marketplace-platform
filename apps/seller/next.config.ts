@@ -37,7 +37,8 @@ export const MISSING_FILES = [
 ];
 
 // One id per build: Next's own, and what an open tab compares with the server's (app/api/build).
-const buildId = process.env.GIT_SHA ?? process.env.SOURCE_VERSION ?? Date.now().toString(36);
+// `||`: an image build may pass an empty GIT_SHA, and every build would then look the same.
+const buildId = process.env.GIT_SHA || process.env.SOURCE_VERSION || Date.now().toString(36);
 
 const config: NextConfig = {
   generateBuildId: () => buildId,

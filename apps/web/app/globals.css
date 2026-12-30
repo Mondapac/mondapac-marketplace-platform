@@ -12917,15 +12917,22 @@ button.login {
   background: var(--sf-warn-soft);
   color: var(--sf-warn-ink-strong);
 }
-/* Over the page, wherever the buyer is typing; above the phone's bottom bar. */
-.er-ban.er-old {
+/* Under the header, wherever the buyer is typing: the bottom belongs to the tab, cookie and Pay bars. */
+.er-old {
   position: fixed;
-  inset-inline: 16px;
-  bottom: calc(88px + env(safe-area-inset-bottom));
+  top: calc(var(--sf-header-height) + env(safe-area-inset-top, 0px) + 8px);
+  left: var(--gl);
+  right: var(--gr);
   z-index: 60;
   max-width: 560px;
   margin: 0 auto;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.18);
+}
+.er-old > .er-ban {
+  margin: 0;
+  box-shadow: 0 8px 24px var(--sf-shadow-pop);
+}
+.er-old .btn {
+  min-height: 44px;
 }
 .er-ban > .ico {
   flex: none;

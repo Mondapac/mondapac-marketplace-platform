@@ -1,5 +1,6 @@
 'use client';
 
+import { isRefreshHeld } from '@mondapac/ui/safe-refresh';
 import { platformLanguage } from '@mondapac/ui/languages';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -116,9 +117,15 @@ export function LanguagePicker({ languages }: { readonly languages: readonly str
   // ago): nothing changed, and the list says so.
   useEffect(() => {
     if (asked.current === null || reading) return;
+    // Not read again yet (an old tab, or no answer): the choice is kept and shows on the next load.
+    if (isRefreshHeld()) {
+      setBusy(null);
+      setLanguageOpen(false);
+      return;
+    }
     if (before.current !== null) saveLanguageChoice(before.current, DEFAULT_LOCALE);
     fail();
-  }, [reading, fail]);
+  }, [reading, fail, setLanguageOpen]);
 
   async function choose(code: string) {
     if (busy !== null) return;

@@ -20,9 +20,11 @@ build no longer has. Rules for the panels and the buyer site:
   load when the server runs another build or does not answer. `SafeRefresh`
   (`packages/ui/src/release/safe-refresh.tsx`), around every signed-in panel page and the whole buyer site,
   asks `/api/build` first when a form has unsaved changes or a changed field is still on the page. On another
-  build the page stays and a notice offers Reload page. Code goes on calling `router.refresh()` as always.
+  build the page stays and a notice offers Reload page (and Hide on the buyer site). While the server does not
+  answer, the refresh waits quietly and runs when it does. Code goes on calling `router.refresh()` as always.
 - **Try again reads the server again.** An `error.tsx` hands Next's `retry` to `retryRoute`, not `reset`, which
   only draws the same failed answer again.
 
 Not covered: a link or a `router.push` in an old tab loads the new page in full. That is the reader's own
-move, and `useUnsavedChangesGuard` asks first. The agent portal has no `SafeRefresh`.
+move, and `useUnsavedChangesGuard` asks first. The agent portal and the sign-in pages have no `SafeRefresh`. Text whose
+field has left the page (an earlier step, a chip already added) counts only through that guard.

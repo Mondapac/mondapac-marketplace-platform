@@ -37,12 +37,17 @@ it('keeps the typed message in a tab of an older build, says so, and can be hidd
     </NextIntlClientProvider>,
   );
   const message = screen.getByLabelText<HTMLTextAreaElement>('Message');
+  message.focus();
   fireEvent.input(message, { target: { value: 'My order is late.' } });
   fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
-  expect((await screen.findByRole('status')).textContent).toContain('This page is out of date');
-  expect(screen.getByRole('button', { name: 'Reload page' })).toBeTruthy();
+  // The region is there before its words, so that they are announced.
+  const region = screen.getByRole('status');
+  expect(region.textContent).toBe('');
+  expect(await screen.findByRole('button', { name: 'Reload page' })).toBeTruthy();
+  expect(region.textContent).toContain('This page is out of date');
   fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
-  expect(screen.queryByRole('status')).toBeNull();
+  expect(region.textContent).toBe('');
+  expect(document.activeElement).toBe(message);
   expect(message.value).toBe('My order is late.');
   expect(refresh).not.toHaveBeenCalled();
 });
