@@ -13,6 +13,11 @@ import type { TranslatorScopeRecord } from '../../src/modules/languages/applicat
 import { MarkPanelPagesSeen } from '../../src/modules/languages/application/use-cases/mark-panel-pages-seen.use-case';
 import type { PanelSurface } from '../../src/modules/languages/domain/surfaces';
 import { PrismaTranslatorScopeRepository } from '../../src/modules/languages/infrastructure/prisma-translator-scope.repository';
+import {
+  addLanguage,
+  changeLanguageState,
+} from '../../src/modules/languages/application/languages-flow';
+import { markPanelPagesSeen } from '../../src/modules/languages/application/panel-languages-flow';
 import { AddLanguage } from '../../src/modules/languages/application/use-cases/add-language.use-case';
 import { PublishLanguage } from '../../src/modules/languages/application/use-cases/publish-language.use-case';
 import { ReadMarketLanguages } from '../../src/modules/languages/application/use-cases/read-market-languages.use-case';
@@ -216,6 +221,75 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
       expect(
         await new RemoveLanguage(gate, deps).execute(context, { language, expectedVersion: 1 }),
       ).toEqual({ ok: true, value: { language: null } });
+    }
+  });
+
+  it('adds and publishes a language by the owner’s order, with no person’s name (CHECKs)', async () => {
+    const system = testCallContext(market, 'system');
+    const order = { ownerOrder: 'owner-order-test' };
+    const language = 'ko';
+    const panels = deps as PanelLanguagesDependencies;
+    expect(await addLanguage(deps, system, { language })).toMatchObject({ ok: false });
+    expect(await addLanguage(deps, system, { language }, order)).toMatchObject({ ok: true });
+    expect(
+      await changeLanguageState(
+        deps,
+        system,
+        'publish',
+        { language, expectedVersion: 1, withoutNativeReview: true },
+        order,
+      ),
+    ).toMatchObject({ ok: true, value: { language: { state: 'published', version: 2 } } });
+    const panel = { language, surface: 'seller-panel' };
+    expect(
+      await markPanelPagesSeen(
+        panels,
+        system,
+        { ...panel, seen: true, expectedVersion: 0 },
+        { ...order, check: { at: T0, by: { releaseCheck: 'release-check-test' } } },
+      ),
+    ).toMatchObject({ ok: true });
+
+    const site = await sql.query(
+      `SELECT added_by_account_id, added_by_order, updated_by_account_id, updated_by_order
+         FROM languages.market_languages WHERE market_id = $1 AND language = $2`,
+      [market.marketId, language],
+    );
+    expect(site.rows).toEqual([
+      {
+        added_by_account_id: null,
+        added_by_order: 'owner-order-test',
+        updated_by_account_id: null,
+        updated_by_order: 'owner-order-test',
+      },
+    ]);
+    const seen = await sql.query(
+      `SELECT pages_seen_by_account_id, pages_seen_release_check
+         FROM languages.panel_languages WHERE market_id = $1 AND language = $2`,
+      [market.marketId, language],
+    );
+    expect(seen.rows).toEqual([
+      { pages_seen_by_account_id: null, pages_seen_release_check: 'release-check-test' },
+    ]);
+    // An admin of the test above had the language before; the order's rows name nobody.
+    const history = await sql.query(
+      `SELECT to_state, changed_by_account_id FROM languages.market_language_history
+        WHERE market_id = $1 AND language = $2 AND changed_by_order = 'owner-order-test'
+        ORDER BY version`,
+      [market.marketId, language],
+    );
+    expect(history.rows).toEqual([
+      { to_state: 'draft', changed_by_account_id: null },
+      { to_state: 'published', changed_by_account_id: null },
+    ]);
+    for (const statement of [
+      `UPDATE languages.market_languages SET updated_by_order = NULL WHERE market_id = $1 AND language = $2`,
+      `UPDATE languages.market_languages SET updated_by_order = 'Two words' WHERE market_id = $1 AND language = $2`,
+      `UPDATE languages.panel_languages SET pages_seen_release_check = NULL WHERE market_id = $1 AND language = $2`,
+    ]) {
+      await expect(sql.query(statement, [market.marketId, language])).rejects.toMatchObject({
+        code: CHECK,
+      });
     }
   });
 
