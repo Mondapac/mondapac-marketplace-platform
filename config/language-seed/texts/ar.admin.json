@@ -22985,7 +22985,16 @@
 "admin-panel.wallet.list.col.left":["58eb9032e3bb","المتبقي"],
 "admin-panel.wallet.state.frozen":["8fdac69c6fe9","مجمّدة"],
 "admin-panel.wallet.take-back.left":["58eb9032e3bb","المتبقي"]
-}}],
+}},
+{"model":"claude-opus-5-6","run":"people-only-2026-12-30",
+"texts":{
+"019fe57b1bed":"نباتي صرف",
+"45c036b99a87":"حلال",
+"69f81619d0ef":"organic",
+"89b8cb68f4ed":"عضوي",
+"edaae5947bdb":"كوشر"
+},
+"keys":{}}],
 "doubts":{
 "0028ca932022":["claim"],
 "003fcbe2bea5":["english-left"],
@@ -22996,6 +23005,7 @@
 "01302204ba32":["glossary"],
 "01352cf76734":["glossary"],
 "0176172a933d":["glossary"],
+"019fe57b1bed":["certificate-name"],
 "01b15507960b":["claim"],
 "01e2c9ad5a04":["claim"],
 "01eb925325f4":["claim"],
@@ -23444,6 +23454,7 @@
 "45ac569d9021":["english-left"],
 "45ad72338b1f":["glossary"],
 "45b07ab35859":["glossary","english-left"],
+"45c036b99a87":["certificate-name"],
 "45c9e8fd9d1e":["glossary"],
 "45cd51f7f055":["claim"],
 "460232214da5":["english-left"],
@@ -23669,6 +23680,7 @@
 "699d1714024b":["claim"],
 "69ccab640586":["glossary","claim"],
 "69dc8cd77466":["glossary"],
+"69f81619d0ef":["certificate-name"],
 "6a08e4ce2b00":["claim"],
 "6a0f7cb77e0b":["glossary"],
 "6a32816d8193":["certificate-name","claim"],
@@ -23863,6 +23875,7 @@
 "899a47808b2e":["glossary"],
 "89a8c4b73d8c":["glossary"],
 "89b7525949fe":["glossary"],
+"89b8cb68f4ed":["certificate-name"],
 "8a000a864b59":["claim"],
 "8a3db65a5349":["glossary"],
 "8ac9b0d52b54":["glossary"],
@@ -24456,6 +24469,7 @@
 "ed46984ed3b6":["claim"],
 "ed59fa9fb6dd":["english-left"],
 "ed6b3e388a55":["claim"],
+"edaae5947bdb":["certificate-name"],
 "edb5dc6aa3b8":["glossary"],
 "edcf2e47ddc3":["glossary"],
 "eddf9043b377":["glossary"],
@@ -24573,4 +24587,4 @@
 "ffe66bc8c765":["english-left"],
 "fffc0159adfe":["glossary"]
 },
-"review":[]}
+"review":["019fe57b1bed","45c036b99a87","69f81619d0ef","89b8cb68f4ed","edaae5947bdb"]}

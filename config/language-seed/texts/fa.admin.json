@@ -22971,13 +22971,23 @@
 "admin-panel.catalog.import.column.taxCategory":["f4e663b5ebe2","دستهٔ مالیاتی (Tax category)"],
 "admin-panel.catalog.import.column.title":["7e8cd2056da7","عنوان (Title)"],
 "admin-panel.catalog.import.column.type":["6fee4ea29a07","نوع محصول (Product type)"]
-}}],
+}},
+{"model":"claude-opus-5-6","run":"people-only-2026-12-30",
+"texts":{
+"019fe57b1bed":"وگن",
+"45c036b99a87":"حلال",
+"69f81619d0ef":"organic",
+"89b8cb68f4ed":"ارگانیک",
+"edaae5947bdb":"کوشر"
+},
+"keys":{}}],
 "doubts":{
 "0028ca932022":["claim"],
 "003fcbe2bea5":["english-left"],
 "00a3da1d7d60":["claim"],
 "00e1883d00f6":["claim"],
 "00facd4bb9db":["glossary"],
+"019fe57b1bed":["certificate-name"],
 "01b15507960b":["claim"],
 "01ca60826b4e":["glossary"],
 "01e2c9ad5a04":["claim"],
@@ -23266,6 +23276,7 @@
 "45ac569d9021":["english-left"],
 "45ad72338b1f":["glossary"],
 "45b07ab35859":["english-left"],
+"45c036b99a87":["certificate-name"],
 "45c9e8fd9d1e":["glossary"],
 "45cd51f7f055":["claim"],
 "45da831e5858":["glossary"],
@@ -23422,6 +23433,7 @@
 "699d1714024b":["claim"],
 "69b0bb887a41":["glossary"],
 "69ccab640586":["claim"],
+"69f81619d0ef":["certificate-name","glossary"],
 "6a08e4ce2b00":["claim"],
 "6a32816d8193":["certificate-name","claim"],
 "6a43c5e326a5":["claim"],
@@ -23537,6 +23549,7 @@
 "880d203e53ee":["claim"],
 "890a0ba239e1":["english-left"],
 "893d538563bc":["new-claim"],
+"89b8cb68f4ed":["certificate-name"],
 "8a000a864b59":["claim"],
 "8baa36633bcb":["claim"],
 "8c731e65d2e6":["claim"],
@@ -23947,6 +23960,7 @@
 "ed59fa9fb6dd":["english-left"],
 "ed6b3e388a55":["claim"],
 "ed92673edb83":["glossary"],
+"edaae5947bdb":["certificate-name"],
 "ee4f8ef8659d":["claim"],
 "ee5cd63c92b8":["english-left"],
 "ee83ded1b497":["claim"],
@@ -24026,4 +24040,4 @@
 "ffc1d04893d6":["claim"],
 "ffcaa931e2f7":["claim"]
 },
-"review":[]}
+"review":["019fe57b1bed","45c036b99a87","69f81619d0ef","89b8cb68f4ed","edaae5947bdb"]}

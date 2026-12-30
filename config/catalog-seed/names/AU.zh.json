@@ -2,7 +2,7 @@
  "market": "AU",
  "language": "zh",
  "model": "claude-opus-5-6",
- "run": "fixed-lists-2026-12-30",
+ "run": "fixed-lists-2026-12-30-v2",
  "categories": {
   "meat": {
    "english": "Meat and poultry",
@@ -880,7 +880,7 @@
   },
   "food-allergen-statement-complete": {
    "english": "Allergen statement complete",
-   "name": "过敏原声明已填写完整"
+   "name": "过敏原声明完整"
   },
   "food-ingredients": {
    "english": "Ingredients (as printed on the pack)",
@@ -1857,19 +1857,19 @@
   "food-diet": {
    "vegetarian": {
     "english": "Vegetarian",
-    "label": "蛋奶素食"
+    "label": "素食（可能含蛋、奶）"
    },
    "no-animal-ingredients": {
     "english": "No animal ingredients",
-    "label": "不含动物成分"
+    "label": "不含动物源性成分"
    },
    "gluten-free": {
     "english": "Gluten free",
-    "label": "不含麸质"
+    "label": "无麸质"
    },
    "lactose-free": {
     "english": "Lactose free",
-    "label": "不含乳糖"
+    "label": "无乳糖"
    }
   },
   "food-contains": {
@@ -1879,7 +1879,7 @@
    },
    "almond": {
     "english": "Almond",
-    "label": "扁桃仁"
+    "label": "扁桃仁（巴旦木，俗称美国大杏仁）"
    },
    "brazil-nut": {
     "english": "Brazil nut",
@@ -1895,11 +1895,11 @@
    },
    "macadamia": {
     "english": "Macadamia",
-    "label": "夏威夷果"
+    "label": "夏威夷果（澳洲坚果）"
    },
    "pecan": {
     "english": "Pecan",
-    "label": "碧根果"
+    "label": "碧根果（美洲山核桃）"
    },
    "pine-nut": {
     "english": "Pine nut",
@@ -1915,11 +1915,11 @@
    },
    "milk": {
     "english": "Milk",
-    "label": "牛奶"
+    "label": "乳（奶）"
    },
    "egg": {
     "english": "Egg",
-    "label": "鸡蛋"
+    "label": "蛋类"
    },
    "sesame": {
     "english": "Sesame",
@@ -1935,11 +1935,11 @@
    },
    "crustacean": {
     "english": "Crustacean",
-    "label": "甲壳类"
+    "label": "甲壳类（如虾、蟹）"
    },
    "mollusc": {
     "english": "Mollusc",
-    "label": "软体动物"
+    "label": "软体动物（如贝类、鱿鱼）"
    },
    "lupin": {
     "english": "Lupin",
@@ -1955,7 +1955,7 @@
    },
    "sulphites": {
     "english": "Sulphites (10 mg/kg or more)",
-    "label": "亚硫酸盐（10 毫克/千克或以上）"
+    "label": "亚硫酸盐（10 mg/kg 或以上）"
    }
   },
   "food-may-contain": {
@@ -1965,7 +1965,7 @@
    },
    "almond": {
     "english": "Almond",
-    "label": "扁桃仁"
+    "label": "扁桃仁（巴旦木，俗称美国大杏仁）"
    },
    "brazil-nut": {
     "english": "Brazil nut",
@@ -1981,11 +1981,11 @@
    },
    "macadamia": {
     "english": "Macadamia",
-    "label": "夏威夷果"
+    "label": "夏威夷果（澳洲坚果）"
    },
    "pecan": {
     "english": "Pecan",
-    "label": "碧根果"
+    "label": "碧根果（美洲山核桃）"
    },
    "pine-nut": {
     "english": "Pine nut",
@@ -2001,11 +2001,11 @@
    },
    "milk": {
     "english": "Milk",
-    "label": "牛奶"
+    "label": "乳（奶）"
    },
    "egg": {
     "english": "Egg",
-    "label": "鸡蛋"
+    "label": "蛋类"
    },
    "sesame": {
     "english": "Sesame",
@@ -2021,11 +2021,11 @@
    },
    "crustacean": {
     "english": "Crustacean",
-    "label": "甲壳类"
+    "label": "甲壳类（如虾、蟹）"
    },
    "mollusc": {
     "english": "Mollusc",
-    "label": "软体动物"
+    "label": "软体动物（如贝类、鱿鱼）"
    },
    "lupin": {
     "english": "Lupin",
@@ -2041,7 +2041,7 @@
    },
    "sulphites": {
     "english": "Sulphites (10 mg/kg or more)",
-    "label": "亚硫酸盐（10 毫克/千克或以上）"
+    "label": "亚硫酸盐（10 mg/kg 或以上）"
    }
   },
   "food-nutrition-basis": {
