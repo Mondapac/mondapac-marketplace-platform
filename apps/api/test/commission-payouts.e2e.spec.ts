@@ -50,6 +50,10 @@ import {
 import { CancelMarketCommission } from '../src/modules/commission-payouts/application/use-cases/cancel-market-commission.use-case';
 import { PreviewMarketCommission } from '../src/modules/commission-payouts/application/use-cases/preview-market-commission.use-case';
 import { ScheduleMarketCommission } from '../src/modules/commission-payouts/application/use-cases/schedule-market-commission.use-case';
+import { CancelCategoryDifference } from '../src/modules/commission-payouts/application/use-cases/cancel-category-difference.use-case';
+import { PreviewCategoryDifference } from '../src/modules/commission-payouts/application/use-cases/preview-category-difference.use-case';
+import { ScheduleCategoryDifference } from '../src/modules/commission-payouts/application/use-cases/schedule-category-difference.use-case';
+import { ViewCategoryDifferences } from '../src/modules/commission-payouts/application/use-cases/view-category-differences.use-case';
 import { ViewMarketCommission } from '../src/modules/commission-payouts/application/use-cases/view-market-commission.use-case';
 import { ViewCommissionRate } from '../src/modules/commission-payouts/application/use-cases/view-commission-rate.use-case';
 import { ViewOwnExclusiveCommission } from '../src/modules/commission-payouts/application/use-cases/view-own-exclusive-commission.use-case';
@@ -139,6 +143,8 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'commission-payouts.seller-not-found': 404,
     'commission-payouts.rate-unavailable': 503,
     'commission-payouts.seller-changes-pending': 409,
+    'commission-payouts.category-not-found': 404,
+    'commission-payouts.category-change-pending': 409,
     'commission-payouts.terms-unavailable': 503,
     'commission-payouts.version-conflict': 409,
     'commission-payouts.seller-order-not-found': 404,
@@ -360,6 +366,14 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-holds'))
           .overrideProvider(ViewPayoutFunding)
           .useValue(stub('payout-funding'))
+          .overrideProvider(CancelCategoryDifference)
+          .useValue(stub('cancel-category-difference'))
+          .overrideProvider(PreviewCategoryDifference)
+          .useValue(stub('preview-category-difference'))
+          .overrideProvider(ScheduleCategoryDifference)
+          .useValue(stub('schedule-category-difference'))
+          .overrideProvider(ViewCategoryDifferences)
+          .useValue(stub('view-category-differences'))
           .overrideProvider(ViewMarketCommission)
           .useValue(stub('view-market-commission'))
           .overrideProvider(PreviewMarketCommission)
@@ -1565,6 +1579,84 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         const answer = await call('post', 'admin', writes[2][1], session, { reason });
         expect([answer.status, (answer.body as { code: string }).code]).toEqual([status, code]);
       }
+    });
+  });
+
+  describe("the categories' commission differences", () => {
+    const ROUTE = '/commission-payouts/admin/category-differences';
+    const VERSION = id<'CategoryDifferenceVersion'>(0xa701);
+    const category = id<'Category'>(0xa702);
+    const change = {
+      ...{ categoryId: category, differenceBps: -300, startsOn: '2027-03-01', followsId: null },
+    };
+    const reason = 'Fresh meat has thin margins';
+    const writes = [
+      ['preview-category-difference', `${ROUTE}/preview`, change],
+      ['schedule-category-difference', `${ROUTE}/versions`, { ...change, reason }],
+      ['cancel-category-difference', `${ROUTE}/versions/${VERSION}/cancel`, { reason }],
+    ] as const;
+
+    it('reads for an admin with instants as text, no-store', async () => {
+      await boot();
+      next = ok({
+        ...{ now: START, timeZone: 'Etc/UTC', maxDifferenceBps: 3000, generalRateBps: 1500 },
+        generalNext: { rateBps: 1600, startsAt: START },
+        differences: [
+          {
+            ...{ categoryId: category, path: 'Meat', inUse: true, differenceBps: null },
+            ...{ since: null, versionId: VERSION },
+            next: {
+              ...{ id: VERSION, differenceBps: -300, startsAt: START },
+              ...{ cancellable: true, sellersTold: false },
+            },
+          },
+        ],
+        ...{ categories: [], versions: [], sellersWithOwnRate: 2 },
+      });
+      const read = await call('get', 'admin', ROUTE, admin());
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toMatchObject({
+        now: START.toString(),
+        generalNext: { rateBps: 1600, startsAt: START.toString() },
+        differences: [{ since: null, next: { differenceBps: -300, startsAt: START.toString() } }],
+      });
+    });
+
+    it('passes a change and a cancellation through, the id from the path', async () => {
+      await boot();
+      const session = admin();
+      next = ok({ id: VERSION });
+      const scheduled = await call('post', 'admin', writes[1][1], session, writes[1][2]);
+      expect([scheduled.status, scheduled.body]).toEqual([201, { id: VERSION }]);
+      const cancelled = await call('post', 'admin', writes[2][1], session, { reason });
+      expect([cancelled.status, cancelled.body]).toEqual([200, { id: VERSION }]);
+      expect(calls).toEqual([
+        { name: 'schedule-category-difference', input: { ...change, reason } },
+        { name: 'cancel-category-difference', input: { reason, versionId: VERSION } },
+      ]);
+    });
+
+    it.each(writes)('refuses %s without CSRF and with a stray field', async (_name, path, body) => {
+      await boot();
+      const session = admin();
+      const bare = await call('post', 'admin', path, { cookie: session.cookie }, body);
+      expect(bare.status).toBe(403);
+      const stray = await call('post', 'admin', path, session, { ...body, scheduledBy: 'x' });
+      expect(stray.status).toBe(400);
+      expect(calls).toEqual([]);
+    });
+
+    it('treats a seller session as not signed in, and names the category in the way', async () => {
+      await boot();
+      next = err({ code: 'access.denied' });
+      expect((await call('get', 'admin', ROUTE, seller())).status).toBe(403);
+      expect(actors).toEqual(['anonymous']);
+      const inTheWay = { id: category, path: 'Meat > Lamb' };
+      next = err({ code: 'commission-payouts.category-change-pending', category: inTheWay });
+      const refused = await call('post', 'admin', writes[0][1], admin(), change);
+      expect(refused.status).toBe(409);
+      expect(refused.body).toMatchObject({ details: { category: inTheWay } });
     });
   });
 

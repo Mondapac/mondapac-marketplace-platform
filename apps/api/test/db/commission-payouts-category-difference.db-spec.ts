@@ -295,10 +295,7 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
       await refusedWith(update('difference_bps = 100'), DENIED);
       await refusedWith(update('difference_bps = 100', owner), REFUSED);
       await refusedWith(sql.query(`DELETE FROM ${VERSIONS}`), DENIED);
-      await refusedWith(
-        owner.query(`DELETE FROM ${VERSIONS} WHERE id = $1`, [versionId]),
-        REFUSED,
-      );
+      await refusedWith(owner.query(`DELETE FROM ${VERSIONS} WHERE id = $1`, [versionId]), REFUSED);
       await expect(owner.query(`TRUNCATE ${VERSIONS} CASCADE`)).rejects.toThrow();
       await start(versionId);
       await refusedWith(update(cancelled), REFUSED);

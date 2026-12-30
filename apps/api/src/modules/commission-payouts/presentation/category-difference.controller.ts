@@ -66,7 +66,7 @@ const CHANGE = ['categoryId', 'differenceBps', 'startsOn', 'followsId'];
 
 /**
  * The commission differences of categories, for admins (ADR-0077; Settings > Commission and payouts >
- * Category differences). Thin adapters: each use case does its work behind its gate, and spends the
+ * Commission by category). Thin adapters: each use case does its work behind its gate, and spends the
  * two-step code itself.
  */
 @ApiTags('commission-payouts')
