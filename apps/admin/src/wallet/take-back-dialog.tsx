@@ -103,10 +103,17 @@ export function TakeBackDialog({
   const alertRef = useRef<HTMLDivElement>(null);
 
   const read = useCallback(async () => {
-    const result = await callApi<TakeBackView>(
-      'GET',
-      `wallet/admin/${credits}/${encodeURIComponent(row.id)}/take-back`,
-    );
+    // Both paths stand here in full, so the relay's path specs check each of them.
+    const result =
+      credits === 'promotion-credits'
+        ? await callApi<TakeBackView>(
+            'GET',
+            `wallet/admin/promotion-credits/${encodeURIComponent(row.id)}/take-back`,
+          )
+        : await callApi<TakeBackView>(
+            'GET',
+            `wallet/admin/credit-requests/${encodeURIComponent(row.id)}/take-back`,
+          );
     if (result.ok) setLoad({ state: 'ready', credit: result.body });
     else if (result.failure.status === 401) window.location.assign('/session-ended');
     else if (result.failure.status >= 400 && result.failure.status < 500) {
@@ -189,12 +196,21 @@ export function TakeBackDialog({
     }
     busy.current = true;
     setPending(true);
-    const result = await guarded<CreditSettlement>(
-      'POST',
-      `wallet/admin/${credits}/${encodeURIComponent(row.id)}/take-back`,
-      { ...request, idempotencyKey: key.current.value },
-      csrfToken,
-    );
+    const body = { ...request, idempotencyKey: key.current.value };
+    const result =
+      credits === 'promotion-credits'
+        ? await guarded<CreditSettlement>(
+            'POST',
+            `wallet/admin/promotion-credits/${encodeURIComponent(row.id)}/take-back`,
+            body,
+            csrfToken,
+          )
+        : await guarded<CreditSettlement>(
+            'POST',
+            `wallet/admin/credit-requests/${encodeURIComponent(row.id)}/take-back`,
+            body,
+            csrfToken,
+          );
     busy.current = false;
     setPending(false);
     if (result.ok) {

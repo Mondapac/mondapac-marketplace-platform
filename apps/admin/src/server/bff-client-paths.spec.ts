@@ -122,10 +122,8 @@ function calls(): { method: string; target: string }[] {
       // `${kind}` is approve or reject; any other placeholder is an id.
       // `${action}` is one of the five buyer-review moderation actions.
       // The Offer review drawer: an edit can also be rejected, a first publication cannot.
-      // `${credits}` is what a take-back takes from: an admin's credit or a promotion's.
-      const variants = template.includes('${credits}')
-        ? ['credit-requests', 'promotion-credits'].map((of) => template.replace('${credits}', of))
-        : template.startsWith('catalog/admin/offer-changes/') && template.includes('${action}')
+      const variants =
+        template.startsWith('catalog/admin/offer-changes/') && template.includes('${action}')
           ? ['approve', 'request-changes', 'reject'].map((action) =>
               template.replace('${action}', action),
             )
