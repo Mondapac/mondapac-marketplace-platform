@@ -65,6 +65,7 @@ const part = (over: Partial<PayoutPart> = {}): PayoutPart => ({
   payoutId: PAYOUT,
   partNo: 1,
   state: 'awaiting-approval',
+  netted: aud('0'),
   transfer: aud('480000'),
   orderCount: 3,
   aboveLimit: false,
@@ -285,8 +286,28 @@ describe('approve dialog', () => {
     expect(dialog.textContent).not.toMatch(/[-−]\$310/);
   });
 
+  it('adds up what the parts of a split give back', async () => {
+    const dialog = await open(
+      splitDetail(false, {
+        parts: [
+          part({ netted: aud('-480000') }),
+          part({ payoutId: PART_2, partNo: 2, state: 'queued', netted: aud('-2000') }),
+        ],
+      }),
+    );
+    const label = within(dialog).getByText('Given back: we owed the seller this');
+    expect(label.parentElement!.textContent).toContain('$4,820.00');
+  });
+
   it('approves all parts together for their total', async () => {
-    const dialog = await open(splitDetail(false, { netted: aud('15000') }));
+    const dialog = await open(
+      splitDetail(false, {
+        parts: [
+          part({ netted: aud('15000') }),
+          part({ payoutId: PART_2, partNo: 2, state: 'queued', transfer: aud('720000') }),
+        ],
+      }),
+    );
     expect(within(dialog).getByText('$150.00')).toBeTruthy();
     expect(within(dialog).getByText('It is above the limit per transfer')).toBeTruthy();
     expect(within(dialog).getByText('$12,000.00 in 2 transfers')).toBeTruthy();

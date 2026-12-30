@@ -6,7 +6,6 @@ import { LEDGER_KINDS, type LedgerKind } from '../../src/modules/commission-payo
 import {
   isBlocked,
   owedToSellers,
-  balanceLeft,
 } from '../../src/modules/commission-payouts/domain/owed-to-sellers';
 import type { PayoutState } from '../../src/modules/commission-payouts/domain/payout';
 import { planPayout } from '../../src/modules/commission-payouts/domain/payout-planner';
@@ -331,9 +330,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
       const owed = owedToSellers([books]);
       const open = money.open.reduce((sum, one) => sum + one.net, 0n);
       expect(row.heldOrders + row.dueNow + row.dueBySlot + row.later).toBe(open);
-      expect(balanceLeft(row.balance - row.underpaid, row.liveNetted, row.underpaidHeld)).toBe(
-        money.balance,
-      );
+      expect(row.balance - row.underpaid + row.underpaidHeld - row.liveNetted).toBe(money.balance);
       // Nothing is lost and nothing counted twice.
       expect(owed.ready + owed.waiting + owed.held + owed.blocked).toBe(
         open - (money.balance - owed.sellersOwe),

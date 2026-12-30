@@ -10,7 +10,6 @@ import {
   type SellerMoney,
 } from '../domain/held-money';
 import { isCredit, LEDGER_KINDS, type LedgerKind } from '../domain/ledger';
-import { balanceLeft } from '../domain/owed-to-sellers';
 import { COUNTED_STATES, UNSENT_NETTING_STATES } from '../domain/payout';
 import { toRecord } from './prisma-payout-hold.repository';
 import { LATE_KINDS } from './prisma-payout.repository';
@@ -149,7 +148,7 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
       }
       for (const id of chunk) {
         const own = [...nets.get(id)!];
-        const { balance, onHold } = settlementOf(
+        const { balance } = settlementOf(
           own.map(([sellerOrderId, net]) => ({ sellerOrderId, net })),
           {
             takenAmounts: taken.get(id)!,
@@ -165,7 +164,7 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
             net,
             eligibleAt: eligibleAt.get(sellerOrderId) ?? null,
           })),
-          balance: balanceLeft(balance, liveNetted.get(id) ?? 0n, onHold),
+          balance: balance - (liveNetted.get(id) ?? 0n),
         });
       }
     }

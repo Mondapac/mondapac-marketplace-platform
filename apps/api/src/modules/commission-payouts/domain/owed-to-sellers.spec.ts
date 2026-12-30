@@ -81,6 +81,9 @@ describe('the money owed to sellers', () => {
     const owed = owedToSellers([seller({ balance: -5n, underpaid: 3n, underpaidHeld: 2n })]);
     expect(owed).toEqual({ ...NOTHING_OWED, ready: 6n, notScheduled: 2n });
     expect(totalOwed(owed)).toBe(6n);
+    // What waits for a hold pays no debt meanwhile: the seller still owes 60 of other orders.
+    const both = seller({ balance: 60n, underpaid: 100n, underpaidHeld: 100n, dueNow: 500n });
+    expect(owedToSellers([both])).toEqual({ ...NOTHING_OWED, ready: 440n, notScheduled: 100n });
   });
 
   it('needs for a run what its sellers are due and the payouts that wait for no approval', () => {

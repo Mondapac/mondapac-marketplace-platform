@@ -86,6 +86,7 @@ export interface PayoutPart {
   readonly payoutId: string;
   readonly partNo: number;
   readonly state: string;
+  readonly netted: PayoutMoney;
   readonly transfer: PayoutMoney;
   readonly orderCount: number;
   /** One seller order worth more than the limit: approving it needs a reason. */

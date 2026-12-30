@@ -45,8 +45,8 @@ export interface FencedPayout {
   readonly id: Id<'Payout'>;
   readonly slotAt: Temporal.Instant;
   readonly endedAt: Temporal.Instant;
-  /** Its transfer arrived after all and is posted as money the seller owes. */
-  readonly posted: boolean;
+  /** When its transfer, which arrived after all, was posted as money the seller owes; or null. */
+  readonly postedAt: Temporal.Instant | null;
 }
 
 /** One state a payout entered, as the database recorded it. */

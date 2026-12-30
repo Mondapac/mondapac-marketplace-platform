@@ -468,6 +468,49 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         expect(only()).toMatchObject({ netted: 0n, transfer: 20000n });
       });
 
+      it('pays no debt of the seller while it is held, and goes out once after the release', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await hold('dispute', PRIOR_ORDER);
+        // Never paid, and refunded beyond its worth.
+        ledger.set(SELLER_A, ORDER_2, -4000n);
+        await addOrder(ORDER_1, 20000n);
+        await run();
+        expect(only()).toMatchObject({ netted: 4000n, transfer: 16000n });
+        for (const row of stores.holds.rows.values()) {
+          await stores.holds.release(market, row.id, {
+            releasedAt: clock.now(),
+            releasedBy: ADMIN,
+            reason: 'resolved',
+          });
+        }
+        nextWeek();
+        await run();
+        nextWeek();
+        await run();
+        expect(rows().slice(1)).toMatchObject([{ gross: 0n, netted: -6000n, transfer: 6000n }]);
+      });
+
+      it('is owed again, once, when the payout that gave it back failed', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await run();
+        payments.transfers.set(only().id, {
+          instructionKey: only().id,
+          state: 'failed',
+          transferExecutionId: TRANSFER,
+          amountMinor: 6000n,
+          currency: fixture.currency,
+        });
+        await reconcile();
+        expect(only().state).toBe('failed');
+        nextWeek();
+        await run();
+        nextWeek();
+        await run();
+        expect(rows().slice(1)).toMatchObject([{ gross: 0n, netted: -6000n, transfer: 6000n }]);
+      });
+
       it('is set off against what the seller owes for another order', async () => {
         await addSeller();
         await makeAuto(10000n, 16000n);
@@ -1464,6 +1507,33 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       lookupIs(lost, 'abandoned');
       expect(await reconcile()).toMatchObject({ instructed: 1 });
       expect(payments.instructed.map((call) => call.instructionKey)).toEqual([payout.id]);
+    });
+
+    it('makes no first call when a late transfer became a debt after the payout was planned', async () => {
+      const payout = await instructing();
+      payments.instructed.length = 0;
+      const items = [{ sellerOrderId: ORDER_2, amount: 9000n }];
+      const opened = openPayout({
+        id: id<'Payout'>(0x8ff),
+        sellerId: SELLER_A,
+        currency: fixture.currency,
+        items,
+        netted: 0n,
+        approvalMode: 'AUTO',
+        firstPayout: false,
+        minimum: fixture.minimum,
+        slotAt: T0,
+        now: T0,
+      });
+      const lost: Payout = { ...opened, state: 'not-sent', outcomeCode: 'payout-unwound' };
+      await payouts.insert(market, lost, items);
+      await payouts.postLateTransfer(market, lost, PRIOR_TRANSFER, clock.now());
+      expect(await reconcile()).toMatchObject({ waiting: 1, instructed: 0 });
+      expect(payments.instructed).toEqual([]);
+      // Past the timeout its key is fenced, so the run plans again with the debt.
+      clock.advance(Temporal.Duration.from({ hours: 2 }));
+      expect(await reconcile()).toMatchObject({ fenced: 1 });
+      expect(payments.abandoned).toEqual([payout.id]);
     });
 
     it('re-checks the seller before it makes the first call itself, and unwinds if it fails', async () => {

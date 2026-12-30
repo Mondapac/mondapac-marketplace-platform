@@ -332,7 +332,7 @@ export class MemoryPayouts implements PayoutRepository {
         id: row.id,
         slotAt: row.slotAt,
         endedAt: row.stateChangedAt,
-        posted: this.lateRows.has(key(market, row.id)),
+        postedAt: this.lateRows.get(key(market, row.id))?.postedAt ?? null,
       })),
     );
   }

@@ -340,7 +340,7 @@ export const STATUS_LABELS: Readonly<Record<SellerPayoutState, string>> = Object
 const BASE_HEADERS = ['Payout ID', 'Status', 'Amount', 'Currency', 'Payout on'] as const;
 const HEADERS: Readonly<Record<OwnPayoutExportColumn, string>> = {
   gross: 'Earned',
-  netted: 'Kept against what you owed',
+  netted: 'Kept against what you owed (minus: added)',
   created: 'Created on',
   updated: 'Updated on',
 };

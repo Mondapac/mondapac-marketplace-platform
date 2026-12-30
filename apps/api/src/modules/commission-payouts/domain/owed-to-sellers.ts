@@ -70,21 +70,13 @@ const atLeastZero = (amount: bigint): bigint => (amount > 0n ? amount : 0n);
 export const isBlocked = (reason: string | null): boolean =>
   (BLOCKED_REASONS as readonly (string | null)[]).includes(reason);
 
-/** What the next payout gives back of a balance below zero: all but what waits for a hold. */
-export const creditOf = (balance: bigint, onHold: bigint): bigint => atLeastZero(-balance - onHold);
-
 /**
  * The balance the payouts not sent yet leave: what they keep back is not taken off the seller's
- * other money too, and what they give back is not owed twice. Below zero without what waits for a
- * hold.
+ * other money too, and what they give back is not owed twice. Without what waits for a hold: that
+ * money is not the seller's to use yet, so it pays none of their debts either.
  */
-export const balanceLeft = (balance: bigint, liveNetted: bigint, onHold: bigint): bigint => {
-  const left = balance - liveNetted;
-  return left > 0n ? left : -creditOf(left, onHold);
-};
-
 const balanceOf = (seller: SellerBooks): bigint =>
-  balanceLeft(seller.balance - seller.underpaid, seller.liveNetted, seller.underpaidHeld);
+  seller.balance - seller.underpaid + seller.underpaidHeld - seller.liveNetted;
 
 function owedToSeller(seller: SellerBooks): OwedToSellers {
   const balance = balanceOf(seller);
@@ -110,7 +102,7 @@ function owedToSeller(seller: SellerBooks): OwedToSellers {
     ...parts,
     inPayouts: seller.unsent,
     sellersOwe: owes,
-    notScheduled: atLeastZero(seller.underpaid + seller.liveNetted - seller.balance) - credit,
+    notScheduled: seller.underpaidHeld,
   };
 }
 

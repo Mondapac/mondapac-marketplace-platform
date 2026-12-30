@@ -221,10 +221,11 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
 Rules: docs/design/domain/commission-payouts.md 4.22. No switch: the payout run does it.
 
 - **Release:** the two migrations (194100 changes the CHECKs, 194110 validates them), then every API and worker node,
-  then the panels. An older panel shows a given-back amount as a negative "kept back".
+  then the panels. **No payout run may be due until all nodes are new:** an older node takes money given back for a debt. An older panel shows a given-back amount as a negative "kept back".
 - **After the release** the first payout of a seller who is owed such money is larger than the orders in it. It waits
   for approval like any other payout of that seller.
-- **Rollback:** the down migration refuses once a payout gave money back. Go forward instead.
+- **Rollback:** the down migration refuses once any payout with `netted_minor` below zero is stored, also a waiting or
+  cancelled one. Do not run payouts on an older version then; go forward instead.
 
 ## The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
 

@@ -650,7 +650,7 @@ export async function askAboutFenced(
     { readOnly: true },
   );
   if (!read.ok) return 'unavailable';
-  const open = read.value.filter(({ posted }) => !posted);
+  const open = read.value.filter(({ postedAt }) => postedAt === null);
   const lookups =
     open.length === 0
       ? []
@@ -660,12 +660,14 @@ export async function askAboutFenced(
         );
   if (lookups === 'unavailable') return 'unavailable';
   const states = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup.state]));
-  const notClear = read.value.filter(({ id, posted }) => {
+  const notClear = read.value.filter(({ id, postedAt }) => {
     const state = states.get(id);
-    return posted || (state !== 'abandoned' && state !== 'refused' && state !== 'none');
+    return postedAt !== null || (state !== 'abandoned' && state !== 'refused' && state !== 'none');
   });
   // The newest first, so the last one has been in doubt the longest.
-  const doubtful = notClear.filter(({ id, posted }) => !posted && states.get(id) !== 'failed');
+  const doubtful = notClear.filter(
+    ({ id, postedAt }) => postedAt === null && states.get(id) !== 'failed',
+  );
   return { notClear, inDoubtSince: doubtful.at(-1)?.endedAt ?? null };
 }
 

@@ -21641,7 +21641,7 @@
       "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
       "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
       "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
-      "owed": "We owe this seller {amount} in total, not only for this payout. Do not pay it by hand: the seller's next payout gives it back.",
+      "owed": "We owe this seller {amount} in total, not only for this payout. Do not pay it by hand: the seller's next payout gives it back, unless a hold stops it.",
       "outcome": "Stopped as not sent, but the transfer went out after all."
     },
     "parts": {

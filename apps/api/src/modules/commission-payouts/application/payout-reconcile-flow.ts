@@ -483,9 +483,16 @@ async function reconcileOne(
       return;
     }
     // As the run asks before it plans: a given-up transfer may have shown up since. While one is in
-    // doubt nothing is sent, and past the timeout this key is fenced too.
+    // doubt, or was posted as a debt after this payout was planned without it, nothing is sent; past
+    // the timeout this key is fenced and the run plans again.
     const fenced = await askAboutFenced(deps, context, payout.sellerId);
-    if (fenced === 'unavailable' || fenced.inDoubtSince !== null) {
+    if (
+      fenced === 'unavailable' ||
+      fenced.inDoubtSince !== null ||
+      fenced.notClear.some(
+        ({ postedAt }) => postedAt !== null && Temporal.Instant.compare(postedAt, since) >= 0,
+      )
+    ) {
       counts.waiting += 1;
       return;
     }

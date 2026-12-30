@@ -149,6 +149,7 @@ class PayoutPartBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty() partNo!: number;
   @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
+  @ApiProperty({ type: MoneyBody, description: NETTED }) netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody }) transfer!: MoneyBody;
   @ApiProperty({ description: 'The seller orders in this part.' }) orderCount!: number;
   @ApiProperty({
@@ -355,7 +356,11 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   accountReadiness: view.accountReadiness,
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
-  parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  parts: view.parts.map((part) => ({
+    ...part,
+    transfer: money(part.transfer),
+    netted: money(part.netted),
+  })),
   history: view.history.map((step) => ({
     state: step.state,
     at: instant(step.at),

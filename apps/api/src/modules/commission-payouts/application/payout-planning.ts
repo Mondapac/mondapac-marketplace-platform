@@ -1,6 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { planPayout, type PlannerItem, type PlannerResult } from '../domain/payout-planner';
-import { creditOf } from '../domain/owed-to-sellers';
 import type { BlockReason, PayoutItem } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import type { SellerOrderNet } from './ports/ledger.repository';
@@ -34,10 +33,11 @@ export interface SellerPlan {
  * they gave back (a payout's `netted` below zero) comes on.
  */
 export interface Settlement {
-  /** What the seller owes; below zero, what the platform owes the seller. */
+  /**
+   * What the seller owes; below zero, what the platform owes the seller. What paid seller orders with
+   * a hold are worth more now is not in it: it waits for the release and pays no debt meanwhile.
+   */
   readonly balance: bigint;
-  /** The part the platform may owe for paid seller orders with a hold: it waits for the release. */
-  readonly onHold: bigint;
   readonly receivable: bigint;
   /** What the next payout gives back. At most one of the two is above zero. */
   readonly credit: bigint;
@@ -50,10 +50,9 @@ export function settlementOf(
   heldOrders: ReadonlySet<string>,
 ): Settlement {
   let balance = (position.lateTransfers.get(currency) ?? 0n) - position.nettedTotal;
-  let onHold = 0n;
   const known = new Set(nets.map(({ sellerOrderId }) => sellerOrderId));
   // A paid seller order the ledger does not know is worth nothing: money is given back only for what
-  // the ledger shows.
+  // the ledger shows. (A Market keeps one currency; the netted total is not split by it either.)
   for (const [sellerOrderId, amount] of position.takenAmounts) {
     if (!known.has(sellerOrderId)) balance += amount;
   }
@@ -61,16 +60,12 @@ export function settlementOf(
     const taken = position.takenAmounts.get(sellerOrderId);
     const over = (taken ?? 0n) - net;
     if (over > 0n) balance += over;
-    else if (taken !== undefined) {
-      balance += over;
-      if (heldOrders.has(sellerOrderId)) onHold -= over;
-    }
+    else if (taken !== undefined && !heldOrders.has(sellerOrderId)) balance += over;
   }
   return {
     balance,
-    onHold,
     receivable: balance > 0n ? balance : 0n,
-    credit: creditOf(balance, onHold),
+    credit: balance < 0n ? -balance : 0n,
   };
 }
 

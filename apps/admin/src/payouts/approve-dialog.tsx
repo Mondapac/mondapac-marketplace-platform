@@ -156,6 +156,12 @@ export function ApproveDialog({
     isGivenBack(netted.amountMinor)
       ? { label: t('given-back'), value: money(givenBack(netted)) }
       : { label: t('netted'), value: money(netted) };
+  const nettedOfParts: PayoutMoney = {
+    amountMinor: (detail?.parts ?? [])
+      .reduce((sum, { netted }) => sum + BigInt(netted.amountMinor), 0n)
+      .toString(),
+    currency: detail?.transfer.currency ?? '',
+  };
   const rows =
     detail === null
       ? []
@@ -183,8 +189,8 @@ export function ApproveDialog({
                 { label: t('transfer'), value: money(detail.transfer) },
               ]
             : [
-                // What the seller owes, or is owed, is in part 1, the part that is approved.
-                ...(detail.netted.amountMinor === '0' ? [] : [keptOrGivenBack(detail.netted)]),
+                // What is kept back is in part 1; what is given back can take several parts.
+                ...(nettedOfParts.amountMinor === '0' ? [] : [keptOrGivenBack(nettedOfParts)]),
                 {
                   label: t('total'),
                   value: t('total-value', {

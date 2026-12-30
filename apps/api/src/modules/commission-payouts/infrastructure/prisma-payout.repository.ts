@@ -522,14 +522,14 @@ export class PrismaPayoutRepository implements PayoutRepository {
         id: true,
         slotAt: true,
         stateChangedAt: true,
-        postings: { where: { kind: 'transfer-after-abandon' }, select: { kind: true } },
+        postings: { where: { kind: 'transfer-after-abandon' }, select: { postedAt: true } },
       },
     });
     return rows.map((row) => ({
       id: row.id as Id<'Payout'>,
       slotAt: toInstant(row.slotAt),
       endedAt: toInstant(row.stateChangedAt),
-      posted: row.postings.length > 0,
+      postedAt: row.postings[0] === undefined ? null : toInstant(row.postings[0].postedAt),
     }));
   }
 
