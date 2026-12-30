@@ -95,9 +95,9 @@ const product = (over: Partial<ProductView> = {}): ProductView => ({
   pending: null,
   ...over,
 });
-const mount = (p: ProductView = product(), photos: ProductPhoto[] = []) =>
+const mount = (p: ProductView = product(), photos: ProductPhoto[] = [], panelLocale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={panelLocale} messages={messages}>
       <EditForm
         product={p}
         photos={photos}
@@ -779,5 +779,15 @@ describe('EditForm variant details', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
     expect(await screen.findByText(/Product P00000042 already carries/)).toBeTruthy();
     await expectToast('Draft saved.');
+  });
+
+  it('shows the default-locale name behind a translated allergen', async () => {
+    const options = [{ code: 'milk', labels: { 'en-AU': 'Milk', fa: 'شیر' } }];
+    const fields = ['food-contains', 'food-may-contain'].map((code) =>
+      field({ code, dataType: 'multi-select', options }),
+    );
+    const base = product();
+    mount({ ...base, form: { ...base.form, fields: [...FIELDS, ...fields] } }, [], 'fa');
+    expect(await screen.findByRole('radiogroup', { name: 'Allergen: شیر / Milk' })).toBeTruthy();
   });
 });

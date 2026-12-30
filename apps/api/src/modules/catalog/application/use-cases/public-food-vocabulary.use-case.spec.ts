@@ -37,14 +37,14 @@ const LOCALES = {
     default: 'en',
     supported: ['en', 'fa'],
     other: 'fa',
-    otherName: 'شیر',
+    otherName: 'شیر / Milk',
     defaultName: 'Milk',
   },
   ZZ: {
     default: 'ja',
     supported: ['ja', 'en'],
     other: 'en',
-    otherName: 'Milk',
+    otherName: 'Milk / 牛乳',
     defaultName: '牛乳',
   },
 } as const;

@@ -34,13 +34,16 @@ export const COMPUTED_DIETS = ['low-sugar', 'low-salt', 'low-carb'] as const;
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+/** Room for a translated name and the default-locale name the API puts behind it. */
+export const MAX_FOOD_NAME = 400;
+
 function wordsOf(value: unknown): FoodWord[] | null {
   if (!Array.isArray(value) || value.length > MAX_WORDS) return null;
   const words: FoodWord[] = [];
   for (const entry of value) {
     if (!isRecord(entry) || typeof entry.code !== 'string' || !CODE.test(entry.code)) return null;
     if (typeof entry.name !== 'string') return null;
-    const name = entry.name.replace(/\p{C}/gu, '').trim().slice(0, 80);
+    const name = entry.name.replace(/\p{C}/gu, '').trim().slice(0, MAX_FOOD_NAME);
     if (name === '' || words.some((w) => w.code === entry.code)) return null;
     words.push({ code: entry.code, name });
   }

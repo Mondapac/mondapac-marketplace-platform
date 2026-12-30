@@ -62,6 +62,18 @@ export function vocabularyName(
   return null;
 }
 
+/**
+ * The name a buyer reads. A translated name always carries the name in the Market's default locale
+ * behind it ("شیر / Milk"): a wrong word for an allergen or a diet can hurt somebody, and the words
+ * on the pack are in that language. It holds for every translation, reviewed or not, so no read of
+ * a review state can leave it out.
+ */
+function buyerName(option: VocabularyOption, locale: string, fallback: string): string {
+  const original = vocabularyName(option.labels, fallback, fallback) ?? option.code;
+  const name = vocabularyName(option.labels, locale, fallback) ?? option.code;
+  return name === original ? name : `${name} / ${original}`;
+}
+
 function entries(
   options: readonly VocabularyOption[],
   known: readonly string[],
@@ -74,7 +86,7 @@ function entries(
     .filter((option, index, list) => list.findIndex((o) => o.code === option.code) === index)
     .map((option) => ({
       code: option.code,
-      name: vocabularyName(option.labels, locale, fallback) ?? option.code,
+      name: buyerName(option, locale, fallback),
     }));
 }
 

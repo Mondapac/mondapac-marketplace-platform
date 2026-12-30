@@ -17,6 +17,7 @@ import { categoriesPath } from './language-query.ts';
 import { WALK_CHUNK, walkPage } from './product-walk.ts';
 
 export { searchCardOf };
+import { MAX_FOOD_NAME } from '../account/food-vocabulary.ts';
 import type { ApiRead } from './api.ts';
 import type { PhotoUrl } from './photos.ts';
 import type { Category, ShelfCard } from './types.ts';
@@ -170,7 +171,7 @@ export function liveFilterGroupsOf(value: unknown): LiveFilterGroup[] {
           : null;
       options.push({
         code: o.code,
-        label: o.label.slice(0, 120),
+        label: o.label.slice(0, MAX_FOOD_NAME),
         count,
         selected: o.selected === true,
       });

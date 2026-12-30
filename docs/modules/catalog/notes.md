@@ -1283,6 +1283,18 @@ and while the stack has no `FOOD_BARCODE_USER_AGENT`.
   published options of `food-contains` and `food-diet`, in the Market's order, each named in the
   asked locale (else the default locale, else English, else the code); the `tree-nuts` group cut
   to the members the Market lists; and the computed diet codes, which the buyer site names itself.
+- **A translated name never stands alone** (30 December 2026, ADR-0068 decision 5): it carries the
+  default-locale name behind it, "شیر / Milk" (`buyerName`, `food-vocabulary.ts`), because a wrong
+  allergen word can hurt somebody and nobody waits for a human translator. It holds for every
+  translation, also a reviewed one, so no lost flag can leave it out. This use case is the only
+  way these words reach a buyer (product page, search filters, preferences, cart, assistant);
+  product specifications skip the Food facts attributes. The product forms of the
+  two panels read the labels themselves and do the same (`withOriginalFoodNames`, `packages/ui`):
+  a person ticks an allergen from the words on the pack.
+  Shown alone, on purpose: the disabled "Seller form preview" of a feature set, where nobody picks
+  anything, and the editor and export of the attribute, which show one label per language. The
+  group "tree nuts", the computed diets and the allergen words of the admin's category preset are
+  texts of the site and the panel, translated under Languages, not labels of these attributes.
 - **Fail safe.** Only codes in shared-kernel `food-facts.ts` and only active, not merged options
   are answered, so an option added by hand never reaches a buyer's profile. A Market without
   published food attributes answers empty lists; a failed unit is 503

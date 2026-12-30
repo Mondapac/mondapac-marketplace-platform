@@ -21,7 +21,11 @@ const LOCALE = /^[a-z]{2,3}(-[A-Z][a-z]{3})?(-[A-Z]{2}|-[0-9]{3})?$/u;
 
 export class FoodVocabularyEntryBody {
   @ApiProperty({ description: 'The fixed code (shared-kernel food-facts.ts).' }) code!: string;
-  @ApiProperty({ description: 'The name in `locale`, else in `defaultLocale`, else English.' })
+  @ApiProperty({
+    description:
+      'The name in `locale` with the name in `defaultLocale` behind it ("شیر / Milk"); without a ' +
+      'translation the name in `defaultLocale`, else English.',
+  })
   name!: string;
 }
 
@@ -76,8 +80,8 @@ export class PublicFoodVocabularyController {
     description:
       "No session needed. The Market's legal allergen list and declared diets, in the order " +
       'the Food facts attributes offer them, the allergen groups (tree nuts) and the computed ' +
-      'diets. Optional `locale`; names fall back to the default locale. A Market without food ' +
-      'data answers empty lists.',
+      'diets. Optional `locale`; a translated name carries the default-locale name behind it, and ' +
+      'names fall back to the default locale. A Market without food data answers empty lists.',
   })
   @ApiQuery({ name: 'locale', required: false, type: String })
   @ApiOkResponse({ type: FoodVocabularyBody })
