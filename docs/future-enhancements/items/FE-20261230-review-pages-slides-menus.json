@@ -1,8 +1,8 @@
 {
   "id": "FE-20261230-review-pages-slides-menus",
   "area": "content",
-  "title": "Approval rules: review of published pages, menus and slides",
-  "desc": "The area Content was meant to cover pages, slides and menus, but only publishing an email text opens a system request. Add the review hook to publishing pages, menus and slides, or decide that they need none. The panel text and the docs page Approval rules then change with it.",
+  "title": "Approval rules: review of published pages, menus, blog and slides",
+  "desc": "The area Content was meant to cover pages, slides and menus, but only publishing an email text opens a system request. Add the review hook to publishing pages, menus, blog posts and slides, or decide that they need none. The panel text and the docs page Approval rules then change with it.",
   "src": "docs/modules/system-requests/notes.md",
   "date": "2026-12-30",
   "trig": "The owner wants a second admin to look at published pages, menus or slides",

@@ -33096,12 +33096,12 @@
       },
       "area-help": {
         "people": "Admins, roles and access.",
-        "money": "Commission, payouts, store credit, points and memberships.",
+        "money": "A seller's own commission rate and payout terms, turning store credit on or off, points corrections over the limit, and memberships. The general commission rate and payout terms are not reviewed here.",
         "delivery": "Delivery rules and fleets.",
         "catalogue": "Categories, attributes and feature sets.",
-        "certification": "Certificate types and the rules for their badges.",
+        "certification": "Certificate types and claim basis policies.",
         "marketplace": "Market settings.",
-        "content": "Publishing email texts. Pages, blog and slides are not reviewed here."
+        "content": "Publishing email texts. Pages, menus, blog and slides are not reviewed here."
       },
       "money-note": "While review is on, money changes always count as high risk.",
       "review-switch": "Review changes in {area}",
@@ -36016,9 +36016,9 @@
       },
       "system-requests-requestId": {
         "title": "System request",
-        "about": "One live change: what changed, who made it, and the value before. Approve it or put the previous value back.",
+        "about": "One change: what was or would be changed, who made it, and the value before.",
         "good": [
-          "The change is live now: approve it to keep it, or put the previous value back.",
+          "When the change is already live, approve it to keep it, or put the previous value back. A change that waits starts only when you approve it.",
           "Which changes need a review is set in Approval rules."
         ],
         "related": [
