@@ -91,6 +91,9 @@ function setUp(
   const fakes = new IdentityFakes();
   /** Sellers whose application `sellers` has purged. */
   const purged = new Set<Id<'Seller'>>();
+  const wasPurged = jest.fn((_context: unknown, sellerId: Id<'Seller'>) =>
+    Promise.resolve(purged.has(sellerId)),
+  );
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
   const units: (UnitOfWorkOptions | undefined)[] = [];
@@ -132,11 +135,10 @@ function setUp(
     clock,
     units,
     purged,
+    wasPurged,
     invite: new InviteSeller(gate, {
       ...common,
-      purgedApplications: {
-        wasPurged: (_context, sellerId) => Promise.resolve(purged.has(sellerId)),
-      },
+      purgedApplications: { wasPurged },
       roles: fakes.roleRepository,
       sellerAccess: fakes.sellerAccessRepository,
       teamAccess: fakes.teamAccessRepository,
@@ -392,6 +394,8 @@ describe.each(TEST_MARKETS)(
       await expect(again()).resolves.toMatchObject({
         error: { code: 'invitation.already-pending' },
       });
+      s.wasPurged.mockRejectedValueOnce(new Error('sellers is down'));
+      await expect(again()).rejects.toThrow('sellers is down');
       s.purged.add(sellerId!);
       await expect(again()).resolves.toEqual({ ok: false, error: { code: 'seller.unknown' } });
       expect(s.fakes.audits).toHaveLength(audits);

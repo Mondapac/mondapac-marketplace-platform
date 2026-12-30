@@ -43,4 +43,4 @@ Amir's application was refused four times because the food licence was missing. 
 | The button is not there | The seller can still apply again without help, or is not refused, or your role cannot approve sellers | Nothing, or ask an admin who can |
 | "This seller can already apply again, or its status changed after the page was opened." | Another admin was faster, or the seller has just applied | Select **Read the page again** |
 | The seller says no email came | The email goes only to the owner's sign-in address | Check the address in **Owner & security**. The seller can apply again without the email |
-| "This seller no longer exists." | The application was not approved and nobody worked on it for a long time, so it was deleted | Ask the seller to sign up again. The same email address works |
+| "This seller no longer exists." | The application was not approved and nobody worked on it for a long time, so it was deleted | Ask the seller to sign up again. The same email address works again shortly after |

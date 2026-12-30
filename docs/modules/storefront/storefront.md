@@ -1236,7 +1236,7 @@ until an admin records the tax adviser's answer. This PR changes neither. The re
     published Privacy policy first.
   - **Owner decision (27 Dec 2026)**: the drafts are approved, no further approval of a lawyer is needed, and
     the team fills the gaps. All gaps of the three drafts are filled except the names and countries of Zoom2u
-    and of the hosting provider. The email provider is Amazon SES in Sydney (owner, 27 Dec 2026). The chosen values that a person may want to change: coupon stays
+    and of the hosting provider. The email provider is Amazon SES in Sydney (owner, 27 Dec 2026). Publish that line only once `mail-sending-ses` is on. The chosen values that a person may want to change: coupon stays
     used when the buyer cancels a paid order (support gives a new one by hand when the seller or we cancel),
     7 years for history, $20 million and $10 million insurance, the loss with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
     says to publish.

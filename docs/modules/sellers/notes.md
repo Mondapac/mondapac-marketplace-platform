@@ -512,7 +512,7 @@ Panel only: no API change, no migration.
 - **Accepted:** the gap of milliseconds between the purge asking `identity` for the last activity and its delete:
   an invitation, or one more application, that an admin records in between is lost with the file, and the
   owner may already have the mail (Hassan, PR 2652). Now that drafting is open to waiting sellers, a product draft, a price
-  or a certificate saved in that gap is lost too. Accepted for the merge: the gap is short, only a never-approved seller silent for
+  or a certificate saved in that gap is lost too. So is what `identity` writes when the purge commits between its question and its write. Accepted for the merge: the gap is short, only a never-approved seller silent for
   months is reached, and the same address can apply again.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
