@@ -50,13 +50,16 @@ class PayoutSplitBody {
   total!: MoneyBody;
 }
 
+const NETTED =
+  'Kept against what the seller owes. Below zero: added, because the platform owed the seller.';
+
 class PayoutRowBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ nullable: true, type: String }) storeName!: string | null;
   @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
   @ApiProperty({ type: MoneyBody, description: 'The seller orders taken.' }) gross!: MoneyBody;
-  @ApiProperty({ type: MoneyBody, description: 'Kept against what the seller owes.' })
+  @ApiProperty({ type: MoneyBody, description: NETTED })
   netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody, description: 'What is transferred: gross less netted.' })
   transfer!: MoneyBody;
@@ -146,6 +149,7 @@ class PayoutPartBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty() partNo!: number;
   @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
+  @ApiProperty({ type: MoneyBody, description: NETTED }) netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody }) transfer!: MoneyBody;
   @ApiProperty({ description: 'The seller orders in this part.' }) orderCount!: number;
   @ApiProperty({
@@ -194,8 +198,8 @@ export class LateTransferBody {
   @ApiProperty({
     type: MoneyBody,
     description:
-      'What the platform owes this seller in total because payouts kept back too much; one figure ' +
-      'for the seller, not for this transfer.',
+      'What the platform owes this seller in total, beside orders not paid yet; the next payout ' +
+      'gives it back. One figure for the seller, not for this transfer.',
   })
   sellerCredit!: MoneyBody;
   @ApiProperty({
@@ -352,7 +356,11 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
   accountReadiness: view.accountReadiness,
   lastBankChangeAt: view.lastBankChangeAt === null ? null : instant(view.lastBankChangeAt),
   bankChangeKnown: view.bankChangeKnown,
-  parts: view.parts.map((part) => ({ ...part, transfer: money(part.transfer) })),
+  parts: view.parts.map((part) => ({
+    ...part,
+    transfer: money(part.transfer),
+    netted: money(part.netted),
+  })),
   history: view.history.map((step) => ({
     state: step.state,
     at: instant(step.at),
@@ -420,7 +428,7 @@ export class OwnPayoutBody {
   })
   status!: string;
   @ApiProperty({ type: MoneyBody }) gross!: MoneyBody;
-  @ApiProperty({ type: MoneyBody, description: 'Kept against what the seller owed.' })
+  @ApiProperty({ type: MoneyBody, description: NETTED })
   netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody }) transfer!: MoneyBody;
   @ApiProperty({

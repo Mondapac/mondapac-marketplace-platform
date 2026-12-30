@@ -683,7 +683,8 @@ model CommissionPayoutsPayout {
   currency              String    @db.Char(3)
   /// E: the sum of the items; netted + transfer (CHECK).
   grossMinor            BigInt    @map("gross_minor")
-  /// N = min(E, the seller's receivable): kept by the platform against what the seller owes.
+  /// N = min(E, the seller's receivable): kept by the platform against what the seller owes. Below
+  /// zero it is what the platform owed the seller and this payout gives back; then E may be 0.
   nettedMinor           BigInt    @map("netted_minor")
   /// T = E - N: what payments transfers; zero only for a payout settled by netting.
   transferMinor         BigInt    @map("transfer_minor")

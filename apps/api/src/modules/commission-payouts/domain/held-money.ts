@@ -47,8 +47,8 @@ export interface OpenMoney {
 
 export interface SellerMoney {
   readonly open: readonly OpenMoney[];
-  /** What the seller owes the platform now. */
-  readonly receivable: bigint;
+  /** What the seller owes the platform now; below zero, what the next payout gives back. */
+  readonly balance: bigint;
 }
 
 export interface ActiveHold {
@@ -129,8 +129,9 @@ export function heldRows({ holds, blocked, sellers, orders, now }: HeldFacts): H
       const open = (money?.open ?? [])
         .filter((item) => !byOrder.has(item.sellerOrderId))
         .reduce((sum, item) => sum + item.net, 0n);
-      // The run takes what the seller owes out of the payout, so that part is not held for them.
-      const left = open - (money?.receivable ?? 0n);
+      // The run takes what the seller owes out of the payout, so that part is not held for them, and
+      // adds what the platform owes them.
+      const left = open - (money?.balance ?? 0n);
       amountMinor = left > 0n ? left : 0n;
     }
     return {
@@ -158,12 +159,13 @@ export function heldRows({ holds, blocked, sellers, orders, now }: HeldFacts): H
       .filter((item) => isDue(item, now)) as (OpenMoney & {
       readonly eligibleAt: Temporal.Instant;
     })[];
-    const amountMinor = due.reduce((sum, item) => sum + item.net, 0n) - money.receivable;
+    const amountMinor = due.reduce((sum, item) => sum + item.net, 0n) - money.balance;
     if (amountMinor <= 0n) continue;
+    // Money the platform owes beside the orders has no day of its own: it counts as due now.
     const since = due.reduce(
       (oldest, item) =>
         item.eligibleAt.epochNanoseconds < oldest.epochNanoseconds ? item.eligibleAt : oldest,
-      due[0]!.eligibleAt,
+      now,
     );
     rows.push({
       key: `seller:${sellerId}`,

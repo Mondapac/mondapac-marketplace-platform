@@ -3,7 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
-import { BALANCE_TOO_LOW, isSettled, moveTo, type Payout } from '../domain/payout';
+import { BALANCE_TOO_LOW, moveTo, owesInvoice, type Payout } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
   alertFailure,
@@ -13,7 +13,7 @@ import {
 } from './payout-failures';
 import { coversInstructing } from './payout-funding';
 import { alertTransferUnmatched, applyUnownedTransfer } from './late-transfer-flow';
-import { sendWithRecheck } from './payout-run-flow';
+import { askAboutFenced, sendWithRecheck } from './payout-run-flow';
 import { followSplit, reopenSlot, type Stale } from './split-flow';
 import type { TransferLookup } from './ports/payout-gateways';
 import type { VoidedPart } from './ports/payout.repository';
@@ -107,7 +107,7 @@ async function settleInUnit(
   let payout = current;
   const step = async (next: Payout): Promise<boolean> => {
     if (!(await deps.payouts.change(market, payout, next))) return false;
-    if (isSettled(next.state)) await deps.documents.oweInvoice(market, next, now);
+    if (owesInvoice(next)) await deps.documents.oweInvoice(market, next, now);
     payout = next;
     return (await followSplit(deps, context, next, now)).ok;
   };
@@ -479,6 +479,20 @@ async function reconcileOne(
     // payments never saw the key: the first call is still ours to make, when the platform's
     // balance covers it. If it does not until the timeout, the key is fenced and the slot reopens.
     if (!(await covers())) {
+      counts.waiting += 1;
+      return;
+    }
+    // As the run asks before it plans: a given-up transfer may have shown up since. While one is in
+    // doubt, or was posted as a debt after this payout was planned without it, nothing is sent; past
+    // the timeout this key is fenced and the run plans again.
+    const fenced = await askAboutFenced(deps, context, payout.sellerId);
+    if (
+      fenced === 'unavailable' ||
+      fenced.inDoubtSince !== null ||
+      fenced.notClear.some(
+        ({ postedAt }) => postedAt !== null && Temporal.Instant.compare(postedAt, since) >= 0,
+      )
+    ) {
       counts.waiting += 1;
       return;
     }

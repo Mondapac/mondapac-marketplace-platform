@@ -20,6 +20,8 @@ import {
   type OwnPayout,
   type OwnPayoutRow,
   type PayoutMoney,
+  isGivenBack,
+  givenBack,
 } from '../payout-types.ts';
 import type { OptionalColumn } from './payouts-columns.ts';
 
@@ -102,7 +104,9 @@ export function PayoutsTable({
         const kept =
           BigInt(row.netted.amountMinor) > 0n && statusOf(row) !== 'settled'
             ? th('kept', { amount: money(row.netted) })
-            : null;
+            : isGivenBack(row.netted.amountMinor)
+              ? th('given-back', { amount: money(givenBack(row.netted)) })
+              : null;
         return (
           <span className="flex flex-col lg:items-end">
             <span className="font-medium">{money(row.transfer)}</span>
@@ -115,7 +119,9 @@ export function PayoutsTable({
       case 'gross':
         return money(row.gross);
       case 'netted':
-        return money(row.netted);
+        return isGivenBack(row.netted.amountMinor)
+          ? th('given-back', { amount: money(givenBack(row.netted)) })
+          : money(row.netted);
       case 'created':
         return when(row.createdAt);
       case 'updated':

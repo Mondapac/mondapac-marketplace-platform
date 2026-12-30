@@ -507,7 +507,7 @@ export class SellerPayoutsController {
     description:
       '`format` is csv (default) or xlsx. `columns` is the comma-separated optional columns in ' +
       `the order shown (${OWN_PAYOUT_EXPORT_COLUMNS.join(', ')}; headers Earned, Kept against ` +
-      'what you owed, Created on, Updated on). The base headers are always there: Payout ID, ' +
+      'what you owed (minus: added), Created on, Updated on). The base headers are always there: Payout ID, ' +
       'Status, Amount, Currency, Payout on (slotAt). Dates are ISO 8601 in the store zone with ' +
       'its offset (for example 2026-11-06T01:00:00+10:00; UTC while the store has no zone); ' +
       'amounts are decimals of the currency. The file follows the list sort (default slot ' +
