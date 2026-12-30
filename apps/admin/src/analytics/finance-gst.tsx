@@ -40,37 +40,39 @@ function Amounts({ kpis, titleId }: { readonly kpis: TaxKpis; readonly titleId: 
   const name = 'py-3 pe-4 text-start align-top font-normal text-fg';
   const amount = 'py-3 text-end align-top font-medium tabular-nums text-fg';
   return (
-    <table className="w-full text-sm" aria-labelledby={titleId}>
-      <thead className="sr-only">
-        <tr>
-          <th scope="col">{t('col.item')}</th>
-          <th scope="col">{t('col.amount')}</th>
-        </tr>
-      </thead>
-      <tbody>
-        {rows.map(([id, label, value]) => (
-          <tr key={id} className="border-b border-line-row">
-            <th scope="row" className={name}>
-              {label}
-            </th>
-            <td className={amount}>{value}</td>
+    <div className="min-w-0 overflow-x-auto">
+      <table className="w-full text-sm" aria-labelledby={titleId}>
+        <thead className="sr-only">
+          <tr>
+            <th scope="col">{t('col.item')}</th>
+            <th scope="col">{t('col.amount')}</th>
           </tr>
-        ))}
-      </tbody>
-      <tfoot>
-        <tr>
-          <th scope="row" className={`${name} font-semibold`}>
-            {t(isRefund ? 'refund-due' : 'to-pay')}
-            {incomplete && toPay !== null ? (
-              <span className="block text-xs font-normal text-fg-muted">{tax('incomplete')}</span>
-            ) : null}
-          </th>
-          <td className={`${amount} font-semibold`}>
-            {text(isRefund ? negated(toPay) : toPay, t('unknown'))}
-          </td>
-        </tr>
-      </tfoot>
-    </table>
+        </thead>
+        <tbody>
+          {rows.map(([id, label, value]) => (
+            <tr key={id} className="border-b border-line-row">
+              <th scope="row" className={name}>
+                {label}
+              </th>
+              <td className={amount}>{value}</td>
+            </tr>
+          ))}
+        </tbody>
+        <tfoot>
+          <tr>
+            <th scope="row" className={`${name} font-semibold`}>
+              {t(isRefund ? 'refund-due' : 'to-pay')}
+              {incomplete && toPay !== null ? (
+                <span className="block text-xs font-normal text-fg-muted">{tax('incomplete')}</span>
+              ) : null}
+            </th>
+            <td className={`${amount} font-semibold`}>
+              {text(isRefund ? negated(toPay) : toPay, t('unknown'))}
+            </td>
+          </tr>
+        </tfoot>
+      </table>
+    </div>
   );
 }
 
