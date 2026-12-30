@@ -440,7 +440,7 @@ describe.each([
     files = { ...deps.objectStore, get: () => Promise.resolve(Buffer.from('other')) };
     expect(await download(1)).toMatchObject({ error: { code: 'month-end.file-damaged' } });
     files = { ...deps.objectStore, get: () => Promise.resolve(null) };
-    expect(await download(1)).toMatchObject({ error: { code: 'month-end.file-unavailable' } });
+    expect(await download(1)).toMatchObject({ error: { code: 'month-end.file-damaged' } });
     files = {
       ...deps.objectStore,
       get: () => Promise.reject(new ObjectStoreUnavailableError()),

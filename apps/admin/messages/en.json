@@ -20913,7 +20913,7 @@
       "again": "Create again",
       "of": "Create package: {month}",
       "of-again": "Create again: {month}",
-      "just-made": "You got an answer for this month a few minutes ago. Try again in 5 minutes.",
+      "just-made": "This month was looked at a few minutes ago. Try again in 5 minutes.",
       "done": "The package is being made. This takes a minute or two.",
       "already": "A package of this month is being made already.",
       "denied": "Your role cannot create month end packages.",
@@ -20927,7 +20927,7 @@
       "done": "The package was downloaded.",
       "denied": "Your role cannot download month end packages.",
       "purged": "This file was deleted, because the time to keep it is over.",
-      "damaged": "This file is not the one we saved, so it was not downloaded. Create the package again, and tell support.",
+      "damaged": "This file is missing or damaged, so it was not downloaded. Create the package again, and tell support.",
       "unavailable": "The file could not be downloaded. Try again."
     },
     "waiting": "The package is being made. This takes a minute or two, and this page shows it when it is ready.",

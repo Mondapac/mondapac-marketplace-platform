@@ -42,8 +42,8 @@ export interface MonthEndDownload {
 }
 
 /**
- * `purged`: the time to keep it is over. `file-unavailable`: the storage did not answer or has no such file.
- * `file-damaged`: it is not the file that was written, so nobody gets it.
+ * `purged`: the time to keep it is over. `file-unavailable`: the storage did not answer.
+ * `file-damaged`: it is gone or not the file that was written, so nobody gets it; the month can be made again.
  */
 export type DownloadMonthEndFailure =
   | AccessDenied
@@ -99,17 +99,21 @@ export class DownloadMonthEnd extends UseCase<
     if (row === null || row.file === null) return err({ code: 'month-end.not-found' });
     if (row.purgedAt !== null) return err({ code: 'month-end.purged' });
     let bytes: Buffer | null = null;
+    let answered = true;
     try {
       bytes = await objectStore.get(row.file.objectKey);
     } catch {
+      answered = false;
       // Told below, like a file that is not there.
     }
-    const problem =
-      bytes === null
-        ? 'month-end.file-unavailable'
-        : createHash('sha256').update(bytes).digest('hex') === row.file.sha256
-          ? null
-          : 'month-end.file-damaged';
+    // A file that is gone does not come back by trying again: like a damaged one, it is made again.
+    const good =
+      bytes !== null && createHash('sha256').update(bytes).digest('hex') === row.file.sha256;
+    const problem = !answered
+      ? 'month-end.file-unavailable'
+      : good
+        ? null
+        : 'month-end.file-damaged';
     if (bytes === null || problem !== null) {
       this.#logger.error({
         msg: 'reporting.month-end-download',

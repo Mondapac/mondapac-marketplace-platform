@@ -221,7 +221,7 @@ export class MonthEndController {
   @ApiGoneResponse({ ...ERROR, description: 'month-end.purged: the time to keep it is over' })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'month-end.file-damaged: not the file that was written',
+    description: 'month-end.file-damaged: gone, or not the file that was written',
   })
   @ApiMonthEnd()
   async download(

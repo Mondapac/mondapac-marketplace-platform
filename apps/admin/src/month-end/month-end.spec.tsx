@@ -294,7 +294,7 @@ describe('Month end: the file', () => {
   it.each([
     [200, 'text/html', 'The file could not be downloaded. Try again.'],
     [403, 'application/json', 'Your role cannot download month end packages.'],
-    [409, 'application/json', /^This file is not the one we saved/],
+    [409, 'application/json', /^This file is missing or damaged/],
     [410, 'application/json', /^This file was deleted/],
     [503, 'application/json', 'The file could not be downloaded. Try again.'],
   ])('saves nothing when the answer is not the file (%s %s)', async (status, type, text) => {

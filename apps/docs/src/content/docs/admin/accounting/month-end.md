@@ -83,7 +83,7 @@ We keep the files of each version for 7 years, counted from the day it was made.
 | **We are still reading older orders into the reports** | Try again later. This happens after a new release or a new market |
 | **Two of our books do not agree for this month** | There is no package, because its figures could be wrong. Look at [Money checks](/admin/accounting/money-checks/), and tell support if nothing is open there |
 | **The place where we keep the files does not answer** | Try again later |
-| **This file is not the one we saved** | We did not give it to you. Select **Create again** to get a new file, and tell support |
+| **This file is missing or damaged** | We did not give it to you. Select **Create again** to get a new file, and tell support |
 | There is no **Download** button | Your role cannot download packages, or the files were deleted because their time is over |
 
 The package is not a tax return, and it is not in the format of an accounting program such as Xero or MYOB. Your accountant can import the CSV files by hand.
