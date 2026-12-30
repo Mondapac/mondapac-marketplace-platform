@@ -162,6 +162,7 @@ const groupOf = (row: NonNullable<TranslationGroupPageRow['group']>): Translatio
     approvableByYou: (status === 'needs-approval' && !row.mine) || row.aiDraft !== null,
     aiDraft: marksOf(row.aiDraft),
     aiWords: row.aiWords,
+    needsHumanReview: row.needsHumanReview,
   };
 };
 
@@ -194,6 +195,7 @@ interface Row {
   readonly aiNote: string | null;
   readonly approvedByAccountId: string | null;
   readonly approvedByOrder: string | null;
+  readonly needsHumanReview: boolean;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -222,6 +224,7 @@ const recordOf = (row: Row): TranslationRecord => ({
   // left it there.
   approvedByOrder:
     row.aiModel === null || row.approvedByAccountId !== null ? null : row.approvedByOrder,
+  needsHumanReview: row.needsHumanReview,
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
 });
@@ -241,6 +244,7 @@ const rowData = (market: MarketContext, record: TranslationRecord) => ({
   ...authorData(record),
   approvedByAccountId: record.approvedByAccountId,
   approvedByOrder: record.approvedByOrder ?? null,
+  needsHumanReview: record.needsHumanReview,
   createdAt: toDate(record.createdAt),
   updatedAt: toDate(record.updatedAt),
 });
@@ -745,6 +749,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
         'english-changed': counts.englishChanged,
         all: counts.all,
         'my-edits': counts.myEdits,
+        'human-review': counts.humanReview,
       },
       groups: rows.flatMap((row) => (row.group === null ? [] : [groupOf(row.group)])),
     };
@@ -834,6 +839,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
                   (row.status === 'needs-approval' && !row.mine) || row.aiDraft !== null,
                 aiDraft: marksOf(row.aiDraft),
                 aiWords: row.aiWords,
+                needsHumanReview: row.needsHumanReview,
               },
             ],
       ),
@@ -999,6 +1005,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
       state: 'active',
       kind: { in: [...query.kinds] },
       ...(query.area === null ? {} : { area: bindable(query.area) }),
+      ...(query.humanReview
+        ? {
+            translations: {
+              some: { marketId: market.marketId, language: query.language, needsHumanReview: true },
+            },
+          }
+        : {}),
     };
     const [total, keys] = await Promise.all([
       db.languagesTranslationKey.count({ where }),
@@ -1157,6 +1170,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
         ...authorData(change),
         approvedByAccountId: change.approvedByAccountId,
         approvedByOrder: change.approvedByOrder ?? null,
+        needsHumanReview: change.needsHumanReview,
         version: change.expectedVersion + 1,
         updatedAt: toDate(change.at),
       },
@@ -1164,6 +1178,35 @@ export class PrismaTranslationRepository implements TranslationRepository {
     if (updated.count !== 1) return false;
     await this.appendRevision(market, revision);
     return true;
+  }
+
+  async markHumanReviewed(
+    market: MarketContext,
+    id: Id<'Translation'>,
+    expectedVersion: number,
+  ): Promise<boolean> {
+    // The version stays: the text is the same, so a file or a page that holds it is not out of date.
+    const marked = await this.prisma.tx(market).languagesTranslation.updateMany({
+      where: { marketId: market.marketId, id, version: expectedVersion, needsHumanReview: true },
+      data: { needsHumanReview: false },
+    });
+    return marked.count === 1;
+  }
+
+  async humanReviewCounts(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, number>> {
+    const rows = await this.prisma.tx(market).languagesTranslation.groupBy({
+      by: ['language'],
+      where: {
+        marketId: market.marketId,
+        needsHumanReview: true,
+        translationKey: { kind: { in: [...kinds] }, state: 'active' },
+      },
+      _count: { _all: true },
+    });
+    return new Map(rows.map((row) => [row.language, row._count._all]));
   }
 
   async reviewedTexts(

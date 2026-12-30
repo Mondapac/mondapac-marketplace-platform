@@ -184,6 +184,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       status: 'reviewed',
       englishFingerprint: manifest.keys.find((entry) => entry.key === key)?.fingerprint ?? '',
       sensitive: false,
+      needsHumanReview: false,
       version: 1,
       authorAccountId: ADMIN,
       ai: null,
@@ -616,19 +617,14 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(await judgedRelease()).toBeNull();
     });
 
-    it('lets a person write a text that only people translate, also in the words of the draft', async () => {
-      manifest = manifestOf(101, { ...SITE, badge: { name: 'Halal' } });
-      storeLive('fa', 'badge.name', 'حلال', {
-        authorAccountId: null,
-        ai: { model: 'm', run: 'r', doubts: [], note: null },
-        approvedByAccountId: OTHER,
-      });
+    it('keeps the flag "Needs human review" on a text that it takes back, and sets it for a new claim', async () => {
+      const ai = { model: 'm', run: 'r', doubts: [], note: null };
+      const approved = { authorAccountId: null, ai, approvedByAccountId: OTHER };
+      storeLive('fa', 'header.search', 'جستجوی حلال', approved);
       ok(await sync());
-      const own = { language: 'fa', key: 'badge.name', expectedVersion: 2 };
-      expect(failure(await approve(own))).toEqual({ code: 'translations.human-only' });
-      expect(ok(await save({ ...own, text: 'حلال' })).row.status).toBe('needs-approval');
-      expect(failure(await approve({ ...own, expectedVersion: 3 }, admin()))).toEqual({
-        code: 'translations.own-text',
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'draft',
+        needsHumanReview: true,
       });
     });
 

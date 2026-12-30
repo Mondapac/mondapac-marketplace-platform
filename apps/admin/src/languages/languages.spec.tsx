@@ -63,12 +63,12 @@ const gateOf = (over: Partial<LanguageGate> = {}): LanguageGate => ({
   ready: false,
   checksLeft: 4,
   checks: [
-    { id: 'site-text', done: false, progress: { done: 1512, total: 1728 } },
-    { id: 'buyer-emails', done: true, progress: { done: 139, total: 139 } },
-    { id: 'fixed-lists', done: false, progress: { done: 32, total: 50 } },
-    { id: 'claim-words', done: true, progress: null },
-    { id: 'legal-pages', done: false, progress: { done: 3, total: 4 } },
-    { id: 'native-review', done: false, progress: null },
+    { id: 'site-text', done: false, required: true, progress: { done: 1512, total: 1728 } },
+    { id: 'buyer-emails', done: true, required: true, progress: { done: 139, total: 139 } },
+    { id: 'fixed-lists', done: false, required: true, progress: { done: 32, total: 50 } },
+    { id: 'claim-words', done: true, required: true, progress: null },
+    { id: 'legal-pages', done: false, required: true, progress: { done: 3, total: 4 } },
+    { id: 'native-review', done: false, required: false, progress: null },
   ],
   fixedLists: [{ list: 'categories', total: 50, translated: 32 }],
   legalPages: [
@@ -357,8 +357,10 @@ describe('LanguagePanel', () => {
     expect(screen.getByText('4 checks left.')).toBeTruthy();
     expect(screen.getByText('1,512 of 1,728 · 216 left')).toBeTruthy();
     expect(screen.getByText('64%')).toBeTruthy();
-    expect(screen.getAllByText('Not done')).toHaveLength(4);
+    expect(screen.getAllByText('Not done')).toHaveLength(3);
     expect(screen.getAllByText('Done')).toHaveLength(2);
+    // The native review stops nothing, and the page says plainly that nobody signed it.
+    expect(screen.getByText('Not reviewed by a native reader')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Open in Translations' }).getAttribute('href')).toBe(
       '/content/translations?language=fa',
     );
@@ -368,7 +370,7 @@ describe('LanguagePanel', () => {
     );
   });
 
-  it('publishes a ready language with the version it saw, after the summary', async () => {
+  it('publishes a language without a native review only when the admin says so', async () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: null } });
     render(
       wrap(
@@ -384,15 +386,42 @@ describe('LanguagePanel', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/two-step code/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    expect(within(dialog).getByText(/No native reader has signed this language/)).toBeTruthy();
+    const confirm = within(dialog).getByRole<HTMLButtonElement>('button', { name: 'Publish' });
+    expect(confirm.disabled).toBe(true);
+    fireEvent.click(
+      within(dialog).getByRole('checkbox', { name: 'Publish without a native review' }),
+    );
+    fireEvent.click(confirm);
     await waitFor(() =>
       expect(call).toHaveBeenCalledWith(
         'POST',
         'languages/admin/languages/fa/publish',
-        { expectedVersion: 3 },
+        { expectedVersion: 3, withoutNativeReview: true },
         'csrf',
       ),
     );
+  });
+
+  it('asks nothing more when a native reader signed the language', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { language: null } });
+    const nativeReview = { signedAt: '2026-12-05T01:00:00Z', byYou: false };
+    render(
+      wrap(
+        <LanguagePanel
+          initial={persian}
+          initialGate={{ ...readyGate, nativeReview }}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).queryByRole('checkbox')).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Publish' }));
+    await waitFor(() => expect(call.mock.calls[0]?.[2]).toEqual({ expectedVersion: 3 }));
   });
 
   it('shows why the server refused a publish, in the dialog', async () => {
@@ -412,6 +441,7 @@ describe('LanguagePanel', () => {
       ),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Publish without a native review' }));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Publish' }));
     expect(await screen.findByText(/Some checks are not done yet/)).toBeTruthy();
   });

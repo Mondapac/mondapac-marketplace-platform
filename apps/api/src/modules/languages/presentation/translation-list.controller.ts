@@ -66,7 +66,7 @@ export class AdminTranslationListController {
       'Needs languages.translation.edit. `language` is required (an added language, not the default). Keys with the same English text and the same ' +
       'translation are one row (`uses` counts them; `keys` holds each key with its version). ' +
       'Views (`view`: to-translate, the default, needs-approval, english-changed, all, ' +
-      'my-edits) with counts; filters `area`, `kind`, `status`, `claim=yes`, `placeholders=yes`, ' +
+      'my-edits, human-review: texts a specialist translator still has to look at) with counts; filters `area`, `kind`, `status`, `claim=yes`, `placeholders=yes`, ' +
       '`doubt=yes` (AI drafts with a doubt), `unedited=yes` (AI words that a person approved and nobody ' +
       'edited since); `q` ' +
       'searches keys, English and translation; sort area (default), uses, updated or english; ' +
@@ -123,6 +123,7 @@ export class AdminTranslationListController {
         approvableByYou: row.approvableByYou,
         aiDraft: marksBody(row.aiDraft),
         newClaim: row.newClaim,
+        needsHumanReview: row.needsHumanReview,
       })),
       total: page.total,
       page: page.page,
@@ -187,7 +188,7 @@ export class AdminTranslationListController {
     description:
       'Needs languages.translation.edit. `format` is csv (default) or xlsx. `columns` is the ' +
       `optional columns in the order shown (${TRANSLATION_EXPORT_COLUMNS.join(', ')}); area, ` +
-      'English, translation, uses and status are always there. The rows are `ids` (the ids of ' +
+      'English, translation, uses, status and Needs human review are always there. The rows are `ids` (the ids of ' +
       'rows, comma-separated, at most 200) or the selector keys of the list, at most 10,000 ' +
       '(more: batch.too-large). CSV: a text cell that starts with = + - @ gets a leading quote.',
   })

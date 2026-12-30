@@ -36,6 +36,7 @@ const FA: TranslationLanguage = {
   direction: 'rtl',
   state: 'draft',
   percent: 87,
+  humanReview: 12,
 };
 const AR: TranslationLanguage = {
   code: 'ar',
@@ -44,6 +45,7 @@ const AR: TranslationLanguage = {
   direction: 'rtl',
   state: 'published',
   percent: 10,
+  humanReview: 12,
 };
 
 const row = (id: string, over: Partial<TranslationRow> = {}): TranslationRow => ({
@@ -61,6 +63,7 @@ const row = (id: string, over: Partial<TranslationRow> = {}): TranslationRow => 
   approvableByYou: false,
   newClaim: false,
   aiDraft: null,
+  needsHumanReview: false,
   ...over,
 });
 
@@ -118,6 +121,7 @@ const saved = (key: string, version: number, text: string) => ({
       approvableByYou: false,
       newClaim: false,
       aiDraft: null,
+      needsHumanReview: false,
       sensitive: false,
     },
   },
@@ -334,6 +338,59 @@ describe('Translations list', () => {
     unmount();
     mount([TRANSLATION_EDIT_PERMISSION, TRANSLATION_APPROVE_PERMISSION]);
     expect((await screen.findAllByText(/Needs second approval/)).length).toBeGreaterThan(0);
+  });
+
+  it('counts the texts that need human review and marks one as reviewed at the version shown', async () => {
+    const flagged = row('header.search', {
+      english: 'Search',
+      status: 'reviewed',
+      text: 'جستجو',
+      needsHumanReview: true,
+      keys: [
+        { key: 'header.search', version: 4 },
+        { key: 'nav.search', version: 2 },
+      ],
+    });
+    const usual = call.getMockImplementation();
+    call.mockImplementation((method, path, ...rest) => {
+      const p = String(path);
+      if (method === 'POST') {
+        return Promise.resolve({ ok: true, status: 200, body: { marked: 2, skipped: 0 } } as never);
+      }
+      if (/translation-list\?/.test(p)) {
+        const body = { language: 'fa', items: [flagged], total: 1, page: 1, pageSize: 25 };
+        return Promise.resolve({
+          ok: true,
+          status: 200,
+          body: { ...body, paging: 'pages', hasNext: false, counts: {}, areas: [] },
+        } as never);
+      }
+      return usual?.(method, path, ...rest) as never;
+    });
+    mount([TRANSLATION_EDIT_PERMISSION, TRANSLATION_APPROVE_PERMISSION]);
+    expect(await screen.findByText(/12 need human review/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Needs human review/ })).toBeTruthy();
+    click((await screen.findAllByRole('button', { name: /Actions for Search/ }))[0] as HTMLElement);
+    click(await screen.findByRole('menuitem', { name: 'Mark as reviewed…' }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('جستجو')).toBeTruthy();
+    expect(within(dialog).getByText(/does not approve or publish/)).toBeTruthy();
+    click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+    await waitFor(() =>
+      expect(call).toHaveBeenCalledWith(
+        'POST',
+        'languages/admin/translations/human-reviewed',
+        {
+          language: 'fa',
+          keys: [
+            { key: 'header.search', expectedVersion: 4 },
+            { key: 'nav.search', expectedVersion: 2 },
+          ],
+        },
+        'csrf-1',
+      ),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('opens the language menu with the languages own names', async () => {

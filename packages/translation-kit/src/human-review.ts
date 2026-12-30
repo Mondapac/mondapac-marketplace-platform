@@ -1,13 +1,15 @@
+import type { DraftDoubt } from './draft-checks';
+
 /**
- * Texts that only people translate (ADR-0068 decision 5, ADR-0019 R10): the legal pages and what a user
- * agrees to or declares, and the texts that are the badge of a certificate, name its type or say its
- * state. No AI draft of them is ever made: the draft tools leave them out and the import of AI drafts
- * refuses them.
+ * Texts whose AI translation a specialist human translator still has to read (ADR-0068 decision 5): what a
+ * user agrees to or declares, consent and cookies, and the texts that are the badge of a certificate, name
+ * its type or say its state. An AI draft of them carries the flag "Needs human review", which stops nothing.
+ * It stays after the approval, until a person edits the text or marks it as reviewed.
  *
  * An entry that ends with a dot covers every key below it; any other entry is one key. A new text of
  * this sort adds its key here in the same pull request; taking one away needs a security review.
  */
-export const HUMAN_ONLY_KEYS: readonly string[] = [
+export const HUMAN_REVIEW_KEYS: readonly string[] = [
   // Legal pages, consent and declarations.
   'legal.',
   'account.auth.agree',
@@ -17,9 +19,12 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'account.food.consent-2',
   'checkout.agree-account',
   'checkout.agree-order',
+  'consent.',
+  'cookies.',
   'info-page.english-only',
   'info-page.english-only-links',
   'popup.sign-up.agree',
+  'review-policy.',
   'sell.form.privacy-notice',
   'sell.form.terms-later',
   'seller-panel.certification.form.declaration.text',
@@ -47,20 +52,33 @@ export const HUMAN_ONLY_KEYS: readonly string[] = [
   'sellers.certificate-checked',
 ];
 
-/** The names of certificate types: people choose their words (ADR-0019 R10). */
+/** The names of the certificate types. */
 export const CERTIFICATE_NAMES: readonly string[] = ['Halal', 'Kosher', 'Vegan', 'Organic'];
 
-export const isHumanOnlyKey = (key: string): boolean =>
-  HUMAN_ONLY_KEYS.some((entry) => (entry.endsWith('.') ? key.startsWith(entry) : key === entry));
+export const isHumanReviewKey = (key: string): boolean =>
+  HUMAN_REVIEW_KEYS.some((entry) => (entry.endsWith('.') ? key.startsWith(entry) : key === entry));
 
-/** Whether only people translate a text: by its key, or because it is nothing but a certificate type's name. */
-export function isHumanOnlyText({
+/** The doubts that a specialist has to settle: a claim, a certificate, or another meaning. */
+const REVIEW_DOUBTS: readonly DraftDoubt[] = ['claim', 'new-claim', 'certificate-name', 'meaning'];
+
+/**
+ * Whether an AI draft carries the flag "Needs human review": by its key, because it is nothing but the name
+ * of a certificate type, or by its doubts. `doubts` are the ones of the draft's own checks (the Check
+ * column), with those that `recheckDraft` and the claim words find.
+ */
+export function needsHumanReview({
   key,
   english,
+  doubts,
 }: {
   readonly key: string;
   readonly english: string;
+  readonly doubts: readonly DraftDoubt[];
 }): boolean {
   const words = english.trim().toLowerCase();
-  return isHumanOnlyKey(key) || CERTIFICATE_NAMES.some((name) => name.toLowerCase() === words);
+  return (
+    isHumanReviewKey(key) ||
+    CERTIFICATE_NAMES.some((name) => name.toLowerCase() === words) ||
+    doubts.some((doubt) => REVIEW_DOUBTS.includes(doubt))
+  );
 }

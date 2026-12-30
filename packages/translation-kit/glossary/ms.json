@@ -1,6 +1,6 @@
 {
   "Cart": ["Troli"],
-  "Checkout": ["Daftar keluar", "pembayaran"],
+  "Checkout": ["Pembayaran"],
   "Order": ["Pesanan"],
   "Buyer": ["Pembeli"],
   "Customer": ["Pelanggan"],

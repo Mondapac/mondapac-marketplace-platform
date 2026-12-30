@@ -251,6 +251,8 @@ model LanguagesTranslation {
   approvedByAccountId String?  @map("approved_by_account_id") @db.Uuid
   /// The order of the owner that made an AI text of the release live, when no person approved it.
   approvedByOrder     String?  @map("approved_by_order") @db.VarChar(40)
+  /// A specialist human translator still has to look at the text (ADR-0068 decision 5). It stops nothing.
+  needsHumanReview    Boolean  @default(false) @map("needs_human_review")
   createdAt           DateTime @map("created_at") @db.Timestamptz(6)
   updatedAt           DateTime @map("updated_at") @db.Timestamptz(6)
 

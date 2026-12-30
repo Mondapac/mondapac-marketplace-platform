@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import type {
   AddableLanguageView,
@@ -62,12 +62,17 @@ export class LanguageHistoryEntryBody {
   @ApiProperty({ type: String, nullable: true, description: 'The turn-off reason' })
   reason!: string | null;
   @ApiProperty({ format: 'date-time' }) changedAt!: string;
-  @ApiProperty({ type: String, nullable: true, description: 'Null for a change by the owner’s order' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null for a change by the owner’s order',
+  })
   changedByAccountId!: string | null;
   @ApiProperty({
     type: String,
     nullable: true,
-    description: 'The order of the owner of the platform that a release brought, instead of an admin',
+    description:
+      'The order of the owner of the platform that a release brought, instead of an admin',
   })
   changedByOrder!: string | null;
 }
@@ -83,6 +88,12 @@ export class AddLanguageRequest {
 
 export class PublishLanguageRequest {
   @ApiProperty({ description: 'The version the admin saw' }) expectedVersion!: number;
+  @ApiPropertyOptional({
+    description:
+      'True: the admin was told that no native reader reviewed the language, and publishes it anyway. ' +
+      'Needed while the native-review check is not done',
+  })
+  withoutNativeReview?: boolean;
 }
 
 export class TurnOffLanguageRequest {

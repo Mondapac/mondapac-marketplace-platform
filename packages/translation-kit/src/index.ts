@@ -32,6 +32,7 @@ export type {
 } from './draft-checks';
 export {
   AI_DRAFT_COLUMNS,
+  HUMAN_REVIEW_COLUMN,
   AI_SOURCE_NAME,
   aiDraftColumn,
   glossaryFor,
@@ -51,7 +52,12 @@ export {
   type Reading,
   type Verdict,
 } from './draft-job';
-export { CERTIFICATE_NAMES, HUMAN_ONLY_KEYS, isHumanOnlyKey, isHumanOnlyText } from './human-only';
+export {
+  CERTIFICATE_NAMES,
+  HUMAN_REVIEW_KEYS,
+  isHumanReviewKey,
+  needsHumanReview,
+} from './human-review';
 export { checkTranslation, describePlaceholders, shapeOf } from './icu';
 export { translatorNote } from './notes';
 export { PAGE_FILE_COLUMNS, PageFileError, pageTextsOf, type PageTexts } from './page-texts';

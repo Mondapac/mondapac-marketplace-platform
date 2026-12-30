@@ -88,7 +88,7 @@ export type GateFailure =
   | { readonly code: 'languages.legal-pages-unavailable' }
   /** The English of a legal page is not the one the admin was shown: they look again. */
   | { readonly code: 'languages.legal-english-changed' }
-  /** The language is already signed off by a native reviewer, or was published before. */
+  /** The language is already signed off by a native reviewer. */
   | { readonly code: 'languages.native-review-done' }
   | SignOffFileRefusal
   | { readonly code: 'access.unavailable' };
@@ -186,7 +186,6 @@ async function readGates(
           legalEnglish,
           signedEnglish: legalSignOff?.pages ?? null,
           nativeReviewSigned: native !== null,
-          everPublished: row.firstPublishedAt !== null,
         });
         reads.set(language, {
           row,
@@ -565,7 +564,6 @@ export async function signNativeReview(
     async () => {
       const row = await deps.languages.find(context.market, language.value);
       if (row === null) return err({ code: 'languages.not-found' });
-      if (row.firstPublishedAt !== null) return err({ code: 'languages.native-review-done' });
       const added = await deps.signOffs.addNativeReview(context.market, {
         id: deps.ids.next<'NativeReview'>(),
         languageId: row.id,

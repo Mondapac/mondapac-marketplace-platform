@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-claim-words-second-group",
+  "area": "content",
+  "title": "Claim words that no language checks yet",
+  "desc": "Cruelty free, no additives or preservatives, plant protein, for diabetics and Ramadan are claims that neither the English check nor a translation check finds. Add them to every language together, or decide that they are none; else a right translation is refused.",
+  "src": "docs/modules/languages/claim-words.md, Known to pass",
+  "date": "2026-12-30",
+  "trig": "with the next change of the claim words",
+  "prio": "متوسط",
+  "status": "موکول"
+}

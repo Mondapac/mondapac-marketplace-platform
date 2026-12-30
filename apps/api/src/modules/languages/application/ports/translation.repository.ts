@@ -53,6 +53,8 @@ export interface TranslationRecord {
   readonly approvedByAccountId: Id<'Account'> | null;
   /** The owner's order that made an AI text of the release live; left out: none. */
   readonly approvedByOrder?: string | null;
+  /** A specialist human translator still has to look at the text; it stops nothing. */
+  readonly needsHumanReview: boolean;
   readonly createdAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -93,6 +95,7 @@ export interface TranslationChange {
   readonly approvedByAccountId: Id<'Account'> | null;
   /** Left out, like null: whatever order stood behind the text is gone. */
   readonly approvedByOrder?: string | null;
+  readonly needsHumanReview: boolean;
   readonly at: Temporal.Instant;
 }
 
@@ -201,6 +204,8 @@ export interface TranslationFileQuery {
   readonly language: string;
   readonly kinds: readonly KeyKind[];
   readonly area: string | null;
+  /** Only the texts with the flag "Needs human review". */
+  readonly humanReview: boolean;
   readonly offset: number;
   readonly limit: number;
 }
@@ -355,7 +360,7 @@ export interface TranslationRepository {
     market: MarketContext,
     kinds: readonly KeyKind[],
   ): Promise<readonly TranslationFilePart[]>;
-  /** The rows of one translator file, and how many active keys its kinds and area hold. */
+  /** The rows of one translator file, and how many active keys the choice holds. */
   fileRows(
     market: MarketContext,
     query: TranslationFileQuery,
@@ -471,6 +476,20 @@ export interface TranslationRepository {
     languages: readonly string[],
     keys: readonly string[],
   ): Promise<ReadonlyMap<string, readonly string[]>>;
+  /**
+   * Takes the flag "Needs human review" off a text; false when it has none, or its version moved. The text
+   * and its version stay, so it writes no revision.
+   */
+  markHumanReviewed(
+    market: MarketContext,
+    id: Id<'Translation'>,
+    expectedVersion: number,
+  ): Promise<boolean>;
+  /** The active keys of these kinds whose text has the flag, per language; a language without one is left out. */
+  humanReviewCounts(
+    market: MarketContext,
+    kinds: readonly KeyKind[],
+  ): Promise<ReadonlyMap<string, number>>;
   /**
    * Every Reviewed translation of a language, by key, page and panel texts left out: what a buyer
    * site's catalogue holds.

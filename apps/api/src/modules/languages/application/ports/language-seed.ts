@@ -32,6 +32,8 @@ export interface SeededText {
   readonly model: string;
   readonly run: string;
   readonly doubts: readonly DraftDoubt[];
+  /** A specialist human translator should look at it later. */
+  readonly review: boolean;
 }
 
 /** The texts of one language and one kind of key. */

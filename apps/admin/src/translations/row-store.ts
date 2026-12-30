@@ -14,6 +14,7 @@ export interface RowChange {
   readonly mine: boolean;
   readonly newClaim: boolean;
   readonly aiDraft: AiDraftMarks | null;
+  readonly needsHumanReview: boolean;
 }
 
 export interface RowStore {

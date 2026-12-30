@@ -181,7 +181,13 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
             const english = Object.keys(words).find((text) => fingerprintOf(text) === fingerprint);
             return english === undefined
               ? null
-              : { text: words[english]!, model: 'model-x', run: 'run-1', doubts: [] };
+              : {
+                  text: words[english]!,
+                  model: 'model-x',
+                  run: 'run-1',
+                  doubts: [],
+                  review: english === 'Search',
+                };
           },
         }),
       },
@@ -227,6 +233,22 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
     // The users of the panel read the sensitive text too.
     const texts = await new ReadPanelTexts(gate, deps).execute(admin(), { language: 'fa' });
     expect(JSON.stringify(value(texts))).toContain('ذخیرهٔ نرخ');
+  });
+
+  it('flags what the release’s file asks a specialist to look at, and publishes it all the same', async () => {
+    expect(value(await run())).toMatchObject({ published: 3 });
+    const flagged = [...store.rows.get(market.marketId)!.values()].filter(
+      (one) => one.needsHumanReview,
+    );
+    expect(flagged.map(({ key, status }) => [key, status])).toEqual([
+      // By the rule for its key, and because the file asks for it.
+      ['consent.title', 'reviewed'],
+      ['header.search', 'reviewed'],
+    ]);
+    const publishes = audit.rows.filter(
+      ({ entry }) => entry.action === 'languages.market-language.state-changed',
+    );
+    expect(publishes.map(({ entry }) => entry.after)).toMatchObject([{ nativeReviewed: false }]);
   });
 
   it('changes nothing when it runs again, also in a new process', async () => {

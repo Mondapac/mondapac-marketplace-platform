@@ -39,6 +39,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       row.approvableByYou,
       row.aiDraft,
       row.aiWords,
+      row.needsHumanReview,
     ]);
     const bucket = byIdentity.get(identity);
     if (bucket === undefined) byIdentity.set(identity, [row]);
@@ -63,6 +64,7 @@ export function groupTranslationKeys(rows: readonly TranslationKeyRow[]): Refere
       approvableByYou: first.approvableByYou,
       aiDraft: first.aiDraft,
       aiWords: first.aiWords,
+      needsHumanReview: first.needsHumanReview,
       claimWord: hasClaimWord(first.english),
       hasPlaceholders: PLACEHOLDER.test(first.english),
     });
@@ -81,6 +83,8 @@ export function inView(group: TranslationGroup, view: TranslationView): boolean 
       return group.status === 'changed';
     case 'my-edits':
       return group.mine;
+    case 'human-review':
+      return group.needsHumanReview && group.status !== 'obsolete';
     case 'all':
       return true;
   }

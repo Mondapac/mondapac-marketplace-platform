@@ -36,6 +36,8 @@ export const MarketLanguageStateChanged = defineAuditAction({
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     state: auditField.enumOf(LANGUAGE_HISTORY_STATES),
     version: auditField.integer(),
+    /** Publish only. False: the admin was told that no native reader reviewed the language, and went on. */
+    nativeReviewed: auditField.optional(auditField.boolean()),
   },
 });
 
@@ -76,6 +78,21 @@ export const TranslationApproved = defineAuditAction({
     /** Set for a protected text of a mail, which is approved with a two-step code. */
     stepUpSessionId: auditField.optional(auditField.id()),
     stepUpVerifiedAt: auditField.optional(auditField.instant()),
+  },
+});
+
+/**
+ * A person looked at a text with the flag "Needs human review" and found its words right, so the flag is
+ * gone (ADR-0068 decision 5). The text and its version stay.
+ */
+export const TranslationHumanReviewed = defineAuditAction({
+  action: 'languages.translation.human-reviewed',
+  targetType: TRANSLATION_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    version: auditField.integer(),
   },
 });
 
@@ -154,6 +171,8 @@ export const TranslationsExported = defineAuditAction({
     rows: auditField.integer(),
     kind: auditField.optional(auditField.enumOf(KEY_KINDS)),
     oneArea: auditField.optional(auditField.boolean()),
+    /** Only the texts with the flag "Needs human review". */
+    humanReview: auditField.optional(auditField.boolean()),
     part: auditField.optional(auditField.integer()),
   },
 });
@@ -245,7 +264,7 @@ export const SiteLegalSignOffAdded = defineAuditAction({
   after: { pages: auditField.listOf(auditField.enumOf(LEGAL_PAGES), LEGAL_PAGES.length) },
 });
 
-/** A native reviewer signed a language off before its first publish (build phase 10). */
+/** A native reviewer signed a language off, before or after it was published (build phase 10). */
 export const NativeReviewSigned = defineAuditAction({
   action: 'languages.native-review.signed',
   targetType: MARKET_LANGUAGE_TARGET,
@@ -328,6 +347,7 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   MarketLanguageStateChanged,
   TranslationSaved,
   TranslationApproved,
+  TranslationHumanReviewed,
   TranslationTakenBack,
   TranslationCarriedOver,
   TranslationsApprovedInBulk,

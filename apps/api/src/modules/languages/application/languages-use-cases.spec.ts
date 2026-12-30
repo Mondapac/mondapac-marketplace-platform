@@ -131,7 +131,11 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
   const add = (language: unknown, context = admin()) =>
     new AddLanguage(gate, deps).execute(context, { language });
   const publish = (language: string, expectedVersion: unknown, context = admin()) =>
-    new PublishLanguage(gate, deps).execute(context, { language, expectedVersion });
+    new PublishLanguage(gate, deps).execute(context, {
+      language,
+      expectedVersion,
+      withoutNativeReview: true,
+    });
   const turnOff = (
     language: string,
     expectedVersion: unknown,
@@ -291,6 +295,30 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     expect(spent).toEqual([]);
     gateAnswer = { ready: true, checksLeft: 0, nativeReviewer: id<'Account'>(0xbe) };
     expect(await publish('fa', 1)).toMatchObject({ ok: true });
+    expect(audit.rows.at(-1)?.after).toMatchObject({ state: 'published', nativeReviewed: true });
+  });
+
+  it('publishes without a native review only when the admin says so, and keeps that', async () => {
+    await add('fa');
+    const without = (withoutNativeReview?: unknown) =>
+      new PublishLanguage(gate, deps).execute(admin(), {
+        language: 'fa',
+        expectedVersion: 1,
+        withoutNativeReview,
+      });
+    for (const nativeReviewer of [undefined, null]) {
+      gateAnswer = { ready: true, checksLeft: 0, nativeReviewer };
+      for (const said of [undefined, false]) {
+        expect(await without(said)).toEqual({
+          ok: false,
+          error: { code: 'languages.native-review-missing' },
+        });
+      }
+    }
+    expect(await without('yes')).toMatchObject({ error: { code: 'validation.failed' } });
+    expect(spent).toEqual([]);
+    expect(await without(true)).toMatchObject({ ok: true });
+    expect(audit.rows.at(-1)?.after).toMatchObject({ state: 'published', nativeReviewed: false });
   });
 
   it('turns a published language off with a reason and no code, and publishes it again', async () => {

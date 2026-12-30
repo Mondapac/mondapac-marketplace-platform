@@ -7,6 +7,13 @@
  * into the form `foldForClaims` leaves ("й" is "и", "ή" is "η").
  */
 
+import {
+  CHINESE_CERTIFIED,
+  CHINESE_ORDINARY,
+  HINDI_CERTIFIED,
+  HINDI_ORDINARY,
+} from './claim-words-chinese-hindi';
+
 /** A pattern source with its accents and marks removed, as the fold removes them from a text. */
 function plainLetters(source: string): string {
   return source.normalize('NFD').replace(/\p{M}/gu, '').normalize('NFC');
@@ -315,8 +322,6 @@ const MALAY_VERIFIED_END =
 const ITALIAN_MONEY = '(?:rimborso|importo|somma|pagamento|credito|bonifico|saldo)';
 const ITALIAN_ACCOUNT = '(?:conto|saldo|credito|portafoglio|carta)';
 
-const CHINESE_SIGN_IN =
-  '(?:身份|身分|实名|邮箱|邮件|手机|手机号|电话|短信|账号|账户|帐户|登录|用户|密码|两步|两步式|二步|双重|双因素|多因素|二次|人脸|指纹|支付|银行卡|3D)';
 const KOREAN_SIGN_IN =
   '(?:본인|이메일|메일|휴대폰|휴대전화|휴대폰 번호|전화번호|전화|계정|신원|문자|SMS|카드|결제|비밀번호|비밀번호 기반|로그인|얼굴|생체|지문|사용자|패스키|OTP|2단계|두 단계|이단계|이중|다중|다단계)';
 const JAPANESE_SIGN_IN =
@@ -345,8 +350,17 @@ export const CERTIFIED_THINGS: Readonly<Record<string, readonly string[]>> = {
     'खेत',
     'रेस्त',
     'संस्था',
+    HINDI_CERTIFIED,
   ],
-  zh: [NUMBER, '[肉牛羊猪豬鸡鱼虾蛋奶米菜食餐厨厂农牧屠店]', '产品', '商品', '机构', '供应商'],
+  zh: [
+    NUMBER,
+    '[肉牛羊猪豬鸡鱼虾蛋奶米菜食餐厨厂农牧屠店]',
+    '产品',
+    '商品',
+    '机构',
+    '供应商',
+    CHINESE_CERTIFIED,
+  ],
   ko: [
     NUMBER,
     '고기|닭|소시지|식품|음식|식당|레스토랑|제품|상품|공장|농장|농산|목장|도축|도살|업체|매장|기관|마크',
@@ -390,15 +404,8 @@ export const ORDINARY_WORDS: Readonly<Record<string, readonly string[]>> = {
     String.raw`(?<!\p{L})πιστοποίησης?\s+(?:δύο\s+παραγόντων|(?:σε\s+)?δύο\s+βημάτων|σε\s+δύο\s+βήματα|χρήστη|λογαριασμού|email)(?!\p{L})`,
     String.raw`(?<!\p{L})κωδικ(?:ός|ού|ό)\s+πιστοποίησης(?!\p{L})(?!\s+\p{L})`,
   ],
-  hi: [
-    String.raw`(?<=(?<![\p{L}\p{M}])(?:खाता|खाते|ईमेल|फ़ोन नंबर|फोन नंबर|पहचान)\s+(?:को\s+|की\s+)?)प्रमाणित(?=\s+(?:करें|करना|हो|किया|नहीं)(?![\p{L}\p{M}]))`,
-  ],
-  zh: [
-    `${CHINESE_SIGN_IN}认证`,
-    String.raw`(?<!\p{L})认证(?:码|成功|失败|和授权)`,
-    '(?:输入|获取|发送)认证码',
-    '基于密码的认证',
-  ],
+  hi: HINDI_ORDINARY,
+  zh: CHINESE_ORDINARY,
   ko: [
     String.raw`(?<!\p{L})${KOREAN_SIGN_IN}(?:이|가|을|를|은|는)?\s?인증`,
     String.raw`(?<!\p{L}\s{0,2})인증\s?(?:번호|코드|메일|이메일|링크|문자|요청|실패|시간|기한|오류|토큰|키)`,

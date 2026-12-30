@@ -14,6 +14,10 @@ export class GateCheckBody {
   @ApiProperty({ enum: GATE_CHECKS }) id!: string;
   @ApiProperty() done!: boolean;
   @ApiProperty({
+    description: 'False: it is shown, and does not keep the language from being published',
+  })
+  required!: boolean;
+  @ApiProperty({
     type: GateProgressBody,
     nullable: true,
     description:
@@ -136,6 +140,7 @@ export const languageGateBody = (view: LanguageGateView): LanguageGateBody => ({
   checks: view.checks.map((check) => ({
     id: check.id,
     done: check.done,
+    required: check.required,
     progress: check.progress === null ? null : { ...check.progress },
   })),
   fixedLists: view.fixedLists === null ? null : view.fixedLists.map((count) => ({ ...count })),

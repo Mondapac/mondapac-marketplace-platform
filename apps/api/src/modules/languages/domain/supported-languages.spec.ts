@@ -41,10 +41,10 @@ describe('supported-language registry', () => {
     expect(supportedLanguage('tl')).toBeNull();
   });
 
-  it('keeps the languages whose claim words no native reader has checked away from publishing', () => {
+  it('keeps the languages whose claim words nobody has checked away from publishing', () => {
     expect(
       SUPPORTED_LANGUAGES.filter((entry) => entry.claimWordsCovered).map((entry) => entry.code),
-    ).toEqual(['en', 'fa', 'ar']);
+    ).toEqual(['en', 'fa', 'ar', 'zh', 'hi']);
   });
 
   it('cannot be changed at run time', () => {

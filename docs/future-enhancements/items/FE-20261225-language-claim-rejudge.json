@@ -2,10 +2,10 @@
   "id": "FE-20261225-language-claim-rejudge",
   "area": "content",
   "title": "Claim words: turn claimWordsCovered on per language",
-  "desc": "The claim words of zh, hi, ru, it, fil, ms, de, el, ko and ja are in the shared check, but claimWordsCovered stays false. Per language: a native reader checks docs/modules/languages/claim-words.md, then the flag turns true in domain/supported-languages.ts (and the generator runs). The judging of every stored row is built (translation plan 0.7): the worker of that release does it, and the publish gate waits for it (ADR-0068 decision 1).",
+  "desc": "claimWordsCovered is true for en, fa, ar, zh and hi. For ru, it, fil, ms, de, el, ko and ja: the steps at the end of docs/modules/languages/claim-words.md (two separate readings with sources, tests, security review), then the flag turns true in domain/supported-languages.ts and the generator runs. The worker of that release judges every stored row again, and the publish gate waits for it (ADR-0068 decision 1).",
   "src": "translation plan PR 0.5a",
   "date": "2026-12-25",
-  "trig": "when the native reader of the first new language has checked its list, before that language is published",
+  "trig": "before the site is published in that language",
   "prio": "بالا",
   "status": "موکول"
 }

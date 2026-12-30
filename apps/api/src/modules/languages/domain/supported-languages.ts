@@ -61,8 +61,9 @@ const language = (entry: SupportedLanguage): SupportedLanguage =>
 // Stripe: the locales of Stripe.js Elements (docs.stripe.com/js/appendix/supported_locales, read
 // 25 Dec 2026: Persian and Hindi are not listed). Filipino is `fil`, never a second entry for Tagalog
 // (`tl`). Chinese is the Simplified script and Malay the Latin script of Malaysia (ADR-0068). A
-// language stays `claimWordsCovered: false`, and so cannot be published, until a native reader has
-// checked its claim words (docs/modules/languages/claim-words.md) and its stored rows are judged again.
+// language stays `claimWordsCovered: false`, and so cannot be published, until its claim
+// words are checked (docs/modules/languages/claim-words.md: two separate readings with sources and tests,
+// and the security review) and its stored rows are judged again.
 export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
   language({
     code: 'en',
@@ -106,7 +107,7 @@ export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
     font: { source: 'device' },
     pluralCategories: ['other'],
     stripeCardSupported: true,
-    claimWordsCovered: false,
+    claimWordsCovered: true,
   }),
   language({
     code: 'hi',
@@ -117,7 +118,7 @@ export const SUPPORTED_LANGUAGES: readonly SupportedLanguage[] = Object.freeze([
     font: { source: 'file', family: 'Noto Sans Devanagari' },
     pluralCategories: ['one', 'other'],
     stripeCardSupported: false,
-    claimWordsCovered: false,
+    claimWordsCovered: true,
   }),
   language({
     code: 'ru',

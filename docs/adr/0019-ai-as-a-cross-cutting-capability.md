@@ -137,6 +137,8 @@ names a vertical, a country or a provider.
    audit row, cache or embedding (ADR-0009 decision 6). R6: AI content is labelled and its
    origin stored; AIA-01 shows no score and no "all clear" state. R10: legal, badge
    (CERT-24, CERT-44) and certification-type (CERT-01) texts are human-only (INTL-12).
+   Their translations into other languages may be AI drafts with the flag "Needs human review"
+   (ADR-0068 decision 5, 30 December 2026).
    R11: an evaluation set per capability. R12: AI suggestion and human decision are
    recorded by the module that owns the decision, by reference and hash only.
 6. **Where AI code lives (structure only).**

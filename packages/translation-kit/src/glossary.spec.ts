@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import type { Glossary, GlossaryTerm } from './draft-checks';
-import { CERTIFICATE_NAMES } from './human-only';
+import { CERTIFICATE_NAMES } from './human-review';
 
 // The glossary files (docs/modules/languages/drafts.md): complete, and free of what a translation may
 // not hold. The claim words of the entries are checked by the API's test, which has the word lists.

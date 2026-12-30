@@ -7,7 +7,13 @@ import { TranslationsSeeded } from '../domain/audit';
 import type { OwnerOrder } from '../domain/owner-order';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import { kindsOfSurface, LANGUAGE_SURFACES, type LanguageSurface } from '../domain/surfaces';
-import { isByOwnerOrder, isUnapprovedAi, sameWords, type KeyKind } from '../domain/translation';
+import {
+  humanReviewOf,
+  isByOwnerOrder,
+  isUnapprovedAi,
+  sameWords,
+  type KeyKind,
+} from '../domain/translation';
 import { judgeSave } from './judge';
 import { addLanguage, changeLanguageState } from './languages-flow';
 import type { PanelLanguagesDependencies } from './panel-languages-dependencies';
@@ -412,6 +418,10 @@ async function writeUnit(
   return done.value;
 }
 
+/** The flag "Needs human review" of a text of the release, by the rule of an import. */
+const flagOf = ({ key: { key, english }, seeded }: SeedText): boolean =>
+  humanReviewOf({ key, english, text: seeded.text, ai: aiOf(seeded), asked: seeded.review }, null);
+
 const aiOf = ({ model, run, doubts }: SeededText) => ({ model, run, doubts, note: null });
 
 function revisionOf(
@@ -464,6 +474,7 @@ function firstText(
       ai: aiOf(text.seeded),
       approvedByAccountId: null,
       approvedByOrder: part.order.ownerOrder,
+      needsHumanReview: flagOf(text),
       createdAt: now,
       updatedAt: now,
     },
@@ -492,6 +503,7 @@ async function replace(
     authorAccountId: null,
     ai: aiOf(seeded),
     approvedByAccountId: null,
+    needsHumanReview: flagOf(text),
     at: now,
   };
   let version = row.version;
@@ -544,7 +556,8 @@ async function publish(
       deps,
       context,
       'publish',
-      { language, expectedVersion: read.value.site.version },
+      // No native reader looked at it: the history says so.
+      { language, expectedVersion: read.value.site.version, withoutNativeReview: true },
       order,
     );
     return result.ok;

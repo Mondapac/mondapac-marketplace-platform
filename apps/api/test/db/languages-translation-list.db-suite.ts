@@ -170,6 +170,7 @@ export function describeTranslationListAtSize(): void {
           approvableByYou: group.approvableByYou,
           aiDraft: group.aiDraft,
           aiWords: group.aiWords,
+          needsHumanReview: group.needsHumanReview,
         }));
       const same = async (
         selector: TranslationSelector,
@@ -260,6 +261,7 @@ export function describeTranslationListAtSize(): void {
                     ? other
                     : me
                   : null,
+              needsHumanReview: random.chance(0.4),
               createdAt: T0,
               updatedAt: T0.add({ seconds: random.pick([0, 1, 60, 3600]) }),
             });
@@ -287,16 +289,17 @@ export function describeTranslationListAtSize(): void {
           `INSERT INTO languages.translations
              (id, market_id, tenant_id, language, key, text, status, english_fingerprint, sensitive,
               version, author_account_id, approved_by_account_id, created_at, updated_at,
-              author_kind, ai_model, ai_run, ai_doubts, ai_note)
+              author_kind, ai_model, ai_run, ai_doubts, ai_note, needs_human_review)
            SELECT r.id, $1, $2, r.language, r.key, r.text, r.status, r."englishFingerprint",
                   r.sensitive, r.version, r."authorAccountId", r."approvedByAccountId",
                   r."createdAt", r."updatedAt", CASE WHEN r.ai IS NULL THEN 'person' ELSE 'ai' END,
                   r.ai->>'model', r.ai->>'run',
-                  ARRAY(SELECT jsonb_array_elements_text(r.ai->'doubts')), r.ai->>'note'
+                  ARRAY(SELECT jsonb_array_elements_text(r.ai->'doubts')), r.ai->>'note',
+                  r."needsHumanReview"
              FROM jsonb_to_recordset($3::jsonb) AS r(id uuid, language text, key text, text text,
                status text, "englishFingerprint" text, sensitive boolean, version int,
                "authorAccountId" uuid, "approvedByAccountId" uuid, "createdAt" timestamptz,
-               "updatedAt" timestamptz, ai jsonb)`,
+               "updatedAt" timestamptz, ai jsonb, "needsHumanReview" boolean)`,
           [
             market.marketId,
             market.tenantId,
@@ -329,6 +332,7 @@ export function describeTranslationListAtSize(): void {
         await same({ ...ALL, unedited: true }, 'area:asc');
         await same({ ...ALL, unedited: true, status: 'reviewed' }, 'uses:desc');
         await same({ ...ALL, doubt: true, view: 'to-translate' }, 'area:asc');
+        await same({ ...ALL, unedited: true, view: 'human-review' }, 'area:asc');
         await same({ ...ALL, doubt: true, view: 'needs-approval', claim: true }, 'uses:desc');
       });
 

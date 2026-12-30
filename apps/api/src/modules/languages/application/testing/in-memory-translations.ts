@@ -385,6 +385,7 @@ export class InMemoryTranslations implements TranslationRepository {
               ? { doubts: row.ai.doubts, note: row.ai.note }
               : null,
           aiWords: row !== undefined && row.ai !== null && row.status === 'reviewed',
+          needsHumanReview: row?.needsHumanReview ?? false,
         },
       ];
     });
@@ -535,7 +536,9 @@ export class InMemoryTranslations implements TranslationRepository {
       (key) =>
         key.state === 'active' &&
         query.kinds.includes(key.kind) &&
-        (query.area === null || this.withFacts(market, key).area === query.area),
+        (query.area === null || this.withFacts(market, key).area === query.area) &&
+        (!query.humanReview ||
+          this.rowsOf(market).get(`${query.language}\u0000${key.key}`)?.needsHumanReview === true),
     );
     const rows = await Promise.all(
       kept.slice(query.offset, query.offset + query.limit).map(async (key) => ({
@@ -641,6 +644,7 @@ export class InMemoryTranslations implements TranslationRepository {
         englishFingerprint: change.englishFingerprint,
         sensitive: change.sensitive,
         authorAccountId: change.authorAccountId,
+        needsHumanReview: change.needsHumanReview,
         ai: change.ai,
         approvedByAccountId: change.approvedByAccountId,
         approvedByOrder: change.approvedByOrder ?? null,
@@ -656,6 +660,26 @@ export class InMemoryTranslations implements TranslationRepository {
   private isOfKind(market: MarketContext, key: string, kinds: readonly KeyKind[]): boolean {
     const kind = this.keysOf(market).get(key)?.kind;
     return kind !== undefined && kinds.includes(kind);
+  }
+
+  markHumanReviewed(market: MarketContext, id: Id<'Translation'>, expectedVersion: number) {
+    const rows = this.rowsOf(market);
+    for (const [name, row] of rows) {
+      if (row.id !== id || row.version !== expectedVersion || !row.needsHumanReview) continue;
+      rows.set(name, { ...row, needsHumanReview: false });
+      return Promise.resolve(true);
+    }
+    return Promise.resolve(false);
+  }
+
+  humanReviewCounts(market: MarketContext, kinds: readonly KeyKind[]) {
+    const counts = new Map<string, number>();
+    for (const row of this.rowsOf(market).values()) {
+      const key = this.keysOf(market).get(row.key);
+      if (!row.needsHumanReview || key?.state !== 'active' || !kinds.includes(key.kind)) continue;
+      counts.set(row.language, (counts.get(row.language) ?? 0) + 1);
+    }
+    return Promise.resolve(counts);
   }
 
   reviewedTexts(

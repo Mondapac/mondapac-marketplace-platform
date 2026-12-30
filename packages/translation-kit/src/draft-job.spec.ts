@@ -50,10 +50,7 @@ describe('planJob', () => {
       key('header.cart', 'Cart'),
       key('tabs.cart', 'Cart'),
       key('menu.href', '/help'),
-      key('legal.terms.p1', 'A legal text'),
-      key('product.certificate-checked', 'Checked'),
       key('hi', 'Hi {name}'),
-      key('fields.placeholder', 'halal'),
     ],
     GLOSSARY,
   );
@@ -77,14 +74,16 @@ describe('planJob', () => {
     ]);
   });
 
-  it('sets addresses apart, and never hands over a text that only people translate', () => {
+  it('sets addresses apart', () => {
     expect(job.copied.map(({ english }) => english)).toEqual(['/help']);
-    expect(job.humanOnly).toEqual([
-      'legal.terms.p1',
-      'product.certificate-checked',
-      'fields.placeholder',
-    ]);
-    expect(JSON.stringify([job.texts, job.copied])).not.toContain('legal');
+  });
+
+  it('hands over the texts that a specialist looks at later, and flags their drafts', () => {
+    const { texts } = planJob([key('product.certificate-checked', 'Checked')], GLOSSARY);
+    const flagged = (text: JobText, answer: string) =>
+      judgeDraft(text, answer, CONTEXT).rows.map((row) => row.needsHumanReview);
+    expect(texts.flatMap((text) => flagged(text, 'بررسی شد'))).toEqual([true]);
+    expect(flagged(TEXT, 'باز کردن {name}')).toEqual([false, false, false]);
   });
 
   it('gives the translator only the terms of its part, the preferred word first', () => {
@@ -127,6 +126,7 @@ describe('judgeDraft', () => {
         text: 'باز کردن {name}',
         doubts: [],
         details: '',
+        needsHumanReview: false,
       })),
     );
   });

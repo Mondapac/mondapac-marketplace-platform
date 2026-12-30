@@ -1,5 +1,4 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import { isHumanOnlyText } from '@mondapac/translation-kit';
 import { TranslationCarriedOver } from '../domain/audit';
 import {
   SUPPORTED_LANGUAGES,
@@ -61,7 +60,6 @@ function judgePiece(
   key: SyncKey,
   text: string,
 ): boolean | null {
-  if (row.ai !== null && !isByOwnerOrder(row) && isHumanOnlyText(key)) return null;
   const judged = judgeSave({
     language: language.code,
     key: key.key,
@@ -73,9 +71,7 @@ function judgePiece(
   });
   if (!judged.ok) return null;
   const { sensitive } = judged.value;
-  return row.status === 'reviewed' && sensitive && !isApproved(row)
-    ? null
-    : sensitive;
+  return row.status === 'reviewed' && sensitive && !isApproved(row) ? null : sensitive;
 }
 
 /** Writes the carried texts; the new keys exist by now. Answers how many were written. */
@@ -163,6 +159,7 @@ async function carryOne(
       ai: row.ai,
       approvedByAccountId: row.approvedByAccountId,
       approvedByOrder: row.approvedByOrder,
+      needsHumanReview: row.needsHumanReview,
       at: row.updatedAt,
     },
     {

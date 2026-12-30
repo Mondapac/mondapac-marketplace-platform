@@ -58,12 +58,12 @@ const gate: LanguageGate = {
   ready: false,
   checksLeft: 4,
   checks: [
-    { id: 'site-text', done: false, progress: { done: 1512, total: 1728 } },
-    { id: 'buyer-emails', done: true, progress: { done: 139, total: 139 } },
-    { id: 'fixed-lists', done: false, progress: { done: 32, total: 50 } },
-    { id: 'claim-words', done: true, progress: null },
-    { id: 'legal-pages', done: false, progress: { done: 3, total: 4 } },
-    { id: 'native-review', done: false, progress: null },
+    { id: 'site-text', done: false, required: true, progress: { done: 1512, total: 1728 } },
+    { id: 'buyer-emails', done: true, required: true, progress: { done: 139, total: 139 } },
+    { id: 'fixed-lists', done: false, required: true, progress: { done: 32, total: 50 } },
+    { id: 'claim-words', done: true, required: true, progress: null },
+    { id: 'legal-pages', done: false, required: true, progress: { done: 3, total: 4 } },
+    { id: 'native-review', done: false, required: false, progress: null },
   ],
   fixedLists: [{ list: 'categories', total: 50, translated: 32 }],
   legalPages: [

@@ -204,8 +204,9 @@ export class AdminLanguagesController {
       '(`POST identity/admin/step-up/verify` for languages.language.publish; without it 403 ' +
       'second-factor.required with details.actionKey); refused in an acting-as session. From ' +
       'draft or turned-off. The publish gate is checked again on the server: 409 ' +
-      'languages.gate-not-ready with details.checksLeft, and no code is spent. Audited, with a ' +
-      'history row and the event languages.language-published.v1.',
+      'languages.gate-not-ready with details.checksLeft, and no code is spent. Without a native ' +
+      'review the request says so with withoutNativeReview (else 409 languages.native-review-missing), ' +
+      'and the audit row keeps it. Audited, with a history row and the event languages.language-published.v1.',
   })
   @ApiHeader(CSRF)
   @ApiParam(LANGUAGE)
@@ -222,7 +223,9 @@ export class AdminLanguagesController {
   @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'languages.conflict, languages.state-invalid or languages.gate-not-ready',
+    description:
+      'languages.conflict, languages.state-invalid, languages.gate-not-ready, ' +
+      'languages.native-review-missing or languages.native-reviewer-cannot-publish',
   })
   async publishLanguage(
     @Call() context: CallContext,
@@ -232,10 +235,14 @@ export class AdminLanguagesController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, body, ['expectedVersion']);
+    const invalid = closedBody(request, body, ['expectedVersion', 'withoutNativeReview']);
     if (invalid !== null) throw invalid;
-    const { expectedVersion } = body as { expectedVersion?: unknown };
-    const result = await this.publish.execute(context, { language, expectedVersion });
+    const { expectedVersion, withoutNativeReview } = body as Record<string, unknown>;
+    const result = await this.publish.execute(context, {
+      language,
+      expectedVersion,
+      withoutNativeReview,
+    });
     logRoute(
       this.#logger,
       'languages.publish-language-route',

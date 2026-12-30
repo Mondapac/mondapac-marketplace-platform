@@ -3,6 +3,7 @@
 import {
   Banner,
   Button,
+  CheckboxRow,
   ConfirmAction,
   Dialog,
   Menu,
@@ -69,6 +70,7 @@ export function LanguagePanel({
   const [readingGate, setReadingGate] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [publishing, setPublishing] = useState(false);
+  const [withoutReview, setWithoutReview] = useState(false);
   const [turningOff, setTurningOff] = useState(false);
   // The Turn off impact: undefined while it is read, null when it could not be counted.
   const [impact, setImpact] = useState<number | null | undefined>(undefined);
@@ -80,10 +82,12 @@ export function LanguagePanel({
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
   const title = languageTitle(language, locale);
-  const checksLeft = language.isDefault ? 0 : (gate?.checksLeft ?? 6);
+  const checksLeft = language.isDefault ? 0 : (gate?.checksLeft ?? 5);
   const canRemove = canManage && language.state === 'draft' && !language.everPublished;
   const canTurnOff = canManage && language.state === 'published';
   const publishable = language.state === 'draft' || language.state === 'turned-off';
+  // Nobody who speaks the language signed it: the admin may publish, and says that they know.
+  const unsigned = gate !== null && gate.nativeReview === null;
   // The native reviewer may not publish the language they signed (four eyes; the server refuses).
   const signedByYou = gate?.nativeReview?.byYou === true;
   const canPublish = canManage && publishable && gate?.ready === true && !signedByYou;
@@ -124,7 +128,10 @@ export function LanguagePanel({
       const result = await guarded<LanguageChange>(
         'POST',
         `${languagePath(language.code)}/publish`,
-        { expectedVersion: language.version },
+        {
+          expectedVersion: language.version,
+          ...(unsigned ? { withoutNativeReview: withoutReview } : {}),
+        },
         csrfToken,
       );
       if (result.ok) {
@@ -176,7 +183,7 @@ export function LanguagePanel({
     }
   }
 
-  /** The native reviewer's one-time sign-off (before the first publish). */
+  /** The native reviewer's one-time sign-off (before or after the language is published). */
   async function signNative() {
     if (inFlight.current) return;
     inFlight.current = true;
@@ -276,6 +283,7 @@ export function LanguagePanel({
                 onClick={() => {
                   if (!canPublish) return;
                   setDialogProblem(null);
+                  setWithoutReview(false);
                   setPublishing(true);
                 }}
               >
@@ -388,7 +396,11 @@ export function LanguagePanel({
             <Button variant="secondary" disabled={pending} onClick={() => setPublishing(false)}>
               {t('publish.cancel')}
             </Button>
-            <Button loading={pending} onClick={() => void publish()}>
+            <Button
+              loading={pending}
+              disabled={unsigned && !withoutReview}
+              onClick={() => void publish()}
+            >
               {t('publish.confirm')}
             </Button>
           </>
@@ -397,6 +409,17 @@ export function LanguagePanel({
         <div className="flex flex-col gap-3 text-sm text-fg">
           {dialogProblem === null ? null : <Banner tone="critical">{dialogProblem}</Banner>}
           <p>{t('publish.body')}</p>
+          {unsigned ? (
+            <>
+              <Banner tone="attention">{t('publish.unsigned')}</Banner>
+              <CheckboxRow
+                label={t('publish.unsigned-confirm')}
+                checked={withoutReview}
+                disabled={pending}
+                onChange={(event) => setWithoutReview(event.target.checked)}
+              />
+            </>
+          ) : null}
           <p className="text-fg-muted">{t('publish.step-up')}</p>
         </div>
       </Dialog>

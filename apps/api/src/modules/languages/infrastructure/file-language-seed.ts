@@ -112,14 +112,28 @@ export class FileLanguageSeedSource implements LanguageSeedSource {
       throw new LanguageSeedFileError(`${file} is invalid or not for ${code} and ${kind}`);
     }
     const { sources, doubts } = parsed.data;
+    const review = new Set(parsed.data.review);
     const byEnglish = new Map<string, SeededText>();
     const byKey = new Map<string, SeededText & { readonly fingerprint: string }>();
     for (const { model, run, texts, keys } of sources) {
       for (const [id, words] of Object.entries(texts)) {
-        byEnglish.set(id, { text: words, model, run, doubts: doubts[id] ?? [] });
+        byEnglish.set(id, {
+          text: words,
+          model,
+          run,
+          doubts: doubts[id] ?? [],
+          review: review.has(id),
+        });
       }
       for (const [key, [id, words]] of Object.entries(keys)) {
-        byKey.set(key, { text: words, model, run, doubts: doubts[key] ?? [], fingerprint: id });
+        byKey.set(key, {
+          text: words,
+          model,
+          run,
+          doubts: doubts[key] ?? [],
+          review: review.has(key),
+          fingerprint: id,
+        });
       }
     }
     return {
