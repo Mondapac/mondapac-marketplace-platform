@@ -206,6 +206,7 @@ export {
 } from './net-quantity';
 export type { NetQuantity, NetQuantityUnit } from './net-quantity';
 
+export { hasHiddenCharacter, withoutJoiners } from './hidden-character';
 export { parsePlainText } from './plain-text';
 export type { InvisibleCharacterKind, PlainText, PlainTextError } from './plain-text';
 

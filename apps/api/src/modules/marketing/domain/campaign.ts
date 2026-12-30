@@ -1,4 +1,4 @@
-import { err, ok, parseMinorUnits, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseMinorUnits, Temporal, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import type { CampaignSpend } from './budget';
 
@@ -148,7 +148,7 @@ export function parseCampaignTerms(
   const issues: FieldIssue[] = [];
   const name = typeof raw.name === 'string' ? raw.name.trim() : '';
   if (name === '') issues.push({ path: 'name', code: 'required' });
-  else if (/\p{C}/u.test(name)) issues.push({ path: 'name', code: 'format' });
+  else if (hasHiddenCharacter(name)) issues.push({ path: 'name', code: 'format' });
   else if (Array.from(name).length > MAX_CAMPAIGN_NAME_LENGTH) {
     issues.push({ path: 'name', code: 'length' });
   }

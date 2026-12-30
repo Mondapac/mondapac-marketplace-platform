@@ -3,6 +3,7 @@ import {
   canPickMore,
   edgeActive,
   filterOptions,
+  holdsPhrase,
   moveActive,
   normalizeForSearch,
   pickedFirst,
@@ -33,6 +34,45 @@ describe('filterOptions', () => {
     expect(filterOptions(options, 'CAFE').map((x) => x.value)).toEqual(['1']);
     expect(filterOptions(options, 'coffee').map((x) => x.value)).toEqual(['1']);
     expect(filterOptions(options, 'meat').map((x) => x.value)).toEqual(['3']);
+  });
+
+  it('finds a word whichever keyboard typed it', () => {
+    const countries = [
+      o('AU', 'استرالیا', { keywords: 'Australia' }),
+      o('KW', 'کویت'),
+      o('SA', 'السعودية'),
+      o('GW', 'گینه\u200Cبیسائو'),
+      o('GN', 'گینه نو'),
+      o('DE', 'آلمان'),
+    ];
+    const found = (query: string) => filterOptions(countries, query).map(({ value }) => value);
+    expect(found('استراليا')).toEqual(['AU']);
+    expect(found('austral')).toEqual(['AU']);
+    expect(found('كويت')).toEqual(['KW']);
+    expect(found('السعوديه')).toEqual(['SA']);
+    expect(found('المان')).toEqual(['DE']);
+    for (const typed of ['گینه بیسائو', 'گینه\u200Cبیسائو', 'گینهبیسائو']) {
+      expect(found(typed)).toEqual(['GW']);
+    }
+    expect(found('گینه\u200Cنو')).toEqual(['GN']);
+    expect(normalizeForSearch('خانۀ ۱۲')).toBe(normalizeForSearch('خانه ١٢'));
+  });
+
+  it('keeps the vowels of Hindi, which make another word', () => {
+    expect(filterOptions([o('कर'), o('कार'), o('कमी')], 'कार').map((x) => x.value)).toEqual([
+      'कार',
+    ]);
+    expect(filterOptions([o('कमी')], 'काम')).toEqual([]);
+    // The dot under a letter is often left out.
+    expect(filterOptions([o('ताज़ा')], 'ताजा')).toHaveLength(1);
+  });
+
+  it('finds a phrase with a joiner, a space or nothing between its parts', () => {
+    const forms = ['روش\u200Cهای پرداخت', 'روش های پرداخت'];
+    for (const text of forms)
+      for (const typed of forms) expect(holdsPhrase(text, typed)).toBe(true);
+    expect(holdsPhrase('روش\u200Cهای پرداخت', 'روشهای')).toBe(true);
+    expect(holdsPhrase('Payout account', 'account payout')).toBe(false);
   });
 
   it('needs every word of the query', () => {

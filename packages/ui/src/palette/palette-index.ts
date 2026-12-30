@@ -3,6 +3,7 @@
 // hub, filtered by the same `permits` rule, so the three never disagree. Filtering is
 // presentation only; the server stays the security boundary (ADR-0018).
 
+import { normalizeForSearch, searchWords } from '../select/search-select-logic.ts';
 import type { IconName } from '../icon/icon.tsx';
 import { permits, type NavItem } from '../shell/nav.ts';
 
@@ -159,7 +160,7 @@ export function buildPaletteEntries(sources: PaletteSources): readonly PaletteEn
   return entries;
 }
 
-const normalise = (text: string): string => text.toLowerCase().replace(/\s+/g, ' ').trim();
+const normalise = (text: string): string => normalizeForSearch(text).replace(/\s+/g, ' ');
 
 /** Lower is better; -1 means the entry does not match every word of the query. */
 function score(entry: PaletteEntry, words: readonly string[]): number {
@@ -185,7 +186,7 @@ export function searchPalette(
   entries: readonly PaletteEntry[],
   query: string,
 ): readonly PaletteEntry[] {
-  const words = normalise(query).split(' ').filter(Boolean);
+  const words = searchWords(query);
   if (words.length === 0) return [];
   return entries
     .map((entry, index) => ({ entry, index, rank: score(entry, words) }))

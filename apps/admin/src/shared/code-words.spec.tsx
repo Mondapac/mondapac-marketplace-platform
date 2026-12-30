@@ -176,6 +176,8 @@ describe('in a translated panel', () => {
     expect(options).toHaveLength(249);
     const own = options.map((option) => option.value).filter((v) => ['AU', 'AF', 'DE'].includes(v));
     expect(own).toEqual(['DE', 'AU', 'AF']);
+    // The search still finds the English name.
+    expect(options.find(({ value }) => value === 'DE')?.keywords).toBe('Germany');
     expect(hook(useCountries).options).toBe(COUNTRY_OPTIONS);
     // The server's page keeps the source's order.
     const First = () => <>{useCountries().options[0]!.label}</>;

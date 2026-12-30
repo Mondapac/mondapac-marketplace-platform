@@ -1,3 +1,4 @@
+import { holdsPhrase } from '../select/search-select-logic.ts';
 import type { IconName } from '../icon/icon.tsx';
 import type { PaletteSettingSpec } from '../palette/palette-index.ts';
 
@@ -80,9 +81,8 @@ export function filterSettingsMenu(
   groups: readonly SettingsMenuGroup[],
   query: string,
 ): readonly SettingsMenuGroup[] {
-  const needle = query.trim().toLowerCase();
-  if (needle === '') return groups;
-  const hit = (text: string) => text.toLowerCase().includes(needle);
+  if (query.trim() === '') return groups;
+  const hit = (text: string) => holdsPhrase(text, query);
   return groups.flatMap((group) => {
     if (hit(group.label)) return [group];
     const links = group.links.filter((link) => hit(link.label) || link.words.some(hit));
