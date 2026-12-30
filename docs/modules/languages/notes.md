@@ -938,11 +938,16 @@ Changed: one grouped query for the whole list of emails. Null when it cannot be 
   already stays published, and people see the English of the new texts.
 - The worker job `languages.seed-starting-languages` (at start and every five minutes) waits until the keys are
   those of the release, then writes in units of 200 and stops after 8 minutes; the next run goes on. The first load
-  takes one to two minutes; a run with nothing to do some seconds.
+  takes one to two minutes; a run with nothing to do some seconds. It shares the worker's lane of long jobs, so
+  another long job (an import) may wait for up to 8 minutes during the first load.
+- After a full run the same process looks only at the kinds `page` and `email`: their English can change while it
+  runs. The other texts change only with a release, which starts a new process.
 - The rules it goes through are those of a save and of an AI file (`judgeSave`, `recheckDraft`). A text they
   refuse is not written and its key is in the log (`languages.seeded-texts-refused`).
 - It fills what is missing. While a surface was never published it also replaces an AI draft nobody approved. It
-  never touches a person's words, an approved text, or a language that a person turned off or removed.
+  never touches a person's words, an approved text, or a language that a person turned off or removed. It never
+  publishes a language that an admin removed and added again, and gives no "Pages seen" tick back that an admin
+  took away: from then on both are the admin's to do.
 - The record: the text's author is the AI, `approved_by_order` holds the order's name, and the revision has the
   kind `order`. Languages and their history have `added_by_order`, `updated_by_order` and
   `changed_by_order`. Audit rows are those of the system actor. "Needs human review" is set by the same rule
@@ -956,6 +961,7 @@ Changed: one grouped query for the whole list of emails. Null when it cannot be 
 - The names of the fixed lists (categories, attributes, values, countries) come from
   `config/catalog-seed/names/AU.<language>.json` through the catalog job `catalog.add-starting-names`. It gives
   each name once, as a revision of the kind `seed`; a name that an admin changed or took away stays so. It waits
-  until every certificate type has claim words in the language.
+  until every certificate type has claim words in the language, and it leaves a category or an attribute alone while
+  a system request about it is open, so that a rejected change can still be put back.
 - Rollback: the release before can read and write these rows. The migration's `down.sql` refuses once the languages
   were loaded, so that no person's name is put on what the owner ordered.

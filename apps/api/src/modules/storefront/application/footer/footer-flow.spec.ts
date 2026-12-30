@@ -544,6 +544,32 @@ describe.each([
     });
   });
 
+  it('follows a footer that is published while the older one is synced', async () => {
+    const next = clone(DEFAULT_FOOTER) as { about: { text: string } };
+    next.about.text = 'Newer words';
+    await value(save(next, 0));
+    const { sync } = deps.pageTranslations;
+    let first = true;
+    deps = {
+      ...deps,
+      pageTranslations: {
+        ...deps.pageTranslations,
+        sync: async (...args) => {
+          if (first) {
+            first = false;
+            await value(publish(1));
+          }
+          return sync(...args);
+        },
+      },
+    };
+    await value(run(SyncStorefrontFooterTexts, system));
+    expect(synced).toHaveLength(2);
+    expect(synced[1]!.texts.find(({ key }) => key === 'page.footer.about')?.english).toBe(
+      'Newer words',
+    );
+  });
+
   it('syncs the published texts for translation and serves reviewed ones', async () => {
     const next = clone(DEFAULT_FOOTER) as {
       trustBar: { items: { shown: boolean; title: string }[] };

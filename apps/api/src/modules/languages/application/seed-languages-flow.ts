@@ -1,8 +1,9 @@
 import { setImmediate } from 'node:timers/promises';
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { recheckDraft } from '@mondapac/translation-kit';
+import { MAX_UNIT_TIMEOUT_MS } from '../../../platform/unit-of-work/unit-of-work';
 import { TranslationsSeeded } from '../domain/audit';
 import type { OwnerOrder } from '../domain/owner-order';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
@@ -86,8 +87,8 @@ type SurfaceTurn = 'publish' | 'fill' | 'leave';
 
 /**
  * Loads and publishes the starting languages of the Market. Safe to run again and beside itself: every unit
- * writes only what is not there. `pagesOnly` looks at nothing but the texts of pages on the surfaces that are
- * published (a page gets its keys when an admin publishes it); `until` stops between two units.
+ * writes only what is not there. `settled` says that this process went through all of it: only pages and mails
+ * get other English while it runs, so nothing else is read; `until` stops between two units.
  */
 export async function seedStartingLanguages(
   deps: SeedLanguagesDependencies,
@@ -109,19 +110,20 @@ export async function seedStartingLanguages(
   for (const surface of LANGUAGE_SURFACES) {
     for (const { language, surfaces } of seed.languages) {
       if (language === fallback || !surfaces.includes(surface)) continue;
-      const languageId = await languageOf(deps, context, language, order);
-      if (languageId === null) continue;
+      const held = await languageOf(deps, context, language, order);
+      if (held === null) continue;
       const turn = await turnOf(deps, context, language, surface);
-      if (turn === 'leave') continue;
+      // Added again by the person who removed it: publishing it is theirs.
+      if (turn === 'leave' || (turn === 'publish' && held.removed)) continue;
       const kinds = kindsOfSurface(surface).filter(
-        (kind) => turn === 'publish' || options.settled !== true || kind === 'page',
+        (kind) => options.settled !== true || kind === 'page' || kind === 'email',
       );
       for (const kind of kinds) {
         const ofKind = keys.get(kind) ?? (await activeKeys(deps, context, kind));
         keys.set(kind, ofKind);
         const ended = await fill(deps, context, tally, {
           language,
-          languageId,
+          languageId: held.id,
           kind,
           keys: ofKind,
           order,
@@ -162,7 +164,7 @@ async function languageOf(
   context: CallContext,
   language: string,
   order: OwnerOrder,
-): Promise<Id<'MarketLanguage'> | null> {
+): Promise<{ readonly id: Id<'MarketLanguage'>; readonly removed: boolean } | null> {
   const { market } = context;
   const find = async () => {
     const read = await deps.unitOfWork.run(
@@ -170,18 +172,19 @@ async function languageOf(
       async () =>
         ok({
           row: await deps.languages.find(market, language),
-          everAdded: await deps.languages.everAdded(market, language),
+          removed: await deps.languages.everRemoved(market, language),
         }),
       { readOnly: true },
     );
     if (!read.ok) throw new Error('languages.seed-starting-languages: the read failed');
     return read.value;
   };
-  const { row, everAdded } = await find();
-  if (row !== null) return row.id;
-  if (everAdded) return null;
+  const { row, removed } = await find();
+  if (row !== null) return { id: row.id, removed };
+  if (removed) return null;
   await addLanguage(deps, context, { language }, order);
-  return (await find()).row?.id ?? null;
+  const added = (await find()).row;
+  return added === null ? null : { id: added.id, removed };
 }
 
 /** Whether the surface still waits for its first publish, or a person has the last word on it. */
@@ -373,47 +376,54 @@ async function writeUnit(
 ): Promise<number> {
   const { market } = context;
   const now = deps.clock.now();
-  const done = await deps.unitOfWork.run<number, never>(market, async () => {
-    await deps.translations.lockKeySync(market);
-    const held = await deps.translations.holdKeys(
-      market,
-      texts.map(({ key }) => key),
-    );
-    const standing = texts.filter(({ key }) => held.has(key.key));
-    const rows = new Map(
-      (
-        await deps.translations.findMany(
-          market,
-          part.language,
-          standing.map(({ key }) => key.key),
-        )
-      ).map((row) => [row.key, row]),
-    );
-    const first = standing.filter(({ key }) => !rows.has(key.key));
-    let written = await deps.translations.insertSeeded(
-      market,
-      first.map((text) => firstText(deps, part, text, now)),
-    );
-    for (const text of standing) {
-      const row = rows.get(text.key.key);
-      if (row === undefined || !mayTake(text.key, row, text.seeded, part.firstTime)) continue;
-      if (await replace(deps, context, part, text, row, now)) written += 1;
-    }
-    if (written === 0) return ok(0);
-    await deps.audit.record(
-      context,
-      TranslationsSeeded.entry(part.languageId, {
-        after: {
-          language: part.language as SupportedLanguageCode,
-          kind: part.kind,
-          texts: written,
-          sensitive: standing.filter(({ sensitive }) => sensitive).length,
-        },
-      }),
-    );
-    await noteTextChange(deps, market, part.language, part.surface, now);
-    return ok(written);
-  });
+  const done = await deps.unitOfWork.run<number, never>(
+    market,
+    async () => {
+      await deps.translations.lockKeySync(market);
+      const held = await deps.translations.holdKeys(
+        market,
+        texts.map(({ key }) => key),
+      );
+      const standing = texts.filter(({ key }) => held.has(key.key));
+      const rows = new Map(
+        (
+          await deps.translations.findMany(
+            market,
+            part.language,
+            standing.map(({ key }) => key.key),
+          )
+        ).map((row) => [row.key, row]),
+      );
+      const first = standing.filter(({ key }) => !rows.has(key.key));
+      const stored = first.map((text) => firstText(deps, part, text, now));
+      let written = await deps.translations.insertSeeded(market, stored);
+      // A key that another run filled first is not written: the audit row then counts at most what was.
+      let sensitive = Math.min(written, first.filter((text) => text.sensitive).length);
+      for (const text of standing) {
+        const row = rows.get(text.key.key);
+        if (row === undefined || !mayTake(text.key, row, text.seeded, part.firstTime)) continue;
+        if (!(await replace(deps, context, part, text, row, now))) continue;
+        written += 1;
+        if (text.sensitive) sensitive += 1;
+      }
+      if (written === 0) return ok(0);
+      await deps.audit.record(
+        context,
+        TranslationsSeeded.entry(part.languageId, {
+          after: {
+            language: part.language as SupportedLanguageCode,
+            kind: part.kind,
+            texts: written,
+            sensitive,
+          },
+        }),
+      );
+      await noteTextChange(deps, market, part.language, part.surface, now);
+      return ok(written);
+      // Texts that replace a draft go one by one: a full unit of them needs more than the usual time.
+    },
+    { timeoutMs: MAX_UNIT_TIMEOUT_MS },
+  );
   if (!done.ok) throw new Error('languages.seed-starting-languages: the write failed');
   return done.value;
 }
@@ -495,16 +505,30 @@ async function replace(
   now: Temporal.Instant,
 ): Promise<boolean> {
   const { key, seeded, sensitive } = text;
+  const english = { key: key.key, english: key.english };
+  // The same words keep what stands on the row: its note, and the flag that a person may have taken away.
+  const same = row.text === seeded.text && row.ai !== null;
+  const ai = same ? row.ai : aiOf(seeded);
+  const flag = same
+    ? {}
+    : {
+        needsHumanReview: humanReviewOf(
+          { ...english, text: seeded.text, ai, asked: seeded.review },
+          row,
+        ),
+      };
+  // The clocks of two nodes differ: a row is never older than its first save.
+  const at = Temporal.Instant.compare(row.createdAt, now) > 0 ? row.createdAt : now;
   const base = {
     id: row.id,
     text: seeded.text,
     englishFingerprint: key.fingerprint,
     sensitive,
     authorAccountId: null,
-    ai: aiOf(seeded),
+    ai,
     approvedByAccountId: null,
-    needsHumanReview: flagOf(text),
-    at: now,
+    ...flag,
+    at,
   };
   let version = row.version;
   // The same words that wait as a draft are only made live.
@@ -512,7 +536,7 @@ async function replace(
     const saved = await deps.translations.update(
       market,
       { ...base, expectedVersion: version, status: 'draft' },
-      revisionOf(deps, row.id, part, text, version + 1, now, 'save'),
+      revisionOf(deps, row.id, part, text, version + 1, at, 'save'),
     );
     if (!saved) return false;
     version += 1;
@@ -525,7 +549,7 @@ async function replace(
       status: 'reviewed',
       approvedByOrder: part.order.ownerOrder,
     },
-    revisionOf(deps, row.id, part, text, version + 1, now, 'approve'),
+    revisionOf(deps, row.id, part, text, version + 1, at, 'approve'),
   );
 }
 
@@ -551,19 +575,25 @@ async function publish(
     { readOnly: true },
   );
   if (!read.ok || read.value.site === null) return false;
+  const { site, panel } = read.value;
+  // The texts took a while: an admin may have published it and turned it off since. Only a Draft goes live.
+  const state = surface === 'site' ? site.state : (panel?.state ?? 'draft');
+  if (state !== 'draft') return false;
   if (surface === 'site') {
     const result = await changeLanguageState(
       deps,
       context,
       'publish',
       // No native reader looked at it: the history says so.
-      { language, expectedVersion: read.value.site.version, withoutNativeReview: true },
+      { language, expectedVersion: site.version, withoutNativeReview: true },
       { ...order, beforeLegalPages: seed.beforeLegalPages },
     );
     return result.ok;
   }
-  let version = read.value.panel?.version ?? 0;
-  if (read.value.panel?.pagesSeen == null) {
+  let version = panel?.version ?? 0;
+  // A panel with a row and no look had one: an admin took it back, and it is theirs to give again.
+  if (panel !== null && panel.pagesSeen === null) return false;
+  if (panel === null) {
     const check = seed.releaseCheck;
     // Nobody looked at this panel in this language: the gate asks an admin to.
     if (!check?.panels.some((one) => one.language === language && one.surface === surface)) {

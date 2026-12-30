@@ -1,7 +1,8 @@
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import type {
   AppliedChange,
   CancelledChange,
+  OpenChangeReviews,
   ProposedChange,
   ProposeFailure,
   RecordedRequest,
@@ -26,7 +27,7 @@ import type { SystemRequestsDependencies } from './system-requests-dependencies'
  * passed its gate; this only adds the review of what that use case changed.
  */
 export class SystemRequestRecorderImplementation
-  implements SystemRequestRecorder, SystemActionProposer
+  implements SystemRequestRecorder, SystemActionProposer, OpenChangeReviews
 {
   constructor(private readonly deps: SystemRequestsDependencies) {}
 
@@ -46,6 +47,10 @@ export class SystemRequestRecorderImplementation
     change: ProposedChange,
   ): Promise<Result<RecordedRequest | null, ProposeFailure>> {
     return recordProposedChange(this.deps, context, change);
+  }
+
+  openSubjects(market: MarketContext, area: PolicyArea): Promise<ReadonlySet<string>> {
+    return this.deps.requests.openSubjects(market, area);
   }
 
   areaPolicy(

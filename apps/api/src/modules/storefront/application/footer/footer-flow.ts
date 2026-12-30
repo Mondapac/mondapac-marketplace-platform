@@ -576,6 +576,9 @@ export type FooterTextsFailure =
   /** Languages refused the texts (a fault): the delivery is retried. */
   | { readonly code: 'storefront.footer-translation-refused' };
 
+/** How often one run follows a footer that is published meanwhile; the next run does the rest. */
+const SYNC_TURNS = 3;
+
 /**
  * The handler `storefront.sync-footer-texts`: reads the footer that buyers read now (the
  * published one, not the one the event names; the Market's default footer before the first), so a
@@ -586,25 +589,38 @@ export async function syncFooterTexts(
   context: CallContext,
 ): Promise<Result<FooterTextsOutcome, FooterTextsFailure>> {
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
-  const read = await deps.unitOfWork.run<FooterDocument, never>(
-    context.market,
-    async () => {
-      const live = await livePublished(deps, context.market);
-      return ok(live?.document ?? deps.footerDefaults.forMarket(context.market));
-    },
-    { readOnly: true },
-  );
-  if (!read.ok) return ok({ code: 'storefront.footer-texts-skipped' });
-  const texts = footerTextsOf(read.value);
-  const answer = await deps.pageTranslations.sync(context, FOOTER_TEXT_PREFIX, texts);
-  if (!answer.ok) {
-    logger.warn({
-      msg: 'storefront.footer-translation-refused',
-      outcome: answer.code,
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
-    return err({ code: 'storefront.footer-translation-refused' });
+  const read = () =>
+    deps.unitOfWork.run<{ readonly version: number; readonly document: FooterDocument }, never>(
+      context.market,
+      async () => {
+        const live = await livePublished(deps, context.market);
+        return ok({
+          version: live?.version ?? 0,
+          document: live?.document ?? deps.footerDefaults.forMarket(context.market),
+        });
+      },
+      { readOnly: true },
+    );
+  let live = await read();
+  for (let turn = 1; ; turn += 1) {
+    if (!live.ok) return ok({ code: 'storefront.footer-texts-skipped' });
+    const { version, document } = live.value;
+    const texts = footerTextsOf(document);
+    const answer = await deps.pageTranslations.sync(context, FOOTER_TEXT_PREFIX, texts);
+    if (!answer.ok) {
+      logger.warn({
+        msg: 'storefront.footer-translation-refused',
+        outcome: answer.code,
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+      });
+      return err({ code: 'storefront.footer-translation-refused' });
+    }
+    // The hourly job and the event of a publish may run beside each other: the later footer has the last word.
+    live = await read();
+    const moved = live.ok && live.value.version !== version;
+    if (!moved || turn === SYNC_TURNS) {
+      return ok({ code: 'storefront.footer-texts-synced', texts: texts.length });
+    }
   }
-  return ok({ code: 'storefront.footer-texts-synced', texts: texts.length });
 }

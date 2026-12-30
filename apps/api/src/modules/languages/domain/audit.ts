@@ -292,6 +292,8 @@ export const PanelLanguagePagesSeen = defineAuditAction({
     surface: auditField.enumOf(PANEL_SURFACES),
     seen: auditField.boolean(),
     version: auditField.integer(),
+    /** True: the check of a release ticked it, and no person did. */
+    releaseCheck: auditField.optional(auditField.boolean()),
   },
 });
 

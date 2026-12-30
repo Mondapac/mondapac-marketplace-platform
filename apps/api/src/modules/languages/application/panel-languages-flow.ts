@@ -261,7 +261,8 @@ export async function markPanelPagesSeen(
   ordered?: OwnerOrder & { readonly check: PagesSeen },
 ): Promise<Result<PanelLanguageView, LanguagesFailure>> {
   const by = deciderOf(context, ordered && { ownerOrder: ordered.ownerOrder });
-  if (by === null || (isOwnerOrder(by) && input.seen !== true)) return err({ code: 'access.denied' });
+  if (by === null || (isOwnerOrder(by) && input.seen !== true))
+    return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const target = targetOf(input, fields);
   const { seen, expectedVersion } = input ?? {};
@@ -317,7 +318,13 @@ export async function markPanelPagesSeen(
       await deps.audit.record(
         context,
         PanelLanguagePagesSeen.entry(next.id, {
-          after: { language, surface, seen, version: next.version },
+          after: {
+            language,
+            surface,
+            seen,
+            version: next.version,
+            releaseCheck: typeof pagesSeen?.by === 'object' ? true : null,
+          },
         }),
       );
       return ok(viewOf(language, surface, next));
@@ -341,7 +348,8 @@ export async function changePanelLanguageState(
   order?: OwnerOrder,
 ): Promise<Result<PanelLanguageView, LanguagesFailure>> {
   const by = deciderOf(context, order);
-  if (by === null || (isOwnerOrder(by) && transition !== 'publish')) return err({ code: 'access.denied' });
+  if (by === null || (isOwnerOrder(by) && transition !== 'publish'))
+    return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const target = targetOf(input, fields);
   const { expectedVersion } = input ?? {};

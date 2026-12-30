@@ -76,10 +76,10 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
     return Promise.resolve(true);
   }
 
-  everAdded(market: MarketContext, language: string): Promise<boolean> {
+  everRemoved(market: MarketContext, language: string): Promise<boolean> {
     return Promise.resolve(
       (this.historyRows.get(market.marketId) ?? []).some(
-        (row) => row.language === language && row.surface === 'site',
+        (row) => row.language === language && row.surface === 'site' && row.toState === 'removed',
       ),
     );
   }

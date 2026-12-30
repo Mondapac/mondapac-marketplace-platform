@@ -1,5 +1,5 @@
 import type { InjectionToken, Provider } from '@nestjs/common';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 
 // The port of Admin Inbox › System requests (owner decisions of 15 Nov 2026), in platform so that
 // every module of a reviewed area can reach it, identity included (identity imports no other
@@ -187,6 +187,17 @@ export interface SystemActionProposer {
 }
 
 export const SYSTEM_ACTION_PROPOSER = Symbol('SYSTEM_ACTION_PROPOSER');
+
+/**
+ * What a second admin still decides about, for work of the system that would change it meanwhile: a
+ * rejected change is put back only while its subject stands as the review saw it.
+ */
+export interface OpenChangeReviews {
+  /** The subjects (their refs) of the area with an open request. Runs inside the caller's open unit. */
+  openSubjects(market: MarketContext, area: ChangeReviewArea): Promise<ReadonlySet<string>>;
+}
+
+export const OPEN_CHANGE_REVIEWS = Symbol('OPEN_CHANGE_REVIEWS');
 
 /**
  * What a reverter answers:

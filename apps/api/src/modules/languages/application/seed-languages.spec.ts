@@ -27,6 +27,7 @@ import { fullTranslatorAccess } from './testing/in-memory-translator-scopes';
 import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
 import type { TranslationsDependencies } from './translations-dependencies';
 import { AddLanguage } from './use-cases/add-language.use-case';
+import { MarkPanelPagesSeen } from './use-cases/mark-panel-pages-seen.use-case';
 import { ReadPanelTexts } from './use-cases/read-panel-texts.use-case';
 import { RemoveLanguage } from './use-cases/remove-language.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
@@ -304,6 +305,33 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
     expect(await row('header.search')).toMatchObject({ text: 'جستجو', status: 'reviewed' });
   });
 
+  it('makes the same waiting words live and keeps the flag a person took away', async () => {
+    value(await run());
+    const live = (await row('header.search'))!;
+    expect(live.needsHumanReview).toBe(true);
+    const later = T0.add({ hours: 1 });
+    store.rows.get(market.marketId)!.set('fa\u0000header.search', {
+      ...live,
+      status: 'draft',
+      approvedByOrder: null,
+      needsHumanReview: false,
+      ai: { ...live.ai!, note: 'Read twice' },
+      // Saved by a node whose clock runs ahead.
+      createdAt: later,
+      updatedAt: later,
+    });
+    languages.rows.set(market.marketId, [
+      { ...languages.rows.get(market.marketId)![0]!, state: 'draft', firstPublishedAt: null },
+    ]);
+    expect(value(await run())).toMatchObject({ written: 1, published: 1 });
+    expect(await row('header.search')).toMatchObject({
+      status: 'reviewed',
+      needsHumanReview: false,
+      ai: { note: 'Read twice' },
+      updatedAt: later,
+    });
+  });
+
   it('brings the new text of a release whose English moved, on a published language too', async () => {
     value(await run());
     manifest = manifestOf(200, 'Search again');
@@ -346,6 +374,51 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
     );
     expect(value(await run())).toMatchObject({ outcome: 'done', written: 0, published: 0 });
     expect(await languages.find(market, 'fa')).toBeNull();
+  });
+
+  it('leaves the publishing of a language that a person removed and added again to them', async () => {
+    const add = async () =>
+      value(await new AddLanguage(gate, deps).execute(admin(), { language: 'fa' }));
+    await add();
+    value(
+      await new RemoveLanguage(gate, deps).execute(admin(), { language: 'fa', expectedVersion: 1 }),
+    );
+    await add();
+    expect(value(await run())).toMatchObject({ outcome: 'done', written: 0, published: 0 });
+    expect(await stateOf()).toEqual({ site: 'draft', seller: null, admin: null });
+  });
+
+  it('does not tick a panel again after an admin took the look back', async () => {
+    siteGate = { ready: false, checksLeft: 2 };
+    delete words['Save rate'];
+    value(await run());
+    const panel = (await panels.find(market, 'fa', 'admin-panel'))!;
+    expect(panel.pagesSeen).not.toBeNull();
+    value(
+      await new MarkPanelPagesSeen(gate, deps).execute(admin(), {
+        language: 'fa',
+        surface: 'admin-panel',
+        seen: false,
+        expectedVersion: panel.version,
+      }),
+    );
+    words['Save rate'] = WORDS['Save rate']!;
+    expect(value(await run())).toMatchObject({ written: 1, published: 0 });
+    expect(await panels.find(market, 'fa', 'admin-panel')).toMatchObject({
+      state: 'draft',
+      pagesSeen: null,
+    });
+  });
+
+  it('does not publish what an admin published and turned off while the texts were loaded', async () => {
+    const insert = store.insertSeeded.bind(store);
+    store.insertSeeded = async (...args) => {
+      const [first, ...rest] = languages.rows.get(market.marketId)!;
+      languages.rows.set(market.marketId, [{ ...first!, state: 'turned-off' }, ...rest]);
+      return insert(...args);
+    };
+    expect(value(await run())).toMatchObject({ unpublished: 1 });
+    expect((await stateOf()).site).toBe('turned-off');
   });
 
   it('goes live before the legal pages only when the owner said so, and records it', async () => {

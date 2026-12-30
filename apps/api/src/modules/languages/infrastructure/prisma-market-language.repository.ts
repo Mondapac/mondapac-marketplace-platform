@@ -140,9 +140,9 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
     return true;
   }
 
-  async everAdded(market: MarketContext, language: string): Promise<boolean> {
+  async everRemoved(market: MarketContext, language: string): Promise<boolean> {
     const row = await this.prisma.tx(market).languagesMarketLanguageHistory.findFirst({
-      where: { marketId: market.marketId, language, surface: 'site' },
+      where: { marketId: market.marketId, language, surface: 'site', toState: 'removed' },
       select: { id: true },
     });
     return row !== null;

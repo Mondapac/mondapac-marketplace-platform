@@ -193,7 +193,7 @@ describe('PanelLanguagePanel', () => {
     show(
       gateOf({ pagesSeen: { at: SEEN.at, byAccountId: null, byReleaseCheck: 'release-check-x' } }),
     );
-    expect(screen.getByText(/^Checked for this release on /)).toBeDefined();
+    expect(screen.getByText(/^Checked before the release, on /)).toBeDefined();
     expect(screen.queryByText(/^Seen on /)).toBeNull();
   });
 

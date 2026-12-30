@@ -1,5 +1,5 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { ReviewArea, Risk } from '../../domain/areas';
+import type { PolicyArea, ReviewArea, Risk } from '../../domain/areas';
 import type { ActivityKind, Decision, RequestStatus, SystemRequest } from '../../domain/request';
 
 /** One line of a request's history. */
@@ -109,6 +109,8 @@ export interface RequestRepository {
     subjectRef: string,
     changeId: string,
   ): Promise<SystemRequest | null>;
+  /** The subjects of the area with an open request, a review or a proposal. */
+  openSubjects(market: MarketContext, area: PolicyArea): Promise<ReadonlySet<string>>;
   /** As `find`, with the row locked for the rest of the unit. */
   findForUpdate(market: MarketContext, id: Id<'SystemRequest'>): Promise<SystemRequest | null>;
   /** Several by id, in no order; ids of another Market are absent. */

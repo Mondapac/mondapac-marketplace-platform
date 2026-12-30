@@ -73,6 +73,8 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
       readonly claimWord?: string;
       readonly unavailable?: boolean;
       readonly onceGiven?: readonly string[];
+      /** Refs with an open System request. */
+      readonly underReview?: readonly string[];
       readonly rice?: readonly CategoryText[];
       readonly sizeName?: string;
     } = {},
@@ -177,6 +179,7 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
       attributeStore,
       attributeAdminReader: reader,
       relaxations,
+      openReviews: { openSubjects: () => Promise.resolve(new Set(options.underReview ?? [])) },
       check,
       policy: {
         locales: () => ({ default: base, supported: options.supported ?? [base, 'fa', 'zh'] }),
@@ -336,6 +339,16 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
     built.relaxations.openOf = () => Promise.resolve({} as never);
     expect(await run(built)).toMatchObject({ categories: 2, attributes: 0, waiting: 1 });
     expect(built.attribute().names).toEqual({ [base]: 'Size' });
+  });
+
+  it('leaves what a second admin still reviews alone, so that a rejected edit can be put back', async () => {
+    const underReview: string[] = [];
+    const built = build({ underReview });
+    underReview.push(built.attribute().id);
+    expect(await run(built)).toMatchObject({ categories: 2, attributes: 0, waiting: 1 });
+    expect(built.attribute().names).toEqual({ [base]: 'Size' });
+    underReview.length = 0;
+    expect(await run(built)).toMatchObject({ attributes: 1, waiting: 0 });
   });
 
   it('leaves what an admin saved meanwhile to the next run', async () => {

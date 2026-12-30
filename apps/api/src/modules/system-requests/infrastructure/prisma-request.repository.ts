@@ -12,7 +12,7 @@ import type {
   RequestRepository,
   RequestSort,
 } from '../application/ports/request.repository';
-import type { ReviewArea, Risk } from '../domain/areas';
+import type { PolicyArea, ReviewArea, Risk } from '../domain/areas';
 import type {
   ActivityKind,
   ChangeValues,
@@ -263,6 +263,15 @@ export class PrismaRequestRepository implements RequestRepository {
       orderBy: { number: 'desc' },
     });
     return rows.map(toRequest).find(({ after }) => after.id === changeId) ?? null;
+  }
+
+  async openSubjects(market: MarketContext, area: PolicyArea) {
+    const rows = await this.prisma.tx(market).systemRequestsRequest.findMany({
+      where: { marketId: market.marketId, area, status: 'open' },
+      select: { subjectRef: true },
+      distinct: ['subjectRef'],
+    });
+    return new Set(rows.map(({ subjectRef }) => subjectRef));
   }
 
   async findForUpdate(market: MarketContext, id: Id<'SystemRequest'>) {

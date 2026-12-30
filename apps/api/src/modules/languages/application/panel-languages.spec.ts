@@ -269,8 +269,8 @@ describe.each([['AU'], ['ZZ']] as const)('panel languages of market %s', (code) 
         pagesSeen: null,
       });
       expect(audit.rows.map((row) => row.after)).toEqual([
-        { language: 'fa', surface: 'admin-panel', seen: true, version: 1 },
-        { language: 'fa', surface: 'admin-panel', seen: false, version: 2 },
+        { language: 'fa', surface: 'admin-panel', seen: true, version: 1, releaseCheck: null },
+        { language: 'fa', surface: 'admin-panel', seen: false, version: 2, releaseCheck: null },
       ]);
       expect(outbox.events).toHaveLength(0);
     });

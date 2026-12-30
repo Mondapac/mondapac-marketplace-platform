@@ -21,6 +21,7 @@ import { CATALOG_WORK_QUEUE_FACADE } from './contracts/catalog-work-queue.facade
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import {
   createSystemChangeRegistrar,
+  OPEN_CHANGE_REVIEWS,
   SYSTEM_ACTION_PROPOSER,
   SYSTEM_REQUEST_RECORDER,
 } from '../system-requests';
@@ -1240,6 +1241,7 @@ const PORT = {
   attributeEdit: ATTRIBUTE_IMPORT_EDIT,
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
+  openReviews: OPEN_CHANGE_REVIEWS,
   featureSetStore: FEATURE_SET_STORE,
   linkStore: CATEGORY_ATTRIBUTE_LINK_STORE,
   relaxations: ATTRIBUTE_RELAXATION_STORE,
@@ -4822,6 +4824,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       attributeStore: true,
       attributeAdminReader: true,
       relaxations: true,
+      openReviews: true,
       check: true,
       policy: true,
       audit: true,

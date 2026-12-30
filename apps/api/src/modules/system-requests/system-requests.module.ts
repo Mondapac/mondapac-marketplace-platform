@@ -60,6 +60,7 @@ import { ViewReviewPolicy } from './application/use-cases/view-review-policy.use
 import { ViewSystemRequest } from './application/use-cases/view-system-request.use-case';
 import { WithdrawSystemRequest } from './application/use-cases/withdraw-system-request.use-case';
 import {
+  OPEN_CHANGE_REVIEWS,
   SYSTEM_ACTION_PROPOSER,
   SYSTEM_CHANGE_REVERTERS,
   SYSTEM_REQUEST_RECORDER,
@@ -230,6 +231,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
     // The same implementation, for an action that waits for approval (owner decision of 18 Nov).
     { provide: SYSTEM_ACTION_PROPOSER, useExisting: SYSTEM_REQUEST_RECORDER },
+    { provide: OPEN_CHANGE_REVIEWS, useExisting: SYSTEM_REQUEST_RECORDER },
     {
       provide: POLICY_AREA_REVERTER,
       inject: [DEPENDENCIES],
@@ -255,6 +257,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   exports: [
     SYSTEM_REQUEST_RECORDER,
     SYSTEM_ACTION_PROPOSER,
+    OPEN_CHANGE_REVIEWS,
     SYSTEM_CHANGE_REVERTERS,
     SYSTEM_REQUESTS_WORK_QUEUE_FACADE,
   ],

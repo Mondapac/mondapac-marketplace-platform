@@ -10,6 +10,7 @@ import type {
 } from '@mondapac/shared-kernel';
 import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { OpenChangeReviews } from '../../../system-requests';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { StaleAggregateError } from '../../../../platform/unit-of-work/errors';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -23,6 +24,7 @@ import {
   type EditableCategory,
 } from '../../domain/category-edit';
 import { MAX_TREE_NODES } from '../../domain/category-tree';
+import { CATALOGUE_REVIEW_AREA } from '../catalogue-review';
 import { ATTRIBUTE_LOAD_MAX } from '../attributes/attribute-admin-views';
 import { announceChanged } from '../categories/category-editor';
 import {
@@ -54,7 +56,7 @@ export interface AddStartingNamesOutput {
   readonly attributes: number;
   /** Names the claim-text check found a certificate's word in: they are not written. */
   readonly refused: number;
-  /** An admin saved one of them during the run, or asked to change its rules: a later run does it. */
+  /** An admin saved one of them during the run, or a second admin still decides about it: a later run does it. */
   readonly waiting: number;
 }
 
@@ -71,6 +73,7 @@ export interface AddStartingNamesDependencies {
   readonly attributeStore: AttributeDefinitionStore;
   readonly attributeAdminReader: AttributeAdminReader;
   readonly relaxations: AttributeRelaxationStore;
+  readonly openReviews: OpenChangeReviews;
   readonly check: CheckClaimText;
   readonly policy: CatalogMarketPolicy;
   readonly audit: AuditWriter;
@@ -223,7 +226,7 @@ export class AddStartingNames extends UseCase<
     english: string,
   ): Promise<{ readonly written: number; readonly waiting: number }> {
     const { market } = context;
-    const { unitOfWork, store } = this.deps;
+    const { unitOfWork, store, openReviews } = this.deps;
     let written = 0;
     let waiting = 0;
     for (let more = words.size > 0; more;) {
@@ -236,6 +239,8 @@ export class AddStartingNames extends UseCase<
           let nodes = await store.loadAll(market, MAX_TREE_NODES);
           let count = 0;
           let clashed = 0;
+          // A second admin decides about these: a rejected edit is put back only when nothing came after it.
+          const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
           for (const node of nodes) {
             const added = names.flatMap((of) => {
               const text = categoryText(node, of, english);
@@ -248,6 +253,10 @@ export class AddStartingNames extends UseCase<
               return [];
             });
             if (added.length === 0) continue;
+            if (reviewed.has(node.id)) {
+              clashed += 1;
+              continue;
+            }
             if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed });
             const texts = [...node.texts, ...added];
             await this.#saveCategory(context, node, texts, added.length);
@@ -300,7 +309,7 @@ export class AddStartingNames extends UseCase<
     languages: readonly string[],
   ): Promise<{ readonly written: number; readonly waiting: number }> {
     const { market } = context;
-    const { unitOfWork, attributeStore, relaxations, ids, clock, audit } = this.deps;
+    const { unitOfWork, attributeStore, relaxations, openReviews, ids, clock, audit } = this.deps;
     const wanted = new Set(
       gaps.flatMap(({ entry }) => (entry.kind === 'category' ? [] : [entry.id])),
     );
@@ -315,6 +324,8 @@ export class AddStartingNames extends UseCase<
             if (found === null) return ok('nothing');
             // A second admin decides on this version: a new revision would void their question.
             if ((await relaxations.openOf(market, id)) !== null) return ok('waiting');
+            const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
+            if (reviewed.has(id)) return ok('waiting');
             const { state } = found;
             let texts = 0;
             const fill = (

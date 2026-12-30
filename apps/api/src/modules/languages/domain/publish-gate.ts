@@ -163,7 +163,11 @@ export function evaluateGate(input: GateInput): GateAnswer {
     checks,
     checksLeft,
     ready: checksLeft === 0,
-    onlyLegalPagesLeft: checksLeft === 1 && legal.done !== legal.total,
+    // Pages that could not be read say nothing about the sign-off.
+    onlyLegalPagesLeft:
+      checksLeft === 1 &&
+      legal.done !== legal.total &&
+      legalPages.every(({ status }) => status !== 'unavailable'),
     fixedLists: everyListCounted ? input.fixedLists : null,
     legalPages,
   };

@@ -172,6 +172,17 @@
     }
   },
   {
+    "action": "catalog.attribute-definition.starting-names-added",
+    "targetType": "catalog.attribute-definition",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "revisionNo": "integer",
+      "texts": "integer"
+    }
+  },
+  {
     "action": "catalog.attribute-family.created",
     "targetType": "catalog.attribute-family",
     "targetId": "id",
@@ -3544,7 +3555,7 @@
     "action": "languages.market-language.added",
     "targetType": "languages.market-language",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
@@ -3555,12 +3566,13 @@
     "action": "languages.market-language.state-changed",
     "targetType": "languages.market-language",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": {
       "state": "enumOf(draft|published|turned-off)"
     },
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "legalPagesSigned": "optional(boolean)",
       "nativeReviewed": "optional(boolean)",
       "state": "enumOf(draft|published|turned-off|removed)",
       "version": "integer"
@@ -3613,10 +3625,11 @@
     "action": "languages.panel-language.pages-seen",
     "targetType": "languages.panel-language",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": null,
     "after": {
       "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "releaseCheck": "optional(boolean)",
       "seen": "boolean",
       "surface": "enumOf(seller-panel|admin-panel)",
       "version": "integer"
@@ -3626,7 +3639,7 @@
     "action": "languages.panel-language.state-changed",
     "targetType": "languages.panel-language",
     "targetId": "id",
-    "actors": ["authenticated"],
+    "actors": ["authenticated", "system"],
     "before": {
       "state": "enumOf(draft|published|turned-off)"
     },
@@ -3754,6 +3767,19 @@
       "refused": "integer",
       "saved": "integer",
       "withoutVersions": "optional(boolean)"
+    }
+  },
+  {
+    "action": "languages.translations.seeded",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "kind": "enumOf(site|email|page|admin|seller)",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "sensitive": "integer",
+      "texts": "integer"
     }
   },
   {
@@ -7089,12 +7115,12 @@
     },
     "after": {
       "decision": "enumOf(single-admin|second-admin)",
+      "proposalId": "optional(id)",
+      "proposedBy": "id",
       "reasonGiven": "boolean",
       "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|seller-payout-account|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
-      "stepUpVerifiedAt": "instant",
-      "proposedBy": "id",
-      "proposalId": "optional(id)"
+      "stepUpVerifiedAt": "instant"
     }
   },
   {
@@ -7111,15 +7137,15 @@
       "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|nothing|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)",
       "decision": "enumOf(single-admin|second-admin)",
       "noticeHours": "integer",
+      "proposalId": "optional(id)",
+      "proposedBy": "id",
       "reasonGiven": "boolean",
       "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|seller-payout-account|buyer-terms-notice|buying-gate)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
-      "values": "listOf(integer, max 4)",
-      "proposedBy": "id",
-      "proposalId": "optional(id)"
+      "values": "listOf(integer, max 4)"
     }
   },
   {
@@ -7134,12 +7160,12 @@
       "decision": "enumOf(single-admin|second-admin)",
       "effectiveAt": "instant",
       "held": "boolean",
+      "proposalId": "optional(id)",
+      "proposedBy": "id",
       "reasonGiven": "boolean",
       "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|seller-payout-account|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
-      "stepUpVerifiedAt": "instant",
-      "proposedBy": "id",
-      "proposalId": "optional(id)"
+      "stepUpVerifiedAt": "instant"
     }
   },
   {
@@ -7149,15 +7175,15 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
+      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|nothing|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)",
+      "followsId": "optional(id)",
+      "holdSeq": "optional(integer)",
       "kind": "enumOf(schedule|cancel|release)",
       "reasonGiven": "boolean",
       "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|seller-payout-account|buyer-terms-notice|buying-gate)",
-      "values": "listOf(integer, max 4)",
-      "versionId": "optional(id)",
-      "followsId": "optional(id)",
-      "holdSeq": "optional(integer)",
       "startsAt": "optional(instant)",
-      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|nothing|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)"
+      "values": "listOf(integer, max 4)",
+      "versionId": "optional(id)"
     }
   },
   {
@@ -9607,6 +9633,17 @@
       "revisionNo": "integer"
     },
     "after": {
+      "revisionNo": "integer"
+    }
+  },
+  {
+    "action": "catalog.platform-category.starting-names-added",
+    "targetType": "catalog.platform-category",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "languages": "integer",
       "revisionNo": "integer"
     }
   },

@@ -67,8 +67,8 @@ export interface MarketLanguageRepository {
     change: MarketLanguageChange,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean>;
-  /** Whether the Market ever had the language, also when an admin removed it since. */
-  everAdded(market: MarketContext, language: string): Promise<boolean>;
+  /** Whether an admin ever removed the language, also when it was added again since. */
+  everRemoved(market: MarketContext, language: string): Promise<boolean>;
   /** Deletes a Draft row at `expectedVersion`; false when it is gone or its version moved. */
   remove(
     market: MarketContext,
