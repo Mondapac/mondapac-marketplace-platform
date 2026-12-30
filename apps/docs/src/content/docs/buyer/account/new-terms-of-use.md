@@ -26,7 +26,7 @@ This email is about your account, so you also get it when you said no to marketi
 
 ## If you do not agree
 
-You can delete your account before that day, in your account settings. This is not possible while you have an open order, refund or wallet balance.
+You can delete your account before that day, in your account settings. If you do not see **Delete account** there, ask support to close it. This is not possible while you have an open order, refund or wallet balance.
 
 ## Example
 

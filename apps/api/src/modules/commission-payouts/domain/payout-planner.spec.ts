@@ -27,6 +27,7 @@ interface Case {
   readonly items: PlannerItem[];
   readonly holds: PlannerHold[];
   readonly receivable: bigint;
+  readonly credit: bigint;
   readonly minimumMinor: bigint;
 }
 
@@ -47,6 +48,7 @@ function generate(seed: number): Case {
     items,
     holds,
     receivable: BigInt(between(next, -500, 30_000)),
+    credit: 0n,
     minimumMinor: BigInt(between(next, 1, 8_000)),
   };
 }
@@ -70,6 +72,15 @@ describe('PayoutPlanner properties', () => {
     expect(r.transfer).toBeGreaterThanOrEqual(0n);
     expect(r.netted).toBeGreaterThanOrEqual(0n);
     expect(r.belowMinimum).toBe(r.transfer > 0n && r.transfer < c.minimumMinor);
+  });
+
+  it.each(SEEDS)('seed %i: a credit is added whole, except to a held seller', (seed) => {
+    const c = generate(seed);
+    const base = plan({ ...c, receivable: 0n });
+    const more = plan({ ...c, receivable: 0n, credit: 700n });
+    expect(more.transfer).toBe(base.transfer + (base.sellerHeld ? 0n : 700n));
+    expect(more.eligible - more.netted).toBe(more.transfer);
+    expect(more.eligibleItemIds).toEqual(base.eligibleItemIds);
   });
 
   it.each(SEEDS)('seed %i: E is exactly the sum of the due, unheld, positive items', (seed) => {
@@ -146,6 +157,7 @@ describe('PayoutPlanner examples', () => {
       items: [item('due', 5000n, NOW), item('later', 7000n, NOW.add({ nanoseconds: 1 }))],
       holds: [],
       receivable: 0n,
+      credit: 0n,
       minimumMinor: 5000n,
       now: NOW,
     });
@@ -157,6 +169,7 @@ describe('PayoutPlanner examples', () => {
       items: [item('a', 8000n, hours(-1))],
       holds: [],
       receivable: 3000n,
+      credit: 0n,
       minimumMinor: 5000n,
       now: NOW,
     });
@@ -173,6 +186,7 @@ describe('PayoutPlanner examples', () => {
       items: [item('a', 8000n, hours(-1))],
       holds: [],
       receivable: 9000n,
+      credit: 0n,
       minimumMinor: 5000n,
       now: NOW,
     });
@@ -184,6 +198,7 @@ describe('PayoutPlanner examples', () => {
       items: [item('a', 4999n, hours(-1))],
       holds: [],
       receivable: -100n,
+      credit: 0n,
       minimumMinor: 5000n,
       now: NOW,
     });
@@ -199,6 +214,7 @@ describe('PayoutPlanner examples', () => {
       ],
       holds: [{ sellerOrderId: 'so-1' }],
       receivable: 0n,
+      credit: 0n,
       minimumMinor: 1000n,
       now: NOW,
     });

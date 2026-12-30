@@ -1,14 +1,8 @@
 'use client';
 
-import {
-  Badge,
-  COUNTRY_OPTIONS,
-  LinkButton,
-  countryName,
-  type MenuItem,
-  type SuperColumn,
-} from '@mondapac/ui';
+import { Badge, LinkButton, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useCountries } from '../shared/code-words.ts';
 import { useCallback, useMemo } from 'react';
 import { callApi } from '../api/client.ts';
 import { PagedSuperList } from '../shared/paged-list/paged-super-list.tsx';
@@ -106,6 +100,7 @@ export function BrandsList({
 }) {
   const t = useTranslations('brands');
   const tl = useTranslations('brands.list');
+  const countries = useCountries();
   const tp = useTranslations('sales-lists.date-preset');
 
   const rowActions = useCallback(
@@ -309,7 +304,7 @@ export function BrandsList({
               row.originCountry === null ? (
                 <span aria-label={t('not-set')}>{'—'}</span>
               ) : (
-                <span>{countryName(row.originCountry)}</span>
+                <span>{countries.nameOf(row.originCountry)}</span>
               ),
           };
         default:
@@ -321,10 +316,10 @@ export function BrandsList({
           };
       }
     },
-    [t, tl, zone],
+    [t, tl, zone, countries],
   );
 
-  // Origin country: the names are in English (the panel is English); the value is the code.
+  // Origin country: the names are the panel's; the value is the code.
   const fields: readonly PagedFilterField[] = useMemo(() => {
     // The languages texts are written in first; a turned-off one keeps its texts and says so.
     const missingIn = [...(languages ?? [])]
@@ -340,7 +335,7 @@ export function BrandsList({
       {
         id: 'originCountry',
         label: tl('filter.name.originCountry'),
-        options: COUNTRY_OPTIONS,
+        options: countries.options,
       },
       {
         id: 'onlyWithoutLogo',

@@ -1378,6 +1378,30 @@ describe('Store credit: taking back a wrong credit', () => {
     await waitFor(() => expect(listUrls().length).toBe(reads + 1));
   });
 
+  it('has the focus on the answer as soon as it shows', async () => {
+    await open();
+    await screen.findByLabelText('Amount (AUD)');
+    fill('20.01');
+    post = () => ok({ status: 'pending', expiresAt: '2026-11-24T01:00:00Z' });
+    // The form goes away with the pressed button. Read right after the change of the page, before
+    // anything React left for later: a wait would hide a moment without focus.
+    const focused = new Promise<boolean>((resolve) => {
+      const seen = new MutationObserver(() => {
+        const title = screen.queryByText('Sent for approval');
+        if (title === null) return;
+        seen.disconnect();
+        resolve(
+          document.activeElement?.contains(title) === true &&
+            document.activeElement !== document.body,
+        );
+      });
+      seen.observe(document.body, { childList: true, characterData: true, subtree: true });
+    });
+    screen.getByRole('button', { name: 'Ask to take back $20.01' }).focus();
+    press('Ask to take back $20.01');
+    expect(await focused).toBe(true);
+  });
+
   it('keeps the key after a lost answer, and shows the new amount when less is left', async () => {
     await open();
     await screen.findByLabelText('Amount (AUD)');

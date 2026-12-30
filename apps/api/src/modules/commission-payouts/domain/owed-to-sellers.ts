@@ -19,12 +19,19 @@ export interface SellerBooks {
   readonly dueNow: bigint;
   readonly dueBySlot: bigint;
   readonly later: bigint;
-  /** What the seller owes less what payouts kept back. Below zero: they kept back too much. */
+  /**
+   * What the seller owes less what payouts kept back, before `underpaid`. Below zero: they kept back
+   * too much.
+   */
   readonly balance: bigint;
   /** What paid seller orders are worth more now than was paid for them. */
   readonly underpaid: bigint;
-  /** What payouts that are not sent yet will keep back. */
+  /** The part of `underpaid` on seller orders with a hold of their own. */
+  readonly underpaidHeld: bigint;
+  /** What payouts that are not sent yet will keep back; what they give back counts below zero. */
   readonly liveNetted: bigint;
+  /** What payouts gave back so far or, not sent yet, will give back: never below zero. */
+  readonly givenBack: bigint;
   /** The transfers of the payouts not sent yet, and of those that wait for no approval. */
   readonly unsent: bigint;
   readonly toSend: bigint;
@@ -44,8 +51,8 @@ export interface OwedToSellers {
   /** What sellers owe the platform beyond their own money here. Never taken off the others. */
   readonly sellersOwe: bigint;
   /**
-   * Owed to sellers, but in no part above, as no run pays it: payouts kept back too much, or a paid
-   * order is worth more now.
+   * Owed to sellers, but in no part above: a paid order is worth more now and has a hold. It goes out
+   * in the first payout after the release.
    */
   readonly notScheduled: bigint;
 }
@@ -66,14 +73,48 @@ export const isBlocked = (reason: string | null): boolean =>
   (BLOCKED_REASONS as readonly (string | null)[]).includes(reason);
 
 /**
- * What the seller still owes: the payouts not sent yet keep a part of it back, so that part is not
- * taken off the seller's other money too.
+ * Who owes whom beside the seller orders still to be paid, as one signed figure: above zero the seller
+ * owes, below zero the platform does. `owes` is what the seller owes less what payouts kept back (plus
+ * what they gave back, `givenBack`); `gains` is what paid seller orders are worth more now.
+ *
+ * `heldGains`, the part of them under a hold, waits for the release: it is not paid and pays no debt.
+ * But a part of it may have been given back before the hold came, and that is no debt of the seller.
+ * Which order a payout gave money back for is not stored, so the seller is charged no more than what
+ * they owe apart from what was given back, or than the whole account with the held orders shows. Where
+ * both readings are possible the seller has the benefit: a debt up to the held amount may then wait for
+ * the release.
  */
-export const stillOwedBy = (balance: bigint, liveNetted: bigint): bigint =>
-  atLeastZero(balance - liveNetted);
+export function signedBalance(account: {
+  readonly owes: bigint;
+  readonly gains: bigint;
+  readonly heldGains: bigint;
+  readonly givenBack: bigint;
+}): bigint {
+  const whole = account.owes - account.gains;
+  const withoutHeld = whole + account.heldGains;
+  if (withoutHeld <= 0n) return withoutHeld;
+  const ownDebt = account.owes - account.givenBack;
+  const charged = withoutHeld < ownDebt ? withoutHeld : ownDebt;
+  return atLeastZero(charged > whole ? charged : whole);
+}
+
+/**
+ * The balance the payouts not sent yet leave: what they keep back is not taken off the seller's
+ * other money too, and what they give back is not owed twice. Without what waits for a hold: that
+ * money is not the seller's to use yet, so it pays none of their debts either.
+ */
+const balanceOf = (seller: SellerBooks): bigint =>
+  signedBalance({
+    owes: seller.balance - seller.liveNetted,
+    gains: seller.underpaid,
+    heldGains: seller.underpaidHeld,
+    givenBack: seller.givenBack,
+  });
 
 function owedToSeller(seller: SellerBooks): OwedToSellers {
-  let owes = stillOwedBy(seller.balance, seller.liveNetted);
+  const balance = balanceOf(seller);
+  const credit = atLeastZero(-balance);
+  let owes = atLeastZero(balance);
   const less = (amount: bigint): bigint => {
     const left = atLeastZero(amount - owes);
     owes = atLeastZero(owes - amount);
@@ -82,19 +123,19 @@ function owedToSeller(seller: SellerBooks): OwedToSellers {
   const { dueNow, dueBySlot, later } = seller;
   const parts = { ready: 0n, waiting: 0n, held: seller.heldOrders, blocked: 0n };
   if (seller.sellerHeld) {
-    parts.held += less(dueNow + dueBySlot + later);
+    parts.held += less(dueNow + dueBySlot + later) + credit;
   } else if (isBlocked(seller.blockReason)) {
-    parts.blocked = less(dueNow);
+    parts.blocked = less(dueNow) + credit;
     parts.waiting = less(dueBySlot + later);
   } else {
-    parts.ready = less(dueNow + dueBySlot);
+    parts.ready = less(dueNow + dueBySlot) + credit;
     parts.waiting = less(later);
   }
   return {
     ...parts,
     inPayouts: seller.unsent,
     sellersOwe: owes,
-    notScheduled: atLeastZero(-seller.balance) + seller.underpaid,
+    notScheduled: seller.underpaidHeld,
   };
 }
 
@@ -128,9 +169,7 @@ export function neededBefore(sellers: readonly SellerBooks[], before: Temporal.I
     ) {
       continue;
     }
-    needed += atLeastZero(
-      seller.dueNow + seller.dueBySlot - stillOwedBy(seller.balance, seller.liveNetted),
-    );
+    needed += atLeastZero(seller.dueNow + seller.dueBySlot - balanceOf(seller));
   }
   return needed;
 }

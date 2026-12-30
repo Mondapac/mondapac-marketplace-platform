@@ -837,8 +837,8 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
   (1.5: catalogue, certificates, sellers) and part 3 (1.6, below) do the rest. Publish no language of the admin panel
   before all three parts are released.
 - **Zone names**: `zoneLabel` in `apps/admin/src/shared/format.ts`; `When` builds the day and the time apart, never by splitting a text.
-- **Stays in English**: names of countries, codes a courier sends (`DELIVERY_FAILED`), what people typed, and the bare 404
-  (FE-20261226-admin-panel-english-leftovers).
+- **Stays in English**: what people typed. Names of countries, codes a courier sends and the bare 404 have texts since
+  30 December 2026 ("Words for codes" in docs/design/panel-languages.md).
 - **Deploy**: no migration. All API nodes first, then the panels. Logs in front of the admin panel must drop the query of
   `/language-preview`. The Market needs `allowedOrigins.admin`, or Preview says that it is not set up.
 - **Rollback**: turn the admin panel's languages off, then the panel, then the API.
@@ -858,10 +858,8 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 - **File sizes** come from `apps/admin/src/certificates/file-size.ts` for all of these pages.
 - **Saved filters**: `sales-lists.saved.summary-sort-order` ("Sorted by {field}, {order}") takes the place of a comma in
   the code, so a language can write its own.
-- **Stays in English**: the column heads of an exported file; a product text shown to a reviewer in the language it was written in; the words made from a code
-  (an action or a field in a seller's Activity, a field in a change request, an allergen code, a certificate type in offer
-  review); the lines about missing details in the preview of an email to sellers, because the email is English
-  (FE-20261226-admin-panel-english-leftovers).
+- **Stays in English**: the column heads of an exported file; a product text shown to a reviewer in the language it
+  was written in; the lines about missing details in the preview of an email to sellers, because the email is English.
 - **Deploy**: no migration, the panels only.
 
 ## The admin panel in its languages, part 3 (translation plan 1.6)

@@ -163,6 +163,8 @@ export class PrismaPayoutRepository implements PayoutRepository {
         limitMinor: payout.split?.limit ?? null,
       },
     });
+    // A payout that only gives back what the seller is owed has no seller orders.
+    if (items.length === 0) return;
     await tx.commissionPayoutsPayoutItem.createMany({
       data: items.map((item) => ({
         marketId: market.marketId,
@@ -353,6 +355,10 @@ export class PrismaPayoutRepository implements PayoutRepository {
       itemAmounts,
       takenAmounts,
       nettedTotal: counted.reduce((sum, payout) => sum + payout.nettedMinor, 0n),
+      givenBack: counted.reduce(
+        (sum, { nettedMinor }) => (nettedMinor < 0n ? sum - nettedMinor : sum),
+        0n,
+      ),
       lateTransfers: new Map(late.map((row) => [row.currency, row._sum.receivableMinor ?? 0n])),
       hasPaid: counted.some((payout) => payout.state === 'paid'),
     };
@@ -520,14 +526,14 @@ export class PrismaPayoutRepository implements PayoutRepository {
         id: true,
         slotAt: true,
         stateChangedAt: true,
-        postings: { where: { kind: 'transfer-after-abandon' }, select: { kind: true } },
+        postings: { where: { kind: 'transfer-after-abandon' }, select: { postedAt: true } },
       },
     });
     return rows.map((row) => ({
       id: row.id as Id<'Payout'>,
       slotAt: toInstant(row.slotAt),
       endedAt: toInstant(row.stateChangedAt),
-      posted: row.postings.length > 0,
+      postedAt: row.postings[0] === undefined ? null : toInstant(row.postings[0].postedAt),
     }));
   }
 

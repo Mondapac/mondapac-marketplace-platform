@@ -2762,6 +2762,7 @@
         "error": {
           "invalid": "Check the brand name and the text, then try again.",
           "near-duplicate": "A brand with a similar name is already in the list: {names}. Pick it in the Brand field instead.",
+          "near-duplicate-waiting": "A brand with a similar name is already waiting for review, so you cannot propose this one now. If you proposed it, wait for our answer. If you did not, and it is your brand, contact us.",
           "limit": "You already have 5 proposals waiting. Propose another once one is decided.",
           "own-brand-required": "Turn on This is my own brand first.",
           "not-eligible": "Your shop cannot do this yet. Finish your seller setup first.",
@@ -7034,6 +7035,7 @@
       "failed-note": "We will contact you.",
       "settled-note": "{amount} kept against what you owed.",
       "kept": "{amount} kept against what you owed",
+      "given-back": "{amount} added for earlier payouts",
       "col": {}
     },
     "list": {
@@ -7332,6 +7334,7 @@
         "title": "Totals of the whole payout",
         "net": "Net of all orders",
         "netted": "Kept against what you owed",
+        "given-back": "Added: we owed you this from earlier payouts",
         "transfer": "Transfer",
         "without-parts": "{count, plural, one {# order shows only its net amount: its sales and charges are not in the sums above.} other {# orders show only their net amounts: their sales and charges are not in the sums above.}}"
       }
@@ -7363,6 +7366,7 @@
       "on": "Payout on",
       "earned": "Net of all orders",
       "kept": "Kept against what you owed",
+      "given-back": "Added: we owed you this from earlier payouts",
       "transfer": "Transfer",
       "orders": "Orders",
       "details": "Details",
