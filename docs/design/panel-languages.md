@@ -53,6 +53,17 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   (`a · b`, a path with ` › `, a saved filter in words) and `languageLabel` for the name of a language. `partsText` keeps
   each part and the whole in order; never `join(' · ')` when a part can be a name, a number or a date.
 
+### Words for codes (admin panel)
+
+- What the API names by a code (a field of a history or a request, an action in a seller's Activity, a permission,
+  an allergen, a courier's status, a condition) gets its word from `code-words` in `messages/en.json`, through the
+  hooks of `apps/admin/src/shared/code-words.ts` (permissions: `roles/role-name.ts`). A code without a word is
+  spelled out in English; a courier's unknown status is shown as it was sent, and the raw one is always the hint.
+- `code-words.spec.tsx` reads the lists from the API's code: a new permission, Activity action or field, kind of
+  system request, allergen or courier status fails there until it has a word.
+- Countries: `useCountries()` gives the names (`countries` in `messages/en.json`) and the options in their order.
+  The English ones stay in `packages/ui/src/data/countries.ts`. Never `Intl.DisplayNames`.
+
 ### Words of the kit
 
 - The few words a kit component shows by itself (On, Off, Loading…, the labels of a `SearchSelect`) come

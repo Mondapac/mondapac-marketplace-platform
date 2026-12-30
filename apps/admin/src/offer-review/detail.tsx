@@ -18,14 +18,8 @@ import { SafeText } from './safe-text.tsx';
 import { ReasonChips } from './reason-chips.tsx';
 import { StandingSummary } from './standing-summary.tsx';
 import { STANDING_VIEW_PERMISSIONS, standingOf, standingPath, type Standing } from './standing.ts';
-import {
-  NOTE_MAX,
-  changeName,
-  firstName,
-  typeLabel,
-  type ChangeRow,
-  type FirstRow,
-} from './types.ts';
+import { NOTE_MAX, changeName, firstName, type ChangeRow, type FirstRow } from './types.ts';
+import { useCertificateTypeWords, useValueWords } from '../shared/code-words.ts';
 
 export type Subject =
   | { readonly kind: 'first'; readonly row: FirstRow }
@@ -104,6 +98,8 @@ export function ReviewDetail({
   const td = useTranslations('offer-review.decide');
   const tr = useTranslations('catalog.review');
   const th = useTranslations('offer-review.handling');
+  const typeLabel = useCertificateTypeWords();
+  const wordOf = useValueWords();
   const locale = useLocale();
   const edit = subject.kind === 'edit';
   const id = subjectId(subject);
@@ -334,7 +330,7 @@ export function ReviewDetail({
               <bdi>{first.sellerSku}</bdi>
             </dd>
             <dt className="text-fg-muted">{t('condition')}</dt>
-            <dd className="m-0">{first.conditionCode}</dd>
+            <dd className="m-0">{wordOf(first.conditionCode) ?? first.conditionCode}</dd>
             <dt className="text-fg-muted">{t('handling')}</dt>
             <dd className="m-0">
               {first.handling === null ? t('handling-missing') : th(first.handling)}
