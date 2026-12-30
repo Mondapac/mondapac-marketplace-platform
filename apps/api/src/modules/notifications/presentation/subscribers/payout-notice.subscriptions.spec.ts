@@ -4,6 +4,7 @@ import type { SubscriberContext } from '../../../../platform/events/event-subscr
 import type { RecordAdminReviewNotice } from '../../application/use-cases/record-admin-review-notice.use-case';
 import type { RecordSellerNotice } from '../../application/use-cases/record-seller-notice.use-case';
 import {
+  ADMIN_CATEGORY_DIFFERENCE_NOTICE_SUBSCRIBER,
   ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER,
   ADMIN_REINSTATED_HOLD_NOTICE_SUBSCRIBER,
   payoutNoticeSubscriptions,
@@ -64,6 +65,25 @@ describe('payout notice subscriptions', () => {
     );
     expect(seen.admin).toEqual([
       { delivery, item: { kind: 'admin.seller-reinstated-hold-remains', sellerId: IDS.sellerId } },
+    ]);
+  });
+
+  it("turns a decision about a category's difference into the same admin notice", async () => {
+    const { seen, named } = subscriptions();
+    const payload = { versionId: IDS.decisionId, decision: 'started' };
+    await named(ADMIN_CATEGORY_DIFFERENCE_NOTICE_SUBSCRIBER).handle(
+      { payload } as never,
+      delivery,
+      context,
+    );
+    expect(seen.admin).toEqual([
+      {
+        delivery,
+        item: {
+          ...{ kind: 'admin.commission-change', setting: 'category-difference' },
+          decision: 'started',
+        },
+      },
     ]);
   });
 

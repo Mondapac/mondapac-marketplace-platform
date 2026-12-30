@@ -26,23 +26,35 @@ export type CommissionPayoutsFailure =
  */
 export type CommissionRateReason = 'standard' | 'exclusive';
 
-/**
- * The rate in force for a seller now: its own rate if an admin set one, else the Market's; for the
- * seller whose exclusive customer the buyer is, the Market's lower rate on top (`reason`).
- */
-export interface CommissionRate {
+/** The rate a line of one Offer carries now, and what it was worked out from. */
+export interface OfferCommissionRate {
   readonly rateBps: number;
   /**
    * The rate in force before the exclusive-customer lowering: equal to `rateBps` when `reason` is
    * `standard`. Checkout freezes it on a lowered line, so the ledger can show the seller's saving.
    */
   readonly standardRateBps: number;
-  readonly source: 'seller' | 'market';
   readonly reason: CommissionRateReason;
   /**
-   * When the Market's general rate this is worked out from ends, because another is scheduled
+   * The points of the product's category in that rate (ADR-0077), to freeze with it; null: none, also for
+   * a seller on its own rate.
+   */
+  readonly categoryDifferenceBps: number | null;
+}
+
+/**
+ * The rates in force for a seller now: its own rate if an admin set one, else the Market's with the
+ * difference of the category of each Offer; for the seller whose exclusive customer the buyer is, the
+ * Market's lower rate on top (`reason`).
+ */
+export interface CommissionRate {
+  /** Every requested Offer of the seller is present. */
+  readonly offers: ReadonlyMap<Id<'Offer'>, OfferCommissionRate>;
+  readonly source: 'seller' | 'market';
+  /**
+   * When the Market's general rate or a category's difference these are worked out from ends, because another is scheduled
    * (ADR-0077); absent when nothing is, or for a seller on its own rate. An order placed at or after
-   * it must not carry this rate: checkout refuses, and the buyer tries again.
+   * it must not carry these rates: checkout refuses, and the buyer tries again.
    */
   readonly validUntil?: Temporal.Instant;
   /**
@@ -50,6 +62,12 @@ export interface CommissionRate {
    * are used; absent when it has none. For checkout's own sums only: it never reaches the buyer.
    */
   readonly rewards?: readonly UsableReward[];
+}
+
+/** The Offers of one seller in a cart. */
+export interface SellerOffers {
+  readonly sellerId: Id<'Seller'>;
+  readonly offerIds: readonly Id<'Offer'>[];
 }
 
 /** The buyer's exclusive seller, as checkout read it from customers (customers phase 4b). */
@@ -104,6 +122,8 @@ export interface PaidLine {
    * (never below `commissionRateBps`). Absent or null on every other line.
    */
   readonly commissionStandardRateBps?: number | null;
+  /** The category difference its rate was worked out with; absent or null: none. */
+  readonly commissionCategoryDifferenceBps?: number | null;
 }
 
 /** The facts of one paid seller order, as ordering stored them. */
@@ -298,12 +318,13 @@ export type SellerLostDisputesFailure = AccessDenied | { readonly code: 'validat
  */
 export interface CommissionPayoutsFacade {
   /**
-   * The commission rate in force for each seller (at most 100 distinct ids), for ordering to
-   * freeze on the order lines at checkout. Any failure fails the whole call (fail closed).
+   * The commission rate in force for each Offer of each seller (at most 100 distinct sellers), for
+   * ordering to freeze on the order lines at checkout. Any failure fails the whole call (fail closed),
+   * also a product whose category cannot be read while categories have a difference. Not inside a unit.
    */
   commissionRates(
     context: CallContext,
-    sellerIds: readonly Id<'Seller'>[],
+    sellers: readonly SellerOffers[],
     exclusive?: ExclusiveBuyer | null,
   ): Promise<Result<CommissionRateMap, CommissionPayoutsFailure>>;
 
@@ -322,6 +343,11 @@ export interface CommissionPayoutsFacade {
       readonly taxInclusive: boolean;
       /** The line's own tax rate (0..5000), looked up on the server. Required: no fallback. */
       readonly taxRateBps: number;
+      /**
+       * The Offer the amount is for: the difference of its category counts. Null: no Offer is chosen, so
+       * the general rate is the estimate.
+       */
+      readonly offerId: Id<'Offer'> | null;
     },
   ): Promise<Result<OwnCommissionPreview, CommissionPayoutsFailure>>;
 
@@ -332,6 +358,7 @@ export interface CommissionPayoutsFacade {
       readonly amounts: readonly bigint[];
       readonly taxInclusive: boolean;
       readonly taxRateBps: number;
+      readonly offerId: Id<'Offer'> | null;
     },
   ): Promise<Result<readonly OwnCommissionPreview[], CommissionPayoutsFailure>>;
 

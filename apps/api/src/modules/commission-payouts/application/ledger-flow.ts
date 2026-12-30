@@ -21,6 +21,7 @@ import {
   type LedgerKind,
   type LedgerTotals,
 } from '../domain/ledger';
+import { isDifferenceBps } from '../domain/category-difference';
 import type { LEDGER_POSTING_CAUSES } from '../domain/events';
 import { LedgerRecorded } from '../domain/events';
 import { reversalDelta, reverseLine, reverseShipping } from '../domain/reversal';
@@ -222,6 +223,9 @@ const standardRateFits = (standard: unknown, rateBps: number): boolean =>
   standard === undefined || standard === null || (isRateBps(standard) && standard >= rateBps);
 
 /** Checks the facts ordering sends; anything malformed refuses the whole seller order. */
+/** Absent or null: no difference was counted. */
+const differenceFits = (value: unknown): boolean => value == null || isDifferenceBps(value);
+
 function checkPaid(paid: PaidSellerOrder, currency: string): readonly string[] {
   const bad: string[] = [];
   if (idOf(paid?.orderId) === null) bad.push('orderId');
@@ -246,7 +250,8 @@ function checkPaid(paid: PaidSellerOrder, currency: string): readonly string[] {
       typeof line.taxInclusive !== 'boolean' ||
       !taxRateFits(line.taxRateBps) ||
       !isRateBps(line.commissionRateBps) ||
-      !standardRateFits(line.commissionStandardRateBps, line.commissionRateBps)
+      !standardRateFits(line.commissionStandardRateBps, line.commissionRateBps) ||
+      !differenceFits(line.commissionCategoryDifferenceBps)
     ) {
       bad.push('lines');
       break;
@@ -349,6 +354,9 @@ export async function recordSellerOrderPaid(
       rateBps: line.commissionRateBps,
       baseAmount: base,
       sourceId: null,
+      ...(line.commissionCategoryDifferenceBps == null
+        ? {}
+        : { categoryDifferenceBps: line.commissionCategoryDifferenceBps }),
       ...(standard === null
         ? {}
         : { standardRateBps: standard, savedAmount: commissionOn(base, standard) - commission }),

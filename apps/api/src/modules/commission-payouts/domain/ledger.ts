@@ -111,6 +111,8 @@ export interface LedgerEntry {
    * Absent means null.
    */
   readonly standardRateBps?: number | null;
+  /** `commission` only: the category difference counted in the rate, as frozen on the line; absent: none. */
+  readonly categoryDifferenceBps?: number | null;
   readonly savedAmount?: bigint | null;
   /**
    * `commission` and `refund-commission` only: the part of the commission a reward took off, so

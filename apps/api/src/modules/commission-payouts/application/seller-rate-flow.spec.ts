@@ -11,7 +11,10 @@ import {
 import { FakeCommissionTax } from '../../../../test/support/fake-commission-tax';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import { FakeTaxTopics } from '../../../../test/support/fake-tax-topics';
-import { MemoryCommissionVersions } from '../../../../test/support/market-commission-fakes';
+import {
+  MemoryCategoryDifferences,
+  MemoryCommissionVersions,
+} from '../../../../test/support/market-commission-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import {
@@ -101,6 +104,7 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
       commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(policy, stores.marketNumbers),
       versions: new MemoryCommissionVersions(),
+      differences: new MemoryCategoryDifferences(),
       policy,
       ...stores,
       sellers: { exists: () => Promise.resolve(true) },
@@ -211,6 +215,34 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
     stores.sellerSettings.rows = [];
     const pending = err({ code: 'commission-payouts.market-change-pending' });
     expect(await schedule({ number: general + 50 })).toEqual(pending);
+  });
+
+  describe('while a category has a commission difference', () => {
+    const DATES = '01990000-0000-7000-8000-0000000000c1' as Id<'Category'>;
+    beforeEach(() => {
+      stores.marketNumbers.differences = new Map([[DATES, [{ startsAt: null, value: -500 }]]]);
+    });
+
+    it('takes the strictest wait: lower than the general rate, higher than in that category', async () => {
+      expect(await value(show())).toMatchObject({
+        ...{ direction: 'worse', noticeHours: 720, categoriesDiffer: true },
+        // What is shown stays the general rate.
+        steps: [{ before: general, after: general - 300 }],
+      });
+      expect(await value(show({ number: general - 500 }))).toMatchObject({ direction: 'better' });
+      expect((await view()).setting.categoriesDiffer).toBe(true);
+    });
+
+    it('tells the seller of its own rate, also when it is the general one', async () => {
+      const versionId = await scheduled({ number: general });
+      expect(await due()).toMatchObject([
+        {
+          ...{ versionId, moment: 'scheduled', startsAt: midnight(dayIn(40)) },
+          ...{ before: { rateBps: general }, after: { rateBps: general } },
+          byCategory: { before: true, after: false },
+        },
+      ]);
+    });
   });
 
   it('refuses a rate over the most a seller may pay, no rate, no reason and an older state', async () => {

@@ -6,6 +6,7 @@ import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { MarketCommissionReader } from './market-commission-reader';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
+import type { CommissionCategories } from './ports/commission-categories';
 import type { CommissionPolicy, CommissionRewardTax } from './ports/commission-policy';
 import type { CommissionTaxRules } from './ports/commission-tax';
 import type { CommissionRewardRepository } from './ports/commission-reward.repository';
@@ -27,6 +28,8 @@ export interface CommissionPayoutsDependencies {
   /** The tax on the commission (ADR-0073 decision 7). */
   readonly commissionTax: CommissionTaxRules;
   readonly policy: CommissionPolicy & CommissionRewardTax;
+  /** The categories of a product, for the difference of a category (ADR-0077). Never inside a unit. */
+  readonly categories: CommissionCategories;
   /** The Market's general rate and exclusive rule, dated (ADR-0077). Inside an open unit. */
   readonly marketCommission: MarketCommissionReader;
   /** A seller's own payout terms and commission rate, dated (ADR-0077). */

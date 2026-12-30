@@ -56,6 +56,8 @@ const RATE: CommissionAnnouncement = {
   after: { rateBps: 1650 },
   startsAt: Temporal.Instant.from('2027-02-28T14:00:00Z'),
   timeZone: 'Australia/Brisbane',
+  category: null,
+  byCategory: { before: false, after: false },
 };
 const RULE: CommissionAnnouncement = {
   ...RATE,
@@ -270,6 +272,47 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
       expect(mails).toEqual([]);
     },
   );
+
+  it('names the category whose commission changes, in the panel by the end of a long name', async () => {
+    const change = (path: string): CommissionAnnouncement => ({
+      ...RATE,
+      setting: 'category-difference',
+      category: { id: id<'Category'>(0xc1), path },
+    });
+    announced = [change('Pantry > Dates')];
+    await run();
+    expect(told()).toEqual([ANNA, CARA]);
+    expect(notices[0]).toMatchObject({
+      kind: 'seller.category-commission-changed',
+      params: {
+        ...{ moment: 'scheduled', fromBps: 1500, toBps: 1650, startsOn: 20270301 },
+        category: 'Pantry > Dates',
+      },
+    });
+    const { subject, text } = mails[0]!;
+    expect(subject).toMatch(/^Commission for Pantry > Dates changes on .*2027/);
+    expect(text.replaceAll('\u00a0', ' ')).toMatch(
+      /commission on your sales in Pantry > Dates goes from 15\s?% to 16[.,]5\s?%/,
+    );
+
+    records.rows.clear();
+    notices.length = 0;
+    // The mail takes any name, the notice the end of it.
+    announced = [change(`${'خرما '.repeat(150)}> Dates`)];
+    expect(await run()).toMatchObject({ value: { outcomes: { sent: 2 } } });
+    const { kind, params } = notices[0]!;
+    expect((params as { category: string }).category).toMatch(/^….*> Dates$/);
+    expect(parseNoticeParams(kind, params)).toEqual(params);
+    expect(Buffer.byteLength(JSON.stringify(params))).toBeLessThan(1024);
+  });
+
+  it('says that a general rate is another one in some categories', async () => {
+    announced = [{ ...RATE, byCategory: { before: true, after: true } }];
+    await run();
+    expect(mails[0]!.text.replaceAll('\u00a0', ' ')).toMatch(
+      /from 15\s?% \(different in some categories\) to 16[.,]5\s?% \(different in some categories\)/,
+    );
+  });
 
   it('stops as soon as the change is cancelled in the middle of a run', async () => {
     deps = {

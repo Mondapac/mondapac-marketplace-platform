@@ -18,6 +18,7 @@ import { ConfigSafetyLimits } from '../../src/modules/commission-payouts/infrast
 import { PrismaCommissionPreviewReader } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-preview.reader';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
+import { PrismaCategoryDifferenceRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-category-difference.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
@@ -104,6 +105,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     deps = {
       unitOfWork: db.unitOfWork,
       versions,
+      differences: new PrismaCategoryDifferenceRepository(db.service),
       marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       payoutTerms,

@@ -5,7 +5,13 @@ import type {
   CommissionAnnouncementsFailure,
 } from '../contracts/commission-announcements.facade';
 import type { AnnouncedChange } from '../contracts/commission-announcements.facade';
-import { MarketCommissionStarted, SellerSettingStarted } from '../domain/audit';
+import {
+  CategoryDifferenceStarted,
+  MarketCommissionStarted,
+  SellerSettingStarted,
+} from '../domain/audit';
+import { differencesInUse, withDifference } from '../domain/category-difference';
+import { valueAt } from '../domain/market-commission';
 import {
   isWorseForSellers,
   WORSE_NOTICE_HOURS,
@@ -13,7 +19,9 @@ import {
 } from '../domain/market-commission-change';
 import { effectiveSteps, isPayoutSetting, type EffectiveStep } from '../domain/payout-settings';
 import { SELLER_RATE_SETTING, type SellerSettingVersion } from '../domain/seller-setting';
+import { announceDifference } from './category-difference-flow';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
+import type { CategoryDifferenceRepository } from './ports/category-difference.repository';
 import type { SellerSettingRepository } from './ports/seller-setting.repository';
 import { announceSellerSetting } from './seller-setting-flow';
 import { marketCourses } from './seller-setting-scope';
@@ -39,6 +47,7 @@ export type AnnouncementDependencies = Pick<
   'unitOfWork' | 'versions' | 'policy' | 'marketCommission' | 'audit' | 'outbox' | 'clock'
 > & {
   readonly sellerSettings: SellerSettingRepository;
+  readonly differences: CategoryDifferenceRepository;
   readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
 };
 
@@ -57,6 +66,7 @@ export async function recordMarketCommissionStarts(
     async () =>
       ok({
         market: await deps.versions.startedUnrecorded(market, now),
+        categories: await deps.differences.startedUnrecorded(market, now),
         sellers: await deps.sellerSettings.startedUnrecorded(market, now, SELLER_STARTS),
       }),
     { readOnly: true },
@@ -73,6 +83,20 @@ export async function recordMarketCommissionStarts(
         MarketCommissionStarted.entry(id, { after: { ...auditedValue(value), setting, startsAt } }),
       );
       await announce(deps, context, version, 'started', now);
+      return ok(true);
+    });
+    if (done.ok && done.value) recorded += 1;
+  }
+  for (const { id, categoryId, differenceBps, decided } of started.value.categories) {
+    if (decided === null) continue;
+    const { startsAt } = decided;
+    const done = await deps.unitOfWork.run<boolean, never>(market, async () => {
+      if (!(await deps.differences.recordStart(market, id, now))) return ok(false);
+      await deps.audit.record(
+        context,
+        CategoryDifferenceStarted.entry(id, { after: { categoryId, differenceBps, startsAt } }),
+      );
+      await announceDifference(deps, context, id, 'started', now);
       return ok(true);
     });
     if (done.ok && done.value) recorded += 1;
@@ -137,6 +161,7 @@ export async function dueAnnouncements(
     market,
     async () => {
       const found = await recentVersions(deps, market);
+      const used = differencesInUse(await deps.marketCommission.differences(market), now);
       const due: CommissionAnnouncement[] = [];
       for (const version of found.values()) {
         const { id, setting, value, startsAt, supersedesId, cancelled } = version;
@@ -162,29 +187,89 @@ export async function dueAnnouncements(
         }
         due.push({
           ...{ versionId: id, sellerId: null, setting, moment, startsAt },
-          ...{ before: before.value, after: value, later: null },
+          ...{ before: before.value, after: value, later: null, category: null },
+          byCategory: byCategory(setting === 'general-rate' && used.length > 0),
           ...{ timeZone: settings.timeZone, currency: settings.currency },
         });
       }
-      return ok([...due, ...(await dueForOneSeller(deps, market, settings, now))]);
+      return ok([
+        ...due,
+        ...(await dueForCategories(deps, market, settings, now)),
+        ...(await dueForOneSeller(deps, market, settings, now)),
+      ]);
     },
     { readOnly: true },
   );
 }
 
+/** Which of the two values is another one in some categories. */
+const byCategory = (
+  before: boolean,
+  after: boolean = before,
+): CommissionAnnouncement['byCategory'] => ({ before, after });
+
+/** What every seller without a rate of its own has to be told of the categories' differences. */
+async function dueForCategories(
+  deps: AnnouncementDependencies,
+  market: CallContext['market'],
+  { timeZone, currency }: { readonly timeZone: string; readonly currency: string },
+  now: Temporal.Instant,
+): Promise<readonly CommissionAnnouncement[]> {
+  const recent = await deps.differences.recent(market, now.subtract({ hours: TOLD_FOR_HOURS }));
+  if (recent.length === 0) return [];
+  const commission = await deps.marketCommission.read(market);
+  if (commission === null) throw new Error('commission-payouts.rate-unavailable');
+  const due: CommissionAnnouncement[] = [];
+  for (const { id, categoryId, decided, cancelled } of recent) {
+    if (decided === null) continue;
+    const { startsAt, supersedesId, beforeBps, afterBps, categoryPath } = decided;
+    if (!mayBeDue({ startsAt, cancelled }, now)) continue;
+    const isWorse = wasTold(decided);
+    let moment: CommissionAnnouncement['moment'];
+    if (cancelled === null) {
+      if (isWorse === hasStarted(decided, now)) continue;
+      moment = isWorse ? 'scheduled' : 'started';
+    } else {
+      const replaced = recent.some(
+        (other) =>
+          other.decided?.supersedesId === supersedesId &&
+          other.cancelled === null &&
+          (wasTold(other.decided) || hasStarted(other.decided, now)),
+      );
+      if (!isWorse || replaced) continue;
+      moment = 'cancelled';
+    }
+    const general = valueAt(commission.generalRate, startsAt);
+    const before = withDifference(general, beforeBps);
+    const after = withDifference(general, afterBps);
+    // The same points, or a rate that is at its limit with both.
+    if (before === after) continue;
+    due.push({
+      ...{ versionId: id, sellerId: null, setting: 'category-difference', moment, startsAt },
+      ...{ before: { rateBps: before }, after: { rateBps: after }, later: null },
+      category: { id: categoryId, path: categoryPath },
+      ...{ byCategory: byCategory(false), timeZone, currency },
+    });
+  }
+  return due;
+}
+
 /** Told ahead: what was decided to be worse for the seller, with all that was planned then. */
-const wasTold = ({ noticeHours }: SellerSettingVersion): boolean =>
+const wasTold = ({ noticeHours }: { readonly noticeHours: number | null }): boolean =>
   noticeHours === WORSE_NOTICE_HOURS;
 
 /**
  * What one seller is told of its own rate: the first moment it pays another one. Back on the general
  * rate it is reached by the changes of that one too, so what is planned after it needs no word here.
- * What started without a difference is not told.
+ * What started without a difference is not told. Between its own rate and a general one that is another
+ * in some categories (`mixed`), the change itself is told, also when the two rates are the same.
  */
 const rateAnnounced = (
   steps: readonly EffectiveStep[],
   moment: CommissionAnnouncement['moment'],
+  mixed: boolean,
 ): EffectiveStep | null => {
+  if (mixed) return steps[0] ?? null;
   const differs = ({ before, after }: EffectiveStep) => before !== after;
   const first = moment === 'started' ? steps.slice(0, 1) : steps;
   return first.find(differs) ?? null;
@@ -199,7 +284,12 @@ async function dueForOneSeller(
 ): Promise<readonly CommissionAnnouncement[]> {
   const recent = await deps.sellerSettings.recent(market, now.subtract({ hours: TOLD_FOR_HOURS }));
   if (recent.length === 0) return [];
-  const courses = await marketCourses(deps, market, [...new Set(recent.map((v) => v.setting))]);
+  const courses = await marketCourses(
+    deps,
+    market,
+    [...new Set(recent.map((v) => v.setting))],
+    now,
+  );
   if (courses === null) throw new Error('commission-payouts.seller-settings-unavailable');
   const due: CommissionAnnouncement[] = [];
   for (const version of recent) {
@@ -226,15 +316,21 @@ async function dueForOneSeller(
       ...{ before: follows.number, after: version.number, startsAt },
       general: courses(setting).values,
     });
+    const differs = courses(setting).others.length > 0;
+    const mixed = byCategory(
+      differs && follows.number === null,
+      differs && version.number === null,
+    );
+    const isMixed = mixed.before || mixed.after;
     // The value is written down as the seller's own, and is the Market's all the same.
-    if (steps.every(({ before, after }) => before === after)) continue;
+    if (!isMixed && steps.every(({ before, after }) => before === after)) continue;
     if (!isPayoutSetting(setting)) {
-      const rate = rateAnnounced(steps, moment);
+      const rate = rateAnnounced(steps, moment, isMixed);
       if (rate !== null) {
         due.push({
           ...{ versionId: id, sellerId, setting, moment, startsAt: rate.startsAt },
           ...{ before: { rateBps: rate.before }, after: { rateBps: rate.after }, later: null },
-          ...{ timeZone, currency },
+          ...{ category: null, byCategory: mixed, timeZone, currency },
         });
       }
       continue;
@@ -245,6 +341,7 @@ async function dueForOneSeller(
       ...{ versionId: id, sellerId, setting, moment, startsAt, timeZone, currency },
       before: { number: first!.before },
       after: { number: first!.after },
+      ...{ category: null, byCategory: byCategory(false) },
       later:
         later === undefined ? null : { value: { number: later.after }, startsAt: later.startsAt },
     });
@@ -261,14 +358,23 @@ export async function untouchedSellers(
 ): Promise<Result<ReadonlySet<Id<'Seller'>>, CommissionAnnouncementsFailure>> {
   if (!isSystem(context)) return err({ code: 'access.denied' });
   const { market } = context;
-  const kind = setting === SELLER_RATE_SETTING ? null : sellerSettingOf(setting);
+  const isCategory = setting === 'category-difference';
+  const kind = isCategory
+    ? SELLER_RATE_SETTING
+    : setting === SELLER_RATE_SETTING
+      ? null
+      : sellerSettingOf(setting);
   if (kind === null) return ok(new Set());
   const asked = new Set(sellerIds);
   return deps.unitOfWork.run<ReadonlySet<Id<'Seller'>>, never>(
     market,
     async () => {
       const own = await deps.sellerSettings.keepingOwn(market, kind, startsAt);
-      return ok(new Set([...own].filter((id) => asked.has(id))));
+      // Its own rate only waits, and could still be cancelled: that seller is told of the category too.
+      const hasNow = isCategory
+        ? await deps.sellerSettings.havingOwn(market, kind, deps.clock.now())
+        : own;
+      return ok(new Set([...own].filter((id) => asked.has(id) && hasNow.has(id))));
     },
     { readOnly: true },
   );

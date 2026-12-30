@@ -2,10 +2,12 @@ import { ok, Temporal, uuidV7 } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { testAuthenticatedActor, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { OfferCategoryPathsQuery } from '../../src/modules/catalog/application/use-cases/offer-category-paths.use-case';
 import { OfferPrimaryCategoriesQuery } from '../../src/modules/catalog/application/use-cases/offer-primary-categories.use-case';
 import { Offer } from '../../src/modules/catalog/domain/offer';
 import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
+import { PrismaCategoryPathsReader } from '../../src/modules/catalog/infrastructure/prisma-category-paths.reader';
 import { PrismaOfferPrimaryCategoriesReader } from '../../src/modules/catalog/infrastructure/prisma-offer-primary-categories.reader';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
@@ -73,13 +75,13 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
     );
   };
 
-  async function category(target: typeof market): Promise<string> {
+  async function category(target: typeof market, parentId: string | null = null) {
     const categoryId = uuid7();
     await insert('platform_categories', {
       id: categoryId,
       market_id: target.marketId,
       tenant_id: target.tenantId,
-      parent_id: null,
+      parent_id: parentId,
       vertical_root_code: null,
       slug: `c-${categoryId.slice(-10)}`,
       status: 'active',
@@ -212,6 +214,46 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
         [gone, second],
       ].sort(),
     );
+  });
+
+  it('answers a buyer the categories an Offer counts in, nearest first', async () => {
+    const root = await category(market);
+    const archived = await category(market, root);
+    const leaf = await category(market, archived);
+    const target = await category(market, root);
+    const merged = await category(market, root);
+    await owner.query(
+      `UPDATE catalog.platform_categories SET status = CASE id WHEN $2 THEN 'archived' ELSE 'merged' END,
+         merged_into_id = CASE id WHEN $3 THEN $4::uuid END WHERE market_id = $1 AND id IN ($2, $3)`,
+      [market.marketId, archived, merged, target],
+    );
+    const inLeaf = await offer(
+      market,
+      await product(market, { categories: [leaf], primary: leaf }),
+    );
+    const inMerged = await offer(
+      market,
+      await product(market, { categories: [merged], primary: merged }),
+    );
+    const unpublished = await offer(market, await product(market));
+    const elsewhere = await category(other);
+    const theirs = await offer(
+      other,
+      await product(other, { categories: [elsewhere], primary: elsewhere }),
+    );
+    const paths = new OfferCategoryPathsQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      primaryCategoriesReader: new PrismaOfferPrimaryCategoriesReader(db.service),
+      categoryPaths: new PrismaCategoryPathsReader(db.service),
+    });
+    const answer = await paths.execute(testCallContext(market, 'anonymous'), {
+      offerIds: [inLeaf, inMerged, unpublished, theirs],
+    });
+    if (!answer.ok) throw new Error(answer.error.code);
+    expect(Object.fromEntries(answer.value)).toEqual({
+      [inLeaf]: [leaf, root],
+      [inMerged]: [target, root],
+    });
   });
 
   it("never answers another Market's Offer", async () => {

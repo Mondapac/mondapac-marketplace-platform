@@ -1,10 +1,19 @@
+import { Logger } from '@nestjs/common';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type {
   CommissionRate,
   CommissionRateMap,
+  OfferCommissionRate,
   OwnCommissionPreview,
 } from '../contracts/commission-payouts.facade';
+import {
+  differenceAt,
+  nextDifferenceStart,
+  withDifference,
+  type CategoryDifferences,
+  type CategoryPath,
+} from '../domain/category-difference';
 import {
   commissionTaxWords,
   exclusiveRateBps,
@@ -92,29 +101,90 @@ function exclusiveOf(
   return { sellerId: id, since };
 }
 
-/** The system read behind the facade: the rate in force for up to 100 distinct sellers. */
+/** One seller of the cart as it came in: null when malformed. */
+function sellerOffersOf(
+  value: unknown,
+): { readonly sellerId: Id<'Seller'>; readonly offerIds: readonly Id<'Offer'>[] } | null {
+  if (typeof value !== 'object' || value === null) return null;
+  const { sellerId, offerIds } = value as { sellerId?: unknown; offerIds?: unknown };
+  const id = sellerIdOf(sellerId);
+  if (id === null || !Array.isArray(offerIds)) return null;
+  const ids: Id<'Offer'>[] = [];
+  for (const offerId of offerIds as readonly unknown[]) {
+    const found = offerIdOf(offerId);
+    if (found === null) return null;
+    ids.push(found);
+  }
+  return { sellerId: id, offerIds: ids };
+}
+
+const offerIdOf = (value: unknown): Id<'Offer'> | null => {
+  const parsed = typeof value === 'string' ? parseId<'Offer'>(value) : null;
+  return parsed !== null && parsed.ok ? parsed.value : null;
+};
+
+type OfferPaths = ReadonlyMap<Id<'Offer'>, CategoryPath>;
+
+/** Whether any category has, or will have, points of its own. */
+const isUsed = (differences: CategoryDifferences): boolean =>
+  [...differences.values()].some((versions) => versions.some(({ value }) => value !== null));
+
+/**
+ * The categories of these Offers, asked before the unit because catalog opens its own. Null while no
+ * category has a difference: then nothing is asked, and catalog cannot stop a checkout. Throws when catalog
+ * cannot answer.
+ */
+async function offerPaths(
+  deps: Pick<CommissionPayoutsDependencies, 'unitOfWork' | 'marketCommission' | 'categories'>,
+  context: CallContext,
+  offerIds: readonly Id<'Offer'>[],
+): Promise<OfferPaths | null> {
+  if (offerIds.length === 0) return null;
+  const used = await deps.unitOfWork.run<boolean, never>(
+    context.market,
+    async () => ok(isUsed(await deps.marketCommission.differences(context.market))),
+    { readOnly: true },
+  );
+  if (!used.ok || !used.value) return null;
+  return deps.categories.pathsOf(context, offerIds);
+}
+
+/**
+ * The path of one Offer as the unit needs it: an empty one while no category has a difference. Undefined
+ * when it is needed and not known (no published category, or the first difference came in between).
+ */
+const pathOf = (
+  differences: CategoryDifferences,
+  paths: OfferPaths | null,
+  offerId: Id<'Offer'>,
+): CategoryPath | undefined => (isUsed(differences) ? paths?.get(offerId) : []);
+
+/** The system read behind the facade: the rates in force for the Offers of up to 100 distinct sellers. */
 export async function readCommissionRates(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
-  input: { readonly sellerIds: unknown; readonly exclusive?: unknown },
+  input: { readonly sellers: unknown; readonly exclusive?: unknown },
 ): Promise<Result<CommissionRateMap, RatesFailure>> {
   // Only checkout calls this, as the signed-in customer; every other actor is refused.
   const caller = context.actor;
   if (caller.kind !== 'authenticated' || caller.population !== 'customer') {
     return err({ code: 'access.denied' });
   }
-  const raw = input?.sellerIds;
+  const raw = input?.sellers;
   if (!Array.isArray(raw) || raw.length > MAX_IDS) {
-    return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'range' }] });
+    return err({ code: 'validation.failed', fields: [{ path: 'sellers', code: 'range' }] });
   }
-  const ids: Id<'Seller'>[] = [];
+  const offersOf = new Map<Id<'Seller'>, Set<Id<'Offer'>>>();
   for (const value of raw) {
-    const id = sellerIdOf(value);
-    if (id === null) {
-      return err({ code: 'validation.failed', fields: [{ path: 'sellerIds', code: 'format' }] });
+    const asked = sellerOffersOf(value);
+    if (asked === null) {
+      return err({ code: 'validation.failed', fields: [{ path: 'sellers', code: 'format' }] });
     }
-    if (!ids.includes(id)) ids.push(id);
+    const offers = offersOf.get(asked.sellerId) ?? new Set();
+    for (const offerId of asked.offerIds) offers.add(offerId);
+    offersOf.set(asked.sellerId, offers);
   }
+  const ids = [...offersOf.keys()];
   const exclusive = exclusiveOf(input?.exclusive);
   if (exclusive === undefined) {
     return err({ code: 'validation.failed', fields: [{ path: 'exclusive', code: 'format' }] });
@@ -123,12 +193,23 @@ export async function readCommissionRates(
   if (settings === null) return err({ code: 'commission-payouts.rate-unavailable' });
   // Without the answer the normal rate counts: a fault never keeps a buyer from paying.
   const rewardsOpen = await deps.policy.rewardsOpen(context).catch(() => false);
+  let paths: OfferPaths | null;
+  try {
+    paths = await offerPaths(
+      deps,
+      context,
+      [...offersOf.values()].flatMap((offers) => [...offers]),
+    );
+  } catch (error) {
+    return unreadable(context, error);
+  }
   return deps.unitOfWork.run<CommissionRateMap, RatesFailure>(
     context.market,
     async () => {
       const now = deps.clock.now();
       const commission = await deps.marketCommission.read(context.market);
       if (commission === null) return err({ code: 'commission-payouts.rate-unavailable' });
+      const differences = await deps.marketCommission.differences(context.market);
       const generalRateBps = valueAt(commission.generalRate, now);
       // The lower rate applies to the exclusive seller's lines only, while its window is open. The rule
       // is the one of the day the customer joined, whatever it is now (ADR-0077 decision 3).
@@ -139,43 +220,66 @@ export async function readCommissionRates(
           : null;
       const own = await deps.sellerSettings.ratesOf(context.market, ids);
       const live = rewardsOpen ? await deps.rewards.liveOf(context.market, ids, now) : [];
-      return ok(
-        new Map(
-          ids.map((id): [Id<'Seller'>, CommissionRate] => {
-            const ownRates = own.get(id) ?? [];
-            const ownRate = ownRateAt(own.get(id), now);
-            const source = ownRate === null ? 'market' : 'seller';
-            // While its own rate holds, a change of the general one does not touch the seller.
-            const validUntil = nextStartAfter(
-              ownRate === null ? [...ownRates, ...commission.generalRate] : ownRates,
-              now,
-            );
-            const inForce = ownRate ?? generalRateBps;
-            const rateBps =
-              lowered !== null && lowered.sellerId === id
-                ? exclusiveRateBps(inForce, lowered.rule)
-                : inForce;
-            const rewards = usableRewards(
-              live.filter((reward) => reward.sellerId === id),
-              now,
-            );
-            return [
-              id,
-              {
-                rateBps,
-                standardRateBps: inForce,
-                source,
-                reason: rateBps < inForce ? 'exclusive' : 'standard',
-                ...(validUntil === null ? {} : { validUntil }),
-                ...(rewards.length === 0 ? {} : { rewards }),
-              },
-            ];
-          }),
-        ),
-      );
+      const rates = new Map<Id<'Seller'>, CommissionRate>();
+      for (const [id, offerIds] of offersOf) {
+        const ownRates = own.get(id) ?? [];
+        const ownRate = ownRateAt(own.get(id), now);
+        const rule = lowered?.sellerId === id ? lowered.rule : null;
+        const starts = [nextStartAfter(ownRates, now)];
+        const offers = new Map<Id<'Offer'>, OfferCommissionRate>();
+        if (ownRate === null) starts.push(nextStartAfter(commission.generalRate, now));
+        for (const offerId of offerIds) {
+          let categoryDifferenceBps: number | null = null;
+          // While its own rate holds, neither the general one nor a category touches the seller.
+          if (ownRate === null) {
+            const path = pathOf(differences, paths, offerId);
+            if (path === undefined) return unreadable(context, new Error('no-category'));
+            categoryDifferenceBps = differenceAt(differences, path, now);
+            starts.push(nextDifferenceStart(differences, path, now));
+          }
+          const inForce = ownRate ?? withDifference(generalRateBps, categoryDifferenceBps);
+          const rateBps = rule === null ? inForce : exclusiveRateBps(inForce, rule);
+          offers.set(offerId, {
+            ...{ rateBps, standardRateBps: inForce, categoryDifferenceBps },
+            reason: rateBps < inForce ? 'exclusive' : 'standard',
+          });
+        }
+        const validUntil = earliest(starts);
+        const rewards = usableRewards(
+          live.filter((reward) => reward.sellerId === id),
+          now,
+        );
+        rates.set(id, {
+          offers,
+          source: ownRate === null ? 'market' : 'seller',
+          ...(validUntil === null ? {} : { validUntil }),
+          ...(rewards.length === 0 ? {} : { rewards }),
+        });
+      }
+      return ok(rates);
     },
     { readOnly: true },
   );
+}
+
+const earliest = (starts: readonly (Temporal.Instant | null)[]): Temporal.Instant | null =>
+  starts.reduce(
+    (first, at) =>
+      first === null || (at !== null && Temporal.Instant.compare(at, first) < 0) ? at : first,
+    null,
+  );
+
+const logger = new Logger('CommissionRates');
+
+/** A category that cannot be read refuses the rate: the general one could be too much or too little. */
+function unreadable(context: CallContext, error: unknown) {
+  logger.error({
+    msg: 'commission-payouts.categories-unreadable',
+    error: error instanceof Error ? error.message : 'unknown',
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  return err({ code: 'commission-payouts.rate-unavailable' as const });
 }
 
 const MAX_PREVIEW_AMOUNT = 10n ** 12n;
@@ -192,7 +296,7 @@ const MAX_TAX_RATE_BPS = 5000;
  * freeze it (ADR-0073 decision 7): one reading for all. The seller is the session's, never a
  * request field: a seller sees only its own rate. An acting-as session is refused. Reuses the
  * ledger's own rule (`lineCommission`), so the number is the one the ledger posts for a line of that
- * amount at that tax rate. `taxRateBps` is required: the line's own rate, which the caller looked
+ * amount at that tax rate. The difference of the category of `offerId` counts as at checkout. `taxRateBps` is required: the line's own rate, which the caller looked
  * up on the server (the Offer's tax category under the strategy in force). A preview never falls
  * back to the provisional rate; only the ledger does, for lines placed before rates were frozen.
  */
@@ -203,6 +307,8 @@ export async function ownCommissionsOn(
     readonly amounts?: unknown;
     readonly taxInclusive?: unknown;
     readonly taxRateBps?: unknown;
+    /** The seller's Offer the amounts are for; null: an estimate without a category. */
+    readonly offerId?: unknown;
   },
 ): Promise<Result<readonly OwnCommissionPreview[], RatesFailure>> {
   const actor = context.actor;
@@ -226,11 +332,19 @@ export async function ownCommissionsOn(
     taxBps >= 0 &&
     taxBps <= MAX_TAX_RATE_BPS;
   if (!taxOk) fields.push({ path: 'taxRateBps', code: 'range' });
+  const offerId = input?.offerId === null ? null : offerIdOf(input?.offerId);
+  if (offerId === null && input?.offerId !== null) fields.push({ path: 'offerId', code: 'format' });
   if (fields.length > 0 || typeof taxBps !== 'number')
     return err({ code: 'validation.failed', fields });
   // Read before the unit: `tax` opens its own. A fault shows no figure, never one without the tax.
   const terms = await deps.commissionTax.termsInForce(context);
   if (terms === 'unavailable') return err({ code: 'commission-payouts.rate-unavailable' });
+  let paths: OfferPaths | null;
+  try {
+    paths = await offerPaths(deps, context, offerId === null ? [] : [offerId]);
+  } catch (error) {
+    return unreadable(context, error);
+  }
   return deps.unitOfWork.run<readonly OwnCommissionPreview[], RatesFailure>(
     context.market,
     async () => {
@@ -240,7 +354,14 @@ export async function ownCommissionsOn(
       if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const own = await deps.sellerSettings.ratesOf(context.market, [sellerId]);
       const ownRate = ownRateAt(own.get(sellerId), now);
-      const rateBps = ownRate ?? marketRateBps;
+      let differenceBps: number | null = null;
+      if (ownRate === null && offerId !== null) {
+        const differences = await deps.marketCommission.differences(context.market);
+        const path = pathOf(differences, paths, offerId);
+        if (path === undefined) return unreadable(context, new Error('no-category'));
+        differenceBps = differenceAt(differences, path, now);
+      }
+      const rateBps = ownRate ?? withDifference(marketRateBps, differenceBps);
       return ok(
         amounts.filter(isAmount).map((amount): OwnCommissionPreview => {
           const line = lineCommission({

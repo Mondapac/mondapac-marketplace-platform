@@ -5569,6 +5569,19 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(linesOf(SELLER_B)).toEqual([[1500, 'standard', false, null]]);
     });
 
+    it("freezes the difference of a product's category on its line only (ADR-0077)", async () => {
+      commission.categoryDifferences.set(OFFER_3, -300);
+      const order = await placed();
+      const ofOffer = (offerId: Id<'Offer'>) => {
+        const { commissionRateBps, commissionCategoryDifferenceBps } = order.lines.find(
+          (l) => l.offerId === offerId,
+        )!;
+        return [commissionRateBps, commissionCategoryDifferenceBps];
+      };
+      expect(ofOffer(OFFER_3)).toEqual([1200, -300]);
+      expect(ofOffer(OFFER_1)).toEqual([1500, null]);
+    });
+
     it('marks the exclusive seller even when no lower rate applies', async () => {
       customers.exclusive.set(ACCOUNT, { sellerId: SELLER_B, since: T0 });
       const order = await placed();

@@ -332,6 +332,8 @@ export async function sampleOwnSale(
       gross - (sellerShares.get(line.id) ?? 0n),
       settings.pricesIncludeTax,
       tax.rateBps,
+      // An example cart of no product: the general rate is the estimate.
+      null,
     );
     if (own === null) return err({ code: 'promotions.unavailable' });
     commission += own.commission;

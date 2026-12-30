@@ -10,7 +10,10 @@ import {
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
-import { MemoryCommissionVersions } from '../../../../test/support/market-commission-fakes';
+import {
+  MemoryCategoryDifferences,
+  MemoryCommissionVersions,
+} from '../../../../test/support/market-commission-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingReview } from '../../../../test/support/system-request-fakes';
 import {
@@ -99,9 +102,10 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       ledger: {} as never,
-      marketCommission: {} as never,
+      marketCommission: { differences: () => Promise.resolve(new Map()) } as never,
       commissionTax: {} as never,
       versions: new MemoryCommissionVersions(),
+      differences: new MemoryCategoryDifferences(),
       policy,
       ...stores,
       sellers: {

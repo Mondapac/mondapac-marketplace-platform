@@ -17,6 +17,7 @@ import {
   type MarketCommissionVersion,
 } from '../domain/market-commission-change';
 import { isPayoutSetting, PAYOUT_SETTINGS, type PayoutSetting } from '../domain/payout-settings';
+import { readCategoryDifferences } from './prisma-category-difference.repository';
 import { datedNumbers } from './prisma-seller-setting.repository';
 
 type Row = CommissionPayoutsMarketCommissionVersion;
@@ -131,6 +132,10 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
       where: { marketId: market.marketId, setting: 'dispute-lead-days', cancelledAt: null },
     });
     return rows.map((row) => dated(row, leadDaysOf));
+  }
+
+  categoryDifferences(market: MarketContext) {
+    return readCategoryDifferences(this.prisma.tx(market), market);
   }
 
   async live(market: MarketContext) {

@@ -95,6 +95,13 @@ export const SELLER_PAYOUT_TERMS_CHANGED = 'seller.payout-terms-changed';
  * starts as a number (20270301). Only to sellers without a rate of their own. No reason: it stays in the log.
  */
 export const SELLER_COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
+/**
+ * The commission in one category changes (ADR-0077, PR 8): the category's names, the rates before and
+ * after, and the day it starts. Only to sellers without a rate of their own.
+ */
+export const SELLER_CATEGORY_COMMISSION_CHANGED = 'seller.category-commission-changed';
+/** The most characters of a category's names a notice keeps: the end says which one it is. */
+export const MAX_NOTICE_CATEGORY = 160;
 /** The lower commission for sellers' exclusive customers changes (ADR-0077): the day it starts. */
 export const SELLER_EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
 /**
@@ -198,6 +205,7 @@ export type SellerNoticeKind =
   | typeof SELLER_ORDER_DISPUTE_REMINDER
   | typeof SELLER_PAYOUT_TERMS_CHANGED
   | typeof SELLER_COMMISSION_RATE_CHANGED
+  | typeof SELLER_CATEGORY_COMMISSION_CHANGED
   | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
   | typeof SELLER_PAYOUT_SETTING_CHANGED
   | typeof SELLER_DISPUTE_DEADLINE_CHANGED
@@ -230,6 +238,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_ORDER_DISPUTE_REMINDER,
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
+  SELLER_CATEGORY_COMMISSION_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
   SELLER_PAYOUT_SETTING_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
@@ -507,6 +516,7 @@ export const COMMISSION_SETTING_CODES = [
   'exclusive-customer',
   ...PAYOUT_SETTING_CODES,
   'dispute-lead-days',
+  'category-difference',
 ] as const;
 export const COMMISSION_DECISION_CODES = ['scheduled', 'cancelled', 'started'] as const;
 /** The same for the terms of one seller (ADR-0077, PR 3), to every admin who may change them. */
@@ -769,6 +779,8 @@ interface ParamShape {
   readonly enums: Readonly<Record<string, readonly string[]>>;
   /** Whole numbers, zero or more. */
   readonly counts?: readonly string[];
+  /** Names of our own catalogue, never something a person wrote about somebody, and their most characters. */
+  readonly texts?: Readonly<Record<string, number>>;
 }
 
 /**
@@ -846,6 +858,12 @@ const PARAM_SHAPES: Readonly<
     ids: [],
     enums: { moment: COMMISSION_CHANGE_MOMENTS },
     counts: ['fromBps', 'toBps', 'startsOn'],
+  },
+  [SELLER_CATEGORY_COMMISSION_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['fromBps', 'toBps', 'startsOn'],
+    texts: { category: MAX_NOTICE_CATEGORY },
   },
   [SELLER_EXCLUSIVE_COMMISSION_CHANGED]: {
     ids: [],
@@ -994,6 +1012,11 @@ export function parseNoticeParams(kind: string, raw: unknown): NoticeParams | nu
     const count = value[field];
     if (typeof count !== 'number' || !Number.isSafeInteger(count) || count < 0) return null;
     params[field] = count;
+  }
+  for (const [field, most] of Object.entries(shape.texts ?? {})) {
+    const text = value[field];
+    if (typeof text !== 'string' || text === '' || Array.from(text).length > most) return null;
+    params[field] = text;
   }
   return params;
 }

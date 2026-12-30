@@ -31,7 +31,8 @@ export interface OwnCommissionSource {
   lineTaxRate(context: CallContext, offerId: Id<'Offer'>): Promise<number | 'no-category' | null>;
 
   /**
-   * The seller's own commission on each of `amounts` (in the same order), with one read of its
+   * The seller's own commission on each of `amounts` (in the same order) for `offerId`, whose category
+   * may have another rate, with one read of its
    * rate and of the tax on the commission (`ownCommissionsOn`). Null when it cannot be read.
    */
   commissionsOn(
@@ -39,6 +40,7 @@ export interface OwnCommissionSource {
     amounts: readonly bigint[],
     taxInclusive: boolean,
     taxRateBps: number,
+    offerId: Id<'Offer'>,
   ): Promise<readonly OwnLineCommission[] | null>;
 }
 

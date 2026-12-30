@@ -439,7 +439,13 @@ describe.each([['AU'], ['ZZ']] as const)("a seller's own promotions in market %s
 
     it('takes the discount, then the commission on what is left, and saves nothing', async () => {
       const result = await sample(sale({ reward: { kind: 'PERCENT', bps: 2000 } }), one);
-      const own = await commission.commissionOn(seller, 8000n, settings.pricesIncludeTax, 1000);
+      const own = await commission.commissionOn(
+        seller,
+        8000n,
+        settings.pricesIncludeTax,
+        1000,
+        null,
+      );
       expect(result).toEqual({
         currency: settings.currency,
         goods: 10000n,

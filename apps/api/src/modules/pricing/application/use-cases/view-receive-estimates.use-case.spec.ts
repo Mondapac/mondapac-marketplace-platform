@@ -34,7 +34,12 @@ class FakeOwnCommission implements OwnCommissionSource {
   failCommission = false;
   /** The tax on the commission, on top of it; null = none. */
   commissionTaxBps: number | null = null;
-  readonly calls: { amounts: readonly bigint[]; taxInclusive: boolean; taxRateBps: number }[] = [];
+  readonly calls: {
+    amounts: readonly bigint[];
+    taxInclusive: boolean;
+    taxRateBps: number;
+    offerId: Id<'Offer'>;
+  }[] = [];
   readonly taxAsked: Id<'Offer'>[] = [];
 
   lineTaxRate(_context: CallContext, offerId: Id<'Offer'>): Promise<number | 'no-category' | null> {
@@ -47,8 +52,9 @@ class FakeOwnCommission implements OwnCommissionSource {
     amounts: readonly bigint[],
     taxInclusive: boolean,
     taxRateBps: number,
+    offerId: Id<'Offer'>,
   ): Promise<readonly OwnLineCommission[] | null> {
-    this.calls.push({ amounts, taxInclusive, taxRateBps });
+    this.calls.push({ amounts, taxInclusive, taxRateBps, offerId });
     if (this.failCommission) return Promise.resolve(null);
     return Promise.resolve(
       amounts.map((amount) => {
@@ -128,7 +134,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-receive-estimates in market %
     }
     // One read of the rate for the whole request.
     expect(ownCommission.calls).toEqual([
-      { amounts: [1590n, 950n], taxInclusive, taxRateBps: 1000 },
+      { amounts: [1590n, 950n], taxInclusive, taxRateBps: 1000, offerId },
     ]);
     expect(ownCommission.taxAsked).toEqual([offerId]);
   });

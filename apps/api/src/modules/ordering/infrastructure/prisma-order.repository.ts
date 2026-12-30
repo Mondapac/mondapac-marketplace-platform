@@ -152,6 +152,7 @@ interface OrderRow {
     readonly commissionRateBps: number | null;
     readonly commissionRateReason: string;
     readonly commissionStandardRateBps?: number | null;
+    readonly commissionCategoryDifferenceBps?: number | null;
     readonly exclusiveSeller: boolean;
     readonly taxRateBps: number | null;
     readonly taxAmount: bigint | null;
@@ -247,6 +248,9 @@ const toLine = (l: LineRow, currency: string): OrderLine => ({
   ...(l.commissionStandardRateBps == null
     ? {}
     : { commissionStandardRateBps: l.commissionStandardRateBps }),
+  ...(l.commissionCategoryDifferenceBps == null
+    ? {}
+    : { commissionCategoryDifferenceBps: l.commissionCategoryDifferenceBps }),
   exclusiveSeller: l.exclusiveSeller,
   taxRateBps: l.taxRateBps,
   taxAmount: l.taxAmount,
@@ -518,6 +522,7 @@ export class PrismaOrderRepository implements OrderRepository {
         commissionRateBps: l.commissionRateBps,
         commissionRateReason: l.commissionRateReason,
         commissionStandardRateBps: l.commissionStandardRateBps ?? null,
+        commissionCategoryDifferenceBps: l.commissionCategoryDifferenceBps ?? null,
         exclusiveSeller: l.exclusiveSeller,
         taxRateBps: l.taxRateBps,
         taxAmount: l.taxAmount,

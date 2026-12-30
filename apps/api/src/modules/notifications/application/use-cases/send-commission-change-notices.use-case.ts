@@ -12,8 +12,10 @@ import type {
 import type { IdentityFacade } from '../../../identity';
 import type { ApprovedSellersReader } from '../../../sellers';
 import {
+  MAX_NOTICE_CATEGORY,
   NOTICES_PER_SELLER,
   PAYOUT_SETTING_CODES,
+  SELLER_CATEGORY_COMMISSION_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
@@ -76,6 +78,12 @@ interface Run {
   tried: number;
   refusals: number;
 }
+
+/** The end of a long text: of "Pantry > Dates" the last name says which category it is. */
+const endOf = (text: string, most: number): string => {
+  const characters = Array.from(text);
+  return characters.length <= most ? text : `…${characters.slice(1 - most).join('')}`;
+};
 
 const sameMoment = (a: CommissionAnnouncement, b: CommissionAnnouncement) =>
   a.versionId === b.versionId && a.moment === b.moment;
@@ -239,7 +247,7 @@ export class SendCommissionChangeNotices extends UseCase<
   }
 
   #noticeOf(
-    { setting, moment, before, after, startsAt, timeZone }: CommissionAnnouncement,
+    { setting, moment, before, after, category, startsAt, timeZone }: CommissionAnnouncement,
     sellerId: Id<'Seller'>,
     createdAt: NewNotice['createdAt'],
   ): NewNotice {
@@ -275,11 +283,16 @@ export class SendCommissionChangeNotices extends UseCase<
     if (before === null || after === null || !('rateBps' in before) || !('rateBps' in after)) {
       throw new RunFailed('commission.no-rate');
     }
-    return {
-      ...notice,
-      kind: SELLER_COMMISSION_RATE_CHANGED,
-      params: { ...params, fromBps: Number(before.rateBps), toBps: Number(after.rateBps) },
-    };
+    const rates = { ...params, fromBps: Number(before.rateBps), toBps: Number(after.rateBps) };
+    if (category !== null) {
+      const name = endOf(category.path, MAX_NOTICE_CATEGORY);
+      return {
+        ...notice,
+        kind: SELLER_CATEGORY_COMMISSION_CHANGED,
+        params: { ...rates, category: name },
+      };
+    }
+    return { ...notice, kind: SELLER_COMMISSION_RATE_CHANGED, params: rates };
   }
 
   /** One seller's mail. A fault stays with this seller: one bad address must not stop the others. */

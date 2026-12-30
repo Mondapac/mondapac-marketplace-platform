@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -34,6 +35,7 @@ import type { CommissionTaxTerms } from '../domain/commission';
 import { reversedAmount } from '../domain/reversal';
 import { netBySellerOrder, savingsOf, type LedgerEntry, type LedgerKind } from '../domain/ledger';
 import {
+  FakeCommissionCategories,
   MemoryMarketCommission,
   type MemorySellerSettings,
   payoutStores,
@@ -76,6 +78,7 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
+const OFFER = id<'Offer'>(0x0ff);
 const SELLER_A = id<'Seller'>(0x51);
 const SELLER_B = id<'Seller'>(0x52);
 const ADMIN = id<'Account'>(0xad);
@@ -344,8 +347,30 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       { [SELLER_RATE_SETTING]: rateBps },
       startsAt,
     );
+  /** The sellers of a cart, each with one Offer of its own; anything else as it is. */
+  const cartOf = (sellerIds: unknown): unknown =>
+    Array.isArray(sellerIds)
+      ? sellerIds.map((sellerId: unknown) => ({ sellerId, offerIds: [OFFER] }))
+      : sellerIds;
+  /** The rates of one seller as an answer: one Offer, no difference of a category. */
+  const rateOf = (
+    rateBps: number,
+    standardRateBps = rateBps,
+    source: 'seller' | 'market' = 'market',
+  ) => ({
+    offers: new Map([
+      [
+        OFFER,
+        {
+          ...{ rateBps, standardRateBps, categoryDifferenceBps: null },
+          reason: rateBps < standardRateBps ? 'exclusive' : 'standard',
+        },
+      ],
+    ]),
+    source,
+  });
   const readRates = (sellerIds: unknown, context: CallContext = customer) =>
-    new CommissionRates(gate, deps).execute(context, { sellerIds });
+    new CommissionRates(gate, deps).execute(context, { sellers: cartOf(sellerIds) });
   const paid = (overrides: Partial<PaidSellerOrder> = {}): PaidSellerOrder => ({
     orderId: ORDER,
     sellerOrderId: SELLER_ORDER,
@@ -378,19 +403,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
   describe('rates', () => {
     it('answers the Market rate for a seller with no rate of its own', async () => {
       expect(await readRates([SELLER_A, SELLER_A])).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
+        ok(new Map([[SELLER_A, rateOf(marketRate)]])),
       );
     });
 
@@ -398,7 +411,11 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       setRate(SELLER_A, 2000);
       const read = await readRates([SELLER_A, SELLER_B]);
       expect(
-        read.ok && [...read.value.values()].map(({ rateBps, source }) => [rateBps, source]),
+        read.ok &&
+          [...read.value.values()].map(({ offers, source }) => [
+            offers.get(OFFER)!.rateBps,
+            source,
+          ]),
       ).toEqual([
         [2000, 'seller'],
         [marketRate, 'market'],
@@ -430,11 +447,125 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     });
   });
 
+  describe('the difference of a category (ADR-0077)', () => {
+    const [PLAIN, DATES, FOOD, PANTRY] = [
+      id<'Offer'>(0x0fe),
+      id<'Category'>(0xc1),
+      id<'Category'>(0xc2),
+      id<'Category'>(0xc3),
+    ];
+    const always = (value: number | null) => [{ startsAt: null, value }];
+    const categories = () => deps.categories as FakeCommissionCategories;
+    beforeEach(() => {
+      categories().paths.set(OFFER, [DATES, FOOD]);
+      categories().paths.set(PLAIN, [PANTRY]);
+      versions.differences = new Map([
+        [FOOD, always(300)],
+        [DATES, always(null)],
+      ]);
+    });
+    const read = async (over: Partial<CommissionPayoutsDependencies> = {}, exclusive?: unknown) => {
+      const answer = await new CommissionRates(gate, { ...deps, ...over }).execute(customer, {
+        sellers: [{ sellerId: SELLER_A, offerIds: [OFFER, PLAIN] }],
+        exclusive,
+      });
+      if (!answer.ok) return answer.error.code;
+      const rate = answer.value.get(SELLER_A)!;
+      const lines = [OFFER, PLAIN].map((offerId) => {
+        const line = rate.offers.get(offerId)!;
+        return [line.rateBps, line.standardRateBps, line.categoryDifferenceBps];
+      });
+      return { lines, source: rate.source, validUntil: rate.validUntil ?? null };
+    };
+    const plain = [marketRate, marketRate, null];
+
+    it('is added to the general rate, from the nearest category that has one', async () => {
+      const market = { source: 'market', validUntil: null };
+      const with300 = marketRate + 300;
+      expect(await read()).toEqual({ ...market, lines: [[with300, with300, 300], plain] });
+      // 0 of its own stops the one above.
+      versions.differences = new Map([
+        [FOOD, always(300)],
+        [DATES, always(0)],
+      ]);
+      expect(await read()).toEqual({ ...market, lines: [[marketRate, marketRate, 0], plain] });
+      // Never under 0, whatever the general rate is.
+      versions.differences = new Map([[FOOD, always(-3000)]]);
+      expect(await read()).toEqual({ ...market, lines: [[0, 0, -3000], plain] });
+    });
+
+    it('never touches a rate of the seller itself', async () => {
+      setRate(SELLER_A, 900);
+      const own = [900, 900, null];
+      expect(await read()).toEqual({ lines: [own, own], source: 'seller', validUntil: null });
+    });
+
+    it('comes before the lower rate of an exclusive customer', async () => {
+      const rule = config.commissionPayouts!.exclusiveCustomer!;
+      const since = T0.subtract({ hours: 24 });
+      const both = marketRate + 300;
+      expect(await read({}, { sellerId: SELLER_A, since })).toMatchObject({
+        lines: [
+          [exclusiveRateBps(both, rule), both, 300],
+          [exclusiveRateBps(marketRate, rule), marketRate, null],
+        ],
+      });
+    });
+
+    it('holds until its next start, of a category of the cart only', async () => {
+      const start = clock.now().add({ hours: 1 });
+      const later = { startsAt: start, value: 500 };
+      const other = { startsAt: start.subtract({ minutes: 1 }), value: 100 };
+      versions.differences = new Map([
+        [FOOD, [...always(300), later]],
+        [id<'Category'>(0xc9), [...always(null), other]],
+      ]);
+      expect(await read()).toMatchObject({ validUntil: start });
+      const then = { clock: { now: () => start } };
+      const rate = marketRate + 500;
+      expect(await read(then)).toMatchObject({ lines: [[rate, rate, 500], plain] });
+    });
+
+    it('refuses the rate when a category cannot be read, and asks nothing without differences', async () => {
+      jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      categories().down = true;
+      expect(await read()).toBe('commission-payouts.rate-unavailable');
+      versions.differences = new Map([[FOOD, always(null)]]);
+      const asked = categories().asked.length;
+      expect(await read()).toMatchObject({ lines: [plain, plain] });
+      expect(categories().asked).toHaveLength(asked);
+      // An Offer without a published category.
+      categories().down = false;
+      categories().paths.delete(PLAIN);
+      versions.differences = new Map([[FOOD, always(300)]]);
+      expect(await read()).toBe('commission-payouts.rate-unavailable');
+      jest.restoreAllMocks();
+    });
+
+    it("is in the seller's own estimate for an Offer, not in one without", async () => {
+      const estimate = async (offerId: Id<'Offer'> | null) => {
+        const answer = await new OwnCommissionOn(gate, deps).execute(sellerA, {
+          ...{ amounts: [1000n], taxInclusive: false, taxRateBps: 0, offerId },
+        });
+        return answer.ok ? answer.value[0]!.rateBps : answer.error.code;
+      };
+      expect(await estimate(OFFER)).toBe(marketRate + 300);
+      expect(await estimate(PLAIN)).toBe(marketRate);
+      expect(await estimate(null)).toBe(marketRate);
+      setRate(SELLER_A, 900);
+      expect(await estimate(OFFER)).toBe(900);
+      expect(await estimate('x' as Id<'Offer'>)).toBe('validation.failed');
+    });
+  });
+
   describe('the lower rate for an exclusive customer (customers phase 4b)', () => {
     const rule = config.commissionPayouts!.exclusiveCustomer!;
     const lower = (rate: number) => exclusiveRateBps(rate, rule);
     const readFor = (sellerIds: unknown, exclusive: unknown, context: CallContext = customer) =>
-      new CommissionRates(gate, deps).execute(context, { sellerIds, exclusive });
+      new CommissionRates(gate, deps).execute(context, {
+        sellers: cartOf(sellerIds),
+        exclusive,
+      });
     const joined = T0.subtract({ hours: 24 * 30 });
 
     it('lowers the exclusive seller’s rate only, on its own rate or the Market’s', async () => {
@@ -442,43 +573,16 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect(await readFor([SELLER_A, SELLER_B], { sellerId: SELLER_A, since: joined })).toEqual(
         ok(
           new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: lower(marketRate),
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'exclusive',
-              },
-            ],
-            [
-              SELLER_B,
-              { rateBps: 2000, standardRateBps: 2000, source: 'seller', reason: 'standard' },
-            ],
+            [SELLER_A, rateOf(lower(marketRate), marketRate)],
+            [SELLER_B, rateOf(2000, 2000, 'seller')],
           ]),
         ),
       );
       expect(await readFor([SELLER_A, SELLER_B], { sellerId: SELLER_B, since: joined })).toEqual(
         ok(
           new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-            [
-              SELLER_B,
-              {
-                rateBps: lower(2000),
-                standardRateBps: 2000,
-                source: 'seller',
-                reason: 'exclusive',
-              },
-            ],
+            [SELLER_A, rateOf(marketRate)],
+            [SELLER_B, rateOf(lower(2000), 2000, 'seller')],
           ]),
         ),
       );
@@ -487,68 +591,20 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     it('keeps the rate in force once the window has closed, or for a seller not asked about', async () => {
       const longAgo = T0.toZonedDateTimeISO('UTC').subtract({ months: rule.months }).toInstant();
       expect(await readFor([SELLER_A], { sellerId: SELLER_A, since: longAgo })).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
+        ok(new Map([[SELLER_A, rateOf(marketRate)]])),
       );
       expect(await readFor([SELLER_A], { sellerId: SELLER_B, since: joined })).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
+        ok(new Map([[SELLER_A, rateOf(marketRate)]])),
       );
       expect(await readFor([SELLER_A], null)).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
+        ok(new Map([[SELLER_A, rateOf(marketRate)]])),
       );
     });
 
     it('answers standard when the lower rate is no lower (a rate at or under the floor)', async () => {
       setRate(SELLER_A, rule.floorBps);
       expect(await readFor([SELLER_A], { sellerId: SELLER_A, since: joined })).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: rule.floorBps,
-                standardRateBps: rule.floorBps,
-                source: 'seller',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
+        ok(new Map([[SELLER_A, rateOf(rule.floorBps, rule.floorBps, 'seller')]])),
       );
     });
 
@@ -566,17 +622,16 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         const read = await new CommissionRates(gate, {
           ...deps,
           clock: { now: () => now },
-        }).execute(customer, { sellerIds: [SELLER_A, SELLER_B] });
+        }).execute(customer, { sellers: cartOf([SELLER_A, SELLER_B]) });
         if (!read.ok) throw new Error(read.error.code);
         return [read.value.get(SELLER_A), read.value.get(SELLER_B)];
       };
-      const own = { rateBps: 900, standardRateBps: 900, source: 'seller', reason: 'standard' };
-      const market = { source: 'market', reason: 'standard' };
+      const own = rateOf(900, 900, 'seller');
       expect(await both(start.subtract({ milliseconds: 1 }))).toEqual([
-        { ...market, rateBps: 1400, standardRateBps: 1400, validUntil: start },
+        { ...rateOf(1400), validUntil: start },
         own,
       ]);
-      expect(await both(start)).toEqual([{ ...market, rateBps: 1700, standardRateBps: 1700 }, own]);
+      expect(await both(start)).toEqual([rateOf(1700), own]);
       expect(await new ViewGeneralCommissionRate(gate, deps).execute(admin)).toEqual(ok(1400));
       const actingAs = {
         ...admin,
@@ -605,10 +660,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         const read = await new CommissionRates(gate, {
           ...deps,
           clock: { now: () => now },
-        }).execute(customer, { sellerIds: [SELLER_A] });
+        }).execute(customer, { sellers: cartOf([SELLER_A]) });
         if (!read.ok) throw new Error(read.error.code);
-        const { rateBps, source, validUntil } = read.value.get(SELLER_A)!;
-        return [rateBps, source, validUntil ?? null];
+        const { offers, source, validUntil } = read.value.get(SELLER_A)!;
+        return [offers.get(OFFER)!.rateBps, source, validUntil ?? null];
       };
       expect(await at(hours(0))).toEqual([1400, 'market', hours(1)]);
       // The general rate moves meanwhile, which does not touch a seller with its own.
@@ -627,7 +682,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       };
       const rateOf = async (since: Temporal.Instant) => {
         const read = await readFor([SELLER_A], { sellerId: SELLER_A, since });
-        return read.ok ? read.value.get(SELLER_A)?.rateBps : read.error;
+        return read.ok ? read.value.get(SELLER_A)?.offers.get(OFFER)?.rateBps : read.error;
       };
       expect(await rateOf(changed.subtract({ milliseconds: 1 }))).toBe(1000);
       expect(await rateOf(changed)).toBe(1800);
@@ -660,24 +715,10 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       };
       expect(
         await new CommissionRates(gate, withoutRule).execute(customer, {
-          sellerIds: [SELLER_A],
+          sellers: cartOf([SELLER_A]),
           exclusive: { sellerId: SELLER_A, since: joined },
         }),
-      ).toEqual(
-        ok(
-          new Map([
-            [
-              SELLER_A,
-              {
-                rateBps: marketRate,
-                standardRateBps: marketRate,
-                source: 'market',
-                reason: 'standard',
-              },
-            ],
-          ]),
-        ),
-      );
+      ).toEqual(ok(new Map([[SELLER_A, rateOf(marketRate)]])));
     });
 
     it('refuses a malformed exclusive seller', async () => {
@@ -736,6 +777,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       const answer = await new OwnCommissionOn(gate, deps).execute(context, {
         ...(line as { taxInclusive: boolean; taxRateBps: number }),
         amounts: [amount as bigint],
+        offerId: null,
       });
       return answer.ok ? ok(answer.value[0]!) : answer;
     };
@@ -758,7 +800,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         },
       };
       const read = await new OwnCommissionOn(gate, { ...deps, clock: passing }).execute(sellerA, {
-        ...{ amounts: [2000n], taxInclusive: false, taxRateBps: 0 },
+        ...{ amounts: [2000n], taxInclusive: false, taxRateBps: 0, offerId: null },
       });
       expect(read).toMatchObject(ok([{ rateBps: 1000, source: 'seller' }]));
     });
@@ -855,7 +897,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     it('answers many amounts in one reading, and nothing when the tax cannot be read', async () => {
       const ask = (amounts: readonly bigint[]) =>
         new OwnCommissionOn(gate, deps).execute(sellerA, {
-          ...{ amounts, taxInclusive: false, taxRateBps: 0 },
+          ...{ amounts, taxInclusive: false, taxRateBps: 0, offerId: null },
         });
       const many = await ask([1000n, 0n, 335n]);
       expect(many.ok && many.value.map((one) => one.commissionBase)).toEqual([1000n, 0n, 335n]);

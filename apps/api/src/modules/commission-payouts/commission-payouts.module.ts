@@ -195,6 +195,15 @@ import {
   MARKET_COMMISSION_REPOSITORY,
 } from './application/ports/market-commission.repository';
 import { SAFETY_LIMITS } from './application/ports/safety-limits';
+import type { CategoryDifferenceDependencies } from './application/category-difference-flow';
+import { CATEGORY_DIFFERENCE_REPOSITORY } from './application/ports/category-difference.repository';
+import { COMMISSION_CATEGORIES } from './application/ports/commission-categories';
+import { ViewCategoryDifferences } from './application/use-cases/view-category-differences.use-case';
+import { PreviewCategoryDifference } from './application/use-cases/preview-category-difference.use-case';
+import { ScheduleCategoryDifference } from './application/use-cases/schedule-category-difference.use-case';
+import { CancelCategoryDifference } from './application/use-cases/cancel-category-difference.use-case';
+import { AdminCategoryDifferenceController } from './presentation/category-difference.controller';
+import { CatalogModule } from '../catalog/catalog.module';
 import { ViewMarketCommission } from './application/use-cases/view-market-commission.use-case';
 import { PreviewMarketCommission } from './application/use-cases/preview-market-commission.use-case';
 import { ScheduleMarketCommission } from './application/use-cases/schedule-market-commission.use-case';
@@ -311,6 +320,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
+  ['categories', COMMISSION_CATEGORIES],
   ['commissionTax', COMMISSION_TAX_RULES],
   ['sellerSettings', SELLER_SETTING_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -715,16 +725,19 @@ function disputeUseCaseProvider<U>(type: DisputeUseCaseClass<U>): FactoryProvide
 
 type MarketCommissionUseCaseClass<U> = new (
   gate: UseCaseGate,
-  deps: MarketCommissionDependencies & AnnouncementDependencies,
+  deps: MarketCommissionDependencies & AnnouncementDependencies & CategoryDifferenceDependencies,
 ) => U;
 
 /** The ports of the Market's commission as a setting (ADR-0077). */
 const MARKET_COMMISSION_PORTS: readonly [
-  keyof (MarketCommissionDependencies & AnnouncementDependencies),
+  keyof (MarketCommissionDependencies & AnnouncementDependencies & CategoryDifferenceDependencies),
   InjectionToken,
 ][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['versions', MARKET_COMMISSION_REPOSITORY],
+  ['marketCommission', MARKET_COMMISSION_READER],
+  ['differences', CATEGORY_DIFFERENCE_REPOSITORY],
+  ['categories', COMMISSION_CATEGORIES],
   ['policy', COMMISSION_POLICY],
   ['payoutTerms', PAYOUT_TERMS_POLICY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -751,7 +764,9 @@ function marketCommissionProvider<U>(type: MarketCommissionUseCaseClass<U>): Fac
         gate,
         Object.fromEntries(
           MARKET_COMMISSION_PORTS.map(([name], index) => [name, values[index]]),
-        ) as unknown as MarketCommissionDependencies & AnnouncementDependencies,
+        ) as unknown as MarketCommissionDependencies &
+          AnnouncementDependencies &
+          CategoryDifferenceDependencies,
       ),
   };
 }
@@ -783,11 +798,12 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * (payments reaches this module through ordering, so this module cannot import them).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, SellersModule, TaxModule],
+  imports: [CatalogModule, IdentityModule, ListsModule, SellersModule, TaxModule],
   controllers: [
     AdminCommissionController,
     AdminLedgerController,
     AdminMarketCommissionController,
+    AdminCategoryDifferenceController,
     SellerLedgerController,
     SellerExclusiveCommissionController,
     AdminPayoutTermsController,
@@ -1087,6 +1103,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       PreviewMarketCommission,
       ScheduleMarketCommission,
       CancelMarketCommission,
+      ViewCategoryDifferences,
+      PreviewCategoryDifference,
+      ScheduleCategoryDifference,
+      CancelCategoryDifference,
       RecordMarketCommissionStarts,
       DueCommissionAnnouncements,
       UntouchedSellers,

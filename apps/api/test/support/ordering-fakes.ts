@@ -63,6 +63,8 @@ import type {
   CommissionPayoutsFailure,
   CommissionRateMap,
   ExclusiveBuyer,
+  OfferCommissionRate,
+  SellerOffers,
   PaidSellerOrder,
   RefundedSellerOrder,
   SellerOrderDelivered,
@@ -2195,9 +2197,11 @@ export class FakeCommission implements CommissionPayoutsFacade {
   /** What a seller may use now of its commission rewards. */
   rewards = new Map<string, readonly UsableReward[]>();
   readonly exclusiveAsked: (ExclusiveBuyer | null)[] = [];
+  /** The points of an Offer's category (ADR-0077), for a seller without a rate of its own. */
+  categoryDifferences = new Map<string, number>();
   commissionRates(
     _c: CallContext,
-    sellerIds: readonly Id<'Seller'>[],
+    sellers: readonly SellerOffers[],
     exclusive: ExclusiveBuyer | null = null,
   ): Promise<Result<CommissionRateMap, CommissionPayoutsFailure>> {
     this.exclusiveAsked.push(exclusive);
@@ -2205,20 +2209,28 @@ export class FakeCommission implements CommissionPayoutsFacade {
     return Promise.resolve(
       ok(
         new Map(
-          sellerIds.map((sellerId) => {
+          sellers.map(({ sellerId, offerIds }) => {
             const own = this.rates.get(sellerId);
             const lowered =
               exclusive?.sellerId === sellerId ? this.exclusiveRates.get(sellerId) : undefined;
+            const rateOf = (offerId: Id<'Offer'>): OfferCommissionRate => {
+              const difference = own === undefined ? this.categoryDifferences.get(offerId) : null;
+              const standard = own ?? this.marketRateBps + (difference ?? 0);
+              return {
+                rateBps: lowered ?? standard,
+                standardRateBps: standard,
+                categoryDifferenceBps: difference ?? null,
+                reason: lowered === undefined ? 'standard' : 'exclusive',
+              };
+            };
             return [
               sellerId,
               {
-                rateBps: lowered ?? own ?? this.marketRateBps,
-                standardRateBps: own ?? this.marketRateBps,
+                offers: new Map(offerIds.map((offerId) => [offerId, rateOf(offerId)])),
                 source: own === undefined ? ('market' as const) : ('seller' as const),
                 ...(own === undefined && this.validUntil !== null
                   ? { validUntil: this.validUntil }
                   : {}),
-                reason: lowered === undefined ? ('standard' as const) : ('exclusive' as const),
                 ...(this.rewards.has(sellerId) ? { rewards: this.rewards.get(sellerId)! } : {}),
               },
             ] as const;

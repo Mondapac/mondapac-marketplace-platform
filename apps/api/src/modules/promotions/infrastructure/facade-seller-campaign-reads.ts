@@ -51,12 +51,14 @@ export class FacadeSellerCommission implements SellerCommission {
     amount: bigint,
     taxInclusive: boolean,
     taxRateBps: number,
+    offerId: Id<'Offer'> | null,
   ): Promise<OwnCommission | null> {
     try {
       const answer = await this.payouts.ownCommissionOn(context, {
         amount,
         taxInclusive,
         taxRateBps,
+        offerId,
       });
       if (!answer.ok) return null;
       const { rateBps, commissionBase, commission, sellerReceives } = answer.value;

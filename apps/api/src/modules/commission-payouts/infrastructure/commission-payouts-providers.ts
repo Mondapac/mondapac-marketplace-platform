@@ -175,6 +175,17 @@ import { ConfigCommissionPolicy } from './config-commission-policy';
 import { ConfigPayoutTermsPolicy } from './config-payout-terms-policy';
 import { PrismaEligibilityAnchorRepository } from './prisma-eligibility-anchor.repository';
 import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
+import { CATALOG_COMMISSION_FACADE, type CatalogCommissionFacade } from '../../catalog';
+import {
+  CATEGORY_DIFFERENCE_REPOSITORY,
+  type CategoryDifferenceRepository,
+} from '../application/ports/category-difference.repository';
+import {
+  COMMISSION_CATEGORIES,
+  type CommissionCategories,
+} from '../application/ports/commission-categories';
+import { FacadeCommissionCategories } from './facade-commission-categories';
+import { PrismaCategoryDifferenceRepository } from './prisma-category-difference.repository';
 import { PrismaSellerSettingRepository } from './prisma-seller-setting.repository';
 import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
@@ -240,6 +251,18 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: SAFETY_LIMITS,
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): SafetyLimitsReader => new ConfigSafetyLimits(markets),
+  },
+  {
+    provide: CATEGORY_DIFFERENCE_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CategoryDifferenceRepository =>
+      new PrismaCategoryDifferenceRepository(prisma),
+  },
+  {
+    provide: COMMISSION_CATEGORIES,
+    inject: [CATALOG_COMMISSION_FACADE],
+    useFactory: (catalog: CatalogCommissionFacade): CommissionCategories =>
+      new FacadeCommissionCategories(catalog),
   },
   {
     provide: MARKET_COMMISSION_READER,

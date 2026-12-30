@@ -140,6 +140,7 @@ import { PrismaAdminShipmentListReader } from '../../src/modules/ordering/infras
 import { migrationDatabaseUrl, orderingRefundsTestDatabaseUrl } from './test-database';
 import { FixedServiceAreaReader } from '../../src/platform/market-config/service-area-reader';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
+import { FakeCommissionCategories } from '../support/commission-payouts-fakes';
 import { FakeCommissionTax } from '../support/fake-commission-tax';
 
 const NO_SHIPMENT_FILTER: ShipmentListFilter = {
@@ -4026,6 +4027,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         commissionTax: new FakeCommissionTax(),
+        categories: new FakeCommissionCategories(),
         marketCommission: new MarketCommissionReader(
           new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
           marketNumbers,
