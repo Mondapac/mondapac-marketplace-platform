@@ -248,6 +248,11 @@ describe.each([
     expect(outbox.events.map(({ payload }) => payload)).toEqual([
       { caseId: cases.rows[0]!.id, sellerId, notice: 'review' },
     ]);
+    const [late] = outbox.events;
+    clock.set(START.add({ hours: 24 * 91 }));
+    expect(await subjects()).toEqual([]);
+    clock.set(reviewAt);
+    outbox.events.push(late!);
     expect(await subjects()).toEqual(['We are reviewing your Mondapac payouts']);
     expect(await run()).toEqual(NOTHING);
     // Commission-payouts asks before it holds anything.

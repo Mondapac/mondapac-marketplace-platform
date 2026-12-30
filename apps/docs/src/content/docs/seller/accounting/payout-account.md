@@ -38,7 +38,7 @@ Connect your account soon after your first order. This is what happens when it i
 1. You get an email, and a notice on the **Dashboard** and on the page **Payout account**, with the last day. You have at least 30 days after your first paid order.
 2. A reminder comes some days before the last day.
 3. After the last day, buyers cannot buy from your store. The orders you already have go on.
-4. Later, at least 60 days after the first paid order, a person on our team reviews your case. Your payouts stay on hold until the review is finished, even if your account is ready before that.
+4. Later, at least 60 days after the first paid order, a person on our team may review your case. If so, your payouts stay on hold until the review is finished, even if your account is ready before that.
 
 We hold your money for you until we can pay it. When Stripe has approved your account, buyers can buy again within about 15 minutes. While Stripe is checking and you have nothing left to do, your sales do not stop.
 

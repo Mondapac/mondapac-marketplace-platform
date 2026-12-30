@@ -78,6 +78,20 @@ describe('the notice of a missing payout account', () => {
     }
   });
 
+  it('still says that payouts are on hold when the account is ready during a review', () => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <PayoutAccountNoticeBanner
+          asked={{ ...asked, state: 'stopped', pastDue: true, inReview: true }}
+          isOwner
+          onAccountPage
+          accountReady
+        />
+      </NextIntlClientProvider>,
+    );
+    expect(container.textContent).toContain(copy.review);
+  });
+
   it('shows nothing when nothing is asked, while Stripe checks, or for an unknown answer', () => {
     const { state, inReview, ...details } = asked;
     expect(inReview).toBe(false);

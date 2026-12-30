@@ -1471,7 +1471,8 @@ model SellersPayoutAccountCase {
   /// The first moment after the last day to finish the account, in `time_zone`.
   dueAt           DateTime          @map("due_at") @db.Timestamptz(6)
   /// When a person is asked to review the case.
-  reviewAt        DateTime?          @map("review_at") @db.Timestamptz(6)
+  /// Null: no review, it would fall on day 90 or later after the first paid order.
+  reviewAt        DateTime?         @map("review_at") @db.Timestamptz(6)
   /// The seller's own zone when the case was opened.
   timeZone        String            @map("time_zone")
   /// The seller was told that its new sales stop at `due_at`; only ever taken back.

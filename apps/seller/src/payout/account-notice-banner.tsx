@@ -29,7 +29,8 @@ export function PayoutAccountNoticeBanner({
   if (accountReady) {
     return stopped ? (
       <Banner tone="info" title={t('ready')}>
-        {t('ready-body')}
+        <p className="m-0">{t('ready-body')}</p>
+        {inReview ? <p className="m-0 mt-2">{t('review')}</p> : null}
       </Banner>
     ) : null;
   }

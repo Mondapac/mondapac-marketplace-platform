@@ -37,7 +37,7 @@ A seller can sell before its payout account is ready, but we cannot pay it. The 
 ## What happens
 
 1. An approved seller gets its first paid order and has no payout account that Stripe has approved. Within about 15 minutes the owner of the store gets an email with the last day, and the seller panel shows a notice.
-2. Seven days before the last day, a reminder goes out.
+2. Seven days before the last day ends, a reminder goes out.
 3. When the last day is over, buyers cannot buy from the seller. The owner gets an email.
 4. On the day of the review the owner gets one more email. A hold with the reason **Admin review** stops the payouts of the whole seller, and it appears in [Held money](/admin/accounting/held-money/). Now it is your turn.
 

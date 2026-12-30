@@ -6,7 +6,11 @@ import type { EventDelivery } from '../../../../platform/events/event-delivery';
 import { MailSendError, type MailTransport } from '../../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { isPastDue, type PayoutAccountNotice } from '../../domain/payout-account-case';
+import {
+  isPastDue,
+  reviewMayHold,
+  type PayoutAccountNotice,
+} from '../../domain/payout-account-case';
 import type { SellerMailPolicy, SellerOwnerContact } from '../ports/ai-access-notice.ports';
 import type {
   PayoutAccountCaseRepository,
@@ -142,7 +146,15 @@ export class SendPayoutAccountMail extends UseCase<
 
     const stops = open.stops && whenMissing === 'stop-sales';
     const state = stateOf(input.notice, stops, isPastDue(open, deps.clock.now()));
-    if (state === null) return 'notice.out-of-date';
+    // From day 90 after the first paid order no review holds payouts, so no mail says so.
+    if (
+      state === null ||
+      (state === 'review' &&
+        (account.firstPaidAt === null ||
+          !reviewMayHold(account.firstPaidAt, open.timeZone, deps.clock.now())))
+    ) {
+      return 'notice.out-of-date';
+    }
     const to = await deps.contacts.emailOf(context, sellerId);
     if (to === null) return 'recipient.none';
     const composed = payoutAccountMail(
