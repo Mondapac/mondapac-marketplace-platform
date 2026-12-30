@@ -36,6 +36,7 @@ import type {
   CarrierStop,
 } from './ports/carrier-gateway';
 import type { ShippingDependencies } from './shipping-dependencies';
+import { ClearCarrierAttempt } from './use-cases/clear-carrier-attempt.use-case';
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
 import { CarrierTrackingLinks } from './use-cases/carrier-tracking-links.use-case';
@@ -357,6 +358,45 @@ describe.each([
       expect(carrier.booked).toEqual([]);
       expect(bookings.rows.size).toBe(0);
       expect(written).toEqual([]);
+    });
+
+    it('answers unavailable, not no-carrier, while this server has not read the couriers', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        fleets: new ListRegistry([]),
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          couriersKnown: () => false,
+        }),
+      };
+      expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      deps = { ...deps, carrierPolicy: policy };
+      expect(await book()).toEqual(ok('no-carrier'));
+    });
+
+    it('forgets an unanswered try for an admin with the key, unless a delivery still moves', async () => {
+      const admin = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(0xad),
+          sessionId: id<'Session'>(0xae),
+          sellerId: null,
+        }),
+        'clear-attempt-abcd',
+      );
+      const clear = (context: CallContext, sellerOrderId: unknown = SELLER_ORDER) =>
+        new ClearCarrierAttempt(gate, deps).execute(context, { sellerOrderId });
+      await bookings.markAttempt(market, SELLER_ORDER, 'zoom2u');
+      expect(await clear(admin, 'x')).toMatchObject({ error: { code: 'validation.failed' } });
+      expect(await clear(admin)).toEqual(ok('cleared'));
+      expect(await bookings.findAttempt(market, SELLER_ORDER)).toBeNull();
+      expect(await clear(admin)).toEqual(ok('cleared'));
+
+      expect(await book()).toEqual(ok('booked'));
+      await bookings.markAttempt(market, SELLER_ORDER, 'zoom2u');
+      expect(await clear(admin)).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
+      expect(await bookings.findAttempt(market, SELLER_ORDER)).toBe('zoom2u');
     });
 
     it('validates the input by path and refuses any caller but the system', async () => {

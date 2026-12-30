@@ -322,6 +322,17 @@ export interface ShippingFacade {
   ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>>;
 
   /**
+   * Forgets the try a courier never answered, once an admin asked it and it holds nothing, so that
+   * another courier can be booked. Rule `permissions [ordering.order.delivery-check]`, under the
+   * admin's own context. `shipping.rebook-not-allowed` while a delivery of it still moves. Books and
+   * cancels nothing; a repeat changes nothing.
+   */
+  clearCarrierAttempt(
+    context: CallContext,
+    sellerOrderId: string,
+  ): Promise<Result<'cleared', CarrierDeliveryFailure>>;
+
+  /**
    * The carrier delivery of a seller order behind `shipping.carrier-delivery-progressed.v1`.
    * Rule `system`. A seller order without one is `shipping.carrier-delivery-not-found`.
    */

@@ -4983,7 +4983,7 @@
     },
     "after": {
       "orderId": "id",
-      "reason": "enumOf(delivered-confirmed|cancelled-confirmed|handled-outside|false-alarm)"
+      "reason": "enumOf(delivered-confirmed|cancelled-confirmed|handled-outside|false-alarm|not-booked)"
     }
   },
   {

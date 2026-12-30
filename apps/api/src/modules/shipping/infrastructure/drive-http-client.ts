@@ -60,7 +60,10 @@ export interface DriveEndpoint {
   readonly circuit: CircuitBreakerSettings;
 }
 
-/** `unauthorized`: a 401 or 403, the key is missing or wrong (nothing was done). */
+/**
+ * `unauthorized`: a 401 or 403, the key is missing or wrong (nothing was done). After a try of the same
+ * booking that got no answer it is `unavailable` instead: that try may have booked.
+ */
 export type DriveCallFailure = 'unavailable' | 'refused' | 'unauthorized' | 'not-sent';
 
 /**
@@ -110,13 +113,17 @@ export class DriveHttpClient {
     if (!this.breaker.allow(key)) return err('not-sent');
     const url = `${endpoint.baseUrl.replace(/\/+$/, '')}${path}`;
     const payload = body === undefined ? undefined : JSON.stringify(body);
+    // A fault that is not a 429 may have booked: a later "wrong key" speaks of its own try alone.
+    let mayBeBooked = false;
     for (let attempt = 1; ; attempt += 1) {
       const answer = await this.once(endpoint, method, url, payload);
       if (answer.kind === 'answer') {
         // A 4xx is Drive's decision about the request, not a fault of Drive.
         this.breaker.succeeded(key);
         if (answer.status < 400) return ok({ status: answer.status, body: answer.body });
-        return err(answer.status === 401 || answer.status === 403 ? 'unauthorized' : 'refused');
+        // A refusal stands: Drive books once per reference and would have answered the first booking.
+        if (answer.status !== 401 && answer.status !== 403) return err('refused');
+        return err(mayBeBooked ? 'unavailable' : 'unauthorized');
       }
       // A quote waits on a customer at checkout: a 429 falls back to the flat fee at once
       // instead of adding retries while Drive sheds load (Hassan, SHP-02/03 re-check).
@@ -124,6 +131,7 @@ export class DriveHttpClient {
         this.breaker.failed(key, endpoint.circuit);
         return err('unavailable');
       }
+      mayBeBooked ||= call === 'book' && !answer.throttled;
       await this.sleep(endpoint.backoffMs * 2 ** (attempt - 1));
     }
   }

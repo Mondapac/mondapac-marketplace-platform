@@ -673,8 +673,9 @@ export class AdminOrdersController {
     summary: 'Mark a delivery flag as checked (admin)',
     description:
       'Needs ordering.order.view and ordering.order.delivery-check. Clears `carrier-unknown` or ' +
-      '`cancel-unknown` on one seller order with a reason from a fixed list. Books and cancels ' +
-      'nothing. Refused in an acting-as session. Audited.',
+      '`cancel-unknown` on one seller order with a reason from a fixed list. `not-booked`, only for ' +
+      '`carrier-unknown`, says that the courier holds nothing: the flag becomes `no-carrier`, so ' +
+      'another courier can be booked. Books and cancels nothing. Refused in an acting-as session. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'orderId', format: 'uuid' })
@@ -690,9 +691,13 @@ export class AdminOrdersController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'ordering.fulfilment-conflict (no flag an admin can check on this part)',
+    description:
+      'ordering.fulfilment-conflict (no flag an admin can check on this part, or a courier has it)',
   })
-  @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'access.unavailable or ordering.carrier-unavailable (nothing changed)',
+  })
   async markDeliveryChecked(
     @Call() context: CallContext,
     @Param('orderId') orderId: string,

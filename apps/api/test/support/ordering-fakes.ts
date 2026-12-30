@@ -1487,6 +1487,21 @@ export class MemoryOrders implements OrderRepository {
       (current) => ({ ...current, deliveryAttention: null }),
     );
   }
+  replaceAttention(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+    next: DeliveryAttention,
+  ) {
+    return this.patchSeller(
+      { id: sellerOrderId } as SellerOrder,
+      (current) =>
+        current.deliveryAttention === expected &&
+        (current.fulfilment === 'to-ship' || current.fulfilment === 'shipped') &&
+        current.cancelledAt === null,
+      (current) => ({ ...current, deliveryAttention: next }),
+    );
+  }
   readonly fallbackOverCap = new Map<string, Temporal.Instant>();
   saveFallbackOverCap(_m: MarketContext, sellerOrderId: Id<'SellerOrder'>, at: Temporal.Instant) {
     if (this.fallbackOverCap.has(sellerOrderId)) return Promise.resolve('stale' as const);
@@ -2082,6 +2097,13 @@ export class FakeShipping implements ShippingFacade {
     return Promise.resolve(
       this.carrierBookings.get(request.sellerOrderId) ?? ok('no-carrier' as const),
     );
+  }
+  /** What `clearCarrierAttempt` answers, and the seller orders it was asked for. */
+  clearAttemptAnswer: Result<'cleared', CarrierDeliveryFailure> = ok('cleared' as const);
+  clearedAttempts: string[] = [];
+  clearCarrierAttempt(_c: CallContext, sellerOrderId: string) {
+    this.clearedAttempts.push(sellerOrderId);
+    return Promise.resolve(this.clearAttemptAnswer);
   }
   /** What `rebookCarrierDelivery` answers per seller order id; `no-carrier` when absent. */
   rebookAnswers = new Map<string, Result<CarrierBookingOutcome, CarrierDeliveryFailure>>();

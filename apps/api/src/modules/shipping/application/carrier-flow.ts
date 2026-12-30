@@ -272,6 +272,11 @@ export async function bookCarrierDelivery(
     });
     return ok(outcome);
   };
+  // A server that has just started may see every courier as off: asked again, never "no carrier".
+  if (!deps.carrierPolicy.couriersKnown(market)) {
+    log(context, 'shipping.carrier-booking', { outcome: 'couriers-not-read', sellerOrderId });
+    return err(UNAVAILABLE);
+  }
   if (!deps.fleets.all().some((gateway) => gateway.capabilities(market) !== null)) return nobody();
   const dropoffArea = await serviceAreaOrUnreadable(deps, context, dropoff.stop.postcode);
   if (dropoffArea === UNREADABLE) return err(UNAVAILABLE);
@@ -491,6 +496,39 @@ export async function bookCarrierDelivery(
     await deps.fleets.get(routed.fleet)?.cancel(market, booking.carrierReference);
   }
   return stored;
+}
+
+/**
+ * `clear-carrier-attempt`: an admin asked the courier and it holds nothing, so the note of the
+ * unanswered try goes and the seller order may be booked again. Refused while a delivery still
+ * moves. Repeating it changes nothing. Books and cancels nothing.
+ */
+export async function clearCarrierAttempt(
+  deps: ShippingDependencies,
+  context: CallContext,
+  input: { readonly sellerOrderId: unknown },
+): Promise<Result<'cleared', CarrierDeliveryFailure>> {
+  const sellerOrderId = idOf<'SellerOrder'>(input?.sellerOrderId);
+  if (sellerOrderId === null) {
+    return err({ code: 'validation.failed', fields: [{ path: 'sellerOrderId', code: 'format' }] });
+  }
+  const { market } = context;
+  const done = await deps.unitOfWork.run<
+    'cleared',
+    { readonly code: 'shipping.rebook-not-allowed' }
+  >(market, async () => {
+    const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);
+    if (booking !== null && booking.progress !== 'exception' && booking.progress !== 'cancelled') {
+      return err({ code: 'shipping.rebook-not-allowed' } as const);
+    }
+    await deps.bookings.clearAttempt(market, sellerOrderId);
+    return ok('cleared' as const);
+  });
+  log(context, 'shipping.carrier-attempt-clear', {
+    outcome: done.ok ? done.value : done.error.code,
+    sellerOrderId,
+  });
+  return done;
 }
 
 /** `carrier-shipment`: the carrier delivery of a seller order, for ordering. */

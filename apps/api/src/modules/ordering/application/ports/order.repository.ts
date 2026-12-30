@@ -575,6 +575,17 @@ export interface OrderRepository {
   ): Promise<'saved' | 'stale'>;
 
   /**
+   * Replaces the attention of one seller order that still needs a courier (`to-ship` or `shipped`,
+   * not cancelled), only if it is still `expected`; `stale` writes nothing. Holds the row lock.
+   */
+  replaceAttention(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+    next: DeliveryAttention,
+  ): Promise<'saved' | 'stale'>;
+
+  /**
    * Writes a carrier problem (`carrier-exception` or `carrier-cancelled`) on one seller order
    * that is still `to-ship` or `shipped`, not cancelled, not refunded in full, with no attention
    * or only a carrier problem recorded; `stale` writes nothing. Holds the row lock until the unit ends.

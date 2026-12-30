@@ -651,13 +651,22 @@ function deliveryRebookProvider(): FactoryProvider<AdminRebookDelivery> {
 function deliveryCheckProvider(): FactoryProvider<AdminMarkDeliveryChecked> {
   return {
     provide: AdminMarkDeliveryChecked,
-    inject: [USE_CASE_GATE, UNIT_OF_WORK, ORDER_REPOSITORY, AUDIT_WRITER],
+    inject: [
+      USE_CASE_GATE,
+      UNIT_OF_WORK,
+      ORDER_REPOSITORY,
+      REFUND_REPOSITORY,
+      SHIPPING_FACADE,
+      AUDIT_WRITER,
+    ],
     useFactory: (
       gate: UseCaseGate,
       unitOfWork: DeliveryCheckDependencies['unitOfWork'],
       orders: DeliveryCheckDependencies['orders'],
+      refunds: DeliveryCheckDependencies['refunds'],
+      shipping: DeliveryCheckDependencies['shipping'],
       audit: DeliveryCheckDependencies['audit'],
-    ) => new AdminMarkDeliveryChecked(gate, { unitOfWork, orders, audit }),
+    ) => new AdminMarkDeliveryChecked(gate, { unitOfWork, orders, refunds, shipping, audit }),
   };
 }
 

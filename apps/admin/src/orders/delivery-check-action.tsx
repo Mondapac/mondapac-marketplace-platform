@@ -8,7 +8,8 @@ import { callApi } from '../api/client.ts';
 import type { AdminOrderDetail, SellerPart } from './types.ts';
 
 // "Mark as checked…" on the card of a part whose carrier state or cancel the system could not
-// confirm (Fulfilment phase 6). It clears the flag with a reason; it books and cancels nothing.
+// confirm (Fulfilment phase 6). It clears the flag with a reason; it books and cancels nothing. With
+// "the courier has no booking" the part needs a courier again, and Book another courier shows.
 // Needs ordering.order.delivery-check.
 
 /** The flags an admin can clear by checking: the system could not settle them. */
@@ -21,6 +22,9 @@ export const DELIVERY_CHECK_REASONS = [
   'false-alarm',
 ] as const;
 
+/** Also offered when nobody knows whether the courier took the delivery: it may be booked again after. */
+const NOT_BOOKED = 'not-booked';
+
 export const hasCheckableFlag = (part: SellerPart): boolean =>
   part.deliveryAttention !== null &&
   (CHECKABLE_ATTENTIONS as readonly string[]).includes(part.deliveryAttention);
@@ -29,6 +33,7 @@ const PROBLEMS = [
   'ordering.fulfilment-conflict',
   'ordering.order-not-found',
   'ordering.seller-order-not-found',
+  'ordering.carrier-unavailable',
   'access.denied',
   'access.unavailable',
   'network',
@@ -49,13 +54,13 @@ export function DeliveryCheckButton({
   const router = useRouter();
   const busy = useRef(false);
   const [open, setOpen] = useState(false);
-  const [done, setDone] = useState(false);
+  const [done, setDone] = useState<'checked' | 'not-booked' | null>(null);
   const [pending, setPending] = useState(false);
   const [reason, setReason] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
   const flagged = hasCheckableFlag(part);
   // After a success the page refreshes and the flag is gone: the confirmation stays until then.
-  if (!canCheck || (!flagged && !done)) return null;
+  if (!canCheck || (!flagged && done === null)) return null;
 
   async function confirm() {
     if (busy.current || reason === '') return;
@@ -72,7 +77,7 @@ export function DeliveryCheckButton({
     setPending(false);
     if (result.ok) {
       setOpen(false);
-      setDone(true);
+      setDone(reason === NOT_BOOKED ? 'not-booked' : 'checked');
       router.refresh();
       return;
     }
@@ -86,12 +91,14 @@ export function DeliveryCheckButton({
 
   return (
     <div className="flex flex-col items-start gap-2">
-      {done ? <Banner tone="success">{t('done')}</Banner> : null}
+      {done === null ? null : (
+        <Banner tone="success">{t(done === 'checked' ? 'done' : 'done-not-booked')}</Banner>
+      )}
       {flagged ? (
         <Button
           variant="secondary"
           onClick={() => {
-            setDone(false);
+            setDone(null);
             setProblem(null);
             setReason('');
             setOpen(true);
@@ -125,12 +132,16 @@ export function DeliveryCheckButton({
               value={reason}
               disabled={pending}
               required
-              options={DELIVERY_CHECK_REASONS.map((value) => ({
+              options={[
+                ...(part.deliveryAttention === 'carrier-unknown' ? [NOT_BOOKED] : []),
+                ...DELIVERY_CHECK_REASONS,
+              ].map((value) => ({
                 value,
                 label: t(`reason-option.${value}`),
               }))}
               onChange={(event) => setReason(event.target.value)}
             />
+            {reason === NOT_BOOKED ? <p>{t('not-booked-hint')}</p> : null}
             {problem === null ? null : (
               <Banner tone="critical">{t(`problem.${problem.replace(/\./g, '-')}`)}</Banner>
             )}

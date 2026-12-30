@@ -326,7 +326,8 @@ export class DoorDashDriveCarrier implements CarrierGateway {
         undefined,
         'status',
       );
-      if (!existing.ok) return err(failureOf(existing.error));
+      // DoorDash holds a delivery under this id: whatever stopped the read, it is not "not booked".
+      if (!existing.ok) return err(UNAVAILABLE);
       const found = deliveryOf(existing.value.body, id);
       if (found === null) return err(UNAVAILABLE);
       // A cancelled delivery is not a booking: the router must not count it as one.

@@ -1,4 +1,8 @@
-import { courierOfFleet, type CourierCode } from '../../../platform/market-config/courier-switches';
+import {
+  courierOfFleet,
+  LiveCourierSwitches,
+  type CourierCode,
+} from '../../../platform/market-config/courier-switches';
 import { SwitchedCarrier } from './switched-carrier';
 import { AusPostCarrier } from './auspost-carrier';
 import { DoorDashDriveCarrier } from './doordash-drive-carrier';
@@ -26,8 +30,8 @@ import { ConfigCarrierPolicy } from './config-carrier-policy';
 import { ConfigDoorDashDrivePolicy } from './config-doordash-drive-policy';
 import { ConfigUberDirectPolicy } from './config-uber-direct-policy';
 import { ConfigZoom2uPolicy } from './config-zoom2u-policy';
-import { switchesOfFile } from '../../../../test/support/courier-keys';
-import { courierKeysFrom, webhookSecretsFrom } from './courier-keys';
+import { marketsWithDriveOn, switchesOfFile } from '../../../../test/support/courier-keys';
+import { courierKeysFrom, couriersKnownFrom, webhookSecretsFrom } from './courier-keys';
 import { DoorDashDriveHttpClient } from './doordash-drive-http-client';
 import { DriveWebhookSignature } from './drive-webhook-signature';
 import { UberDirectHttpClient } from './uber-direct-http-client';
@@ -275,5 +279,24 @@ describe.each(TEST_MARKETS)('the keys of the couriers in market %s', (code) => {
     page.gone = true;
     expect(accepted(3)).toEqual([false, false]);
     expect([uber.configuredFor(code), drive.configuredFor(code)]).toEqual([false, false]);
+  });
+});
+
+describe('couriersKnownFrom', () => {
+  const marketId = TEST_MARKET_IDS[0]!;
+  const starting = { source: 'none', revision: '', reason: 'starting' } as const;
+  const notSet = { source: 'none', revision: '', reason: 'not-set' } as const;
+  const known = (switches: LiveCourierSwitches, state: typeof starting | typeof notSet) =>
+    couriersKnownFrom(switches, { stateOf: () => state })(marketId);
+
+  it('is false until the switches were read, and until the keys of a courier that is on were', () => {
+    const switches = new LiveCourierSwitches(marketsWithDriveOn());
+    expect(known(switches, notSet)).toBe(false);
+    switches.publish(marketId, new Map([['mondapac-drive', true]]));
+    expect(known(switches, starting)).toBe(false);
+    expect(known(switches, notSet)).toBe(true);
+    // All off: their keys do not matter.
+    switches.publish(marketId, new Map(switches.couriersOf(marketId).map((c) => [c, false])));
+    expect(known(switches, starting)).toBe(true);
   });
 });

@@ -87,6 +87,22 @@ describe('DeliveryCheckButton', () => {
     expect(screen.queryByRole('button', { name: /mark as checked/i })).toBeNull();
   });
 
+  it('offers "no booking" only when the courier is in doubt, warns, and says what comes next', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: {} });
+    const view = (over: typeof flagged) => (
+      <DeliveryCheckButton order={base} part={over} canCheck csrfToken="csrf" />
+    );
+    const { rerender } = render(wrap(view({ ...flagged, deliveryAttention: 'cancel-unknown' })));
+    fireEvent.click(screen.getByRole('button', { name: /mark as checked/i }));
+    expect(screen.queryByRole('option', { name: /has no booking/i })).toBeNull();
+    rerender(wrap(view({ ...flagged, deliveryAttention: 'carrier-unknown' })));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'not-booked' } });
+    expect(screen.getByText(/two couriers may come/i)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    expect(await screen.findByText(/use Book another courier/i)).toBeTruthy();
+    expect(call.mock.calls[0]![2]).toEqual({ reason: 'not-booked' });
+  });
+
   it('explains a conflict and keeps the dialog open', async () => {
     call.mockResolvedValue({
       ok: false,
