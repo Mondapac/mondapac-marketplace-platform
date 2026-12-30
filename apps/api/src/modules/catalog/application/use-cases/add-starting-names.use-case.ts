@@ -292,7 +292,8 @@ export class AddStartingNames extends UseCase<
                 clashed += 1;
                 continue;
               }
-              if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed, keys });
+              if (count === CATEGORIES_PER_UNIT)
+                return ok({ written: count, more: true, clashed, keys });
               const texts = [...node.texts, ...added];
               await this.#saveCategory(context, node, texts, added.length);
               nodes = nodes.map((other) => (other.id === node.id ? { ...other, texts } : other));
