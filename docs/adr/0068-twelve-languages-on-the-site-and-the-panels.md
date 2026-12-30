@@ -5,7 +5,8 @@
 sellers and admins in English (4), one approver for an AI draft (5, apart from the exception written there), who checks what in the panels
 (6), legal pages in English (7) and the picker (8). Reviewed on 2026-12-25 by Mohammad
 (software-architect) and Ali (cto): approved with changes, all applied here. Changed on 2026-12-26 by the
-project owner: every AI draft may be approved together (5 and 6).
+project owner: every AI draft may be approved together (5 and 6). Changed on 2026-12-30 by the project owner:
+nothing waits for a human translator, and a Market starts with the languages the owner ordered (5).
 **Amends:** ADR-0057 decisions 2, 8, 9 (new claim words in panel texts), 10 (caching for guests),
 11 and 12, and what decisions 1, 5 and 7 say about one state per language; ADR-0002 as amended by ADR-0057 (guests always get English); ADR-0046 decision 3
 (who may write a translation of a fixed list).
@@ -97,6 +98,15 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      by a native reader", and an admin publishes only by saying so. The audit row then holds
      `nativeReviewed: false`; nothing ever says that a native reader signed. The sign-off can be given
      before or after the first publish, and whoever signs still cannot publish.
+   - **A Market may start with more languages than English, by the owner's order** (project owner, 30 December
+     2026: the Australian Market starts with Persian, Arabic, Simplified Chinese and Hindi). The AI texts come
+     with the release (`config/language-seed`), pass the checks of a save and go live without a person's
+     approval, because the owner ordered them live. The rows name that order (`approved_by_order`) and never
+     a person: no account, no translator and no reader is recorded for something that nobody did. The gate is not skipped: a
+     language is published only when it is green, the look at the panels' pages may come from a check that
+     the release's authors made and described, and the native review is recorded as missing. The legal pages
+     stay required unless the owner says in words that the site's languages go live before them. What a
+     person wrote, approved, turned off or removed is never touched.
    - Only the platform's own fixed texts may go to a model, never a text or data of a customer or a
      seller. For the product's own calls these texts are a new data category, `platform-text`: the
      keys of the kinds `site`, `page`, `email`, `admin` and `seller`, and the lists of decision 9.

@@ -189,6 +189,14 @@ describe('PanelLanguagePanel', () => {
     await waitFor(() => expect(screen.queryByText('Seen on 25 Dec 2026, 8:03 am AEST')).toBeNull());
   });
 
+  it('says that a check of the release looked at the pages, and not that somebody saw them', () => {
+    show(
+      gateOf({ pagesSeen: { at: SEEN.at, byAccountId: null, byReleaseCheck: 'release-check-x' } }),
+    );
+    expect(screen.getByText(/^Checked for this release on /)).toBeDefined();
+    expect(screen.queryByText(/^Seen on /)).toBeNull();
+  });
+
   it('keeps the focus on the page when a change takes its button away', async () => {
     call.mockResolvedValueOnce(ok({}));
     call.mockResolvedValueOnce(ok(gateOf({ version: 3 })));

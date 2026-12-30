@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-starting-languages-release-check",
+  "area": "content",
+  "title": "Stop a release that lacks texts of the starting languages",
+  "desc": "config/language-seed holds the texts of the languages an installation starts with. A PR that adds English texts leaves them without translations, so a new installation keeps those languages as Drafts until a top-up. A check at release time (not per PR) should run scripts/translation/language-seed.mjs missing and say how many texts are left, per language.",
+  "src": "PR of the starting languages, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "Before the first release that a second installation starts from",
+  "prio": "high",
+  "status": "موکول"
+}

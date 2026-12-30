@@ -17,6 +17,17 @@ A language has a state of its own in three places: the website with its emails, 
 
 ![The languages of the Market with their state on the website and in the two panels](../../../../assets/admin/rest/languages.webp)
 
+## The languages you start with
+
+An Australian site starts with English, Persian, Arabic, Simplified Chinese and Hindi. Their texts come with the software and an AI wrote them. A worker loads them some minutes after the first start or an update, and publishes each language when its checks are done:
+
+- on the website and in the seller panel: all four;
+- in the admin panel: Persian and Arabic.
+
+If a check is not done, the language waits as a **Draft** and the worker tries again. Open the language to see which check is left. The website also waits for the four legal pages.
+
+Texts that a specialist should look at later have the mark **Needs human review** in [Translations](/admin/content/translations/). What you write, approve, turn off or remove yourself is never changed by an update.
+
 ## Add a language
 
 1. Select **Add language** and choose it.
@@ -42,7 +53,7 @@ For a panel:
 
 - All texts are reviewed.
 - A second person approved the sensitive texts.
-- Somebody opened the main pages and marked them as seen.
+- Somebody opened the main pages and marked them as seen. For the languages you start with, this check may come with the software; the line then says so.
 
 When every other check is done, select **Publish** and enter your two-step code. The person who signed the native review cannot publish the same language.
 

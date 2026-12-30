@@ -903,3 +903,40 @@ What a mail says and when its translations are kept: [mail-texts.md](../notifica
 
 `LanguagesFacade.outdatedMailKeys(context)` gives, for each email key, the added languages with at least one translation in the state
 Changed: one grouped query for the whole list of emails. Null when it cannot be read; the caller then leaves the sign out.
+
+## Starting languages (project owner, 30 December 2026)
+
+- What it does: a new Australian installation, and an existing database after its next update, gets Persian,
+  Arabic, Chinese and Hindi with their texts, without an upload. `config/language-seed/AU.json` names the
+  owner's order (his own words), the languages and the surfaces: the site and the seller panel in all four, the
+  admin panel in Persian and Arabic. A Market without a file starts with its default language alone.
+- The texts are `config/language-seed/texts/<language>.<kind>.json`, by the fingerprint of the English (or by
+  key where the words differ), with the model, the run, the doubts and what a specialist should look at later.
+  `node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON scripts/translation/language-seed.mjs add --language fa <drafts.xlsx>`
+  puts the files of `drafts.mjs package` into them; `... missing` says what a language still lacks.
+- **Before a release:** run `missing`. The gate needs every text, so a release with new English and no
+  translations leaves a **new** installation with these languages as Drafts. A language that is published
+  already stays published, and people see the English of the new texts.
+- The worker job `languages.seed-starting-languages` (at start and every five minutes) waits until the keys are
+  those of the release, then writes in units of 200 and stops after 8 minutes; the next run goes on. The first load
+  takes one to two minutes; a run with nothing to do some seconds.
+- The rules it goes through are those of a save and of an AI file (`judgeSave`, `recheckDraft`). A text they
+  refuse is not written and its key is in the log (`languages.seeded-texts-refused`).
+- It fills what is missing. While a surface was never published it also replaces an AI draft nobody approved. It
+  never touches a person's words, an approved text, or a language that a person turned off or removed.
+- The record: the text's author is the AI, `approved_by_order` holds the order's name, and the revision has the
+  kind `order`. Languages and their history have `added_by_order`, `updated_by_order` and
+  `changed_by_order`. Audit rows are those of the system actor. "Needs human review" is set by the same rule
+  as for an import.
+- Publishing goes through `changeLanguageState` and `changePanelLanguageState`, once per surface. The system
+  passes `withoutNativeReview` and the audit row says `nativeReviewed: false`. "Pages seen" of a panel comes from
+  `releaseCheck` in the file: who looked at which pages, in words. Without it no panel is published.
+- `order.beforeLegalPages` is null: the site's languages wait for the four legal pages and the sign-off. When the owner says
+  in words that they go live before, his words stand there, and only an order of the system may pass that one
+  check. The audit row says `legalPagesSigned: false`. An admin cannot do this.
+- The names of the fixed lists (categories, attributes, values, countries) come from
+  `config/catalog-seed/names/AU.<language>.json` through the catalog job `catalog.add-starting-names`. It gives
+  each name once, as a revision of the kind `seed`; a name that an admin changed or took away stays so. It waits
+  until every certificate type has claim words in the language.
+- Rollback: the release before can read and write these rows. The migration's `down.sql` refuses once the languages
+  were loaded, so that no person's name is put on what the owner ordered.
