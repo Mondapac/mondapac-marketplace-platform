@@ -44,7 +44,11 @@ export class LanguageSurfacesBody {
 
 export class PagesSeenBody {
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty({ type: String, nullable: true, description: 'Null when a check of the release did it' })
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null when a check of the release did it',
+  })
   byAccountId!: string | null;
   @ApiProperty({
     type: String,

@@ -103,11 +103,7 @@ export class PrismaPanelLanguageRepository implements PanelLanguageRepository {
     return row === null ? null : recordOf(row);
   }
 
-  async add(
-    market: MarketContext,
-    record: PanelLanguageRecord,
-    by: DecidedBy,
-  ): Promise<boolean> {
+  async add(market: MarketContext, record: PanelLanguageRecord, by: DecidedBy): Promise<boolean> {
     const { accountId, order } = decidedColumns(by);
     // ON CONFLICT DO NOTHING: the admin who wrote first wins, with no error that would abort the unit.
     const inserted = await this.prisma.tx(market).languagesPanelLanguage.createMany({

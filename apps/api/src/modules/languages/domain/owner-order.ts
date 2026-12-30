@@ -21,9 +21,7 @@ export const isOwnerOrder = (by: DecidedBy): by is OwnerOrder => typeof by === '
 export const decidedColumns = (
   by: DecidedBy,
 ): { readonly accountId: Id<'Account'> | null; readonly order: string | null } =>
-  isOwnerOrder(by)
-    ? { accountId: null, order: by.ownerOrder }
-    : { accountId: by, order: null };
+  isOwnerOrder(by) ? { accountId: null, order: by.ownerOrder } : { accountId: by, order: null };
 
 /** Reads the two columns back. An account wins: a node of an older release leaves the order there. */
 export function decidedByOf(accountId: string | null, order: string | null): DecidedBy {

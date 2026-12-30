@@ -107,7 +107,10 @@ export const languagesProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService, rawReads: RawReadPort): TranslationRepository =>
       new PrismaTranslationRepository(prisma, rawReads),
   },
-  { provide: LANGUAGE_SEED_SOURCE, useFactory: (): LanguageSeedSource => new FileLanguageSeedSource() },
+  {
+    provide: LANGUAGE_SEED_SOURCE,
+    useFactory: (): LanguageSeedSource => new FileLanguageSeedSource(),
+  },
   {
     provide: TRANSLATION_MANIFEST_SOURCE,
     useFactory: (): TranslationManifestSource => new BuildTranslationManifestSource(),

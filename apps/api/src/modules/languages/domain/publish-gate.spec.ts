@@ -92,9 +92,7 @@ describe('evaluateGate', () => {
     expect(answer.ready).toBe(false);
     expect(answer.onlyLegalPagesLeft).toBe(true);
     // A page that could not be read is not a page that waits for its sign-off.
-    const unread = evaluateGate(
-      base({ signedEnglish: null, legalEnglish: null }),
-    );
+    const unread = evaluateGate(base({ signedEnglish: null, legalEnglish: null }));
     expect(unread.onlyLegalPagesLeft).toBe(false);
     const more = evaluateGate(base({ signedEnglish: null, claimsJudged: false }));
     expect(more.onlyLegalPagesLeft).toBe(false);
