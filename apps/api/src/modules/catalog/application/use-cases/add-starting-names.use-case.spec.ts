@@ -15,9 +15,7 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../../../test/support/test-config';
-import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
-import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -195,13 +193,13 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
           audits.push({ action: entry.action, actor: context.actor.kind });
           return Promise.resolve();
         },
-      } as unknown as AuditWriter,
+      },
       outbox: {
         append: (_c: unknown, more: readonly unknown[]) => {
           events.push(...more);
           return Promise.resolve();
         },
-      } as unknown as OutboxWriter,
+      },
       clock: new FixedClock(NOW),
       ids: {
         next: <T extends string>() =>

@@ -15,7 +15,6 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { LANGUAGES_AUDIT_ACTIONS } from '../domain/audit';
-import type { KeyKind } from '../domain/translation';
 import { ConfigMarketDefaultLanguage } from '../infrastructure/config-market-default-language';
 import type { MarketLanguageSeed, SeededText } from './ports/language-seed';
 import type { PublishGateAnswer } from './ports/publish-gate';
@@ -179,7 +178,7 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
       translators: fullTranslatorAccess,
       seed: {
         forMarket: () => seed,
-        texts: (_language: string, _kind: KeyKind) => ({
+        texts: () => ({
           find(_key: string, fingerprint: string): SeededText | null {
             const english = Object.keys(words).find((text) => fingerprintOf(text) === fingerprint);
             return english === undefined
@@ -419,6 +418,18 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
     };
     expect(value(await run())).toMatchObject({ unpublished: 1 });
     expect((await stateOf()).site).toBe('turned-off');
+  });
+
+  it('does not publish a language that was removed and added again while the texts were loaded', async () => {
+    const insert = store.insertSeeded.bind(store);
+    store.insertSeeded = async (...args) => {
+      const [first, ...rest] = languages.rows.get(market.marketId)!;
+      const again = '01a2c7ae-0000-7000-8000-000000000001' as Id<'MarketLanguage'>;
+      languages.rows.set(market.marketId, [{ ...first!, id: again }, ...rest]);
+      return insert(...args);
+    };
+    expect((await run()).ok).toBe(true);
+    expect((await stateOf()).site).toBe('draft');
   });
 
   it('goes live before the legal pages only when the owner said so, and records it', async () => {

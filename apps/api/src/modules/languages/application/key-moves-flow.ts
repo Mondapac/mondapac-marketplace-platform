@@ -6,7 +6,7 @@ import {
   type SupportedLanguage,
   type SupportedLanguageCode,
 } from '../domain/supported-languages';
-import { isApproved, isByOwnerOrder, type SyncKey } from '../domain/translation';
+import { isApproved, type SyncKey } from '../domain/translation';
 import { judgeSave } from './judge';
 import type { CatalogueKey, TranslationRecord } from './ports/translation.repository';
 import type { KeyMove } from './ports/translation-manifest-source';

@@ -548,18 +548,18 @@ describe.each([
     const next = clone(DEFAULT_FOOTER) as { about: { text: string } };
     next.about.text = 'Newer words';
     await value(save(next, 0));
-    const { sync } = deps.pageTranslations;
+    const { pageTranslations } = deps;
     let first = true;
     deps = {
       ...deps,
       pageTranslations: {
-        ...deps.pageTranslations,
+        ...pageTranslations,
         sync: async (...args) => {
           if (first) {
             first = false;
             await value(publish(1));
           }
-          return sync(...args);
+          return pageTranslations.sync(...args);
         },
       },
     };

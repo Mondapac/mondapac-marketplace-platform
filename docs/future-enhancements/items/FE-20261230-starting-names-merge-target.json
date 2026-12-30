@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-starting-names-merge-target",
+  "area": "content",
+  "title": "Starting names wait for the target of a proposed attribute merge too",
+  "desc": "catalog.add-starting-names skips a category or attribute with an open system request. For a proposed merge of attribute X into Y the request names X only, so the job may name Y and raise its version; the approval then answers changed-since and the merge has to be proposed again. Nothing is lost. Read the target of open merges as well.",
+  "src": "Review of the PR of the starting languages, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "With the next work on attribute merges or the starting names",
+  "prio": "پایین",
+  "status": "موکول"
+}

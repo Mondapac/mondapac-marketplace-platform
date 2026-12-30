@@ -14,8 +14,8 @@
   },
   "releaseCheck": {
     "name": "release-check-2026-12-30",
-    "at": "2026-12-30T15:49:36Z",
-    "how": "No person opened these pages. The AI that built this opened the main pages in a build container with trial data and these texts: 15 pages of the seller panel in Persian, Arabic, Chinese and Hindi, and 16 pages of the admin panel in Persian and Arabic, in desktop width, and a few of them in phone width. An AI reviewer in the UI/UX role looked at the pictures and found nothing that stops the release. Words with a wrong meaning that the pictures showed were corrected in all four languages after that, and only some of the corrected pages were pictured again. What was left is in the register as FE-20261230-starting-languages-panel-looks and FE-20261230-starting-languages-release-check.",
+    "at": "2026-12-30T15:31:52Z",
+    "how": "No person opened these pages. The AI that built this opened the main pages in a build container with trial data and these texts: 15 pages of the seller panel in Persian, Arabic, Chinese and Hindi, and 16 pages of the admin panel in Persian and Arabic, in desktop width, and a few of them in phone width. An AI reviewer in the UI/UX role looked at the pictures and found nothing that stops the release. Words with a wrong meaning that the pictures showed were corrected in all four languages after that, and only some of the corrected pages were pictured again. Two seller texts that came from other changes later on were not pictured. What was left is in the register as FE-20261230-starting-languages-panel-looks and FE-20261230-starting-languages-release-check.",
     "panels": [
       { "language": "fa", "surface": "seller-panel" },
       { "language": "ar", "surface": "seller-panel" },

@@ -134,7 +134,8 @@ export async function seedStartingLanguages(
         if (!ended) return ok(report('stopped', tally));
       }
       if (turn !== 'publish') continue;
-      if (await publish(deps, context, seed, order, language, surface)) tally.published += 1;
+      if (await publish(deps, context, seed, order, { language, id: held.id, surface }))
+        tally.published += 1;
       else tally.unpublished += 1;
     }
   }
@@ -291,7 +292,7 @@ async function fill(
   const refused: string[] = [];
   const names = part.keys.map(({ key }) => key);
   for (let start = 0; start < names.length; start += SEED_UNIT_TEXTS) {
-    if (Date.now() >= part.until) return false;
+    if (deps.clock.now().epochMilliseconds >= part.until) return false;
     const chunk = part.keys.slice(start, start + SEED_UNIT_TEXTS);
     const read = await deps.unitOfWork.run<readonly TranslationRecord[], never>(
       market,
@@ -561,8 +562,15 @@ async function publish(
   context: CallContext,
   seed: MarketLanguageSeed,
   order: OwnerOrder,
-  language: string,
-  surface: LanguageSurface,
+  {
+    language,
+    id,
+    surface,
+  }: {
+    readonly language: string;
+    readonly id: Id<'MarketLanguage'>;
+    readonly surface: LanguageSurface;
+  },
 ): Promise<boolean> {
   const { market } = context;
   const read = await deps.unitOfWork.run(
@@ -576,6 +584,8 @@ async function publish(
   );
   if (!read.ok || read.value.site === null) return false;
   const { site, panel } = read.value;
+  // Removed and added again while the texts were written: the new row is the admin's.
+  if (site.id !== id) return false;
   // The texts took a while: an admin may have published it and turned it off since. Only a Draft goes live.
   const state = surface === 'site' ? site.state : (panel?.state ?? 'draft');
   if (state !== 'draft') return false;

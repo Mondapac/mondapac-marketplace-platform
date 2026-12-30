@@ -3,7 +3,6 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type {
   CallContext,
   Clock,
-  Id,
   IdGenerator,
   MarketContext,
   Result,

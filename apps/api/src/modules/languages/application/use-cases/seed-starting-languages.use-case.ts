@@ -39,7 +39,7 @@ export class SeedStartingLanguages extends UseCase<
     const { marketId } = context.market;
     const result = await seedStartingLanguages(this.deps, context, {
       settled: this.#settled.has(marketId),
-      until: Date.now() + SEED_RUN_MS,
+      until: this.deps.clock.now().epochMilliseconds + SEED_RUN_MS,
     });
     if (result.ok && result.value.outcome === 'done') this.#settled.add(marketId);
     return result;
