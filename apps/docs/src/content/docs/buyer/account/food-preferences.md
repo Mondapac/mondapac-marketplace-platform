@@ -36,7 +36,7 @@ The information comes from the seller, and a recipe can change. It is a guide, n
    - **Avoid:** we point out products that contain it.
    - **Allergy:** we also point out products that may contain traces of it.
 2. Choose your **Diets**, for example **Low sugar**.
-3. Tick the box that lets us keep your preferences. Without it nothing is saved.
+3. Tick the box that lets us keep your preferences and use them while you shop here, also when you ask the shopping assistant to plan a basket. Without it nothing is saved.
 4. Select **Save food preferences**.
 
 ## What you see while you shop
@@ -45,6 +45,10 @@ The information comes from the seller, and a recipe can change. It is a guide, n
 - <i class="i-alert-triangle"></i> **It does not suit you:** the page says, for example, "Contains peanuts, which you marked as an allergy."
 - <i class="i-help"></i> **We do not know:** the seller did not record the allergens, or we are still checking them. Read the label.
 - <i class="i-receipt"></i> **In your cart:** a line counts the items that do not suit you. You can still buy them, for example for somebody else.
+
+## When the assistant plans a basket
+
+If Mondapac has opened it, the [Shopping assistant](/buyer/more/shopping-assistant/) can plan a basket from your list and leave out foods you avoid. If you saved your preferences before the box named the assistant, it asks you to open **Food preferences**, read the new wording and save again. Until then it plans no basket. The notes on the product page and in your cart stay as they were.
 
 ## Tell us about a mistake
 

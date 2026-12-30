@@ -51,4 +51,5 @@ Alex types: "I need something sweet for ten guests, under $30." The assistant sh
 | "You have sent a lot of messages." | There is a limit for a short time | Try again in a few minutes |
 | "This chat is full." | A chat holds a number of messages | Select **New chat** |
 | **The assistant is switched off** | Mondapac turned it off for now | Search the site, or contact support |
+| "To plan a basket, we need your OK to use your saved food preferences for it." | You saved them before the wording named the assistant | Open [Food preferences](/buyer/account/food-preferences/), read the wording and save again |
 | A wrong answer | It can make mistakes | Select **Bad answer**, and trust the product page |
