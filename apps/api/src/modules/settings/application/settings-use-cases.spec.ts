@@ -5074,6 +5074,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
     });
 
+    it('says when the display switch holds a value it does not allow, and keeps the rest', async () => {
+      await saveFood({
+        changes: [
+          { code: 'food-buyer-display', value: 'on', expectedVersion: 0 },
+          { code: 'food-low-sugar-max-g', value: '4', expectedVersion: 0 },
+        ],
+      });
+      const key = `${market.marketId}/food-buyer-display`;
+      store.rows.set(key, { ...store.rows.get(key)!, value: 'maybe' });
+      expect(await facade().foodDataSettings(sellerCtx())).toMatchObject({
+        readable: false,
+        buyerDisplay: false,
+        thresholds: { lowSugarMax: 4 },
+      });
+    });
+
     it('declares protected keys on the view and the change and an anonymous read', () => {
       expect(ViewFoodDataSettings.access.rule).toEqual({
         kind: 'permissions',

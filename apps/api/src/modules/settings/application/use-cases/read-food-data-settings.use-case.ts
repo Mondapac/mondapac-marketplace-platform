@@ -25,7 +25,8 @@ import { FOOD_LABEL_READ_SWITCH_CODE, labelReadStatus } from './view-food-data-s
 /** The Market's Allergen data entry settings as `catalog` uses them (DA1). */
 export interface FoodDataSettings {
   /**
-   * False when these are the safe values of a store that could not be read. A reader for whom
+   * False when `buyerDisplay` is only the safe value: the store could not be read, or the stored
+   * value is not one the setting allows. A reader for whom
    * "off" is not the safe answer looks here (the assistant's basket: a saved allergy).
    */
   readonly readable: boolean;
@@ -62,11 +63,12 @@ export interface FoodDataSettings {
 function valuesOf(
   pick: (code: string) => string,
   stored: Readonly<Record<string, string>> | null,
+  invalid: ReadonlySet<string> = new Set(),
 ): FoodDataSettings {
   const number = (code: string) => Number(pick(code));
   const labelPhoto = pick(FOOD_ENTRY_LABEL_PHOTO_CODE) === 'on';
   return Object.freeze({
-    readable: stored !== null,
+    readable: stored !== null && !invalid.has(FOOD_BUYER_DISPLAY_CODE),
     buyerDisplay: pick(FOOD_BUYER_DISPLAY_CODE) === 'on',
     labelPhoto,
     labelReadReady: labelReadStatus(stored, labelPhoto).ready,
@@ -98,13 +100,17 @@ export async function readFoodDataSettings(
   deps: SettingsDependencies,
   context: CallContext,
 ): Promise<Result<FoodDataSettings, never>> {
-  const stored = await readStoredSettings(deps, context, [
-    ...FOOD_DATA_CODES,
-    AI_GATEWAY_EMERGENCY_STOP_CODE,
-    FOOD_LABEL_READ_SWITCH_CODE,
-  ]);
+  const invalid = new Set<string>();
+  const stored = await readStoredSettings(
+    deps,
+    context,
+    [...FOOD_DATA_CODES, AI_GATEWAY_EMERGENCY_STOP_CODE, FOOD_LABEL_READ_SWITCH_CODE],
+    { invalid },
+  );
   if (stored === null) return ok(FOOD_DATA_SAFE_SETTINGS);
-  return ok(valuesOf((code) => stored[code] ?? findDefinition(code)!.defaultValue, stored));
+  return ok(
+    valuesOf((code) => stored[code] ?? findDefinition(code)!.defaultValue, stored, invalid),
+  );
 }
 
 /**
