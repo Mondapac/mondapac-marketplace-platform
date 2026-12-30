@@ -15,7 +15,10 @@ import type { FormField, ProductView } from './types.ts';
 
 const ID = '0190a000-0000-7000-8000-0000000000c1';
 const words = (en: string) => ({ en });
-const option = (code: string, en: string) => ({ code, labels: words(en) });
+const option = (code: string, en: string) => ({
+  code,
+  labels: en === 'Milk' ? { en, fa: 'شیر' } : words(en),
+});
 const ALLERGENS = [option('peanut', 'Peanut'), option('milk', 'Milk')];
 const field = (
   code: string,
@@ -89,9 +92,9 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-const mount = () =>
+const mount = (panelLocale = 'en-AU') =>
   render(
-    <NextIntlClientProvider locale="en-AU" messages={messages}>
+    <NextIntlClientProvider locale={panelLocale} messages={messages}>
       <ProductEdit
         productId={ID}
         csrfToken="csrf-1"
@@ -124,6 +127,12 @@ describe('the platform product form: Food facts card', () => {
       origin: 'in',
       'food-allergen-statement-complete': true,
     });
+  });
+
+  it('shows the default-locale name behind a translated allergen', async () => {
+    mount('fa');
+    expect(await screen.findByRole('radiogroup', { name: 'Allergen: شیر / Milk' })).toBeTruthy();
+    expect(screen.getByRole('radiogroup', { name: 'Allergen: Peanut' })).toBeTruthy();
   });
 
   it('keeps every field in the details card when the set has no allergen list', async () => {

@@ -72,6 +72,8 @@ For food, copy the **Food facts** from the pack label: diet, allergens, ingredie
 - <i class="i-check"></i> Turn on **Allergen statement complete** only when you have checked the whole list against the label.
 - <i class="i-copy"></i> If you have another product with the same recipe, select **Copy from another product…**, then check every value against this label.
 
+If you use the panel in another language, each allergen and diet also shows its English name, for example "شیر / Milk". Compare that name with the pack.
+
 People with allergies rely on what you write here. If you are not sure, ask the maker.
 
 ## Send it for review

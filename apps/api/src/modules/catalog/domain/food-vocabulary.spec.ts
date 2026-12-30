@@ -24,11 +24,42 @@ describe('food vocabulary', () => {
     });
 
     expect(vocabulary.allergens).toEqual([
-      { code: 'peanut', name: 'بادام زمینی' },
-      { code: 'milk', name: 'شیر' },
+      { code: 'peanut', name: 'بادام زمینی / Peanut' },
+      { code: 'milk', name: 'شیر / Milk' },
     ]);
     expect(vocabulary.locale).toBe('fa');
     expect(vocabulary.defaultLocale).toBe('en');
+  });
+
+  it('puts the default-locale name behind every translated allergen and diet', () => {
+    const named = (labels: Record<string, unknown>, locale: string, defaultLocale: string) => {
+      const vocabulary = buildFoodVocabulary({
+        contains: [option('gluten', 0, labels)],
+        diet: [option('gluten-free', 0, labels)],
+        locale,
+        defaultLocale,
+      });
+      expect(vocabulary.diets[0]!.name).toBe(vocabulary.allergens[0]!.name);
+      return vocabulary.allergens[0]!.name;
+    };
+
+    expect(named({ en: 'Gluten (barley, rye, oats)', fa: 'گلوتن (جو)' }, 'fa', 'en')).toBe(
+      'گلوتن (جو) / Gluten (barley, rye, oats)',
+    );
+    expect(named({ ja: 'グルテン', en: 'Gluten' }, 'en', 'ja')).toBe('Gluten / グルテン');
+    // No translation, the same word, or the default locale itself: the word stands once.
+    expect(named({ en: 'Gluten' }, 'fa', 'en')).toBe('Gluten');
+    expect(named({ en: 'Gluten', de: ' Gluten ' }, 'de', 'en')).toBe('Gluten');
+    expect(named({ en: 'Gluten', fa: 'گلوتن' }, 'en', 'en')).toBe('Gluten');
+    // No name in the default locale: English, and without English the code.
+    expect(named({ 'en-AU': 'Gluten', fa: 'گلوتن' }, 'fa', 'ja')).toBe('گلوتن / Gluten');
+    const unnamed = buildFoodVocabulary({
+      contains: [option('gluten', 0, { fa: 'گلوتن' })],
+      diet: null,
+      locale: 'fa',
+      defaultLocale: 'en',
+    });
+    expect(unnamed.allergens).toEqual([{ code: 'gluten', name: 'گلوتن / gluten' }]);
   });
 
   it('leaves out inactive, merged and unknown options, and a repeated code', () => {

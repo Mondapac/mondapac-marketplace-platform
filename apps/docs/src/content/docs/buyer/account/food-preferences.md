@@ -39,6 +39,8 @@ The information comes from the seller, and a recipe can change. It is a guide, n
 3. Tick the box that lets us keep your preferences and use them while you shop here, also when you ask the shopping assistant to plan a basket. Without it nothing is saved.
 4. Select **Save food preferences**.
 
+If you use the shop in another language, each allergen and diet also shows its English name, for example "شیر / Milk", so you can find the word on the pack.
+
 ## What you see while you shop
 
 - <i class="i-check"></i> **It seems to suit you:** the product page says "Matches your food preferences" and "Check the label." It compares only what the seller recorded, so read the label every time.

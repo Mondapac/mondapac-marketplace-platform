@@ -22,6 +22,7 @@ import {
   type SearchSelectLabels,
   PageHeader,
   useProductTax,
+  withOriginalFoodNames,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
@@ -323,7 +324,12 @@ export function EditForm({
   // The locked Food facts group has its own card (DA3); the rest stay in the details card. A set
   // without the allergen list is not a food set (the API reads it so too): no card then.
   const foodSet = attributeFields.some((field) => field.code === FOOD_FIELDS.contains);
-  const foodFields = foodSet ? attributeFields.filter((field) => isFoodFactsField(field.code)) : [];
+  const foodFields = foodSet
+    ? withOriginalFoodNames(
+        attributeFields.filter((field) => isFoodFactsField(field.code)),
+        defaultLocale,
+      )
+    : [];
   const detailFields = foodSet
     ? attributeFields.filter((field) => !isFoodFactsField(field.code))
     : attributeFields;
