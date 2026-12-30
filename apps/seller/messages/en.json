@@ -2762,6 +2762,7 @@
         "error": {
           "invalid": "Check the brand name and the text, then try again.",
           "near-duplicate": "A brand with a similar name is already in the list: {names}. Pick it in the Brand field instead.",
+          "near-duplicate-waiting": "A brand with a similar name is already waiting for review, so you cannot propose it again. If this is your brand, contact us.",
           "limit": "You already have 5 proposals waiting. Propose another once one is decided.",
           "own-brand-required": "Turn on This is my own brand first.",
           "not-eligible": "Your shop cannot do this yet. Finish your seller setup first.",

@@ -212,7 +212,7 @@ describe('Review moderation list: page numbers and views', () => {
     await findRow();
     expect(
       screen.getByText(
-        'Delivered very soon after payment, Many first-time reviewers in one day, Same address as the seller, Same payment card as the seller',
+        'Delivered very soon after payment, Many first-time reviewers for this seller in one day, Same address as the seller, Same payment method as the seller',
       ),
     ).toBeTruthy();
   });

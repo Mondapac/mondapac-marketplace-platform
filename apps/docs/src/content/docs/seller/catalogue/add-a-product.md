@@ -1,7 +1,7 @@
 ---
 title: Add a product
 description: Describe your own product, step by step, and send it for review.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/products/new
 sources:
@@ -87,7 +87,7 @@ We tell you the answer by email and in your notifications. If you have not been 
 
 If a list does not have the value you need, for example a country or a material, select **Suggest a value** under the field. See [Value and tag suggestions](/seller/requests/suggestions/).
 
-If your brand is not in the list, type it as it is written on the pack. If you make or own the brand, turn on **This is my own brand** and select **Propose this brand…**.
+If your brand is not in the list, type it as it is written on the pack. If you make or own the brand, turn on **This is my own brand** and select **Propose this brand…**. Our team reviews it, and you see the state of the proposal under the brand field.
 
 ## Example: Raw honey in two sizes
 
@@ -106,4 +106,5 @@ If your brand is not in the list, type it as it is written on the pack. If you m
 | "This category isn't part of your business activity."                | Your store is approved for other kinds of goods                   | Choose another category, or select **Request a change…**          |
 | "Your market does not let sellers add products yet."                 | Mondapac has switched this off                                    | Sell products that are already in the catalogue                   |
 | "Product … already carries one of your barcodes."                    | The product is already on Mondapac                                | Add your offer to that product instead of making a new one        |
+| "A brand with a similar name is already waiting for review…" | You or another store proposed it, and we have not decided yet | Wait for the answer. If it is your brand, contact us |
 | The **Submit for review** button does not work                       | Something is missing                                              | Read the list under **Status**. Save the draft first if it says so |

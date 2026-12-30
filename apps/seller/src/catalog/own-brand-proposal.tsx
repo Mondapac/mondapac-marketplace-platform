@@ -148,9 +148,12 @@ export function OwnBrandProposal({
     }
     const details = result.failure.details as
       { readonly brands?: readonly { readonly name: string }[] } | undefined;
+    const key = errorKey(result.failure.code);
+    const brands = (details?.brands ?? []).map((brand) => brand.name);
+    // The API names only active brands: a look-alike that waits for review has no name here.
     setSendError({
-      key: errorKey(result.failure.code),
-      brands: (details?.brands ?? []).map((brand) => brand.name),
+      key: key === 'near-duplicate' && brands.length === 0 ? 'near-duplicate-waiting' : key,
+      brands,
     });
   }
 
