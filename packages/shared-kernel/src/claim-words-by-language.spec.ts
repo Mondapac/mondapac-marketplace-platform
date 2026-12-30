@@ -863,7 +863,13 @@ describe('the ordinary words of a language', () => {
   });
 
   it('let the sign-in app through in Chinese, never "certified and used in"', () => {
-    for (const text of ['使用认证应用扫描', '打开您的认证应用', '在认证应用中输入代码']) {
+    for (const text of [
+      '使用认证应用扫描',
+      '打开您的认证应用',
+      '在认证应用中输入代码',
+      '认证应用',
+      '打开认证应用程序。',
+    ]) {
       expect([text, hasClaimWordIn('zh', text)]).toEqual([text, false]);
     }
     for (const text of [
@@ -872,6 +878,13 @@ describe('the ordinary words of a language', () => {
       '通过认证应用于全国',
       '国际认证应用广泛',
       '经认证应用多年',
+      '采用认证应用技术',
+      '用认证应用配方制作',
+      '认证应用十年',
+      '认证应用范围广',
+      '已获 认证应用十年',
+      'ISO 认证应用',
+      '采用认证应用中国标准',
     ]) {
       expect([text, hasClaimWordIn('zh', text)]).toEqual([text, true]);
     }

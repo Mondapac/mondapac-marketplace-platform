@@ -96,9 +96,9 @@ export const CHINESE_ORDINARY: readonly string[] = [
   String.raw`(?<!\p{L})认证(?:成功|和授权)(?=${CHINESE_END})`,
   '(?:输入|获取|发送)认证码',
   '基于密码的认证',
-  // The app that makes the code. "Certified and used in" has the same signs: only after a word that opens an
-  // app, and never before a place, a time or a range.
-  String.raw`(?<=(?<!\p{L})|您的|你的|使用|打开|用|在|从|个)\s?认证应用(?:程序)?(?![\p{Script=Han}]*认证)(?![于在到过多广适至全])`,
+  // The app that makes the code. "Certified and used in" has the same signs: so only after the words that open an
+  // app or at the start, and only before the end or what one does with an app.
+  String.raw`(?<=(?:^|[。，,.!！?？;；、(（])\s*|您的|你的|使用|打开|在|从|个)认证应用(?:程序)?(?=${CHINESE_END}|扫描|[中里](?!国|东)|显示|生成|输入)(?![\p{Script=Han}]*认证)`,
   '有机玻璃',
   '高清真彩',
 ];

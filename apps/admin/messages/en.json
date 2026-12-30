@@ -31308,7 +31308,7 @@
       "publish": "Publish",
       "more": "More actions",
       "ready": "Ready to publish?",
-      "checks-left": "{count, plural, =0 {Every check is done.} one {# check left.} other {# checks left.}}",
+      "checks-left": "{count, plural, =0 {Every required check is done.} one {# check left.} other {# checks left.}}",
       "check": "Check",
       "progress": "Progress",
       "status": "Status",
@@ -31397,7 +31397,7 @@
     },
     "publish": {
       "title": "Publish {name}?",
-      "body": "Buyers can choose this language in their account. Its reviewed texts are shown on the site and in their emails; anything not reviewed stays in English.",
+      "body": "Buyers can choose this language in their account. Its approved texts are shown on the site and in their emails; anything not approved stays in English.",
       "unsigned": "No native reader has signed this language. The audit log will show that you published it without a native review.",
       "unsigned-confirm": "Publish without a native review",
       "step-up": "You will be asked for a two-step code next.",
@@ -41564,7 +41564,7 @@
         "all-areas": "All areas ({count, plural, one {# text} other {# texts}})",
         "one-area": "{area} ({count, plural, one {# text} other {# texts}})",
         "flagged": "Only texts that need human review",
-        "flagged-help": "For a specialist translator. Upload the file again and the texts they changed lose the mark.",
+        "flagged-help": "For a specialist translator. When you upload the file, the texts they changed lose the mark. For texts they left as they are, use Mark as reviewed.",
         "file": "File",
         "file-n": "File {n} of {count}",
         "file-help": "One file holds at most {max, number} texts, so this part is {count} files. Download them one by one.",
@@ -41719,7 +41719,8 @@
       "cancel": "Cancel",
       "close": "Close",
       "done": "{count, plural, one {# text marked as reviewed} other {# texts marked as reviewed}}",
-      "skipped": "{count, plural, one {# text was} other {# texts were}} skipped: changed meanwhile, or already reviewed."
+      "skipped": "{count, plural, one {# text was} other {# texts were}} skipped: changed meanwhile, or already reviewed.",
+      "list-label": "Texts to mark as reviewed"
     }
   },
   "blocked-words": {
