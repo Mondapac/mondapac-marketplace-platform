@@ -43,6 +43,10 @@ describe.each(TEST_MARKETS)('month end seller books in market %s (database)', (c
   const [april, may] = [APRIL!.from.add({ hours: 200 }), MAY!.from.add({ hours: 200 })];
   const march = APRIL!.from.subtract({ milliseconds: 1 });
   const ids = new UuidV7IdGenerator(new FixedClock(april));
+  /** The sellers of this file: other specs write to the same database, some one seller in two Markets. */
+  const made = new Set<string>();
+  const ofMade = <T extends { sellerId: string }>(rows: readonly T[]) =>
+    rows.filter((row) => made.has(row.sellerId));
   let db: Persistence;
   let ledger: PrismaLedgerRepository;
   let payouts: PrismaPayoutRepository;
@@ -93,6 +97,7 @@ describe.each(TEST_MARKETS)('month end seller books in market %s (database)', (c
   };
   const sell = async (sellerId: Id<'Seller'>, amount: bigint, at: Temporal.Instant) => {
     const sellerOrderId = ids.next<'SellerOrder'>();
+    made.add(sellerId);
     await value(() => ledger.append(market, [entry(sellerId, sellerOrderId, 'sale', amount, at)]));
     return { sellerOrderId, amount };
   };
@@ -199,21 +204,24 @@ describe.each(TEST_MARKETS)('month end seller books in market %s (database)', (c
         [APRIL!, MAY!].map(async ({ from, to }) => {
           const books = (await reader.sellerBooks(market, from, to))!;
           return sellerBalances({
-            ...books,
-            payouts: books.payouts.map((row) => ({ ...row, day: APRIL!.firstDay })),
+            ledger: ofMade(books.ledger),
+            paidBefore: ofMade(books.paidBefore),
+            closing: ofMade(books.closing),
+            payouts: ofMade(books.payouts).map((row) => ({ ...row, day: APRIL!.firstDay })),
           })!;
         }),
       ),
     );
     const opening = new Map(second!.map((row) => [row.sellerId, row.opening]));
-    expect(first!.length).toBeGreaterThan(4);
+    expect(new Set(first!.map((row) => String(row.sellerId)))).toEqual(made);
     for (const { sellerId, closing } of first!) {
       expect([sellerId, opening.get(sellerId)]).toEqual([sellerId, closing]);
     }
     const other = marketOf(otherMarketOf(code));
     const theirs = (await value(() => reader.sellerBooks(other, APRIL!.from, APRIL!.to), other))!;
-    const ours = new Set(first!.map((row) => String(row.sellerId)));
-    expect(theirs.closing.filter((row) => ours.has(row.sellerId))).toEqual([]);
+    for (const rows of [theirs.ledger, theirs.payouts, theirs.paidBefore, theirs.closing]) {
+      expect(ofMade<{ sellerId: string }>(rows)).toEqual([]);
+    }
   });
 
   it('gives the last answer of a check about a day, and no day an answer nobody had', async () => {
