@@ -38,6 +38,7 @@ The button "Pay" becomes "Pay now". After the release the job sees that the Engl
 - Never build a sentence from pieces in the code. The order of words differs between languages.
 - A place such as `{count}` must be in every translation. Saving checks it.
 - AI may draft every text. Legal words, claims, certificates and doubtful texts get the flag "Needs human review" (`needsHumanReview` in the translation kit). The flag never blocks anything.
+- The names of categories, attributes, values, tags and certificates have no draft. Their flag is kept beside them, for the words it was set on, and goes away when the words change (`FIXED_TEXT_FLAGS`).
 
 ## If something goes wrong
 

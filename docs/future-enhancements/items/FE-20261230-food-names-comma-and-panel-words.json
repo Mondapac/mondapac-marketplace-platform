@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-food-names-comma-and-panel-words",
+  "area": "storefront",
+  "title": "Food names in Persian and Arabic: own comma, and English beside the panel words",
+  "desc": "Lists of food names on the site and in the read-label window join names with a Latin comma in every language: use the list format of the language. The tree nuts group, the diets that the site works out and the allergen words of a category preset are site and panel messages, so their translation stands without the English word. The English part of a food name has no lang attribute.",
+  "src": "PR 2723, review by Reza",
+  "date": "2026-12-30",
+  "trig": "Before a right-to-left language is opened to all buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

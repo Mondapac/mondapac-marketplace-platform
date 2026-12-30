@@ -31386,7 +31386,8 @@
       "file-too-large": "The file is larger than 5 MB.",
       "file-infected": "The file was refused by the virus scan.",
       "step-up-enrol": "Set up two-step sign-in first, in your profile.",
-      "native-review-missing": "No native reader has signed this language. Tick the box to publish without that."
+      "native-review-missing": "No native reader has signed this language. Tick the box to publish without that.",
+      "fixed-texts-changed": "The names have changed since you opened this window. Read them again."
     },
     "legal-page": {
       "terms": "Terms of service",
@@ -31537,6 +31538,47 @@
       "remove-translator": "If this person only translates: they can no longer see or change any translation until you add them again.",
       "remove-manager": "If this person manages languages: they are no longer limited and can translate every language, everywhere.",
       "remove-kept": "Their saved translations stay. Their role does not change."
+    },
+    "fixed-texts": {
+      "title": "Names that need human review",
+      "body": "Names that AI wrote are marked to review until someone who knows the language has read them. The site uses them already, and the mark does not stop you from publishing. To correct a name, change it on its own page: its mark then goes away.",
+      "unavailable": "The names could not be loaded. Try again.",
+      "retry": "Try again",
+      "list": {
+        "categories": "Categories",
+        "attributes": "Attributes",
+        "attribute-values": "Attribute values",
+        "tags": "Tags",
+        "certificates": "Certificates"
+      },
+      "translated": "{count, plural, one {{shown} translated name} other {{shown} translated names}}",
+      "flagged": "{count} to review",
+      "none-flagged": "Nothing to review",
+      "needs-review": "Needs human review",
+      "flag": "Mark all as not reviewed",
+      "flag-of": "Mark all as not reviewed: {list}",
+      "flag-title": "Mark all names as not reviewed: {list}",
+      "flag-body": "{count, plural, one {The # translated name} other {All # translated names}} of this list will be marked as not reviewed, also names that a person has reviewed before. Use this after you import names that AI wrote.",
+      "flagged-done": "{count, plural, one {# name marked as not reviewed} other {# names marked as not reviewed}}",
+      "reviewed": "Mark as reviewed",
+      "reviewed-of": "Mark as reviewed: {list}",
+      "reviewed-title": "{count, plural, one {Mark # name as reviewed: {list}} other {Mark # names as reviewed: {list}}}",
+      "reviewed-body": "Do this only if someone who knows the language has compared these names with the English. The names stay as they are.",
+      "reviewed-done": "{count, plural, one {# name marked as reviewed} other {# names marked as reviewed}}",
+      "names-label": "Names to mark as reviewed",
+      "nothing-title": "Nothing to review: {list}",
+      "nothing": "Nothing in this list needs a review now.",
+      "close": "Close",
+      "stale": "The page could not load the newest names. Reload it to see them.",
+      "cancel": "Cancel",
+      "download": "Download names to review",
+      "file-sheet": "Names to review",
+      "col": {
+        "list": "List",
+        "entry": "Entry",
+        "english": "English",
+        "name": "Name"
+      }
     }
   },
   "ai-gateway": {

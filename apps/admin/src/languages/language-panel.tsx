@@ -18,6 +18,7 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { languageLabel } from '../shared/intl.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { languageProblemOf } from './errors.ts';
+import { FixedTextsSection } from './fixed-texts-section.tsx';
 import { GateChecklist } from './gate-checklist.tsx';
 import { HistoryList } from './history-list.tsx';
 import { LegalSignOffDialog } from './legal-sign-off-dialog.tsx';
@@ -31,6 +32,7 @@ import {
   LANGUAGES_HREF,
   nativeReviewPath,
   turnOffImpactPath,
+  type FixedTextFlags,
   type LanguageGate,
   languagePath,
   languageTitle,
@@ -46,6 +48,7 @@ import {
 export function LanguagePanel({
   initial,
   initialGate = null,
+  fixedTexts,
   history,
   csrfToken,
   canManage,
@@ -54,6 +57,8 @@ export function LanguagePanel({
   readonly initial: MarketLanguage;
   /** Null for the default language, or when the gate could not be read (Publish stays off). */
   readonly initialGate?: LanguageGate | null;
+  /** The fixed-list names that need human review; null when unreadable, absent for no section. */
+  readonly fixedTexts?: FixedTextFlags | null;
   readonly history: readonly LanguageHistoryEntry[];
   readonly csrfToken: string;
   readonly canManage: boolean;
@@ -366,6 +371,14 @@ export function LanguagePanel({
             )}
           </div>
         </SettingsSection>
+      )}
+      {language.isDefault || fixedTexts === undefined ? null : (
+        <FixedTextsSection
+          language={language.code}
+          initial={fixedTexts}
+          csrfToken={csrfToken}
+          canReview={canSignNative}
+        />
       )}
       <SettingsSection title={t('history.title')}>
         <div className="p-5">

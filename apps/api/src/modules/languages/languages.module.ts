@@ -65,6 +65,14 @@ import {
 import { TRANSLATION_MANIFEST_SOURCE } from './application/ports/translation-manifest-source';
 import { TRANSLATION_REPOSITORY } from './application/ports/translation.repository';
 import type { PreviewDependencies } from './application/preview-flow';
+import type { FixedTextFlagsDependencies } from './application/fixed-text-flags-flow';
+import { FIXED_TEXT_FLAG_REPOSITORY } from './application/ports/fixed-text-flags';
+import { FlagFixedTexts } from './application/use-cases/flag-fixed-texts.use-case';
+import { FlagFixedTextsSystem } from './application/use-cases/flag-fixed-texts-system.use-case';
+import { MarkFixedTextsReviewed } from './application/use-cases/mark-fixed-texts-reviewed.use-case';
+import { ViewFixedTextFlags } from './application/use-cases/view-fixed-text-flags.use-case';
+import { FIXED_TEXT_FLAGS, type FixedTextFlags } from './contracts/fixed-text-flags';
+import { AdminFixedTextFlagsController } from './presentation/fixed-text-flags.controller';
 import { PREVIEW_SECRETS } from './application/ports/preview-secrets';
 import { PREVIEW_SESSION_REPOSITORY } from './application/ports/preview-session.repository';
 import { PREVIEW_SITE } from './application/ports/preview-site';
@@ -213,6 +221,17 @@ const PREVIEW_PORTS: readonly [keyof PreviewDependencies, InjectionToken][] = [
   ['clock', CLOCK],
 ];
 
+const FIXED_TEXT_PORTS: readonly [keyof FixedTextFlagsDependencies, InjectionToken][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['languages', MARKET_LANGUAGE_REPOSITORY],
+  ['flags', FIXED_TEXT_FLAG_REPOSITORY],
+  ['fixedLists', FIXED_LISTS_READER],
+  ['translators', TRANSLATOR_ACCESS],
+  ['defaults', MARKET_DEFAULT_LANGUAGE],
+  ['audit', AUDIT_WRITER],
+  ['clock', CLOCK],
+];
+
 const GATE_PORTS: readonly [keyof GateDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['languages', MARKET_LANGUAGE_REPOSITORY],
@@ -341,6 +360,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SellerLanguagePreviewController,
     AdminPanelLanguagePreviewController,
     AdminLanguageGateController,
+    AdminFixedTextFlagsController,
     AdminLegalSignOffController,
     AdminPanelLanguagesController,
     AdminTranslatorScopesController,
@@ -431,6 +451,20 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     portsProvider(ReadPanelSignInTexts, PANEL_PORTS),
     portsProvider(ReadPanelTexts, PANEL_PORTS),
     portsProvider(ReadPanelTextsVersion, PANEL_PORTS),
+    portsProvider(ViewFixedTextFlags, FIXED_TEXT_PORTS),
+    portsProvider(FlagFixedTexts, FIXED_TEXT_PORTS),
+    portsProvider(MarkFixedTextsReviewed, FIXED_TEXT_PORTS),
+    portsProvider(FlagFixedTextsSystem, FIXED_TEXT_PORTS),
+    {
+      provide: FIXED_TEXT_FLAGS,
+      inject: [FlagFixedTextsSystem],
+      useFactory: (flagTexts: FlagFixedTextsSystem): FixedTextFlags => ({
+        async flag(context, language, refs) {
+          const result = await flagTexts.execute(context, { language, refs });
+          return result.ok ? { ok: true, ...result.value } : { ok: false, code: result.error.code };
+        },
+      }),
+    },
     portsProvider(ListTranslatorScopes, SCOPE_PORTS),
     portsProvider(SetTranslatorScope, SCOPE_PORTS),
     portsProvider(RemoveTranslatorScope, SCOPE_PORTS),
@@ -546,6 +580,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   ],
   exports: [
     LANGUAGES_FACADE,
+    FIXED_TEXT_FLAGS,
     MARKET_LANGUAGES,
     MAIL_TRANSLATIONS,
     PANEL_LANGUAGES,

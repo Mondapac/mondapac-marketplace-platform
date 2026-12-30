@@ -48,6 +48,17 @@ When every other check is done, select **Publish** and enter your two-step code.
 
 **Preview on site** shows the language before buyers can choose it.
 
+## Names that need human review
+
+This list stands under the checks of a language that you added. It counts the names of categories, attributes, attribute values, tags and certificates that AI wrote and that nobody who knows the language has read yet. The site uses these names already, and the mark never stops you from publishing.
+
+- **Mark all as not reviewed** marks every translated name of a list. Use it after you import a file with names that AI wrote.
+- **Download names to review** gives an Excel file with the English beside each name, for the person who reads them.
+- **Mark as reviewed** shows the marked names of a list and takes the marks off. The names stay as they are.
+- To correct a name, change it on its own page, for example under **Categories**. Its mark then goes away.
+
+To mark names, the role needs `languages.translation.approve`.
+
 ## Turn a language off
 
 Select **Turn off** and give a reason. The window says how many buyers use the language now. They see English and get one notice in their account. The translations are kept, so you can publish it again later.
@@ -67,5 +78,6 @@ The Persian texts of the admin panel are ready, but those of the website are not
 | "You signed the native review of this language, so someone else must publish it." | Two people are needed | Ask another admin to publish |
 | "You published this language, so someone else must sign its native review." | Two people are needed | Ask another person who speaks the language to sign off |
 | "No native reader has signed this language." | The box in the window was not ticked | Tick it, or ask a person who speaks the language to sign off first |
+| "The names have changed since you opened this window. Read them again." | Somebody changed or marked a name meanwhile | The window shows the names as they are now: read them, then select **Mark as reviewed** again |
 | "Some checks are not done yet." | Something changed since you opened the page | Reload it and look at the list |
 | "This language is, or was, published … so it cannot be removed." | Only a draft that nobody ever saw can be removed | Turn it off instead |

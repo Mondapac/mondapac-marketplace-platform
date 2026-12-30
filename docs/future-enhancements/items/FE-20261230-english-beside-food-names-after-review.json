@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-english-beside-food-names-after-review",
+  "area": "storefront",
+  "title": "Show food names without the English word after a human review",
+  "desc": "A translated allergen, may contain or diet name shows the English word beside it because AI wrote it. When a specialist has reviewed the names of a language (the flag Needs human review is gone), show the translation alone there.",
+  "src": "PR 2723, ADR-0068 decision 5",
+  "date": "2026-12-30",
+  "trig": "The first language whose food names a specialist has reviewed",
+  "prio": "پایین",
+  "status": "موکول"
+}

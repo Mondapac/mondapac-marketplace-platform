@@ -464,3 +464,22 @@ model LanguagesNativeReview {
   @@map("native_reviews")
   @@schema("languages")
 }
+
+/// The flag "Needs human review" on a name of a fixed list that another module owns (a category, an attribute
+/// or its value, a tag, a certificate type) in one language (ADR-0068 decision 5). It counts only while
+/// the name still has the words that were flagged, so no owner has to report a change.
+model LanguagesFixedTextFlag {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  language  String   @db.VarChar(3)
+  /// `category:<id>`, `attribute:<code>`, `value:<attribute>/<value>`, `tag:<id>` or
+  /// `certificate:<code>`; no foreign key, the entry is in another module's schema.
+  ref       String
+  /// The fingerprint of the words that were flagged (12 hexadecimal characters, CHECK).
+  textHash  String   @map("text_hash") @db.VarChar(12)
+  flaggedAt DateTime @map("flagged_at") @db.Timestamptz(6)
+
+  @@id([marketId, language, ref])
+  @@map("fixed_text_flags")
+  @@schema("languages")
+}

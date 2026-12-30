@@ -203,6 +203,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       fixedLists: {
         expectedLists: FIXED_LISTS,
         count: () => Promise.resolve(lists),
+        names: () => Promise.resolve([]),
       },
       legalPages,
       buyers: { count: () => Promise.resolve(buyers) },
@@ -571,7 +572,18 @@ describe('fixed lists registry', () => {
           { list: 'attribute-values', total: 0, translated: 0 },
           { list: 'tags', total: 1, translated: 0 },
         ]),
+      names: (_market, language, original) =>
+        Promise.resolve([
+          {
+            list: 'tags',
+            ref: 'tag:eid',
+            flagKey: 'tag:1',
+            name: `Eid-${language}`,
+            original: `Eid-${original}`,
+          },
+        ]),
     });
+    expect(await registry.names(market, 'fa', 'en')).toBeNull();
     expect(await registry.count(market, 'fa')).toBeNull();
     let fail = false;
     registry.bind({
@@ -580,10 +592,15 @@ describe('fixed lists registry', () => {
         fail
           ? Promise.reject(new Error('down'))
           : Promise.resolve([{ list: 'certificates', total: 4, translated: 4 }]),
+      names: () => (fail ? Promise.reject(new Error('down')) : Promise.resolve([])),
     });
     expect(await registry.count(market, 'fa')).toHaveLength(5);
+    expect(await registry.names(market, 'fa', 'en')).toEqual([
+      { list: 'tags', ref: 'tag:eid', flagKey: 'tag:1', name: 'Eid-fa', original: 'Eid-en' },
+    ]);
     fail = true;
     expect(await registry.count(market, 'fa')).toBeNull();
+    expect(await registry.names(market, 'fa', 'en')).toBeNull();
   });
 });
 

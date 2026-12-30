@@ -4,7 +4,9 @@ import { getTranslations } from 'next-intl/server';
 import { LanguagePanel } from '../../../../../src/languages/language-panel.tsx';
 import { PanelLanguagePanel } from '../../../../../src/languages/panel-language-panel.tsx';
 import {
+  fixedTextsPath,
   gatePath,
+  type FixedTextFlags,
   hasPanels,
   historyPath,
   LANGUAGES_MANAGE_PERMISSION,
@@ -102,20 +104,24 @@ export default async function LanguagePage({
   let entries: LanguageHistory['entries'] = [];
   // The publish gate (phase 10); a failed read leaves Publish off and says so on the page.
   let languageGate: LanguageGate | null = null;
+  let fixedTexts: FixedTextFlags | null = null;
   if (!found.isDefault) {
-    const [history, gateRead] = await Promise.all([
+    const [history, gateRead, textsRead] = await Promise.all([
       serverGet<LanguageHistory>(historyPath(language, 'site')),
       serverGet<LanguageGate>(gatePath(language)),
+      serverGet<FixedTextFlags>(fixedTextsPath(language)),
     ]);
     if (history.kind === 'signed-out' || gateRead.kind === 'signed-out') redirect('/session-ended');
     if (history.kind === 'ok') entries = history.body.entries;
     if (gateRead.kind === 'ok') languageGate = gateRead.body;
+    if (textsRead.kind === 'ok') fixedTexts = textsRead.body;
   }
   return shell(
     <LanguagePanel
       key={found.version}
       initial={found}
       initialGate={languageGate}
+      fixedTexts={fixedTexts}
       history={entries}
       csrfToken={csrfToken}
       canManage={canManage}

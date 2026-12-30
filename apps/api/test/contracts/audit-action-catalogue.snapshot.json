@@ -3553,6 +3553,30 @@
     }
   },
   {
+    "action": "languages.fixed-texts.flagged",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["authenticated", "system"],
+    "before": null,
+    "after": {
+      "count": "integer",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "list": "optional(enumOf(categories|attributes|attribute-values|tags|certificates))"
+    }
+  },
+  {
+    "action": "languages.fixed-texts.human-reviewed",
+    "targetType": "languages.market-language",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "count": "integer",
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "list": "enumOf(categories|attributes|attribute-values|tags|certificates)"
+    }
+  },
+  {
     "action": "languages.market-language.added",
     "targetType": "languages.market-language",
     "targetId": "id",
