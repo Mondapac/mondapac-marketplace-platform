@@ -514,13 +514,6 @@ describe.each([
       expect(bookings.attempts.size).toBe(0);
     });
 
-    it('still falls to the next fleet when the one asked again says nothing was booked', async () => {
-      drive.bookFailures = [{ code: 'carrier.unavailable' }, { code: 'carrier.refused' }];
-      await book();
-      expect(await book()).toEqual(ok('booked'));
-      expect(bookedBy()).toBe('uber_direct');
-    });
-
     it('never repeats a booking, nor gives it to another fleet, when a fleet that cannot dedupe goes quiet', async () => {
       drive.declared = capabilities('mondapac_drive', { idempotentBooking: false });
       drive.bookFailures = [{ code: 'carrier.unavailable' }];
@@ -535,7 +528,7 @@ describe.each([
       expect(uber.calls).toEqual([]);
     });
 
-    it.each(['carrier.not-configured', 'carrier.unauthorized'] as const)(
+    it.each(['carrier.not-configured', 'carrier.unauthorized', 'carrier.refused'] as const)(
       'asks nobody else when the fleet asked again answers %s: the earlier try may have booked',
       async (failure) => {
         drive.bookFailures = [{ code: 'carrier.unavailable' }, { code: failure }];

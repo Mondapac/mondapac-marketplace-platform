@@ -41,6 +41,7 @@ export type LawRuleCode =
   | 'plan-notice'
   | 'seller-registration-warning'
   | 'seller-terms-acceptance'
+  | 'seller-payout-account'
   | 'buyer-terms-notice'
   | RetentionRuleCode;
 /** Whole numbers (amounts in minor units of the Market's currency) or an option, by field name. */

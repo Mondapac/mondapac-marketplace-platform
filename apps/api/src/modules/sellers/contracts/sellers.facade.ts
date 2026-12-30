@@ -633,6 +633,16 @@ export interface SellersFacade {
   >;
 
   /**
+   * `payoutAccountReviewOpen` (lawyer's answer 8): whether the case of a seller without a payout
+   * account is in review now and may hold its payouts. Commission-payouts asks before it places the
+   * hold, because the event may be late. Rule `system`. Not exposed over HTTP.
+   */
+  payoutAccountReviewOpen(
+    context: CallContext,
+    request: { readonly sellerId: string; readonly caseId: string },
+  ): Promise<Result<boolean, AccessDenied | SellersValidationFailed | SellersUnavailable>>;
+
+  /**
    * `invoiceIdentity` (tax 3.1): the legal name, the store name and the business identifier of the
    * seller's **approved** revision, for the invoice of one paid seller order. Rule `system`. One
    * `sellers.business-identity.read-for-invoice` audit row (with the seller order id) per read, and a

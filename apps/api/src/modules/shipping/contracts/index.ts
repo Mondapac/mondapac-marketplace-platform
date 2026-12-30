@@ -55,6 +55,8 @@ export {
   type CarrierDeliveryProgress,
   type CarrierDeliveryRequest,
   type CarrierDeliveryFailure,
+  type ClearCarrierAttemptFailure,
+  type UnansweredCourierTry,
   type CarrierShipment,
   type ChargeFailure,
   type FleetFeeFailure,

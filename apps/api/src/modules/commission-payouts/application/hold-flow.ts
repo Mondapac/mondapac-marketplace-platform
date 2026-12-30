@@ -214,6 +214,9 @@ export async function listPayoutHolds(
 export type HoldEventFailure =
   { readonly code: 'validation.failed' } | { readonly code: 'commission-payouts.try-again' };
 
+export type PayoutReviewHoldFailure =
+  HoldEventFailure | { readonly code: 'commission-payouts.unavailable' };
+
 const idOf = <K extends string>(value: unknown): Id<K> | null => {
   const parsed = typeof value === 'string' ? parseId<K>(value) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
@@ -236,10 +239,61 @@ export async function placeSellerSuspendedHold(
   const sellerId = idOf<'Seller'>(input?.sellerId);
   const decisionId = idOf<'SellerAccessDecision'>(input?.decisionId);
   if (sellerId === null || decisionId === null) return err({ code: 'validation.failed' });
+  return placeSystemHold(deps, context, input.delivery, {
+    sellerId,
+    reason: 'seller-suspended',
+    sourceRef: decisionId,
+  });
+}
+
+/**
+ * `sellers.payout-account-notice-due.v1`, notice `review` (lawyer's answer 8): places a system
+ * `admin-review` hold on the whole seller, once per case. The seller has no payout account, so nothing
+ * was paid anyway; the hold keeps it so while a person reviews the case, also when the account becomes
+ * ready meanwhile. Only an admin releases it. A review that ended before the event came holds nothing;
+ * when sellers cannot say so, the delivery is retried.
+ */
+export async function placePayoutReviewHold(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  input: {
+    readonly delivery: EventDelivery;
+    readonly sellerId: unknown;
+    readonly caseId: unknown;
+  },
+): Promise<Result<'placed' | 'already-placed' | 'not-in-review', PayoutReviewHoldFailure>> {
+  const sellerId = idOf<'Seller'>(input?.sellerId);
+  const caseId = idOf<'SellerPayoutAccountCase'>(input?.caseId);
+  if (sellerId === null || caseId === null) return err({ code: 'validation.failed' });
+  const inReview = await deps.sellers.inPayoutReview(context, sellerId, caseId);
+  if (inReview === 'unavailable') return err({ code: 'commission-payouts.unavailable' });
+  if (!inReview) return ok('not-in-review');
+  return placeSystemHold(deps, context, input.delivery, {
+    sellerId,
+    reason: 'admin-review',
+    sourceRef: caseId,
+  });
+}
+
+/** One hold on the whole seller, placed by the system once per (reason, source). */
+async function placeSystemHold(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  delivery: EventDelivery,
+  {
+    sellerId,
+    reason,
+    sourceRef,
+  }: {
+    readonly sellerId: Id<'Seller'>;
+    readonly reason: 'seller-suspended' | 'admin-review';
+    readonly sourceRef: Id;
+  },
+): Promise<Result<'placed' | 'already-placed', HoldEventFailure>> {
   const now = deps.clock.now();
   const done = await deps.unitOfWork.runOnce<'placed' | 'already-placed', HoldEventFailure>(
     context.market,
-    input.delivery,
+    delivery,
     async () => {
       await deps.cursors.lock(context.market, sellerId);
       const id = deps.ids.next<'PayoutHold'>();
@@ -247,9 +301,9 @@ export async function placeSellerSuspendedHold(
         id,
         sellerId,
         sellerOrderId: null,
-        reason: 'seller-suspended',
+        reason,
         origin: 'system',
-        sourceRef: decisionId,
+        sourceRef,
         placedBy: null,
         placedAt: now,
         releasedAt: null,
@@ -260,12 +314,7 @@ export async function placeSellerSuspendedHold(
         await deps.audit.record(
           context,
           PayoutHoldPlaced.entry(id, {
-            after: {
-              sellerId,
-              sellerOrderId: null,
-              reason: 'seller-suspended',
-              sourceRef: decisionId,
-            },
+            after: { sellerId, sellerOrderId: null, reason, sourceRef },
           }),
         );
       }

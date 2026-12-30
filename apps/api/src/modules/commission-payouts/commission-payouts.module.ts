@@ -290,6 +290,7 @@ import { OwnCommissionOn } from './application/use-cases/own-commission-on.use-c
 import { ListSellerPayoutHolds } from './application/use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './application/use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './application/use-cases/place-payout-hold.use-case';
+import { PlacePayoutReviewHold } from './application/use-cases/place-payout-review-hold.use-case';
 import { PlaceSellerSuspendedHold } from './application/use-cases/place-seller-suspended-hold.use-case';
 import { RecordRefund } from './application/use-cases/record-refund.use-case';
 import { SellerOrderReleaseQuery } from './application/use-cases/seller-order-release.use-case';
@@ -339,6 +340,7 @@ import { SellerExclusiveCommissionController } from './presentation/exclusive-co
 import { AdminPayoutHoldsController } from './presentation/payout-holds.controller';
 import { AdminPayoutTermsController } from './presentation/payout-terms.controller';
 import { AdminSellerRateController } from './presentation/seller-rate.controller';
+import { payoutReviewSubscriptions } from './presentation/subscribers/payout-review.subscriptions';
 import { sellerAccessSubscriptions } from './presentation/subscribers/seller-access.subscriptions';
 import { CommissionPayoutsFacadeImplementation } from './presentation/commission-payouts.facade';
 import { createSystemChangeRegistrar, SYSTEM_REQUEST_RECORDER } from '../system-requests';
@@ -1163,9 +1165,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // (commission_payouts.inbox).
     registerSubscriptionsFrom(
       'commission-payouts',
-      [PlaceSellerSuspendedHold, NoteSellerReinstated],
-      (suspended: PlaceSellerSuspendedHold, reinstated: NoteSellerReinstated) =>
-        sellerAccessSubscriptions(suspended, reinstated),
+      [PlaceSellerSuspendedHold, NoteSellerReinstated, PlacePayoutReviewHold],
+      (
+        suspended: PlaceSellerSuspendedHold,
+        reinstated: NoteSellerReinstated,
+        review: PlacePayoutReviewHold,
+      ) => [
+        ...sellerAccessSubscriptions(suspended, reinstated),
+        ...payoutReviewSubscriptions(review),
+      ],
     ),
     ...commissionPayoutsProviders,
     ...monthEndProviders,
@@ -1182,6 +1190,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RecordRefund,
       RecordSellerOrderDelivered,
       PlaceSellerSuspendedHold,
+      PlacePayoutReviewHold,
       NoteSellerReinstated,
       ViewCommissionRate,
       ViewGeneralCommissionRate,

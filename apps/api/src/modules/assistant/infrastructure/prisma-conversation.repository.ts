@@ -92,6 +92,14 @@ export class PrismaConversationRepository implements ConversationRepository {
     if (conversation.retentionDays > 0 && (await this.spent(market, conversation.id))) {
       return false;
     }
+    if (owner.kind === 'account') {
+      // The lock `eraseOfAccount` takes: this row is there when the erasure deletes, or the
+      // erasure came first and the account's destroyed key is seen here.
+      await this.prisma.namedQuery(market, 'assistant.lock-account', {
+        accountId: owner.accountId,
+      });
+      if (await this.keys.isDestroyed(market, owner.accountId)) return false;
+    }
     const created = await this.prisma.tx(market).assistantConversation.createMany({
       data: [
         {
@@ -344,6 +352,33 @@ export class PrismaConversationRepository implements ConversationRepository {
     // The key goes with the rows, in the same unit: a backup copy of a message reads as nothing.
     if (row.retentionDays > 0) await this.keys.destroyKey(market, id as Id<'Conversation'>);
     return true;
+  }
+
+  async eraseOfAccount(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    limit: number,
+  ): Promise<number> {
+    await this.prisma.namedQuery(market, 'assistant.lock-account', { accountId });
+    const tx = this.prisma.tx(market);
+    const owned = { marketId: market.marketId, accountId, sellerId: null };
+    const rows = await tx.assistantConversation.findMany({
+      where: owned,
+      select: { id: true, retentionDays: true },
+      orderBy: [{ lastMessageAt: 'desc' }, { id: 'desc' }],
+      take: limit,
+    });
+    if (rows.length === 0) return 0;
+    await tx.assistantConversation.deleteMany({
+      where: { ...owned, id: { in: rows.map((row) => row.id) } },
+    });
+    // The keys go with the rows, in the same unit: a backup copy of a message reads as nothing.
+    // Idempotent, so a conversation the purge took in between is no error.
+    for (const row of rows) {
+      if (row.retentionDays > 0) await this.keys.destroyKey(market, row.id as Id<'Conversation'>);
+    }
+    // The batch found, not the rows deleted: a batch the purge took meanwhile is not the last one.
+    return rows.length;
   }
 
   async purgeExpired(

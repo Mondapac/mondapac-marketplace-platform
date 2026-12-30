@@ -1,7 +1,7 @@
 ---
 title: Payout account
 description: Connect your bank account through Stripe, so you can be paid.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - seller:/accounting/payout-account
 sources:
@@ -30,6 +30,23 @@ Mondapac pays you through Stripe, a payment company. You give your bank details 
 4. Select **Check status**. Stripe can need some time to check your details.
 
 If you stop halfway, open the page again and select **Continue on Stripe**.
+
+## If you have paid orders and no account
+
+Connect your account soon after your first order. This is what happens when it is not ready:
+
+1. You get an email, and a notice on the **Dashboard** and on the page **Payout account**, with the last day. You have at least 30 days after your first paid order.
+2. A reminder comes some days before the last day.
+3. After the last day, buyers cannot buy from your store. The orders you already have go on.
+4. Later, at least 60 days after the first paid order, a person on our team may review your case. If so, your payouts stay on hold until the review is finished, even if your account is ready before that.
+
+We hold your money for you until we can pay it. When Stripe has approved your account, buyers can buy again within about 15 minutes. While Stripe is checking and you have nothing left to do, your sales do not stop.
+
+We never ask for your bank details by email.
+
+:::note[Off by default]
+The emails, the notice, the stop of sales and the review are built but switched off.
+:::
 
 ## Keep your payouts coming
 

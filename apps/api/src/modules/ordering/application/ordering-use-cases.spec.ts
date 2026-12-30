@@ -4674,6 +4674,75 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           expect(refused).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
         });
 
+        it('turns carrier-unknown into no-carrier when the courier holds nothing, so it can be rebooked', async () => {
+          const audit = new OrderingAuditWriter();
+          const adminContext = testCallContext(
+            market,
+            testAuthenticatedActor(market, {
+              population: 'admin',
+              accountId: id<'Account'>(0xad),
+              sessionId: id<'Session'>(0x65),
+              sellerId: null,
+            }),
+            'delivery-check-not-booked',
+          );
+          const order = await paidWith(methodsOf({ method: 'instant' }));
+          const a = sellerOrderIdOf(order.id, SELLER_A);
+          shipping.carrierBookings.set(a, ok('unknown'));
+          await readyAndBook(order, SELLER_A);
+          const partOf = () => orders.rows.get(order.id)!.sellerOrders.find((s) => s.id === a)!;
+          const attempt = { fleet: 'zoom2u', askedAt: '2026-12-30T01:00:00Z' };
+          const check = () =>
+            new AdminMarkDeliveryChecked(gate, { ...deps, audit }).execute(adminContext, {
+              orderId: order.id,
+              sellerOrderId: a,
+              reason: 'not-booked',
+              attempt,
+            });
+
+          // Shipping out of reach, or a delivery that moves after all: the flag stays.
+          shipping.clearAttemptAnswer = err({ code: 'shipping.carrier-unavailable' });
+          expect(await check()).toEqual(err({ code: 'ordering.carrier-unavailable' }));
+          shipping.clearAttemptAnswer = err({ code: 'shipping.rebook-not-allowed' });
+          expect(await check()).toEqual(err({ code: 'ordering.carrier-delivery-active' }));
+          // Another courier is the one to ask: it is named, and nothing changes.
+          const openTry = { fleet: 'uber_direct', askedAt: '2026-12-30T02:00:00Z' };
+          shipping.clearAttemptAnswer = err({ code: 'shipping.carrier-attempt-open', openTry });
+          expect(await check()).toEqual(err({ code: 'ordering.carrier-try-open', openTry }));
+          expect(partOf().deliveryAttention).toBe('carrier-unknown');
+          expect(audit.rows).toEqual([]);
+
+          shipping.clearAttemptAnswer = ok('cleared');
+          shipping.clearedAttempts.length = 0;
+          expect(await check()).toEqual(ok({ sellerOrderId: a, reason: 'not-booked' }));
+          expect(shipping.clearedAttempts).toEqual([[a, attempt]]);
+          expect(partOf().deliveryAttention).toBe('no-carrier');
+          expect(audit.rows[0]).toMatchObject({
+            before: { attention: 'carrier-unknown' },
+            after: { orderId: order.id, reason: 'not-booked' },
+          });
+          // Not for a part without the flag, and nothing more is asked of shipping.
+          expect(await check()).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
+
+          // A cancel nobody confirmed is another question.
+          const current = orders.rows.get(order.id)!;
+          const flagAs = (deliveryAttention: 'cancel-unknown' | 'carrier-unknown', over = {}) =>
+            orders.rows.set(order.id, {
+              ...current,
+              sellerOrders: current.sellerOrders.map((s) =>
+                s.id === a ? { ...s, ...over, deliveryAttention } : s,
+              ),
+            });
+          flagAs('cancel-unknown');
+          expect(await check()).toMatchObject({ error: { code: 'validation.failed' } });
+          expect(shipping.clearedAttempts).toEqual([[a, attempt]]);
+
+          // A cancelled part needs no courier: the flag only goes away.
+          flagAs('carrier-unknown', { cancelledAt: T0 });
+          expect((await check()).ok).toBe(true);
+          expect(partOf().deliveryAttention).toBeNull();
+        });
+
         describe('rebook another courier (Fulfilment phase 6)', () => {
           const adminContext = testCallContext(
             market,
@@ -7495,16 +7564,16 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     const ofSeller = (orderId: string, sellerId: Id<'Seller'>) =>
       orders.rows.get(orderId)!.sellerOrders.find((s) => s.sellerId === sellerId)!.id;
 
-    it("answers the short name of the shop's own paid seller orders only, in one lookup", async () => {
+    it("answers the first name of the buyer of the shop's own paid seller orders only, in one lookup", async () => {
       const order = await placed();
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
       const mine = ofSeller(order.id, SELLER_A);
       const theirs = ofSeller(order.id, SELLER_B);
 
       const answer = await names(sellerOf(SELLER_A, 0x81), [mine, theirs, mine, 'nope']);
 
-      expect(answer).toEqual(ok([{ sellerOrderId: mine, customerShortName: 'Maryam R.' }]));
+      expect(answer).toEqual(ok([{ sellerOrderId: mine, customerShortName: 'Maryam' }]));
       expect(labels.calls.filter((c) => c.lookup === 'short-names')).toEqual([
         { lookup: 'short-names', count: 1 },
       ]);
@@ -7512,7 +7581,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
 
     it('leaves out an unpaid seller order and asks identity nothing', async () => {
       const order = await placed();
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
 
       const answer = await names(sellerOf(SELLER_A, 0x82), [ofSeller(order.id, SELLER_A)]);
 
@@ -7527,7 +7596,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       // A member without identity.customer-short-name.view: identity answers nothing.
       expect(await names(sellerOf(SELLER_A, 0x83), [mine])).toEqual(ok([]));
       labels.fail.add('short-names');
-      labels.shortNames.set(ACCOUNT, 'Maryam R.');
+      labels.shortNames.set(ACCOUNT, 'Maryam');
       expect(await names(sellerOf(SELLER_A, 0x83), [mine])).toEqual(ok([]));
     });
 

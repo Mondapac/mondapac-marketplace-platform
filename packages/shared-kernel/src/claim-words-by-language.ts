@@ -297,6 +297,21 @@ export const SCRIPT_CLAIMS: readonly string[] = [
 const MALAY_CONFIRMED =
   '(?:pesanan|pembayaran|bayaran|bayaran balik|e-mel|emel|alamat|akaun|nombor telefon|tempahan|penghantaran|kata laluan)';
 const MALAY_BETWEEN = '(?:(?:anda|ini|saya|telah|sudah|belum|tidak|berjaya)\\s+){0,3}';
+/**
+ * "Verified buyer", "verified purchase", an identity that is confirmed. Malay leaves out "by" and puts
+ * the owner behind the thing, so words before or after can make a certificate of it ("Produk pembeli
+ * disahkan", "Pembelian disahkan mufti"). Only these whole phrases count, from the start of a sentence
+ * to its end; anything else stays a claim.
+ */
+const MALAY_SENTENCE = '(?:^|[.!?]\\s+|\\n\\s*\\n)\\s*';
+const MALAY_VERIFIED =
+  `${MALAY_SENTENCE}(?:["“(]?(?:(?:hanya|seorang)\\s+)?(?:pembeli|pembelian|identiti)` +
+  '|(?:semua|setiap)\\s+pembeli' +
+  '|ulasan\\s+oleh\\s+pembeli' +
+  '|(?:tunjukkan\\s+)?saya\\s+sebagai\\s+["“]?pembeli)';
+/** The end of the text or a sentence. One line break is none: a page may show it as a space. */
+const MALAY_VERIFIED_END =
+  '(?=(?:\\s+boleh\\s+menulis\\s+ulasan)?["”)]?(?:\\s*$|[.!?]["”)]?(?:\\s|$)|\\s*\\n\\s*\\n))';
 const ITALIAN_MONEY = '(?:rimborso|importo|somma|pagamento|credito|bonifico|saldo)';
 const ITALIAN_ACCOUNT = '(?:conto|saldo|credito|portafoglio|carta)';
 
@@ -354,8 +369,14 @@ export const ORDINARY_WORDS: Readonly<Record<string, readonly string[]>> = {
   // "Confirmed": an order, a payment, an address; or the whole text, as a status.
   ms: [
     `(?<=(?<!\\p{L})${MALAY_CONFIRMED}\\s+${MALAY_BETWEEN})disahkan(?!\\p{L})(?!\\s+(?:patuh|sebagai|selamat)(?!\\p{L}))(?!\\s+oleh\\s+(?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))`,
+    `(?<=${MALAY_VERIFIED}\\s+${MALAY_BETWEEN})disahkan${MALAY_VERIFIED_END}`,
     String.raw`^\s*disahkan[.!]?\s*$`,
     String.raw`(?<!\p{L})susunan(?!\p{L})`,
+  ],
+  // "I, me": one of the readings of the check takes an a for an e, and "eko" is a claim. Beside a
+  // joining sign, or before "friendly", it may be that claim disguised ("ako-friendly").
+  fil: [
+    String.raw`(?<![\p{L}\p{M}\p{N}\p{Pd}_/&+−⁃])ako(?![\p{L}\p{M}\p{N}]|\s*[\p{Pd}_/&+−⁃]|(?:\s+|[\p{P}\p{S}\p{Cf}]+)friendly)`,
   ],
   // "Credited" (money put on an account); "vegetable oil" and "vegetable stock".
   it: [

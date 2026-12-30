@@ -4047,7 +4047,10 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
         anchors: new PrismaEligibilityAnchorRepository(db.service),
         holds: new PrismaPayoutHoldRepository(db.service),
         disputes: { decisionsForSeller: () => Promise.resolve([]) },
-        sellers: { exists: () => Promise.resolve(true) },
+        sellers: {
+          exists: () => Promise.resolve(true),
+          inPayoutReview: () => Promise.resolve(false),
+        },
         // Only the ledger paths run here: the payout schedule and the step-up are not used. The
         // outbox records each posting's `commission-payouts.ledger-recorded.v1` (PR 11).
         cursors: new PrismaPayoutCursorRepository(db.service),

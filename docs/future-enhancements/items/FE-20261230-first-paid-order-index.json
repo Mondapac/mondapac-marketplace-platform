@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-first-paid-order-index",
+  "area": "orders",
+  "title": "Index for the first paid order of a seller",
+  "desc": "firstPaidAt groups all seller orders of the asked sellers every 15 minutes while the rule seller-payout-account is on. Add an index on ordering.seller_orders (market_id, seller_id, paid_at) for paid orders that were not cancelled, built concurrently in its own migration, and read one row per seller. Confirm with EXPLAIN on seeded volume.",
+  "src": "Database review of the seller payout account rule",
+  "date": "2026-12-30",
+  "trig": "Before the rule is switched on where one seller has about 20,000 orders",
+  "prio": "متوسط",
+  "status": "موکول"
+}

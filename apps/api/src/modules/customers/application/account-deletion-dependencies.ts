@@ -4,6 +4,8 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type {
+  AssistantPeer,
+  CartPeer,
   EngagementPeer,
   IdentityPeer,
   OrderingPeer,
@@ -57,6 +59,10 @@ export interface AccountDeletionDependencies {
   readonly memberships: MembershipsPeer;
   readonly promotions: PromotionsPeer;
   readonly loyalty: LoyaltyPeer;
+  /** Deletes the account's conversations with the shopping assistant and their keys. */
+  readonly assistant: AssistantPeer;
+  /** Deletes the account's carts and saved items. */
+  readonly cart: CartPeer;
   /**
    * Spends the admin step-up proof of an admin request or cancel once, inside the unit that saves it
    * (package 5c; identity implements it, the same consumer the setting change uses).

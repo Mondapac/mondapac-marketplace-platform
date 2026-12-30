@@ -112,6 +112,16 @@ export interface LoyaltyPeer {
   forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
 }
 
+/** assistant: the conversations of the buyer are deleted with their messages and keys. */
+export interface AssistantPeer {
+  forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
+}
+
+/** cart: the carts of the buyer and the items saved for later are deleted. */
+export interface CartPeer {
+  forgetBuyer(context: CallContext, accountId: Id<'Account'>): Promise<Result<unknown, Failure>>;
+}
+
 export interface AccountDeletionPeers {
   readonly reviews: ReviewsPeer;
   readonly catalog: CatalogPeer;
@@ -123,6 +133,8 @@ export interface AccountDeletionPeers {
   readonly settlement: SettlementPeer;
   readonly identity: IdentityPeer;
   readonly engagement: EngagementPeer;
+  readonly assistant: AssistantPeer;
+  readonly cart: CartPeer;
 }
 
 export const ACCOUNT_DELETION_PEERS = Symbol('ACCOUNT_DELETION_PEERS');

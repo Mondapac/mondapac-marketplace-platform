@@ -39,7 +39,11 @@ import {
 } from '../../src/modules/reporting/contracts/permissions';
 import { AdminEndCustomerSessions } from '../../src/modules/identity/application/use-cases/admin-end-customer-sessions.use-case';
 import { AdminOpenObligationsOfQuery } from '../../src/modules/ordering/application/use-cases/admin-open-obligations-of.use-case';
-import { ORDERING_ORDER_DELIVERY_REBOOK } from '../../src/modules/ordering/contracts/permissions';
+import {
+  ORDERING_ORDER_DELIVERY_CHECK,
+  ORDERING_ORDER_DELIVERY_REBOOK,
+} from '../../src/modules/ordering/contracts/permissions';
+import { ClearCarrierAttempt } from '../../src/modules/shipping/application/use-cases/clear-carrier-attempt.use-case';
 import { RebookCarrierDelivery } from '../../src/modules/shipping/application/use-cases/rebook-carrier-delivery.use-case';
 import { RebookCarrierPickupRead } from '../../src/modules/sellers/application/use-cases/rebook-carrier-pickup.use-case';
 import { CarrierPickupRead } from '../../src/modules/sellers/application/use-cases/carrier-pickup.use-case';
@@ -177,6 +181,14 @@ describe('the admin rebook facade use case of shipping', () => {
       allOf: [ORDERING_ORDER_DELIVERY_REBOOK.key],
     });
     expect(ORDERING_ORDER_DELIVERY_REBOOK.protected).toBe(true);
+  });
+
+  it('shipping.clear-carrier-attempt requires exactly ordering.order.delivery-check', () => {
+    expect(ClearCarrierAttempt.access.name).toBe('shipping.clear-carrier-attempt');
+    expect(ClearCarrierAttempt.access.rule).toEqual({
+      kind: 'permissions',
+      allOf: [ORDERING_ORDER_DELIVERY_CHECK.key],
+    });
   });
 
   // The rebook's booking reads the seller's pickup under the same admin context.

@@ -95,6 +95,7 @@ export const siteViewport = {
 export async function SiteDocument({
   customer: customerRead = null,
   oneTapAllowed = false,
+  analyticsAllowed = false,
   children,
 }: {
   /** The signed-in customer when the server reads it for this page (checkout). */
@@ -104,6 +105,8 @@ export async function SiteDocument({
    * root layout sets it; the checkout, with its card fields, never does.
    */
   readonly oneTapAllowed?: boolean;
+  /** Whether Google Analytics may load in this document: the shop's root layout only, as above. */
+  readonly analyticsAllowed?: boolean;
   readonly children: ReactNode;
 }) {
   const [
@@ -223,7 +226,7 @@ export async function SiteDocument({
           </AppearanceProvider>
         </NextIntlClientProvider>
         <RegisterServiceWorker />
-        {ga4Id === null ? null : (
+        {ga4Id === null || !analyticsAllowed ? null : (
           <Ga4 id={ga4Id} nonce={nonce} enabled={consent?.analytics === true} />
         )}
       </body>

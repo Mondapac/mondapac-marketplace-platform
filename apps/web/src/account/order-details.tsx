@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { formatDeadline } from '../format/instant.ts';
 import { formatMoney } from '../format/money.ts';
 import { Icon } from '../icons/icon.tsx';
 import { StoreStatus } from '../store-hours/store-hours-view.tsx';
@@ -27,7 +28,7 @@ import {
   type RenewOutcome,
 } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 import { toCollect } from './live-orders.ts';
 import { reviewLinkOf, type PendingOrder } from '../reviews/reviews-model.ts';
 import { usePendingOrders } from '../reviews/use-reviews.ts';
@@ -98,7 +99,7 @@ export function OrderDetails({
   const locale = useLocale();
   const day = useDay();
   const instantDay = useInstantDay();
-  const { orders, cancelOrder, cancelPart, renewPickupCode, source } = useAccount();
+  const { orders, cancelOrder, cancelPart, renewPickupCode, source, marketTimezone } = useAccount();
   const pending = usePendingOrders(source.live);
   const [asking, setAsking] = useState(false);
   // The parts this buyer cancelled on this page: the page's order was read on the server, so it
@@ -229,6 +230,16 @@ export function OrderDetails({
                 <Icon name="external" />
                 <span className="sr-only"> {t('order.track-new-tab')}</span>
               </a>
+            </p>
+          )}
+          {part.collectBy === undefined || marketTimezone === null ? null : (
+            <p className="ac-note">
+              <Icon name="clock" />
+              <span>
+                {t('order.collect-by', {
+                  when: isolate(formatDeadline(part.collectBy, locale, marketTimezone), locale),
+                })}
+              </span>
             </p>
           )}
           {part.pickup ? (

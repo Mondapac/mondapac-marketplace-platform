@@ -128,6 +128,26 @@ describe.each(TEST_MARKETS)('carrier booking repository in market %s (database)'
     expect(await value(market, () => repository.findAttempt(market, sellerOrderId))).toBeNull();
   });
 
+  it('forgets exactly the try that is named, in its Market', async () => {
+    const sellerOrderId = ids.next<'SellerOrder'>();
+    const open = () => value(market, () => repository.openAttempt(market, sellerOrderId));
+    const forget = (target: MarketContext, fleet: FleetCode, at: Temporal.Instant) =>
+      value(target, () => repository.forgetAttempt(target, sellerOrderId, { fleet, at }));
+    expect(await open()).toBeNull();
+    const at = T0.add({ milliseconds: 123 });
+    await value(market, () => repository.markAttempt(market, sellerOrderId, 'zoom2u', at));
+    const attempt = (await open())!;
+    expect(attempt.fleet).toBe('zoom2u');
+
+    expect(await forget(market, 'uber_direct', attempt.at)).toBe(false);
+    expect(await forget(market, 'zoom2u', T0)).toBe(false);
+    expect(await forget(other, 'zoom2u', attempt.at)).toBe(false);
+    expect(await open()).toEqual(attempt);
+    // The instant survives the trip to the panel and back as text.
+    expect(await forget(market, 'zoom2u', Temporal.Instant.from(attempt.at.toString()))).toBe(true);
+    expect(await open()).toBeNull();
+  });
+
   it('lists the open bookings of one fleet in its Market: never asked first, then oldest asked', async () => {
     const make = (overrides: Partial<CarrierBooking>, createdAfterMinutes = 0): CarrierBooking => ({
       ...fresh(),

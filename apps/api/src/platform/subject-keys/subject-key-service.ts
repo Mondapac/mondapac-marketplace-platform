@@ -46,6 +46,11 @@ export interface SubjectKeyService {
    * id that answers true can never get a new key (guarantee 5). Reads like a data operation.
    */
   hasHadKey(market: MarketContext, subject: Id): Promise<boolean>;
+  /**
+   * Whether the subject's key was destroyed in this Market (erasure). False for a live key and for
+   * a subject that never had one. Reads like a data operation.
+   */
+  isDestroyed(market: MarketContext, subject: Id): Promise<boolean>;
 }
 
 /** Nest token of the {@link SubjectKeyService}. */

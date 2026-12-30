@@ -17,6 +17,10 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "assistant.forget-buyer-conversations",
+    "rule": "system"
+  },
+  {
     "name": "assistant.list-conversations",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -128,6 +132,10 @@
   },
   {
     "name": "cart.count-abandoned-carts",
+    "rule": "system"
+  },
+  {
+    "name": "cart.forget-buyer-cart",
     "rule": "system"
   },
   {
@@ -1075,6 +1083,10 @@
     "name": "commission-payouts.own-commission-on",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "commission-payouts.place-payout-review-hold",
+    "rule": "system"
   },
   {
     "name": "commission-payouts.place-seller-suspended-hold",
@@ -3025,6 +3037,10 @@
     "rule": "system"
   },
   {
+    "name": "ordering.first-paid-orders",
+    "rule": "system"
+  },
+  {
     "name": "ordering.issue-adjustment-notes",
     "rule": "system"
   },
@@ -3260,6 +3276,10 @@
   },
   {
     "name": "payments.abandon-transfer",
+    "rule": "system"
+  },
+  {
+    "name": "payments.account-standings",
     "rule": "system"
   },
   {
@@ -4092,6 +4112,10 @@
     "rule": "system"
   },
   {
+    "name": "sellers.follow-payout-accounts",
+    "rule": "system"
+  },
+  {
     "name": "sellers.form-descriptors-read",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
@@ -4230,6 +4254,11 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "sellers.own-payout-account-case",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "sellers.own-terms-request",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -4238,6 +4267,10 @@
     "name": "sellers.own-zone-read",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "sellers.payout-account-review-open",
+    "rule": "system"
   },
   {
     "name": "sellers.phone-notifications-on",
@@ -4468,6 +4501,10 @@
   },
   {
     "name": "sellers.send-changes-requested-mail",
+    "rule": "system"
+  },
+  {
+    "name": "sellers.send-payout-account-mail",
     "rule": "system"
   },
   {

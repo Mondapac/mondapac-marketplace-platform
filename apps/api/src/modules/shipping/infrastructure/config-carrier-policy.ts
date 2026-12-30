@@ -45,7 +45,12 @@ export class ConfigCarrierPolicy implements CarrierPolicy {
     private readonly keysOf: CourierKeysOf,
     /** Whether the carrier takes new orders (the admin's switch). */
     private readonly isOn: (marketId: MarketId) => boolean,
+    private readonly known: (marketId: MarketId) => boolean = () => true,
   ) {}
+
+  couriersKnown(market: MarketContext): boolean {
+    return this.known(market.marketId);
+  }
 
   /** The raw section, for the adapter: null without settings or keys in the Market. */
   config(marketId: MarketId): RealTimeCarrierConfig | null {

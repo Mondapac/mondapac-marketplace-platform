@@ -6,25 +6,17 @@
 //   node apps/docs/pictures/admin-samples.mjs
 //
 // A step whose sample is there already says so and changes nothing.
-import { connect } from '../../../scripts/ops-data/db.mjs';
-import { assertDatabaseMarker, assertLocalDevelopment } from '../../../scripts/ops-data/guard.mjs';
-import { API, adminSignIn, stepUp } from '../../../scripts/ops-data/lib.mjs';
+import { adminSignIn, stepUp } from '../../../scripts/ops-data/lib.mjs';
 import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import { readState } from '../../../scripts/ops-data/state.mjs';
+import { adminOnMarkedDatabase } from './marked-database.mjs';
 import { PASSWORD } from './sample.mjs';
 
 // The database must carry the mark of the sample data, so that no other stack on this machine changes.
-const database =
-  process.env.MIGRATION_DATABASE_URL ??
-  'postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac';
-assertLocalDevelopment({ urls: { API, database } });
-const db = await connect(database);
-await assertDatabaseMarker(db).finally(() => db.end());
-
 const state = readState(SCENARIO.market);
-const signIn = (who) => adminSignIn(state[who].email, PASSWORD, state[who].secret, SCENARIO.market);
-const admin = await signIn('admin');
-const reviewer = await signIn('reviewer');
+const admin = await adminOnMarkedDatabase(state, SCENARIO.market);
+const { email, secret } = state.reviewer;
+const reviewer = await adminSignIn(email, PASSWORD, secret, SCENARIO.market);
 const inDays = (days) => new Date(Date.now() + days * 86_400_000).toISOString();
 const dayIn = (days) => inDays(days).slice(0, 10);
 

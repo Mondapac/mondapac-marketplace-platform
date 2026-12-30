@@ -51,6 +51,7 @@
     "code-words.field",
     "code-words.value",
     "countries",
+    "delivery-costs.fleet",
     "orders",
     "shipments"
   ],

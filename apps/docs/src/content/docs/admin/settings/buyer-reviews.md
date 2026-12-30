@@ -2,6 +2,12 @@
 title: Buyer reviews
 description: Decide whether buyers review products and shops, how a review is published, and what sellers may do.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Reviews
+  where: Settings, Buyer reviews
+  before:
+    - The team that checks reviews knows the work
+    - The Review policy on the site fits the settings
 covers:
   - admin:/settings/reviews
 sources:

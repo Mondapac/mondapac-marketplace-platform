@@ -96,6 +96,17 @@ export interface LawRuleValues extends RetentionRuleValues {
     /** How many days before the end it is reminded. */
     readonly reminderDays: number;
   };
+  /** What follows when a seller has paid orders and no payout account. */
+  readonly 'seller-payout-account': {
+    /** Nothing; sellers are reminded; or their new sales also stop, and later a person reviews the case. */
+    readonly whenMissing: 'nothing' | 'remind-only' | 'stop-sales';
+    /** Full days after the first paid order until new sales stop. */
+    readonly stopDays: number;
+    /** How many days before that it is reminded. */
+    readonly reminderDays: number;
+    /** Full days after the first paid order until the review; more than `stopDays`. */
+    readonly reviewDays: number;
+  };
   /** What happens when a new version of the buyers' Terms of use is published. */
   readonly 'buyer-terms-notice': {
     /** Nobody is told, or every customer gets one email. Nobody is asked to accept again. */
@@ -121,6 +132,7 @@ export const LAW_RULE_OPTIONS = [
   'not-subtracted',
   'subtracted',
   'not-asked',
+  'nothing',
   'remind-only',
   'stop-sales',
   'not-told',
@@ -198,6 +210,8 @@ const fewerDays = (before: AnyLawRuleValues | null, after: AnyLawRuleValues): nu
 
 /** What a new version of the Seller terms does, from the mildest. */
 const TERMS_STEPS: readonly unknown[] = ['not-asked', 'remind-only', 'stop-sales'];
+/** What a missing payout account does, from the mildest. */
+const PAYOUT_ACCOUNT_STEPS: readonly unknown[] = ['nothing', 'remind-only', 'stop-sales'];
 
 /**
  * The notice of a retention period: long when any of its values gets shorter. Without a period every
@@ -399,6 +413,29 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'seller-payout-account': {
+    fields: [
+      { name: 'whenMissing', options: ['nothing', 'remind-only', 'stop-sales'] },
+      // The Seller terms promise 30 and 60 days, and no hold of a review from day 90.
+      { name: 'stopDays', min: 30, max: 88 },
+      // Always inside the days until the stop.
+      { name: 'reminderDays', min: 1, max: 29 },
+      { name: 'reviewDays', min: 60, max: 89 },
+    ],
+    misfit: ({ stopDays, reviewDays }) => (reviewDays! > stopDays! ? null : 'reviewDays'),
+    // A stronger step writes to sellers and may stop their sales; fewer days stop them sooner.
+    noticeHours: (before, after) => {
+      const step = (values: AnyLawRuleValues | null) =>
+        Math.max(0, PAYOUT_ACCOUNT_STEPS.indexOf(values?.whenMissing));
+      return step(after) > step(before) ||
+        (before !== null &&
+          (after.stopDays! < before.stopDays! || after.reviewDays! < before.reviewDays!))
+        ? RISKY_NOTICE_HOURS
+        : 0;
+    },
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
   'buyer-terms-notice': {
     fields: [
       { name: 'whenTermsChange', options: ['not-told', 'email'] },
@@ -455,6 +492,7 @@ export const LAW_RULE_NAMES = [
   'plan-notice',
   'seller-registration-warning',
   'seller-terms-acceptance',
+  'seller-payout-account',
   'buyer-terms-notice',
   'buying-gate',
 ] as const satisfies readonly LawRule[];

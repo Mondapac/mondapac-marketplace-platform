@@ -4,7 +4,7 @@
 // The test fleet of the picture stack carries them: nothing is booked outside this machine. Run it
 // after busy-store.mjs. A second run adds only what is missing.
 import { createHmac, randomUUID } from 'node:crypto';
-import { assertLocalDevelopment, assertStripeTestKey } from '../../../scripts/ops-data/guard.mjs';
+import { assertStripeTestKey } from '../../../scripts/ops-data/guard.mjs';
 import { API, sleep } from '../../../scripts/ops-data/lib.mjs';
 import { acquireRun } from '../../../scripts/ops-data/lock.mjs';
 import { adminPack } from '../../../scripts/ops-data/packs/admin.mjs';
@@ -19,6 +19,7 @@ import {
 import { sellerSignIn } from '../../../scripts/ops-data/packs/sellers.mjs';
 import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import { STATE_DIR, readState, writeState } from '../../../scripts/ops-data/state.mjs';
+import { adminOnMarkedDatabase } from './marked-database.mjs';
 import { PASSWORD, STORE } from './sample.mjs';
 
 /** What the test fleet reports about each order, in turn. */
@@ -38,10 +39,6 @@ const ENOUGH = 10;
 
 const first = (value) => Number(Array.isArray(value) ? value[0] : value);
 
-// Run it through stack.sh, which checks the database first: this script sees only the API. The operator
-// command that invites the sample admin writes to DATABASE_URL.
-const { DATABASE_URL } = process.env;
-assertLocalDevelopment({ urls: { API, ...(DATABASE_URL ? { DATABASE_URL } : {}) } });
 assertStripeTestKey(process.env.STRIPE_SECRET_KEY);
 const { market } = SCENARIO;
 const state = readState(market);
@@ -128,6 +125,7 @@ try {
   const save = () => writeState(market, state);
   const log = (message) => console.log(message);
   const shared = { state, save, log };
+  await adminOnMarkedDatabase(state, market);
   const { admin, reviewer } = await adminPack({
     scenario: SCENARIO,
     password: PASSWORD,

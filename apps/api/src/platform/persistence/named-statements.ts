@@ -76,6 +76,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
       sql === LOCK_SELLER_REWARDS_TEXT ||
       sql === LOCK_REVIEWS_ACCOUNT_TEXT ||
       sql === LOCK_ADDRESS_BOOK_TEXT ||
+      sql === LOCK_ASSISTANT_ACCOUNT_TEXT ||
       sql === LOCK_INVITATION_TEXT ||
       sql === LOCK_JOIN_CODE_TEXT
     ) {
@@ -344,6 +345,11 @@ export interface LockedCourierInvoices {
 
 /** The answer of `customers.lock-address-book`: the lock is held until the unit ends. */
 export interface LockedAddressBook {
+  readonly locked: true;
+}
+
+/** The answer of `assistant.lock-account`: the lock is held until the unit ends. */
+export interface LockedAssistantAccount {
   readonly locked: true;
 }
 
@@ -803,6 +809,19 @@ export interface NamedStatements {
   readonly 'customers.lock-address-book': {
     readonly params: { readonly accountId: string };
     readonly row: LockedAddressBook;
+  };
+  /**
+   * Takes the exclusive transaction advisory lock of one buyer account's assistant conversations in
+   * the unit's Market and tenant (assistant), so a turn that starts a conversation and the account
+   * erasure run one after the other: the turn that comes second finds the account's key destroyed
+   * and keeps nothing. The key is `hashtext` of Market, tenant and account under class 1718, which
+   * is this statement's alone; a collision only makes two accounts wait for each other. Always one
+   * row; released at COMMIT or ROLLBACK; a wait past `lock_timeout` (55P03) ends the unit as a
+   * conflict.
+   */
+  readonly 'assistant.lock-account': {
+    readonly params: { readonly accountId: string };
+    readonly row: LockedAssistantAccount;
   };
   /**
    * Takes the exclusive transaction advisory lock of one invitation in the unit's Market and
@@ -1781,6 +1800,43 @@ async function lockAddressBook(
 }
 
 const LOCK_ADDRESS_BOOK_TEXT = lockAddressBookStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+).sql;
+
+/** The advisory-lock class of `assistant.lock-account`. */
+export const ASSISTANT_ACCOUNT_LOCK_CLASS = 1718;
+
+/** The statement of `assistant.lock-account`: Market, tenant, then the account. */
+export function lockAssistantAccountStatement(
+  market: MarketContext,
+  accountId: string,
+): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':' || ${accountId}::text)`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(ASSISTANT_ACCOUNT_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockAssistantAccount(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'assistant.lock-account'>,
+): Promise<LockedAssistantAccount[]> {
+  const name = 'assistant.lock-account';
+  if (typeof params.accountId !== 'string' || !UUID.test(params.accountId)) {
+    throw new NamedStatementRefusedError(name, 'ids-malformed');
+  }
+  const rows = (await runner.query(lockAssistantAccountStatement(market, params.accountId))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_ASSISTANT_ACCOUNT_TEXT = lockAssistantAccountStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
 ).sql;
@@ -2801,6 +2857,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'customers.lock-address-book'>,
+      );
+    case 'assistant.lock-account':
+      return await lockAssistantAccount(
+        runner,
+        market,
+        params as NamedStatementParams<'assistant.lock-account'>,
       );
     case 'identity.lock-invitation':
       return await lockInvitation(

@@ -71,7 +71,7 @@ export class RecordSellerOrderNotices extends UseCase<
         kind: SELLER_ORDER_PAID,
         params: {
           sellerOrderId: sellerOrder.sellerOrderId,
-          // No customer data: the panel's short name ("Maryam R.", john 2026-10-17) is read at
+          // No customer data: the panel's first name ("Maryam") is read at
           // display time from the seller order, under the permission that shows customers.
           items: sellerOrder.lines.reduce((sum, line) => sum + line.quantity, 0),
         },

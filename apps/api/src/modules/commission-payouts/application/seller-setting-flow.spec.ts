@@ -111,6 +111,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       policy,
       ...stores,
       sellers: {
+        inPayoutReview: () => Promise.resolve(false),
         exists: (_context: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId !== GHOST),
       },

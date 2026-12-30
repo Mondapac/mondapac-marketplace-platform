@@ -109,7 +109,9 @@ describe.each(TEST_MARKETS)('the reminders of applications in market %s (databas
     await file(daysAgo(5), other);
     const sent = await file(daysAgo(5));
     await submit(sent);
-    const [first, second] = [await file(daysAgo(1)), await file(daysAgo(30))];
+    // In the order of the seller id, which two ids of one instant do not get from being made in turn.
+    const left = [await file(daysAgo(1)), await file(daysAgo(30))].sort();
+    const [first, second] = [left[0]!, left[1]!];
     expect(await candidates()).toEqual([first, second]);
     expect(await candidates(null, 1)).toEqual([first]);
     expect(await candidates(first)).toEqual([second]);
