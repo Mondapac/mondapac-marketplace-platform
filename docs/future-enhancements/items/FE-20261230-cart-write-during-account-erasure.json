@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-cart-write-during-account-erasure",
+  "area": "users",
+  "title": "Refuse a cart write that ends after the account erasure",
+  "desc": "An add to the cart, a guest cart merge or a returned saved item that passed the session check just before the erasure can commit after cart.forget-buyer-cart ran. The row (ids and quantities, no name) then stays until its own purge: 90 days for a cart, one year for a saved item. Better: the pattern of the assistant chats, a per-account advisory lock and the destroyed-key check in PrismaCartRepository.insert, the transfer in save, and the saved item upsert, with a database race test.",
+  "src": "Security review (L1) of the PR that erases chats and cart with the account, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "Before account deletion is switched on for real buyers",
+  "prio": "متوسط",
+  "status": "موکول"
+}

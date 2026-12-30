@@ -295,6 +295,12 @@ describe('/account/delete', () => {
       'Delete account',
     ]);
     expect(screen.getByText('Your saved items')).toBeTruthy();
+    expect(screen.getByText('Your chats with the shopping assistant')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "We keep a coded mark of your email address for up to 730 days, only so that nobody gets a first-order discount or a reward for a friend's invite a second time. The mark does not show your address.",
+      ),
+    ).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'What stays' })).toBeTruthy();
     expect(screen.getByText(/as long as the law requires/)).toBeTruthy();
     expect(screen.getByText(/Former customer/)).toBeTruthy();

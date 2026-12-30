@@ -136,8 +136,8 @@ the customers barrel.
   gives the claim back (`pending`, cancellable) and the request waits; (5)
   `identity.eraseCustomerAccount` with the request id (subject key destroyed, account row,
   credential, sessions and links deleted, audit `identity.account.erased` with `after.requestId`;
-  `already-erased` on a re-run); (6) `engagement.forgetAccount`, `reviews.detachAuthor`
-  (reviews and ratings stay as "Former customer"), catalog's `forgetDietReporter` and memberships'
+  `already-erased` on a re-run); (6) `engagement.forgetAccount`, assistant's
+  and cart's `forgetBuyer` (chats, cart, saved items), `reviews.detachAuthor` (reviews and ratings stay as "Former customer"), catalog's `forgetDietReporter` and memberships'
   `forgetBuyer` (the buyer club's counted orders); (7) one unit deletes the account's
   `customers.addresses` rows, closes the request `completed` (only from `executing`) and writes
   audit and event. A failing request is logged by class name and left `executing`; a later run
@@ -183,6 +183,10 @@ the customers barrel.
     saved for later. A guest's cart carries no account and ends with its own purge.
 
   A step that fails leaves the request `executing`; the next run does the remaining steps again.
+  Known gap: a cart write that passed the session check just before the erasure can still commit a
+  cart or a saved item (ids and quantities only) after it; it ends with its own purge
+  (FE-20261230-cart-write-during-account-erasure). Chats of a signed-out visitor carry no account
+  and end after 30 days at most.
 - **The blocker check outside the serializable unit.** The request's blocker read (orders, refunds,
   wallet) is not part of the serializable insert: an order placed in between is caught by the
   executor's two re-checks (before the claim and after every session is ended).

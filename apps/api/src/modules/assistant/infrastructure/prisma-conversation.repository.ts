@@ -369,7 +369,7 @@ export class PrismaConversationRepository implements ConversationRepository {
       take: limit,
     });
     if (rows.length === 0) return 0;
-    const deleted = await tx.assistantConversation.deleteMany({
+    await tx.assistantConversation.deleteMany({
       where: { ...owned, id: { in: rows.map((row) => row.id) } },
     });
     // The keys go with the rows, in the same unit: a backup copy of a message reads as nothing.
@@ -377,7 +377,8 @@ export class PrismaConversationRepository implements ConversationRepository {
     for (const row of rows) {
       if (row.retentionDays > 0) await this.keys.destroyKey(market, row.id as Id<'Conversation'>);
     }
-    return deleted.count;
+    // The batch found, not the rows deleted: a batch the purge took meanwhile is not the last one.
+    return rows.length;
   }
 
   async purgeExpired(
