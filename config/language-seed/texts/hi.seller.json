@@ -5896,6 +5896,7 @@
 "679c02dcd2ba":"फ़िजी",
 "69d0a7b84cd1":"बेनिन",
 "6b615adb1300":"कोलंबिया",
+"6ca461daa607":"{moment, select, scheduled {{day} से, अब {category} में आने वाले {count, plural, one {# प्रोडक्ट} other {# प्रोडक्ट}} पर आपका <strong>कमीशन</strong> {from} से बदलकर {to} हो जाएगा} cancelled {{count, plural, one {# प्रोडक्ट} other {# प्रोडक्ट}} पर {day} को होने वाला <strong>कमीशन</strong> का बदलाव रद्द हो गया। यह {from} ही रहेगा} other {कुछ प्रोडक्ट पर आपका <strong>कमीशन</strong> बदल गया}}",
 "6e1b50953971":"{value} प्रतिशत अंक",
 "6e49e65081b2":"थाईलैंड",
 "6f189bf077b6":"किर्गिज़स्तान",
