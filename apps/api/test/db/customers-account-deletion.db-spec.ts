@@ -600,7 +600,7 @@ describe.each(TEST_MARKETS)(
           await new PrismaFoodPreferencesRepository(db.service).save(market, {
             accountId: owner,
             sealed: SEALED,
-            consentVersion: 'food-preferences-1',
+            consentVersion: 'food-preferences-2',
             consentSource: 'account',
             consentedAt: T0,
             createdAt: T0,

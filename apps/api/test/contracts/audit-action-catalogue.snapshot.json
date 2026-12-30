@@ -2786,7 +2786,7 @@
     "before": null,
     "after": {
       "consentSource": "enumOf(account|assistant)",
-      "consentVersion": "enumOf(food-preferences-1)",
+      "consentVersion": "enumOf(food-preferences-1|food-preferences-2)",
       "firstSave": "boolean"
     }
   },

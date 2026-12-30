@@ -473,14 +473,15 @@ export async function readSettingValue(
 /**
  * The stored rows of `codes` in one read-only unit, as `code -> value`: a code with no row is left
  * out (the caller uses its own initial value), and a stored value the definition no longer allows
- * is the safe value, or with `strict` the whole read is null. Null when the store cannot be read:
+ * is the safe value (its code is added to `invalid` when given), or with `strict` the whole read is
+ * null. Null when the store cannot be read:
  * the caller then acts on no guess.
  */
 export async function readStoredSettings(
   deps: SettingsDependencies,
   context: CallContext,
   codes: readonly string[],
-  options: { readonly strict?: boolean } = {},
+  options: { readonly strict?: boolean; readonly invalid?: Set<string> } = {},
 ): Promise<Readonly<Record<string, string>> | null> {
   try {
     const read = await deps.unitOfWork.run(
@@ -501,6 +502,7 @@ export async function readStoredSettings(
       if (acceptedValue(definition, row.value) === null) {
         logReadFailure(context, definition.code, 'stored-value-invalid');
         if (options.strict === true) return null;
+        options.invalid?.add(row.code);
         values[row.code] = definition.safeValue;
       } else {
         values[row.code] = row.value;

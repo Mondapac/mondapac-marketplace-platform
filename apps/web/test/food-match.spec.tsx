@@ -256,6 +256,7 @@ const saved = (allergens: OwnFoodPreferences['allergens'], diets: string[] = [])
   status: 200,
   body: {
     saved: true,
+    // The older text covered this line: it goes on without a new OK.
     consentVersion: 'food-preferences-1',
     consentedAt: '2026-12-19T10:00:00Z',
     updatedAt: '2026-12-19T11:00:00Z',
@@ -436,7 +437,7 @@ describe('FoodMatchLine', () => {
   it('shows nothing without saved preferences', async () => {
     answers['GET customers/me/food-preferences'] = {
       status: 200,
-      body: { saved: false, consentVersion: 'food-preferences-1' },
+      body: { saved: false, consentVersion: 'food-preferences-2' },
     };
     draw(shown(facts()));
     await waitFor(() => expect(preferenceReads().length).toBe(1));

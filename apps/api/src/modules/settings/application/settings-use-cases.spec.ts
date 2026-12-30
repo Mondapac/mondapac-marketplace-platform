@@ -4936,6 +4936,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(view.ok && view.value.labelRead).toEqual({ ready: false, reason: 'method-off' });
       expect(view.ok && view.value.barcodeAvailable).toBe(false);
       expect(await facade().foodDataSettings(sellerCtx())).toEqual({
+        readable: true,
         buyerDisplay: false,
         labelPhoto: false,
         labelReadReady: false,
@@ -4977,6 +4978,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       expect(JSON.stringify(audit.entries[4])).not.toContain('allergic');
       for (const context of [sellerCtx(), anonymous, system()]) {
         expect(await facade().foodDataSettings(context)).toEqual({
+          readable: true,
           buyerDisplay: true,
           labelPhoto: true,
           // The capability's switch (DA2) is on by default; the gateway still checks its gates.
@@ -5112,6 +5114,7 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
       });
       store.failReads = true;
       expect(await facade().foodDataSettings(sellerCtx())).toEqual({
+        readable: false,
         buyerDisplay: false,
         labelPhoto: false,
         labelReadReady: false,
@@ -5119,6 +5122,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         thresholds: { lowSugarMax: 0, lowSaltMax: 0, lowCarbMax: 0 },
         freeFromCoveragePercent: 100,
         buyerTexts: {},
+      });
+    });
+
+    it('says when the display switch holds a value it does not allow, and keeps the rest', async () => {
+      await saveFood({
+        changes: [
+          { code: 'food-buyer-display', value: 'on', expectedVersion: 0 },
+          { code: 'food-low-sugar-max-g', value: '4', expectedVersion: 0 },
+        ],
+      });
+      const key = `${market.marketId}/food-buyer-display`;
+      store.rows.set(key, { ...store.rows.get(key)!, value: 'maybe' });
+      expect(await facade().foodDataSettings(sellerCtx())).toMatchObject({
+        readable: false,
+        buyerDisplay: false,
+        thresholds: { lowSugarMax: 4 },
       });
     });
 

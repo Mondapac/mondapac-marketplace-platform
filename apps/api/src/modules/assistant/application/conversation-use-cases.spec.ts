@@ -1049,6 +1049,33 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
       const reply = await asCustomer('Best sellers?');
       expect(reply.ok && reply.value.notices).toEqual(['tool-failed']);
     });
+
+    it('tells only the buyer that food preferences need a new OK, and never stores it', async () => {
+      settings.current = on({ basketProposals: true, dietBasket: true });
+      tools.outcomes.set('plan_basket', {
+        forModel: '{"error":"x"}',
+        isError: true,
+        cards: [],
+        notices: ['food-consent'],
+      });
+      runtime.script.push(
+        answer({
+          calls: [
+            { id: 'c1', name: 'plan_basket', input: { items: [{ text: 'bread', quantity: 1 }] } },
+          ],
+        }),
+        answer({ text: 'I could not read the store right now.' }),
+      );
+      const reply = await asCustomer('Plan a basket: bread');
+      expect(reply.ok && reply.value.notices).toEqual(['food-consent']);
+      expect(conversations.messages.get(CONVERSATION)).toHaveLength(2);
+      expect(conversations.messages.get(CONVERSATION)?.[1]).toMatchObject({
+        notices: [],
+        cards: [],
+        emptySearch: false,
+      });
+      expect(JSON.stringify(runtime.requests)).not.toContain('food-consent');
+    });
   });
 
   describe('spend', () => {

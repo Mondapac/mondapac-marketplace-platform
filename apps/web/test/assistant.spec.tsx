@@ -391,6 +391,29 @@ describe('assistant widget', () => {
     expect(push).toHaveBeenCalledWith('/cart');
   });
 
+  it('asks for a new OK for the saved food preferences and opens their page', async () => {
+    const reply = replyOf(
+      frame('conversation', { id: '0192f000-0000-7000-8000-000000000001' }) +
+        frame('text', { text: 'I could not read the store.' }) +
+        frame('notice', { code: 'food-consent' }) +
+        frame('done', {}),
+    )!;
+    renderWidget(() => Promise.resolve({ ok: true, reply } as SendResult));
+    fireEvent.click(launcher());
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Show halal meat' }));
+      await Promise.resolve();
+    });
+    const log = screen.getByRole('log');
+    expect(
+      within(log).getByText(
+        'To plan a basket, we need your OK to use your saved food preferences for it. Open Food preferences, read the new wording and save again.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(within(log).getByRole('button', { name: 'Food preferences' }));
+    expect(push).toHaveBeenCalledWith('/account/food-preferences');
+  });
+
   it('renders model text inert: markup and links stay plain text', async () => {
     renderWidget(() =>
       Promise.resolve(
