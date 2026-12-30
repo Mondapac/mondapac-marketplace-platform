@@ -40,6 +40,7 @@ If a language is turned off, its buyers see English again and a short notice say
 | Names of categories | What buyers write in reviews |
 | Names and values of attributes, such as **Country of origin** and **Storage**, on the product page and in the filters | The name and the description of a product |
 | | The name of a chosen option in the cart, in orders and in emails |
+| | The titles of the food filters, **Diet** and **Free from** |
 | | Terms, Privacy and the other legal pages: always English |
 
 Names of allergens and diets show the translated word and the English word together, for example "شیر / Milk". A wrong word there can hurt somebody, and the pack uses the English one.

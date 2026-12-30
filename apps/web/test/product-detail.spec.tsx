@@ -539,8 +539,10 @@ describe('specifications from the API', () => {
   it('lists the rows in a Specifications table with a heading for each of several groups', () => {
     renderWith(groups);
     const section = screen.getByText('Specifications').closest('section')!;
-    expect(within(section).getByText('Country of origin').tagName).toBe('DT');
-    expect(within(section).getByText('Iran').tagName).toBe('DD');
+    expect(within(section).getByText('Country of origin').closest('dt, dd')?.tagName).toBe('DT');
+    expect(within(section).getByText('Iran').closest('dt, dd')?.tagName).toBe('DD');
+    // An English fallback keeps its own direction inside a Persian or Arabic table.
+    expect(within(section).getByText('Iran').tagName).toBe('BDI');
     expect(within(section).getByText('Details', { selector: 'h4' })).toBeTruthy();
     // The group with no word for its code has no heading.
     expect(section.querySelectorAll('h4')).toHaveLength(1);
@@ -710,8 +712,8 @@ describe('specifications from the API', () => {
     const warned = error.mock.calls.some((call) => String(call[0]).includes('same key'));
     error.mockRestore();
     expect(warned).toBe(false);
-    expect(screen.getByText('Small').tagName).toBe('DD');
-    expect(screen.getByText('Large').tagName).toBe('DD');
+    expect(screen.getByText('Small').closest('dt, dd')?.tagName).toBe('DD');
+    expect(screen.getByText('Large').closest('dt, dd')?.tagName).toBe('DD');
   });
 
   it('leaves out the Specifications section when there is no row', () => {
