@@ -1,7 +1,7 @@
 ---
 title: Keys of outside services
 description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, Claude, Stripe, the couriers and Amazon SES.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/connections
   - admin:/settings/connections/[service]
