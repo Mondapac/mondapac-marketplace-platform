@@ -181,6 +181,12 @@ export interface SettingsFacade {
   sellerAnswerDays(context: CallContext): Promise<number | null>;
 
   /**
+   * Whether sellers who left their application unfinished are reminded by mail (seller sign-up journey PR
+   * 4.1), for the system actor only. False when it is off, refused or cannot be read.
+   */
+  sellerApplicationReminders(context: CallContext): Promise<boolean>;
+
+  /**
    * The Market's Order alerts (panel sound phase 1), for a signed-in seller user: how the seller
    * panel rings for a waiting order. Never an error: a store that cannot be read, a refusal or a
    * throw answers the launch settings, so orders go on ringing.

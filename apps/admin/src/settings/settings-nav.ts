@@ -771,6 +771,12 @@ export const settingEntries: readonly PaletteSettingSpec[] = [
     keywordsKey: 'palette.setting.seller-register-lookup-words',
   },
   {
+    id: 'seller-application-reminders',
+    pageId: 'seller-sign-up',
+    labelKey: 'palette.setting.seller-application-reminders',
+    keywordsKey: 'palette.setting.seller-application-reminders-words',
+  },
+  {
     id: EMAIL_SENDING_CODE,
     pageId: 'email-sending',
     labelKey: 'palette.setting.mail-sending-ses',

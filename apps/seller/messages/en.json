@@ -912,6 +912,22 @@
         "body": "You have been signed out everywhere. Sign in with your password, then set up two-step sign-in again under Security."
       }
     },
+    "stop-reminders": {
+      "page-title": "Stop reminders – Seller account – Mondapac",
+      "title": "Stop these reminders",
+      "body": "We won't remind you again about finishing or submitting your seller application. Your application stays saved, and we still email you about other things, such as a decision on it.",
+      "submit": "Stop reminders",
+      "checking": "Checking your link…",
+      "rejected": {
+        "title": "This link can't be used",
+        "body": "Open the link from the reminder email again."
+      },
+      "done": {
+        "title": "Reminders stopped",
+        "body": "You won't get any more reminders about your application. You can finish it whenever you like."
+      },
+      "sign-in": "Go to sign in"
+    },
     "link": {
       "title": {
         "rejected": "This link can't be used"

@@ -119,6 +119,7 @@ import { ChangeSocialMediaSettings } from './use-cases/change-social-media-setti
 import { ViewSocialMediaSettings } from './use-cases/view-social-media-settings.use-case';
 import { ChangeBusinessDetails } from './use-cases/change-business-details.use-case';
 import { ChangeSellerSignUpSetting } from './use-cases/change-seller-sign-up-setting.use-case';
+import { ReadSellerRemindersSystem } from './use-cases/read-seller-reminders-system.use-case';
 import { ReadSellerAnswerDays } from './use-cases/read-seller-answer-days.use-case';
 import { ViewSellerSignUpSetting } from './use-cases/view-seller-sign-up-setting.use-case';
 import { sellerSignUpPageOf } from './seller-sign-up-switch';
@@ -4092,6 +4093,56 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         expect(read.ok && read.value.map((row) => row.code)).not.toContain(CODE);
         expect(await change('on', 0, none)).toMatchObject({ error: { code: 'validation.failed' } });
         expect(store.rows.size).toBe(0);
+      });
+    });
+
+    describe('reminding sellers by itself (seller sign-up journey PR 4.1)', () => {
+      const CODE = 'seller-application-reminders';
+      const change = (value: string, expectedVersion: number) =>
+        new ChangeSellerSignUpSetting(gate, deps, defaults, follow).execute(adminCtx(), {
+          changes: [{ code: CODE, value, expectedVersion }],
+          note: 'The mails are ready',
+        });
+      const read = (actor: 'system' | 'anonymous' = 'system') =>
+        new ReadSellerRemindersSystem(gate, deps).execute(testCallContext(market, actor), {});
+
+      it('starts off, and the job sees a change', async () => {
+        expect(await view()).toContainEqual([CODE, 'off', 0]);
+        expect(await read()).toEqual(ok(false));
+        expect((await change('on', 0)).ok).toBe(true);
+        expect(await read()).toEqual(ok(true));
+        expect(spentProofs).toEqual(['settings.seller-sign-up.change']);
+        expect(audit.entries).toMatchObject([
+          { targetId: CODE, before: { value: 'off' }, after: { value: 'on', version: 1 } },
+        ]);
+      });
+
+      it('is never switched on by a withdrawn change; switching it off goes ahead', async () => {
+        const revert = (before: string, after: string) =>
+          new SettingsReverter(deps).revert(adminCtx(), {
+            requestId: id<'SystemRequest'>(1),
+            subjectRef: CODE,
+            before: { value: before },
+            after: { value: after },
+          });
+        await change('on', 0);
+        await change('off', 1);
+        expect(await revert('on', 'off')).toBe('not-permitted');
+        await change('on', 2);
+        expect(await revert('off', 'on')).toBe('reverted');
+        expect(await read()).toEqual(ok(false));
+      });
+
+      it('is for the system actor only, and never guesses', async () => {
+        expect(await read('anonymous')).toMatchObject({ error: { code: 'access.denied' } });
+        store.rows.set(`${code}/${CODE}`, {
+          code: CODE,
+          value: 'yes',
+          version: 1,
+          updatedAt: T0,
+          updatedBy: ADMIN,
+        });
+        expect(await read()).toMatchObject({ error: { code: 'settings.unavailable' } });
       });
     });
 

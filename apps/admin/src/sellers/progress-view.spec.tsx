@@ -9,6 +9,10 @@ vi.mock('next-intl/server', () => ({
   getLocale: () => Promise.resolve('en-AU'),
 }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+// Shown or not is checked here; the card itself in reminder-card.spec.tsx.
+vi.mock('./reminder-card.tsx', () => ({
+  ReminderCard: ({ lastSent }: { lastSent: string }) => <p>reminder card {lastSent}</p>,
+}));
 
 import { ProgressView } from './progress-view.tsx';
 import type { SellerProgress } from './progress-types.ts';
@@ -121,5 +125,24 @@ describe('the seller page of a seller that has submitted nothing', () => {
     expect(screen.getByRole('heading', { level: 1, name: 'No store name yet' })).toBeTruthy();
     expect(screen.getByText(/outside the areas that take new sellers/)).toBeTruthy();
     expect(screen.getByText('Needs attention')).toBeTruthy();
+  });
+
+  it('offers a reminder only where the owner can still finish the application', async () => {
+    const reminders = { sentCount: 1, lastSentAt: '2026-11-30T04:31:00.000Z', stopped: false };
+    await show(progress({ reminders }));
+    expect(screen.getByText(/^reminder card .*30 Nov/)).toBeTruthy();
+    for (const over of [
+      {},
+      { reminders, owner: null },
+      { reminders, status: 'outside-service-area' },
+      { reminders, status: 'rejected' },
+    ]) {
+      cleanup();
+      await show(progress(over));
+      expect(screen.queryByText(/reminder card/)).toBeNull();
+    }
+    cleanup();
+    await show(progress({ reminders: null, status: 'ready-to-submit' }));
+    expect(screen.getByText(/reminder card/)).toBeTruthy();
   });
 });

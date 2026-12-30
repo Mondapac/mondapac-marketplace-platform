@@ -101,7 +101,8 @@ Files in this folder: `tokens.json`, `html/00-components.html` (all parts), `htm
 ---
 
 ## 1. Principles
-1. **One email, one message.** One heading, one main fact, at most one button.
+1. **One email, one message.** One heading, one main fact, at most one button. One exception, approved by the owner: the reminder of an unfinished
+   seller application also has "Stop these reminders".
 2. **Text first.** The platform's words are the content; design only arranges them. Never add
    claims, prices, product photos or promotions that the platform text does not contain.
 3. **Same skeleton every time.** A buyer recognises Mondapac by the frame, not by decoration.

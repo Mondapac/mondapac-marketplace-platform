@@ -99,6 +99,17 @@ export const RegisterNameRemoved = defineAuditAction({
 });
 
 /**
+ * An admin sent the reminder of an unfinished application by hand (seller sign-up journey PR 4.1): which
+ * one of the application's reminders it was. Never the address.
+ */
+export const ApplicationReminderSent = defineAuditAction({
+  action: 'sellers.application-reminder.sent',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { reminder: auditField.integer() },
+});
+
+/**
  * A seller's minimum order was set, changed or cleared (design 9, 18 decision 8): the amount
  * before and after, absent meaning "no minimum". Not personal data.
  */
@@ -748,6 +759,7 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   ChangesRequested,
   RegisterRelookupRequested,
   RegisterNameRemoved,
+  ApplicationReminderSent,
   MinimumOrderChanged,
   HandledAllergensChanged,
   OrderAlertsChanged,
