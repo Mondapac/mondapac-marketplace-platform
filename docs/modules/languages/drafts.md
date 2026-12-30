@@ -19,11 +19,12 @@ the footer, landing pages, popups, sliders, mega menus and showcases are written
 seller or a product: `prepare` counts them and leaves them to people. A page that is not
 published has no texts to translate yet, and legal pages are read in English.
 
-`HUMAN_ONLY_KEYS` (`packages/translation-kit/src/human-only.ts`) lists the texts that people write (ADR-0019 R10):
-legal pages, what a user agrees to or declares, badge texts and the texts that name a certificate type or say its
-state. `prepare` leaves them out, and the import of AI drafts refuses them. The cookie choice (`consent.`,
-`cookies.`) and the review policy (`review-policy.`) are drafted, and two different people approve each one. A text that only mentions a certificate type in a sentence is drafted and marked
-`certificate-name`; the reader checks that it holds the word that people chose.
+Every text is drafted: nothing waits for a human translator (ADR-0068 decision 5). `HUMAN_REVIEW_KEYS`
+(`packages/translation-kit/src/human-review.ts`) lists the texts that a specialist looks at later: legal wording, what a user agrees to or
+declares, consent, cookies, the review policy, badge texts and the texts that name a certificate type or say its state. `check` writes
+"yes" in the last column, **Needs human review**, for these and for a text with the doubt `claim`, `new-claim`,
+`certificate-name` or `meaning` (`needsHumanReview`). A person may add "yes" to a row. The import works the rule out again, so an
+empty cell takes no flag away.
 
 ## The glossary
 `packages/translation-kit/glossary/terms.json` holds the terms with a note on their meaning here, the names that
@@ -33,24 +34,13 @@ check. `"check": false` marks a word that ordinary sentences also use in another
 translator gets it, and its absence is no doubt. To change a word, edit the language's file; the tests check that
 every language has every term and that no entry holds a claim word its English does not have.
 
-A model never proposes the word for a certificate type: a person chooses it, and it stands in the language's file only
-then (Persian: the owner, 25 December 2026). The translator then gets that word for a sentence that mentions the type,
-and another word is a `glossary` doubt. The mark `certificate-name` stays in every case, and the names themselves and
-the badge texts are still written by people.
+The word for a certificate type stands in the language's file once it is chosen (Persian: the owner, 25 December 2026;
+the other languages: our own drafts of 30 December 2026, for the specialist's review). The translator gets that word for a
+sentence that mentions the type, and another word is a `glossary` doubt. The mark `certificate-name` stays in every case.
 
-### Words a native reader still has to choose
-The word stands in the glossary and in the drafts of 30 December 2026, and is not wrong enough to change
-without a native reader (FE-20261230-glossary-native-words). When one changes, the drafts that hold it change too.
-
-| Language | Term | Word now | Why it is asked |
-| --- | --- | --- | --- |
-| ko | Suburb | 교외 지역 | means the outskirts, odd in an address; ideas: 동네, 지역 |
-| ko | Reward | 보상 | also means compensation; shops often write 리워드 |
-| ja | Diet | 食事制限 | sounds medical |
-| ms | Checkout | Daftar keluar | close to Log keluar (sign out) |
-| el | Cashback | Επιστροφή μετρητών | close to Refund, Επιστροφή χρημάτων |
-| el, it | Store credit | Πίστωση καταστήματος, Credito del negozio | may read as the credit of one shop |
-| ru | Store credit | Бонусный баланс | may read as a gift balance |
+The words that read oddly to the first readers were replaced on 30 December 2026: ko 동네 (Suburb) and 리워드 (Reward), ja
+食事スタイル (Diet), ms Pembayaran (Checkout), el Cashback and Πίστωση αγορών (Store credit), it Credito acquisti, ru Баланс для
+покупок. When a word changes, the drafts that hold it change too.
 
 ## Steps
 Run `pnpm --filter "@mondapac/api^..." build` first, so that the manifest is that of your commit. `<job>` is an empty

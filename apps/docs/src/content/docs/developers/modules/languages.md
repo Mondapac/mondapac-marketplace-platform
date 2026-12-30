@@ -18,7 +18,7 @@ English texts are in the code. `languages` keeps their translations and decides 
 - <i class="i-layout"></i> **Surface.** Where a language is shown: the site, the seller panel or the admin panel. Each is published on its own.
 - <i class="i-key"></i> **Key.** The name of one text, such as `checkout.pay`. The list is made at every build.
 - <i class="i-pencil"></i> **Translation.** Draft, reviewed, needs approval, changed, or no longer used. "Changed" means that the English is new and the translation is old.
-- <i class="i-check"></i> **Gate.** What must be done before a language goes live, for example a check by a native reader.
+- <i class="i-check"></i> **Gate.** What must be done before a language goes live. The check by a native reader is shown but not required.
 
 ## What talks to it
 
@@ -37,7 +37,7 @@ The button "Pay" becomes "Pay now". After the release the job sees that the Engl
 
 - Never build a sentence from pieces in the code. The order of words differs between languages.
 - A place such as `{count}` must be in every translation. Saving checks it.
-- Texts that only people may write, such as legal words and allergy warnings, refuse a machine draft.
+- AI may draft every text. Legal words, claims, certificates and doubtful texts get the flag "Needs human review" (`needsHumanReview` in the translation kit). The flag never blocks anything.
 
 ## If something goes wrong
 

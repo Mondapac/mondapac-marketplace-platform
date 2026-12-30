@@ -12,7 +12,7 @@ import type { TranslationsDependencies } from './translations-dependencies';
 import { noteTextChange } from './translations-flow';
 
 // Claim words are looked at when a text is saved or approved, so a list that grows, or a language
-// whose list a native reader has just confirmed (`claimWordsCovered`), says nothing about the texts
+// whose list was just checked (`claimWordsCovered`), says nothing about the texts
 // that are there already. This judges them again (ADR-0068 decision 1).
 
 const logger = new Logger('ClaimRejudgeFlow');

@@ -1,4 +1,5 @@
 import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
+import { READINGS } from './claim-words-readings.spec-data';
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site
@@ -778,6 +779,59 @@ describe.each(Object.entries(LANGUAGES))('claim words in %s', (language, { claim
 
   it.each(ordinary)('sees none in "%s"', (text) => {
     expect(hasClaimWordIn(language, text)).toBe(false);
+  });
+});
+
+describe.each(['zh', 'hi'] as const)('the two separate readings of %s', (language) => {
+  const reading = READINGS[language];
+  const refused = (texts: readonly string[]) =>
+    texts.filter((text) => hasClaimWordIn(language, text));
+
+  it('refuses the false claims that the readers wrote', () => {
+    expect(refused(reading.refused)).toEqual(reading.refused);
+    // At least 97 of 100, with what still passes named one by one.
+    expect(reading.stillPass.length / reading.refused.length).toBeLessThan(0.035);
+    expect(refused(reading.stillPass)).toEqual([]);
+  });
+
+  it('lets the ordinary texts of a shop through', () => {
+    expect(refused(reading.ordinary)).toEqual([]);
+    expect(refused(reading.falseAlarm)).toEqual(reading.falseAlarm);
+  });
+});
+
+describe('the words of one language only', () => {
+  it('are read for that language, and never for another', () => {
+    expect(hasClaimWordIn('zh', '阿訇宰的羊')).toBe(true);
+    expect(hasClaimWordIn('ja', '植物奶')).toBe(false);
+    expect(hasClaimWordIn('hi', 'हरी बिंदी')).toBe(true);
+    expect(hasClaimWordIn('en', 'shakahari')).toBe(false);
+  });
+
+  it('find a Chinese claim split by a sign, not by a comma', () => {
+    expect(hasClaimWordIn('zh', '清/真牛肉')).toBe(true);
+    expect(hasClaimWordIn('zh', '清.真 牛肉')).toBe(true);
+    expect(hasClaimWordIn('zh', '看得清，真好')).toBe(false);
+  });
+
+  it('take a sign-in word for an excuse only when the phrase ends with signing in', () => {
+    expect(hasClaimWordIn('zh', '双重认证')).toBe(false);
+    expect(hasClaimWordIn('zh', '双重认证橄榄油')).toBe(true);
+    expect(hasClaimWordIn('hi', 'पहचान प्रमाणित करें')).toBe(false);
+    expect(hasClaimWordIn('hi', 'पहचान प्रमाणित किया मस्जिद ने')).toBe(true);
+  });
+
+  it('stay fast on a long run of signs', () => {
+    for (const [language, word] of [
+      ['zh', '宗教国际不含任何'],
+      ['zh', '猪肉'],
+      ['hi', 'दूध का इस्तेमाल '],
+      ['hi', 'धार्मिक मुक्त '],
+    ] as const) {
+      const started = Date.now();
+      hasClaimWordIn(language, word.repeat(Math.ceil(50_000 / word.length)));
+      expect(Date.now() - started).toBeLessThan(1500);
+    }
   });
 });
 

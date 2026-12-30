@@ -17,6 +17,7 @@ import {
   ORDINARY_WORDS,
   SCRIPT_CLAIMS,
 } from './claim-words-by-language';
+import { CLAIMS_OF_LANGUAGE } from './claim-words-chinese-hindi';
 
 // Characters that draw nothing or only stretch a letter: default-ignorables, the Persian
 // zero-width non-joiner and joiner, and the Arabic tatweel. Dropped before any test.
@@ -522,6 +523,24 @@ const CERTIFIED_THING = new Map(
   ]),
 );
 
+const CLAIM_OF_LANGUAGE = new Map(
+  Object.entries(CLAIMS_OF_LANGUAGE).map(([language, claims]) => [
+    language,
+    new RegExp(claims.join('|'), 'iu'),
+  ]),
+);
+// "清/真", "清.真": a sign that no sentence has between two Chinese signs. Not a comma or a full stop.
+const SPLIT_BY_SIGN = /(?<=\p{Script=Han})[\s./|_*]+(?=\p{Script=Han})/gu;
+
+/** The words that only this language's own list holds, and a Chinese claim split by a sign. */
+function carriesClaimOf(language: string, text: string): boolean {
+  const claim = CLAIM_OF_LANGUAGE.get(language);
+  if (claim === undefined) return false;
+  const folded = foldMarkedScripts(text);
+  const joined = folded.replace(SPLIT_BY_SIGN, '');
+  return claim.test(folded) || claim.test(joined) || (joined !== folded && hasClaimWord(joined));
+}
+
 /**
  * `hasClaimWord` for a text a translator wrote in a known language: the same words, less the
  * ordinary ones of that language that only look like a claim (Malay "Pesanan disahkan", an order
@@ -531,9 +550,10 @@ export function hasClaimWordIn(language: string, text: string): boolean {
   const ordinary = ORDINARY.get(language);
   const plain = text.normalize('NFC');
   if (ordinary === undefined || CERTIFIED_THING.get(language)?.test(plain) === true) {
-    return hasClaimWord(text);
+    return hasClaimWord(text) || carriesClaimOf(language, text);
   }
-  return hasClaimWord(plain.replace(ordinary, ' . '));
+  const rest = plain.replace(ordinary, ' . ');
+  return hasClaimWord(rest) || carriesClaimOf(language, rest);
 }
 
 const LATIN = /\p{Script=Latin}/u;

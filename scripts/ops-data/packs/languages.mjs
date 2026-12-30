@@ -8,8 +8,8 @@
 // 5 Dec, design/content/language-module/translator-text-fa-ar-draft.xlsx). An AI wrote them, so every
 // row goes in as an AI draft (ADR-0068): English is shown until a person approves the text in the
 // Translations list. Nothing compared these drafts with the English a second time, so each one is
-// marked `not-compared`. The API refuses the texts that only people write (legal, consent,
-// certificates) and lists them in the report.
+// marked `not-compared`. The API marks the texts that a specialist looks at later (legal, consent,
+// certificates) with "Needs human review".
 //
 // The language stays a Draft: nothing here publishes it, so buyers see no change. Publishing goes
 // through the publish gate (phase 10). A language that already has texts is left alone, so a rerun
