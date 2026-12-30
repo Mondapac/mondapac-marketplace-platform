@@ -424,6 +424,8 @@ Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothi
    limit no name is kept; if the limit is lowered while an order waits and the account is erased meanwhile, its invoice needs a hand. Destroying that key at the end of
    the seven years is not built (FE-20261227-invoice-names-retention).
 9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers, also after the account was erased.
+   The seller's legal name and number, on an invoice and on its notes, show to an admin only with `sellers.business-details.view`, and each
+   such read is in the audit log (added 30 December 2026).
 
 ## Note of 27 December 2026 (PR 3.2, adjustment and refund notes)
 Built from the adviser's final answers 13, 14, 16 and 21. Nothing is switched on.

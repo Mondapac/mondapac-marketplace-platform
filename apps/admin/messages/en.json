@@ -15573,7 +15573,8 @@
       "not-registered": "The seller was not registered for GST when this order was placed, so no GST was charged on these items.",
       "issued-by": "Issued by Mondapac on behalf of the seller.",
       "delivery": "The delivery ({amount}) is supplied by Mondapac and is not on this invoice.",
-      "buyer-withheld": "The buyer's name is on this document, but it is hidden for your role."
+      "buyer-withheld": "The buyer's name is on this document, but it is hidden for your role.",
+      "seller-withheld": "The seller's legal name and ABN are on this document, but your role can't see them, or they couldn't be read just now."
     },
     "range": "{from} to {to} of {total}",
     "too-many": "Page numbers stop at the first {limit} orders. Narrow the filters to reach the rest, or switch List paging to Previous and next in Settings.",

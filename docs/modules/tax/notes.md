@@ -206,6 +206,8 @@ sale and refund".
   `config/storefront-page-seeds/AU.json`. The same pull request removes `offByDefault` from the three docs pages.
 - **Release.** The migration first, then every API and worker node, then the buyer site and the panels. Nothing changes for anybody
   while the switch is off.
+- **Who sees whom:** an admin sees the seller's legal name and number only with `sellers.business-details.view` (`InvoicePeople.maySeeSeller`, one audit
+  row of `sellers` per invoice shown); without the key the store name stays. A fault counts as no.
 - **Watch** `ordering.issue-invoices`: it logs `stuck` once when a seller order was refused five times, with a code, the class of a fault and no name.
 
 ## Notes of refunds (tax section PR 3.2, 27 Dec 2026)

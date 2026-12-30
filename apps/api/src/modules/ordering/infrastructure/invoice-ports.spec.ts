@@ -89,4 +89,23 @@ describe('FacadeInvoicePeople', () => {
       people(null, err({ code: 'access.denied' })).buyerNameOf(context, BUYER),
     ).rejects.toThrow('access.denied');
   });
+
+  it('lets an admin see the seller only on a yes of sellers, which audits it, and not on a fault', async () => {
+    const asked: unknown[] = [];
+    const mayOn = (answer: () => Promise<unknown>) =>
+      new FacadeInvoicePeople(
+        {
+          reviewerBusinessDetails: (...input: unknown[]) => {
+            asked.push(input);
+            return answer();
+          },
+        } as never,
+        {} as never,
+      ).maySeeSeller(context, SELLER);
+    expect(await mayOn(() => Promise.resolve(ok({})))).toBe(true);
+    expect(asked).toEqual([[context, SELLER]]);
+    expect(await mayOn(() => Promise.resolve(err({ code: 'access.denied' })))).toBe(false);
+    expect(await mayOn(() => Promise.resolve(err({ code: 'sellers.unavailable' })))).toBe(false);
+    expect(await mayOn(() => Promise.reject(new Error('down')))).toBe(false);
+  });
 });

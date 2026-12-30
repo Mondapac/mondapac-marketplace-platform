@@ -94,6 +94,11 @@ export interface InvoicePeople {
   ): Promise<InvoiceParties['seller'] | null>;
   /** The name on the customer's account; null when it has none. Throws on a fault. */
   buyerNameOf(context: CallContext, accountId: Id<'Account'>): Promise<string | null>;
+  /**
+   * Whether this admin may see the business details of the seller; a yes leaves the audit row of
+   * `sellers` for such a read. False also when it cannot be asked. Outside a unit.
+   */
+  maySeeSeller(context: CallContext, sellerId: Id<'Seller'>): Promise<boolean>;
 }
 export const INVOICE_PEOPLE = Symbol('ORDERING_INVOICE_PEOPLE');
 

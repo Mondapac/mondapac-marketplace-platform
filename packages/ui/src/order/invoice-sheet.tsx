@@ -51,7 +51,8 @@ export interface Invoice {
   readonly issuedOn: string;
   /** Null once the legal retention ended. */
   readonly seller: {
-    readonly legalName: string;
+    /** Null for an admin who may not see business details; the tax number is null then too. */
+    readonly legalName: string | null;
     readonly storeName: string;
     readonly taxNumber: { readonly scheme: string; readonly number: string } | null;
   } | null;
@@ -90,6 +91,8 @@ export interface InvoiceSheetLabels {
   readonly seller: string;
   readonly buyer: string;
   readonly buyerWithheld: string;
+  /** Only the admin panel withholds the seller's legal name and number. */
+  readonly sellerWithheld?: string;
   readonly namesRemoved: string;
   /** The name of the tax number of a scheme (`abn`). */
   readonly taxNumber: (scheme: string) => string;
@@ -414,7 +417,7 @@ function Sheet({
         <div className="grid grid-cols-1 gap-4 text-sm sm:grid-cols-2">
           <section className="flex flex-col gap-1">
             <Party className="font-semibold">{labels.seller}</Party>
-            <p className="break-words">{seller.legalName}</p>
+            {seller.legalName === null ? null : <p className="break-words">{seller.legalName}</p>}
             {seller.storeName === seller.legalName ? null : (
               <p className="break-words text-fg-muted">{seller.storeName}</p>
             )}
@@ -423,6 +426,9 @@ function Sheet({
                 {labels.taxNumber(seller.taxNumber.scheme)} <bdi>{seller.taxNumber.number}</bdi>
               </p>
             )}
+            {seller.legalName === null ? (
+              <p className="text-fg-muted">{labels.sellerWithheld}</p>
+            ) : null}
           </section>
           {buyer.state === 'named' || buyer.state === 'withheld' ? (
             <section className="flex flex-col gap-1">

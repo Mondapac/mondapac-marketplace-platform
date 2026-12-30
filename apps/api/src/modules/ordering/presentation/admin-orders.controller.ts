@@ -421,7 +421,8 @@ export class AdminOrdersController {
     summary: 'The invoices of an order (admin)',
     description:
       'Needs ordering.order.view. One invoice per seller, as it was issued; an empty list when there ' +
-      "is none. The buyer's name needs identity.customer-account.view.",
+      "is none. The buyer's name needs identity.customer-account.view; the seller's legal name and " +
+      'tax number need sellers.business-details.view, and each such read is audited.',
   })
   @ApiParam({ name: 'orderId', format: 'uuid' })
   @ApiOkResponse({ type: InvoicesBody })

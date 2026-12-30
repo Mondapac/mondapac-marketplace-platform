@@ -2757,11 +2757,18 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       const route = `/ordering/admin/orders/${orderId}/invoices`;
       const paid = await http().get(route).set(adminHeaders(ORDERS_ONLY, 34));
       expect(paid.status).toBe(200);
-      // This role cannot see customers.
+      // This role can see neither customers nor the business details of sellers.
       expect(paid.body).toMatchObject({
-        invoices: [{ documentNumber: 'INV-000001', buyer: { state: 'withheld', name: null } }],
+        invoices: [
+          {
+            documentNumber: 'INV-000001',
+            seller: { legalName: null, storeName: 'Al Noor', taxNumber: null },
+            buyer: { state: 'withheld', name: null },
+            notes: [{ documentNumber: 'ADJ-000001' }],
+          },
+        ],
       });
-      expect(JSON.stringify(paid.body)).not.toContain('Maryam');
+      expect(JSON.stringify(paid.body)).not.toMatch(/Maryam|Pty Ltd|51 824/);
       expect((await http().get(route).set(adminHeaders(NO_KEY, 35))).status).toBe(403);
       const unknown = `/ordering/admin/orders/${id<'Order'>(0xbeef)}/invoices`;
       expect((await http().get(unknown).set(adminHeaders(VIEWER, 36))).status).toBe(404);

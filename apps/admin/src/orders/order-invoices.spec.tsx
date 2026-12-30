@@ -129,6 +129,14 @@ describe('the invoices of an order', () => {
     expect(sheet.textContent).toMatch(/9\.90 was also refunded for the delivery/u);
   });
 
+  it('shows only the store name to a role that may not see business details', () => {
+    show(invoice('AUD', { seller: { legalName: null, storeName: 'Al Noor', taxNumber: null } }));
+    const sheet = screen.getByRole('article');
+    expect(sheet.textContent).toContain('Al Noor');
+    expect(sheet.textContent).toContain("your role can't see them");
+    expect(sheet.textContent).not.toMatch(/Pty Ltd|51 824/u);
+  });
+
   it('names the buyer, or says that the name is hidden or removed', () => {
     show(
       invoice('AUD', { invoiceId: 'a', buyer: { state: 'named', name: 'Maryam Rahimi' } }),

@@ -16,10 +16,13 @@ export class FacadeInvoiceLimits implements InvoiceLimits {
   }
 }
 
-/** {@link InvoicePeople} through sellers' `invoiceIdentity` (audited) and identity's `customerNameOf`. */
+/**
+ * {@link InvoicePeople} through sellers' `invoiceIdentity` (audited), identity's `customerNameOf` and, for
+ * an admin who reads, sellers' `reviewerBusinessDetails`, which asks its own key and writes the audit row.
+ */
 export class FacadeInvoicePeople implements InvoicePeople {
   constructor(
-    private readonly sellers: Pick<SellersFacade, 'invoiceIdentity'>,
+    private readonly sellers: Pick<SellersFacade, 'invoiceIdentity' | 'reviewerBusinessDetails'>,
     private readonly identity: Pick<IdentityFacade, 'customerNameOf'>,
   ) {}
 
@@ -41,5 +44,13 @@ export class FacadeInvoicePeople implements InvoicePeople {
     const read = await this.identity.customerNameOf(context, accountId);
     if (!read.ok) throw new Error(`identity.customerNameOf: ${read.error.code}`);
     return read.value;
+  }
+
+  async maySeeSeller(context: CallContext, sellerId: Id<'Seller'>): Promise<boolean> {
+    try {
+      return (await this.sellers.reviewerBusinessDetails(context, sellerId)).ok;
+    } catch {
+      return false;
+    }
   }
 }
