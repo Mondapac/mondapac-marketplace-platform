@@ -832,3 +832,8 @@ Wait too until `wallet.outbox` is drained: an older worker knows no subscriber f
 `WalletFacade` gives `reporting` the store credit of one month: what is owed to buyers at the start and the end, and every change by day and
 kind. Journals are read in pages by id, once a month, so there is no index for it. No customer is in the answer. The package itself:
 docs/modules/reporting/notes.md, "Month end package".
+
+## The store credit dialogs move the focus in the step that shows the change (2026-12-30)
+
+`request-waits.tsx` and the store credit dialogs moved the focus to their answer in a later effect, so for a moment the admin had
+none (the pressed button was gone), and a test on a busy machine read the page in that moment. They now use `useLayoutEffect`.

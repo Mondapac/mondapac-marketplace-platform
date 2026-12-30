@@ -2,7 +2,7 @@
 
 import { ActionRow, Banner, Button, DataList, Dialog, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import { useLayoutEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
 import { CustomerSelect } from '../customers/customer-select.tsx';
 import { isUuid } from '../sales/search-route.ts';
 import { useInstant } from '../shared/panel-zone.tsx';
@@ -69,7 +69,7 @@ export function GiveCreditDialog({
   // Give again takes the focus with it: its own button is gone.
   const [round, setRound] = useState(0);
   const formTop = useRef<HTMLDivElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (round > 0) formTop.current?.focus();
   }, [round]);
   const name = customer?.name ?? null;
@@ -231,7 +231,7 @@ function CreditResult({
   const locale = useLocale();
   const instant = useInstant();
   const top = useRef<HTMLDivElement>(null);
-  useEffect(() => top.current?.focus(), []);
+  useLayoutEffect(() => top.current?.focus(), []);
   const amount = formatMinor(credit.amount, credit.currency, locale);
   const waits = credit.status === 'pending';
   // A retry after a lost answer is answered with what became of the first one.

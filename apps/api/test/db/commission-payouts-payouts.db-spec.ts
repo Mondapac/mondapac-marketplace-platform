@@ -493,6 +493,42 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(await journal(third.id)).toEqual([]);
     });
 
+    it('posts a payout that gives money back as owed no more, also with no order in it', async () => {
+      const sellerId = ids.next<'Seller'>();
+      const items = [item(20000n)];
+      const both = newPayout(sellerId, items, { netted: -3000n });
+      await store(both, items);
+      expect(await journal(both.id)).toMatchObject([
+        { kind: 'payout-instructed', legs: [20000, -23000, 3000, 0] },
+      ]);
+      expect((await value(market, () => payouts.position(market, sellerId))).nettedTotal).toBe(
+        -3000n,
+      );
+      // It did not pay, so the money is owed again.
+      await change(both, moveTo(both, 'not-sent', at(1), { outcomeCode: 'payout-unwound' }));
+      expect((await journal(both.id))[1]).toMatchObject({ legs: [-20000, 23000, -3000, 0] });
+      expect((await value(market, () => payouts.position(market, sellerId))).nettedTotal).toBe(0n);
+
+      const only = newPayout(sellerId, [], { netted: -6000n });
+      await store(only, []);
+      expect(await value(market, () => payouts.findWithItems(market, only.id))).toMatchObject({
+        payout: { gross: 0n, netted: -6000n, transfer: 6000n },
+        items: [],
+      });
+      expect(await journal(only.id)).toMatchObject([
+        { kind: 'payout-instructed', legs: [0, -6000, 6000, 0] },
+      ]);
+    });
+
+    it('keeps a payout that gave money back when the migration is asked to go down', async () => {
+      const payout = newPayout(ids.next<'Seller'>(), [], { netted: -6000n });
+      await store(payout, []);
+      const down = migrationSql('20261225194100_payouts_give_back', 'down.sql');
+      await expect(owner.query(down)).rejects.toThrow(/cannot be reversed/);
+      await owner.query('ROLLBACK');
+      expect(await value(market, () => payouts.find(market, payout.id))).not.toBeNull();
+    });
+
     it('keeps a late transfer and its returns, and adds them to what the seller owes', async () => {
       const payout = await lost();
       const { sellerId } = payout;
@@ -706,11 +742,11 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       const fencedOf = (of = market) =>
         value(of, () => payouts.listFenced(of, waiting.sellerId, 100));
       const lost = { id: waiting.id, slotAt: waiting.slotAt, endedAt: at(4) };
-      expect(await fencedOf()).toEqual([{ ...lost, posted: false }]);
+      expect(await fencedOf()).toEqual([{ ...lost, postedAt: null }]);
       expect(await fencedOf(other)).toEqual([]);
       const ended = (await value(market, () => payouts.find(market, waiting.id)))!;
       await value(market, () => payouts.postLateTransfer(market, ended, randomUUID(), at(9)));
-      expect(await fencedOf()).toEqual([{ ...lost, posted: true }]);
+      expect(await fencedOf()).toEqual([{ ...lost, postedAt: at(9) }]);
     });
 
     it('is written by the database only: the application cannot add, change or remove a step', async () => {
@@ -1043,6 +1079,8 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         },
       ],
       ['a gross of zero', { gross: 0n, transfer: 0n, item: 0n }],
+      ['money owed that the transfer leaves out', { netted: -1000n, transfer: 10000n }],
+      ['a gross under zero', { gross: -1000n, netted: -11000n, transfer: 10000n, item: 0n }],
       ['a MANUAL payout with no reason', { approval_mode: 'MANUAL', state: 'awaiting-approval' }],
       ['an AUTO payout that waits for approval', { state: 'awaiting-approval' }],
       ['a netted payout that is not settled by netting', { netted: 10000n, transfer: 0n }],
@@ -1872,6 +1910,61 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(
         (await value(market, () => payouts.findWithItems(market, waiting!.id)))?.items,
       ).toEqual([{ sellerOrderId, amount: 16700n }]);
+    });
+
+    it('pays what an order already paid is worth more now in the next payout, once', async () => {
+      const { sellerId, sellerOrderId } = await seller(20000n);
+      const settle = async (payoutId: Id<'Payout'>) => {
+        const sent = (await liveOf(sellerId)).find((payout) => payout.id === payoutId)!;
+        expect(sent.state).toBe('instructed');
+        payments.transfers.set(sent.id, {
+          instructionKey: sent.id,
+          state: 'executed',
+          transferExecutionId: sent.transferExecutionId,
+          amountMinor: sent.transfer,
+          currency: sent.currency,
+        });
+        await reconcileInstructions(deps, system);
+      };
+      const payNext = async (amount: bigint) => {
+        await runPayouts(deps, system);
+        const waiting = (await liveOf(sellerId)).find((p) => p.state === 'awaiting-approval');
+        if (waiting !== undefined) {
+          await approvePayout(deps, admin, {
+            payoutId: waiting.id,
+            amountMinor: amount.toString(),
+          });
+          clock.advance(Temporal.Duration.from({ minutes: 15 }));
+          payments.instructAnswer = { kind: 'accepted', transferExecutionId: randomUUID() };
+          await runPayouts(deps, system);
+        }
+        const [newest] = await liveOf(sellerId);
+        await settle(newest!.id);
+        return newest!;
+      };
+      await payNext(20000n);
+
+      const [sale] = await value(market, () => ledger.listSellerOrder(market, sellerOrderId));
+      await value(market, () =>
+        ledger.append(market, [
+          {
+            ...sale!,
+            id: ids.next<'LedgerEntry'>(),
+            orderLineId: null,
+            kind: 'dispute-reinstate',
+            amount: money(7000n, currency),
+            sourceId: ids.next<'Refund'>(),
+          },
+        ]),
+      );
+      clock.advance(Temporal.Duration.from({ hours: 24 * 15 }));
+      payments.instructAnswer = { kind: 'accepted', transferExecutionId: randomUUID() };
+      expect(await payNext(7000n)).toMatchObject({ gross: 0n, netted: -7000n, transfer: 7000n });
+
+      // It is paid: the run after it finds nothing.
+      clock.advance(Temporal.Duration.from({ hours: 24 * 15 }));
+      expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { created: 0 } });
+      expect((await liveOf(sellerId)).map((payout) => payout.state)).toEqual(['paid', 'paid']);
     });
 
     it('pays a seller above the limit in parts, one approval for all of them', async () => {

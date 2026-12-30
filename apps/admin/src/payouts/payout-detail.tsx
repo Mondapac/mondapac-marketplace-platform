@@ -31,6 +31,8 @@ import {
   approvalAmountOf,
   type PayoutDetail,
   type PayoutMoney,
+  isGivenBack,
+  givenBack,
 } from './types.ts';
 
 /**
@@ -130,7 +132,9 @@ export function PayoutDetailView({
     },
     { label: t('summary.state'), value: <StateBadge state={detail.state} /> },
     { label: t('summary.gross'), value: money(detail.gross) },
-    { label: t('summary.netted'), value: kept(detail.netted) },
+    isGivenBack(detail.netted.amountMinor)
+      ? { label: t('summary.given-back'), value: money(givenBack(detail.netted)) }
+      : { label: t('summary.netted'), value: kept(detail.netted) },
     { label: t('summary.transfer'), value: money(detail.transfer) },
     ...(split === null
       ? []

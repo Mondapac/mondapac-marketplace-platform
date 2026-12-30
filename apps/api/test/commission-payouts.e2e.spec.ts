@@ -1805,6 +1805,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
             partNo: 1,
             state: 'awaiting-approval',
             transfer: money(12500n),
+            netted: money(-300n),
             orderCount: 1,
             aboveLimit: false,
             aboveLimitReason: null,
@@ -1843,6 +1844,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           {
             partNo: 1,
             transfer: { amountMinor: '12500', currency },
+            netted: { amountMinor: '-300', currency },
             orderCount: 1,
             aboveLimit: false,
           },
