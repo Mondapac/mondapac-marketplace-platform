@@ -14,6 +14,7 @@ export const OWN_TAX_HEADER: readonly string[] = [
   'Tax (minor units)',
   'State',
   'Documents without saved tax',
+  'Documents whose tax is not claimed back',
 ];
 
 const ITEMS = {
@@ -36,6 +37,7 @@ export function ownTaxExportRows(
     state: string,
     missing: number | '' = '',
     { from, to }: DayRange = range,
+    notClaimed: number | '' = '',
   ): DailyExportCell[] => [
     item,
     from,
@@ -45,6 +47,7 @@ export function ownTaxExportRows(
     tax === null ? '' : moneyCell(tax),
     state,
     missing,
+    notClaimed,
   ];
   const { figures } = report;
   const incomeRows = () => {
@@ -54,7 +57,10 @@ export function ownTaxExportRows(
       line(item, amount, null, 'not registered', '', days);
     return [
       of('Commission and delivery, last 12 months', income.income),
-      of('Refunded of it', income.refunded),
+      of(
+        income.refundsTakenOff ? 'Refunded, taken off' : 'Refunded of it, not taken off',
+        income.refunded,
+      ),
       of('Limit to register', income.limit),
     ];
   };
@@ -69,7 +75,7 @@ export function ownTaxExportRows(
   const charged = figures.deliveryTaxWhileNotRegistered;
   return [
     ...incomeRows(),
-    ...figures.rows.map(({ id, net, tax, waitsForAdviser, missing }) =>
+    ...figures.rows.map(({ id, net, tax, waitsForAdviser, missing, notClaimed }) =>
       line(
         ITEMS[id],
         net,
@@ -82,10 +88,12 @@ export function ownTaxExportRows(
               ? 'incomplete'
               : 'complete',
         missing,
+        range,
+        notClaimed,
       ),
     ),
     total('Tax collected', figures.totals?.collected ?? null),
-    total('Tax paid on costs', figures.totals?.paid ?? null),
+    total('Tax claimed back on costs', figures.totals?.paid ?? null),
     total('Tax to pay (negative: refund due)', figures.totals?.toPay ?? null),
     ...(charged === 0n
       ? []
@@ -110,6 +118,19 @@ export function ownTaxExportRows(
       : []),
     ...(figures.feesInOtherCurrencies > 0
       ? [line('Fees in another currency', null, null, 'missing', figures.feesInOtherCurrencies)]
+      : []),
+    ...(figures.notClaimedInOtherCurrencies > 0
+      ? [
+          line(
+            'Costs in another currency, tax not claimed back',
+            null,
+            null,
+            'in no amount',
+            '',
+            range,
+            figures.notClaimedInOtherCurrencies,
+          ),
+        ]
       : []),
   ];
 }

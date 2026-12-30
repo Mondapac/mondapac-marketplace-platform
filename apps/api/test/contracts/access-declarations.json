@@ -4540,6 +4540,11 @@
     "rule": "system"
   },
   {
+    "name": "settings.read-law-rule-timeline",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "settings.read-list-paging",
     "rule": "own-resources",
     "whenSellerNotApproved": "allow"

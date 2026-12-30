@@ -211,7 +211,7 @@ export class AdminDashboardController {
       'paid in the period brought in and cost, with GST, against the period before, the ' +
       'deliveries not in it yet, and the open ones over the courier cost cap; key ' +
       '`reporting.delivery-report.view`, which the Viewer role does not hold), `netRevenue` (read only by name: Mondapac net revenue of ' +
-      'the orders paid in the period, before GST on its own fees and costs, with its seven parts, ' +
+      'the orders paid in the period, commission without GST, with its seven parts, ' +
       'the take rate, and the orders left out by reason; `withheld`, without an amount, until the ' +
       'histories are loaded and the ledger is ready, or below 80% of the orders or their GMV; keys ' +
       '`commission-payouts.settlement.view`, `reporting.delivery-report.view` and ' +

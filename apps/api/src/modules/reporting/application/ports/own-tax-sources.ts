@@ -1,5 +1,10 @@
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { OwnRegistration, OwnTaxTopic, RegistrationLimit } from '../../domain/own-tax-report';
+import type {
+  OwnCostClaimsFrom,
+  OwnRegistration,
+  OwnTaxTopic,
+  RegistrationLimit,
+} from '../../domain/own-tax-report';
 
 /** What the tax report asks of other modules. Every read opens a unit of its own, so never inside one. */
 export interface OwnTaxSources {
@@ -9,6 +14,8 @@ export interface OwnTaxSources {
   openTopics(context: CallContext): Promise<ReadonlySet<OwnTaxTopic>>;
   /** The limit to register; null: the Market has none. Throws when it cannot be read. */
   registrationLimit(context: CallContext): Promise<RegistrationLimit | null>;
+  /** Whether the tax in Mondapac's costs is claimed back, the oldest first. Throws as above. */
+  costClaims(context: CallContext): Promise<readonly OwnCostClaimsFrom[]>;
   /** The month (1 to 12) the tax year starts in; null: the Market names none. Throws as above. */
   taxYearMonth(context: CallContext): Promise<number | null>;
   /** The period a report opens on. */

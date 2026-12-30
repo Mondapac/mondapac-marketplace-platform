@@ -2839,6 +2839,9 @@ const marketSchema = z
      * (`included`), by the Market's tax adviser (ADR-0073 decision 7); it applies until the rule
      * `commission-tax` has a version in force. Absent: no rule, and once Mondapac is registered and the
      * adviser's answers are confirmed, no order is placed.
+     * `ownCostsTax`: whether Mondapac claims back the tax inside the courier invoices and the card fees it
+     * pays, by the Market's tax adviser; it applies until the rule `own-tax-costs` has a version in force.
+     * Absent: no rule, and the tax paid on those costs is unknown in Mondapac's own tax report.
      * `sellerRegistrationWarning`: when a seller who is not registered is told that its sales come near
      * the limit to register (`thresholdMinor`, in minor units, sales of 12 months without tax). It
      * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
@@ -2868,6 +2871,12 @@ const marketSchema = z
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
+        ownCostsTax: z
+          .strictObject({
+            courierInvoices: z.enum(['claimed', 'not-claimed']),
+            cardFees: z.enum(['claimed', 'not-claimed']),
+          })
+          .optional(),
         sellerRegistrationWarning: z
           .strictObject({
             thresholdMinor: z.number().int().min(1).max(1_000_000_000),

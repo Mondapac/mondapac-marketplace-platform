@@ -33,6 +33,7 @@ export type LawRuleCode =
   | 'commission-tax'
   | 'commission-returned'
   | 'buying-gate'
+  | 'own-tax-costs'
   | 'was-price'
   | 'marketing-mail'
   | 'points-notice'

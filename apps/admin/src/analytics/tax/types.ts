@@ -35,6 +35,8 @@ export interface OwnTaxFigures {
     readonly tax: string | null;
     readonly waitsForAdviser: boolean;
     readonly missing: number;
+    /** Costs whose GST is not claimed back: in `net` in full, and in `tax` as 0. */
+    readonly notClaimed: number;
   }[];
   readonly totals: {
     /** Null: nothing of that side is known, which is not 0. */
@@ -47,6 +49,8 @@ export interface OwnTaxFigures {
   readonly waiting: number;
   readonly ordersWithUnknownFees: number;
   readonly feesInOtherCurrencies: number;
+  /** Costs whose GST is not claimed back, taken in another currency: in no amount. */
+  readonly notClaimedInOtherCurrencies: number;
   /** Charged on orders from while Mondapac was not registered; in no total. */
   readonly deliveryTaxWhileNotRegistered: string;
 }
@@ -55,6 +59,8 @@ export interface OwnIncome {
   readonly days: Range;
   readonly income: string;
   readonly refunded: string;
+  /** `refunded` is off `income` already. */
+  readonly refundsTakenOff: boolean;
   readonly limit: string | null;
   readonly state: 'below' | 'near' | 'over' | null;
 }
