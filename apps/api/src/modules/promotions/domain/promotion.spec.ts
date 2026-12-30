@@ -1091,6 +1091,7 @@ describe('a claim on the whole marketplace', () => {
     'همه محصو\u200dلات',
     'Site\u200cwide sale',
     'every\u200dthing',
+    'shop\u200call products',
     'تخفیف کل سایت',
     'خصم على كل المنتجات',
   ])('is read in "%s"', (text) => expect(promisesWholeSite(text)).toBe(true));

@@ -10,6 +10,8 @@ export function browserPush() {
   const state = {
     permission: 'granted' as NotificationPermission,
     fails: false,
+    /** The worker's script never arrives. */
+    hangs: false,
     order: [] as string[],
     subscription: null as Subscription | null,
     subscribed(publicKey: string): Subscription {
@@ -33,6 +35,7 @@ export function browserPush() {
   const registration = {
     update: () => {
       state.order.push('update');
+      if (state.hangs) return new Promise<void>(() => {});
       return state.fails ? Promise.reject(new Error('503')) : Promise.resolve();
     },
     pushManager: {

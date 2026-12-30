@@ -136,6 +136,15 @@ describe('confirmHere', () => {
     expect(calls()).toEqual([`GET ${PUSH_PATH}`, `POST ${PUSH_DEVICES_PATH}`]);
   });
 
+  it('does not wait for the worker', async () => {
+    browser.subscribed(KEY);
+    window.localStorage.setItem(STORED, 'one');
+    api({ devices: [device('one')] });
+    browser.hangs = true;
+    await confirmHere('csrf');
+    expect(calls()).toContain(`POST ${PUSH_DEVICES_PATH}`);
+  });
+
   it('ends a subscription that was turned off elsewhere or is another member’s, and never turns it on again', async () => {
     browser.subscribed(KEY);
     window.localStorage.setItem(STORED, 'gone');
