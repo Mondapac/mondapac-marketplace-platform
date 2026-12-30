@@ -9,6 +9,7 @@ import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
 import { ADMIN_FLAG_REPOSITORY } from '../src/modules/sellers/application/ports/admin-flag.repository';
 import { BUSINESS_FILE_REVISION_REPOSITORY } from '../src/modules/sellers/application/ports/business-file-revision.repository';
+import { BUYING_GATE_POLICY } from '../src/modules/sellers/application/ports/buying-gate';
 import { REGISTER_CHECK_REPOSITORY } from '../src/modules/sellers/application/ports/register-check.repository';
 import { SELLER_FILE_REPOSITORY } from '../src/modules/sellers/application/ports/seller-file.repository';
 import { SELLER_PLACED_ORDERS } from '../src/modules/sellers/application/ports/seller-placed-orders';
@@ -96,6 +97,10 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
       [BUSINESS_FILE_REVISION_REPOSITORY, revisions],
       [TAX_PROFILE_REPOSITORY, profiles],
       [TAX_CONTROLS, taxControls],
+      [
+        BUYING_GATE_POLICY,
+        { read: () => Promise.resolve({ enforced: false, differenceCloses: false, fresh: true }) },
+      ],
       [TAX_REGISTRATION_STORE, new InMemoryTaxRegistrations(profiles)],
       [TAX_EVIDENCE_REPOSITORY, new InMemoryTaxEvidence()],
       [TAX_EVIDENCE_VAULT, new SubjectKeyTaxEvidenceVault(new MemoryObjectStore(), keys.port)],
@@ -349,6 +354,7 @@ describe('a seller`s tax registration for an admin over HTTP (tax section PR 0.5
         differs: 0,
         notChecked: 0,
         closed: 0,
+        closedWhen: { warn: 0, close: 0 },
         enforced: false,
       });
       expect((await counts(path, sessionHeaders(code, VIEWER, 2))).status).toBe(403);
