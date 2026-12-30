@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import {
   buildExportFile,
@@ -98,7 +98,6 @@ export interface HealthQueueListPage extends ListPage<HealthQueueListRow> {
 
 const absent = (value: unknown): boolean => value === undefined || value === null || value === '';
 const SCORE = /^(100|[1-9]?[0-9])$/;
-const SEARCH_FORBIDDEN = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 
 function parseSelector(record: HealthQueueListInput): Result<HealthQueueFilter, ListQueryFailure> {
   let view: HealthQueueView = 'all';
@@ -117,7 +116,7 @@ function parseSelector(record: HealthQueueListInput): Result<HealthQueueFilter, 
   let prefix: string | null = null;
   if (!absent(record['q'])) {
     const text = typeof record['q'] === 'string' ? record['q'].trim().toLowerCase() : '';
-    if (text.length < SEARCH_MIN || text.length > SEARCH_MAX || SEARCH_FORBIDDEN.test(text)) {
+    if (text.length < SEARCH_MIN || text.length > SEARCH_MAX || hasHiddenCharacter(text)) {
       return listQueryInvalid('q', 'format');
     }
     prefix = text;

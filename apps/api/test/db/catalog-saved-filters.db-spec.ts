@@ -307,9 +307,11 @@ describe.each(TEST_MARKETS)('catalog saved filters in market %s (database)', (co
     // A single delete makes room, and the new filter takes the next position.
     const first = (await rowsOf(market, a.accountId))[0]!;
     await remove.execute(a.context, { id: first.id });
-    expect(failure(await create.execute(a.context, body({ name: 'Fits now' })))).toBe('ok');
+    expect(failure(await create.execute(a.context, body({ name: 'کالاهای بی\u200Cعکس' })))).toBe(
+      'ok',
+    );
     expect((await rowsOf(market, a.accountId)).at(-1)).toMatchObject({
-      name: 'Fits now',
+      name: 'کالاهای بی\u200Cعکس',
       position: MAX_SAVED_FILTERS_PER_OWNER + 1,
     });
   });

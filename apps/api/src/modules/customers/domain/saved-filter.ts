@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
 
 // Saved filters (saved views) of the admin Customers list. Pure rules: the names, the two
@@ -41,7 +41,7 @@ export interface SavedFilter {
 export type SavedFilterNameFailure = 'required' | 'type' | 'length' | 'format';
 
 /**
- * A name as it is shown and stored: trimmed, 1 to 60 characters, no control character. Case is kept;
+ * A name as it is shown and stored: trimmed, 1 to 60 characters, no hidden character. Case is kept;
  * two names that differ only by case are the same name (the database unique is on `lower`).
  */
 export function parseSavedFilterName(value: unknown): Result<string, SavedFilterNameFailure> {
@@ -50,7 +50,7 @@ export function parseSavedFilterName(value: unknown): Result<string, SavedFilter
   const name = value.trim();
   if (name === '') return err('required');
   if (Array.from(name).length > SAVED_FILTER_NAME_MAX) return err('length');
-  if (/\p{C}/u.test(name)) return err('format');
+  if (hasHiddenCharacter(name)) return err('format');
   return ok(name);
 }
 

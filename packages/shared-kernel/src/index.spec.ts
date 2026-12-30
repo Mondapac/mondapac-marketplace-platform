@@ -62,6 +62,7 @@ describe('the public surface of the kernel', () => {
       'foldForClaims',
       'hasClaimWord',
       'hasClaimWordIn',
+      'hasHiddenCharacter',
       'hasLookAlikeScripts',
       'holdsBlockedTerm',
       'intersectSpans',
@@ -101,6 +102,7 @@ describe('the public surface of the kernel', () => {
       'subtractMoney',
       'uuidV7',
       'validateAttributeValues',
+      'withoutJoiners',
     ]);
   });
 

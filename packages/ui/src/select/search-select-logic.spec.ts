@@ -35,6 +35,27 @@ describe('filterOptions', () => {
     expect(filterOptions(options, 'meat').map((x) => x.value)).toEqual(['3']);
   });
 
+  it('finds a word whichever keyboard typed it', () => {
+    const countries = [
+      o('AU', 'استرالیا', { keywords: 'Australia' }),
+      o('KW', 'کویت'),
+      o('SA', 'السعودية'),
+      o('GW', 'گینه\u200Cبیسائو'),
+      o('GN', 'گینه نو'),
+      o('DE', 'آلمان'),
+    ];
+    const found = (query: string) => filterOptions(countries, query).map(({ value }) => value);
+    expect(found('استراليا')).toEqual(['AU']);
+    expect(found('austral')).toEqual(['AU']);
+    expect(found('كويت')).toEqual(['KW']);
+    expect(found('السعوديه')).toEqual(['SA']);
+    expect(found('المان')).toEqual(['DE']);
+    for (const typed of ['گینه بیسائو', 'گینه\u200Cبیسائو', 'گینهبیسائو']) {
+      expect(found(typed)).toEqual(['GW']);
+    }
+    expect(found('گینه\u200Cنو')).toEqual(['GN']);
+  });
+
   it('needs every word of the query', () => {
     expect(filterOptions(options, 'meat frozen').map((x) => x.value)).toEqual(['3']);
     expect(filterOptions(options, 'meat butcher')).toEqual([]);

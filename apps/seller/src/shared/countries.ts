@@ -25,6 +25,7 @@ export function useCountryOptions(): readonly CountryOption[] {
     const options = COUNTRY_OPTIONS.map(({ value, label }) => ({
       value,
       label: t.has(value as 'AU') ? t(value as 'AU') : label,
+      keywords: label,
     }));
     if (hydrated) {
       const { compare } = new Intl.Collator(locale);

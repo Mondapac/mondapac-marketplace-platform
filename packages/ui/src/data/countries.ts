@@ -263,6 +263,8 @@ export interface CountryOption {
   /** The ISO 3166-1 alpha-2 code, in capitals. */
   readonly value: string;
   readonly label: string;
+  /** What a search finds as well: the English name, where the label is in another language. */
+  readonly keywords?: string;
 }
 
 /** Every country as a choice of a list, already in the order of the names: do not sort again. */
