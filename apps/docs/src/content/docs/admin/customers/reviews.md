@@ -31,7 +31,11 @@ A true negative review is never hidden. "The bread was dry" stays, also when the
 - <i class="i-flag"></i> **Reported**: a store or a buyer told us about it.
 - <i class="i-ban"></i> **Hidden or removed**: decided before.
 
-**Automatic checks** say what the platform found: a **Blocked word**, a **Phone number**, an **Email address**, a **Web address**, a **Street address**, **Repeated text** or **Has a photo**. "delivered-too-fast" means that the order was handed over very soon after it was paid. Look whether it was a real purchase.
+**Automatic checks** say what the platform found: a **Blocked word**, a **Phone number**, an **Email address**, a **Web address**, a **Street address**, **Repeated text** or **Has a photo**. Four checks look at the purchase and not at the text. They do not prove anything, so look whether it was a real purchase:
+
+- **Delivered very soon after payment**: the order was handed over within 5 minutes of being paid.
+- **Many first-time reviewers for this seller in one day**: at least 20 other people wrote their first review or rating for this store in the last 24 hours.
+- **Same address as the seller** and **Same payment method as the seller**: the platform has these two checks, but nothing raises them yet.
 
 ## Decide about a review
 
