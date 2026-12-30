@@ -62,6 +62,7 @@ import { ReportingModule } from './reporting';
 import { SecurityModule } from './security';
 import { SystemRequestsModule } from './system-requests';
 import { DashboardModule } from './dashboard';
+import { LegalTopicsModule } from '../platform/market-config/legal-topics';
 
 export const CORE_MODULES = [
   IdentityModule,
@@ -129,8 +130,10 @@ export const CORE_MODULES = [
  * customers' wallet and memberships.
  * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
  * (settings imports identity).
+ * `LegalTopicsModule` gives the lawyer's topics kept by tax to every module (tax imports identity).
  */
 export const BINDING_MODULES = [
+  LegalTopicsModule.register(TaxModule),
   SellerStoreProfileModule,
   SellerDraftWorkModule,
   SellerHealthModule,

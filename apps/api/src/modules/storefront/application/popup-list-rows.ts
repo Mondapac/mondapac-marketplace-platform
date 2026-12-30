@@ -15,7 +15,7 @@ import {
 import type { CategoryParents } from '../domain/popup-overlap';
 import { offerStateAt, UNAVAILABLE_OFFER } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
-import { signUpFormsOn } from './guest-sign-up-forms';
+import { signUpFormsOn, withSignUpForms } from './guest-sign-up-forms';
 import {
   MAX_POPUPS_LISTED,
   POPUP_ATTENTION,
@@ -272,15 +272,16 @@ function listReasons(
  * that can need a person: the counts of the tabs need no more.
  */
 export async function readPopupRows(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   want: 'rows' | 'attention' = 'rows',
 ): Promise<PopupRows> {
+  const deps = await withSignUpForms(ports, context);
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run<Stored[], never>(
     context.market,
     async () => {
-      const signUpForms = signUpFormsOn(deps, context);
+      const signUpForms = signUpFormsOn(deps);
       const popups = await deps.popups.listPopups(context.market, MAX_POPUPS_LISTED);
       const isActive = (popup: PopupRecord): boolean =>
         popup.liveVersionId !== null && popup.state !== 'archived' && !reached(popup.endsAt, now);

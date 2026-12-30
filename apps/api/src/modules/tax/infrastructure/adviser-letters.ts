@@ -1,5 +1,6 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { DocumentVault } from '../../../platform/documents/document-vault';
+import { LEGAL_TOPICS } from '../../../platform/market-config/legal-topics';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ObjectStore } from '../../../platform/storage/object-store';
 import { fieldLabel } from '../../../platform/subject-keys/labels';
@@ -63,7 +64,9 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
 
   switchedOn(market: MarketContext): ReadonlySet<AdviserTopic> {
     const { commissionPayouts, promotions, sellers, tax } = this.markets.get(market.marketId);
-    const on = new Set<AdviserTopic>();
+    // The lawyer's topics: their features follow the answer. Keys of the server or a sign-in method that
+    // is off may still hold one; the page says so.
+    const on = new Set<AdviserTopic>(LEGAL_TOPICS);
     // Nothing else holds these: the recorded answer is what opens them.
     if (promotions !== undefined) {
       on.add('platform-discounts').add('platform-free-delivery').add('gifts-and-credit');

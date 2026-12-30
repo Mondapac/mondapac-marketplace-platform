@@ -64,8 +64,6 @@ interface OidcSettings {
   readonly client: ProviderClient;
   readonly redirectUri: string;
   readonly descriptor: OidcProviderDescriptor;
-  /** The Market switches the provider's One Tap window on. */
-  readonly oneTap: boolean;
 }
 
 /** The claims of an ID token that passed every check both flows share. */
@@ -195,7 +193,7 @@ export class OidcSignInProviders implements SignInProviders {
 
   oneTapClientId(market: MarketContext, provider: SignInProviderName): string | null {
     const settings = this.#settings(market, provider);
-    return settings !== null && settings.oneTap ? settings.client.clientId : null;
+    return settings !== null && provider === 'google' ? settings.client.clientId : null;
   }
 
   async verifyCredential(
@@ -205,7 +203,8 @@ export class OidcSignInProviders implements SignInProviders {
     nonce: string,
   ): Promise<Result<CredentialIdentity, ProviderExchangeFailure>> {
     const settings = this.#settings(market, provider);
-    if (settings === null || !settings.oneTap) return err('provider.unavailable');
+    // Only Google has a One Tap window; a provider added to this adapter starts without one.
+    if (settings === null || provider !== 'google') return err('provider.unavailable');
     if (credential.length > CREDENTIAL_MAX_LENGTH) return this.#rejected(market, provider, 'size');
     const verified = await this.#verifyIdToken(market, provider, settings, credential, nonce);
     if (!verified.ok) return verified;
@@ -359,8 +358,6 @@ export class OidcSignInProviders implements SignInProviders {
     const { socialSignIn } = this.markets.get(market.marketId).identity;
     const redirectUri = socialSignIn?.[provider]?.redirectUri;
     if (redirectUri === undefined) return null;
-    // Only Google has a One Tap window; a provider added to this adapter starts without one.
-    const oneTap = provider === 'google' && socialSignIn?.google?.oneTap === true;
-    return { client, redirectUri, descriptor, oneTap };
+    return { client, redirectUri, descriptor };
   }
 }

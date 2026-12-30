@@ -65,6 +65,7 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
   let audited: AuditEntry[];
   let standing: Awaited<ReturnType<MemberPeers['standing']>> | null;
   let settings: { enabled: boolean; taxConfirmed: boolean };
+  let inForce: typeof limits;
   let totals: PointsTotals;
   let deps: MembersDependencies;
   let keys: number;
@@ -81,6 +82,7 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
     review = new RecordingReview().review('money', 'medium');
     [audited, standing, keys] = [[], null, 0x9000];
     settings = { enabled: true, taxConfirmed: true };
+    inForce = limits;
     totals = { usable: 0n, short: 0n, pending: 0n, held: 0n };
     const nothing = {
       given: 0n,
@@ -90,6 +92,7 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
       correctedUp: 0n,
       correctedDown: 0n,
     };
+    const settingsNow = () => ({ ...own, enabled: settings.enabled, corrections: inForce });
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       points,
@@ -97,6 +100,8 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
       corrections,
       policy: {
         program: () => ({ ...own, enabled: settings.enabled }),
+        inForce: () => Promise.resolve(settingsNow()),
+        inForceInUnit: () => Promise.resolve(settingsNow()),
         taxConfirmed: () => Promise.resolve(settings.taxConfirmed),
       },
       people: {
@@ -266,6 +271,13 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
     expect(points.entries).toEqual([]);
   });
 
+  it('holds the limits an admin set, not those of the Market file', async () => {
+    inForce = { buyerMonthPoints: 10, staffMonthPoints: 10, maxPoints: 20 };
+    expect(await said({ points: 21 })).toMatchObject({ code: 'validation.failed' });
+    expect(await said({ points: 11 })).toBe('filed');
+    expect(await said({ points: 10, accountId: OTHER })).toBe('done');
+  });
+
   describe('a correction over a limit, approved', () => {
     const file = async (size = limits.buyerMonthPoints + 1): Promise<RevertRequest> => {
       expect(await said({ points: size })).toBe('filed');
@@ -291,6 +303,14 @@ describe.each(['AU', 'ZZ'])('points by hand in market %s', (code) => {
       ]);
       expect(corrections.months.size).toBe(0);
       expect(await said({ points: 1 })).toBe('done');
+    });
+
+    it('is refused when the most of one correction was lowered under it since', async () => {
+      const request = await file();
+      inForce = { ...limits, maxPoints: limits.buyerMonthPoints };
+      expect(await applier().check(admin(SECOND), request)).toBe('not-permitted');
+      expect(await applier().apply(admin(SECOND), request)).toBe('gone');
+      expect(balance()).toBe(0n);
     });
 
     it('is refused to the buyer’s own admin account, to a closed program and to no admin', async () => {

@@ -49,6 +49,9 @@ export interface CampaignPushDependencies extends BuyerTextDependencies, Marketi
 
 const logger = new Logger('CampaignPush');
 
+const publicKeyOf = ({ push, policy }: CampaignPushDependencies, context: CallContext) =>
+  customerPublicKey({ transport: push, policy }, context);
+
 /** What the page and the job must know before anything is sent. */
 export async function campaignPushReadiness(
   deps: CampaignPushDependencies,
@@ -56,7 +59,7 @@ export async function campaignPushReadiness(
   at: Temporal.Instant,
 ): Promise<CampaignPushReadiness> {
   return {
-    senderReady: customerPublicKey({ transport: deps.push, policy: deps.policy }, context) !== null,
+    senderReady: (await publicKeyOf(deps, context)) !== null,
     quiet: isMarketingQuiet(deps, context, await deps.rules.inForce(context), at),
   };
 }
@@ -198,12 +201,14 @@ export async function sendCampaignPush(
     language,
   };
 
-  // Again: the reads above take time, and the customer may have said stop meanwhile, or the quiet
-  // hours may have begun. One instant for the check and for how long it is kept: a second look at
-  // the clock could fall into the quiet hours and keep it until the next evening.
+  // Again: the reads above take time, and the customer may have said stop meanwhile, an admin may have
+  // withdrawn the legal answer, or the quiet hours may have begun. One instant for the check and for how
+  // long it is kept: a second look at the clock could fall into the quiet hours and keep it until the
+  // next evening.
   const still = await consentOf(deps, context, push, accountId);
   if (still === null) return 'held';
   if (!still) return 'no-consent';
+  if ((await publicKeyOf(deps, context)) === null) return 'held';
   const limits = await deps.rules.inForce(context);
   const now = deps.clock.now();
   if (limits === null || isMarketingQuiet(deps, context, limits, now)) return 'held';

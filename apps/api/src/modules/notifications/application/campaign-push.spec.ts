@@ -83,6 +83,8 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
   let language: string | null;
   let publicKey: string | null;
   let enabled: boolean;
+  /** How many times the legal answer is still there; then an admin has withdrawn it. */
+  let answersLeft: number;
   let quiet: { from: string; until: string } | null;
   let adminEmail: string | null;
   let logged: unknown[];
@@ -116,6 +118,7 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
     language = null;
     publicKey = 'key';
     enabled = true;
+    answersLeft = Number.POSITIVE_INFINITY;
     adminEmail = 'admin.private@staff.example';
     logged = [];
     // The Market's own window, moved so that it begins in three hours.
@@ -174,7 +177,9 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
       },
       policy: Object.assign(
         Object.create(new ConfigNotificationsPolicy(markets)) as ConfigNotificationsPolicy,
-        { customerPushEnabled: () => enabled },
+        {
+          customerPushEnabled: () => Promise.resolve(answersLeft-- > 0 && enabled),
+        },
       ),
       rules: marketingRules(() => quiet),
     };
@@ -210,6 +215,12 @@ describe.each(TEST_MARKETS)('the notification of a campaign in market %s', (code
     };
     deps = { ...deps, sealer };
     expect(await send()).toBe('no-consent');
+    expect([sent, slots.rows.size]).toEqual([[], 0]);
+  });
+
+  it('waits when the legal answer is withdrawn during the send', async () => {
+    answersLeft = 1;
+    expect(await send()).toBe('held');
     expect([sent, slots.rows.size]).toEqual([[], 0]);
   });
 

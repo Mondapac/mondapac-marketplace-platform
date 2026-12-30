@@ -138,7 +138,10 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
           return ok({ granted: consent.granted });
         },
       },
-      policy: { customerPushEnabled: () => enabled, marketTimezone: () => 'Etc/UTC' },
+      policy: {
+        customerPushEnabled: () => Promise.resolve(enabled),
+        marketTimezone: () => 'Etc/UTC',
+      },
       rules: marketingRules(() => quiet),
       ids: { next: <T extends string>() => id<T>(nextId++) },
       clock,
@@ -146,10 +149,21 @@ describe.each(TEST_MARKETS)('customer notifications in market %s', (code) => {
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('follows the switch of the Market configuration', () => {
-    // Off for Australia until the owner switches it on.
-    const policy = new ConfigNotificationsPolicy(markets);
-    expect(policy.customerPushEnabled(market)).toBe(code !== 'AU');
+  it('follows the recorded legal answer on push marketing, and is off without one', async () => {
+    const asked: string[] = [];
+    const policyWith = (open: boolean) =>
+      new ConfigNotificationsPolicy(markets, {
+        isOpen: (_context, topic) => {
+          asked.push(topic);
+          return Promise.resolve(open);
+        },
+      });
+    expect(await policyWith(true).customerPushEnabled(customer())).toBe(true);
+    expect(await policyWith(false).customerPushEnabled(customer())).toBe(false);
+    expect(asked).toEqual(['push-marketing', 'push-marketing']);
+    expect(await new ConfigNotificationsPolicy(markets).customerPushEnabled(customer())).toBe(
+      false,
+    );
   });
 
   it('turns a browser on with the consent, and answers without its address or keys', async () => {

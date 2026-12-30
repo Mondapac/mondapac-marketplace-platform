@@ -90,8 +90,8 @@ const notJson = (): Outcome<never> => ({
 });
 
 /**
- * Google One Tap for guests over HTTP (guest sign-up phase 4), switched on per Market
- * (`identity.socialSignIn.google.oneTap`). Thin adapters: each route checks the request's shape and
+ * Google One Tap for guests over HTTP (guest sign-up phase 4), opened per Market by the
+ * legal topic `google-one-tap` of the Adviser answers page. Thin adapters: each route checks the request's shape and
  * calls one use case, which checks the switches again.
  *
  * - `POST start`: a nonce for Google's window; its secret goes into this browser's cookie.

@@ -30,6 +30,10 @@ import {
 } from '../application/ports/page-schedule.repository';
 import { PrismaPageScheduleRepository } from './prisma-page-schedule.repository';
 import { SLIDE_REPOSITORY, type SlideRepository } from '../application/ports/slide.repository';
+import {
+  LEGAL_TOPIC_GATE,
+  type LegalTopicGate,
+} from '../../../platform/market-config/legal-topics';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import {
   CATALOG_ASSISTANT_FACADE,
@@ -48,7 +52,6 @@ import {
   GUEST_SIGN_UP_FORMS,
   type GuestSignUpForms,
 } from '../application/ports/guest-sign-up-forms';
-import { ConfigGuestSignUpForms } from './config-guest-sign-up-forms';
 import { POPUP_OFFERS } from '../application/ports/popup-offers';
 import {
   BRAND_REFERENCE_STORE,
@@ -335,8 +338,10 @@ export const storefrontProviders: readonly FactoryProvider[] = [
   },
   {
     provide: GUEST_SIGN_UP_FORMS,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): GuestSignUpForms => new ConfigGuestSignUpForms(markets),
+    inject: [LEGAL_TOPIC_GATE],
+    useFactory: (legal: LegalTopicGate): GuestSignUpForms => ({
+      openIn: (context) => legal.isOpen(context, 'guest-sign-up-forms'),
+    }),
   },
   {
     provide: MARKET_ZONES,

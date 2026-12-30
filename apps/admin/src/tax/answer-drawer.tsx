@@ -19,6 +19,7 @@ import {
   ANSWER_MAX,
   ANSWERS_PATH,
   FIRST_ANSWER_DAY,
+  isLegal,
   TOPICS_ON_HOLD,
   type AdviserAnswers,
   type Topic,
@@ -199,7 +200,7 @@ export function AnswerDrawer({
         />
         <TextField
           label={t('number')}
-          help={t('number-help')}
+          help={t(isLegal(topic) ? 'number-help-legal' : 'number-help')}
           maxLength={ADVISER_NUMBER_MAX}
           autoComplete="off"
           value={number}

@@ -22,7 +22,7 @@ import {
 } from '../domain/popups';
 import { offerStateAt } from '../domain/slider-offers';
 import { slideOfferKey } from '../domain/sliders';
-import { signUpFormsOn } from './guest-sign-up-forms';
+import { signUpFormsOn, withSignUpForms, type SignUpFormsAsked } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { popupOfferAnswers } from './popup-offer-flow';
 import { signUpOfferRefusal } from './popup-sign-up-offer';
@@ -50,8 +50,11 @@ import type { StorefrontDependencies } from './storefront-dependencies';
 const isEnded = (window: PopupWindow, now: Temporal.Instant): boolean =>
   Temporal.Instant.compare(now, window.endsAt) >= 0;
 
-const reload = async (deps: StorefrontDependencies, context: CallContext, popup: PopupRecord) =>
-  detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!);
+const reload = async (
+  deps: StorefrontDependencies & SignUpFormsAsked,
+  context: CallContext,
+  popup: PopupRecord,
+) => detailOf(deps, context, (await deps.popups.findPopup(context.market, popup.id))!);
 
 /** The page scopes of a draft that name an entity, each with the field it is in. */
 function targetsOf(
@@ -231,10 +234,11 @@ const unresolvedAreas = (areas: readonly string[], known: ReadonlySet<string> | 
 
 /** An editor sends the draft for approval; buyers still see the live version, if any. */
 export async function submitPopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
@@ -272,10 +276,11 @@ export async function submitPopup(
  * Never by the admin who saved the draft or sent it for approval (two people).
  */
 export async function approvePopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown; readonly body: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const reviewed = (input?.body as { versionNo?: unknown } | null)?.versionNo;
@@ -337,7 +342,7 @@ export async function approvePopup(
     }
     if (isEnded(window, stamp.at)) return err({ code: 'storefront.popup-ended' } as const);
     // A target or a layout the buyer site cannot show: it would be live, and not seen there (Y5).
-    const unserved = unservedParts(content, targeting, signUpFormsOn(deps, context));
+    const unserved = unservedParts(content, targeting, signUpFormsOn(deps));
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }
@@ -386,10 +391,11 @@ export async function approvePopup(
 
 /** An editor with the pause key stops an approved popup at once. */
 export async function pausePopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
@@ -416,10 +422,11 @@ export async function pausePopup(
  * them turned off.
  */
 export async function resumePopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
@@ -444,7 +451,7 @@ export async function resumePopup(
     if (!partsFit(content, targeting, timing)) {
       return err({ code: 'storefront.popup-version-unreadable' } as const);
     }
-    const unserved = unservedParts(content, targeting, signUpFormsOn(deps, context));
+    const unserved = unservedParts(content, targeting, signUpFormsOn(deps));
     if (unserved.length > 0) {
       return err({ code: 'storefront.popup-target-not-served', fields: unserved } as const);
     }

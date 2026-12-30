@@ -94,12 +94,6 @@
   "(shell)/coupons": ["attributes.select", "coupons", "customer-select", "promotions.unavailable"],
   "(shell)/accounting": ["accounting"],
   "(shell)/payouts": ["orders.reference", "payouts"],
-  "(shell)/held-money": [
-    "held-money",
-    "orders.reference",
-    "payments.follow-up",
-    "payouts.seller.holds"
-  ],
   "(shell)/pickups": [
     "orders.actions.pickup",
     "orders.delivery-method",
@@ -250,6 +244,12 @@
     "pickups",
     "shipments"
   ],
+  "(shell)/held-money": [
+    "held-money",
+    "orders.reference",
+    "payments.follow-up",
+    "payouts.seller.holds"
+  ],
   "(shell)/promotions": [
     "attributes.select",
     "confirm-remove",
@@ -396,9 +396,11 @@
     "settings.danger"
   ],
   "(shell)/points-program": [
+    "limits",
     "points-program",
     "promotions.unavailable",
     "settings.bar",
+    "settings.history",
     "settings.leave"
   ],
   "(shell)/content/sliders": [
@@ -574,7 +576,6 @@
   "(shell)/settings/promotions": ["limits", "promotions.unavailable", "promotionsSettings"],
   "(shell)/certificates/issuers": ["certificates.issuers"],
   "(shell)/settings/connections": ["connections"],
-  "(shell)/settings/email-sending": ["email-sending"],
   "(shell)/customers/[accountId]": [
     "account-deletion.buyer",
     "account-deletion.cancel",
@@ -646,6 +647,7 @@
     "setting-history"
   ],
   "(shell)/settings/photo-studio": ["photo-cutout"],
+  "(shell)/settings/email-sending": ["email-sending"],
   "(shell)/settings/buyer-sign-in": ["buyer-sign-in"],
   "(shell)/campaigns/[campaignId]": [
     "campaigns",

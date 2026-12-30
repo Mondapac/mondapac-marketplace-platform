@@ -482,6 +482,22 @@ order tries again.
 FE-20261226-shop-points-worth-above-price, and `mine/earning` names only products that are published and that the shop
 sells (today a shop can name any product id, which gives nothing).
 
+## Limits an admin sets (commission, payouts and money settings PR 7)
+
+- Seven limits: the most money of a reward, the most a purchase gives back, the fewest points of a free
+  delivery and of a plan month, and the three limits of points by hand. The Market file holds the
+  starting values; `loyalty.limit_versions` holds the changes (shared rules: `platform/dated-limits`).
+  Table at the end of Marketing > Points program; `loyalty.program.view` to see, `loyalty.program.publish`
+  to change.
+- `ProgramPolicy.program()` stays synchronous and knows no limits. Whoever needs a limit asks
+  `ProgramLimitsPolicy.inForce(market)` before a unit, or `inForceInUnit(market)` inside one (the approval
+  of a correction). Both throw when the changes cannot be read.
+- The four of rewards are checked when a version is published, never when a buyer takes a reward: buyers
+  were promised it. So promotions, which makes the coupon, refuses only above the hard maximum
+  (`POINTS_REWARD_HARD_MAX_MINOR`).
+- Who is a second admin comes through `ProgramPeers.settledAdmins`, bound by `LoyaltyProgramModule`: until
+  then, and when identity does not answer, nobody can approve.
+
 ## An erased buyer (R22)
 
 The deletion job calls `LOYALTY_PRIVACY_FACADE.forgetBuyer` after identity erased the account: pending
