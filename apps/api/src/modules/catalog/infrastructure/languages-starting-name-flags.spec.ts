@@ -1,11 +1,16 @@
-import { testCallContext } from '@mondapac/shared-kernel/testing';
+import { Logger } from '@nestjs/common';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { FixedTextFlags } from '../../languages';
 import { LanguagesStartingNameFlags } from './languages-starting-name-flags';
 
 type Answer = Awaited<ReturnType<FixedTextFlags['flag']>>;
 
-describe('LanguagesStartingNameFlags', () => {
-  const context = testCallContext();
+describe.each(['AU', 'ZZ'] as const)('LanguagesStartingNameFlags (%s)', (code) => {
+  const context = testCallContext(testMarketContext(code, 'default'), 'system');
+
+  beforeEach(() => jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined));
+  afterEach(() => jest.restoreAllMocks());
+
   const flagsWith = (...answers: (Answer | Error)[]) => {
     const calls: unknown[] = [];
     const flags = new LanguagesStartingNameFlags({
