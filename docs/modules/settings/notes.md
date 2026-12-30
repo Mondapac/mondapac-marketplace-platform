@@ -745,7 +745,7 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
   `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `commission-returned`, `commission-payouts`, for
-  what becomes of commission given back after its tax invoice (tax PR 3.5); `seller-registration-warning`, the notice on
+  what becomes of commission given back after its tax invoice (tax PR 3.5); `own-tax-costs`, `reporting`, for Mondapac's own tax (by the day of each cost); `seller-registration-warning`, the notice on
   the seller's dashboard (`reporting`); `invoice-limits`, the invoices of
   `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by
@@ -761,6 +761,9 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   (`subject` of the preview), so it schedules what the admin saw and nothing else.
 - Writes of a Market take the page's lock first; the chain is also held by two unique indexes and a trigger that uses
   the clock of the database.
+- **The past of a rule** (tax section PR 3.6): `SettingsFacade.lawRuleTimeline` gives what a rule said since the beginning, the
+  oldest first, to an admin's report of past days. It leaves out a change still to come, a cancelled one, and every name and reason;
+  one damaged version is an error for all of it.
 - **To add a rule:** the registry, its starting value, a CHECK of its own and its name in `law_rule_versions_rule_check`,
   `LAW_RULE_CODES` in `notifications`, the two catalogue snapshots, the words `law-rules.*` of the admin panel and the
   key in `law-rule-sources.contract.spec.ts`. Its limits are there against slips of the keyboard.

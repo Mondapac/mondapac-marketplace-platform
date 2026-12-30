@@ -43,6 +43,9 @@ function Missing({
     figures.feesInOtherCurrencies > 0
       ? t('currencies', { count: figures.feesInOtherCurrencies })
       : null,
+    figures.notClaimedInOtherCurrencies > 0
+      ? t('currencies-not-claimed', { count: figures.notClaimedInOtherCurrencies })
+      : null,
     charged === '0' ? null : t('charged', { amount: amount(charged) }),
   ].filter((line) => line !== null);
   if (lines.length === 0) return null;
@@ -120,13 +123,18 @@ function Figures({
             </tr>
           </thead>
           <tbody className="block divide-y divide-line-row sm:table-row-group">
-            {rows.map(({ id, net, tax, waitsForAdviser, missing }) => (
+            {rows.map(({ id, net, tax, waitsForAdviser, missing, notClaimed }) => (
               <tr key={id} className={ROW}>
                 <th scope="row" className={`${NAME} font-medium text-fg sm:font-normal`}>
                   {t(`row.${id}`)}
                   {missing === 0 ? null : (
                     <span className={`block font-normal ${MUTED}`}>
                       {t('row-missing', { count: missing })}
+                    </span>
+                  )}
+                  {notClaimed === 0 || net === null ? null : (
+                    <span className={`block font-normal ${MUTED}`}>
+                      {t('row-not-claimed', { count: notClaimed })}
                     </span>
                   )}
                 </th>
@@ -220,7 +228,11 @@ function NotRegistered({
             from: longDay(income.days.from, locale),
             to: longDay(income.days.to, locale),
           })}{' '}
-          {income.refunded === '0' ? null : t('refunded', { amount: amount(income.refunded) })}
+          {income.refunded === '0'
+            ? null
+            : t(income.refundsTakenOff ? 'refunded-off' : 'refunded', {
+                amount: amount(income.refunded),
+              })}
         </p>
       </div>
       {limit === null || state === null || state === 'below' ? null : (

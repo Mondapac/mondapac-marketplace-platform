@@ -580,7 +580,8 @@ const ownTax = highlight({
   ...{ status: 'registered' as const, history: 'complete' as const, counted: null },
   since: '2026-07-01' as never,
   figures: {
-    ...{ rows: [], incomplete: true, waiting: 1, ordersWithUnknownFees: 0 },
+    ...{ rows: [], incomplete: true, waiting: 1, waitingSides: ['collected' as const] },
+    ...{ ordersWithUnknownFees: 0, notClaimedInOtherCurrencies: 0 },
     deliveryTaxWhileNotRegistered: 0n,
     ...{ feesInOtherCurrencies: 0, totals: { collected: 5_000n, paid: 6_200n, toPay: -1_200n } },
   },
@@ -1096,7 +1097,9 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           status: 'ok',
           kpis: {
             ...{ status: 'registered', history: 'complete', incomplete: true, waiting: 1 },
-            ...{ toPay: money('-1200'), income: null, limit: null, limitState: null },
+            ...{ toPay: money('-1200'), collected: money('5000'), paid: money('6200') },
+            waitingSides: ['collected'],
+            ...{ income: null, limit: null, limitState: null },
           },
         },
       });
@@ -1108,18 +1111,21 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         const body = adminKpisBody(await read(EVERY_KEY, ['highlight-tax']));
         return body.highlights?.tax?.kpis;
       };
-      const none = { toPay: null, income: null, limit: null };
+      const none = { toPay: null, collected: null, paid: null, income: null, limit: null };
       expect(await tax({ status: 'unknown' })).toMatchObject({ ...none, history: null });
       expect(await tax({ status: 'registered', history: 'running' })).toMatchObject(none);
       expect(
         await tax({
           ...{ status: 'not-registered', history: 'complete', days: finance.period.current },
           figures: null,
-          income: { income: 70n, refunded: 5n, limit: 80n, state: 'near' },
+          income: {
+            ...{ income: 70n, refunded: 5n, refundsTakenOff: false },
+            ...{ limit: 80n, state: 'near' },
+          },
         }),
       ).toEqual({
         ...{ status: 'not-registered', history: 'complete', toPay: null, incomplete: false },
-        waiting: 0,
+        ...{ waiting: 0, waitingSides: [], collected: null, paid: null },
         income: { amountMinor: '70', currency: 'AUD' },
         limit: { amountMinor: '80', currency: 'AUD' },
         limitState: 'near',

@@ -20,6 +20,7 @@ import type { ReportSource } from '../../src/sales/delivery-costs/report/report-
 import {
   OWN_FIGURES,
   REFUND_FIGURES,
+  NOT_CLAIMED_FIGURES,
   WAITING_FIGURES,
   SELLER_TOTALS,
   TAX_REPORT,
@@ -771,8 +772,33 @@ const noKey = {
   listings: null,
   certificatesExpiring: null,
 };
+/** Mondapac's GST under net revenue: `gst-waiting`, `gst-unregistered`, `gst-failed`, else in full. */
+const gstBeside = (): AdminKpis['highlights'] => {
+  if (!allowedOf(analyticsKeys).ownTax) return null;
+  const { kpis: full } = HIGHLIGHTS.tax;
+  const none = { collected: null, paid: null, toPay: null };
+  const tax: NonNullable<AdminKpis['highlights']>['tax'] =
+    scenario === 'gst-failed'
+      ? { status: 'error' }
+      : scenario === 'gst-unregistered'
+        ? { status: 'ok', kpis: { ...full, ...none, status: 'not-registered' } }
+        : scenario === 'gst-waiting'
+          ? {
+              status: 'ok',
+              kpis: {
+                ...full,
+                paid: null,
+                toPay: null,
+                waiting: 2,
+                waitingSides: ['paid'] as const,
+                incomplete: true,
+              },
+            }
+          : HIGHLIGHTS.tax;
+  return { ...HIGHLIGHTS, tax };
+};
 const financeAnswer = (): Partial<AdminKpis> => {
-  const shown = netSections(analyticsKeys);
+  const shown = { ...netSections(analyticsKeys), highlights: gstBeside() };
   if (scenario === 'money-only') {
     return { ...shown, health: { ...health, ...noKey, disputeRate: null } };
   }
@@ -1034,6 +1060,7 @@ const taxScenario: Partial<Record<string, Partial<TaxReport>>> = {
       totals: { ...SELLER_TOTALS, known: 'partial', withoutTax: 14 },
     },
   },
+  'tax-not-claimed': { own: { ...TAX_REPORT.own, figures: NOT_CLAIMED_FIGURES } },
   'tax-waiting': { own: { ...TAX_REPORT.own, figures: WAITING_FIGURES } },
   'tax-not-registered': {
     own: {
@@ -1042,7 +1069,8 @@ const taxScenario: Partial<Record<string, Partial<TaxReport>>> = {
       figures: null,
       income: {
         days: { from: '2025-12-28', to: '2026-12-27' },
-        ...{ income: '6720000', refunded: '184000', limit: '7500000', state: 'near' as const },
+        ...{ income: '6720000', refunded: '184000', refundsTakenOff: false },
+        ...{ limit: '7500000', state: 'near' as const },
       },
     },
   },

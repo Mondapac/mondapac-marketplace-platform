@@ -361,6 +361,7 @@
     "yearStartMonth": 7,
     "platformDiscountEffect": "does-not-reduce",
     "commissionTaxMethod": "on-top",
+    "ownCostsTax": { "courierInvoices": "claimed", "cardFees": "claimed" },
     "sellerRegistrationWarning": {
       "thresholdMinor": 7500000,
       "warnFromPercent": 80,

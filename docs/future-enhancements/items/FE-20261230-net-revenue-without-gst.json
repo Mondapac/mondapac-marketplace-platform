@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-net-revenue-without-gst",
+  "area": "admin",
+  "title": "Net revenue: amounts without GST",
+  "desc": "The delivery result and the card fees in Net revenue include GST, while the commission does not. Taking it out needs the GST of the courier cost of each order, which is only known per invoice. Mondapac's GST is shown beside Net revenue instead.",
+  "src": "Tax section PR 3.6 (docs/modules/reporting/notes.md)",
+  "date": "2026-12-30",
+  "trig": "The GST of a courier cost is recorded per order, and John wants one figure without GST",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -92,6 +92,7 @@ export {
   SETTINGS_FACADE,
   type AgentsSettings,
   type LawRuleAnswer,
+  type LawRuleSince,
   type OfferQueueBacklogLimits,
   type OfferReviewPolicySettings,
   type OrderAcceptanceSettings,

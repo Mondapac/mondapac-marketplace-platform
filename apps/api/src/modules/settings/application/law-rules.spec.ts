@@ -41,6 +41,7 @@ import { CancelLawRuleChange } from './use-cases/cancel-law-rule-change.use-case
 import { DecideLawRuleHold } from './use-cases/decide-law-rule-hold.use-case';
 import { PreviewLawRuleChange } from './use-cases/preview-law-rule-change.use-case';
 import { ReadLawRuleSystem } from './use-cases/read-law-rule-system.use-case';
+import { ReadLawRuleTimeline } from './use-cases/read-law-rule-timeline.use-case';
 import { ReadLawRule } from './use-cases/read-law-rule.use-case';
 import { ApproveLawRuleProposal } from './use-cases/approve-law-rule-proposal.use-case';
 import { ProposeLawRuleChange } from './use-cases/propose-law-rule-change.use-case';
@@ -266,6 +267,7 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
       {
         lawRule: new ReadLawRule(gate, deps),
         lawRuleSystem: new ReadLawRuleSystem(gate, deps),
+        lawRuleTimeline: new ReadLawRuleTimeline(gate, deps),
       },
     ]) as SettingsFacadeImplementation;
 
@@ -808,6 +810,32 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect((await ruleOf('tax-year')).inForce).toMatchObject({ values: null, unreadable: true });
     rules.down = true;
     expect(await read(system)).toEqual(err({ code: 'access.unavailable' }));
+  });
+
+  it('tells an admin`s report what a rule said since the beginning, and no change to come', async () => {
+    const read = (context: CallContext = ADMIN) =>
+      facade().lawRuleTimeline(context, 'own-tax-costs');
+    const first = { values: starting['own-tax-costs'], since: null };
+    expect(await read()).toEqual(ok([first]));
+    const values = { courierInvoices: 'not-claimed', cardFees: 'claimed' };
+    const change = { rule: 'own-tax-costs', values, startsNow: true, followsId: null };
+    const made = await scheduled(change);
+    const back = { ...change, values: { ...values, cardFees: 'not-claimed' }, followsId: made };
+    await scheduled({ ...back, startsNow: false, startsOn: day(5) });
+    // Another rule's change is not this one's.
+    await scheduled(month(otherMonth));
+    const answer = await read();
+    expect(answer).toEqual(ok([first, { values, since: T0 }]));
+    expect(JSON.stringify(answer)).not.toContain(REASON);
+    for (const other of [
+      actor('seller'),
+      testCallContext(market, 'system', 'law-rules-job-0002'),
+    ]) {
+      expect(await read(other)).toEqual(err({ code: 'access.unavailable' }));
+    }
+    // One damaged version of the past: no part of it is told.
+    rules.rows = rules.rows.map((row) => (row.id === made ? { ...row, values: null } : row));
+    expect(await read()).toEqual(err({ code: 'access.unavailable' }));
   });
 
   describe('retention periods', () => {

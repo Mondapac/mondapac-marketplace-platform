@@ -11,6 +11,7 @@ vi.mock('../../api/client.ts', () => ({ callApi: vi.fn() }));
 import { callApi } from '../../api/client.ts';
 import {
   AFTER_FIGURES,
+  NOT_CLAIMED_FIGURES,
   OWN_FIGURES,
   REFUND_FIGURES,
   SELLER_TOTALS,
@@ -123,6 +124,34 @@ describe('Mondapac’s own GST', () => {
     expect(part.getByText('The card fees of 2 orders are not known yet.')).toBeTruthy();
   });
 
+  it('says which costs have GST that is not claimed back', () => {
+    show(own({ figures: NOT_CLAIMED_FIGURES }));
+    const hint =
+      '2 records are counted in full, with any GST in them, because that GST is not claimed back.';
+    expect(card(OWN).getByText(hint)).toBeTruthy();
+    expect(cells('Card and dispute fees')).toEqual(['−$7,555.80', '−$359.80']);
+    expect(card(OWN).queryByText(/incomplete/)).toBeNull();
+    cleanup();
+    show(own({ figures: { ...NOT_CLAIMED_FIGURES, notClaimedInOtherCurrencies: 1 } }));
+    expect(
+      card(OWN).getByText(/^1 cost in another currency is left out of the amounts/),
+    ).toBeTruthy();
+  });
+
+  it('says whether refunds are off the income', () => {
+    const income = {
+      days: { from: '2025-12-28', to: '2026-12-27' },
+      ...{ income: '5000000', refunded: '1200', limit: '7500000', state: 'below' as const },
+    };
+    const report = (refundsTakenOff: boolean) =>
+      own({ status: 'not-registered', figures: null, income: { ...income, refundsTakenOff } });
+    show(report(true));
+    expect(card(OWN).getByText(/\$12\.00 was refunded and is taken off\./)).toBeTruthy();
+    cleanup();
+    show(report(false));
+    expect(card(OWN).getByText(/\$12\.00 was refunded and is not taken off\./)).toBeTruthy();
+  });
+
   it('says no amount to pay while a side is not known, and what was charged unregistered', () => {
     show(own({ figures: WAITING_FIGURES }));
     const part = card(OWN);
@@ -182,6 +211,7 @@ describe('Mondapac’s own GST', () => {
           days: { from: '2025-12-28', to: '2026-12-27' },
           income: '6120000',
           refunded: '0',
+          refundsTakenOff: false,
           limit: '7500000',
           state,
         },
@@ -201,7 +231,7 @@ describe('Mondapac’s own GST', () => {
   it('adds the refunds of registered orders, or only the tax charged, to that income', () => {
     const income = {
       days: { from: '2025-12-28', to: '2026-12-27' },
-      ...{ income: '6120000', refunded: '0', limit: null, state: null },
+      ...{ income: '6120000', refunded: '0', refundsTakenOff: false, limit: null, state: null },
     };
     show(own({ status: 'not-registered', income, figures: AFTER_FIGURES }));
     expect(card(OWN).getByText('$61,200.00 in the last 12 months')).toBeTruthy();

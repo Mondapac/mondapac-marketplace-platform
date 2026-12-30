@@ -372,6 +372,7 @@ export const LAW_RULE_CODES = [
   'platform-discount-tax',
   'commission-tax',
   'commission-returned',
+  'own-tax-costs',
   'was-price',
   'marketing-mail',
   'points-notice',

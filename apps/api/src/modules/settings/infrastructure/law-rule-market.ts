@@ -35,6 +35,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
   const applications = sellers?.applicationRetention;
   const [taxableAmount, commissionTax] = [tax?.platformDiscountEffect, tax?.commissionTaxMethod];
+  const costs = tax?.ownCostsTax;
   const warning = tax?.sellerRegistrationWarning;
   // Left out means on (ADR-0073 decision 3.4): only a Market that says off lets an unsettled seller sell.
   const { enforced = true, difference = 'warn' } = sellers?.taxRegistrationGate ?? {};
@@ -66,6 +67,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'platform-discount-tax': taxableAmount === undefined ? null : { taxableAmount },
       'commission-tax': commissionTax === undefined ? null : { commissionTax },
       'commission-returned': COMMISSION_RETURNED,
+      'own-tax-costs': costs ?? null,
       'was-price': promotions?.wasPrice ?? null,
       'marketing-mail':
         quiet === undefined

@@ -201,6 +201,16 @@ describe('the law and tax rules', () => {
     }
   });
 
+  it('needs no notice for the costs of Mondapac`s own report, and no other option', () => {
+    const rule = { courierInvoices: 'claimed', cardFees: 'not-claimed' } as const;
+    expect(LAW_RULES['own-tax-costs'].noticeHours(rule, { ...rule, cardFees: 'claimed' })).toBe(0);
+    expect(lawRuleIssues('own-tax-costs', rule)).toEqual([]);
+    expect(lawRuleIssues('own-tax-costs', { ...rule, cardFees: 'included' })).toEqual([
+      { path: 'values.cardFees', code: 'value' },
+    ]);
+    expect(lawRuleIssues('own-tax-costs', { cardFees: 'claimed' })).toHaveLength(1);
+  });
+
   it('asks notice of every change of the seller`s warning, lower or higher', () => {
     const rule: AnyLawRuleValues = {
       ...{ thresholdMinor: 100, warnFromPercent: 80 },
