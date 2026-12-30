@@ -50,6 +50,12 @@ const buyerTerms = async (page) => {
   await page.getByRole('button', { name: 'Change Tell buyers about new Terms of use' }).click();
   await page.getByRole('radio', { name: /Send an email/ }).check();
 };
+const gate = async (page) => {
+  await page.getByRole('button', { name: 'Change Sellers closed for buying over GST' }).click();
+  await page.getByRole('radio', { name: "Buyers can't buy" }).check();
+  await page.getByRole('radio', { name: 'Stop buying after the date' }).check();
+  await page.getByLabel('Start day').fill('2027-02-01');
+};
 const menu = (item) => async (page) => {
   await page
     .getByRole('button', { name: /^Actions for/ })
@@ -95,6 +101,16 @@ const shots = [
       await choice(page);
       await page.getByRole('button', { name: 'Check change' }).click();
       await page.getByText('What changes').waitFor();
+    },
+  ],
+  ['gate', 'new', gate],
+  [
+    'gate-check',
+    'new',
+    async (page) => {
+      await gate(page);
+      await page.getByRole('button', { name: 'Check change' }).click();
+      await page.getByText(/couldn't buy from/).waitFor();
     },
   ],
   [

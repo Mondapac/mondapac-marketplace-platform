@@ -34,6 +34,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 | **GST on commission** | Whether GST is added to the commission a seller pays, or is inside it | Off by default. It starts with the first order placed while Mondapac is registered for GST |
+| **Sellers closed for buying over GST** | Whether buyers can buy from a seller whose GST status is not settled, and what a later difference with the business register does | Yes. It starts as "Buyers can buy". See [Sellers closed for buying](/admin/sellers/gst-status-and-buying/) |
 | **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
 | **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
@@ -113,6 +114,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
 | Changes how GST on commission is worked out | 3 days after you decide it |
+| Can close more stores for buying over GST | 3 days after you decide it |
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |

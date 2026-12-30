@@ -16,7 +16,6 @@ import {
   RecordingOutbox,
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
-import { InMemoryTaxRegistrations } from '../../../../../test/support/sellers-tax-registration-fakes';
 import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -212,6 +211,16 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       await expect(sweep()).rejects.toThrow('read failed');
       expect(told()).toEqual([]);
     });
+
+    it('fails the run, and tells nobody, when the rule is only the last good answer', async () => {
+      approve();
+      gate.fresh = false;
+      await expect(sweep()).rejects.toThrow('cannot be read');
+      expect(told()).toEqual([]);
+      gate.fresh = true;
+      await sweep();
+      expect(told()).toHaveLength(1);
+    });
   });
 
   describe('sellers.own-buying-status', () => {
@@ -307,14 +316,14 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
   });
 
   it('sellers.tax-readiness counts by the topic and says whether the count is in force', async () => {
-    const taxRecords = new InMemoryTaxRegistrations();
+    const closedWhen = { warn: 2, close: 5 };
     const asked: unknown[] = [];
     const readiness = new TaxReadinessRead(allowed, {
       unitOfWork: new TransactionalUnitOfWork([]),
       taxRecords: {
         readiness: (...args) => {
           asked.push(args[2]);
-          return taxRecords.readiness();
+          return Promise.resolve({ approved: 9, differs: 3, notChecked: 2, closedWhen });
         },
       },
       ...gate.ports(),
@@ -329,13 +338,15 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
         sellerId: null,
       }),
     );
-    expect(await readiness.execute(admin, {})).toMatchObject({ value: { enforced: true } });
+    expect(await readiness.execute(admin, {})).toMatchObject({
+      value: { enforced: true, closed: 2, closedWhen },
+    });
     gate.topicOpen = true;
     gate.on = false;
-    expect(await readiness.execute(admin, {})).toMatchObject({ value: { enforced: false } });
-    expect(asked).toEqual([
-      { unregisteredMaySell: false, differenceCloses: false },
-      { unregisteredMaySell: true, differenceCloses: false },
-    ]);
+    gate.closesForDifference = true;
+    expect(await readiness.execute(admin, {})).toMatchObject({
+      value: { enforced: false, closed: 5, closedWhen },
+    });
+    expect(asked).toEqual([false, true]);
   });
 });

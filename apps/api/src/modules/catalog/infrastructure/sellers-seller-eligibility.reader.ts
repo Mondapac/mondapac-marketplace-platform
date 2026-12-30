@@ -18,7 +18,7 @@ export class SellersSellerEligibilityReader
 
   async isEligible(context: CallContext, sellerId: Id<'Seller'>): Promise<boolean> {
     try {
-      const answer = await this.sellers.sellingEligibility(context, [sellerId]);
+      const answer = await this.sellers.sellingEligibility(context, [sellerId], 'approved');
       return answer.ok && answer.value.get(sellerId)?.approved === true;
     } catch {
       return false;
@@ -30,7 +30,7 @@ export class SellersSellerEligibilityReader
     sellerId: Id<'Seller'>,
   ): Promise<'eligible' | 'not-eligible' | 'unavailable'> {
     try {
-      const answer = await this.sellers.sellingEligibility(context, [sellerId]);
+      const answer = await this.sellers.sellingEligibility(context, [sellerId], 'approved');
       if (!answer.ok) {
         // A read that failed, or a gate that could not decide, is "wait and retry"; only a
         // plain denial or refusal is "not eligible".

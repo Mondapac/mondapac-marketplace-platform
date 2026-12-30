@@ -44,6 +44,7 @@ import type { StoreCertificateLabels } from '../ports/store-certificate-labels';
 import { PublishedStoreSellerId } from './published-store-seller-id.use-case';
 import { PublishedStoreCards } from './published-store-cards.use-case';
 import { PublishedStoreSlugs } from './published-store-slugs.use-case';
+import { PublishedStoreSlugsSystem } from './published-store-slugs-system.use-case';
 import { PublishedStoreDirectory } from './published-store-directory.use-case';
 import type { StoredActivityAssignment } from '../../domain/seller-business-activities';
 
@@ -88,6 +89,7 @@ describe.each([
   let storeImages: InMemoryStoreImages;
   let objectStore: MapObjectStore;
   let slugs: PublishedStoreSlugs;
+  let slugsForJobs: PublishedStoreSlugsSystem;
   let cards: PublishedStoreCards;
   let directory: PublishedStoreDirectory;
   let activities: Map<string, StoredActivityAssignment>;
@@ -234,6 +236,7 @@ describe.each([
     sellerIdRead = new PublishedStoreSellerId(gate, deps);
     imageRead = new PublishedStoreImageRead(gate, { ...deps, objectStore });
     slugs = new PublishedStoreSlugs(gate, deps);
+    slugsForJobs = new PublishedStoreSlugsSystem(gate, deps);
     cards = new PublishedStoreCards(gate, deps);
     activities = new Map();
     activityReads = 0;
@@ -893,6 +896,18 @@ describe.each([
       failStores = true;
 
       expect(await slugs.execute(anonymous(), { sellerIds: [a] })).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+    });
+
+    it('tells a job to try again while the buying rule cannot be read, and never a shorter list', async () => {
+      const a = addStore('alpha-market', 'Alpha', '2026-01-10T00:00:00Z');
+      const job = testCallContext(market(), 'system', 'store-system-abcd');
+      buyingGate.on = true;
+      buyingGate.fresh = false;
+      expect(await slugs.execute(anonymous(), { sellerIds: [a] })).toEqual(ok(new Map()));
+      expect(await slugsForJobs.execute(job, { sellerIds: [a] })).toEqual({
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
