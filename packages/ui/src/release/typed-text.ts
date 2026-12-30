@@ -3,6 +3,8 @@ import { hasUnsavedChanges } from '../settings/unsaved-changes-guard.tsx';
 // Which fields of this page the reader changed. A search box and a password do not count: losing them
 // loses no work.
 const NOT_WORK = new Set(['search', 'password', 'hidden', 'submit', 'button']);
+// Their `value` differs from `defaultValue` also when nobody touched them.
+const NO_TEXT = new Set(['checkbox', 'radio', 'color', 'range']);
 const edited = new Set<Element>();
 
 function note(field: EventTarget | null): void {
@@ -21,7 +23,8 @@ export function noteTypedText(): () => void {
   const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
     'input, textarea',
   );
-  for (const field of fields) if (field.value !== field.defaultValue) note(field);
+  for (const field of fields)
+    if (!NO_TEXT.has(field.type) && field.value !== field.defaultValue) note(field);
   document.addEventListener('input', onInput, true);
   return () => {
     document.removeEventListener('input', onInput, true);

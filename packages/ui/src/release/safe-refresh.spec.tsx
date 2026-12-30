@@ -75,12 +75,17 @@ it('counts text that was typed before the script of the page had started', () =>
   cleanup();
   const field = document.createElement('textarea');
   document.body.append(field);
+  const untouched = ['checkbox', 'radio', 'color', 'range'].map((type) =>
+    Object.assign(document.createElement('input'), { type }),
+  );
+  document.body.append(...untouched);
   field.value = 'half a sentence';
   const stop = noteTypedText();
   expect(hasTypedText()).toBe(true);
   field.remove();
   expect(hasTypedText()).toBe(false);
   stop();
+  for (const input of untouched) input.remove();
 });
 
 it('refreshes a page with typed text while the server runs the same build', async () => {
