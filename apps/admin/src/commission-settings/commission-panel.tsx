@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatMinor } from '../shipping/money.ts';
 import { startInMarket } from '../tax/rates.ts';
+import { CATEGORIES_HREF } from './category-types.ts';
 import { DecisionHistory, NextChangeDialog } from './change-parts.tsx';
 import { CommissionCancelDialog, CommissionChangeDialog } from './commission-dialogs.tsx';
 import { PAYOUT_SETTINGS } from './payout-numbers.tsx';
@@ -71,6 +72,11 @@ export function CommissionPanel({
   const { safety } = page;
 
   const sources: readonly (readonly [string, string, string])[] = [
+    [
+      'categories',
+      t('other.categories-now', { count: page.categoriesWithDifference }),
+      CATEGORIES_HREF,
+    ],
     [
       'own-rate',
       t('other.own-rate-now', { count: page.sellersWithOwnRate }),

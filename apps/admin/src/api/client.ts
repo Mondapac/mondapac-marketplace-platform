@@ -43,6 +43,8 @@ export interface ApiFailure {
     readonly total?: number;
     /** `commission-payouts.seller-changes-pending`: the first of the `total` sellers in the way. */
     readonly sellers?: readonly { readonly id: string; readonly name: string | null }[];
+    /** `commission-payouts.category-change-pending`: the category whose waiting change is in the way. */
+    readonly category?: { readonly id: string; readonly path: string };
     /** `memberships.grant-limit`: the members one admin may give a plan in a day, and today's. */
     readonly limit?: number;
     readonly used?: number;

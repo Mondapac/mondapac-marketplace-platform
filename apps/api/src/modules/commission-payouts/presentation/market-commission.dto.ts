@@ -121,6 +121,8 @@ export class MarketCommissionBody {
   })
   versions!: MarketCommissionVersionBody[];
   @ApiProperty() sellersWithOwnRate!: number;
+  @ApiProperty({ description: 'With a commission difference of their own in force.' })
+  categoriesWithDifference!: number;
   @ApiProperty({ description: 'Whether commission rewards may be given and used.' })
   rewardsAllowed!: boolean;
   @ApiProperty({ type: SafetyLimitsBody, description: 'Limits that change with a release only.' })
@@ -247,6 +249,7 @@ export const marketCommissionBody = (view: MarketCommissionView): MarketCommissi
     cancelled: cancelled === null ? null : { ...cancelled, at: cancelled.at.toString() },
   })),
   sellersWithOwnRate: view.sellersWithOwnRate,
+  categoriesWithDifference: view.categoriesWithDifference,
   rewardsAllowed: view.rewardsAllowed,
   safety: {
     ...view.safety,

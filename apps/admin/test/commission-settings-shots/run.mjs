@@ -60,6 +60,14 @@ const sellerHold = async (page) => {
   await page.getByRole('button', { name: 'Schedule' }).waitFor();
 };
 const sellerView = (page) => press(page, /^View the next change/);
+/** A category chosen in the window that adds one, with its points. */
+const addCategory = async (page) => {
+  await press(page, 'Add category');
+  await page.getByRole('combobox', { name: /^Category/ }).click();
+  await page.getByRole('option', { name: 'Pantry > Dates' }).click();
+  await page.getByLabel('Commission of this category').selectOption('higher');
+  await page.getByLabel(/^Points/).fill('2.5');
+};
 /** Each picture: its name, the case of main.tsx and what is opened first. */
 const shots = [
   ['open', 'open'],
@@ -123,6 +131,38 @@ const shots = [
     },
   ],
   ['diff', 'diff'],
+  ['categories', 'categories'],
+  ['categories-none', 'categories-none'],
+  ['categories-read', 'categories-read'],
+  [
+    'categories-pick',
+    'categories-none',
+    async (page) => {
+      await press(page, 'Add category');
+      await page.getByRole('combobox', { name: /^Category/ }).click();
+    },
+  ],
+  ['categories-add', 'categories-none', addCategory],
+  ['categories-change', 'categories', (page) => press(page, 'Change Meat and poultry')],
+  [
+    'categories-review',
+    'categories-none',
+    async (page) => {
+      await addCategory(page);
+      await press(page, 'Check change');
+      await page.getByRole('button', { name: 'Schedule' }).waitFor();
+    },
+  ],
+  ['categories-view', 'categories', (page) => press(page, /^View the next change/)],
+  [
+    'categories-cancel',
+    'categories',
+    async (page) => {
+      await press(page, /^View the next change/);
+      await press(page, /^Cancel change/);
+    },
+  ],
+  ['categories-history', 'categories', (page) => press(page, 'History')],
 ];
 const wanted = process.argv[3]?.split(',');
 for (const [name, variant, act] of shots) {
@@ -146,8 +186,9 @@ for (const [name, variant, act] of shots) {
     );
     await page
       .getByRole('heading', {
-        name: /^(Commission and payouts|Commission|Payout terms|What changed)$/,
+        name: /^(Commission and payouts|Commission by category|Commission|Payout terms|What changed)$/,
       })
+      .first()
       .waitFor();
     await act?.(page);
     await page.waitForTimeout(150);

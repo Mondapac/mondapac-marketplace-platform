@@ -22,7 +22,7 @@ import {
 import { MarketCommissionCancelled, MarketCommissionScheduled } from '../domain/audit';
 import { coursesWith, differencesInUse } from '../domain/category-difference';
 import type { ExclusiveCommissionRule } from '../domain/commission';
-import type { DatedValue } from '../domain/market-commission';
+import { valueAt, type DatedValue } from '../domain/market-commission';
 import { MarketCommissionDecided, type MARKET_COMMISSION_DECISIONS } from '../domain/events';
 import {
   chainAt,
@@ -272,6 +272,8 @@ export interface MarketCommissionView {
   readonly settings: readonly MarketCommissionSettingView[];
   readonly versions: readonly MarketCommissionVersionView[];
   readonly sellersWithOwnRate: number;
+  /** The categories with a difference of their own in force. */
+  readonly categoriesWithDifference: number;
   /** Whether commission rewards (seller referral) may be given and used in this Market. */
   readonly rewardsAllowed: boolean;
   readonly safety: SafetyLimits;
@@ -300,11 +302,12 @@ export async function viewMarketCommission(
           live: await deps.versions.live(market),
           history: await deps.versions.history(market, HISTORY_LIMIT),
           ownRate: (await deps.sellerSettings.havingOwn(market, SELLER_RATE_SETTING, now)).size,
+          differences: await deps.versions.categoryDifferences(market),
         }),
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { live, history, ownRate } = read.value;
+    const { live, history, ownRate, differences } = read.value;
     const names = await deps.names.namesOf(
       context,
       history.flatMap(({ scheduledBy, cancelled }) =>
@@ -359,6 +362,9 @@ export async function viewMarketCommission(
         ];
       }),
       sellersWithOwnRate: ownRate,
+      categoriesWithDifference: [...differences.values()].filter(
+        (versions) => valueAt(versions, now) !== null,
+      ).length,
       rewardsAllowed,
       safety: deps.safety.of(market),
     });

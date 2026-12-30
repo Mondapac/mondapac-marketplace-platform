@@ -1488,6 +1488,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         ],
         versions: [],
         sellersWithOwnRate: 2,
+        categoriesWithDifference: 0,
         rewardsAllowed: false,
         safety: {
           largestTransfer: { amount: 500000n, currency },

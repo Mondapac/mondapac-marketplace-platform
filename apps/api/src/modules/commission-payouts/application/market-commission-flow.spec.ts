@@ -229,6 +229,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       { setting: 'dispute-lead-days', value: { leadDays: first.disputeLeadDays }, next: null },
     ]);
     expect(shown).toMatchObject({ currency, timeZone, versions: [], sellersWithOwnRate: 1 });
+    expect(shown).toMatchObject({ categoriesWithDifference: 0 });
     expect(shown.safety).toEqual(new ConfigSafetyLimits(markets).of(market));
   });
 

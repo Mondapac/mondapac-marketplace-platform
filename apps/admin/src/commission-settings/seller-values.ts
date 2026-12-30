@@ -23,6 +23,8 @@ export interface SellerValue {
   /** What a change follows: sent back with one. */
   readonly versionId: string | null;
   readonly next: NextSellerValue | null;
+  /** A commission rate: the general one is higher or lower in some categories. */
+  readonly categoriesDiffer?: boolean;
   /** The waiting change of the general value. */
   readonly marketNext: { readonly number: number; readonly startsAt: string } | null;
 }
@@ -46,6 +48,8 @@ export interface SellerValuePreview {
   readonly startsAt: string;
   readonly earliestDay: string;
   readonly tooEarly: boolean;
+  /** A commission rate: the general one is higher or lower in some categories. */
+  readonly categoriesDiffer?: boolean;
   /** What the two-step code is asked for. */
   readonly subject: string;
 }

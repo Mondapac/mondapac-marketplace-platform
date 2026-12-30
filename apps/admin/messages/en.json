@@ -11878,7 +11878,7 @@
         "ship-to-retention": "Delivery address retention,privacy,personal data",
         "wallet": "Store credit,gift credit,credit cap,balance cap,credit expiry,promotional credit",
         "refund-limits": "Seller refund caps,refund cap",
-        "commission-payouts": "commission,rate,fee,take rate,exclusive customers,payout,transfer limit",
+        "commission-payouts": "commission,rate,fee,take rate,exclusive customers,payout,transfer limit,category commission,commission by category",
         "lists": "Lists,pagination,page numbers",
         "business-details": "Company,legal name,trading name,ABN,address,business address,footer,copyright",
         "seller-sign-up": "Registration,register,new sellers,open,closed,sign up,application,answer,review time,business days",
@@ -12458,6 +12458,10 @@
     "exclusive": "For a new exclusive customer",
     "exclusive-same": "The same rate",
     "own-note": "Changes of the general rate do not reach this seller while it has its own rate.",
+    "categories-general": "In some categories this seller pays more or less than the general rate.",
+    "categories-own": "The differences by category do not reach this seller while it has its own rate.",
+    "categories-page": "Commission by category",
+    "categories-review": "The general rate is higher or lower in some categories. An own rate is the same in every category. The waiting time counts these categories too.",
     "view-next": "View the next change",
     "give": "Set an own rate",
     "change": "Change the rate",
@@ -18481,7 +18485,7 @@
       "connection-changed": "A key of {service, select, google_sign_in {<strong>Google sign-in</strong>} facebook_sign_in {<strong>Facebook sign-in</strong>} abn_lookup {<strong>ABN Lookup</strong>} mapbox_maps {<strong>Mapbox maps</strong>} mapbox_search {<strong>Mapbox address search</strong>} claude_bedrock {<strong>Claude on Amazon Bedrock</strong>} claude_anthropic {<strong>Claude at Anthropic</strong>} mondapac_intelligence {<strong>Mondapac Intelligence</strong>} stripe {<strong>Stripe</strong>} stripe_webhooks {<strong>Stripe webhooks</strong>} mondapac_drive {<strong>Mondapac Drive</strong>} uber_direct {<strong>Uber Direct</strong>} zoom2u {<strong>Zoom2u</strong>} doordash_drive {<strong>DoorDash Drive</strong>} auspost {<strong>Australia Post</strong>} amazon_ses {<strong>Amazon SES</strong>} other {<strong>an outside service</strong>}} was {action, select, saved {saved} replaced {replaced} restored {put back to the one before} removed {removed} leaked {marked as leaked and erased} confirmed {confirmed as our own} other {changed}}. If nobody in your team meant it, check who can change connections",
       "mail-delivery-problem": "{problem, select, staff_address {An <strong>email to a colleague</strong> bounced or was marked as spam. Check the email addresses in Settings, Admins} account_list {<strong>Amazon's own block list</strong> stopped an email. Ask a developer to switch that list off} other {<strong>Bounces and complaints</strong> no longer reach us from Amazon. Ask a developer to connect them again}}",
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
-      "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
+      "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} category_difference {the commission of a category} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
       "seller-rate-change": "{decision, select, cancelled {A change of <strong>one seller’s commission rate</strong> was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s commission rate</strong> is scheduled}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
@@ -29606,6 +29610,9 @@
         "now": "Now",
         "set-in": "Set in"
       },
+      "categories": "Rates by category",
+      "categories-now": "{count, plural, =0 {None} one {# category} other {# categories}}",
+      "categories-page": "Commission by category",
       "own-rate": "Sellers with their own rate",
       "own-rate-now": "{count, plural, =0 {None} one {# seller} other {# sellers}}",
       "own-rate-page": "Sellers",
@@ -29643,7 +29650,66 @@
       "unavailable": "The commission settings cannot be reached now. Nothing was saved. Try again soon.",
       "unknown": "Something went wrong. Nothing was saved. Try again.",
       "seller-changes": "{total, plural, one {# seller has a planned change that would get too little notice. Cancel it first on the seller’s page, under Money, or wait until it starts.} other {# sellers have a planned change that would get too little notice. Cancel those first on each seller’s page, under Money, or wait until they start.}}",
-      "seller-unnamed": "Seller {number}"
+      "seller-unnamed": "Seller {number}",
+      "category-not-found": "This category is no longer in use. Choose another one.",
+      "category-pending": "A change of “{category}” already waits, and this one depends on it. Cancel that one first, or wait until it starts."
+    },
+    "categories": {
+      "title": "Commission by category",
+      "list-title": "Categories with a difference",
+      "about": "The points are added to the general rate, now {rate}, or taken off it. The products below a category carry its difference too, unless a category nearer to them has its own.",
+      "general-next": "The general rate changes to {rate} from {at}. The differences stay as they are.",
+      "own-rate": "{count, plural, =0 {No seller has its own rate now. A seller with its own rate pays that rate in every category.} one {# seller has its own rate and pays it in every category.} other {# sellers have their own rate and pay it in every category.}}",
+      "add": "Add category",
+      "empty-title": "No category has a difference",
+      "empty-body": "Sellers pay the same rate in every category.",
+      "category": "Category",
+      "category-help": "The main category of a product decides its commission.",
+      "category-choose": "Choose a category",
+      "category-required": "Choose a category.",
+      "search": "Search categories",
+      "no-results": "No category found",
+      "has-next": "A change is planned",
+      "not-in-use": "Not in use",
+      "never": "Not yet",
+      "with-rate": "{value} ({rate})",
+      "value": {
+        "higher": "{count, plural, one {{points} point higher} other {{points} points higher}}",
+        "lower": "{count, plural, one {{points} point lower} other {{points} points lower}}",
+        "general": "The general rate",
+        "none": "No difference of its own"
+      },
+      "add-title": "Add a category",
+      "change-title": "Change the commission of a category",
+      "review-title": "Check the commission of the category",
+      "same": "This is already the difference of the category. Change it, or close the window.",
+      "pays-now": "Sellers pay {rate} now.",
+      "kind": "Commission of this category",
+      "kind-choose": "Choose…",
+      "kind-required": "Choose how the commission compares with the general rate.",
+      "kind-option": {
+        "higher": "Higher than the general rate",
+        "lower": "Lower than the general rate",
+        "general": "The general rate, whatever the category above has",
+        "none": "No difference of its own: follow the category above",
+        "none-top": "No difference: the general rate"
+      },
+      "points": "Points",
+      "points-help": "With 2 points, a rate of 15% becomes 17% or 13%.",
+      "points-make": "With the general rate of {general} now, that makes {rate}.",
+      "points-invalid": "Enter points from 0.01 to {max}, with at most two decimals.",
+      "who": "It applies to orders placed from the start. Orders placed before it keep their rate.",
+      "notice": "A higher commission can start 30 days from now at the earliest, a lower one 3 days from now.",
+      "pays": "Sellers pay from the start",
+      "pays-change": "{after} instead of {before}",
+      "pays-same": "{rate}, as before",
+      "sellers": "{touched} of {all, plural, one {# seller has} other {# sellers have}} no rate of their own. It applies to them when they sell in this category.",
+      "below": "{count, plural, one {# category below it changes with it.} other {# categories below it change with it.}}",
+      "told-now": "Sellers without their own rate are told by email and in their panel when you schedule it.",
+      "told-later": "Sellers without their own rate are told in their panel on the day it starts.",
+      "cancel-body": "The change to “{value}” is set to start on {at}. If you cancel, it will not start, and “{now}” stays in force.",
+      "history-title": "History of the categories",
+      "history-empty": "No category had a difference until now."
     }
   },
   "law-rules": {
@@ -36868,6 +36934,28 @@
           {
             "label": "Payouts",
             "href": "/payouts"
+          }
+        ]
+      },
+      "settings-commission-payouts-categories": {
+        "title": "Commission by category",
+        "about": "The categories whose products cost sellers more or less than the general rate, and every change with its start.",
+        "good": [
+          "The points are added to the general rate or taken off it. When the general rate changes, the difference stays as it is.",
+          "The main category of a product counts. When that category has no difference, the nearest one above it does.",
+          "A seller with its own rate pays that rate in every category.",
+          "A higher commission starts 30 days after you schedule it, at the earliest, and sellers get an email the same day. A lower one starts 3 days after, at the earliest.",
+          "While a change waits, no change of a category above or below it can be planned.",
+          "A product that is moved to another category gets that category’s commission for new orders at once, without a notice to the seller."
+        ],
+        "related": [
+          {
+            "label": "Commission and payouts",
+            "href": "/settings/commission-payouts"
+          },
+          {
+            "label": "Categories",
+            "href": "/catalog/categories"
           }
         ]
       },

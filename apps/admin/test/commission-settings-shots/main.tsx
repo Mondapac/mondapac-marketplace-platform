@@ -2,7 +2,13 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import {
+  CATEGORY_PREVIEW,
+  NO_DIFFERENCES,
+  SOME_DIFFERENCES,
+} from '../category-differences-sample.ts';
 import { GENERAL_TERMS } from '../payout-terms-sample.ts';
+import { CategoriesPanel } from '../../src/commission-settings/categories-panel.tsx';
 import { CommissionPanel } from '../../src/commission-settings/commission-panel.tsx';
 import type { CommissionPage, CommissionPreview } from '../../src/commission-settings/types.ts';
 import { PayoutTermsCard } from '../../src/payouts/terms-card.tsx';
@@ -15,7 +21,8 @@ import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 // A throwaway page: Commission and payouts with a mocked relay. `?v=` picks the case: open, read (no
 // manage key), pending (a change waits), early (the start is too near), seller (the card on a seller's page),
 // held (sellers' own planned changes stand in the way), diff (the request of a seller's change),
-// rate, rate-general and rate-waits (the commission rate on a seller's page).
+// rate, rate-general and rate-waits (the commission rate on a seller's page), categories, categories-none and
+// categories-read (commission by category).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const pending = variant === 'pending' || variant === 'read';
 const value = { rateBps: 1600 };
@@ -91,6 +98,7 @@ const page: CommissionPage = {
       ]
     : [],
   sellersWithOwnRate: 14,
+  categoriesWithDifference: 2,
   rewardsAllowed: false,
   safety: {
     largestTransfer: { amount: '500000', currency: 'AUD' },
@@ -163,15 +171,17 @@ window.fetch = (input, init) => {
   }
   const body = typeof init?.body === 'string' ? init.body : '';
   const url = input instanceof Request ? input.url : input.toString();
-  const answer = url.includes('/commission-rate/')
-    ? ratePreview
-    : url.includes('/sellers/')
-      ? sellerPreview
-      : body.includes('leadDays')
-        ? deadline
-        : body.includes('payout-days')
-          ? payoutDays
-          : preview;
+  const answer = url.includes('/category-differences/')
+    ? CATEGORY_PREVIEW
+    : url.includes('/commission-rate/')
+      ? ratePreview
+      : url.includes('/sellers/')
+        ? sellerPreview
+        : body.includes('leadDays')
+          ? deadline
+          : body.includes('payout-days')
+            ? payoutDays
+            : preview;
   // What has to wait cannot start at once: the dialog then asks for its first day.
   const tooEarly = answer !== deadline && body.includes('"startsOn":null');
   return Promise.resolve(
@@ -186,12 +196,12 @@ const ratePreview: SellerValuePreview = {
     { startsAt: '2027-03-31T14:00:00Z', before: 1200, after: 1600 },
   ],
   ...{ direction: 'worse', noticeHours: 720, startsAt, earliestDay: '2027-01-27' },
-  ...{ tooEarly: false, subject: 's' },
+  ...{ tooEarly: false, subject: 's', categoriesDiffer: true },
 };
 const marketNext = { number: 1600, startsAt: '2027-03-31T14:00:00Z' };
 const waits = { id: 'r1', number: 1000, startsAt, cancellable: true, sellerTold: false };
 const rates = {
-  rate: sampleRate({ own: 1200, versionId: 'r0', marketNext }),
+  rate: sampleRate({ own: 1200, versionId: 'r0', marketNext, categoriesDiffer: true }),
   'rate-general': sampleRate(),
   'rate-waits': sampleRate(
     { own: 1200, versionId: 'r0', next: waits },
@@ -245,7 +255,13 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
     <StepUpProvider>
       <div className="p-4">
-        {rate !== undefined ? (
+        {variant.startsWith('categories') ? (
+          <CategoriesPanel
+            initial={variant === 'categories-none' ? NO_DIFFERENCES : SOME_DIFFERENCES}
+            canManage={variant !== 'categories-read'}
+            csrfToken="tok"
+          />
+        ) : rate !== undefined ? (
           <CommissionRateCard initial={rate} canEdit csrfToken="tok" />
         ) : variant === 'seller' ? (
           seller
