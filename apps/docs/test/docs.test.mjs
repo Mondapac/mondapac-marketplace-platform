@@ -345,7 +345,12 @@ test('a new page is in the menu of its folder without a line in a shared file', 
 });
 
 test('the samples stop unless the API uses the marked database', async () => {
-  const run = async ({ marker = 'ops-test', stored = 1, url = 'postgresql://localhost/x' }) => {
+  const run = async ({
+    marker = 'ops-test',
+    stored = 1,
+    url = 'postgresql://localhost/x',
+    reviewer = true,
+  }) => {
     const done = [];
     const db = {
       query: (sql, values) => {
@@ -362,7 +367,10 @@ test('the samples stop unless the API uses the marked database', async () => {
       },
       end: () => Promise.resolve(done.push('closed')),
     };
-    const state = { admin: { email: 'Admin@example.com', secret: 'x', accepted: true } };
+    const state = {
+      admin: { email: 'Admin@example.com', secret: 'x', accepted: true },
+      reviewer: { accepted: reviewer },
+    };
     const answer = adminOnMarkedDatabase(state, 'AU', {
       url,
       signIn: () => Promise.resolve(done.push('signed in') && 'session'),
@@ -376,6 +384,8 @@ test('the samples stop unless the API uses the marked database', async () => {
     assert.ok(answer instanceof Error);
     assert.deepEqual(done, ['opened', 'closed']);
   }
+  // Without the second admin the loader would invite one straight into DATABASE_URL.
+  assert.deepEqual((await run({ reviewer: false })).done, []);
   const elsewhere = await run({ stored: 0 });
   assert.match(elsewhere.answer.message, /another database/);
   const remote = await run({ url: 'postgresql://db.example.com/x' });

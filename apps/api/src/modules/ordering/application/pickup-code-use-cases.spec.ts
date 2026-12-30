@@ -507,6 +507,21 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       });
     });
 
+    it('keeps the promised time when the Market changes its grace afterwards', async () => {
+      refunds(true);
+      const { order, pickup } = await readyOrder();
+      const promised = await deadlines(order, pickup);
+      const rulesNow = await deps.policy.acceptanceRules(system);
+      deps = {
+        ...deps,
+        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+          acceptanceRules: () => Promise.resolve({ ...rulesNow!, readyGraceHours: 1 }),
+        }),
+      };
+      expect(promised.page).toHaveLength(1);
+      expect(await deadlines(order, pickup)).toEqual(promised);
+    });
+
     it('says nothing before ready and after the handover', async () => {
       refunds(true);
       vault.next = ['0427'];

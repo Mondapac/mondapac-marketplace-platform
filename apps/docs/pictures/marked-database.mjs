@@ -23,7 +23,10 @@ export async function adminOnMarkedDatabase(
   } = {},
 ) {
   assertLocalDevelopment({ urls: { API, MIGRATION_DATABASE_URL: url } });
-  if (!state.admin?.accepted) throw new Error('Run stack.sh up first: no sample admin yet');
+  // With both admins there, the loader's admin step never starts the operator command, which writes to
+  // DATABASE_URL and not through the API.
+  if (!state.admin?.accepted || !state.reviewer?.accepted)
+    throw new Error('Run stack.sh up first: no sample admins yet');
   const db = await open(url);
   try {
     await assertDatabaseMarker(db);

@@ -39,7 +39,7 @@ If nobody is at home, write **Delivery instructions** with your address, for exa
 The code proves that you got your order. Show it only at the store, never on the phone or in a message. Mondapac never asks for it.
 :::
 
-The email and the page of the order say until when you can collect it, for example "Please collect it by Friday 1 January 2027 at 3:00 pm AEST". If you do not come in time, we cancel that part and you get all your money back. The code then no longer works.
+The email and the page of the order say until when you can collect it. The email writes, for example: "Please collect it by Friday 1 January 2027 at 3:00 pm AEST". If you do not come in time, we cancel that part and you get all your money back. The code then no longer works.
 
 ## Example
 
