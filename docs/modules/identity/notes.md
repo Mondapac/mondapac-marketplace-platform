@@ -472,6 +472,8 @@ The buyer site's Create account form is live (CUS-01, `ux.md` F1, A2 to A4):
   delayed event could then erase a new application. So `sellers` writes a lasting mark
   (`sellers.purged_applications`) with the deletion of the file, and the database refuses a new file for a
   marked seller. `seller.unknown` and `already-erased` both count as done (Hassan M1, Mojtaba L2).
+- Between the purge and the erasure `InviteSeller` (for an existing seller) and `AllowSellerReapply` ask `sellers` for
+  its mark (port `PURGED_APPLICATIONS`, bound by `SellerPurgeMarkBindingModule`) and answer `seller.unknown`.
 - A new read of `identity.seller_access` for "registered" sellers must also filter
   `erased_at IS NULL`; in the domain `SellerAccess.isRegistered` covers both.
 - Migration `20261225185400_identity_seller_access_erased`: one nullable column and a CHECK. Its

@@ -78,6 +78,7 @@ import { LINK_TARGETS, LINK_TOKENS } from './application/ports/link-secrets';
 import { ONE_TIME_LINK_REPOSITORY } from './application/ports/one-time-link.repository';
 import { PASSWORD_HASHER } from './application/ports/password-hasher';
 import { ROLE_GRANT_READER, type RoleGrantReader } from './application/ports/role-grant-reader';
+import { PURGED_APPLICATIONS } from './application/ports/purged-applications';
 import { ROLE_SEED } from './application/ports/role-seed';
 import {
   SELLER_ACCESS_REPOSITORY,
@@ -195,6 +196,7 @@ import { AcceptAgentInvitation } from './application/use-cases/accept-agent-invi
 import { AgentJoinAccount } from './application/use-cases/agent-join-account.use-case';
 import { FindAgentJoinInvitation } from './application/use-cases/find-agent-join-invitation.use-case';
 import { StartAgentInvitationAcceptance } from './application/use-cases/start-agent-invitation-acceptance.use-case';
+import { IDENTITY_SELLER_PURGE_MARK } from './contracts/seller-purge-mark.binding';
 import { IDENTITY_SIGN_IN_SWITCHES } from './contracts/sign-in-switches.binding';
 import { IDENTITY_AGENT_JOIN } from './contracts/agent-join.facade';
 import { AgentJoinFacadeImplementation } from './presentation/agent-join.facade';
@@ -471,6 +473,7 @@ const PORT = {
   sellerAccess: SELLER_ACCESS_REPOSITORY,
   decisions: ACCESS_DECISION_REPOSITORY,
   reapplyAllowances: REAPPLY_ALLOWANCE_REPOSITORY,
+  purgedApplications: PURGED_APPLICATIONS,
   reviewers: ACCESS_REVIEWERS,
   keyHolders: ADMIN_KEY_HOLDERS,
   memberships: SELLER_MEMBERSHIP_REPOSITORY,
@@ -2736,6 +2739,7 @@ function useCaseProvider<D, U>(
     // Sellers design R-7: the way out of the re-application limit, and its mail.
     useCaseProvider(AllowSellerReapply, {
       unitOfWork: true,
+      purgedApplications: true,
       sellerAccess: true,
       reapplyAllowances: true,
       accounts: true,
@@ -2826,6 +2830,7 @@ function useCaseProvider<D, U>(
       policy: true,
     }),
     useCaseProvider(InviteSeller, {
+      purgedApplications: true,
       teamAccess: true,
       seed: true,
       unitOfWork: true,
@@ -3289,6 +3294,8 @@ function useCaseProvider<D, U>(
     STEP_UP_CONSUMER_SOURCE,
     // Bound by settings' SignInSwitchesBindingModule (settings keeps the switches).
     IDENTITY_SIGN_IN_SWITCHES,
+    // Bound by sellers' SellerPurgeMarkBindingModule (sellers keeps the mark).
+    IDENTITY_SELLER_PURGE_MARK,
   ],
 })
 export class IdentityModule {}

@@ -89,6 +89,11 @@ function setUp(
   options: { readonly invitations?: (base: InvitationRepository) => InvitationRepository } = {},
 ) {
   const fakes = new IdentityFakes();
+  /** Sellers whose application `sellers` has purged. */
+  const purged = new Set<Id<'Seller'>>();
+  const wasPurged = jest.fn((_context: unknown, sellerId: Id<'Seller'>) =>
+    Promise.resolve(purged.has(sellerId)),
+  );
   const clock = new FixedClock(START);
   const ids = new SequenceIdGenerator(clock);
   const units: (UnitOfWorkOptions | undefined)[] = [];
@@ -129,8 +134,11 @@ function setUp(
     fakes,
     clock,
     units,
+    purged,
+    wasPurged,
     invite: new InviteSeller(gate, {
       ...common,
+      purgedApplications: { wasPurged },
       roles: fakes.roleRepository,
       sellerAccess: fakes.sellerAccessRepository,
       teamAccess: fakes.teamAccessRepository,
@@ -367,6 +375,31 @@ describe.each(TEST_MARKETS)(
           error: { code: 'invitation.already-pending' },
         });
       });
+    });
+
+    it('invites nobody to a seller whose application was purged, also before its access is erased', async () => {
+      const s = setUp();
+      await seeded(s);
+      const first = await issuedAndMailed(s);
+      const { sellerId } = s.fakes.invitations.get(first.invitationId)!;
+      const again = () =>
+        s.invite.execute(admin, {
+          email: 'another@example.com',
+          displayName: NAME,
+          sellerId,
+          origin: ORIGIN,
+        });
+      const audits = s.fakes.audits.length;
+      // Registered and without a member: it could have a new owner.
+      await expect(again()).resolves.toMatchObject({
+        error: { code: 'invitation.already-pending' },
+      });
+      s.wasPurged.mockRejectedValueOnce(new Error('sellers is down'));
+      await expect(again()).rejects.toThrow('sellers is down');
+      s.purged.add(sellerId!);
+      await expect(again()).resolves.toEqual({ ok: false, error: { code: 'seller.unknown' } });
+      expect(s.fakes.audits).toHaveLength(audits);
+      expect(s.fakes.invitations.size).toBe(1);
     });
 
     describe('the invitation mail counters (6.8; Hassan M1)', () => {
