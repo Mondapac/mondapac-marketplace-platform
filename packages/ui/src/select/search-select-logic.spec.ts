@@ -63,6 +63,8 @@ describe('filterOptions', () => {
       'कार',
     ]);
     expect(filterOptions([o('कमी')], 'काम')).toEqual([]);
+    // The dot under a letter is often left out.
+    expect(filterOptions([o('ताज़ा')], 'ताजा')).toHaveLength(1);
   });
 
   it('finds a phrase with a joiner, a space or nothing between its parts', () => {

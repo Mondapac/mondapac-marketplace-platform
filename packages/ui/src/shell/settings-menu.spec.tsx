@@ -80,6 +80,11 @@ describe('settings menu data', () => {
     expect(filterSettingsMenu(groups, 'zzz')).toEqual([]);
     expect(filterSettingsMenu(groups, '  ')).toEqual(groups);
   });
+
+  it('finds a Persian phrase typed with a space for its joiner', () => {
+    const persian = [{ ...groups[0]!, label: 'روش\u200Cهای پرداخت' }];
+    expect(filterSettingsMenu(persian, 'روش های پرداخت')).toHaveLength(1);
+  });
 });
 
 describe('Sidebar in settings mode', () => {

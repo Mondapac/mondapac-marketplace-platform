@@ -27,9 +27,12 @@ const SAME_LETTERS: Readonly<Record<string, string>> = {
   '\u06D5': 'ه',
 };
 
-/** Accents and Arabic vowel signs; not every mark, because in Hindi they are the vowels themselves. */
+/**
+ * Accents, Arabic vowel signs, and the Hindi dot that many people leave out. Not every mark: in Hindi
+ * most of them are the vowels.
+ */
 const ACCENTS =
-  /[\u0300-\u036F\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]/gu;
+  /[\u0300-\u036F\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u093C]/gu;
 
 /**
  * Lower case and without accents, so "café" is found by "cafe"; the same for the joiners, the Arabic
