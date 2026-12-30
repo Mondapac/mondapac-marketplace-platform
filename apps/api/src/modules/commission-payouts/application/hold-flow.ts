@@ -214,6 +214,9 @@ export async function listPayoutHolds(
 export type HoldEventFailure =
   { readonly code: 'validation.failed' } | { readonly code: 'commission-payouts.try-again' };
 
+export type PayoutReviewHoldFailure =
+  HoldEventFailure | { readonly code: 'commission-payouts.unavailable' };
+
 const idOf = <K extends string>(value: unknown): Id<K> | null => {
   const parsed = typeof value === 'string' ? parseId<K>(value) : null;
   return parsed !== null && parsed.ok ? parsed.value : null;
@@ -247,7 +250,8 @@ export async function placeSellerSuspendedHold(
  * `sellers.payout-account-notice-due.v1`, notice `review` (lawyer's answer 8): places a system
  * `admin-review` hold on the whole seller, once per case. The seller has no payout account, so nothing
  * was paid anyway; the hold keeps it so while a person reviews the case, also when the account becomes
- * ready meanwhile. Only an admin releases it.
+ * ready meanwhile. Only an admin releases it. A review that ended before the event came holds nothing;
+ * when sellers cannot say so, the delivery is retried.
  */
 export async function placePayoutReviewHold(
   deps: CommissionPayoutsDependencies,
@@ -257,10 +261,13 @@ export async function placePayoutReviewHold(
     readonly sellerId: unknown;
     readonly caseId: unknown;
   },
-): Promise<Result<'placed' | 'already-placed', HoldEventFailure>> {
+): Promise<Result<'placed' | 'already-placed' | 'not-in-review', PayoutReviewHoldFailure>> {
   const sellerId = idOf<'Seller'>(input?.sellerId);
   const caseId = idOf<'SellerPayoutAccountCase'>(input?.caseId);
   if (sellerId === null || caseId === null) return err({ code: 'validation.failed' });
+  const inReview = await deps.sellers.inPayoutReview(context, sellerId, caseId);
+  if (inReview === 'unavailable') return err({ code: 'commission-payouts.unavailable' });
+  if (!inReview) return ok('not-in-review');
   return placeSystemHold(deps, context, input.delivery, {
     sellerId,
     reason: 'admin-review',

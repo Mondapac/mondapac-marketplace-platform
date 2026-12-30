@@ -58,7 +58,13 @@ export default async function PayoutAccountPage({
         csrfToken={page.session.csrfToken}
         canManage={page.session.permissionKeys.includes(PAYOUT_MANAGE_PERMISSION)}
         back={stripe === 'return' || stripe === 'refresh' ? stripe : null}
-        notice={<PayoutAccountNotice permissionKeys={page.session.permissionKeys} onAccountPage />}
+        notice={
+          <PayoutAccountNotice
+            permissionKeys={page.session.permissionKeys}
+            onAccountPage
+            accountReady={page.account.status === 'enabled'}
+          />
+        }
       />
     </SellerShell>
   );

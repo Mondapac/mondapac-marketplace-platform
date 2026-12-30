@@ -30,7 +30,7 @@ export class PrismaPayoutAccountCaseRepository implements PayoutAccountCaseRepos
           sellerId: row.sellerId as Id<'Seller'>,
           openedAt: toInstant(row.openedAt),
           dueAt: toInstant(row.dueAt),
-          reviewAt: toInstant(row.reviewAt),
+          reviewAt: orNull(row.reviewAt, toInstant),
           timeZone: row.timeZone,
           stops: row.stops,
           checking: row.checking,
@@ -53,7 +53,7 @@ export class PrismaPayoutAccountCaseRepository implements PayoutAccountCaseRepos
           tenantId: market.tenantId,
           openedAt: toDate(opened.openedAt),
           dueAt: toDate(opened.dueAt),
-          reviewAt: toDate(opened.reviewAt),
+          reviewAt: orNull(opened.reviewAt, toDate),
           toldAt: orNull(opened.toldAt, toDate),
           remindedAt: orNull(opened.remindedAt, toDate),
           stoppedNoticeAt: orNull(opened.stoppedNoticeAt, toDate),
@@ -93,6 +93,18 @@ export class PrismaPayoutAccountCaseRepository implements PayoutAccountCaseRepos
   ): Promise<boolean> {
     const { count } = await this.#table(market).updateMany({
       where: { marketId: market.marketId, sellerId, id, version, ...OPEN },
+      data: { closedAt: toDate(at), version: version + 1 },
+    });
+    return count === 1;
+  }
+
+  async closeUntold(
+    market: MarketContext,
+    { id, sellerId, version }: Pick<PayoutAccountCase, 'id' | 'sellerId' | 'version'>,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const { count } = await this.#table(market).updateMany({
+      where: { marketId: market.marketId, sellerId, id, version, toldAt: null, ...OPEN },
       data: { closedAt: toDate(at), version: version + 1 },
     });
     return count === 1;

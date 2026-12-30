@@ -13,6 +13,7 @@ import {
   type BadgeTone,
   type StepUpCodeOutcome,
 } from '@mondapac/ui';
+import { useRouter } from 'next/navigation';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
@@ -62,6 +63,7 @@ export function PayoutAccountView({
   readonly notice?: ReactNode;
 }) {
   const t = useTranslations('payout');
+  const router = useRouter();
   const locale = useLocale();
   const zone = useTimeZone();
   const [account, setAccount] = useState(initial);
@@ -118,6 +120,8 @@ export function PayoutAccountView({
     if (result.ok) {
       setAccount(result.body);
       toast.success(t('checked'));
+      // The notice above comes from the server: it follows the new state.
+      router.refresh();
     } else if (result.failure.status === 401) window.location.assign('/session-ended');
     else setCheckFailed(true);
   }

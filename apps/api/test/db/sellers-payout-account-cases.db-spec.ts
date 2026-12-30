@@ -106,12 +106,15 @@ describe.each(TEST_MARKETS)('payout account cases in %s (database)', (code) => {
     expect(await inUnit(() => cases.close(market, next, DUE))).toBe(true);
     expect(await inUnit(() => cases.close(market, { ...next, version: 3 }, DUE))).toBe(false);
     expect(await openOf(sellerId)).toBeNull();
-    const second = caseOf(sellerId, { toldAt: null });
+    const second = caseOf(sellerId, { toldAt: null, reviewAt: null });
     expect(await inUnit(() => cases.add(market, second))).toBe(true);
     // Told: the first stamp counts, and the version stays for the job.
     await inUnit(() => cases.told(market, second, NOW));
     await inUnit(() => cases.told(market, second, DUE));
     expect(await openOf(sellerId)).toEqual({ ...second, toldAt: NOW });
+    // Told since the job read it: it is not replaced.
+    expect(await inUnit(() => cases.closeUntold(market, second, DUE))).toBe(false);
+    expect(await openOf(sellerId)).not.toBeNull();
   });
 
   it('closes the open cases of this Market in steps', async () => {
@@ -193,6 +196,10 @@ describe.each(TEST_MARKETS)('payout account cases in %s (database)', (code) => {
     [`stopped_notice_at = opened_at`, 'payout_account_cases_stopped_notice_at_check'],
     [`stopped_notice_at = due_at, told_at = NULL`, 'payout_account_cases_stop_was_told_check'],
     [`review_notice_at = review_at`, 'payout_account_cases_review_after_stop_check'],
+    [
+      `stopped_notice_at = due_at, review_notice_at = review_at, review_at = NULL`,
+      'payout_account_cases_review_notice_at_check',
+    ],
     [
       `stopped_notice_at = due_at, review_notice_at = due_at`,
       'payout_account_cases_review_notice_at_check',

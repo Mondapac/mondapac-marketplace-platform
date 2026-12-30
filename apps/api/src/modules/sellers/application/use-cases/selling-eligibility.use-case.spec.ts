@@ -260,6 +260,7 @@ describe.each([
       sellerApprovedCultures: undefined as never,
       sellerApprovedCulturesSystem: undefined as never,
       mapSellerList: undefined as never,
+      payoutAccountReviewOpen: undefined as never,
       mapSellerExport: undefined as never,
     });
   });

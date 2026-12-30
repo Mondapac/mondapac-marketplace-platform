@@ -3,7 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { EventDelivery } from '../../../../platform/events/event-delivery';
-import type { MailTransport } from '../../../../platform/mail/mail-transport';
+import { MailSendError, type MailTransport } from '../../../../platform/mail/mail-transport';
 import type { MailTextsReader } from '../../../../platform/mail/texts/mail-texts-in-force';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { isPastDue, type PayoutAccountNotice } from '../../domain/payout-account-case';
@@ -36,7 +36,11 @@ export interface SendPayoutAccountMailInput {
 
 /** Why there was nothing to send. */
 export type PayoutAccountMailSkipped =
-  'case.not-open' | 'account.not-missing' | 'notice.out-of-date' | 'recipient.none';
+  | 'case.not-open'
+  | 'account.not-missing'
+  | 'notice.out-of-date'
+  | 'recipient.none'
+  | 'recipient.blocked';
 
 export type SendPayoutAccountMailOutput =
   | { readonly code: 'payout-account-mail.sent' }
@@ -55,7 +59,7 @@ const logger = new Logger('SendPayoutAccountMail');
  * event: nobody reads that its sales stop when they do not, and nobody is written to who has finished
  * meanwhile. The mail names no amount and no bank or Stripe detail. It is sent before the delivery is
  * marked, so a failure is retried and, rarely, a mail goes out twice. The first mail is stamped on the
- * case: without that stamp new sales never stop.
+ * case: without that stamp new sales never stop. An address that refuses mail was not told.
  */
 export class SendPayoutAccountMail extends UseCase<
   SendPayoutAccountMailInput,
@@ -154,12 +158,20 @@ export class SendPayoutAccountMail extends UseCase<
       },
       await deps.mailTexts.inForce(market),
     );
-    await deps.transport.send({
-      ...composed,
-      to,
-      from: deps.mailPolicy.sender(market),
-      marketId: market.marketId,
-    });
+    try {
+      await deps.transport.send({
+        ...composed,
+        to,
+        from: deps.mailPolicy.sender(market),
+        marketId: market.marketId,
+        whenBlocked: 'fail',
+      });
+    } catch (error) {
+      if (error instanceof MailSendError && error.code === 'mail.recipient-blocked') {
+        return 'recipient.blocked';
+      }
+      throw error;
+    }
     return null;
   }
 }

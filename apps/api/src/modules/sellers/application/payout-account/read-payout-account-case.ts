@@ -35,7 +35,7 @@ export interface PayoutAccountCaseView {
     readonly told: boolean;
     /** When a person was asked to review the case; null: not yet. */
     readonly reviewSince: Temporal.Instant | null;
-    /** When a person will be asked; null where nothing stops. */
+    /** When a person will be asked; null: not planned, or not while Stripe checks. */
     readonly reviewAt: Temporal.Instant | null;
   } | null;
 }
@@ -75,7 +75,13 @@ export async function payoutAccountCaseViewOf(
       pastDue: isPastDue(open, now),
       told: open.toldAt !== null,
       reviewSince: open.reviewNoticeAt,
-      reviewAt: stops ? open.reviewAt : null,
+      reviewAt:
+        stops &&
+        !checking &&
+        open.reviewAt !== null &&
+        now.epochMilliseconds < open.reviewAt.epochMilliseconds
+          ? open.reviewAt
+          : null,
     },
   };
 }

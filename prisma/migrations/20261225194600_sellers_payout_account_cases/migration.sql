@@ -18,7 +18,7 @@ CREATE TABLE "sellers"."payout_account_cases" (
     "seller_id" UUID NOT NULL,
     "opened_at" TIMESTAMPTZ(6) NOT NULL,
     "due_at" TIMESTAMPTZ(6) NOT NULL,
-    "review_at" TIMESTAMPTZ(6) NOT NULL,
+    "review_at" TIMESTAMPTZ(6),
     "time_zone" TEXT NOT NULL,
     "stops" BOOLEAN NOT NULL,
     "checking" BOOLEAN NOT NULL,
@@ -47,7 +47,8 @@ ALTER TABLE "sellers"."payout_account_cases"
   ADD CONSTRAINT "payout_account_cases_review_at_check" CHECK ("review_at" > "due_at"),
   ADD CONSTRAINT "payout_account_cases_reminded_at_check" CHECK ("reminded_at" >= "opened_at"),
   ADD CONSTRAINT "payout_account_cases_stopped_notice_at_check" CHECK ("stopped_notice_at" >= "due_at"),
-  ADD CONSTRAINT "payout_account_cases_review_notice_at_check" CHECK ("review_notice_at" >= "review_at"),
+  ADD CONSTRAINT "payout_account_cases_review_notice_at_check" CHECK (
+    "review_notice_at" IS NULL OR ("review_at" IS NOT NULL AND "review_notice_at" >= "review_at")),
   -- told_at and closed_at have no lower bound: other nodes stamp them by their own clocks.
   ADD CONSTRAINT "payout_account_cases_stop_was_told_check" CHECK (
     "stopped_notice_at" IS NULL OR "told_at" IS NOT NULL),
@@ -86,9 +87,9 @@ ALTER TABLE "settings"."law_rule_versions"
       WHEN jsonb_typeof("values") <> 'object' THEN false
       ELSE "values" - 'whenMissing' - 'stopDays' - 'reminderDays' - 'reviewDays' = '{}'::jsonb
         AND COALESCE("values" -> 'whenMissing' IN ('"nothing"', '"remind-only"', '"stop-sales"'), false)
-        AND "settings"."law_rule_number_fits"("values" -> 'stopDays', 30, 365)
+        AND "settings"."law_rule_number_fits"("values" -> 'stopDays', 30, 88)
         AND "settings"."law_rule_number_fits"("values" -> 'reminderDays', 1, 29)
-        AND "settings"."law_rule_number_fits"("values" -> 'reviewDays', 60, 730)
+        AND "settings"."law_rule_number_fits"("values" -> 'reviewDays', 60, 89)
         AND ("values" ->> 'reviewDays')::numeric > ("values" ->> 'stopDays')::numeric
     END);
 

@@ -15,7 +15,7 @@ const policy = (answer: unknown) => {
 
 describe('FacadePayoutAccountPolicy', () => {
   it('takes the rule in force', async () => {
-    const values = { whenMissing: 'stop-sales', stopDays: 45, reminderDays: 5, reviewDays: 90 };
+    const values = { whenMissing: 'stop-sales', stopDays: 45, reminderDays: 5, reviewDays: 89 };
     const { asked, rule } = policy(ok({ values, versionId: null }));
     expect(await rule()).toEqual(values);
     expect(asked).toEqual([[context, 'seller-payout-account']]);

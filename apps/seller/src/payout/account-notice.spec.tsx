@@ -59,6 +59,25 @@ describe('the notice of a missing payout account', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
+  it('asks nothing more once the account is ready, and says when buyers can buy again', () => {
+    for (const state of ['asked', 'stopped'] as const) {
+      cleanup();
+      const { container } = render(
+        <NextIntlClientProvider locale="en-AU" messages={messages}>
+          <PayoutAccountNoticeBanner
+            asked={{ ...asked, state }}
+            isOwner
+            onAccountPage
+            accountReady
+          />
+        </NextIntlClientProvider>,
+      );
+      expect(container.textContent).toBe(
+        state === 'asked' ? '' : `${copy.ready}${copy['ready-body']}`,
+      );
+    }
+  });
+
   it('shows nothing when nothing is asked, while Stripe checks, or for an unknown answer', () => {
     const { state, inReview, ...details } = asked;
     expect(inReview).toBe(false);

@@ -43,6 +43,12 @@ export interface PayoutAccountCaseRepository {
     open: Pick<PayoutAccountCase, 'id' | 'sellerId' | 'version'>,
     at: Temporal.Instant,
   ): Promise<boolean>;
+  /** As `close`, and false when the seller was told meanwhile: that stamp raises no version. */
+  closeUntold(
+    market: MarketContext,
+    open: Pick<PayoutAccountCase, 'id' | 'sellerId' | 'version'>,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
   /** The first mail went out; the first time counts. Nothing when the case has ended. */
   told(
     market: MarketContext,

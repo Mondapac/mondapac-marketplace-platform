@@ -674,5 +674,7 @@ they run in the worker, a few times a month. The package itself: docs/modules/re
 ## The hold of a review without a payout account (lawyer's answer 8, 2026-12-30)
 
 `commission-payouts.place-payout-review-hold` listens to `sellers.payout-account-notice-due.v1` and acts on the notice `review` only: a system hold
-`admin-review` on the whole seller, `source_ref` = the case, once per case. An admin releases it by hand (`isReleasableByHand`), nothing else does. The rule
+`admin-review` on the whole seller, `source_ref` = the case, once per case, and only while sellers says that the case is in review. An admin releases it by hand, nothing else does.
+`isReleasableByHand` is now true for every system `admin-review` hold, also one of the money check or a late transfer; Held money does not yet show
+which it is (FE-20261230-held-money-admin-review-source). The rule
 that leads to it is off by default: docs/modules/sellers/notes.md, "Sellers without a payout account".

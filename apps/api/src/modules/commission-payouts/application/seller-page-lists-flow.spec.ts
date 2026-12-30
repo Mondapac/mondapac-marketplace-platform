@@ -107,7 +107,10 @@ describe.each([['AU'], ['ZZ']] as const)('the seller page lists in market %s', (
       ledger: sums as LedgerRepository,
       lists,
       policy,
-      sellers: { exists: () => Promise.resolve(sellerKnown) },
+      sellers: {
+        exists: () => Promise.resolve(sellerKnown),
+        inPayoutReview: () => Promise.resolve(false),
+      },
       probes: { [HOLD_ROW_KEYS[0]]: release },
       sheetWriter: new ExceljsSheetWriter(),
       clock: new FixedClock(T0),

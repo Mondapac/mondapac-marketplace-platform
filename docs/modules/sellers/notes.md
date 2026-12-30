@@ -769,11 +769,13 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 
 - **The rule** `seller-payout-account` (ADR-0076; `nothing`, `remind-only` or `stop-sales`; stop after 30 days, a reminder 7 days before, review
   after 60) starts as `nothing` in every Market: a release writes to nobody, stops nobody and holds nothing. The terms promise 30 and 60 days, so
-  the rule takes no fewer.
+  the rule takes no fewer; and they promise to pay from day 90, so no review is planned, and no hold placed, from day 90 after the first paid order
+  (`review_at` is null for a seller found too late).
 - **The case** is a row of `sellers.payout_account_cases`, one open per seller. What the seller was told (`due_at`, `review_at`, zone) never
   changes. Rules in `domain/payout-account-case.ts`.
 - **The days** count from the first paid seller order that was not cancelled (`ordering.firstPaidOrders`). A seller found more than 48 hours after it
-  (the rule was switched on, or a working account was lost) gets all its days from the opening of the case.
+  (the rule was switched on, or a working account was lost) gets all its days from the opening of the case. A seller that could not be told (no owner, or an address that refuses mail) is asked
+  again after a week with fresh days.
 - **Who has no account** says `payments.accountStandings` from its stored state, without a Stripe call: `present` (enabled, also in the waiting time after
   a bank change), `checking` (nothing for the seller to do: no mail, no stop, no review), `missing`. Sellers cannot import payments or ordering, so
   `SellerPayoutAccountModule` binds the reader at start.
@@ -781,8 +783,8 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   `sellers.payout-account-notice-due.v1` (`asked`, `reminder`, `stopped`, `review`) in the unit of its stamp. The owner's mail says what is true when it
   leaves. A read that fails ends the run and changes nothing.
 - **The stop is read live** by `sellingEligibility` from the open case and the rule (reason `no-payout-account`), only for a seller that was told
-  (`told_at`). A milder rule opens at once; an account that became ready opens when the job closes the case. `approved` stays true.
-- **The review:** commission-payouts places a system hold `admin-review` on the whole seller, once per case. Only an admin releases it, on Held money. It does
+  (`told_at`). When Stripe asks for more after a check and the days are over, `stopped` is told again. A milder rule opens at once; an account that became ready opens when the job closes the case. `approved` stays true.
+- **The review:** commission-payouts asks `payoutAccountReviewOpen` (the event may be late), then places a system hold `admin-review` on the whole seller, once per case. Only an admin releases it, on Held money. It does
   not end with the case or at day 90, so a person has to release it by then to keep the promise of the terms (FE-20261230-payout-review-hold-day-90).
 - **Watch the log** `sellers.buying-gate.payout-account-rule-failed`: while it lasts, stopped sellers sell to buyers again.
 - **Before `stop-sales`:** publish the Seller terms without "The stop of sales after 30 days and the review after 60 days are not in use yet." (section 3

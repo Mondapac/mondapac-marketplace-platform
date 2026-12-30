@@ -2,6 +2,7 @@ import { Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   payoutAccountStepOf,
+  reviewMayHold,
   stopsNewSales,
   type PayoutAccountCase,
   type PayoutAccountRule,
@@ -50,7 +51,7 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
       ...change,
     });
   const DUE = open().dueAt;
-  const REVIEW = open().reviewAt;
+  const REVIEW = dueAfter(PAID, 60, zone);
   const NONE = { kind: 'none' };
 
   it('counts the days from the first paid order, also when it is found hours later', () => {
@@ -70,8 +71,25 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
     const now = PAID.add({ hours: 24 * 200 });
     expect(step({ now })).toMatchObject({
       kind: 'open',
-      next: { dueAt: dueAfter(now, 30, zone), reviewAt: dueAfter(now, 60, zone) },
+      next: { dueAt: dueAfter(now, 30, zone), reviewAt: null },
     });
+  });
+
+  it('plans no review that could hold payouts from day 90 after the first paid order', () => {
+    const at = (days: number) => {
+      const planned = step({ now: PAID.add({ hours: 24 * days }) });
+      return planned.kind === 'open' ? planned.next.reviewAt : undefined;
+    };
+    expect(at(20)).toEqual(dueAfter(PAID.add({ hours: 24 * 20 }), 60, zone));
+    expect(at(40)).toBeNull();
+    const end = dueAfter(PAID, 90, zone);
+    expect(reviewMayHold(PAID, zone, end.subtract({ seconds: 1 }))).toBe(true);
+    expect(reviewMayHold(PAID, zone, end)).toBe(false);
+    // Stripe checked until day 90: the review does not start any more.
+    expect(step({ open: open({ stoppedNoticeAt: DUE }), now: end })).toEqual(NONE);
+    expect(step({ open: open({ stoppedNoticeAt: DUE, reviewAt: null }), now: REVIEW })).toEqual(
+      NONE,
+    );
   });
 
   it.each([
@@ -102,13 +120,20 @@ describe.each(['Australia/Brisbane', 'Pacific/Auckland'])('the step for a seller
       notice: null,
       next: { checking: false, dueAt: DUE },
     });
+    // The seller knew of the stop, so it hears that sales stopped again.
+    const known = { ...paused.next, stoppedNoticeAt: DUE };
+    expect(step({ open: known, now: REVIEW })).toMatchObject({
+      kind: 'change',
+      notice: 'stopped',
+      next: { checking: false },
+    });
   });
 
-  it('never stops a seller that was not told, and starts its days again after two', () => {
+  it('never stops a seller that was not told, and starts its days again after a week', () => {
     const untold = open({ toldAt: null });
     expect(stopsNewSales(untold, REVIEW)).toBe(false);
-    expect(step({ open: untold, now: PAID.add({ hours: 47 }) })).toEqual(NONE);
-    for (const now of [PAID.add({ hours: 48 }), REVIEW]) {
+    expect(step({ open: untold, now: PAID.add({ hours: 167 }) })).toEqual(NONE);
+    for (const now of [PAID.add({ hours: 168 }), REVIEW]) {
       expect(step({ open: untold, now })).toMatchObject({
         kind: 'open',
         replaces: untold,

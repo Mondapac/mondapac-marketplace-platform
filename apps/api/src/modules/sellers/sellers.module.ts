@@ -179,6 +179,7 @@ import {
 } from './application/ports/terms-requests';
 import { FollowPayoutAccounts } from './application/use-cases/follow-payout-accounts.use-case';
 import { OwnPayoutAccountCase } from './application/use-cases/own-payout-account-case.use-case';
+import { PayoutAccountReviewOpen } from './application/use-cases/payout-account-review-open.use-case';
 import { PayoutAccountCaseRead } from './application/use-cases/payout-account-case-read.use-case';
 import { SendPayoutAccountMail } from './application/use-cases/send-payout-account-mail.use-case';
 import {
@@ -1677,6 +1678,10 @@ const REVIEW_DECISION_PORTS = {
       mailTexts: true,
       mailPolicy: true,
     }),
+    useCaseProvider(PayoutAccountReviewOpen, {
+      ...PAYOUT_ACCOUNT_CASE_PORTS,
+      payoutAccountFacts: true,
+    }),
     useCaseProvider(OwnPayoutAccountCase, PAYOUT_ACCOUNT_CASE_PORTS),
     useCaseProvider(PayoutAccountCaseRead, { ...PAYOUT_ACCOUNT_CASE_PORTS, files: true }),
     // Tax section PR 4.1: what a seller reports about its own registration.
@@ -2628,6 +2633,7 @@ const REVIEW_DECISION_PORTS = {
         publishedStoreRead: PublishedStoreRead,
         carrierPickup: CarrierPickupRead,
         invoiceIdentity: InvoiceIdentityRead,
+        payoutAccountReviewOpen: PayoutAccountReviewOpen,
         rebookCarrierPickup: RebookCarrierPickupRead,
         buyerPickupAddress: BuyerPickupAddressRead,
         pickupPostcodes: PickupPostcodes,
@@ -2689,6 +2695,7 @@ const REVIEW_DECISION_PORTS = {
           publishedStoreRead,
           carrierPickup,
           invoiceIdentity,
+          payoutAccountReviewOpen,
           rebookCarrierPickup,
           buyerPickupAddress,
           pickupPostcodes,

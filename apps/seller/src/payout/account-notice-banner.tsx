@@ -13,16 +13,26 @@ export function PayoutAccountNoticeBanner({
   asked,
   isOwner,
   onAccountPage = false,
+  accountReady = false,
 }: {
   readonly asked: PayoutAccountAsked;
   readonly isOwner: boolean;
   /** The account is right below: no link to it. */
   readonly onAccountPage?: boolean;
+  /** The account works now, and the case ends within about 15 minutes: nothing is asked any more. */
+  readonly accountReady?: boolean;
 }) {
   const t = useTranslations('payout.notice');
   const locale = useLocale();
   const { state, stops, pastDue, inReview } = asked;
   const stopped = state === 'stopped';
+  if (accountReady) {
+    return stopped ? (
+      <Banner tone="info" title={t('ready')}>
+        {t('ready-body')}
+      </Banner>
+    ) : null;
+  }
   const willStop = stops && !pastDue;
   const lastDay = new Date(Date.parse(asked.dueAt) - 1).toISOString();
   return (

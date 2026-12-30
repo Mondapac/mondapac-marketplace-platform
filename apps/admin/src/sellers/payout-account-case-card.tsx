@@ -67,7 +67,7 @@ export function PayoutAccountCaseCard({
           {canSeeHeldMoney && view.details !== null && view.details.reviewSince !== null ? (
             <p className="m-0">
               <Link
-                className="text-link underline"
+                className="inline-flex min-h-11 items-center font-medium text-link underline"
                 href={`/held-money?sellerId=${encodeURIComponent(sellerId)}`}
               >
                 {t('open-held')}

@@ -4253,6 +4253,10 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "sellers.payout-account-review-open",
+    "rule": "system"
+  },
+  {
     "name": "sellers.phone-notifications-on",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

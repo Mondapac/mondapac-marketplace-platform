@@ -6,6 +6,11 @@ import { dueAfter, TOLD_WITHIN } from './terms-request';
 // sales stop, and not the day a person reviews its case. `payments` knows the account and `ordering` the
 // first paid order; this is only what follows from them. No money is held or released here.
 
+/** The Seller terms promise to pay from this day after the first paid order, once the account is ready: no review holds payouts then. */
+const PAID_FROM_DAYS = 90;
+/** A seller that could not be told within this time is asked again, with all its days. */
+const ASK_AGAIN_AFTER = { hours: 7 * 24 } as const;
+
 /** What follows when the payout account is missing, and after how many days. */
 export interface PayoutAccountRule {
   readonly whenMissing: 'nothing' | 'remind-only' | 'stop-sales';
@@ -30,8 +35,8 @@ export interface PayoutAccountCase {
   readonly openedAt: Temporal.Instant;
   /** The first moment after the last day to finish the account, in `timeZone`. */
   readonly dueAt: Temporal.Instant;
-  /** When a person reviews the case. */
-  readonly reviewAt: Temporal.Instant;
+  /** When a person reviews the case; null: never, it would hold payouts longer than promised. */
+  readonly reviewAt: Temporal.Instant | null;
   readonly timeZone: string;
   /** The seller was told that its new sales stop at `dueAt`. */
   readonly stops: boolean;
@@ -46,7 +51,7 @@ export interface PayoutAccountCase {
   readonly version: number;
 }
 
-/** What the seller is told, each at most once per case. */
+/** What the seller is told, each once per case; `stopped` again when sales stop again after a check by Stripe. */
 export const PAYOUT_ACCOUNT_NOTICES = ['asked', 'reminder', 'stopped', 'review'] as const;
 export type PayoutAccountNotice = (typeof PAYOUT_ACCOUNT_NOTICES)[number];
 
@@ -64,6 +69,13 @@ export const stopsNewSales = (
   open: Pick<PayoutAccountCase, 'dueAt' | 'stops' | 'checking' | 'toldAt'>,
   now: Temporal.Instant,
 ): boolean => open.stops && !open.checking && open.toldAt !== null && isPastDue(open, now);
+
+/** A review may still hold the payouts of a seller whose first paid order was paid then. */
+export const reviewMayHold = (
+  firstPaidAt: Temporal.Instant,
+  timeZone: string,
+  at: Temporal.Instant,
+): boolean => !reached(dueAfter(firstPaidAt, PAID_FROM_DAYS, timeZone), at);
 
 export type PayoutAccountStep =
   | { readonly kind: 'none' }
@@ -111,18 +123,19 @@ export function payoutAccountStepOf(situation: PayoutAccountSituation): PayoutAc
   const checking = standing === 'checking';
   const stops = rule.whenMissing === 'stop-sales';
   const untold =
-    open !== null && open.toldAt === null && reached(open.openedAt.add(TOLD_WITHIN), now);
+    open !== null && open.toldAt === null && reached(open.openedAt.add(ASK_AGAIN_AFTER), now);
   // New sales stop only for a seller that was told so with all its days: a new case, not a change.
   if (open === null || (stops && !open.stops) || untold) {
     if (checking) return { kind: 'none' };
     const from = reached(firstPaidAt.add(TOLD_WITHIN), now) ? now : firstPaidAt;
+    const reviewAt = dueAfter(from, rule.reviewDays, timeZone);
     return {
       kind: 'open',
       replaces: open,
       next: {
         openedAt: now,
         dueAt: dueAfter(from, rule.stopDays, timeZone),
-        reviewAt: dueAfter(from, rule.reviewDays, timeZone),
+        reviewAt: reviewMayHold(firstPaidAt, timeZone, reviewAt) ? reviewAt : null,
         timeZone,
         stops,
         checking: false,
@@ -140,7 +153,9 @@ export function payoutAccountStepOf(situation: PayoutAccountSituation): PayoutAc
     return { kind: 'change', next: { ...next, stops: false }, notice: null };
   }
   if (open.checking !== checking) {
-    return { kind: 'change', next: { ...next, checking }, notice: null };
+    const stopsAgain =
+      open.checking && open.stoppedNoticeAt !== null && stopsNewSales({ ...open, checking }, now);
+    return { kind: 'change', next: { ...next, checking }, notice: stopsAgain ? 'stopped' : null };
   }
   if (checking || open.toldAt === null) return { kind: 'none' };
   if (isPastDue(open, now)) {
@@ -148,7 +163,10 @@ export function payoutAccountStepOf(situation: PayoutAccountSituation): PayoutAc
     if (open.stoppedNoticeAt === null) {
       return { kind: 'change', next: { ...next, stoppedNoticeAt: now }, notice: 'stopped' };
     }
-    return open.reviewNoticeAt === null && reached(open.reviewAt, now)
+    return open.reviewNoticeAt === null &&
+      open.reviewAt !== null &&
+      reached(open.reviewAt, now) &&
+      reviewMayHold(firstPaidAt, open.timeZone, now)
       ? { kind: 'change', next: { ...next, reviewNoticeAt: now }, notice: 'review' }
       : { kind: 'none' };
   }

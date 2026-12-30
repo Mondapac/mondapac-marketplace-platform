@@ -26,8 +26,9 @@ export type ReleaseReason = (typeof RELEASE_REASONS)[number];
 export type HoldOrigin = 'admin' | 'system';
 
 /**
- * Whether an admin ends this active hold by hand: one an admin placed, a suspended seller's, or the
- * review of a seller without a payout account (`admin-review`, placed by the system).
+ * Whether an admin ends this active hold by hand: one an admin placed, a suspended seller's, or any
+ * `admin-review` the system placed: a seller without a payout account, a check of the money, a late
+ * transfer. Each of them waits for a person.
  * The system's own holds (a dispute, a refund, a waiting period) end by themselves.
  */
 export const isReleasableByHand = (hold: {

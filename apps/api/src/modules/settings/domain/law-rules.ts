@@ -416,11 +416,11 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
   'seller-payout-account': {
     fields: [
       { name: 'whenMissing', options: ['nothing', 'remind-only', 'stop-sales'] },
-      // The Seller terms promise 30 and 60 days.
-      { name: 'stopDays', min: 30, max: 365 },
+      // The Seller terms promise 30 and 60 days, and no hold of a review from day 90.
+      { name: 'stopDays', min: 30, max: 88 },
       // Always inside the days until the stop.
       { name: 'reminderDays', min: 1, max: 29 },
-      { name: 'reviewDays', min: 60, max: 730 },
+      { name: 'reviewDays', min: 60, max: 89 },
     ],
     misfit: ({ stopDays, reviewDays }) => (reviewDays! > stopDays! ? null : 'reviewDays'),
     // A stronger step writes to sellers and may stop their sales; fewer days stop them sooner.

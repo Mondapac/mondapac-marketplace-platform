@@ -4501,22 +4501,22 @@
       "unavailable": "The state of the payout account could not be loaded.",
       "retry": "Try again",
       "state": {
-        "none": "Nothing to do",
+        "none": "Nothing asked",
         "asked": "Waiting for the seller",
         "checking": "Stripe is checking",
         "stopped": "Sales stopped"
       },
-      "none": "The seller has a payout account or no paid orders yet, or the rule about it is off.",
+      "none": "The seller has a payout account or no paid orders yet, or the rule about it is off. If its payouts were held for a review, they stay on hold until you release them in Held money.",
       "asked": "The seller has paid orders and no payout account. It was asked to set one up on {date}.",
       "reminder": "The last day is {date}. Nothing stops after it.",
       "stops": "The last day is {date}. After it, buyers can't buy from this seller until the account is ready.",
       "late": "The last day was {date}. The account is still not ready. Sales go on.",
       "late-not-told": "The last day was {date}. Sales go on, because the store owner has not been emailed.",
-      "checking": "The seller gave its details and Stripe is checking them. Sales go on meanwhile.",
+      "checking": "The seller gave its details and Stripe is checking them. Sales go on, and no new review starts meanwhile.",
       "stopped": "Buyers can't buy from this seller. The last day was {date}. Selling starts again within about 15 minutes after the account is ready.",
-      "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner.",
+      "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner and that the owner's email address works.",
       "review-from": "If the account is still missing on {date}, the seller's payouts are held for a review.",
-      "review": "In review since {date}. The seller's payouts are on hold until you release them, also when the account is ready before that. Release them at the latest 90 days after the first paid order: the Seller terms promise to pay then as soon as the account is ready.",
+      "review": "In review since {date}. The seller's payouts are on hold until you release them, even if the account is ready before that. Finish the review soon: from 90 days after the first paid order, the Seller terms promise to pay as soon as the account is ready.",
       "open-held": "Open Held money"
     },
     "seller-terms": {
@@ -30497,7 +30497,7 @@
         "name": "Sellers without a payout account",
         "about": "What happens when an approved seller has paid orders and no payout account. The starting value does nothing.",
         "effect-nothing": "Sellers are no longer reminded. Stores stopped by this rule can sell again at once. Payouts held for a review stay on hold until you release them.",
-        "effect-remind-only": "Within about 15 minutes of the start, the first sellers with paid orders and no payout account are reminded by email and in the seller panel. Stores stopped by this rule can sell again at once.",
+        "effect-remind-only": "Within about 15 minutes of the start, the first sellers with paid orders and no payout account are reminded by email and in the seller panel. Stores stopped by this rule can sell again at once. Payouts held for a review stay on hold until you release them.",
         "effect-stop-sales": "Within about 15 minutes of the start, the first sellers with paid orders and no payout account are told by email and in the seller panel. If the account is not ready in time, buyers can't buy from the seller, and later its payouts are held for your review.",
         "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
       },
@@ -30747,12 +30747,12 @@
       "stopDays": {
         "name": "Days until sales stop",
         "label": "Days until sales stop",
-        "help": "Full days after the first paid order, in the seller's own time zone. The Seller terms promise at least 30. If this rule starts later than that order, the seller gets all the days from then."
+        "help": "Full days after the first paid order, in the seller's own time zone. The Seller terms promise at least 30. If this rule starts later than that order, the seller gets all the days from then. With \"Remind sellers\" nothing stops: this only sets the last day that sellers are told."
       },
       "reviewDays": {
         "name": "Days until the review",
         "label": "Days until the review",
-        "help": "Counted from the same day, and more than the days until sales stop. The payouts of the seller are then held until you release them in Held money. The Seller terms promise at least 60."
+        "help": "Counted from the same day, and more than the days until sales stop. The payouts of the seller are then held until you release them in Held money. The Seller terms promise at least 60, and no hold for a review from day 90."
       },
       "whenTermsChange": {
         "name": "When a new version is published",

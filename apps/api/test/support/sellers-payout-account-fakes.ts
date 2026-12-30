@@ -80,6 +80,15 @@ export class InMemoryPayoutAccountCases implements PayoutAccountCaseRepository {
     return Promise.resolve(this.#write(market, own, ended) === 1);
   }
 
+  closeUntold(
+    market: MarketContext,
+    open: Pick<PayoutAccountCase, 'id' | 'version'>,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const told = this.rows.some((row) => row.id === open.id && row.toldAt !== null);
+    return told ? Promise.resolve(false) : this.close(market, open, at);
+  }
+
   told(
     market: MarketContext,
     open: Pick<PayoutAccountCase, 'id'>,

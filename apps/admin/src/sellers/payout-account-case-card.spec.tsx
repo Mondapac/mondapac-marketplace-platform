@@ -47,7 +47,7 @@ describe('the missing payout account of a seller', () => {
     expect(screen.getByText(/because the store owner has not been emailed/)).toBeTruthy();
     expect(screen.getByText(/has not gone out yet/)).toBeTruthy();
     expect(screen.queryByText(/still missing on/)).toBeNull();
-    show({ state: 'checking', details });
+    show({ state: 'checking', details: { ...details, reviewAt: null } });
     expect(screen.getByText(/Stripe is checking them/)).toBeTruthy();
   });
 
@@ -64,9 +64,10 @@ describe('the missing payout account of a seller', () => {
     expect(screen.queryByRole('link')).toBeNull();
   });
 
-  it('says that there is nothing to do, or that it could not be read', () => {
+  it('says that nothing is asked and a hold may stay, or that it could not be read', () => {
     show({ state: 'none', details: null });
-    expect(screen.getByText('Nothing to do')).toBeTruthy();
+    expect(screen.getByText('Nothing asked')).toBeTruthy();
+    expect(screen.getByText(/stay on hold until you release them/)).toBeTruthy();
     show(null);
     expect(screen.getByRole('alert')).toBeTruthy();
   });

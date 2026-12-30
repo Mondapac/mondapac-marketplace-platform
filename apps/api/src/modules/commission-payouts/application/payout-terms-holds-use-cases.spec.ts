@@ -130,6 +130,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       ...stores,
       authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
+        inPayoutReview: () => Promise.resolve(inReview),
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId === SELLER_A || sellerId === SELLER_B),
       },
@@ -141,6 +142,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
     };
   };
 
+  let inReview: boolean | 'unavailable' = true;
   beforeEach(() => {
     audit = new RecordingAudit();
     build(new ConfigPayoutTermsPolicy(markets));
@@ -339,6 +341,20 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
         sellerId: SELLER_A,
         caseId,
       });
+
+    beforeEach(() => {
+      inReview = true;
+    });
+
+    it('holds nothing when the review is over, and tries again when nobody can say', async () => {
+      inReview = false;
+      expect(await review(8)).toEqual(ok('not-in-review'));
+      inReview = 'unavailable';
+      expect(await review(9)).toEqual(err({ code: 'commission-payouts.unavailable' }));
+      expect(stores.holds.rows.size).toBe(0);
+      inReview = true;
+      expect(await review(9)).toEqual(ok('placed'));
+    });
 
     it('places one system hold on the whole seller, once per case', async () => {
       expect(await review(1)).toEqual(ok('placed'));

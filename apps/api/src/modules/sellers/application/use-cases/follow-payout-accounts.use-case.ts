@@ -179,8 +179,12 @@ export class FollowPayoutAccounts extends UseCase<void, FollowedPayoutAccounts, 
           return ok((await payoutAccountCases.close(market, step.open, now)) ? 'closed' : null);
         case 'open': {
           const { replaces } = step;
-          if (replaces !== null && !(await payoutAccountCases.close(market, replaces, now))) {
-            return ok(null);
+          if (replaces !== null) {
+            const closed =
+              replaces.toldAt === null
+                ? await payoutAccountCases.closeUntold(market, replaces, now)
+                : await payoutAccountCases.close(market, replaces, now);
+            if (!closed) return ok(null);
           }
           const opened = { id: ids.next<'SellerPayoutAccountCase'>(), sellerId, ...step.next };
           if (!(await payoutAccountCases.add(market, opened))) return ok(null);
