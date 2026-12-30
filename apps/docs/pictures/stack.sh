@@ -104,7 +104,9 @@ case "${1:-}" in
     MIGRATION_DATABASE_URL=$MIGRATION NODE_OPTIONS="$STAND_IN" node scripts/ops-data/index.mjs \
       --only admin,catalog,sellers,products,content,orders,reviews
     NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/busy-store.mjs
+    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/courier-day.mjs
     MIGRATION_DATABASE_URL=$MIGRATION node apps/docs/pictures/switches.mjs settings
+    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/admin-queues.mjs
     front_ends
     echo "Ready. Take the pictures with: node apps/docs/pictures/shoot.mjs"
     ;;

@@ -28,6 +28,9 @@ const SIGN_UP_SOURCES_CONTRACT_FILE =
 // identity's binding of the buyer sign-in switches: only settings' binding module sets them.
 const SIGN_IN_SWITCHES_BINDING_FILE =
   '^src/modules/identity/contracts/sign-in-switches\\.binding\\.ts$';
+// identity's binding of the purge mark: only sellers' binding module sets it.
+const SELLER_PURGE_MARK_BINDING_FILE =
+  '^src/modules/identity/contracts/seller-purge-mark\\.binding\\.ts$';
 const APPROVED_SELLER_ZONES_CONTRACT_FILE =
   '^src/modules/sellers/contracts/approved-seller-zones\\.contract\\.ts$';
 
@@ -762,6 +765,7 @@ module.exports = {
           AGENT_JOIN_CONTRACT_FILE,
           SIGN_UP_SOURCES_CONTRACT_FILE,
           SIGN_IN_SWITCHES_BINDING_FILE,
+          SELLER_PURGE_MARK_BINDING_FILE,
           INVENTORY_ORDERING_PORT_FILE,
           CULTURE_DEMOTE_PORT_FILE,
           ASSISTANT_ADMIN_NOTICE_CONTRACT_FILE,
@@ -1031,6 +1035,21 @@ module.exports = {
         ],
       },
       to: { path: SIGN_IN_SWITCHES_BINDING_FILE },
+    },
+    {
+      name: 'seller-purge-mark-binding-is-for-sellers',
+      comment:
+        "Only identity itself and sellers' binding module import identity's binding of the purge mark " +
+        '(IDENTITY_SELLER_PURGE_MARK): whoever binds it decides which sellers get no invitation and no ' +
+        "further application. identity's contracts index does not export it.",
+      severity: 'error',
+      from: {
+        pathNot: [
+          '^src/modules/identity/(?!(?:contracts/)?index\\.ts$)',
+          '^src/modules/sellers/seller-purge-mark-binding\\.module\\.ts$',
+        ],
+      },
+      to: { path: SELLER_PURGE_MARK_BINDING_FILE },
     },
     {
       name: 'approved-seller-zones-use-cases-stay-in-sellers-reader',

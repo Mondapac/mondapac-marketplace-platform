@@ -684,3 +684,6 @@ Design section 4.5 (owner decision 5 Dec 2026: phase 7 after photos).
   happened never shows under 5), so a daily difference never shows one buyer's answer. Closed calendar
   windows were the other option and were not chosen.
 
+- Signal codes in words (30 Dec 2026): the panel had no text for `delivered-too-fast`, `burst-of-new-reviewers`,
+  `same-address-as-seller` and `same-payment-fingerprint` and showed the code. A new signal code needs its text under
+  `reviews-moderation.signal` in `apps/admin/messages/en.json`.
