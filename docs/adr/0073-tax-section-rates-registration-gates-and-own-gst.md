@@ -501,3 +501,19 @@ Tax section PR 2.3.
    is in no total. Whether it is owed stays a question for the adviser.
 4. **The dashboard shows the same figure** through `ReportingKpiFacade.marketplaceOwnTax`, under the page's own protected key. A
    contract test names its one caller.
+
+## Addendum, 2026-12-30: which of Mondapac's costs are claimed back
+
+Tax section PR 3.6, Mondapac's own GST figures. The tax adviser answered question 19: the GST in courier invoices and in
+Stripe's fees is claimed back.
+
+1. **The answer is a law and tax rule** (ADR-0076), `own-tax-costs`, with a choice for each of the two kinds of cost. The report asks which
+   choice held on the day of each cost, so a change never moves the figures of the days before it.
+2. **It needs no notice.** It changes an estimate that admins read. No order, payout or document is made with it.
+3. **The adviser topics stay the gate.** A row whose answer is not confirmed waits, whatever the rule says.
+4. **Refunds and Mondapac's own income:** the choice `refunds` of `seller-registration-warning` now counts for Mondapac too, because it
+   is the same limit of the same law.
+5. **Net revenue does not change.** Mondapac's GST stands under it on Analytics > Finance as figures of their own, under the key of the
+   Tax report. Taking tax out of the delivery result and the fees needs the tax of each order's courier cost, which nobody records per order.
+6. **Still open for the adviser:** costs from before the registration (none is claimed today), and the GST of deliveries charged while
+   Mondapac was not registered (shown, in no total).

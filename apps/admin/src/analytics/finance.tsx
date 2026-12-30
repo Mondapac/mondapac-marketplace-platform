@@ -29,14 +29,16 @@ import {
 import { KPI_LAYOUT, useCommon } from '../dashboard/kpis.tsx';
 import { NetCard, netRevenueOf, useWithheld } from '../dashboard/net-revenue.tsx';
 import { listText } from '../shared/intl.ts';
+import { GstBeside, isZero, negated } from './finance-gst.tsx';
 import { analyticsHref } from './pages.ts';
 
 /**
  * What the Finance page reads of the KPI answer, and nothing else: net revenue, or the commission in
- * its place, by what the session may see.
+ * its place, by what the session may see. Beside net revenue it is Mondapac's own GST, too.
  */
 export const financeSections = (allowed: KpiAllowed): readonly KpiSectionName[] => [
   ...netRevenueSections(allowed),
+  ...(allowed.netRevenue && allowed.ownTax ? (['highlight-tax'] as const) : []),
   'payouts-on-hold',
   'dispute-rate',
 ];
@@ -184,17 +186,6 @@ const ONLY_WITH_AMOUNT: ReadonlySet<NetRevenuePart> = new Set([
   'platformDiscounts',
   'cashbackAndCredits',
 ]);
-
-const isZero = (money: KpiMoney): boolean => /^-?0+$/.test(money.amountMinor);
-
-const negated = (money: KpiMoney): KpiMoney => ({
-  ...money,
-  amountMinor: money.amountMinor.startsWith('-')
-    ? money.amountMinor.slice(1)
-    : isZero(money)
-      ? money.amountMinor
-      : `-${money.amountMinor}`,
-});
 
 /** The period of an answer, for a link to another page on the same days. */
 const selectionIn = ({ periodId, period }: AdminKpis): KpiSelection | undefined =>
@@ -347,6 +338,7 @@ export function NetBreakdownCard({ source, allowed }: CardProps) {
             {current.status === 'complete' || current.reason === 'too-few-orders' ? (
               <LeftOutNote coverage={current.coverage} />
             ) : null}
+            <GstBeside value={net.value} />
           </DashboardCard>
         );
       }}

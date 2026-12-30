@@ -45,6 +45,10 @@ export class OwnTaxRowBody {
   @ApiProperty() waitsForAdviser!: boolean;
   @ApiProperty({ description: 'Documents without a tax on record: in neither amount.' })
   missing!: number;
+  @ApiProperty({
+    description: 'Costs whose tax is not claimed back: in `net` in full, and in `tax` as 0.',
+  })
+  notClaimed!: number;
 }
 
 export class OwnTaxTotalsBody {
@@ -91,9 +95,10 @@ export class OwnTaxFiguresBody {
 export class OwnIncomeBody {
   @ApiProperty({ type: TaxReportRangeBody, description: 'The 12 months until today.' })
   days!: TaxReportRangeBody;
-  @ApiProperty({ description: 'Commission and delivery before refunds, without a tax owed on it.' })
+  @ApiProperty({ description: 'Commission and delivery, without a tax owed on it.' })
   income!: string;
-  @ApiProperty({ description: 'Refunded of it; not taken off.' }) refunded!: string;
+  @ApiProperty() refunded!: string;
+  @ApiProperty({ description: '`refunded` is off `income` already.' }) refundsTakenOff!: boolean;
   @ApiProperty({ type: String, nullable: true }) limit!: string | null;
   @ApiProperty({ enum: ['below', 'near', 'over'], nullable: true }) state!: string | null;
 }
@@ -265,6 +270,7 @@ function ownBody(own: OwnTaxReport): OwnTaxReportBody {
       days: { ...days },
       income: income.income.toString(),
       refunded: income.refunded.toString(),
+      refundsTakenOff: income.refundsTakenOff,
       limit: income.limit?.toString() ?? null,
       state: income.state,
     },

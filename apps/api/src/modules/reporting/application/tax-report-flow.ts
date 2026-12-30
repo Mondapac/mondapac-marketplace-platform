@@ -7,9 +7,11 @@ import { marketDayOf, type MarketDay } from '../domain/facts';
 import {
   hasFiguresWhileNotRegistered,
   isRefund,
+  ownCostDays,
   ownIncomeOf,
   ownTaxFigures,
   statusSpans,
+  type OwnTaxCosts,
   type OwnTaxReport,
 } from '../domain/own-tax-report';
 import type { DayRange, PeriodRefused } from '../domain/period';
@@ -120,6 +122,9 @@ export async function readOwnTax(
   // The owners' reads, before the unit (units do not nest).
   const openTopics = await sources.openTopics(context);
   const limit = first === undefined ? await sources.registrationLimit(context) : null;
+  // Only a registered day has costs to claim.
+  const costDays =
+    first === undefined ? [] : ownCostDays(await sources.costClaims(context), registered);
   const read = async (): Promise<Result<OwnTaxReport, never>> => {
     const history = await progress.historyOf(market, OWN_TAX_BACKFILL_KINDS);
     const supplies = (days: DayRange) => {
@@ -153,8 +158,13 @@ export async function readOwnTax(
     if (!isWhole && needsDays) {
       for (const span of registered) whileRegistered.push(...(await supplies(span)));
     }
-    signal?.throwIfAborted();
-    const costs = await ownTax.costs(market, registered);
+    const costs: OwnTaxCosts[] = [];
+    for (const { days, ...claims } of costDays) {
+      signal?.throwIfAborted();
+      costs.push({ ...claims, groups: await ownTax.costs(market, days) });
+    }
+    // An unknown fee leaves out nothing where none is claimed.
+    const claimsFees = costDays.some(({ cardFees }) => cardFees !== 'not-claimed');
     signal?.throwIfAborted();
     return ok({
       status: 'registered',
@@ -166,7 +176,9 @@ export async function readOwnTax(
         supplies: all,
         suppliesWhileRegistered: whileRegistered,
         costs,
-        ordersWithUnknownFees: await ownTax.ordersWithUnknownFees(market, range.to),
+        ordersWithUnknownFees: claimsFees
+          ? await ownTax.ordersWithUnknownFees(market, range.to)
+          : 0,
         openTopics,
       }),
     });

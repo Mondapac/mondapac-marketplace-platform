@@ -371,6 +371,7 @@ export const LAW_RULE_CODES = [
   'diet-reports',
   'platform-discount-tax',
   'commission-tax',
+  'own-tax-costs',
   'was-price',
   'marketing-mail',
   'points-notice',

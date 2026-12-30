@@ -31,6 +31,7 @@ export type LawRuleCode =
   | 'tax-year'
   | 'platform-discount-tax'
   | 'commission-tax'
+  | 'own-tax-costs'
   | 'was-price'
   | 'marketing-mail'
   | 'points-notice'

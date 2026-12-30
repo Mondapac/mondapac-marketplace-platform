@@ -1627,7 +1627,8 @@ The keys are protected, so only the Platform Administrator holds them. `highligh
   with that of a sale without a status outside the registered days,
   and it makes the figures incomplete. Whether it is owed is a question for the adviser.
 - **While not registered** the card shows the income of the last 12 months, whatever the period, beside the limit of the
-  rule `seller-registration-warning`, which is Mondapac's limit too. Refunds are not taken off and are said beside it.
+  rule `seller-registration-warning`, which is Mondapac's limit too. Refunds are said beside it, and are taken off
+  only when the rule's `refunds` says `subtracted` (`refundsTakenOff`).
   A tax charged while not registered is part of the income. The card adds `figures` when the period holds supplies of
   registered orders (refunds after the registration ended) or a charged delivery tax.
 - **A seller has one row per status** (`id` is `seller:status`), in its own zone's days. `known` says what the tax is worth:
@@ -1645,6 +1646,26 @@ The keys are protected, so only the Platform Administrator holds them. `highligh
 - **Exports** are audited with the period, the format and the number of rows, no name. `tax-report.not-ready` (409) when
   there is no figure; more than the Market's row limit is a 413.
 - **Release:** API and workers before the admin panel (an older API refuses `highlight-tax`).
+
+### Which costs are claimed back, and the figures beside Net revenue (tax section PR 3.6, 2026-12-30)
+
+- **The rule `own-tax-costs`** (ADR-0076) says whether the tax in courier invoices and in card and dispute fees is `claimed` or
+  `not-claimed`. The tax adviser's answer is `claimed` for both (AU). `OwnTaxSources.costClaims` reads the whole past of the rule, and
+  `ownCostDays` cuts the registered days by the choice that held, so **a cost keeps the choice of its own Market day**. A
+  change counts from the whole day it starts on. Days with the same choice are one read of `costs`, so there are as many
+  statements as different choices, usually one.
+- A cost that is not claimed is in `net` in full and in `tax` as 0; `notClaimed` counts them. Nothing of it can be missing, so a fee
+  without a tax on record, in another currency, or not known yet does not make the figures incomplete.
+- A Market without the rule: the tax in its costs is unknown, never claimed. A rule that cannot be read: no report.
+- The topic `costs` of the adviser still opens the rows: until it is confirmed they wait, whatever the rule says.
+- **Analytics > Finance** shows the same figures under the net revenue breakdown, for a viewer who holds
+  `reporting.tax-report.view` too. It asks the KPI section `highlight-tax`, so the tile, the block and the Tax page
+  cannot disagree. It is never a part of net revenue: the commission there is without tax, the delivery result and the fees
+  include it, and the two count on other days. It also stands while net revenue is withheld.
+- **Only one method is built, so these are no rules** (ADR-0076 1.5): accruals (a sale counts on the day it is paid), a refund counts
+  on its own day, and the adviser's topic of each row.
+- Net revenue without the tax in its parts is not built: FE-20261230-net-revenue-without-gst.
+- **Release:** as above, and no change of the rule before every API and worker node runs this version.
 
 ## The warning near the registration limit (tax section PR 4.2, 2026-12-27)
 

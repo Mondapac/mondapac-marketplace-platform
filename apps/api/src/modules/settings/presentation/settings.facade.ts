@@ -39,10 +39,18 @@ import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-secon
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-case';
 import type { ReadLawRuleSystem } from '../application/use-cases/read-law-rule-system.use-case';
-import type { LawRuleAnswer, SettingsFacade } from '../contracts/settings.facade';
+import type { ReadLawRuleTimeline } from '../application/use-cases/read-law-rule-timeline.use-case';
+import type { LawRuleAnswer, LawRuleSince, SettingsFacade } from '../contracts/settings.facade';
 import type { LawRule, LawRuleValues } from '../domain/law-rules';
 
 const logger = new Logger('SettingsFacade');
+
+/** The reader then does nothing the rule would have to allow: somebody has to hear of it. */
+const ruleUnavailable = ({ market, correlationId }: CallContext, rule: LawRule, error: unknown) =>
+  logger.error({
+    ...{ msg: 'settings.law-rule-unavailable', rule, marketId: market.marketId, correlationId },
+    error: error instanceof Error ? error.name : 'unknown',
+  });
 
 /** {@link SettingsFacade} on the settings use cases; a refusal or a throw is off (or
  * `multi-store` for the Cart mode). */
@@ -74,6 +82,7 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       readonly secondAdmin: ReadTaxSecondAdmin;
       readonly lawRule: ReadLawRule;
       readonly lawRuleSystem: ReadLawRuleSystem;
+      readonly lawRuleTimeline: ReadLawRuleTimeline;
     },
   ) {}
 
@@ -91,12 +100,18 @@ export class SettingsFacadeImplementation implements SettingsFacade {
         return ok<LawRuleAnswer<R>>({ values, versionId: value.versionId });
       }
     } catch (error) {
-      // The reader then does nothing the rule would have to allow: somebody has to hear of it.
-      logger.error({
-        ...{ msg: 'settings.law-rule-unavailable', rule, marketId: context.market.marketId },
-        error: error instanceof Error ? error.name : 'unknown',
-        correlationId: context.correlationId,
-      });
+      ruleUnavailable(context, rule, error);
+    }
+    return err({ code: 'access.unavailable' as const });
+  }
+
+  async lawRuleTimeline<R extends LawRule>(context: CallContext, rule: R) {
+    try {
+      const answer = await this.readTax?.lawRuleTimeline.execute(context, rule);
+      // Checked against the rule's own fields when they were read.
+      if (answer?.ok) return ok(answer.value as unknown as readonly LawRuleSince<R>[]);
+    } catch (error) {
+      ruleUnavailable(context, rule, error);
     }
     return err({ code: 'access.unavailable' as const });
   }

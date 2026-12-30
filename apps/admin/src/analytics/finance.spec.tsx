@@ -24,7 +24,8 @@ import {
   withheldNet,
 } from '../dashboard/net-revenue.fixture.ts';
 import { AnalyticsFrame } from './analytics-frame.tsx';
-import { FinanceCards } from './finance.tsx';
+import { HIGHLIGHTS } from '../dashboard/highlights.fixture.ts';
+import { FinanceCards, financeSections } from './finance.tsx';
 
 vi.mock('next/navigation', () => ({
   useRouter: () => ({ refresh: vi.fn(), replace: vi.fn() }),
@@ -144,7 +145,7 @@ describe('Analytics > Finance', () => {
     expect(net.getByText('1,496 of 1,512 orders counted')).toBeTruthy();
     expect(within(card('Take rate')).getByText('9.5%')).toBeTruthy();
     expect(lines()).toEqual([
-      ['CommissionAfter refunded commission', '$17,800.00'],
+      ['CommissionAfter refunded commission, without GST', '$17,800.00'],
       [
         'Delivery resultAfter free delivery, refunds and courier costs · 212 costs are estimates · View report',
         '−$640.00',
@@ -160,7 +161,7 @@ describe('Analytics > Finance', () => {
       ['Net revenue', '$11,240.00'],
     ]);
     expect(breakdown()!.textContent).toContain(
-      "25 Oct - 23 Nov · Before GST on Mondapac's own fees and costs",
+      '25 Oct - 23 Nov · Delivery result and fees include GST',
     );
     expect(
       within(breakdown()!).getByText(
@@ -210,7 +211,7 @@ describe('Analytics > Finance', () => {
       }),
     );
     expect(lines().map(([name]) => name)).toEqual([
-      'CommissionAfter refunded commission',
+      'CommissionAfter refunded commission, without GST',
       'Delivery resultAfter free delivery, refunds and courier costs · View report',
       'Refunds Mondapac paid',
       'Card and dispute fees',
@@ -297,6 +298,85 @@ describe('Analytics > Finance', () => {
         net.current.reason === 'too-few-orders' &&
         net.current.coverage.orders > 0,
     );
+  });
+
+  describe('Mondapac’s own GST beside it', () => {
+    type Tax = NonNullable<NonNullable<AdminKpis['highlights']>['tax']>;
+    const OK = HIGHLIGHTS.tax.kpis;
+    const withTax = (tax: Tax | null, over: Partial<AdminKpis> = {}) =>
+      answer({ highlights: { ...HIGHLIGHTS, tax }, ...over });
+    const kpisOf = (over: Partial<Extract<Tax, { status: 'ok' }>['kpis']>) =>
+      withTax({ status: 'ok', kpis: { ...OK, ...over } });
+    const gst = () => screen.queryByRole('region', { name: 'Mondapac’s GST' });
+    const amounts = () =>
+      within(within(gst()!).getByRole('table', { name: 'Mondapac’s GST' }))
+        .getAllByRole('row')
+        .slice(1)
+        .map((row) => [...row.querySelectorAll('th, td')].map((cell) => cell.textContent));
+
+    it('is asked for and shown only with its own key, and never moves net revenue', () => {
+      const TAX = 'reporting.tax-report.view';
+      expect(financeSections(allowedOf(EVERY))).not.toContain('highlight-tax');
+      expect(financeSections(allowedOf([MONEY, TAX]))).not.toContain('highlight-tax');
+      expect(financeSections(allowedOf([...EVERY, TAX]))).toContain('highlight-tax');
+      page(withTax(null));
+      expect(gst()).toBeNull();
+      cleanup();
+      page(kpisOf({}));
+      expect(amounts()).toEqual([
+        ['GST collected', '$7,960.00'],
+        ['GST claimed back on costs', '−$3,839.60'],
+        ['GST to pay', '$4,120.40'],
+      ]);
+      expect(gst()!.textContent).toContain('Not part of Net revenue.');
+      expect(lines().at(-1)).toEqual(['Net revenue', '$11,240.00']);
+      expect(
+        within(gst()!).getByRole('link', { name: 'Open Tax report' }).getAttribute('href'),
+      ).toBe('/analytics/tax?period=custom&from=2026-10-25&to=2026-11-23');
+    });
+
+    it('says a refund in words, and that something is left out', () => {
+      page(kpisOf({ toPay: { amountMinor: '-1200', currency: 'AUD' }, incomplete: true }));
+      expect(amounts().at(-1)).toEqual(['GST refund dueSo far (incomplete)', '$12.00']);
+    });
+
+    it('says what waits for the adviser, and never a 0 for it', () => {
+      page(kpisOf({ paid: null, toPay: null, waiting: 2, incomplete: true }));
+      expect(amounts()).toEqual([
+        ['GST collected', '$7,960.00'],
+        ['GST claimed back on costs', 'Waiting for tax adviser'],
+        ['GST to pay', 'Unknown'],
+      ]);
+    });
+
+    const none = { collected: null, paid: null, toPay: null };
+    it.each([
+      [{ status: 'unknown' as const, history: null }, 'GST status not set'],
+      [{ status: 'not-registered' as const }, 'Not registered for GST'],
+      [{ history: 'running' as const }, 'Older orders are still being read'],
+      [{ history: 'failed' as const }, 'Some older orders could not be read'],
+      [{ waiting: 4 }, 'Waiting for tax adviser'],
+      [{ waiting: 0 }, 'GST not recorded'],
+    ])('says why there is no amount: %o', (state, words) => {
+      page(kpisOf({ ...none, ...state }));
+      expect(within(gst()!).getByText(words)).toBeTruthy();
+      expect(within(gst()!).queryByRole('table')).toBeNull();
+      expect(gst()!.textContent).not.toContain('$');
+    });
+
+    it('stands also while net revenue has no amount, and fails alone', () => {
+      page(withTax(HIGHLIGHTS.tax, { netRevenue: okSection(withheldNet('ledger-not-ready')) }));
+      expect(amounts()).toHaveLength(3);
+      cleanup();
+      page(withTax({ status: 'error' }));
+      expect(within(gst()!).getByRole('alert').textContent).toBe(
+        'Mondapac’s GST could not be loaded.',
+      );
+      expect(
+        within(gst()!).getByRole('button', { name: 'Try again: Mondapac’s GST' }),
+      ).toBeTruthy();
+      expect(lines().at(-1)).toEqual(['Net revenue', '$11,240.00']);
+    });
   });
 
   it('gives no change against a period that has no amount', () => {

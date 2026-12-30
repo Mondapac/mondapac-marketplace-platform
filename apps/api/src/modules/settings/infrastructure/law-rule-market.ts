@@ -29,6 +29,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
   const applications = sellers?.applicationRetention;
   const [taxableAmount, commissionTax] = [tax?.platformDiscountEffect, tax?.commissionTaxMethod];
+  const costs = tax?.ownCostsTax;
   const warning = tax?.sellerRegistrationWarning;
   return {
     currency,
@@ -57,6 +58,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'diet-reports': { years: 2 },
       'platform-discount-tax': taxableAmount === undefined ? null : { taxableAmount },
       'commission-tax': commissionTax === undefined ? null : { commissionTax },
+      'own-tax-costs': costs ?? null,
       'was-price': promotions?.wasPrice ?? null,
       'marketing-mail':
         quiet === undefined

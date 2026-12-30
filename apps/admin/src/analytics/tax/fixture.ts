@@ -6,10 +6,38 @@ export const OWN_FIGURES: OwnTaxFigures = {
   since: '2026-07-01',
   counted: null,
   rows: [
-    { id: 'commission', net: '6120000', tax: '612000', waitsForAdviser: false, missing: 0 },
-    { id: 'delivery', net: '1840000', tax: '184000', waitsForAdviser: false, missing: 0 },
-    { id: 'courier-invoices', net: '-3120000', tax: '-312000', waitsForAdviser: false, missing: 0 },
-    { id: 'fees', net: '-719600', tax: '-71960', waitsForAdviser: false, missing: 0 },
+    {
+      id: 'commission',
+      net: '6120000',
+      tax: '612000',
+      waitsForAdviser: false,
+      missing: 0,
+      notClaimed: 0,
+    },
+    {
+      id: 'delivery',
+      net: '1840000',
+      tax: '184000',
+      waitsForAdviser: false,
+      missing: 0,
+      notClaimed: 0,
+    },
+    {
+      id: 'courier-invoices',
+      net: '-3120000',
+      tax: '-312000',
+      waitsForAdviser: false,
+      missing: 0,
+      notClaimed: 0,
+    },
+    {
+      id: 'fees',
+      net: '-719600',
+      tax: '-71960',
+      waitsForAdviser: false,
+      missing: 0,
+      notClaimed: 0,
+    },
   ],
   totals: { collected: '796000', paid: '383960', toPay: '412040' },
   incomplete: false,
@@ -34,6 +62,15 @@ export const REFUND_FIGURES: OwnTaxFigures = {
   totals: { collected: '306000', paid: '312000', toPay: '-6000' },
   incomplete: true,
   ordersWithUnknownFees: 2,
+};
+
+/** The rule changed inside the period: the GST in two of the fees is not claimed back. */
+export const NOT_CLAIMED_FIGURES: OwnTaxFigures = {
+  ...OWN_FIGURES,
+  rows: OWN_FIGURES.rows.map((row) =>
+    row.id === 'fees' ? { ...row, net: '-755580', tax: '-35980', notClaimed: 2 } : row,
+  ),
+  totals: { collected: '796000', paid: '347980', toPay: '448020' },
 };
 
 /** The costs wait for the tax adviser: nobody can say what is left to pay. */

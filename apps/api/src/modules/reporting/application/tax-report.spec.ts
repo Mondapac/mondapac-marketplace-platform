@@ -15,7 +15,12 @@ import type { UnitOfWork, UnitOfWorkOptions } from '../../../platform/unit-of-wo
 import { REPORTING_AUDIT_ACTIONS } from '../domain/audit';
 import { parseMarketDay } from '../domain/facts';
 import type { OwnTaxSupplyGroup } from '../domain/own-tax';
-import { OWN_TAX_TOPICS, type OwnRegistration } from '../domain/own-tax-report';
+import {
+  type OwnCostClaimsFrom,
+  OWN_TAX_TOPICS,
+  type OwnRegistration,
+  type RegistrationLimit,
+} from '../domain/own-tax-report';
 import type { SellerTaxGroup } from '../domain/seller-tax';
 import type { BackfillHistory } from './ports/backfill-progress-store';
 import { OWN_TAX_BACKFILL_KINDS } from './ports/own-tax-reader';
@@ -52,7 +57,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
 
   let registrations: readonly OwnRegistration[];
   let histories: { own: BackfillHistory; sellers: BackfillHistory };
-  let limit: { thresholdMinor: number; warnFromPercent: number } | null;
+  let limit: RegistrationLimit | null;
   let groups: readonly SellerTaxGroup[];
   let supplied: unknown[];
   let costed: unknown[];
@@ -62,6 +67,8 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
   let everyName: ReadonlyMap<Id<'Seller'>, string> | null;
   let entries: AuditEntry[];
   let auditDown: boolean;
+  let claims: readonly OwnCostClaimsFrom[];
+  let feesAsked: number;
   let startMonth: () => Promise<number | null>;
   const unit = new AsyncLocalStorage<true>();
 
@@ -98,7 +105,10 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
         costed.push(days.map(({ from, to }) => `${from} ${to}`));
         return Promise.resolve([]);
       },
-      ordersWithUnknownFees: () => Promise.resolve(0),
+      ordersWithUnknownFees: () => {
+        feesAsked += 1;
+        return Promise.resolve(0);
+      },
     },
     sellerTax: {
       groups: () => Promise.resolve(groups),
@@ -115,6 +125,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
       registrations: () => outside(registrations),
       openTopics: () => outside(new Set(OWN_TAX_TOPICS)),
       registrationLimit: () => outside(limit),
+      costClaims: () => outside(claims),
       taxYearMonth: () => startMonth(),
       reportPeriod: () => outside('quarter' as const),
     },
@@ -162,7 +173,9 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
   beforeEach(() => {
     registrations = [{ registered: true, from: day('2025-07-01') }];
     histories = { own: 'complete', sellers: 'complete' };
-    limit = { thresholdMinor: 1_200, warnFromPercent: 80 };
+    limit = { thresholdMinor: 1_200, warnFromPercent: 80, refunds: 'not-subtracted' };
+    claims = [{ from: null, courierInvoices: 'claimed', cardFees: 'claimed' }];
+    feesAsked = 0;
     groups = [group('a'), group('b', { taxable: 330n, tax: 30n })];
     [supplied, costed, named, entries] = [[], [], [], []];
     timeouts = [];
@@ -198,11 +211,32 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     expect(costed).toEqual([['2026-11-15 2026-12-27']]);
   });
 
+  it('reads the costs by the rule of their own days, and unknown fees only where they are claimed', async () => {
+    const from = (start: string | null, cardFees: 'claimed' | 'not-claimed') => ({
+      ...{
+        from: start === null ? null : day(start),
+        courierInvoices: 'claimed' as const,
+        cardFees,
+      },
+    });
+    claims = [from(null, 'claimed'), from('2026-11-01', 'not-claimed')];
+    await view();
+    expect(costed).toEqual([['2026-10-01 2026-10-31'], ['2026-11-01 2026-12-27']]);
+    expect(feesAsked).toBe(1);
+    claims = [from(null, 'claimed'), from('2026-10-01', 'not-claimed')];
+    await view();
+    expect(costed.slice(2)).toEqual([['2026-10-01 2026-12-27']]);
+    expect(feesAsked).toBe(1);
+  });
+
   it('shows the income of 12 months while not registered, whatever the period', async () => {
     registrations = [{ registered: false, from: day('2025-07-01') }];
     expect((await view('last-month')).own).toEqual({
       ...{ status: 'not-registered', history: 'complete' },
-      income: { income: 1_000n, refunded: 0n, limit: 1_200n, state: 'near' },
+      income: {
+        ...{ income: 1_000n, refunded: 0n, refundsTakenOff: false },
+        ...{ limit: 1_200n, state: 'near' },
+      },
       days: { from: '2025-12-28', to: '2026-12-27' },
       figures: expect.objectContaining({ incomplete: false }) as unknown,
     });

@@ -1537,7 +1537,7 @@
         "not-registered": "Mondapac is recorded as not registered for GST, so no GST is counted here.",
         "not-registered-now": "Mondapac is recorded as not registered for GST.",
         "collected": "GST collected",
-        "paid": "GST paid on costs",
+        "paid": "GST claimed back on costs",
         "to-pay": "GST to pay",
         "refund-due": "GST refund due",
         "so-far": "So far (incomplete)",
@@ -1555,6 +1555,7 @@
           "fees": "Card and dispute fees"
         },
         "row-missing": "{count, plural, one {# record without saved GST is left out} other {# records without saved GST are left out}}",
+        "row-not-claimed": "{count, plural, one {# record has GST that is not claimed back. Its full amount is shown.} other {# records have GST that is not claimed back. Their full amount is shown.}}",
         "waits": "Waiting for tax adviser",
         "unknown-tax": "Unknown",
         "note": "Estimate from platform records only. Costs such as rent are not included. Not a BAS and not tax advice.",
@@ -1576,6 +1577,7 @@
           "no-limit": "{income} in the last 12 months",
           "about": "Commission and delivery, from {from} to {to}. GST that Mondapac owed on it is not included.",
           "refunded": "{amount} was refunded and is not taken off.",
+          "refunded-off": "{amount} was refunded and is taken off.",
           "near": "Close to the {limit} GST limit. Talk to your tax adviser.",
           "over": "Over the {limit} GST limit. Talk to your tax adviser.",
           "still-counts": "This period also holds refunds of orders from while Mondapac was registered, or from when its status is not known.",
@@ -1902,7 +1904,7 @@
         "counted": "{counted, number} of {orders, plural, one {# order} other {# orders}} counted",
         "scope-none": "No sales in the period",
         "scope-missing": "Shown once every part is recorded",
-        "scope-failed": "Before GST on Mondapac's own fees and costs",
+        "scope-failed": "Delivery result and fees include GST",
         "not-ready": "Shown after a week of matching ledger records.",
         "missing": "Not complete yet: {missing}.",
         "history": "Not complete yet: past orders are still being added.",
@@ -1947,7 +1949,7 @@
       },
       "breakdown": {
         "title": "Net revenue breakdown",
-        "scope": "Before GST on Mondapac's own fees and costs",
+        "scope": "Delivery result and fees include GST",
         "col": {
           "part": "Part",
           "amount": "Amount"
@@ -1962,7 +1964,7 @@
           "lostDisputes": "Lost disputes"
         },
         "hint": {
-          "commission": "After refunded commission",
+          "commission": "After refunded commission, without GST",
           "deliveryResult": "After free delivery, refunds and courier costs",
           "estimates": "{count, plural, one {# cost is an estimate} other {# costs are estimates}}",
           "report": "View report",
@@ -1971,6 +1973,20 @@
           "lostDisputes": "After what stores paid back"
         },
         "total": "Net revenue",
+        "gst": {
+          "title": "Mondapac’s GST",
+          "collected": "GST collected",
+          "paid": "GST claimed back on costs",
+          "to-pay": "GST to pay",
+          "refund-due": "GST refund due",
+          "unknown": "Unknown",
+          "col": {
+            "item": "Item",
+            "amount": "GST"
+          },
+          "note": "Not part of Net revenue. GST counts on the day of each sale, refund or cost, so it can differ from the orders above. An estimate, not a BAS.",
+          "report": "Open Tax report"
+        },
         "left-out": {
           "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
           "waiting": "{count, plural, one {# is} other {# are}} waiting for costs",
@@ -29785,6 +29801,12 @@
         "effect": "Orders placed after it starts use the new choice. Earlier orders keep theirs, also when they are refunded.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
       },
+      "own-tax-costs": {
+        "name": "GST in Mondapac's own costs",
+        "about": "Whether Mondapac claims back the GST in what it pays. Used in the estimate of Mondapac's GST on Analytics > Tax, Analytics > Finance and the dashboard, and nowhere else.",
+        "effect": "Costs from the start day on use the new choice. Costs before it keep theirs. No order, payout or invoice changes.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
       "was-price": {
         "name": "Earlier prices of discounts",
         "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
@@ -29811,7 +29833,7 @@
       },
       "seller-registration-warning": {
         "name": "Warning near the GST registration limit",
-        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing.",
+        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing. Mondapac's own income on Analytics > Tax is measured against the same limit.",
         "effect": "From the start, sellers see the notice by the new values. No email is sent.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before sellers see it. The earliest it can start is {day}."
       },
@@ -29911,6 +29933,32 @@
         "option-help": {
           "on-top": "On a commission of 15.00 with 10% GST, the seller pays 16.50.",
           "included": "On a commission of 15.00, the seller pays 15.00, and Mondapac pays the GST out of it."
+        }
+      },
+      "courierInvoices": {
+        "name": "Courier invoices",
+        "label": "GST in courier invoices",
+        "help": "The starting value is the tax adviser's answer. Change it only on written tax advice.",
+        "option": {
+          "claimed": "Claimed back",
+          "not-claimed": "Not claimed back"
+        },
+        "option-help": {
+          "claimed": "It lowers the GST Mondapac has to pay.",
+          "not-claimed": "The full amount is a cost."
+        }
+      },
+      "cardFees": {
+        "name": "Card and dispute fees",
+        "label": "GST in card and dispute fees",
+        "help": "Stripe's fees for card payments and disputes. Change it only on written tax advice.",
+        "option": {
+          "claimed": "Claimed back",
+          "not-claimed": "Not claimed back"
+        },
+        "option-help": {
+          "claimed": "It lowers the GST Mondapac has to pay.",
+          "not-claimed": "The full amount is a cost."
         }
       },
       "windowDays": {

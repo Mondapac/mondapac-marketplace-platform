@@ -224,6 +224,16 @@ const page: LawRules = {
       hold: null,
     },
     {
+      rule: 'own-tax-costs',
+      fields: [
+        { name: 'courierInvoices', options: ['claimed', 'not-claimed'] },
+        { name: 'cardFees', options: ['claimed', 'not-claimed'] },
+      ],
+      inForce: { ...starting, values: { courierInvoices: 'claimed', cardFees: 'claimed' } },
+      lastId: null,
+      hold: null,
+    },
+    {
       rule: 'seller-registration-warning',
       fields: [
         { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },

@@ -1,7 +1,7 @@
 ---
 title: Tax
 description: See the GST Mondapac owes for a period, and the GST each seller owes on its own sales.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/analytics/tax
 sources:
@@ -10,6 +10,7 @@ sources:
   - apps/admin/src/analytics/tax/tax-view.tsx
   - apps/admin/src/analytics/tax/own-tax-card.tsx
   - apps/admin/src/analytics/tax/sellers-list.tsx
+  - apps/admin/src/analytics/finance-gst.tsx
   - apps/api/src/modules/reporting/domain/own-tax-report.ts
   - apps/api/src/modules/reporting/domain/seller-tax-list.ts
 ---
@@ -31,7 +32,7 @@ What this card shows depends on Mondapac's own GST status, which is recorded in 
 
 | Status | What you see |
 | --- | --- |
-| Registered | The GST collected, the GST paid on costs, and what is left to pay |
+| Registered | The GST collected, the GST claimed back on costs, and what is left to pay |
 | Not registered | The income of the last 12 months beside the limit at which Mondapac must register. A warning shows when it comes close. When the period also holds refunds of orders from while Mondapac was registered, or from when its status was not recorded, they are below it |
 | Not set | No figure, and a link to **Tax settings** |
 
@@ -41,8 +42,10 @@ While Mondapac is registered, the table has these rows:
 | --- | --- |
 | **Commission, after refunds** | The commission on sales, less what was given back |
 | **Delivery charged, after refunds** | What buyers paid Mondapac for courier delivery, less refunds |
-| **Courier invoices** | The invoices of the couriers. Their GST is claimed back |
-| **Card and dispute fees** | What Stripe kept for card payments and disputes. Its GST is claimed back |
+| **Courier invoices** | The invoices of the couriers |
+| **Card and dispute fees** | What Stripe kept for card payments and disputes |
+
+The tax adviser says that the GST in the last two rows is claimed back, and the page counts it that way. If that changes, an admin changes **GST in Mondapac's own costs** on the page [Law and tax rules](/admin/settings/law-and-tax-rules/). Each cost keeps the choice of its own day, so a change moves no figure of the days before it. A cost whose GST is not claimed back stands with its full amount and no GST, and the row says how many there are.
 
 **GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**. When nothing is known of the sales or of the costs, or when a refund would come out while GST of some sales is still unknown, the page says **Unknown** instead of an amount.
 
@@ -51,6 +54,14 @@ For example, a quarter with $6,120.00 GST on commission and $1,840.00 on deliver
 A sale counts on the day it was paid. A refund counts on the day it was made, also when the sale was in an earlier period. An invoice counts on its own date. So the amounts can differ from **Net revenue** on the Finance page.
 
 GST that was charged on deliveries while Mondapac was not registered, or while its status was not recorded, has its own line and is in no total. Ask your tax adviser what to do with it. In the income of 12 months it counts as income.
+
+Whether refunds are taken off that income is set by **Refunds and cancelled orders** in the rule **Warning near the GST registration limit**. The starting value does not take them off, so the warning comes earlier.
+
+### The same figures beside Net revenue
+
+**Analytics**, then **Finance**, shows the card **Net revenue breakdown**. For admins who may open the Tax page it ends with **Mondapac's GST**: the GST collected, the GST claimed back on costs, and what is left to pay for the days of that page. These are the figures of the Tax page. When a figure is missing here, it is missing there for the same reason.
+
+GST is not a part of **Net revenue**. The commission in the breakdown is without GST. The delivery result and the fees include it, because the GST of one delivery is not known when its cost is counted.
 
 ## Sellers' GST
 

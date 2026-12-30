@@ -10,7 +10,7 @@ const STARTING_KEYS = new RegExp(
   `\\b(${[
     ...['limitsMinor', 'yearStartMonth', 'taxEvidenceRetentionDays', 'applicationRetention'],
     ...['signInRecordRetentionDays', 'unverifiedAccountRetentionDays', 'erasedEmailMarkDays'],
-    ...['platformDiscountEffect', 'marketingMail', 'sellerRegistrationWarning'],
+    ...['platformDiscountEffect', 'marketingMail', 'sellerRegistrationWarning', 'ownCostsTax'],
   ].join(
     '|',
   )})\\b|\\btax\\??\\.commissionTaxMethod\\b|\\bpromotions\\??\\.wasPrice\\b|\\bwasPrice\\??\\.(?:windowDays|minDaysAtPrice)\\b`,

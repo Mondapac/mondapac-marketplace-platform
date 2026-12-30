@@ -1147,6 +1147,41 @@ function valuesOf(
   return ok({ rule, values: version.values, versionId: version.id });
 }
 
+/** A rule from a moment on, until the next one in the list starts. */
+export interface LawRuleFrom {
+  /** Null: the Market has no such rule. */
+  readonly values: AnyLawRuleValues | null;
+  /** Null: the Market's configuration, from the beginning. */
+  readonly since: Temporal.Instant | null;
+}
+
+/**
+ * What a rule said and says, the oldest first, for a report of past days; a change still to come is not
+ * in it. One damaged version is an error for all of it, as in {@link readLawRule}.
+ */
+export async function readLawRuleTimeline(
+  { settings, rules, marketOf }: ReadLawRuleDependencies,
+  context: CallContext,
+  rule: LawRule,
+): Promise<Result<readonly LawRuleFrom[], { readonly code: 'access.unavailable' }>> {
+  const { market } = context;
+  const now = settings.clock.now();
+  const read = await settings.unitOfWork.run(market, async () => ok(await rules.live(market)), {
+    readOnly: true,
+  });
+  if (!read.ok) return read;
+  const timeline: LawRuleFrom[] = [{ values: marketOf(context).starting[rule], since: null }];
+  const started = ofRule(read.value, rule)
+    .filter(({ startsAt }) => Temporal.Instant.compare(startsAt, now) <= 0)
+    .sort((a, b) => Temporal.Instant.compare(a.startsAt, b.startsAt));
+  for (const version of started) {
+    const values = valuesOf(context, rule, version, marketOf(context));
+    if (!values.ok) return values;
+    timeline.push({ values: version.values, since: version.startsAt });
+  }
+  return ok(timeline);
+}
+
 /** What a clean-up deletes by. `inForce` null: delete nothing, there is no period or it is on hold. */
 export interface RetentionRuleNow {
   readonly held: boolean;
