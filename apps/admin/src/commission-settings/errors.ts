@@ -5,6 +5,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'commission-payouts.version-conflict': 'changed',
   'commission-payouts.market-commission-pending': 'pending',
   'commission-payouts.seller-changes-pending': 'seller-changes',
+  'commission-payouts.category-not-found': 'category-not-found',
+  'commission-payouts.category-change-pending': 'category-pending',
   'commission-payouts.market-commission-not-found': 'not-found',
   'commission-payouts.market-commission-started': 'started',
   'commission-payouts.rate-unavailable': 'rate-unavailable',
@@ -15,7 +17,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'access.denied': 'denied',
 };
 
-const OUTDATED: ReadonlySet<string> = new Set(['changed', 'pending', 'not-found', 'started']);
+const OUTDATED: ReadonlySet<string> = new Set([
+  ...['changed', 'pending', 'not-found', 'started', 'category-not-found', 'category-pending'],
+]);
 
 /** The message key (under `commission-settings.error`) for a failed call. */
 export function commissionProblemOf({ code, status, details }: ApiFailure): string {

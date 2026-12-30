@@ -19,6 +19,8 @@ export interface ExclusiveCommission {
   readonly rule: {
     readonly standardRateBps: number;
     readonly exclusiveRateBps: number;
+    /** Both rates are other ones in some categories. */
+    readonly categoriesDiffer: boolean;
     readonly months: number;
     /** Null: no tax applies to the commission now. */
     readonly commissionTaxRateBps: number | null;
@@ -141,7 +143,7 @@ export function CommissionCard({ onHidden }: { readonly onHidden: () => void }) 
           money={money}
           empty={t('empty')}
           labels={{
-            rule: t('rule', {
+            rule: t(state.body.rule.categoriesDiffer ? 'rule-categories' : 'rule', {
               rate: percentOf(state.body.rule.exclusiveRateBps),
               standard: percentOf(state.body.rule.standardRateBps),
               n: state.body.rule.months,

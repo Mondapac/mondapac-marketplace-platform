@@ -169,6 +169,7 @@ export class ViewReceiveEstimates extends UseCase<
       asked.map((line) => line.price),
       taxInclusive,
       taxRateBps,
+      offerId.value,
     );
     if (answers === null || answers.length !== asked.length) {
       return this.#unavailable(context, 'commission');

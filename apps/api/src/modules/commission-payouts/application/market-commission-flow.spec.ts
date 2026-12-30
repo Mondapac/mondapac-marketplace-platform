@@ -15,6 +15,7 @@ import {
 } from '../../../../test/support/commission-payouts-fakes';
 import { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
+  MemoryCategoryDifferences,
   MemoryCommissionVersions,
   MemoryPreview,
 } from '../../../../test/support/market-commission-fakes';
@@ -133,6 +134,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       terms: new PayoutTermsResolver(payoutTerms, versions, sellerSettings),
       unitOfWork: new FakeUnitOfWork(),
       versions,
+      differences: new MemoryCategoryDifferences(versions),
       marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       preview,
@@ -227,13 +229,21 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       { setting: 'dispute-lead-days', value: { leadDays: first.disputeLeadDays }, next: null },
     ]);
     expect(shown).toMatchObject({ currency, timeZone, versions: [], sellersWithOwnRate: 1 });
+    expect(shown).toMatchObject({ categoriesWithDifference: 0 });
     expect(shown.safety).toEqual(new ConfigSafetyLimits(markets).of(market));
   });
 
   it('previews a change without writing: who and which sales it touches, and its first day', async () => {
     ownRate(SELLER_B);
     preview.sales = [
-      { ownRate: false, standardRateBps: null, rewarded: false, lines: 4, base: 100_000n },
+      {
+        ownRate: false,
+        standardRateBps: null,
+        categoryDifferenceBps: null,
+        rewarded: false,
+        lines: 4,
+        base: 100_000n,
+      },
     ];
     const shown = await show({ startsOn: dayIn(3) });
     if (!shown.ok) throw new Error(shown.error.code);

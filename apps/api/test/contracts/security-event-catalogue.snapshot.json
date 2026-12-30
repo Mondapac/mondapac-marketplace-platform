@@ -234,6 +234,18 @@
       "severity": "s2"
     },
     {
+      "action": "commission-payouts.category-difference.cancel",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.category-difference.schedule",
+      "severity": "s2"
+    },
+    {
+      "action": "commission-payouts.category-difference.start",
+      "severity": "s2"
+    },
+    {
       "action": "commission-payouts.commission-rate.clear",
       "severity": "s3"
     },

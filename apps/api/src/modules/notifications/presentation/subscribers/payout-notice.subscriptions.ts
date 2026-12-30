@@ -3,6 +3,7 @@ import {
   type RegisteredSubscription,
 } from '../../../../platform/events/event-subscriptions';
 import {
+  CategoryDifferenceDecided,
   MarketCommissionDecided,
   PayoutTermsChanged,
   SELLER_RATE_SETTING,
@@ -24,13 +25,15 @@ export const SELLER_PAYOUT_TERMS_NOTICE_SUBSCRIBER = 'notifications.seller-payou
 export const ADMIN_REINSTATED_HOLD_NOTICE_SUBSCRIBER = 'notifications.admin-reinstated-hold-notice';
 export const ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER =
   'notifications.admin-commission-change-notice';
+export const ADMIN_CATEGORY_DIFFERENCE_NOTICE_SUBSCRIBER =
+  'notifications.admin-category-difference-notice';
 export const ADMIN_SELLER_SETTING_NOTICE_SUBSCRIBER = 'notifications.admin-seller-setting-notice';
 
 /**
  * Notifications' subscriptions for the payout run (package 6d). `payout-terms-changed`
  * is not published any more: its subscription serves the events still waiting at a release; a reinstated seller whose payouts stay on hold
  * becomes one admin notice (it replaces the log line `note-seller-reinstated` wrote before); a decision
- * about the Market's commission or one seller's terms, and its start, become one admin notice (ADR-0077);
+ * about the Market's commission, a category's difference or one seller's terms, and its start, become one admin notice (ADR-0077);
  * what sellers are told is the job `notifications.commission-change-notices`. Ids and codes
  * only: no amounts, no reasons. A refusal throws, so the delivery is retried and, after its last
  * attempt, dead-lettered with an alert.
@@ -84,6 +87,22 @@ export function payoutNoticeSubscriptions(
         if (!result.ok) {
           throw new Error(
             `${ADMIN_COMMISSION_CHANGE_NOTICE_SUBSCRIBER} refused: ${result.error.code}`,
+          );
+        }
+      },
+    }),
+    subscription({
+      name: ADMIN_CATEGORY_DIFFERENCE_NOTICE_SUBSCRIBER,
+      event: CategoryDifferenceDecided,
+      handle: async (event, delivery, context) => {
+        const { decision } = event.payload;
+        const result = await adminNotice.execute(context, {
+          delivery,
+          item: { kind: ADMIN_COMMISSION_CHANGE, setting: 'category-difference', decision },
+        });
+        if (!result.ok) {
+          throw new Error(
+            `${ADMIN_CATEGORY_DIFFERENCE_NOTICE_SUBSCRIBER} refused: ${result.error.code}`,
           );
         }
       },

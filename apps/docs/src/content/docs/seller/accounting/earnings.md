@@ -75,7 +75,7 @@ If refunds are larger than your sales, the balance goes below zero. The page the
 
 ## When Mondapac changes the commission or your payouts
 
-If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. If your store has its own agreed rate, a change of the general rate does not touch it, and we tell you about a change of your own rate in the same way.
+If a change costs you more, we tell the store owner by email and your team in the panel at least 30 days before it starts. If it is better for you, you see it in <i class="i-bell"></i> **Notifications** on the day it starts. An order always keeps the commission it was placed with. Some categories can have a higher or lower commission than the others. We tell you about a change of a category in the same way, also when you do not sell in it yet. If your store has its own agreed rate, a change of the general rate does not touch it, and we tell you about a change of your own rate in the same way.
 
 The same is true for your payouts: the payout days and time, the smallest payout, how long your money is held, and whether we check each payout. We tell you at least 30 days before you are paid on fewer days, from a higher smallest payout, or after a longer hold. A new holding period is only for orders placed after it starts. Other changes, such as another payout time, you see in **Notifications** when they start.
 
@@ -93,7 +93,7 @@ Under **Payout history**, tick the payouts, or none for the whole list, then sel
 
 One jar in the order arrived broken, and Mondapac refunds the customer $20.00. The ledger adds a refund of − $20.00 and gives back the commission on it, $2.00. You keep $72.00.
 
-Your own commission is on the page of each offer. See the next part for GST on it. After an order is ready you cannot refund it yourself: contact Mondapac.
+Your own commission is on the page of each offer. It can differ from product to product, because a category can have its own commission. See the next part for GST on it. After an order is ready you cannot refund it yourself: contact Mondapac.
 
 ## GST on the commission
 

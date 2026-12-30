@@ -53,6 +53,18 @@ it('locks the values, what happens to money and products, what we send, and why 
       'footer',
     ],
     'seller-commission-rate-kept': ['opening', 'button-note', 'account-line', 'footer'],
+    'seller-category-commission-change': [
+      'opening',
+      'orders',
+      'category',
+      'before',
+      'after',
+      'start',
+      'button-note',
+      'account-line',
+      'footer',
+    ],
+    'seller-category-commission-kept': ['opening', 'button-note', 'account-line', 'footer'],
     'seller-exclusive-commission-change': [
       'opening',
       'customers',

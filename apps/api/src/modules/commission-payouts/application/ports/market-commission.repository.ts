@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { ExclusiveCommissionRule } from '../../domain/commission';
+import type { CategoryDifferences } from '../../domain/category-difference';
 import type { DatedValue } from '../../domain/market-commission';
 import type { DatedPayoutNumbers } from '../../domain/payout-settings';
 import type {
@@ -26,6 +27,9 @@ export interface MarketCommissionRepository {
 
   /** The same for the lead days of a seller's dispute deadline. */
   disputeLeadDays(market: MarketContext): Promise<readonly DatedValue<number>[]>;
+
+  /** Every uncancelled own difference of a category; empty while no category ever had one. */
+  categoryDifferences(market: MarketContext): Promise<CategoryDifferences>;
 
   /** Every uncancelled version of every setting, with who decided it and why. Throws on a damaged row. */
   live(market: MarketContext): Promise<readonly MarketCommissionVersion[]>;

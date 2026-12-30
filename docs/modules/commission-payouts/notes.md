@@ -582,6 +582,19 @@ Meaning: `docs/design/domain/commission-payouts.md` 4.17; tables: `docs/design/d
 - **Reading the hold days elsewhere:** through `PayoutTermsResolver.read(market, sellerId)` and `.holdDaysAt(order.createdAt)`, never from the
   Market file or `payout_terms_overrides`.
 
+## A commission difference per category (commission settings PR 8, 2026-12-30)
+
+Meaning: `docs/design/domain/commission-payouts.md` 4.21; tables: `docs/design/data/commission-payouts.md` 3.18.1; ADR-0077.
+
+- **Release:** the migration, then every API and worker node, then both panels. Plan no difference until all of them run it: an older node would
+  charge the general rate. From the first one on, only roll forward.
+- **Migration:** it adds a column to `ordering.order_lines` and to `ledger_entries`, without a default, and gives up after 5 seconds of
+  waiting for a lock. After such a failure: `prisma migrate resolve --rolled-back` with its name, then deploy again.
+- **Reading a rate elsewhere:** always `rates` of the facade with the Offers. A rate per seller alone is not what a sale pays any more.
+- **Moving a product or merging categories** changes its commission at once. Look at Commission by category before a large move.
+- **Repaired here:** the use cases of a seller's own rate and terms and the announcements did not get the reader of the Market's commission from the module
+  (`MARKET_COMMISSION_READER`), so they would have failed in the running API while their tests, with fakes, passed.
+
 ## Held money (accounting PR 2.2, 2026-12-27)
 
 `GET commission-payouts/admin/held-money` and `/export` (key `commission-payouts.settlement.view`) list everything that

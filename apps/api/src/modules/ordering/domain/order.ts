@@ -91,6 +91,11 @@ export interface OrderLine {
    */
   readonly commissionStandardRateBps?: number | null;
   /**
+   * The points of the product's category in that rate at placement (ADR-0077), in basis points: they
+   * explain the rate, and nothing is worked out from them. Absent or null: none.
+   */
+  readonly commissionCategoryDifferenceBps?: number | null;
+  /**
    * Whether the buyer was the exclusive customer of the line's seller at placement (joined through
    * its invite link), whether or not a lower rate applied. Lines before phase 4b: false.
    */

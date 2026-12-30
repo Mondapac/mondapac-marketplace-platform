@@ -1,7 +1,7 @@
 ---
 title: Prices
 description: Set your price, see what you receive, and run a special price.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/offers/[offerId]/prices
 sources:
@@ -33,7 +33,7 @@ Orders that are already paid keep their price.
 Open **Details** beside a size. The tab **Price** shows:
 
 - <i class="i-wallet"></i> **Customer pays:** the price, or the special price while it runs.
-- <i class="i-receipt"></i> **Commission:** the most that Mondapac can keep of this sale.
+- <i class="i-receipt"></i> **Commission:** the most that Mondapac can keep of this sale. It depends on the category of the product.
 - <i class="i-receipt"></i> **GST on commission:** off by default. You see this line only once Mondapac adds GST to its commission. See [Earnings](/seller/accounting/earnings/).
 - <i class="i-check"></i> **You receive (est.):** what is left for you. The final amount is on your payout statement.
 

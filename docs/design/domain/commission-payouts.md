@@ -440,7 +440,7 @@ What each seller order gave a payout, for an admin and for the seller, on the pa
   the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
   number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
   another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
-- **One seller's own rate:** 4.18.
+- **One seller's own rate:** 4.18. **A difference per category:** 4.21.
 
 ### 4.15 The platform's balance before a run (accounting 1.1, 2026-12-27)
 Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
@@ -560,6 +560,44 @@ The accounting Overview shows what the platform owes all sellers of the Market n
 - **What the next run needs** (`nextRun`) is an estimate: the due money of every seller whose slot falls before the end of the day of the earliest slot, plus payouts not sent that wait for no approval. The run works everything out again.
 - **Shared for a minute.** The read is heavy (data 6.3), so one answer per Market and process is kept for 60 seconds, and requests that come together wait for one read. It has 20 seconds; after that the answer is `commission-payouts.unavailable`, never a part of the total.
 - **Open disputes** (`GET commission-payouts/admin/open-disputes`) counts the views needs-response, decision-needed and under-review of the Disputes list together.
+
+### 4.21 A commission difference per category (commission settings PR 8, ADR-0077)
+**As built.** Admin panel, Settings, Commission and payouts, Commission by category (`/settings/commission-payouts/categories`):
+`commission-payouts/admin/category-differences` (read, `preview`, `versions`, `versions/:id/cancel`), with the keys, two-step actions,
+waits and dated versions of 4.14.
+
+- **Rule** (owner, 26 Dec 2026): points on the general rate, or on the plan rate once plans have one; never on a rate a seller has of
+  its own. A product counts in its primary category. The nearest category of its path with a difference decides, never the sum of
+  several. Null: none of its own, it follows the one above. 0: the general rate, whatever is above. -3000 to 3000 basis points; the rate that comes out is held between 0
+  and 3000 (`withDifference`). Exclusive customers' lower commission is worked out from that rate.
+- **Whole points move with the general rate:** when it changes, a difference stays as it is.
+- **Which way it goes** follows from the points before and after, not from the rate: more points are worse for sellers (30 days),
+  fewer are better (72 hours), the same may start at once (naming 0 where nothing is above).
+- **One change waits along a path:** a change is refused (`category-change-pending`, with the category) while one of the same
+  category, of one above it or of one below it waits, so its notice always tells the points that will really hold. A lock per Market
+  (advisory class 1717) puts two admins in order. A change that would shorten the notice of a seller whose own rate is about to end is
+  refused with `seller-changes-pending`, as in 4.17.
+- **One seller's own rate (4.18) is judged in every category:** a rate of its own that ends, begins or changes is compared with the general
+  rate and with each difference in use or planned; the strictest direction gives the wait. The card says when the general rate differs in some categories.
+- **Checkout:** `rates` is asked with the Offers of each seller and answers a rate per Offer, with the points it holds (`categoryDifferenceBps`).
+  The path of categories comes from `catalog` before the unit is opened. A path that cannot be read, or an Offer without one, stops the quote: a rate is never
+  guessed. `validUntil` counts the next start of a difference on the path. The order line and its ledger row keep the rate and the points.
+- **Estimates:** what a seller receives on an Offer uses that Offer's rate. The example cart of a seller's own promotion has no product, so
+  it uses the general rate.
+- **Told:** sellers without a rate of their own, both now and at the start, whether or not they sell in the category (a seller that lists a product there
+  tomorrow must know): `docs/modules/notifications/commission-change-notices.md`. A seller who only waits for an own rate is told too.
+- **Event:** `commission-payouts.category-difference-decided.v1` (`versionId`, `decision`). Its own event, because the shape of
+  `market-commission-decided.v1` names a setting of the Market.
+- **An archived or merged category** carries no product. Its difference can only be taken away, at once; until then it still counts when
+  the wait of a seller's own rate is judged.
+- **Exclusive customers' page** of a seller on the general rate says that some categories have another commission (`categoriesDiffer`).
+- **Known limits:** a product that moves to another category, a merge of two categories, a new parent, or archiving the primary category of a
+  product (it then has none, so the general rate counts) changes the commission of new orders at once, without a wait or a notice
+  (FE-20261230-category-move-commission-notice, due before the first real difference). A change of one seller's rate does not take the lock of
+  this section, so the two scheduled in the same moment may miss each other's check, as in 4.17. The preview of a promotion's draft and the cost
+  check of the referral rewards count with the general rate. A hidden category is named "Hidden category" in the mail. The public plan calculator does not count differences
+  (FE-20261230-plan-calculator-category-commission). A seller sees the rate of an Offer, but no list of the categories
+  (FE-20261230-seller-commission-by-category).
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 

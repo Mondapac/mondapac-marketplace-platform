@@ -7,6 +7,7 @@ import {
   commissionOn,
   type ExclusiveCommissionRule,
 } from './commission';
+import { withDifference } from './category-difference';
 import {
   higherIsWorse,
   isPayoutSetting,
@@ -297,6 +298,8 @@ export interface CommissionedSales {
   readonly ownRate: boolean;
   /** The rate the line would have carried without the lower commission; null: an ordinary line. */
   readonly standardRateBps: number | null;
+  /** The category difference in the lines' rate; null: none. A change of the general rate keeps it. */
+  readonly categoryDifferenceBps: number | null;
   /** Whether a reward took a part of the commission off. */
   readonly rewarded: boolean;
   readonly lines: number;
@@ -344,7 +347,8 @@ export function previewSales(
   sales: readonly CommissionedSales[],
 ): SalesPreview {
   const general = setting === 'general-rate';
-  const rateOf = (value: MarketCommissionValue): number => fieldOf(value, 'rateBps') ?? 0;
+  const generalOf = (row: CommissionedSales, value: MarketCommissionValue): number =>
+    withDifference(fieldOf(value, 'rateBps') ?? 0, row.categoryDifferenceBps);
   const ruleOf = (value: MarketCommissionValue): ExclusiveCommissionRule | null =>
     value !== null && 'reductionBps' in value ? value : null;
   const lowered = (rateBps: number, rule: ExclusiveCommissionRule | null) =>
@@ -364,10 +368,10 @@ export function previewSales(
     if (row.rewarded) {
       rewarded = { lines: rewarded.lines + row.lines, base: rewarded.base + row.base };
     } else if (row.standardRateBps === null) {
-      standard = add(standard, row, rateOf(values.before), rateOf(values.after));
+      standard = add(standard, row, generalOf(row, values.before), generalOf(row, values.after));
     } else if (general) {
       const [now, after] = [values.before, values.after].map((value) =>
-        lowered(rateOf(value), values.rule),
+        lowered(generalOf(row, value), values.rule),
       ) as [number, number];
       exclusive = add(exclusive, row, now, after);
     } else {

@@ -691,6 +691,24 @@ export const MAILS = {
       sentWhen: 'when a commission change the seller was told about is cancelled',
     },
   ),
+  'notifications.seller-category-commission-change': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-category-commission-change'],
+    {
+      name: 'Category commission change',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: '30 days or more before the commission in a category goes up',
+    },
+  ),
+  'notifications.seller-category-commission-kept': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-category-commission-kept'],
+    {
+      name: 'Category commission change cancelled',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a category commission change the seller was told about is cancelled',
+    },
+  ),
   'notifications.seller-exclusive-commission-change': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-exclusive-commission-change'],
     {

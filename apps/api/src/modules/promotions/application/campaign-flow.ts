@@ -305,6 +305,7 @@ export async function previewSellerPayout(
     price.value,
     settings.pricesIncludeTax,
     tax.rateBps,
+    unit?.offerId ?? null,
   );
   if (gross === null) return err({ code: 'promotions.unavailable' });
 
@@ -393,6 +394,7 @@ export async function previewSellerPayout(
           price.value - split.sellerFunded,
           settings.pricesIncludeTax,
           tax.rateBps,
+          unit?.offerId ?? null,
         );
   if (commission === null) return err({ code: 'promotions.unavailable' });
 

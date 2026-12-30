@@ -781,6 +781,11 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   },
   OfferReviewQueueFailure: { noCustomerText: 'a failure code of the queue read: no text' },
   CatalogSellerOffersFacade: { noCustomerText: 'a facade interface of counts per seller: no text' },
+  CatalogCommissionFacade: { noCustomerText: 'interface of methods' },
+  CommissionCategory: {
+    noCustomerText:
+      'read copy for the commission settings: ids and the published CategoryName, already claim-checked when written',
+  },
   CatalogSellerDraftsFacade: { noCustomerText: 'interface of methods' },
   SellerProductDraftWork: { noCustomerText: 'a time and a flag for the purge of applications' },
   CatalogWorkQueueFacade: { noCustomerText: 'a facade interface of dashboard counts: no text' },

@@ -257,6 +257,10 @@
     "rule": "system"
   },
   {
+    "name": "catalog.commission-categories",
+    "rule": "anonymous"
+  },
+  {
     "name": "catalog.cultures-by-ids",
     "rule": "anonymous"
   },
@@ -290,6 +294,10 @@
   },
   {
     "name": "catalog.offer-badges",
+    "rule": "anonymous"
+  },
+  {
+    "name": "catalog.offer-category-paths",
     "rule": "anonymous"
   },
   {

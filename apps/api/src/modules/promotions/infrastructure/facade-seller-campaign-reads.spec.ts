@@ -79,6 +79,7 @@ describe.each(['AU', 'ZZ'] as const)('promotions seller commission reads in mark
 
   it('passes the tax rate to ownCommissionOn and answers its numbers, or null on a refusal', async () => {
     const calls: unknown[] = [];
+    const offer = id<'Offer'>(2);
     const reads = over(categories(new Map()), rates([0]), (ctx, request) => {
       calls.push([ctx, request]);
       return Promise.resolve(
@@ -97,7 +98,7 @@ describe.each(['AU', 'ZZ'] as const)('promotions seller commission reads in mark
         }),
       );
     });
-    expect(await reads.commissionOn(context, 1590n, true, 0)).toEqual({
+    expect(await reads.commissionOn(context, 1590n, true, 0, offer)).toEqual({
       rateBps: 1500,
       commissionBase: 1590n,
       ...{
@@ -108,11 +109,13 @@ describe.each(['AU', 'ZZ'] as const)('promotions seller commission reads in mark
       },
       sellerReceives: 1327n,
     });
-    expect(calls).toEqual([[context, { amount: 1590n, taxInclusive: true, taxRateBps: 0 }]]);
+    expect(calls).toEqual([
+      [context, { amount: 1590n, taxInclusive: true, taxRateBps: 0, offerId: offer }],
+    ]);
     const refused = over(categories(new Map()), rates([0]), () =>
       Promise.resolve(err({ code: 'access.denied' as const })),
     );
-    expect(await refused.commissionOn(context, 1n, true, 0)).toBeNull();
+    expect(await refused.commissionOn(context, 1n, true, 0, null)).toBeNull();
   });
 });
 

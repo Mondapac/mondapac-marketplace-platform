@@ -37,6 +37,11 @@ class ExclusiveRuleBody {
   standardRateBps!: number;
   @ApiProperty({ description: "The rate on its exclusive customers' lines now, basis points." })
   exclusiveRateBps!: number;
+  @ApiProperty({
+    description:
+      'The seller pays the general rate, and some categories have another one, now or planned: both rates differ there.',
+  })
+  categoriesDiffer!: boolean;
   @ApiProperty({ description: 'Months after a customer joined that the lower rate applies.' })
   months!: number;
   @ApiProperty({

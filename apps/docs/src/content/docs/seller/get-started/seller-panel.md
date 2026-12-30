@@ -1,7 +1,7 @@
 ---
 title: The seller panel
 description: Find your way around the menu, the dashboard, the search and the bell.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/
   - seller:/settings

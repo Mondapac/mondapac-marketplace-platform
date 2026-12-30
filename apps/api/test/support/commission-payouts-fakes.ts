@@ -1,4 +1,12 @@
 import type {
+  CategoryDifferences,
+  CategoryPath,
+} from '../../src/modules/commission-payouts/domain/category-difference';
+import type {
+  CommissionCategories,
+  CommissionCategoryNode,
+} from '../../src/modules/commission-payouts/application/ports/commission-categories';
+import type {
   MarketCommissionRepository,
   StoredMarketCommission,
 } from '../../src/modules/commission-payouts/application/ports/market-commission.repository';
@@ -627,11 +635,12 @@ export class MemoryRewards implements CommissionRewardRepository {
 /** The Market's dated commission and payout values: empty until a test puts a version in. */
 export class MemoryMarketCommission implements Pick<
   MarketCommissionRepository,
-  'versions' | 'payoutNumbers' | 'disputeLeadDays'
+  'versions' | 'payoutNumbers' | 'disputeLeadDays' | 'categoryDifferences'
 > {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
   payout: Partial<Record<keyof DatedPayoutNumbers<number>, readonly DatedValue<number>[]>> = {};
   leadDays: readonly DatedValue<number>[] = [];
+  differences: CategoryDifferences = new Map();
 
   payoutNumbers() {
     return Promise.resolve(
@@ -644,8 +653,32 @@ export class MemoryMarketCommission implements Pick<
   versions(): Promise<StoredMarketCommission> {
     return Promise.resolve(this.stored);
   }
+  categoryDifferences(): Promise<CategoryDifferences> {
+    return Promise.resolve(this.differences);
+  }
   disputeLeadDays(): Promise<readonly DatedValue<number>[]> {
     return Promise.resolve(this.leadDays);
+  }
+}
+
+/** The categories of each Offer, nearest first, and the whole tree; `down`: catalog cannot answer. */
+export class FakeCommissionCategories implements CommissionCategories {
+  readonly paths = new Map<Id<'Offer'>, CategoryPath>();
+  nodes: readonly CommissionCategoryNode[] = [];
+  down = false;
+  /** The Offers of each call. */
+  readonly asked: (readonly Id<'Offer'>[])[] = [];
+
+  pathsOf(_context: CallContext, offerIds: readonly Id<'Offer'>[]) {
+    this.asked.push(offerIds);
+    if (this.down) return Promise.reject(new Error('catalog down'));
+    return Promise.resolve(
+      new Map([...this.paths].filter(([offerId]) => offerIds.includes(offerId))),
+    );
+  }
+  all() {
+    if (this.down) return Promise.reject(new Error('catalog down'));
+    return Promise.resolve(this.nodes);
   }
 }
 
@@ -663,5 +696,6 @@ export function payoutStores(policy: PayoutTermsPolicy) {
     rewards: new MemoryRewards(),
     outbox: new RecordingCpOutbox(),
     stepUp: new AllowingStepUp(),
+    categories: new FakeCommissionCategories(),
   };
 }

@@ -901,7 +901,16 @@ export class FakeSellerCommission implements SellerCommission {
     const own = this.offerTaxBps.get(offerId);
     return Promise.resolve(own === undefined ? null : { rateBps: own, estimated: false });
   }
-  commissionOn(_context: CallContext, amount: bigint, taxInclusive: boolean, taxRateBps: number) {
+  /** The Offer of each reading: its category may have another rate. */
+  readonly offersAsked: (Id<'Offer'> | null)[] = [];
+  commissionOn(
+    _context: CallContext,
+    amount: bigint,
+    taxInclusive: boolean,
+    taxRateBps: number,
+    offerId: Id<'Offer'> | null,
+  ) {
+    this.offersAsked.push(offerId);
     this.asked.push({ amount, taxInclusive, taxRateBps });
     if (this.rate === null) return Promise.resolve(null);
     const half = (n: bigint, d: bigint) => (n * 2n + d) / (d * 2n);

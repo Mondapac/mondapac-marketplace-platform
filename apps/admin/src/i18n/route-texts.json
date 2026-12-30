@@ -92,7 +92,6 @@
     "translations"
   ],
   "(shell)/coupons": ["attributes.select", "coupons", "customer-select", "promotions.unavailable"],
-  "(shell)/accounting": ["accounting"],
   "(shell)/payouts": ["orders.reference", "payouts"],
   "(shell)/pickups": [
     "orders.actions.pickup",
@@ -123,6 +122,7 @@
   ],
   "(shell)/settings": [
     "ai-settings",
+    "attributes.select",
     "business-details",
     "catalog.tax",
     "commission-settings",
@@ -244,6 +244,8 @@
     "pickups",
     "shipments"
   ],
+  "(shell)/month-end": ["month-end"],
+  "(shell)/accounting": ["accounting"],
   "(shell)/held-money": [
     "held-money",
     "orders.reference",
@@ -286,8 +288,6 @@
   ],
   "(shell)/price-holds": ["pricing"],
   "(shell)/money-checks": ["money-checks", "orders.reference"],
-  "(shell)/month-end": ["month-end"],
-  "(shell)/stripe-events": ["orders.reference", "stripe-events"],
   "(shell)/catalog/tags": ["bulk-decide", "confirm-remove", "tags"],
   "(shell)/certificates": [
     "certificates.file-download",
@@ -316,6 +316,7 @@
     "offer-review.reason"
   ],
   "(shell)/store-credit": ["attributes.select", "customer-select", "orders.reference", "wallet"],
+  "(shell)/stripe-events": ["orders.reference", "stripe-events"],
   "(shell)/content/menus": [
     "attributes.select",
     "content.mega-menus",
@@ -725,7 +726,6 @@
   "(shell)/certificates/[certificateId]": ["certificates.review"],
   "(shell)/settings/storefront/listings": ["storefront-listing-settings", "storefront-settings"],
   "(shell)/settings/storefront/mega-menu": [
-    "attributes.select",
     "confirm-remove",
     "content.mega-menus.shown-on",
     "mega-menu-settings",
@@ -737,7 +737,6 @@
     "storefront-settings"
   ],
   "(shell)/settings/storefront/site-search": [
-    "attributes.select",
     "confirm-remove",
     "content.blocked-words-warning",
     "picker",

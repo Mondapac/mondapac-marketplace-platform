@@ -80,6 +80,10 @@ function valueText(
   return percent(value.rateBps, locale);
 }
 
+/** A general rate that some categories raise or lower says so: it is not what every sale pays. */
+const rateText = (value: string, byCategory: boolean): string =>
+  byCategory ? `${value} (different in some categories)` : value;
+
 /** The day a change starts, as a seller reads it: "1 March 2027". */
 const dayOf = (
   { startsAt, timeZone }: Pick<CommissionAnnouncement, 'startsAt' | 'timeZone'>,
@@ -104,12 +108,30 @@ export function commissionChangeMail(
 ): EnglishMail | null {
   if (change.moment === 'started' || change.setting === 'dispute-lead-days') return null;
   const { setting, later, timeZone } = change;
-  const before = valueText(change, change.before, to.locale);
-  const after = valueText(change, change.after, to.locale);
+  const { byCategory, category } = change;
+  const before = rateText(valueText(change, change.before, to.locale), byCategory.before);
+  const after = rateText(valueText(change, change.after, to.locale), byCategory.after);
   const day = dayOf(change, to.locale);
   const start = `${day}, ${timeOf(change)}`;
   const signInPage = to.signInPage ?? '';
   const isChange = change.moment === 'scheduled';
+  if (setting === 'category-difference') {
+    if (category === null) throw new Error('commission-payouts.no-category');
+    const { path } = category;
+    return isChange
+      ? englishMail(
+          'notifications.seller-category-commission-change',
+          null,
+          { day, category: path, before, signInPage, after, start },
+          edited,
+        )
+      : englishMail(
+          'notifications.seller-category-commission-kept',
+          null,
+          { day, category: path, before, signInPage },
+          edited,
+        );
+  }
   if (
     setting === 'general-rate' ||
     setting === 'commission-rate' ||

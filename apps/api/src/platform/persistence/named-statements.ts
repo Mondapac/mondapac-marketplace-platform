@@ -104,6 +104,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
     }
     if (
       sql === LOCK_TRANSLATION_SYNC_TEXT ||
+      sql === LOCK_CATEGORY_DIFFERENCES_TEXT ||
       sql === LOCK_BLOG_CATEGORIES_TEXT ||
       sql === LOCK_BLOG_TAGS_TEXT
     ) {
@@ -317,6 +318,10 @@ export interface LockedConnection {
   readonly locked: true;
 }
 
+/** The answer of `commission-payouts.lock-category-differences`: the lock is held until the unit ends. */
+export interface LockedCategoryDifferences {
+  readonly locked: true;
+}
 /** The answer of `languages.lock-translation-sync`: the lock is held until the unit ends. */
 export interface LockedTranslationSync {
   readonly locked: true;
@@ -686,6 +691,18 @@ export interface NamedStatements {
    * 1708, which is this statement's alone. Always one row; released at COMMIT or ROLLBACK; a wait
    * past `lock_timeout` (55P03) ends the unit as a conflict.
    */
+  /**
+   * Takes the exclusive transaction advisory lock of the commission differences of the categories in the
+   * unit's Market and tenant (commission-payouts; ADR-0077), so two admins who plan a change of a
+   * category and of one above it run one after the other and the second sees the change of the first. The
+   * key is `hashtext` of Market, tenant and a fixed word under class 1717, which is this statement's
+   * alone. Always one row; released at COMMIT or ROLLBACK; a wait past `lock_timeout` (55P03) ends the
+   * unit as a conflict.
+   */
+  readonly 'commission-payouts.lock-category-differences': {
+    readonly params: Record<string, never>;
+    readonly row: LockedCategoryDifferences;
+  };
   /**
    * Takes the exclusive transaction advisory lock of the translation key sync in the unit's Market
    * and tenant (languages, language module phase 5), so two workers started by one release run the
@@ -1516,6 +1533,36 @@ const LOCK_CONNECTION_TEXT = lockConnectionStatement(
   { marketId: 'XX', tenantId: 'x' } as MarketContext,
   '',
 ).sql;
+
+/** The advisory-lock class of `commission-payouts.lock-category-differences`. */
+export const COMMISSION_PAYOUTS_CATEGORY_DIFFERENCES_LOCK_CLASS = 1717;
+
+/** The statement of `commission-payouts.lock-category-differences`: Market, then tenant. */
+export function lockCategoryDifferencesStatement(market: MarketContext): Prisma.Sql {
+  const key = Prisma.sql`hashtext(${market.marketId}::text || ':' || ${market.tenantId}::text || ':category-differences')`;
+  return Prisma.sql`
+    SELECT true AS locked
+      FROM pg_advisory_xact_lock(${Prisma.raw(String(COMMISSION_PAYOUTS_CATEGORY_DIFFERENCES_LOCK_CLASS))}::int4, ${key})`;
+}
+
+async function lockCategoryDifferences(
+  runner: RawRunner,
+  market: MarketContext,
+): Promise<LockedCategoryDifferences[]> {
+  const name = 'commission-payouts.lock-category-differences';
+  const rows = (await runner.query(lockCategoryDifferencesStatement(market))) as {
+    locked: boolean;
+  }[];
+  if (rows.length !== 1 || rows[0]!.locked !== true) {
+    throw new NamedStatementRefusedError(name, 'rows-missing');
+  }
+  return [{ locked: true }];
+}
+
+const LOCK_CATEGORY_DIFFERENCES_TEXT = lockCategoryDifferencesStatement({
+  marketId: 'XX',
+  tenantId: 'x',
+} as MarketContext).sql;
 
 /** The advisory-lock class of `languages.lock-translation-sync`. */
 export const LANGUAGES_TRANSLATION_SYNC_LOCK_CLASS = 1709;
@@ -2682,6 +2729,8 @@ export async function runNamedStatement<K extends NamedStatementName>(
         market,
         params as NamedStatementParams<'commission-payouts.lock-seller-rewards'>,
       );
+    case 'commission-payouts.lock-category-differences':
+      return await lockCategoryDifferences(runner, market);
     case 'languages.lock-translation-sync':
       return await lockTranslationSync(runner, market);
     case 'blog.lock-categories':

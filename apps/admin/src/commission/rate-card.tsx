@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { CATEGORIES_HREF } from '../commission-settings/category-types.ts';
 import { DecisionHistory, Line, NextChangeDialog } from '../commission-settings/change-parts.tsx';
 import {
   SellerCancelDialog,
@@ -122,6 +123,7 @@ export function CommissionRateCard({
       ownSwitch: t('own-switch'),
       ownSwitchHelp: t('own-switch-help', { value: words(market) }),
       steps: t('steps'),
+      categories: t('categories-review'),
     },
     problemOf: sellerValueProblemOf,
     errorText: (problem) =>
@@ -183,6 +185,14 @@ export function CommissionRateCard({
           </Line>
         </dl>
         {own === null ? null : <p className="m-0 text-sm text-fg-muted">{t('own-note')}</p>}
+        {setting.categoriesDiffer === true ? (
+          <p className="m-0 text-sm text-fg-muted">
+            {t(own === null ? 'categories-general' : 'categories-own')}{' '}
+            <Link href={CATEGORIES_HREF} className="font-medium text-link underline">
+              {t('categories-page')}
+            </Link>
+          </p>
+        ) : null}
         {next !== null && canEdit ? (
           <p className="m-0 text-sm text-fg-muted">{t('waits-note')}</p>
         ) : null}

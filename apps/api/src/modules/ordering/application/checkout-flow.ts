@@ -773,11 +773,15 @@ export async function placeOrder<T>(
     (read) => (read.ok ? read.value : null),
     () => null,
   );
-  // The commission rate of each seller is frozen on its lines now (COM-04); no rate, no order.
+  // The commission rate of each line is frozen on it now (COM-04), with the difference of its product's
+  // category in it (ADR-0077); no rate, no order.
   // The exclusive seller's lines get the Market's lower rate while its window is open.
   const rates = await deps.commission.commissionRates(
     context,
-    plan.sellers.map((seller) => seller.sellerId),
+    plan.sellers.map(({ sellerId, lines }) => ({
+      sellerId,
+      offerIds: lines.map(({ offerId }) => offerId),
+    })),
     exclusive,
   );
   if (!rates.ok) {
@@ -787,6 +791,12 @@ export async function placeOrder<T>(
         : { code: 'ordering.check-unavailable' },
     );
   }
+  const rateOf = (sellerId: Id<'Seller'>, offerId: Id<'Offer'>) =>
+    rates.value.get(sellerId)?.offers.get(offerId);
+  const everyLineHasRate = plan.sellers.every(({ sellerId, lines }) =>
+    lines.every(({ offerId }) => rateOf(sellerId, offerId) !== undefined),
+  );
+  if (!everyLineHasRate) return err({ code: 'ordering.check-unavailable' });
 
   // The tax of each line is frozen on it now (ADR-0039 decision 4); no tax answer, no order.
   const planLines = plan.sellers.flatMap((seller) => seller.lines);
@@ -958,7 +968,7 @@ export async function placeOrder<T>(
   );
 
   const now = deps.clock.now();
-  // Another general commission rate started while the buyer was checking out: the lines would carry
+  // Another general commission rate or category difference started while the buyer was checking out: the lines would carry
   // the rate that ended. Nothing is charged yet, so the check fails and the buyer tries again.
   const rateEnded = [...rates.value.values()].some(
     ({ validUntil }) =>
@@ -977,8 +987,8 @@ export async function placeOrder<T>(
   }));
   const lines: OrderLine[] = [];
   for (const { id: sellerOrderId, seller } of sellerOrders) {
-    const rate = rates.value.get(seller.sellerId);
     for (const line of seller.lines) {
+      const rate = rateOf(seller.sellerId, line.offerId);
       const reservationLineId = reservationLine.get(lineKeyOf(line));
       const tax = lineTax.get(lineKeyOf(line))!;
       const discount = lineDiscount(line);
@@ -1004,6 +1014,7 @@ export async function placeOrder<T>(
         commissionRateBps: rate.rateBps,
         commissionRateReason: rate.reason,
         commissionStandardRateBps: rate.reason === 'exclusive' ? rate.standardRateBps : null,
+        commissionCategoryDifferenceBps: rate.categoryDifferenceBps,
         exclusiveSeller: exclusive !== null && exclusive.sellerId === seller.sellerId,
         taxRateBps: tax.rateBps,
         taxAmount: tax.tax,

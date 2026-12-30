@@ -413,8 +413,8 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
       clock,
     } as unknown as CommissionPayoutsDependencies;
     const commission = new FakeCommission();
-    commission.commissionRates = (c, sellerIds) =>
-      new CommissionRates(gate, cp).execute(c, { sellerIds });
+    commission.commissionRates = (c, sellers) =>
+      new CommissionRates(gate, cp).execute(c, { sellers });
     commission.recordSellerOrderPaid = (c, paid) =>
       new RecordSellerOrderPaid(gate, cp).execute(c, paid);
     const buyer = await buyerWith(1n, 0n, {

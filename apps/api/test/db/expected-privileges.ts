@@ -965,6 +965,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
     },
     'commission_payouts.seller_setting_starts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // The commission difference of a category, the same.
+    'commission_payouts.category_difference_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
+    },
+    'commission_payouts.category_difference_starts': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
     'commission_payouts.eligibility_anchors': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_holds': {
       table: ['INSERT', 'SELECT'],

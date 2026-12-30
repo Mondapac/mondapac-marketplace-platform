@@ -435,7 +435,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     expect(await grant(given, amountFor(sellerId, 900n))).toEqual(ok('granted'));
     // Neither the quote nor a hold uses what was given before the answer changed.
     const rates = await new CommissionRates(gate, deps).execute(customer, {
-      sellerIds: [sellerId],
+      sellers: [{ sellerId, offerIds: [] }],
     });
     expect(rates.ok && rates.value.get(sellerId)).not.toHaveProperty('rewards');
     expect(await hold(orderOf(sellerId))).toEqual(ok({ heldMinor: 0n }));
@@ -470,7 +470,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
     await grant(rate, rateFor(sellerId, null));
     await grant(amount, amountFor(sellerId, 40n));
     const rates = await new CommissionRates(gate, deps).execute(customer, {
-      sellerIds: [sellerId],
+      sellers: [{ sellerId, offerIds: [] }],
     });
     expect(
       rates.ok && rates.value.get(sellerId)!.rewards!.map((r) => [r.kind, r.remainingMinor]),

@@ -11,7 +11,7 @@ import {
   type NoticeProblem,
   type NoticeTone,
 } from '@mondapac/ui';
-import { ltr } from '@mondapac/ui/format';
+import { isolate, ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useMemo, useRef, type MouseEvent, type ReactNode } from 'react';
@@ -25,6 +25,7 @@ import {
   CERTIFICATE_DECIDED,
   CERTIFICATE_ENDED,
   ACTIVITY_REQUEST_DECIDED,
+  CATEGORY_COMMISSION_CHANGED,
   CERTIFICATE_EXPIRING,
   COMMISSION_RATE_CHANGED,
   DISPUTE_DEADLINE_CHANGED,
@@ -125,6 +126,7 @@ function lookOf(notice: ListedNotice): Look {
     case ACCESS_CHANGED:
       return { icon: 'key', tone: 'neutral', category: 'account' };
     case COMMISSION_RATE_CHANGED:
+    case CATEGORY_COMMISSION_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
     case PAYOUT_SETTING_CHANGED:
       return {
@@ -188,6 +190,7 @@ function hrefOf(notice: ListedNotice): string | null {
       // No brand page for sellers: their products, where the Brand field shows the proposal.
       return '/products';
     case COMMISSION_RATE_CHANGED:
+    case CATEGORY_COMMISSION_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
     case DISPUTE_DEADLINE_CHANGED:
     case PAYOUT_SETTING_CHANGED:
@@ -349,7 +352,24 @@ export function SellerNotifications({
         return t.rich('kind.brand-proposal-decided', { strong, outcome: key(p.outcome) });
       case BRAND_PROPOSAL_REOPENED:
         return t.rich('kind.brand-proposal-reopened', { strong });
+      case CATEGORY_COMMISSION_CHANGED:
+        return t.rich('kind.category-commission-changed', {
+          strong,
+          moment: key(p.moment),
+          day: dayOf(p.startsOn),
+          category: isolate(p.category ?? '', locale),
+          from: percent(p.fromBps),
+          to: percent(p.toBps),
+        });
       case COMMISSION_RATE_CHANGED:
+        // The rate itself stays: only the rate of some categories is another one.
+        if (p.fromBps !== undefined && p.fromBps === p.toBps) {
+          return t.rich('kind.commission-rate-categories-changed', {
+            strong,
+            moment: key(p.moment),
+            day: dayOf(p.startsOn),
+          });
+        }
         return t.rich('kind.commission-rate-changed', {
           strong,
           moment: key(p.moment),

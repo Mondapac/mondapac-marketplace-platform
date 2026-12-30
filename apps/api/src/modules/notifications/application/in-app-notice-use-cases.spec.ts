@@ -66,9 +66,11 @@ import {
   ADMIN_SELLER_CERTIFICATE_SUBMITTED,
   ADMIN_SELLER_FILE_SUBMITTED,
   NOTICE_PAGE_SIZE,
+  MAX_NOTICE_CATEGORY,
   NOTICES_PER_SELLER,
   parseNoticeParams,
   SELLER_ACCESS_CHANGED,
+  SELLER_CATEGORY_COMMISSION_CHANGED,
   SELLER_CERTIFICATE_DECIDED,
   SELLER_IMAGE_TAKEN_DOWN,
   SELLER_IMPORT_FINISHED,
@@ -361,13 +363,30 @@ describe('parseNoticeParams', () => {
       ADMIN_AI_IN_HOUSE_ROLLED_BACK,
       { task: 'write', stage: 'percent', reason: 'slow' },
     ],
+    ...['', 'x'.repeat(MAX_NOTICE_CATEGORY + 1), 7].map((category): [string, string, object] => [
+      `a category notice named ${String(category).slice(0, 3)}`,
+      SELLER_CATEGORY_COMMISSION_CHANGED,
+      { moment: 'started', fromBps: 1, toBps: 2, startsOn: 20270301, category },
+    ]),
   ])('refuses %s', (_label, kind, raw) => {
     expect(parseNoticeParams(kind, raw)).toBeNull();
+  });
+
+  it('keeps the names of a category in its commission notice', () => {
+    const params = { moment: 'started', fromBps: 1500, toBps: 1200, startsOn: 20270301 };
+    const named = { ...params, category: 'Pantry > Dates' };
+    expect(parseNoticeParams(SELLER_CATEGORY_COMMISSION_CHANGED, { ...named, other: 1 })).toEqual(
+      named,
+    );
   });
 });
 
 it("matches the codes of commission-payouts' event and of what sellers are told", () => {
-  expect(COMMISSION_SETTING_CODES).toEqual(MARKET_COMMISSION_SETTINGS);
+  expect(COMMISSION_SETTING_CODES).toEqual([
+    ...MARKET_COMMISSION_SETTINGS,
+    // The event of a category's difference is its own; its notice is of the same kind.
+    'category-difference',
+  ]);
   expect(COMMISSION_DECISION_CODES).toEqual(MARKET_COMMISSION_DECISIONS);
   const moments: readonly CommissionAnnouncement['moment'][] = COMMISSION_CHANGE_MOMENTS;
   expect([...moments].sort()).toEqual(['cancelled', 'scheduled', 'started']);

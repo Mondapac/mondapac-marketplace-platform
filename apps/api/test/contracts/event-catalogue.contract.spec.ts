@@ -230,6 +230,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.admin-campaign-budget-notice',
       // Unanswered orders are not cancelled while their sellers cannot answer.
       'notifications.admin-cancels-held-notice',
+      // Commission settings PR 8: the same about a category's commission difference.
+      'notifications.admin-category-difference-notice',
       'notifications.admin-certificate-notice',
       // Commission settings PR 2: a decision about the Market's commission, and its start.
       'notifications.admin-commission-change-notice',
