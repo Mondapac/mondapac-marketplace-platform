@@ -17,6 +17,7 @@ import {
   EMAIL_TEST_PATH,
   RELEASE_ADDRESS_PATH,
 } from '../email-sending/types.ts';
+import { COURIERS_PATH } from '../fleet-selection/couriers.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -617,6 +618,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     CONNECTIONS_PATH,
     // The switch of email through Amazon SES (settings; keys settings.connections.view / .manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers (settings; same keys).
+    COURIERS_PATH,
     ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
@@ -776,6 +779,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/seller-sign-up',
     // The switch of email through Amazon SES; a fresh two-step code (key settings.connections.manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers; a fresh two-step code each time (same key).
+    COURIERS_PATH,
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
