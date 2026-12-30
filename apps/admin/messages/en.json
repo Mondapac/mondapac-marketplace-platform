@@ -18621,11 +18621,11 @@
         },
         "quote-min": {
           "name": "Lowest price a fleet may quote",
-          "help": "A price below it is treated as a mistake of the fleet and is never charged."
+          "help": "A price below it is treated as a mistake of the fleet and is never charged. It must stay below the highest price a fleet may quote."
         },
         "quote-max": {
           "name": "Highest price a fleet may quote",
-          "help": "A price above it is treated as a mistake of the fleet and is never charged."
+          "help": "A price above it is treated as a mistake of the fleet and is never charged. It must stay above the lowest price a fleet may quote."
         },
         "uber-direct-max-order": {
           "name": "Most valuable order for Uber Direct",
