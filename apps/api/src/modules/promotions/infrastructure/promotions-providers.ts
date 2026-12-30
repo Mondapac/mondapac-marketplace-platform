@@ -3,6 +3,7 @@ import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { CATALOG_FACADE, type CatalogFacade } from '../../catalog';
+import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
 import {
   COMMISSION_PAYOUTS_FACADE,
   COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
@@ -132,11 +133,13 @@ import {
 } from '../../../platform/market-config/service-area-reader';
 import { SELLER_NAMES, type SellerNames } from '../application/ports/seller-names';
 import { FacadeGoodsGroups } from './facade-goods-groups';
+import { FacadeNameClaimCheck } from './facade-name-claim-check';
 import { FacadeProductNames } from './facade-product-names';
 import { FacadePublicStores } from './facade-public-stores';
 import { FacadeSellerNames } from './facade-seller-names';
 import { SELLER_CATALOGUE, type SellerCatalogue } from '../application/ports/seller-catalogue';
 import { GOODS_GROUPS, type GoodsGroups } from '../application/ports/goods-groups';
+import { NAME_CLAIM_CHECK, type NameClaimCheck } from '../application/ports/name-claim-check';
 import {
   GENERAL_COMMISSION,
   type GeneralCommission,
@@ -508,6 +511,12 @@ export const promotionsProviders: readonly FactoryProvider[] = [
     inject: [CATALOG_FACADE, STOREFRONT_FACADE],
     useFactory: (catalog: CatalogFacade, storefront: StorefrontFacade): GoodsGroups =>
       new FacadeGoodsGroups(catalog, storefront),
+  },
+  {
+    provide: NAME_CLAIM_CHECK,
+    inject: [CERTIFICATION_FACADE],
+    useFactory: (certification: CertificationFacade): NameClaimCheck =>
+      new FacadeNameClaimCheck(certification),
   },
   // Phase 3. The last-order read is `customers`' facade (customers phase 1); the reads no module
   // publishes yet are fail-closed adapters; store follows are `engagement`'s facade (phase 3) (see their file).

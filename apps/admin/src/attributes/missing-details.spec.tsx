@@ -23,7 +23,7 @@ vi.mock('../api/client.ts', () => ({
 }));
 
 import type { ApiResult } from '../api/client.ts';
-import { csvCell, csvOf, MissingDetailsList } from './missing-details-list.tsx';
+import { csvOf, MissingDetailsList } from './missing-details-list.tsx';
 import type { EmailSellersAnswer, MissingDetailsItem } from './types.ts';
 
 const call = inner;
@@ -187,11 +187,19 @@ describe('Missing details list', () => {
     expect(screen.queryByText('Only part of the Market was read')).toBeNull();
   });
 
-  it('exports CSV with every cell quoted and formulas neutralised', () => {
-    expect(csvCell('=SUM(A1)')).toBe(`"'=SUM(A1)"`);
-    expect(csvCell('say "hi"')).toBe('"say ""hi"""');
-    const text = csvOf([item(1, { name: '=cmd', missing: ['a', 'b'] })]);
-    expect(text.split('\r\n')[1]).toBe(`"P1","'=cmd","${id(901)}","pantry","a b"`);
+  it('exports CSV with formulas neutralised and quotes where CSV needs them', () => {
+    const rowOf = (name: string | null) =>
+      csvOf([item(1, { name, missing: ['a', 'b'] })]).split('\r\n')[1];
+    const line = (name: string) => `P1,${name},${id(901)},pantry,a b`;
+    // A formula, one behind a space, two behind an invisible joiner, and a fullwidth sign.
+    for (const name of ['=cmd', ' =cmd', '\u200C=cmd', '\u200D+1', '＝cmd']) {
+      expect(rowOf(name)).toBe(line(`'${name}`));
+    }
+    expect(rowOf('say "hi", ok')).toBe(line('"say ""hi"", ok"'));
+    expect(rowOf('کش\u200Cبک')).toBe(line('کش\u200Cبک'));
+    expect(rowOf(null)).toBe(line(''));
+    // The byte order mark, so a spreadsheet reads the file as UTF-8.
+    expect(csvOf([]).startsWith('\uFEFFProduct code,Name,')).toBe(true);
   });
 });
 

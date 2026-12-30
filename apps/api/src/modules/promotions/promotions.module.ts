@@ -22,6 +22,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { CatalogModule } from '../catalog';
+import { CertificationModule } from '../certification';
 import { CommissionPayoutsModule } from '../commission-payouts';
 import { changeActorSourceOf, IDENTITY_FACADE, IdentityModule } from '../identity';
 import { InventoryModule } from '../inventory';
@@ -100,6 +101,7 @@ import { PROMOTION_APPROVAL_REPOSITORY } from './application/ports/promotion-app
 import { REVIEW_QUEUE_REPOSITORY } from './application/ports/review-queue.repository';
 import { SELLER_ACTIVITY } from './application/ports/seller-activity';
 import { GOODS_GROUPS } from './application/ports/goods-groups';
+import { NAME_CLAIM_CHECK } from './application/ports/name-claim-check';
 import { SELLER_CATALOGUE } from './application/ports/seller-catalogue';
 import { GENERAL_COMMISSION } from './application/ports/general-commission';
 import { SELLER_COMMISSION } from './application/ports/seller-commission';
@@ -361,6 +363,7 @@ const PORTS: readonly [keyof PromotionsDependencies, InjectionToken][] = [
   ['generalCommission', GENERAL_COMMISSION],
   ['sellerCatalogue', SELLER_CATALOGUE],
   ['goodsGroups', GOODS_GROUPS],
+  ['nameClaims', NAME_CLAIM_CHECK],
   ['productNames', PRODUCT_NAMES],
   ['orderHistory', CUSTOMER_ORDER_HISTORY],
   ['storeFollows', STORE_FOLLOWS],
@@ -631,6 +634,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
 @Module({
   imports: [
     CatalogModule,
+    CertificationModule,
     CommissionPayoutsModule,
     CustomersModule,
     EngagementModule,

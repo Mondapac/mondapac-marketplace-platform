@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-formula-guard-other-invisible-marks",
+  "area": "admin",
+  "title": "The CSV formula guard does not look past every invisible character",
+  "desc": "The shared guard (packages/platform-import/src/formula-guard.ts) looks past whitespace and the joiners U+200C and U+200D. A formula behind another invisible character, such as U+200B, U+2060, U+00AD, U+061C or U+202E, is written without the leading quote. Nobody has seen a spreadsheet run such a cell: try it first in Excel, LibreOffice and Google Sheets. If one does, or as a second line of defence, widen both patterns in the shared file only; csvCell, guardCell and unguardCell must keep giving the same text back when a file is read again.",
+  "src": "Review of PR 2720 (Hassan)",
+  "date": "2026-12-30",
+  "trig": "before launch, or when a spreadsheet is seen to run such a cell",
+  "prio": "پایین",
+  "status": "موکول"
+}

@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { createTranslator, NextIntlClientProvider } from 'next-intl';
+import { UnrecognizedActionError } from 'next/dist/client/components/unrecognized-action-error';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { parseStorefrontApiConfig, type StorefrontApiConfig } from '../src/storefront/config.ts';
@@ -182,5 +183,51 @@ describe('the support message call', () => {
       correlationId: 'c-1',
     });
     expect(JSON.stringify(log.mock.calls)).not.toMatch(/sara|jar/iu);
+  });
+
+  it.each([
+    [new UnrecognizedActionError('gone'), /this page was updated after you opened it/],
+    [new TypeError('Failed to fetch'), /wasn't sent. Try again in a moment/],
+  ])('keeps what was typed when the send itself fails (%s)', async (error, says) => {
+    vi.mocked(sendContactMessage).mockRejectedValue(error);
+    const { ContactForm } = await import('../src/help/contact-form.tsx');
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ContactForm orderReference="" topic="" opening="" />
+      </NextIntlClientProvider>,
+    );
+    const message = screen.getByLabelText<HTMLTextAreaElement>('Message');
+    fireEvent.change(message, { target: { value: 'My order is late.' } });
+    fireEvent.submit(message.closest('form')!);
+    expect((await screen.findByRole('alert')).textContent).toMatch(says);
+    expect(message.isConnected).toBe(true);
+    expect(message.value).toBe('My order is late.');
+  });
+
+  it('gives back every typed field after a failed send, beside the button', async () => {
+    vi.mocked(sendContactMessage).mockResolvedValueOnce({
+      kind: 'invalid',
+      fields: { email: 'format' },
+      values: { name: 'Sara', email: 'bad', topic: 'delivery', message: 'My order is late.' },
+    });
+    vi.mocked(sendContactMessage).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { ContactForm } = await import('../src/help/contact-form.tsx');
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ContactForm orderReference="" topic="" opening="" />
+      </NextIntlClientProvider>,
+    );
+    const send = screen.getByRole('button', { name: 'Send message' });
+    fireEvent.submit(send.closest('form')!);
+    await screen.findByText('Enter an email address like name@example.com.');
+    const email = screen.getByLabelText<HTMLInputElement>('Email');
+    // Untouched since the server gave it: it follows the form's own value.
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sara');
+    fireEvent.change(email, { target: { value: 's@example.com' } });
+    fireEvent.submit(send.closest('form')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.nextElementSibling).toBe(send.parentElement);
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sara');
+    expect(email.value).toBe('s@example.com');
   });
 });

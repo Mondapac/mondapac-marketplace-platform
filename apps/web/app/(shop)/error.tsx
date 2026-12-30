@@ -1,5 +1,6 @@
 'use client';
 
+import { retryRoute } from '@mondapac/ui/retry-route';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 
@@ -17,7 +18,7 @@ export default function RouteErrorPage({
       <h1>{t('error-title')}</h1>
       <p>{t('error-message')}</p>
       <div className="actions">
-        <button className="btn" type="button" onClick={reset}>
+        <button className="btn" type="button" onClick={() => retryRoute(error, reset)}>
           {t('retry')}
         </button>
         <Link className="btn alt" href="/">

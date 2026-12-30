@@ -1,9 +1,11 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useActionState, useId } from 'react';
+import { unstable_isUnrecognizedActionError as isUnrecognizedAction } from 'next/navigation';
+import { useActionState, useId, useState, useTransition, type FormEvent } from 'react';
 import { useSupportEmail } from '../shell/support-email.tsx';
 import { sendContactMessage } from './contact-actions.ts';
+import { contactValues } from './contact-rules.ts';
 import {
   CONTACT_LIMITS,
   CONTACT_TOPICS,
@@ -22,7 +24,9 @@ const KNOWN_ERRORS = new Set([
 ]);
 
 // The "Send us a message" form of /help/contact (footer pages phase 2). A plain form posting to a
-// server action: it sends and shows its answer without JavaScript too. The order number, topic
+// server action: it sends and shows its answer without JavaScript too. With JavaScript the submit is
+// handled here, because a rejected action (no network, or a tab from before a release) would else reach
+// the error page, which replaces the form and the typed message. The order number, topic
 // and opening words come from the "Help with order" box through the address.
 
 export function ContactForm({
@@ -36,10 +40,30 @@ export function ContactForm({
   readonly opening: string;
 }) {
   const t = useTranslations('help-contact');
-  const [state, action, pending] = useActionState<ContactFormState, FormData>(
+  // The answer of a send without JavaScript; with it, `answer` holds the last one.
+  const [posted, action] = useActionState<ContactFormState, FormData>(
     sendContactMessage,
     IDLE_CONTACT_FORM,
   );
+  const [answer, setAnswer] = useState<ContactFormState | null>(null);
+  const [pending, startTransition] = useTransition();
+  const state = answer ?? posted;
+  // The fields are not reset after this, so what was typed stays whatever the answer is.
+  const send = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (pending) return;
+    const form = new FormData(event.currentTarget);
+    startTransition(async () => {
+      let next: ContactFormState;
+      try {
+        next = await sendContactMessage(state, form);
+      } catch (error) {
+        const kind = isUnrecognizedAction(error) ? 'outdated' : 'failed';
+        next = { kind, fields: {}, values: contactValues(form) };
+      }
+      startTransition(() => setAnswer(next));
+    });
+  };
   const supportEmail = useSupportEmail();
   const id = useId();
   if (state.kind === 'sent') {
@@ -75,12 +99,7 @@ export function ContactForm({
   return (
     <section className="contact-form" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t('form-title')}</h2>
-      {state.kind === 'failed' || state.kind === 'throttled' ? (
-        <p role="alert" className="contact-alert">
-          {state.kind === 'failed' ? t('failed', { email: supportEmail }) : t('throttled')}
-        </p>
-      ) : null}
-      <form action={action} noValidate>
+      <form action={action} onSubmit={send} noValidate>
         <div className={cls('name')}>
           <label htmlFor={`${id}-name`}>{t('field-name')}</label>
           <input
@@ -141,6 +160,12 @@ export function ContactForm({
           />
           {help('message')}
         </div>
+        {/* Beside the button, where the reader just pressed; gone while sending, so a repeat is read out again. */}
+        {!pending && ['failed', 'outdated', 'throttled'].includes(state.kind) ? (
+          <p role="alert" className="contact-alert">
+            {state.kind === 'throttled' ? t('throttled') : t(state.kind, { email: supportEmail })}
+          </p>
+        ) : null}
         <div className="actions">
           <button className="btn" type="submit" disabled={pending}>
             {pending ? t('sending') : t('send')}

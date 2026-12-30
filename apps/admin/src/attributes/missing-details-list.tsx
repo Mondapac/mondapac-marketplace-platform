@@ -1,5 +1,6 @@
 'use client';
 
+import { CSV_BOM, csvLine } from '@mondapac/platform-import';
 import { Badge, Banner, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -17,12 +18,6 @@ export type MissingDetailsRow = MissingDetailsItem & { readonly actions: readonl
 interface Extras {
   readonly complete: boolean;
   readonly unreadableFeatureSets: readonly string[];
-}
-
-/** One CSV cell: quoted, and a leading formula character is neutralised. */
-export function csvCell(value: string): string {
-  const safe = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
-  return `"${safe.replaceAll('"', '""')}"`;
 }
 
 /**
@@ -46,15 +41,21 @@ const isFoodGap = (code: string): boolean => code.startsWith(FOOD_GAP_PREFIX);
 export const onlyFoodGaps = (row: MissingDetailsItem): boolean =>
   row.missing.length > 0 && row.missing.every(isFoodGap);
 
-/** The rows as CSV text (product code, name, seller, feature set, missing codes). */
+/**
+ * The rows as CSV text (product code, name, seller, feature set, missing codes). A product name is
+ * a seller's text: every cell goes through the platform's formula guard, and the byte order mark
+ * makes a spreadsheet show a Persian or Arabic name as it is.
+ */
 export function csvOf(rows: readonly MissingDetailsItem[]): string {
   const head = ['Product code', 'Name', 'Seller id', 'Attribute set', 'Missing'];
-  const lines = rows.map((row) =>
-    [row.productCode, row.name ?? '', row.sellerId ?? '', row.featureSetCode, row.missing.join(' ')]
-      .map(csvCell)
-      .join(','),
-  );
-  return [head.map(csvCell).join(','), ...lines].join('\r\n');
+  const lines = rows.map((row) => [
+    row.productCode,
+    row.name,
+    row.sellerId,
+    row.featureSetCode,
+    row.missing.join(' '),
+  ]);
+  return `${CSV_BOM}${[head, ...lines].map(csvLine).join('')}`;
 }
 
 function downloadCsv(rows: readonly MissingDetailsItem[]) {

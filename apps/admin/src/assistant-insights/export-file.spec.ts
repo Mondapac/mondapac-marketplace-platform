@@ -2,10 +2,19 @@ import { execFileSync } from 'node:child_process';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { parseCsvBytes, unguardCell } from '@mondapac/platform-import';
 import { describe, expect, it } from 'vitest';
-import { crc32, safeText, toCsv, toXlsx } from './export-file.ts';
+import { crc32, toCsv, toXlsx } from './export-file.ts';
 
 const text = (bytes: Uint8Array) => new TextDecoder().decode(bytes);
+
+/** The data cells of a CSV of these rows, read back with the platform's own reader. */
+const cells = (rows: readonly (readonly (string | number)[])[]) => {
+  const header = (rows[0] ?? []).map((_, index) => `c${index}`);
+  const read = parseCsvBytes(toCsv(header, rows), { rows: 50, columns: 5, cellChars: 200 });
+  if (!read.ok) throw new Error(read.error.code);
+  return read.value.rows.map((row) => row.cells);
+};
 
 describe('export file', () => {
   it('writes a CSV with a byte order mark, CRLF and quoted cells', () => {
@@ -23,16 +32,32 @@ describe('export file', () => {
       '\tx',
       ' =1+1',
       '＝1+1',
+      '\u200C=1+1',
+      ' \u200D@SUM(A1)',
     ]) {
-      expect(safeText(evil).startsWith("'")).toBe(true);
+      expect(cells([[evil]])).toEqual([["'" + evil]]);
     }
-    expect(safeText('kangaroo')).toBe('kangaroo');
-    expect(text(toCsv(['q'], [['=1+1']]))).toContain("'=1+1");
+    expect(cells([['kangaroo', 'کش\u200Cبک']])).toEqual([['kangaroo', 'کش\u200Cبک']]);
+  });
+
+  it('gives the same values when the file is read back', () => {
+    const originals = [
+      '=1+1',
+      "'=1+1",
+      "'plain",
+      '\u200C=1+1',
+      ' -2',
+      'a,"b"\nc',
+      'کش\u200Cبک',
+      '',
+    ];
+    const read = cells(originals.map((each) => [each, 1]));
+    expect(read.map(([first]) => unguardCell(first ?? ''))).toEqual(originals);
   });
 
   it('leaves out the invisible marks of a right-to-left page, before it looks for a formula', () => {
     expect(text(toCsv(['وضعیت'], [['\u20673 ساعت\u2069']]))).toBe('وضعیت\r\n3 ساعت\r\n');
-    expect(safeText('\u2066=1+1\u2069')).toBe("'=1+1");
+    expect(cells([['\u2066=1+1\u2069']])).toEqual([["'=1+1"]]);
   });
 
   it('checks CRC-32 against the standard value', () => {

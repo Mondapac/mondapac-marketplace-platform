@@ -55,6 +55,9 @@ importers:
       '@mondapac/panel-server':
         specifier: workspace:*
         version: link:../../packages/panel-server
+      '@mondapac/platform-import':
+        specifier: workspace:*
+        version: link:../../packages/platform-import
       '@mondapac/ui':
         specifier: workspace:*
         version: link:../../packages/ui

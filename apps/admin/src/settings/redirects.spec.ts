@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { settingsRedirects } from '../../next.config.ts';
+import { GET as missingFile } from '../../app/missing-file/route.ts';
+import nextConfig, { MISSING_FILES, settingsRedirects } from '../../next.config.ts';
 
 // Next's `:path*` (zero or more segments) is the only pattern the redirects use.
 function target(path: string): string | undefined {
@@ -57,5 +58,16 @@ describe('settings redirects', () => {
     for (const redirect of settingsRedirects) {
       expect(target(redirect.destination.replace(':path*', 'x')), redirect.source).toBeUndefined();
     }
+  });
+});
+
+describe('a build file that is gone', () => {
+  // After the files that exist and before the page for unknown addresses, which would answer HTML.
+  it('is a plain 404, so that a tab open during a release sees its old script fail', async () => {
+    expect(MISSING_FILES.map(({ source }) => source)).toEqual(['/_next/:path*', '/favicon.ico']);
+    expect(await nextConfig.rewrites?.()).toMatchObject({ afterFiles: MISSING_FILES });
+    const answer = missingFile();
+    expect(answer.status).toBe(404);
+    expect(answer.headers.get('content-type')).toMatch(/^text\/plain/);
   });
 });
