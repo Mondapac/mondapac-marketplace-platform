@@ -16,11 +16,13 @@ import { addressLine as savedLine, recipientName } from '../account/address-line
 import { Icon } from '../icons/icon.tsx';
 import { isolate } from '../i18n/bidi.ts';
 import { useStore } from '../shell/store-context.tsx';
-import type { DeliveryLocatorSource, GeoPoint, Place } from '../storefront/types.ts';
-import { saveDeliverTo } from './deliver-to.ts';
+import type { DeliveryLocatorSource, GeoPoint, Place, SavedAddress } from '../storefront/types.ts';
+import { deliverToOf, deliverToValue, saveDeliverTo, type DeliverTo } from './deliver-to.ts';
 import { addressLine, insideArea, locality } from './geo.ts';
 import { deliveryAreaFor } from '../checkout/actions.ts';
-import { liveLookup, sampleLookup } from './lookup.ts';
+import { Field } from '../checkout/field.tsx';
+import { AREA_CHECK_MIN } from './area-check.ts';
+import { liveLookup, sampleLookup, typedLookup } from './lookup.ts';
 import { AddressSearchField, useAddressSearch } from './address-search.tsx';
 import { DeliveryMap } from './delivery-map.tsx';
 import { writeAddressPrefill } from './address-prefill.ts';
@@ -41,6 +43,8 @@ interface Pick {
   readonly pending?: boolean;
 }
 
+const NOTHING_TYPED: DeliverTo = { suburb: '', postcode: '' };
+
 const NARROW = '(max-width: 760px)';
 
 /**
@@ -50,8 +54,9 @@ const NARROW = '(max-width: 760px)';
  * only on tap), picks a saved address when signed in, or moves the pin. Confirm (only inside the
  * delivery area) sets the header's "<suburb> <postcode>" and refreshes the page. With the live
  * lookup (`source.live`) addresses and suburbs come from Mapbox through the buyer site's own
- * routes and "We deliver to this area" from the API's delivery area for the postcode; otherwise
- * both are stubs on sample data. The map is still the stub until its provider PR.
+ * routes and "We deliver to this area" from the API's delivery area for the postcode. Without a map
+ * token (`source.map`) the dialog is one column with no map. With the API but no address search the
+ * buyer types suburb and postcode; without an API both are stubs on sample data.
  */
 export function DeliverModal({ source }: { readonly source: DeliveryLocatorSource }) {
   const t = useTranslations('deliver');
@@ -66,19 +71,25 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     customer,
     setLoginOpen,
   } = useStore();
+  /** The API is on but no address search is connected: the buyer types suburb and postcode. */
+  const byHand = source.outlineFromApi === true && source.live !== true;
+  /** The API answers whether we deliver to a postcode. */
+  const asksArea = source.live === true || byHand;
   const lookup = useMemo(
-    () => (source.live ? liveLookup({ area: deliveryAreaFor }) : sampleLookup(source)),
-    [source],
+    () =>
+      source.live
+        ? liveLookup({ area: deliveryAreaFor })
+        : byHand
+          ? typedLookup({ area: deliveryAreaFor })
+          : sampleLookup(source),
+    [source, byHand],
   );
+  const { map } = source;
+  const [mapFailed, setMapFailed] = useState(false);
+  const mapShown = map !== undefined && !mapFailed;
   // The real outline of the areas open for delivery (API on), read when the modal first opens.
-  const {
-    outline,
-    failed: outlineRefused,
-    boundary,
-    bounds,
-    areaName,
-  } = useAreaOutline(source, open, locale);
-  /** The API's answer for the last postcode asked (live lookup only). */
+  const { outline, boundary, areaName } = useAreaOutline(source, open, locale);
+  /** The API's answer for the last postcode asked. */
   const [areaAnswer, setAreaAnswer] = useState<{
     readonly postcode: string;
     readonly delivers: boolean | null;
@@ -87,8 +98,11 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   const [pick, setPick] = useState<Pick>({
     point: source.start.point,
     origin: 'place',
-    place: source.start,
+    place: byHand ? null : source.start,
   });
+  const [typed, setTyped] = useState<DeliverTo>(NOTHING_TYPED);
+  /** Confirm was pressed with a field still empty: each one says so. */
+  const [tried, setTried] = useState(false);
   const finder = useAddressSearch({
     lookup,
     live: source.live === true,
@@ -134,7 +148,9 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     device.reset();
     setSavedFailed(false);
     setKeeping('idle');
-    if (confirmed.current) setPick(confirmed.current);
+    setTried(false);
+    if (byHand) typePlace(deliverTo ?? deliverGuess ?? NOTHING_TYPED);
+    else if (confirmed.current) setPick(confirmed.current);
     else if (deliverTo ?? deliverGuess) {
       const ticket = ++placeTicket.current;
       // A confirmed location, or else the area guessed from the connection: the buyer confirms it.
@@ -147,9 +163,11 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     }
     const narrow = typeof window.matchMedia === 'function' && window.matchMedia(NARROW).matches;
     dialog.current
-      ?.querySelector<HTMLElement>(narrow ? '.lmx' : 'input')
+      ?.querySelector<HTMLElement>(narrow ? (map ? '.lmx' : '.lmh .iconbtn') : 'input')
       ?.focus({ preventScroll: true });
     return () => {
+      // The next opening tries the map again.
+      setMapFailed(false);
       if (opener.current instanceof HTMLElement) opener.current.focus({ preventScroll: true });
     };
     // Only opening resets the modal; the stored location is read at that moment.
@@ -157,7 +175,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
 
   const postcode = pick.place?.postcode;
   useEffect(() => {
-    if (!source.live || !open || postcode === undefined) return;
+    if (!asksArea || !open || postcode === undefined) return;
     let current = true;
     void lookup.delivers(postcode).then((delivers) => {
       if (current) setAreaAnswer({ postcode, delivers });
@@ -165,20 +183,17 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     return () => {
       current = false;
     };
-  }, [source.live, open, postcode, lookup]);
+  }, [asksArea, open, postcode, lookup]);
   const answered = areaAnswer?.postcode === postcode ? areaAnswer?.delivers : undefined;
-  // The API's yes or no wins; with no answer the area's boundary is the preview.
-  const inside = typeof answered === 'boolean' ? answered : insideArea(pick.point, boundary);
-  /** Without a live lookup the outline alone answers: until it is read, nobody can say. */
-  const onOutline = source.live !== true && source.outlineFromApi === true && outline === null;
-  const outlineFailed = onOutline && outlineRefused;
-  const checking =
-    (source.live === true && postcode !== undefined && answered === undefined) ||
-    (onOutline && !outlineFailed);
+  // The API's yes or no wins; with no answer the area's boundary is the preview. A typed suburb has
+  // no point to compare with it.
+  const inside =
+    typeof answered === 'boolean' ? answered : !byHand && insideArea(pick.point, boundary);
+  const checking = asksArea && postcode !== undefined && answered === undefined;
   /** The API did not answer for this postcode: the boundary preview stands, unconfirmed. */
-  const unconfirmed = source.live === true && answered === null;
+  const unconfirmed = asksArea && answered === null;
   /** Not a "no": the check did not answer and nothing says the place is inside. */
-  const unchecked = !inside && (unconfirmed || outlineFailed);
+  const unchecked = !inside && unconfirmed;
   const ready = inside && pick.place !== null && !pick.pending && !checking;
   const area = areaName ?? t('our-area');
   const outside = unchecked
@@ -203,8 +218,39 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
       if (ticket === placeTicket.current) setPick({ point, origin, place });
     });
   };
-  const chooseSaved = (id: string, line: string) => {
+  /** Suburb and postcode typed by hand: a place once both are there. */
+  const typePlace = (to: DeliverTo) => {
+    setTyped(to);
+    const suburb = to.suburb.trim();
+    const postcode = to.postcode.trim();
+    // Only what the header's cookie can hold.
+    const whole =
+      postcode.length >= AREA_CHECK_MIN && deliverToOf(deliverToValue({ suburb, postcode }));
+    setPick({
+      point: source.start.point,
+      origin: 'place',
+      place: whole
+        ? {
+            ...whole,
+            id: `${postcode}:${suburb}`,
+            street: '',
+            region: '',
+            point: source.start.point,
+          }
+        : null,
+    });
+  };
+  const chooseSaved = (address: SavedAddress, line: string) => {
+    const { id } = address;
     setSavedFailed(false);
+    if (byHand) {
+      // The address book has the suburb and postcode; nothing needs to be looked up.
+      setTyped(NOTHING_TYPED);
+      const { street, suburb, region, postcode } = address;
+      const { point } = source.start;
+      choose({ id, street, suburb, region: region ?? '', postcode, point }, id);
+      return;
+    }
     lookup.search(line).then(
       (found) => {
         const place = found.find((p) => addressLine(p) === line) ?? found[0];
@@ -241,7 +287,15 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
       router.push('/account/addresses');
     });
   };
+  const postcodeMissing = typed.postcode.trim().length < AREA_CHECK_MIN;
+  // With a whole postcode it is the suburb that is empty, or not a name.
+  const suburbMissing = !typed.suburb.trim() || !postcodeMissing;
   const confirm = () => {
+    if (byHand && !pick.place) {
+      setTried(true);
+      dialog.current?.querySelectorAll<HTMLElement>('.lmb input')[suburbMissing ? 0 : 1]?.focus();
+      return;
+    }
     if (!ready || !pick.place) return;
     const to = { suburb: pick.place.suburb, postcode: pick.place.postcode };
     saveDeliverTo(to);
@@ -291,14 +345,15 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   else if (inside) status = t('in-area');
   else status = outside;
   // One short announcement per settled pick, not the whole summary box on every change.
-  const announced = pick.pending || checking ? '' : `${summary}. ${status}`;
+  const announced =
+    pick.pending || checking || (byHand && !pick.place) ? '' : `${summary}. ${status}`;
 
   return createPortal(
     <div className="lmw">
       <div className="lmscrim" onClick={close} />
       <div className="lmbox">
         <div
-          className="lmdlg"
+          className={map ? 'lmdlg' : 'lmdlg nomap'}
           ref={dialog}
           role="dialog"
           aria-modal="true"
@@ -313,71 +368,100 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
               </button>
             </div>
             <div className="lmb">
-              <AddressSearchField search={finder} label={t('search-label')} />
-              <button
-                className="lmgps"
-                type="button"
-                aria-busy={locating === 'busy' || undefined}
-                onClick={() => {
-                  finder.close();
-                  device.locate();
-                }}
-              >
-                {locating === 'busy' ? (
-                  <>
-                    <span className="spin" aria-hidden="true" />
-                    {t('finding')}
-                  </>
-                ) : (
-                  <>
-                    <Icon name="gps" />
-                    {t('use-location')}
-                  </>
-                )}
-              </button>
-              {locating === 'blocked' || locating === 'failed' ? (
-                <Problem>{t(locating)}</Problem>
-              ) : null}
+              {byHand ? (
+                <div className="frow two">
+                  <Field
+                    label={t('suburb')}
+                    autoComplete="address-level2"
+                    value={typed.suburb}
+                    onText={(suburb) => typePlace({ ...typed, suburb })}
+                    error={tried && !pick.place && suburbMissing ? t('missing-suburb') : undefined}
+                    required
+                  />
+                  <Field
+                    label={t('postcode')}
+                    autoComplete="postal-code"
+                    value={typed.postcode}
+                    onText={(postcode) => typePlace({ ...typed, postcode })}
+                    error={
+                      tried && !pick.place && postcodeMissing ? t('missing-postcode') : undefined
+                    }
+                    required
+                  />
+                </div>
+              ) : (
+                <>
+                  <AddressSearchField search={finder} label={t('search-label')} />
+                  <button
+                    className="lmgps"
+                    type="button"
+                    aria-busy={locating === 'busy' || undefined}
+                    onClick={() => {
+                      finder.close();
+                      device.locate();
+                    }}
+                  >
+                    {locating === 'busy' ? (
+                      <>
+                        <span className="spin" aria-hidden="true" />
+                        {t('finding')}
+                      </>
+                    ) : (
+                      <>
+                        <Icon name="gps" />
+                        {t('use-location')}
+                      </>
+                    )}
+                  </button>
+                  {locating === 'blocked' || locating === 'failed' ? (
+                    <Problem>{t(locating)}</Problem>
+                  ) : null}
+                </>
+              )}
               <p className="sr-only" role="status">
                 {announced}
               </p>
-              <div className="lmsel">
-                <small>{t('delivering-to')}</small>
-                <b>{summary}</b>
-                {checking ? (
-                  <span className="lmst" id={`${ids}-checking`}>
-                    <span className="spin" aria-hidden="true" />
-                    {t('checking')}
-                  </span>
-                ) : inside ? (
-                  <span className="lmst ok">
-                    <Icon name="check" />
-                    {t('in-area')}
-                  </span>
-                ) : (
-                  <span className="lmst no">
-                    <Icon name="info" />
-                    <span>{outside}</span>
-                  </span>
-                )}
-                {unconfirmed && inside ? <small>{t('area-unconfirmed')}</small> : null}
-                {pick.origin === 'device' && inside ? <small>{t('device-note')}</small> : null}
-                {pick === guessPick.current ? (
-                  <small>{t('guess-note')}</small>
-                ) : source.live && pick.origin === 'place' && pick.place?.street === '' ? (
-                  <small>{t('suburb-hint')}</small>
-                ) : null}
-                {keepable ? (
-                  <button
-                    className="lnk lmkeep"
-                    type="button"
-                    aria-busy={keeping === 'busy' || undefined}
-                    onClick={keep}
-                  >
-                    {keeping === 'busy' ? t('keeping') : t('keep')}
-                  </button>
-                ) : null}
-              </div>
+              {byHand && !pick.place ? null : (
+                <div className="lmsel">
+                  <small>{t('delivering-to')}</small>
+                  <b>{summary}</b>
+                  {checking ? (
+                    <span className="lmst" id={`${ids}-checking`}>
+                      <span className="spin" aria-hidden="true" />
+                      {t('checking')}
+                    </span>
+                  ) : inside ? (
+                    <span className="lmst ok">
+                      <Icon name="check" />
+                      {t('in-area')}
+                    </span>
+                  ) : (
+                    <span className="lmst no">
+                      <Icon name="info" />
+                      <span>{outside}</span>
+                    </span>
+                  )}
+                  {unconfirmed && inside ? <small>{t('area-unconfirmed')}</small> : null}
+                  {pick.origin === 'device' && inside ? (
+                    <small>{t(mapShown ? 'device-note' : 'device-note-no-map')}</small>
+                  ) : null}
+                  {pick === guessPick.current ? (
+                    <small>{t('guess-note')}</small>
+                  ) : source.live && pick.origin === 'place' && pick.place?.street === '' ? (
+                    <small>{t(mapShown ? 'suburb-hint' : 'suburb-hint-no-map')}</small>
+                  ) : null}
+                  {keepable ? (
+                    <button
+                      className="lnk lmkeep"
+                      type="button"
+                      aria-busy={keeping === 'busy' || undefined}
+                      onClick={keep}
+                    >
+                      {keeping === 'busy' ? t('keeping') : t('keep')}
+                    </button>
+                  ) : null}
+                </div>
+              )}
               {keepable && keeping === 'failed' ? <Problem>{t('keep-failed')}</Problem> : null}
               {customer ? (
                 <fieldset className="lmsv">
@@ -392,7 +476,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                             name={`${ids}-saved`}
                             value={address.id}
                             checked={pick.savedId === address.id}
-                            onChange={() => chooseSaved(address.id, line)}
+                            onChange={() => chooseSaved(address, line)}
                           />
                           <b>{isolate(recipientName(address), locale)}</b>
                           <span>{isolate(line, locale)}</span>
@@ -421,8 +505,12 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                   })}
                 </p>
               )}
-              <p className="lmpriv">{t(customer ? 'privacy-account' : 'privacy-guest')}</p>
-              {source.live ? <p className="lmpriv">{t('privacy-provider')}</p> : null}
+              <p className="lmpriv">
+                {t(byHand ? 'privacy-typed' : customer ? 'privacy-account' : 'privacy-guest')}
+              </p>
+              {source.live ? (
+                <p className="lmpriv">{t(map ? 'privacy-provider' : 'privacy-provider-no-map')}</p>
+              ) : null}
               {!deliverTo && deliverGuess ? (
                 <p className="lmpriv">{t('privacy-estimate')}</p>
               ) : null}
@@ -434,7 +522,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
               <button
                 className="btn"
                 type="button"
-                aria-disabled={!ready}
+                aria-disabled={!ready && !(byHand && !pick.place)}
                 aria-describedby={checking ? `${ids}-checking` : undefined}
                 onClick={confirm}
               >
@@ -442,26 +530,27 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
               </button>
             </div>
           </div>
-          <DeliveryMap
-            map={source.map}
-            areaName={area}
-            boundary={boundary}
-            credit={outline?.credit}
-            bounds={bounds}
-            labels={source.suburbs}
-            point={pick.point}
-            outside={!inside && !unchecked}
-            accuracy={pick.origin === 'device' && inside}
-            onMove={(point) => {
-              finder.setQuery('');
-              finder.close();
-              pinAt(point, 'pin');
-            }}
-          >
-            <button className="iconbtn lmx" type="button" aria-label={t('close')} onClick={close}>
-              <Icon name="close" />
-            </button>
-          </DeliveryMap>
+          {map ? (
+            <DeliveryMap
+              map={map}
+              onFailed={() => setMapFailed(true)}
+              areaName={area}
+              boundary={boundary}
+              credit={outline?.credit}
+              point={pick.point}
+              outside={!inside && !unchecked}
+              accuracy={pick.origin === 'device' && inside}
+              onMove={(point) => {
+                finder.setQuery('');
+                finder.close();
+                pinAt(point, 'pin');
+              }}
+            >
+              <button className="iconbtn lmx" type="button" aria-label={t('close')} onClick={close}>
+                <Icon name="close" />
+              </button>
+            </DeliveryMap>
+          ) : null}
         </div>
       </div>
     </div>,

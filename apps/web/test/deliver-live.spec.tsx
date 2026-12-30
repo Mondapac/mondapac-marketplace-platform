@@ -325,9 +325,7 @@ describe('Deliver to modal with the live lookup', () => {
     browserFetch.mockResolvedValue(new Response('', { status: 503 }));
     await typeLive('12 Example');
     expect(
-      screen.getByText(
-        'We could not search addresses just now. Try again, or tap the map to set your pin.',
-      ),
+      screen.getByText('We could not search addresses just now. Please try again in a moment.'),
     ).toBeTruthy();
   });
   it('says it is searching while the answer is on its way, and marks the list busy', async () => {
@@ -500,7 +498,7 @@ describe('Deliver to modal with the live lookup', () => {
     });
     const group = screen.getByRole('group', { name: 'Your saved addresses' });
     expect(group.querySelector('[role="alert"]')?.textContent).toContain(
-      'We could not find this address on the map just now',
+      'We could not find this address just now',
     );
     // Not the search box's message.
     expect(screen.queryByText(/We could not search addresses just now/)).toBeNull();
@@ -533,7 +531,7 @@ describe('Deliver to modal with the live lookup', () => {
       fireEvent.click(screen.getByRole('option', { name: /Mount Gravatt/ }));
       return Promise.resolve();
     });
-    expect(screen.getByText('Search your street or move the pin to the exact spot.')).toBeTruthy();
+    expect(screen.getByText('Search your street to set the exact address.')).toBeTruthy();
   });
 });
 

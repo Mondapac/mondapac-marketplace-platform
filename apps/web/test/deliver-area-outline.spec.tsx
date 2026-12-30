@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
+import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import {
@@ -15,9 +16,15 @@ import {
 import { DeliverModal } from '../src/delivery/deliver-modal.tsx';
 import { insideArea } from '../src/delivery/geo.ts';
 import { Header } from '../src/shell/header.tsx';
-import { StoreProvider } from '../src/shell/store-context.tsx';
+import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_DELIVERY_LOCATOR as SOURCE } from '../src/storefront/sample-delivery.ts';
+import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 import type { ApiRead } from '../src/storefront/api.ts';
+import type { DeliveryMapProps } from '../src/delivery/mapbox-map.tsx';
+import type { DeliveryAreaAnswer } from '../src/storefront/types.ts';
+import { MAP } from './fake-delivery-map.tsx';
+
+type Customer = typeof SAMPLE_CHECKOUT.customer;
 
 // The real outline of the areas open for delivery (ServiceArea, FE-098): the API's answer is
 // checked before it is drawn, the buyer site's route hands it to the modal only when the modal
@@ -26,7 +33,12 @@ import type { ApiRead } from '../src/storefront/api.ts';
 const api = vi.hoisted(() => ({ read: vi.fn<() => Promise<ApiRead<unknown>>>() }));
 vi.mock('server-only', () => ({}));
 vi.mock('../src/storefront/api.ts', () => ({ apiGetWith: api.read }));
-vi.mock('../src/checkout/actions.ts', () => ({ deliveryAreaFor: vi.fn() }));
+const { areaFor, drawn } = vi.hoisted(() => ({
+  areaFor: vi.fn<(postcode: string) => Promise<DeliveryAreaAnswer>>(),
+  drawn: vi.fn<(props: DeliveryMapProps) => null>(() => null),
+}));
+vi.mock('../src/checkout/actions.ts', () => ({ deliveryAreaFor: areaFor }));
+vi.mock('../src/delivery/mapbox-map.tsx', () => ({ MapboxMap: drawn }));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
@@ -162,6 +174,9 @@ describe('the Deliver to modal with the API on', () => {
   beforeEach(() => {
     forgetAreaOutline();
     browserFetch.mockReset();
+    drawn.mockClear();
+    areaFor.mockReset();
+    areaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
     vi.stubGlobal('fetch', browserFetch);
     window.matchMedia = (() => ({
       matches: false,
@@ -184,6 +199,8 @@ describe('the Deliver to modal with the API on', () => {
               ...SOURCE,
               area: { ...SOURCE.area, name: 'Sample name', boundary: [] },
               outlineFromApi: true,
+              live: true,
+              map: MAP,
             }}
           />
         </StoreProvider>
@@ -197,19 +214,20 @@ describe('the Deliver to modal with the API on', () => {
     });
   }
 
-  it('reads the outline only when it opens, and draws it with its credit and name', async () => {
+  it('reads the outline only when it opens, and hands the map its shape, credit and name', async () => {
     browserFetch.mockImplementation(() =>
       Promise.resolve(Response.json(outlineToWire(outlineFromApi(ANSWER)!))),
     );
     expect(browserFetch).not.toHaveBeenCalled();
     await openModal();
     expect(browserFetch).toHaveBeenCalledWith('/api/deliver-to/area', expect.anything());
-    const area = document.querySelector('.marea');
-    // One path, two rings: the hole stays empty.
-    expect(area?.getAttribute('d')?.match(/M/g)).toHaveLength(2);
-    expect(area?.getAttribute('fill-rule')).toBe('evenodd');
-    expect(screen.getByText('Outline: Based on test data, CC BY 4.0')).toBeTruthy();
-    expect(screen.getByRole('img', { name: /Greater Brisbane/ })).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(drawn.mock.lastCall?.[0]).toMatchObject({
+        boundary: joinedShape(outlineFromApi(ANSWER)!),
+        credit: 'Based on test data, CC BY 4.0',
+        areaName: 'Greater Brisbane',
+      }),
+    );
   });
 
   it('names every open area', async () => {
@@ -219,18 +237,92 @@ describe('the Deliver to modal with the API on', () => {
       Promise.resolve(Response.json(outlineToWire(outlineFromApi(two)!))),
     );
     await openModal();
-    expect(screen.getByRole('img', { name: /Greater Brisbane and Coast/ })).toBeTruthy();
+    await vi.waitFor(() =>
+      expect(drawn.mock.lastCall?.[0].areaName).toBe('Greater Brisbane and Coast'),
+    );
   });
 
   it('draws no outline, never the sample one, when the read fails', async () => {
     browserFetch.mockImplementation(() => Promise.resolve(new Response('no', { status: 502 })));
+    areaFor.mockResolvedValue({ kind: 'failed' });
     await openModal();
-    expect(document.querySelector('.marea')).toBeNull();
-    expect(screen.queryByText(/^Outline:/)).toBeNull();
+    await vi.waitFor(() => expect(drawn).toHaveBeenCalled());
+    expect(drawn.mock.lastCall?.[0]).toMatchObject({ boundary: [], areaName: 'Sample name' });
     // Nobody could say: an outage is never "we do not deliver here".
-    expect(screen.getAllByText(/We could not check delivery to this area/).length).toBeGreaterThan(
-      0,
-    );
+    expect(
+      (await screen.findAllByText(/We could not check delivery to this area/)).length,
+    ).toBeGreaterThan(0);
     expect(screen.queryByText(/We do not deliver/)).toBeNull();
   });
 });
+
+describe('the Deliver to modal with the API on and no address search', () => {
+  afterEach(() => cleanup());
+  const box = (name: string) => screen.getByRole<HTMLInputElement>('textbox', { name });
+  const type = (name: string, value: string) =>
+    act(async () => {
+      fireEvent.change(box(name), { target: { value } });
+      await Promise.resolve();
+    });
+  const confirm = () => screen.getByRole('button', { name: 'Confirm location' });
+
+  async function openTyped(customer: Customer | null = null) {
+    vi.stubGlobal('fetch', () => Promise.resolve(new Response('no', { status: 502 })));
+    areaFor.mockImplementation((postcode) =>
+      Promise.resolve({ kind: postcode === '4031' ? 'in' : 'out', region: 'QLD' }),
+    );
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <StoreProvider initialDeliverTo={null}>
+          {customer ? <SignIn customer={customer} /> : null}
+          <Header delivery={{ label: 'Brisbane 4000' }} />
+          <DeliverModal source={{ ...SOURCE, addresses: [], suburbs: [], outlineFromApi: true }} />
+        </StoreProvider>
+      </NextIntlClientProvider>,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: /^Delivery area/ }));
+      await Promise.resolve();
+    });
+  }
+
+  it('takes the suburb and postcode typed, and the API says whether we deliver', async () => {
+    await openTyped();
+    expect(screen.queryByRole('combobox', { name: 'Search your address' })).toBeNull();
+    expect(screen.queryByText(/Mapbox|\bmap\b|\bpin\b/i)).toBeNull();
+    expect(document.activeElement).toBe(box('Suburb'));
+    fireEvent.click(confirm());
+    expect(screen.getByText('Enter the suburb.')).toBeTruthy();
+    expect(screen.getByText('Enter the postcode.')).toBeTruthy();
+    expect(document.activeElement).toBe(box('Suburb'));
+    await type('Suburb', 'Toowoomba');
+    fireEvent.click(confirm());
+    expect(document.activeElement).toBe(box('Postcode'));
+    await type('Postcode', '4350');
+    expect(await screen.findByText(/^We do not deliver here yet/)).toBeTruthy();
+    expect(confirm().getAttribute('aria-disabled')).toBe('true');
+    await type('Suburb', 'Kedron');
+    await type('Postcode', '4031');
+    expect(await screen.findByText('We deliver to this area')).toBeTruthy();
+    expect(screen.getByText('Kedron 4031')).toBeTruthy();
+    fireEvent.click(confirm());
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(document.cookie).toContain('sf-deliver-to=Kedron|4031');
+  });
+
+  it('takes a saved address without looking it up', async () => {
+    await openTyped(SAMPLE_CHECKOUT.customer);
+    await act(async () => {
+      fireEvent.click(screen.getByRole('radio', { name: /Kedron/ }));
+      await Promise.resolve();
+    });
+    expect(await screen.findByText('We deliver to this area')).toBeTruthy();
+    expect(confirm().getAttribute('aria-disabled')).toBe('false');
+  });
+});
+
+function SignIn({ customer }: { readonly customer: Customer }) {
+  const { setCustomer } = useStore();
+  useEffect(() => setCustomer(customer), [setCustomer, customer]);
+  return null;
+}

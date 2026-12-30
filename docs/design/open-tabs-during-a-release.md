@@ -15,7 +15,7 @@ build no longer has. Rules for the panels and the buyer site:
   text catches that, stays on the page and says why (`apps/web/src/help/contact-form.tsx`).
 - **A part loaded later must not take the page down.** A `lazy` component inside a page with a form
   needs a substitute for a failed load, else the error page replaces the form and what was typed.
-  Example: `apps/web/src/delivery/delivery-map.tsx` falls back to the drawn map.
+  Example: `apps/web/src/delivery/delivery-map.tsx` falls back to a line of text.
 - **A refresh nobody asked for must not lose typed text.** Next.js turns `router.refresh()` into a full page
   load when the server runs another build or does not answer. `SafeRefresh`
   (`packages/ui/src/release/safe-refresh.tsx`), around every signed-in panel page and the whole buyer site,

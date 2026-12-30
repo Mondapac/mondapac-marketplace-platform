@@ -2083,6 +2083,7 @@ A buyer with no saved address reads one message with one button, "Add delivery a
   While an address is being saved the dialog does not close.
 - **The search and the map are those of Deliver to** (`useAddressSearch`, `DeliveryMap`, `useAreaOutline`,
   `useDeviceLocation` in `src/delivery`). Without a search token the dialog has no map and opens on manual.
+  Without a map token it has the search and no map.
 - **A pin gives a street.** `POST shipping/address-search/address` (of the API since Connections PR 5b) answers the nearest street address to a point, only to
   a signed-in buyer and within the same limits as the search. `shipping/address-search/suburb`, which anyone may ask,
   still answers no street. The buyer is asked to check the number.
@@ -2094,8 +2095,23 @@ A buyer with no saved address reads one message with one button, "Add delivery a
   section. Pay without an address moves the focus to that button.
 - **The list's map only shows** the chosen address (one search for each address chosen); its pin does not move.
 - **English addresses in a right-to-left page** stand in their own direction (isolates), here and in Deliver to.
-- In a staff language preview the map is the drawn stand-in: the preview sends no Referer, and the public map
-  token works only from known addresses (FE-20261226-language-preview-real-map).
+- In a staff language preview the map area says that the map did not load: the preview sends no Referer, and the
+  public map token works only from known addresses (FE-20261226-language-preview-real-map).
+
+### With no map (30 Dec 2026)
+
+There is never a drawing in place of a map: a buyer could take it for a real one. Deliver to and the checkout dialog
+follow the same rules.
+
+| Connected | Deliver to |
+| --- | --- |
+| Address search and map | Search beside the map; on a phone the map is on top |
+| Address search only | One column with the search. No text speaks of a map or a pin |
+| Neither, API on | Suburb and Postcode are typed, a saved address is taken as it is, and `GET shipping/delivery-area` says whether we deliver there |
+
+- **A map that cannot start** (no WebGL, a refused token, its chunk gone) leaves one line in its area, and the dialog goes on.
+- **The box around the map stays** through loading, map and failure (`DeliveryMap`), so the close button over it keeps the
+  keyboard focus it gets on a phone. If the focus was on the pin or a zoom button, it goes to that line.
 
 ## Google One Tap on the site (guest sign-up PR 4.1c, 26 Dec 2026)
 

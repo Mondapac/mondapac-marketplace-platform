@@ -1,11 +1,11 @@
 'use client';
 
-// The Deliver to modal's real map (ADR-0048): Mapbox GL JS behind the same props as the stub map.
+// The Deliver to modal's map (ADR-0048): Mapbox GL JS behind `DeliveryMapProps`.
 // The library (its CSP build, with the worker served from this site) is one chunk loaded only when
 // the modal opens. The pin is our own button so it keeps its label and arrow-key moves (Mapbox's
 // draggable marker has neither); the area, the accuracy ring and the colours come from the props
-// and the site's tokens, not from code. If the map cannot start (no WebGL, the chunk fails), the
-// drawn stub map takes its place.
+// and the site's tokens, not from code. If the map cannot start (no WebGL, a bad token), `onFail`
+// tells the box around it, which says so in words.
 
 import 'mapbox-gl/dist/mapbox-gl.css';
 import type { Feature, MultiPolygon, Point } from 'geojson';
@@ -15,9 +15,33 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { Icon } from '../icons/icon.tsx';
 import type { AreaShape, GeoPoint } from '../storefront/types.ts';
-import { MapLegend, StubMap, type DeliveryMapProps, type PinMode } from './stub-map.tsx';
 
 type Gl = typeof mapboxgl & { workerUrl: string };
+
+/** What the map's pin is for. */
+export type PinMode = 'move' | 'set' | 'view' | 'none';
+
+/** What the modal gives a map. Another map provider would take the same props. */
+export interface DeliveryMapProps {
+  readonly areaName: string;
+  /** The area's outline; empty draws none (not loaded yet, or no area open). */
+  readonly boundary: AreaShape;
+  /** The outline's credit line, for the map's attribution; null or absent shows none. */
+  readonly credit?: string | null | undefined;
+  readonly point: GeoPoint;
+  /** The pin is outside the delivery area (it turns red). */
+  readonly outside: boolean;
+  /** Shows the accuracy ring of a device location. */
+  readonly accuracy: boolean;
+  /**
+   * `move` (the default): the buyer moves the pin. `set`: no pin yet, a tap on the map sets one.
+   * `view`: the pin only shows a place. `none`: no pin, and a tap does nothing.
+   */
+  readonly pin?: PinMode;
+  readonly onMove: (point: GeoPoint) => void;
+  /** The map could not start. */
+  readonly onFail: () => void;
+}
 
 export interface MapboxMapProps extends DeliveryMapProps {
   /** Public Mapbox token (MAPBOX_MAP_TOKEN). */
@@ -33,7 +57,7 @@ const MIN_ZOOM = 8;
 const MAX_ZOOM = 18;
 /** Screen pixels an arrow key moves the pin. */
 const KEY_STEP = 24;
-/** The accuracy ring of a device location, in screen pixels (as on the stub map). */
+/** The accuracy ring of a device location, in screen pixels. */
 const RING_PX = 26;
 /** When the map follows the pin, the tip sits this far below the centre, leaving room for its head. */
 const FOLLOW_OFFSET: [number, number] = [0, 28];
@@ -111,7 +135,7 @@ function drawArea(live: GlMap, boundary: AreaShape, credit: string | null | unde
       id: 'lm-area-line',
       type: 'line',
       source: 'lm-area',
-      // Dashed, as on the stub map and the legend.
+      // Dashed, as in the legend.
       paint: { 'line-color': area, 'line-width': 2, 'line-dasharray': [3, 2.5] },
     },
     before,
@@ -144,6 +168,7 @@ export function MapboxMap(props: MapboxMapProps) {
     accuracy,
     pin: mode = 'move',
     onMove,
+    onFail,
   } = props;
   const t = useTranslations('deliver');
   const canvas = useRef<HTMLDivElement>(null);
@@ -151,14 +176,13 @@ export function MapboxMap(props: MapboxMapProps) {
   const marker = useRef<GlMarker | null>(null);
   const pin = useRef<HTMLButtonElement | null>(null);
   // The latest props for the map's own event handlers, which are bound once.
-  const latest = useRef({ point, onMove, boundary, credit, accuracy, mode });
+  const latest = useRef({ point, onMove, onFail, boundary, credit, accuracy, mode });
   useEffect(() => {
-    latest.current = { point, onMove, boundary, credit, accuracy, mode };
+    latest.current = { point, onMove, onFail, boundary, credit, accuracy, mode };
   });
   /** The credit the drawn area's source carries (a source's attribution is set when it is added). */
   const drawnCredit = useRef<string | null>(null);
   const latestLabel = useRef(t('pin'));
-  const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(START_ZOOM);
   const pinLabel = t('pin');
 
@@ -187,7 +211,7 @@ export function MapboxMap(props: MapboxMapProps) {
             keyboard: false,
           });
         } catch {
-          setFailed(true);
+          latest.current.onFail();
           return;
         }
         const live = created;
@@ -195,7 +219,7 @@ export function MapboxMap(props: MapboxMapProps) {
         // The pin: a real button, so it has a name and takes the arrow keys.
         const button = document.createElement('button');
         button.type = 'button';
-        button.className = 'lmpin gl';
+        button.className = 'lmpin';
         button.setAttribute('aria-label', latestLabel.current);
         button.innerHTML =
           '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>';
@@ -217,7 +241,7 @@ export function MapboxMap(props: MapboxMapProps) {
         })
           .setLngLat(lngLat(start))
           .addTo(live);
-        // Live while dragged, so the pin turns red as it leaves the area (as on the stub map).
+        // Live while dragged, so the pin turns red as it leaves the area.
         const dragged = () => {
           const at = placed.getLngLat();
           latest.current.onMove({ lat: at.lat, lng: at.lng });
@@ -230,18 +254,18 @@ export function MapboxMap(props: MapboxMapProps) {
           latest.current.onMove({ lat: event.lngLat.lat, lng: event.lngLat.lng });
         });
         live.on('zoomend', () => setZoom(live.getZoom()));
-        // A bad token or style fails before the map loads: the drawn map takes its place. Later
+        // A bad token or style fails before the map loads: there is no map then. Later
         // errors (one tile) leave the map as it is.
         let started = false;
         let given = false;
         live.on('error', () => {
           if (started || given || gone) return;
           given = true;
-          // Free the WebGL context before the drawn map takes its place.
+          // First, while the pin still holds the focus it may have.
+          latest.current.onFail();
           live.remove();
           created = null;
           map.current = null;
-          setFailed(true);
         });
         live.on('load', () => {
           started = true;
@@ -265,7 +289,7 @@ export function MapboxMap(props: MapboxMapProps) {
         map.current = live;
       },
       () => {
-        if (!gone) setFailed(true);
+        if (!gone) latest.current.onFail();
       },
     );
     return () => {
@@ -333,15 +357,12 @@ export function MapboxMap(props: MapboxMapProps) {
     });
   }, [boundary, credit]);
 
-  if (failed) return <StubMap {...props} />;
-
   return (
     <div
-      className="lmmap gl"
+      className="lmreal"
       role="group"
       aria-label={t(mode === 'move' ? 'map' : 'map-area', { area: areaName })}
     >
-      {props.children}
       <div className="lmgl" ref={canvas} />
       {mode === 'move' || mode === 'set' ? <div className="lmhint">{t('hint')}</div> : null}
       <div className="lmzoom">
@@ -362,7 +383,10 @@ export function MapboxMap(props: MapboxMapProps) {
           <Icon name="minus" />
         </button>
       </div>
-      <MapLegend />
+      <div className="lmlegend">
+        <i aria-hidden="true" />
+        {t('legend')}
+      </div>
     </div>
   );
 }

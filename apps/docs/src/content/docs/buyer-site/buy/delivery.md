@@ -19,7 +19,13 @@ Two questions stand behind every delivery: do we deliver to this place, and how 
 - <i class="i-map-pin"></i> **Where on the site:** **Deliver to** in the header, the address book in the account, and the delivery step of checkout.
 - <i class="i-users"></i> **Who sees it:** everyone sets a place. Only buyers with an account save addresses.
 
-![The window Choose where to deliver with the search, the map and the button Confirm location](../../../../assets/buyer/deliver-to.webp)
+![The window Choose where to deliver with a suburb, a postcode, two saved addresses and the button Confirm location](../../../../assets/buyer/deliver-to.webp)
+
+What the window shows depends on the two services of Mapbox in [Connections](/admin/settings/connections/):
+
+- <i class="i-map"></i> **Address search and maps:** the buyer searches an address or moves the pin on the map.
+- <i class="i-search"></i> **Address search only:** the buyer searches an address. There is no map.
+- <i class="i-pencil"></i> **None of them, as in the picture:** the buyer types the suburb and the postcode.
 
 ## Do we deliver there?
 
@@ -58,3 +64,4 @@ A buyer in Ipswich writes: "I cannot choose Same day." Aisha checks: the postcod
 | "No courier can deliver this to your address" | Is a courier on, and does it reach the address? |
 | "We could not get a delivery price." | The courier does not answer. Other methods still work |
 | No map in the window | The map key is missing, see [Connections](/admin/settings/connections/). Typing an address still works |
+| "The map did not load. You can carry on without it." | The browser or the connection of the buyer, or a map key that does not allow this site |
