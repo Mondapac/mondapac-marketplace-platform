@@ -1,5 +1,6 @@
 import { LoadError, SettingsPage, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
+import { PayoutAccountNotice } from '../../../../src/payout/account-notice.tsx';
 import { PayoutAccountView } from '../../../../src/payout/payout-account.tsx';
 import { PAYOUT_MANAGE_PERMISSION } from '../../../../src/payout/types.ts';
 import { loadPayoutPage } from '../../../../src/server/payout-page.ts';
@@ -57,6 +58,13 @@ export default async function PayoutAccountPage({
         csrfToken={page.session.csrfToken}
         canManage={page.session.permissionKeys.includes(PAYOUT_MANAGE_PERMISSION)}
         back={stripe === 'return' || stripe === 'refresh' ? stripe : null}
+        notice={
+          <PayoutAccountNotice
+            permissionKeys={page.session.permissionKeys}
+            onAccountPage
+            accountReady={page.account.status === 'enabled'}
+          />
+        }
       />
     </SellerShell>
   );

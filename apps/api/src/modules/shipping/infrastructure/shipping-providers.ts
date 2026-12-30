@@ -106,7 +106,12 @@ import { AusPostCarrier } from './auspost-carrier';
 import { AusPostHttpClient } from './auspost-http-client';
 import { DriveHttpClient } from './drive-http-client';
 import { FakeTestCarrier, fakeTestSettingsOf } from './fake-test-carrier';
-import { courierKeysFrom, fixedWebhookSecrets, webhookSecretsFrom } from './courier-keys';
+import {
+  couriersKnownFrom,
+  courierKeysFrom,
+  fixedWebhookSecrets,
+  webhookSecretsFrom,
+} from './courier-keys';
 import { capabilitiesOf } from './fleet-config';
 import { StaticFleetRegistry } from './fleet-registry';
 import { SwitchedCarrier } from './switched-carrier';
@@ -278,6 +283,7 @@ export const shippingProviders: readonly FactoryProvider[] = [
         areas,
         courierKeysFrom(connections, 'mondapac-drive'),
         (marketId) => switches.isOn(marketId, 'mondapac-drive'),
+        couriersKnownFrom(switches, connections),
       ),
   },
   {

@@ -99,6 +99,12 @@ class MemoryBookings implements CarrierBookingRepository {
   clearAttempt() {
     return Promise.resolve();
   }
+  openAttempt() {
+    return Promise.resolve(null);
+  }
+  forgetAttempt() {
+    return Promise.resolve(false);
+  }
   recordEvent(m: MarketContext, event: { readonly eventId: string }) {
     const key = `${m.marketId}|${event.eventId}`;
     if (this.events.has(key)) return Promise.resolve('duplicate' as const);

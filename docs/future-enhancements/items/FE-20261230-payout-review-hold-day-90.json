@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-payout-review-hold-day-90",
+  "area": "seller",
+  "title": "Warn before day 90 about a payout hold of a review",
+  "desc": "The hold that the review after 60 days places on a seller without a payout account ends only when an admin releases it. The Seller terms promise that from day 90 the money is paid as soon as the account is ready. Until somebody asks for it, only the seller page and the documentation tell the admin. A notice to admins some days before day 90, or a release by the system at day 90, would keep the promise by itself.",
+  "src": "Build of FE-20261226-seller-no-payout-account-30-60-days",
+  "date": "2026-12-30",
+  "trig": "Before the rule seller-payout-account is set to stop sales",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -164,8 +164,33 @@ export class MemoryBookings implements CarrierBookingRepository {
   findAttempt(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
     return Promise.resolve(this.attempts.get(`${m.marketId}|${sellerOrderId}`) ?? null);
   }
-  markAttempt(m: MarketContext, sellerOrderId: Id<'SellerOrder'>, fleet: FleetCode) {
+  readonly attemptTimes = new Map<string, Temporal.Instant>();
+  openAttempt(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const key = `${m.marketId}|${sellerOrderId}`;
+    const fleet = this.attempts.get(key);
+    return Promise.resolve(
+      fleet === undefined
+        ? null
+        : { fleet, at: this.attemptTimes.get(key) ?? Temporal.Instant.fromEpochMilliseconds(0) },
+    );
+  }
+  async forgetAttempt(
+    m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    attempt: { readonly fleet: FleetCode; readonly at: Temporal.Instant },
+  ) {
+    const open = await this.openAttempt(m, sellerOrderId);
+    if (open === null || open.fleet !== attempt.fleet || !open.at.equals(attempt.at)) return false;
+    return this.attempts.delete(`${m.marketId}|${sellerOrderId}`);
+  }
+  markAttempt(
+    m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    fleet: FleetCode,
+    at?: Temporal.Instant,
+  ) {
     this.attempts.set(`${m.marketId}|${sellerOrderId}`, fleet);
+    if (at !== undefined) this.attemptTimes.set(`${m.marketId}|${sellerOrderId}`, at);
     return Promise.resolve();
   }
   clearAttempt(m: MarketContext, sellerOrderId: Id<'SellerOrder'>) {

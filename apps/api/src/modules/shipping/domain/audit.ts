@@ -309,7 +309,16 @@ export const DeliveryLimitCancelled = defineAuditAction({
   after: { amount: auditField.money(), ...LIMIT_APPROVED },
 });
 
+/** An admin found that the courier which never answered holds nothing; `before` is the forgotten try. */
+export const CarrierAttemptCleared = defineAuditAction({
+  action: 'shipping.carrier-attempt.clear',
+  targetType: 'shipping.carrier-attempt',
+  actors: ['authenticated'],
+  before: { fleet: FLEET_FIELD, askedAt: auditField.instant() },
+});
+
 export const SHIPPING_AUDIT_ACTIONS = [
+  CarrierAttemptCleared,
   DeliveryLimitChanged,
   DeliveryLimitCancelled,
   CourierInvoiceAdded,

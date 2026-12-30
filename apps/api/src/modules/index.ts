@@ -10,6 +10,7 @@ import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerDraftWorkModule } from './sellers/seller-draft-work.module';
+import { SellerPayoutAccountModule } from './sellers/seller-payout-account.module';
 import { SellerPurgeMarkBindingModule } from './sellers/seller-purge-mark-binding.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
@@ -132,6 +133,8 @@ export const CORE_MODULES = [
  * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
  * (settings imports identity). `SellerPurgeMarkBindingModule` binds the mark of a purged seller application to
  * identity (sellers imports identity).
+ * `SellerPayoutAccountModule` tells sellers who has no payout account and when its first order was paid
+ * (payments and ordering import sellers).
  * `LegalTopicsModule` gives the lawyer's topics kept by tax to every module (tax imports identity).
  */
 export const BINDING_MODULES = [
@@ -140,6 +143,7 @@ export const BINDING_MODULES = [
   SellerDraftWorkModule,
   SellerPurgeMarkBindingModule,
   SellerHealthModule,
+  SellerPayoutAccountModule,
   SellerTaxRegistrationModule,
   SellerTaxTopicsModule,
   SellerOwnRatesModule,

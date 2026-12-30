@@ -689,6 +689,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Storefront (SEO settings S1): the relay's claim index of storefront.outbox.
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Lawyer's answer 8: one open case per seller without a payout account.
+  'sellers.payout_account_cases_market_id_seller_id_open_key':
+    'CREATE UNIQUE INDEX payout_account_cases_market_id_seller_id_open_key ON sellers.payout_account_cases USING btree (market_id, seller_id) WHERE (closed_at IS NULL)',
   // Lawyer's answer 10: one open request per seller to accept new Seller terms.
   'sellers.terms_requests_market_id_seller_id_open_key':
     'CREATE UNIQUE INDEX terms_requests_market_id_seller_id_open_key ON sellers.terms_requests USING btree (market_id, seller_id) WHERE ((accepted_at IS NULL) AND (closed_at IS NULL))',

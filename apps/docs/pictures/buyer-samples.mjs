@@ -8,12 +8,13 @@
 //
 // A step whose sample is there already says so and changes nothing.
 import { connect } from '../../../scripts/ops-data/db.mjs';
-import { assertDatabaseMarker, assertLocalDevelopment } from '../../../scripts/ops-data/guard.mjs';
+import { assertLocalDevelopment } from '../../../scripts/ops-data/guard.mjs';
 import { API, adminSignIn, freshCode } from '../../../scripts/ops-data/lib.mjs';
 import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import { ensurePage } from '../../../scripts/ops-data/packs/content.mjs';
 import { STATE_DIR, readState } from '../../../scripts/ops-data/state.mjs';
 import { acquireRun } from '../../../scripts/ops-data/lock.mjs';
+import { adminOnMarkedDatabase } from './marked-database.mjs';
 import { PASSWORD } from './sample.mjs';
 
 /** The buyer whose account the pictures show. */
@@ -36,16 +37,7 @@ let accountId;
 let admin;
 let reviewer;
 try {
-  await assertDatabaseMarker(db);
-  const { rows } = await db.query('SELECT clock_timestamp() AS at');
-  admin = await signIn('admin');
-  // The API must write to the database that carries the mark: the sign-in above must be in it.
-  const sessions = await db.query(
-    `SELECT 1 FROM identity.sessions s JOIN identity.accounts a ON a.id = s.account_id
-      WHERE a.population = 'admin' AND a.email_normalized = $1 AND s.created_at >= $2 LIMIT 1`,
-    [state.admin.email.toLowerCase(), rows[0].at],
-  );
-  if (sessions.rowCount === 0) throw new Error('The API uses another database: nothing was made');
+  admin = await adminOnMarkedDatabase(state, SCENARIO.market, { url: database });
   reviewer = await signIn('reviewer');
   const found = await db.query(
     `SELECT id FROM identity.accounts

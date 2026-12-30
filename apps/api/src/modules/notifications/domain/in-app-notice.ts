@@ -389,6 +389,7 @@ export const LAW_RULE_CODES = [
   'plan-notice',
   'seller-registration-warning',
   'seller-terms-acceptance',
+  'seller-payout-account',
   'buyer-terms-notice',
   'buying-gate',
 ] as const;

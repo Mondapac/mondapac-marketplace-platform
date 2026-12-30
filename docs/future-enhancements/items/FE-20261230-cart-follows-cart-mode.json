@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-cart-follows-cart-mode",
+  "area": "storefront",
+  "title": "Cart follows the Market's Cart mode, or the setting goes away",
+  "desc": "The Market setting Cart mode (one store or several stores in a cart) is saved through the API and has no control in the admin panel. The buyer's cart and checkout never read it: a cart always takes products of several stores. Only the shopping assistant follows it. Decide first: build the one-store cart (design B2 and B3 of the storefront) with its texts, or remove the setting.",
+  "src": "Buyer guide faults, PR of branch fix/buyer-guide-faults, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "When a Market wants one store per cart, or before Cart mode gets a control in the admin panel",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -187,9 +187,7 @@ export async function rebookDelivery(
       await deps.orders.saveCourierBooked(market, part.id, now);
     } else if (outcome === 'unknown') {
       // The fleet may hold a booking: nobody books again, an admin checks with it.
-      if ((await deps.orders.clearAttention(market, part.id, attention)) === 'saved') {
-        await deps.orders.saveAttention(market, { ...part, deliveryAttention: 'carrier-unknown' });
-      }
+      await deps.orders.replaceAttention(market, part.id, attention, 'carrier-unknown');
     }
     // `no-carrier`: the part keeps the flag it had; the admin sees it again and can try later.
     await deps.audit.record(

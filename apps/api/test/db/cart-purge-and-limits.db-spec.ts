@@ -1,7 +1,8 @@
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
+import { ForgetBuyerCart } from '../../src/modules/cart/application/use-cases/forget-buyer-cart.use-case';
 import { PurgeInactiveCarts } from '../../src/modules/cart/application/use-cases/purge-inactive-carts.use-case';
 import { transferToAccount, type CartState } from '../../src/modules/cart/domain/cart';
 import {
@@ -326,6 +327,53 @@ describe.each(TEST_MARKETS)(
           [code, Buffer.alloc(32)],
         ),
       ).rejects.toMatchObject({ code: '23514' });
+    });
+
+    it('forgets one buyer: every cart and saved item of the account in the Market, nothing else', async () => {
+      const accountId = ids.next<'Account'>();
+      const own = (target: MarketContext): CartState => ({
+        ...cartAged(target, 'account', 1),
+        owner: { kind: 'account', accountId },
+      });
+      const mine = own(market);
+      const elsewhere = own(other);
+      const another = cartAged(market, 'account', 1);
+      const guest = cartAged(market, 'guest', 1);
+      await unit(market, () => carts.insert(market, mine));
+      await unit(other, () => carts.insert(other, elsewhere));
+      await unit(market, () => carts.insert(market, another));
+      await unit(market, () => carts.insert(market, guest));
+      const save = (target: MarketContext, owner: Id<'Account'>) =>
+        unit(target, () =>
+          saved.upsert(target, {
+            id: ids.next<'SavedItem'>(),
+            accountId: owner,
+            offerId: ids.next<'Offer'>(),
+            variantId: ids.next<'Variant'>(),
+            savedAt: NOW,
+          }),
+        );
+      const stranger = ids.next<'Account'>();
+      await save(market, accountId);
+      await save(market, accountId);
+      await save(market, stranger);
+      await save(other, accountId);
+      const forget = new ForgetBuyerCart(gate, { unitOfWork: db.unitOfWork, carts, saved });
+
+      expect(await forget.execute(system(), { accountId })).toEqual(
+        ok({ carts: 1, savedItems: 2 }),
+      );
+      expect(await forget.execute(system(), { accountId })).toEqual(
+        ok({ carts: 0, savedItems: 0 }),
+      );
+      expect(await exists(mine)).toBe(false);
+      expect(await linesOf(mine)).toBe(0);
+      expect(await exists(elsewhere)).toBe(true);
+      expect(await exists(another)).toBe(true);
+      expect(await exists(guest)).toBe(true);
+      expect(await unit(market, () => saved.count(market, accountId))).toBe(0);
+      expect(await unit(market, () => saved.count(market, stranger))).toBe(1);
+      expect(await unit(other, () => saved.count(other, accountId))).toBe(1);
     });
 
     it('answers stale, not an error, when the transfer of a guest cart meets the account’s own active cart (L1)', async () => {

@@ -30,7 +30,8 @@ export interface DoorDashDriveEndpoint {
 }
 
 /**
- * `unauthorized`: DoorDash rejected the credentials (401, 403); nothing was booked. `conflict`:
+ * `unauthorized`: DoorDash rejected the credentials (401, 403); nothing was booked (after a try of the
+ * same booking that got no answer every refusal is `unavailable`, as that try may have booked). `conflict`:
  * a 409, DoorDash already holds a delivery or quote with this `external_delivery_id`. `not-sent`:
  * nothing reached DoorDash (an open circuit). `unavailable`: the request may have left.
  */
@@ -95,6 +96,8 @@ export class DoorDashDriveHttpClient {
     const key = `${endpoint.marketId}|${endpoint.developerId}|${call}`;
     if (!this.breaker.allow(key)) return err('not-sent');
     const url = `${endpoint.apiUrl.replace(/\/+$/, '')}/drive/v2/${path}`;
+    // A fault that is not a 429 may have booked: a later "wrong key" speaks of its own try alone.
+    let mayBeBooked = false;
     for (let attempt = 1; ; attempt += 1) {
       const answer = await this.once(endpoint, method, url, payload, {
         accept: 'application/json',
@@ -104,8 +107,12 @@ export class DoorDashDriveHttpClient {
       if (answer.kind === 'answer') {
         // A 4xx is DoorDash's decision about the request, not a fault of DoorDash.
         this.breaker.succeeded(key);
-        if (answer.status === 401 || answer.status === 403) return err('unauthorized');
+        if (answer.status === 401 || answer.status === 403) {
+          return err(mayBeBooked ? 'unavailable' : 'unauthorized');
+        }
         if (answer.status === 409) return err('conflict');
+        // DoorDash does not say that it looks for the earlier delivery before it checks the request.
+        if (answer.status >= 400 && mayBeBooked) return err('unavailable');
         return answer.status < 400
           ? ok({ status: answer.status, body: answer.body })
           : err('refused');
@@ -116,6 +123,7 @@ export class DoorDashDriveHttpClient {
         this.breaker.failed(key, endpoint.circuit);
         return err('unavailable');
       }
+      mayBeBooked ||= call === 'book' && !answer.throttled;
       await this.sleep(endpoint.backoffMs * 2 ** (attempt - 1));
     }
   }

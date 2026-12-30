@@ -1,7 +1,10 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
-import type { CarrierBookingRepository } from '../application/ports/carrier-booking.repository';
+import type {
+  CarrierBookingRepository,
+  OpenAttempt,
+} from '../application/ports/carrier-booking.repository';
 import type { CarrierBooking, CarrierProgress } from '../domain/carrier-booking';
 import type { CarrierProgressRecord } from '../domain/carrier-progress';
 import type { FleetCode } from '../domain/fleet';
@@ -293,6 +296,24 @@ export class PrismaCarrierBookingRepository implements CarrierBookingRepository 
       where: { marketId: market.marketId, sellerOrderId },
     });
     return row === null ? null : (row.fleet as FleetCode);
+  }
+
+  async openAttempt(market: MarketContext, sellerOrderId: Id<'SellerOrder'>) {
+    const row = await this.prisma.tx(market).shippingFleetBookingAttempt.findFirst({
+      where: { marketId: market.marketId, sellerOrderId },
+    });
+    return row === null ? null : { fleet: row.fleet as FleetCode, at: toInstant(row.attemptedAt) };
+  }
+
+  async forgetAttempt(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    { fleet, at }: OpenAttempt,
+  ) {
+    const gone = await this.prisma.tx(market).shippingFleetBookingAttempt.deleteMany({
+      where: { marketId: market.marketId, sellerOrderId, fleet, attemptedAt: toDate(at) },
+    });
+    return gone.count === 1;
   }
 
   async markAttempt(

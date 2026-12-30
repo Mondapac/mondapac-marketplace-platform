@@ -2,6 +2,15 @@
 title: Account deletion
 description: Let buyers delete their own account and set how long a request waits.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Allow buyers to delete their account
+  where: Settings, Account deletion
+  before:
+    - The owner has decided to open it to buyers
+    - The emails about the request and its end are sent
+    - The buyer confirms the request with a code
+    - Logging in or choosing a new password cancels an open request, or the owner accepts that it does not
+    - Saved items, carts, notifications and assistant chats are deleted too, or this page and the Privacy policy say that they stay
 covers:
   - admin:/settings/account-deletion
 sources:

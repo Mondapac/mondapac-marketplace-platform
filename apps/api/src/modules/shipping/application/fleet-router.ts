@@ -325,10 +325,11 @@ export async function routeBooking(
         : { kind: 'unknown', fleet };
     }
     if (code === 'carrier.unauthorized') warnUnauthorized(context, fleet, 'book');
-    // Asked again: only a refusal (this fleet dedupes) tells that the earlier try booked nothing. The
-    // other answers speak of this try alone, so the note stays and nobody else is asked.
+    // Asked again: every other answer, a refusal too, speaks of this try alone. No courier says that it
+    // looks for the earlier delivery before it checks the request, so the note stays and nobody else
+    // is asked; an admin asks the courier.
     if (fleet === first && code === 'carrier.not-sent') return { kind: 'unavailable' };
-    if (fleet === first && code !== 'carrier.refused') return { kind: 'unknown', fleet };
+    if (fleet === first) return { kind: 'unknown', fleet };
     if (code === 'carrier.refused') refused = true;
     // Not configured, refused, unauthorized, not-sent: nothing was booked. Drop the note, try the next.
     const cleared = await deps.unitOfWork.run(market, async () => {

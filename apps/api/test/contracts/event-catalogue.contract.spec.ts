@@ -133,6 +133,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Phase 5 package 6d: payments' transfer events settle the payout they belong to.
       'commission-payouts.apply-transfer-change',
       'commission-payouts.note-seller-reinstated',
+      // Lawyer's answer 8: the review of a seller without a payout account holds its payouts.
+      'commission-payouts.place-payout-review-hold',
       'commission-payouts.place-suspended-hold',
       // Marketing PR 3.6: a cancelled order gives back the reward its commission held.
       'commission-payouts.release-cancelled-rewards',
@@ -465,6 +467,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Seller sign-up PR 0.6b: what follows the purge of an abandoned application.
       'sellers.erase-purged-acceptances',
       'sellers.erase-purged-access',
+      // Lawyer's answer 8: a seller with paid orders has no payout account.
+      'sellers.payout-account-mail',
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',

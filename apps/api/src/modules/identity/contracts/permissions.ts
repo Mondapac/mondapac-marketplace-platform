@@ -86,7 +86,7 @@ export const SELLER_ROLE_EDIT = seller('identity.seller-role.edit', true);
 export const SELLER_ROLE_DELETE = seller('identity.seller-role.delete', true);
 
 /**
- * See the short name of the customer ("Maryam R.") on the shop's own order notices. Unprotected
+ * See the first name of the customer ("Maryam") on the shop's own order notices. Unprotected
  * and in no default role: only the Seller Owner holds it until the Owner puts it in a role.
  */
 export const CUSTOMER_SHORT_NAME_VIEW = seller('identity.customer-short-name.view', false);

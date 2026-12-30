@@ -181,6 +181,50 @@ const sellerTerms = (words: {
     },
   );
 };
+
+/**
+ * A seller with paid orders and no payout account (lawyer's answer 8): the days it has and what happens
+ * after them are what the Seller terms promise, so they are locked. No amount, no bank or Stripe detail.
+ */
+const payoutAccount = (words: {
+  readonly subject: string;
+  readonly heading: string;
+  readonly opening: string;
+  readonly effect: string;
+  readonly namesDay?: false;
+}): MailTexts => {
+  const day = words.namesDay === false ? undefined : kept('lastDay');
+  return account(
+    [
+      condition(subject(words.subject)),
+      condition(heading(words.heading)),
+      condition(paragraph('decision', 'Where the payout account stands', words.opening)),
+      condition(paragraph('effect', 'What happens without a payout account', words.effect, day)),
+      condition(
+        paragraph(
+          'money',
+          'What happens to the money',
+          'We hold your money for you until we can pay it.',
+        ),
+      ),
+      condition(
+        paragraph(
+          'bank-details',
+          'What we never ask for',
+          'We never ask for your bank details by email.',
+        ),
+      ),
+      ...signInButton('Open your payout account'),
+      ...applicationEnd,
+    ],
+    {
+      ...SIGN_IN,
+      ...(day === undefined ? {} : { lastDay: 'Tuesday 26 January (AEST)' }),
+    },
+  );
+};
+const PAYOUT_ORDERS_GO_ON = 'The orders you already have go on.';
+
 /**
  * The reminder of an unfinished application (seller sign-up journey PR 4.1). How many we send is a promise
  * and the way to stop them is a duty, so both are locked. The second button is quieter: the layout shows
@@ -491,6 +535,51 @@ export const STATE_PARTS = {
         "Buyers can't buy your products now, because you did not accept the new Seller terms in time.",
       effect: `Your sales start again as soon as you accept. ${ORDERS_GO_ON}`,
       button: 'Read and accept',
+      namesDay: false,
+    }),
+  },
+  'sellers.payout-account': {
+    asked: payoutAccount({
+      subject: 'Set up your payout account on Mondapac',
+      heading: 'Set up your payout account',
+      opening:
+        "You have paid orders, but your payout account is not ready, so we can't pay you yet.",
+      effect: 'Please finish it by the end of {lastDay}.',
+    }),
+    'asked-stops': payoutAccount({
+      subject: 'Set up your payout account on Mondapac',
+      heading: 'Set up your payout account',
+      opening:
+        "You have paid orders, but your payout account is not ready, so we can't pay you yet.",
+      effect: `Please finish it by the end of {lastDay}. After that, buyers can't buy your products until your payout account is ready. ${PAYOUT_ORDERS_GO_ON}`,
+    }),
+    reminder: payoutAccount({
+      subject: 'Reminder: set up your payout account on Mondapac',
+      heading: 'Your payout account is still not ready',
+      opening: "Your payout account is still not ready, so we can't pay you yet.",
+      effect: 'Please finish it by the end of {lastDay}.',
+    }),
+    'reminder-stops': payoutAccount({
+      subject: 'Your Mondapac sales will stop soon: set up your payout account',
+      heading: 'Set up your payout account to keep selling',
+      opening: "Your payout account is still not ready, so we can't pay you yet.",
+      effect: `Please finish it by the end of {lastDay}. After that, buyers can't buy your products until your payout account is ready. ${PAYOUT_ORDERS_GO_ON}`,
+    }),
+    stopped: payoutAccount({
+      subject: 'Your Mondapac sales have stopped',
+      heading: 'Your sales have stopped',
+      opening:
+        "Buyers can't buy your products now, because your payout account was not ready in time.",
+      effect: `Your sales start again soon after your payout account is ready. ${PAYOUT_ORDERS_GO_ON}`,
+      namesDay: false,
+    }),
+    review: payoutAccount({
+      subject: 'We are reviewing your Mondapac payouts',
+      heading: 'We are reviewing your payouts',
+      opening:
+        'Your payout account is still not ready, so a person on our team is reviewing your case.',
+      effect:
+        'Your payouts stay on hold during the review. Please set up your payout account now. Your sales stay stopped until it is ready.',
       namesDay: false,
     }),
   },

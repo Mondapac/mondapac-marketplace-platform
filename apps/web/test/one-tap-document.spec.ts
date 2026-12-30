@@ -146,8 +146,8 @@ describe('the policy of a marked document', () => {
 describe('the layouts', () => {
   const layout = (group: string) =>
     readFileSync(join(import.meta.dirname, `../app/(${group})/layout.tsx`), 'utf8');
-  it('only the shop allows One Tap', () => {
-    expect(layout('shop')).toContain('<SiteDocument oneTapAllowed>');
-    expect(layout('checkout')).not.toContain('oneTapAllowed');
+  it('only the shop allows One Tap and Google Analytics', () => {
+    expect(layout('shop')).toContain('<SiteDocument oneTapAllowed analyticsAllowed>');
+    expect(layout('checkout')).not.toMatch(/oneTapAllowed|analyticsAllowed/u);
   });
 });

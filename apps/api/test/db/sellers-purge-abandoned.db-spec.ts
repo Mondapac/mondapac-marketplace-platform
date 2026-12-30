@@ -821,6 +821,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     'change_requests',
     'identifier_claims',
     'offer_review_flag_changes',
+    'payout_account_cases',
     'purged_applications',
     'review_checks',
     'seller_business_activities',

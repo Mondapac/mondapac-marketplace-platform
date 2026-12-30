@@ -7,6 +7,7 @@ import {
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Money, Result } from '@mondapac/shared-kernel';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
+import { FakePayoutAccountPolicy } from '../../../../../test/support/sellers-payout-account-fakes';
 import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { InMemoryBuyingGate } from '../../../../../test/support/sellers-buying-gate-fakes';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -116,6 +117,7 @@ describe.each([
       operatingTimezone: zone,
       openClaimConflict: false,
       termsDueAt: null,
+      payoutAccountDueAt: null,
     });
     states.set(sellerId, options.state ?? 'approved');
     if (options.minimum !== undefined) minimums.set(sellerId, options.minimum);
@@ -203,6 +205,7 @@ describe.each([
       accessReader,
       policy,
       termsPolicy: new FakeTermsPolicy(),
+      payoutAccountPolicy: new FakePayoutAccountPolicy(),
       ...buyingGate.ports(),
       publishedStores,
       storeProfiles,

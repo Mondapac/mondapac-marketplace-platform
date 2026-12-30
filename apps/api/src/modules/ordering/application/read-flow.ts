@@ -27,6 +27,7 @@ import type { OrderingDependencies } from './checkout-flow';
 import { labelAdminOrders, labelOwnOrders } from './order-labels';
 import type { OrderFilter, OrderPage, OrderSort } from './ports/order.repository';
 import { parseOrderReferenceMatch, type OrderReferenceMatch } from '../domain/order-reference';
+import { collectDeadlinesOf } from './collect-deadline-flow';
 import { openPickupCodes, storedPickupCodes } from './pickup-flow';
 
 export type ReadFailure =
@@ -448,11 +449,16 @@ export async function viewOwnOrder(
   );
   if (!read.ok) return read;
   const { order, stored } = read.value;
+  const deadlines = await collectDeadlinesOf(deps, context, order.id, order.sellerOrders);
   const own: OwnOrderView = {
     ...orderView(order),
     shipTo: await openShipTo(deps, context, accountId, order.shipToSealed),
     // The buyer's own codes, opened after the unit: only this view ever shows one.
     pickupCodes: await openPickupCodes(deps, context, accountId, order, stored),
+    pickupDeadlines: order.sellerOrders.flatMap((part) => {
+      const collectBy = deadlines.get(part.id);
+      return collectBy === undefined ? [] : [{ sellerId: part.sellerId, collectBy }];
+    }),
     trackingLinks: await trackingLinksOf(deps, context, order),
   };
   const [labelled] = await labelOwnOrders(deps.labels, context, [own]);

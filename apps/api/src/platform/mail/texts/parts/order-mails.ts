@@ -191,29 +191,42 @@ export const MAIL_PARTS = {
   // signed-in buyer reads it, on the order page (pickup-code.ts), so a forwarded or read mail
   // cannot hand the goods to someone else. The shop's address is not in it either (it may be a
   // home): the mail says where to find both.
-  'notifications.order-ready-pickup': orderMail([
-    subject('Your order is ready for pickup'),
-    heading('Your order is ready for pickup'),
-    greeting('Good news: a seller has prepared part of your order and it is waiting for you.'),
-    reference,
-    {
-      id: 'how-to-collect',
-      type: 'paragraph',
-      name: 'How to collect',
-      text: 'Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it.',
-      lock: null,
-      keep: true,
-    },
-    {
-      id: 'safety',
-      type: 'security',
-      name: 'Safety line',
-      text: 'Do not share the code with anyone else.',
-      lock: 'safety',
-      gap: 'space',
-    },
-    ...orderButton('View your order, pickup code and address'),
-  ]),
+  'notifications.order-ready-pickup': orderMail(
+    [
+      subject('Your order is ready for pickup'),
+      heading('Your order is ready for pickup'),
+      greeting('Good news: a seller has prepared part of your order and it is waiting for you.'),
+      reference,
+      {
+        id: 'how-to-collect',
+        type: 'paragraph',
+        name: 'How to collect',
+        text: 'Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it.',
+        lock: null,
+        keep: true,
+      },
+      {
+        id: 'safety',
+        type: 'security',
+        name: 'Safety line',
+        text: 'Do not share the code with anyone else.',
+        lock: 'safety',
+        gap: 'space',
+      },
+      // Left out where the platform does not cancel an uncollected part.
+      {
+        id: 'collect-by',
+        type: 'info',
+        name: 'Until when to collect it',
+        text: 'Please collect it by {collectBy}. After that we cancel this part and refund you in full.',
+        lock: 'condition',
+        slots: { allowed: ['collectBy'], required: ['collectBy'] },
+        optional: true,
+      },
+      ...orderButton('View your order, pickup code and address'),
+    ],
+    { collectBy: 'Friday 1 January 2027 at 3:00 pm AEST' },
+  ),
   'notifications.order-shipped': orderMail(
     [
       subject('Shipped'),

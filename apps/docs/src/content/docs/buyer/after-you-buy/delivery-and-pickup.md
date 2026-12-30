@@ -39,11 +39,11 @@ If nobody is at home, write **Delivery instructions** with your address, for exa
 The code proves that you got your order. Show it only at the store, never on the phone or in a message. Mondapac never asks for it.
 :::
 
-Collect it as soon as you can. The store can tell you until when it keeps your order. If you do not come in time, the order is cancelled and you get all your money back. The code then no longer works.
+The email and the page of the order say until when you can collect it. The email writes, for example: "Please collect it by Friday 1 January 2027 at 3:00 pm AEST". If you do not come in time, we cancel that part and you get all your money back. The code then no longer works.
 
 ## Example
 
-Alex ordered bread for pickup on Tuesday. At 3 pm the email comes. Alex goes to the bakery, opens the order on the phone and shows 4821. The bakery types the code, and the status is **Collected**.
+Alex ordered bread for pickup on Tuesday. At 3 pm the email comes: collect it by Wednesday at 3 pm. Alex goes to the bakery the same day, opens the order on the phone and shows 4821. The bakery types the code, and the status is **Collected**.
 
 ## If something goes wrong
 

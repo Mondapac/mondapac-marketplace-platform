@@ -2,6 +2,11 @@
 title: Seller sign-up
 description: Open or close the door for new sellers, set the answer time, and switch the ABN check and the reminders on.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Seller sign-up
+  where: Settings, Seller sign-up. Each service area also has its own switch for sign-up.
+  before:
+    - The real Seller terms are published.
 covers:
   - admin:/settings/seller-sign-up
 sources:

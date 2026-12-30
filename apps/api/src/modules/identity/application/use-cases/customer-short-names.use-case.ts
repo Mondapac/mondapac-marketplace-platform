@@ -4,7 +4,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CUSTOMER_SHORT_NAME_VIEW } from '../../contracts/permissions';
-import { shortDisplayName } from '../../domain/display-name';
+import { firstDisplayName } from '../../domain/display-name';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
 import type { AccountRepository } from '../ports/account.repository';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
@@ -18,7 +18,7 @@ export interface CustomerShortNamesInput {
 }
 
 /**
- * One customer of `customerShortNames`: the short name ("Maryam R."), never the full name or the
+ * One customer of `customerShortNames`: the first name ("Maryam"), never the full name or the
  * address. PERSONAL DATA for the seller who asked: never logged, stored, cached or put in an
  * event or an error body.
  */
@@ -44,8 +44,8 @@ export interface CustomerShortNamesDependencies {
 const USE_CASE = 'identity.customer-short-names';
 
 /**
- * `customerShortNames` (the seller's order notices): per customer account, the short form of its
- * display name. Rule `permissions [identity.customer-short-name.view]`, seller scope, denied while
+ * `customerShortNames` (the seller's order notices): per customer account, the first word of
+ * its display name. Rule `permissions [identity.customer-short-name.view]`, seller scope, denied while
  * the seller is not approved, checked by the gate and again here, in the read, before any
  * customer row: the actor must still be an active, verified member of the shop holding the key.
  * Refused with `access.denied`: the system actor (by the gate), an admin or customer actor and an
@@ -141,7 +141,7 @@ export class CustomerShortNames extends UseCase<
         const rows = await this.deps.accounts.customerSummaries(market, [...ids]);
         const names: CustomerShortNameView[] = [];
         for (const row of rows) {
-          const shortName = shortDisplayName(row.displayName);
+          const shortName = firstDisplayName(row.displayName);
           if (shortName !== null) names.push({ accountId: row.id, shortName });
         }
         return ok(names);

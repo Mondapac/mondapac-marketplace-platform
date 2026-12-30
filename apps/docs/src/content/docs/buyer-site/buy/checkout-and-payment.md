@@ -38,7 +38,7 @@ The goods are held from the moment the buyer selects **Pay**, for a short time. 
 
 ## Why checkout looks different
 
-Checkout loads as a page of its own. On a phone or a small tablet the menu and the bar at the bottom are gone, so that nothing stands in the way of **Pay**. Popups, the assistant and the quick sign-in with Google do not run there. Google Analytics can, when it is set up and the buyer accepted it. Do not ask for a popup, a banner or a chat there: this is on purpose, for the safety of the cards.
+Checkout loads as a page of its own. On a phone or a small tablet the menu and the bar at the bottom are gone, so that nothing stands in the way of **Pay**. Popups, the assistant, the quick sign-in with Google and Google Analytics do not run there, also when the buyer accepted analytics cookies. So Google Analytics counts no visits of checkout. Do not ask for a popup, a banner or a chat there: this is on purpose, for the safety of the cards.
 
 ## When a payment hangs
 

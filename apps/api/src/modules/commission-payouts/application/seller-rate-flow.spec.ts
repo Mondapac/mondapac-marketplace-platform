@@ -108,7 +108,10 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
       differences: new MemoryCategoryDifferences(),
       policy,
       ...stores,
-      sellers: { exists: () => Promise.resolve(true) },
+      sellers: {
+        exists: () => Promise.resolve(true),
+        inPayoutReview: () => Promise.resolve(false),
+      },
       authorisation: { check: () => Promise.resolve({ allowed: true }) },
       names: { namesOf: () => Promise.resolve(new Map([[ADMIN as string, 'Sara']])) },
       audit: {
