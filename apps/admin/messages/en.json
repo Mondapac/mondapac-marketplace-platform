@@ -32661,7 +32661,7 @@
   },
   "system-requests": {
     "title": "System requests",
-    "subtitle": "Changes already live on the platform that another admin must review.",
+    "subtitle": "Changes that another admin must review. Most are already live; a few wait for approval.",
     "no-access": "You do not have access to System requests.",
     "no-access-body": "Ask an admin who manages roles to give you the permission to view system requests.",
     "back-home": "Back to the dashboard",
@@ -33096,10 +33096,10 @@
       },
       "area-help": {
         "people": "Admins, roles and access.",
-        "money": "Commission, payouts and the wallet.",
+        "money": "Commission, payouts, store credit, points and memberships.",
         "delivery": "Delivery rules and fleets.",
-        "catalogue": "Categories, attributes and brands.",
-        "certification": "Certificate types and issuers.",
+        "catalogue": "Categories, attributes and feature sets.",
+        "certification": "Certificate types and the rules for their badges.",
         "marketplace": "Market settings.",
         "content": "Publishing email texts. Pages, blog and slides are not reviewed here."
       },
@@ -36002,9 +36002,9 @@
       },
       "system-requests": {
         "title": "System requests",
-        "about": "Changes already live on the platform that another admin must review.",
+        "about": "Changes that another admin must review. Most are already live; a few wait for approval.",
         "good": [
-          "The change is live now: approve it to keep it, or put the previous value back.",
+          "When a change is already live, approve it to keep it, or put the previous value back. A change that waits starts only when you approve it.",
           "Which changes need a review is set in Approval rules."
         ],
         "related": [
@@ -37801,7 +37801,7 @@
         "title": "Approval rules",
         "about": "Which kinds of changes need another admin's review.",
         "good": [
-          "Changes still go live at once; a reviewer approves them or puts the previous value back.",
+          "Most changes go live at once; a reviewer approves them or puts the previous value back. A few sensitive ones wait for approval.",
           "While you are the only admin, turn off \"New certificate types need a second admin\" to activate a type yourself."
         ],
         "related": [
