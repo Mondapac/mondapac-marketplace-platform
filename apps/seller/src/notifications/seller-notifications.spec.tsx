@@ -172,6 +172,16 @@ describe('SellerNotifications of a commission change', () => {
       /^From 1 Mar 2027, your commission changes in some categories$/,
     ],
     [
+      'moved-products-commission-changed',
+      { moment: 'scheduled', ...rates, products: 3, category: 'Pantry > Sweets' },
+      /^From 1 Mar 2027, your commission for 3 products now in Pantry > Sweets changes from 15% to 16\.5%$/,
+    ],
+    [
+      'moved-products-commission-changed',
+      { moment: 'cancelled', ...rates, products: 1, category: 'Pantry > Sweets' },
+      /^The commission change for 1 product on 1 Mar 2027 is cancelled\. It stays 15%$/,
+    ],
+    [
       'category-commission-changed',
       { moment: 'scheduled', ...rates, category: 'Pantry > Dates' },
       /^From 1 Mar 2027, your commission for Pantry > Dates changes from 15% to 16\.5%$/,

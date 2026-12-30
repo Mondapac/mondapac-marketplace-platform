@@ -15,6 +15,8 @@ import {
   REVISION_GROUP_NAMES,
   type RevisionGroupName,
 } from '../../../../../src/shared/revision-history/types.ts';
+import { CommissionEffects } from '../../../../../src/categories/commission-effect.tsx';
+import { COMMISSION_VIEW_PERMISSION } from '../../../../../src/commission-settings/types.ts';
 import { AdminShell } from '../../../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../../src/server/config.ts';
@@ -79,17 +81,19 @@ export default async function CategoryPage({
     <AdminShell session={gate.session} activeId="categories" title={title}>
       <PageHeader title={title} className="mb-4" />
       {permissionKeys.includes(READ_PERMISSION) ? (
-        <CategoryPageBody
-          id={id}
-          canEdit={permissionKeys.includes(EDIT_PERMISSION)}
-          canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
-          canManageTax={permissionKeys.includes(TAX_PERMISSION)}
-          csrfToken={csrfToken}
-          storefrontOrigin={panelConfig().storefrontOrigin ?? null}
-          historyList={{ paging, accountId: gate.session.accountId, marketId, csrfToken }}
-          {...(opening.initialTab === undefined ? {} : { initialTab: opening.initialTab })}
-          {...('initialHistory' in opening ? { initialHistory: opening.initialHistory } : {})}
-        />
+        <CommissionEffects mayView={permissionKeys.includes(COMMISSION_VIEW_PERMISSION)}>
+          <CategoryPageBody
+            id={id}
+            canEdit={permissionKeys.includes(EDIT_PERMISSION)}
+            canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
+            canManageTax={permissionKeys.includes(TAX_PERMISSION)}
+            csrfToken={csrfToken}
+            storefrontOrigin={panelConfig().storefrontOrigin ?? null}
+            historyList={{ paging, accountId: gate.session.accountId, marketId, csrfToken }}
+            {...(opening.initialTab === undefined ? {} : { initialTab: opening.initialTab })}
+            {...('initialHistory' in opening ? { initialHistory: opening.initialHistory } : {})}
+          />
+        </CommissionEffects>
       ) : (
         <p className="text-fg-muted">{t('categories.no-access')}</p>
       )}

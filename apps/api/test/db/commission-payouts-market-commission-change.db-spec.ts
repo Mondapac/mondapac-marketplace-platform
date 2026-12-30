@@ -21,6 +21,7 @@ import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/in
 import { PrismaCategoryDifferenceRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-category-difference.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
+import { PrismaOfferCategoryRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-offer-category.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { FakeTaxTopics } from '../support/fake-tax-topics';
@@ -106,6 +107,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
       unitOfWork: db.unitOfWork,
       versions,
       differences: new PrismaCategoryDifferenceRepository(db.service),
+      offerCategories: new PrismaOfferCategoryRepository(db.service),
       marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       payoutTerms,

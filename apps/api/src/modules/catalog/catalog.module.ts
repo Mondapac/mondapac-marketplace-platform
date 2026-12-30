@@ -291,6 +291,8 @@ import { ActiveOfferCountsQuery } from './application/use-cases/active-offer-cou
 import { OfferTaxCategoriesQuery } from './application/use-cases/offer-tax-categories.use-case';
 import { OfferShippingSafetyQuery } from './application/use-cases/offer-shipping-safety.use-case';
 import { CommissionCategoriesQuery } from './application/use-cases/commission-categories.use-case';
+import { CommissionOffersQuery } from './application/use-cases/commission-offers.use-case';
+import { COMMISSION_OFFERS_READER } from './application/ports/commission-offers.reader';
 import { OfferCategoryPathsQuery } from './application/use-cases/offer-category-paths.use-case';
 import { OfferPrimaryCategoriesQuery } from './application/use-cases/offer-primary-categories.use-case';
 import { ReadOfferReviewQueue } from './application/use-cases/read-offer-review-queue.use-case';
@@ -1083,6 +1085,7 @@ const PORT = {
   taxCategoriesReader: OFFER_TAX_CATEGORIES_READER,
   shippingSafetyReader: OFFER_SHIPPING_SAFETY_READER,
   primaryCategoriesReader: OFFER_PRIMARY_CATEGORIES_READER,
+  commissionOffersReader: COMMISSION_OFFERS_READER,
   pendingRevisionsReader: PENDING_PRODUCT_REVISIONS_READER,
   productOwnersReader: SELLER_PRODUCT_OWNERS_READER,
   sellersWithProductsReader: SELLERS_WITH_PRODUCTS_READER,
@@ -5032,6 +5035,11 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       primaryCategoriesReader: true,
       categoryPaths: true,
     }),
+    useCaseProvider(CommissionOffersQuery, {
+      unitOfWork: true,
+      commissionOffersReader: true,
+      categoryPaths: true,
+    }),
     useCaseProvider(CommissionCategoriesQuery, {
       unitOfWork: true,
       treeReader: true,
@@ -5313,9 +5321,12 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     },
     {
       provide: CATALOG_COMMISSION_FACADE,
-      inject: [OfferCategoryPathsQuery, CommissionCategoriesQuery],
-      useFactory: (paths: OfferCategoryPathsQuery, categories: CommissionCategoriesQuery) =>
-        new CatalogCommissionFacadeImplementation(paths, categories),
+      inject: [OfferCategoryPathsQuery, CommissionCategoriesQuery, CommissionOffersQuery],
+      useFactory: (
+        paths: OfferCategoryPathsQuery,
+        categories: CommissionCategoriesQuery,
+        offers: CommissionOffersQuery,
+      ) => new CatalogCommissionFacadeImplementation(paths, categories, offers),
     },
     {
       provide: CATALOG_SELLER_ASSISTANT_FACADE,

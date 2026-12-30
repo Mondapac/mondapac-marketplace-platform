@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { percentInput, percentOf } from '../tax/rates.ts';
-import type { CategoriesPage, Difference } from './category-types.ts';
+import type { Difference } from './category-types.ts';
 import { typedValue } from './values.ts';
 
 /** How a category's commission compares with the general rate; `none`: it follows the category above. */
@@ -33,11 +33,7 @@ export function differenceOf(
   return kind === 'higher' ? typed : -typed;
 }
 
-/** The rate with the points: never under 0 or over the highest rate, as the API counts it. */
-export const rateWith = (
-  { generalRateBps, maxDifferenceBps }: Pick<CategoriesPage, 'generalRateBps' | 'maxDifferenceBps'>,
-  points: number,
-): number => Math.min(Math.max(generalRateBps + points, 0), maxDifferenceBps);
+export { rateWith } from './category-types.ts';
 
 /** Whether a category has one above it that it can follow. */
 export const hasParent = (path: string): boolean => path.includes(' > ');

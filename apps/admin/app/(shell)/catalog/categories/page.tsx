@@ -13,6 +13,8 @@ import {
   TAX_PERMISSION,
 } from '../../../../src/categories/types.ts';
 import { IMPORT_PERMISSION } from '../../../../src/categories/import/import-model.ts';
+import { CommissionEffects } from '../../../../src/categories/commission-effect.tsx';
+import { COMMISSION_VIEW_PERMISSION } from '../../../../src/commission-settings/types.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../../src/server/bff.ts';
 import { panelConfig } from '../../../../src/server/config.ts';
@@ -41,20 +43,22 @@ export default async function CategoriesPage() {
     <AdminShell session={gate.session} activeId="categories" title={title}>
       <PageHeader title={title} className="mb-4" />
       {permissionKeys.includes(READ_PERMISSION) ? (
-        <CategoriesTabs
-          canDecide={permissionKeys.includes(DECIDE_PERMISSION)}
-          canPromote={permissionKeys.includes(PROMOTE_MERGE_PERMISSION)}
-          canEdit={permissionKeys.includes(EDIT_PERMISSION)}
-          canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
-          canManageTax={permissionKeys.includes(TAX_PERMISSION)}
-          canImport={permissionKeys.includes(IMPORT_PERMISSION)}
-          storefrontOrigin={panelConfig().storefrontOrigin ?? null}
-          csrfToken={gate.session.csrfToken}
-          paging={paging}
-          accountId={gate.session.accountId}
-          marketId={marketId}
-          zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
-        />
+        <CommissionEffects mayView={permissionKeys.includes(COMMISSION_VIEW_PERMISSION)}>
+          <CategoriesTabs
+            canDecide={permissionKeys.includes(DECIDE_PERMISSION)}
+            canPromote={permissionKeys.includes(PROMOTE_MERGE_PERMISSION)}
+            canEdit={permissionKeys.includes(EDIT_PERMISSION)}
+            canRestructure={permissionKeys.includes(RESTRUCTURE_PERMISSION)}
+            canManageTax={permissionKeys.includes(TAX_PERMISSION)}
+            canImport={permissionKeys.includes(IMPORT_PERMISSION)}
+            storefrontOrigin={panelConfig().storefrontOrigin ?? null}
+            csrfToken={gate.session.csrfToken}
+            paging={paging}
+            accountId={gate.session.accountId}
+            marketId={marketId}
+            zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          />
+        </CommissionEffects>
       ) : (
         <>
           <p className="text-fg-muted">{t('categories.no-access')}</p>

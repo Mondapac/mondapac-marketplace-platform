@@ -17,6 +17,7 @@ import { MarketCommissionReader } from '../../src/modules/commission-payouts/app
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
+import { PrismaOfferCategoryRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-offer-category.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import type { OrderingDependencies } from '../../src/modules/ordering/application/checkout-flow';
@@ -401,6 +402,7 @@ describe.each(TEST_MARKETS)('store credit at checkout in market %s (database)', 
         new PrismaMarketCommissionRepository(db.service),
       ),
       sellerSettings: new PrismaSellerSettingRepository(db.service),
+      offerCategories: new PrismaOfferCategoryRepository(db.service),
       ledger,
       rewards: new PrismaCommissionRewardRepository(db.service),
       policy: {

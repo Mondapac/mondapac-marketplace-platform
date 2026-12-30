@@ -269,6 +269,10 @@
     "rule": "anonymous"
   },
   {
+    "name": "catalog.commission-offers",
+    "rule": "system"
+  },
+  {
     "name": "catalog.cultures-by-ids",
     "rule": "anonymous"
   },
@@ -1009,6 +1013,10 @@
     "name": "commission-payouts.export-own-payouts",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "commission-payouts.follow-category-moves",
+    "rule": "system"
   },
   {
     "name": "commission-payouts.grant-commission-rewards",

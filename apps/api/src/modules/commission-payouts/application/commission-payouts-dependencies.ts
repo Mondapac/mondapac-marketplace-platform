@@ -14,6 +14,7 @@ import type { CommissionRewardRepository } from './ports/commission-reward.repos
 import type { DisputeRepository } from './ports/dispute.repository';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
+import type { OfferCategoryRepository } from './ports/offer-category.repository';
 import type { PayoutHoldRepository } from './ports/payout-hold.repository';
 import type { SellerSettingRepository } from './ports/seller-setting.repository';
 import type { AdminNames } from './ports/admin-names';
@@ -33,6 +34,8 @@ export interface CommissionPayoutsDependencies {
   readonly policy: CommissionPolicy & CommissionRewardTax;
   /** The categories of a product, for the difference of a category (ADR-0077). Never inside a unit. */
   readonly categories: CommissionCategories;
+  /** What each Offer pays by after a move into another category. Inside an open unit. */
+  readonly offerCategories: OfferCategoryRepository;
   /** The Market's general rate and exclusive rule, dated (ADR-0077). Inside an open unit. */
   readonly marketCommission: MarketCommissionReader;
   /** A seller's own payout terms and commission rate, dated (ADR-0077). */

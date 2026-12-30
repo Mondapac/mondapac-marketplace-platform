@@ -11,6 +11,7 @@ import {
 import {
   AllowingStepUp,
   FakeCommissionCategories,
+  MemoryOfferCategories,
   MemorySellerSettings,
 } from '../../../../test/support/commission-payouts-fakes';
 import { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
@@ -122,6 +123,7 @@ describe.each(TEST_MARKETS)('the category differences of market %s', (code) => {
     deps = {
       ...{ versions, differences, categories, sellerSettings, policy, stepUp, outbox, clock },
       unitOfWork: new FakeUnitOfWork(),
+      offerCategories: new MemoryOfferCategories(),
       marketCommission: new MarketCommissionReader(policy, versions),
       terms: new PayoutTermsResolver(
         new ConfigPayoutTermsPolicy(markets),

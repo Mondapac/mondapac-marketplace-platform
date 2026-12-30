@@ -281,6 +281,11 @@ import {
   type OfferShippingSafetyReader,
 } from '../application/ports/offer-shipping-safety.reader';
 import { PrismaOfferShippingSafetyReader } from './prisma-offer-shipping-safety.reader';
+import {
+  COMMISSION_OFFERS_READER,
+  type CommissionOffersReader,
+} from '../application/ports/commission-offers.reader';
+import { PrismaCommissionOffersReader } from './prisma-commission-offers.reader';
 import { PrismaOfferPrimaryCategoriesReader } from './prisma-offer-primary-categories.reader';
 import { PrismaPlatformProductSearchReader } from './prisma-platform-product-search.reader';
 import {
@@ -1416,6 +1421,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PlatformProductSearchReader =>
       new PrismaPlatformProductSearchReader(prisma),
+  },
+  {
+    provide: COMMISSION_OFFERS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionOffersReader =>
+      new PrismaCommissionOffersReader(prisma),
   },
   {
     provide: OFFER_PRIMARY_CATEGORIES_READER,

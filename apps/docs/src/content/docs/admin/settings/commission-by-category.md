@@ -10,6 +10,8 @@ sources:
   - apps/admin/src/commission-settings/category-dialogs.tsx
   - apps/admin/src/commission-settings/category-values.ts
   - apps/api/src/modules/commission-payouts/domain/category-difference.ts
+  - apps/api/src/modules/commission-payouts/domain/offer-category.ts
+  - apps/admin/src/categories/commission-effect.tsx
 ---
 
 Some products leave a seller very little, others a lot. On this page you give a category a **difference**: points that are added to the general rate or taken off it. With a general rate of 15%, 3 points lower makes 12% for every product of the category.
@@ -56,13 +58,26 @@ Every seller without a rate of its own is told, also one that sells nothing in t
 
 Select **View** in the row, then **Cancel change…**. Write a reason and enter your code. This works until 2 minutes before the start. Sellers who were told get an email and a notice that it is cancelled. **History** shows every change, who made it, and why.
 
-:::caution
-Moving a product to another category, moving or joining categories, and archiving a category all change the commission of new orders at once. After its main category is archived, a product costs the general rate until it has a new one. Sellers get no notice of that. Look at this page before you do it.
-:::
+## When products move to another category
+
+Moving a product, moving or joining categories, and importing a category tree can put products in a category with another commission. The move itself always happens at once.
+
+| The commission in the new category | What happens |
+| --- | --- |
+| Lower | New orders pay it at once. Sellers are not told |
+| Higher | Sellers get an email and a notice within about an hour. New orders pay the higher rate from the first midnight that is at least 30 days later. Until then they pay the old one |
+
+- The windows **Move to another parent**, **Merge into another category** and **Move products** show the commission before and after, if your role can see the commission.
+- If you move the products back before the start, the higher rate never comes, and the seller is told that it is cancelled.
+- A seller with its own rate is not told, because nothing changes for it.
+- A seller that chooses another category for its own product pays the commission of that category at once.
+- After its main category is archived, a product never pays more than it did, or than the general rate, until it has a new category.
 
 ## Example
 
 Fresh meat has thin margins. On 30 December you add **Meat and poultry**, 3 points lower, with a start on 5 January. The window says "12% instead of 15%" and that 4 categories below it change with it. An order with lamb placed on 4 January pays 15%, one placed on 5 January pays 12%. Rice in the same order still pays 15%.
+
+You move 12 products of one seller from **Dates**, at 12%, to **Sweets**, at 18%, on 10 January. The seller gets one email. Orders until 9 February pay 12%, orders from 10 February pay 18%.
 
 ## If something goes wrong
 
