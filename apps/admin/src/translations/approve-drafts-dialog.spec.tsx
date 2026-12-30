@@ -58,6 +58,7 @@ function open() {
             direction: 'rtl',
             state: 'draft',
             percent: 0,
+            humanReview: 0,
           }}
           csrfToken="csrf-1"
           onClose={vi.fn()}

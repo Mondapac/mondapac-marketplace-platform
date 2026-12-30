@@ -460,6 +460,11 @@ function countsOf(
               ? { look: 'text-attention-fg', note: t('tile.doubtful-note') }
               : {}),
           },
+          {
+            label: t('tile.human-review'),
+            value: number(report.needHumanReview),
+            ...(report.needHumanReview > 0 ? { note: t('tile.human-review-note') } : {}),
+          },
         ]
       : report.asDraft
         ? [{ label: t('tile.drafts'), value: number(report.drafts) }]

@@ -146,12 +146,13 @@ describe('judging a save', () => {
       });
     });
 
-    it('sends an AI text back whose key needs two people, or people only, by now', () => {
+    it('sends an AI text back whose key needs two people by now', () => {
       const back = { status: 'draft', ai: AI };
       expect(again('Hello', 'سلام', { key: 'consent.title', approved: true, ai: AI })).toEqual(
         back,
       );
-      expect(again('Halal', 'حلال', { approved: true, ai: AI })).toEqual(back);
+      // A text that a specialist looks at later stays live: the flag stops nothing.
+      expect(again('Halal', 'حلال', { approved: true, ai: AI })).toBeNull();
       expect(again('Hello', 'سلام', { approved: true, ai: AI })).toBeNull();
     });
 

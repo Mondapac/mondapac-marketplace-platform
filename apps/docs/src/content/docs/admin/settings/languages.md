@@ -33,7 +33,10 @@ For the website and the buyer emails:
 - The fixed lists, such as categories, are translated.
 - The words for claims, such as halal, are ready in this language.
 - The lawyer agreed that the legal pages can stay in English.
-- A native reader selected **Sign off**. The lawyer's agreement you record with **Add sign-off**.
+
+The lawyer's agreement you record with **Add sign-off**.
+
+The last line is about a person who speaks the language: they read the site and select **Sign off**. You can publish without that. The line then says "Not reviewed by a native reader", and the **Publish** window asks you to tick **Publish without a native review**. The audit log keeps that you decided it. Somebody can still sign off later.
 
 For a panel:
 
@@ -41,7 +44,7 @@ For a panel:
 - A second person approved the sensitive texts.
 - Somebody opened the main pages and marked them as seen.
 
-When every check is done, select **Publish** and enter your two-step code. The person who signed the native review cannot publish the same language.
+When every other check is done, select **Publish** and enter your two-step code. The person who signed the native review cannot publish the same language, and the person who published it cannot sign its native review.
 
 **Preview on site** shows the language before buyers can choose it.
 
@@ -62,5 +65,7 @@ The Persian texts of the admin panel are ready, but those of the website are not
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "You signed the native review of this language, so someone else must publish it." | Two people are needed | Ask another admin to publish |
+| "You published this language, so someone else must sign its native review." | Two people are needed | Ask another person who speaks the language to sign off |
+| "No native reader has signed this language." | The box in the window was not ticked | Tick it, or ask a person who speaks the language to sign off first |
 | "Some checks are not done yet." | Something changed since you opened the page | Reload it and look at the list |
 | "This language is, or was, published … so it cannot be removed." | Only a draft that nobody ever saw can be removed | Turn it off instead |

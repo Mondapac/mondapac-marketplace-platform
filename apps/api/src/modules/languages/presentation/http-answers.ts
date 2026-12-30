@@ -13,6 +13,7 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'languages.state-invalid': 409,
   'languages.gate-not-ready': 409,
   'languages.native-reviewer-cannot-publish': 409,
+  'languages.native-review-missing': 409,
   'languages.scope-not-found': 404,
   'languages.own-scope': 409,
   'languages.sign-off-not-found': 404,
@@ -20,6 +21,7 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'languages.legal-english-changed': 409,
   'languages.legal-pages-unavailable': 503,
   'languages.native-review-done': 409,
+  'languages.publisher-cannot-sign': 409,
   'file.infected': 422,
   'file.scan-unavailable': 503,
   'file.storage-unavailable': 503,
@@ -29,7 +31,6 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'translations.not-awaiting-approval': 409,
   'translations.own-text': 409,
   'translations.ai-draft': 409,
-  'translations.human-only': 409,
   'translations.columns-invalid': 422,
   'batch.too-large': 413,
   // The refusals of the translation file (the shared XLSX reader; the same statuses as the catalog's).

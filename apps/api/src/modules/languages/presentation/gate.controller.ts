@@ -114,7 +114,8 @@ export class AdminLanguageGateController {
     summary: 'The publish gate of one buyer language (admin)',
     description:
       'Needs languages.language.view. The six checks in order (site-text, buyer-emails, ' +
-      'fixed-lists, claim-words, legal-pages, native-review) with their progress; the fixed ' +
+      'fixed-lists, claim-words, legal-pages, native-review, which is shown and not required) with ' +
+      'their progress; the fixed ' +
       'lists per list (null when an owner could not be counted: the check is then not done); ' +
       "each English legal page's status and the Market's newest lawyer sign-off of them; the " +
       "native reviewer's sign-off. " +
@@ -148,9 +149,10 @@ export class AdminLanguageGateController {
   @ApiOperation({
     summary: 'Sign a language off as its native reviewer (admin)',
     description:
-      'Needs languages.translation.approve; refused in an acting-as session. Once per language, ' +
-      'before its first publish (409 languages.native-review-done). The signer may not publish ' +
-      'the language (409 languages.native-reviewer-cannot-publish at publish). Audited.',
+      'Needs languages.translation.approve; refused in an acting-as session. Once per language ' +
+      '(409 languages.native-review-done), before or after it is published. The signer may not publish ' +
+      'the language (409 languages.native-reviewer-cannot-publish at publish), and who published it ' +
+      'may not sign (409 languages.publisher-cannot-sign). Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(LANGUAGE)
@@ -159,7 +161,11 @@ export class AdminLanguageGateController {
   @ApiUnauthorizedResponse(UNAUTHENTICATED)
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
   @ApiNotFoundResponse({ ...ERROR, description: 'languages.not-found' })
-  @ApiConflictResponse({ ...ERROR, description: 'languages.native-review-done' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'languages.native-review-done, languages.publisher-cannot-sign or languages.conflict',
+  })
   async nativeReview(
     @Call() context: CallContext,
     @Param('language') language: string,

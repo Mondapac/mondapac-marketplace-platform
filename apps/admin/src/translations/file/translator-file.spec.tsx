@@ -31,6 +31,7 @@ const FA: TranslationLanguage = {
   direction: 'rtl',
   state: 'published',
   percent: 87,
+  humanReview: 12,
 };
 const PARTS = {
   maxRows: 5000,
@@ -56,6 +57,7 @@ const report = (over: Partial<UploadReport> = {}): UploadReport => ({
   newClaims: 0,
   kept: 0,
   doubtful: 0,
+  needHumanReview: 0,
   empty: 1,
   refused: 0,
   refusedRows: [],
@@ -108,6 +110,20 @@ describe('the download of the translator file', () => {
       format: 'xlsx',
     });
     expect(flashToast).toHaveBeenCalledWith('success', 'File downloaded');
+  });
+
+  it('makes a file of only the texts that need human review', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText('Area'), { target: { value: 'checkout' } });
+    expect(screen.getByLabelText('File')).toBeTruthy();
+    fireEvent.click(screen.getByRole('switch', { name: 'Only texts that need human review' }));
+    // The language has 12 of them: one file.
+    expect(screen.queryByLabelText('File')).toBeNull();
+    press();
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(download.mock.calls[0]?.[0]).toMatchObject({
+      query: 'language=fa&kind=site&area=checkout&part=1&humanReview=true',
+    });
   });
 
   it('offers a large part as several files and moves on to the next one', async () => {
@@ -213,7 +229,8 @@ describe('the upload of the translator file', () => {
           doubtful: 2,
           kept: 1,
           refused: 1,
-          refusedRows: [{ rowNumber: 4, key: 'legal.terms', code: 'human-only' }],
+          needHumanReview: 2,
+          refusedRows: [{ rowNumber: 4, key: 'legal.terms', code: 'marks-invalid' }],
         }),
       ),
     );
@@ -227,7 +244,7 @@ describe('the upload of the translator file', () => {
     expect(doubts?.textContent).toContain('2');
     expect(doubts?.textContent).toContain('Translations shows each reason');
     expect(screen.getByText(/1 draft is left out/)).toBeTruthy();
-    expect(screen.getByText(/Only a person writes this text/)).toBeTruthy();
+    expect(screen.getByText(/The Check, Model, Run or Needs human review cell/)).toBeTruthy();
     const dialog = screen.getByRole('dialog');
     expect(dialog.textContent).toContain('until a person approves it');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));

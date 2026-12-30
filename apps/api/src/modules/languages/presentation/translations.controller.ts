@@ -26,6 +26,7 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { ApproveAiDrafts } from '../application/use-cases/approve-ai-drafts.use-case';
+import { MarkHumanReviewed } from '../application/use-cases/mark-human-reviewed.use-case';
 import { ListAiDraftParts } from '../application/use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from '../application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../application/use-cases/approve-translation.use-case';
@@ -57,6 +58,8 @@ import {
   LIST_QUERY_KEYS,
   listInput,
   rowResultBody,
+  HumanReviewedBody,
+  MarkHumanReviewedRequest,
   SaveTranslationRequest,
   TranslationCoverageBody,
   TranslationListBody,
@@ -105,6 +108,7 @@ export class AdminTranslationsController {
     private readonly coverage: ViewTranslationCoverage,
     private readonly save: SaveTranslation,
     private readonly approve: ApproveTranslation,
+    private readonly markReviewed: MarkHumanReviewed,
     private readonly fileParts: ListTranslationFileParts,
     private readonly exportFile: ExportTranslations,
     private readonly importFile: ImportTranslations,
@@ -200,7 +204,8 @@ export class AdminTranslationsController {
     summary: 'Download a translator file of one language (admin)',
     description:
       'Needs languages.translation.edit. Query: language (required, not the default language), ' +
-      'kind and area (one part of the texts; all of them when left out) and part (which file, from ' +
+      'kind and area (one part of the texts; all of them when left out), humanReview=true (only the ' +
+      'texts that need human review) and part (which file, from ' +
       '1). A file holds at most 5,000 texts: a larger choice without part is batch.too-large. ' +
       'An XLSX attachment: a sheet named after the language with one row per active key (columns ' +
       '# Type Key English Notes <Language> Fingerprint Status Version), then a Read me sheet. Every cell is ' +
@@ -210,6 +215,7 @@ export class AdminTranslationsController {
   @ApiQuery({ name: 'language', required: true })
   @ApiQuery({ name: 'kind', required: false, enum: KEY_KINDS })
   @ApiQuery({ name: 'area', required: false })
+  @ApiQuery({ name: 'humanReview', required: false, enum: ['true'] })
   @ApiQuery({ name: 'part', required: false })
   @ApiOkResponse({ description: 'An .xlsx file, as an attachment' })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
@@ -222,7 +228,7 @@ export class AdminTranslationsController {
     @Query() query: Record<string, unknown>,
     @Res() response: Response,
   ): Promise<void> {
-    const unknownQuery = closedQuery(query, ['language', 'kind', 'area', 'part']);
+    const unknownQuery = closedQuery(query, ['language', 'kind', 'area', 'humanReview', 'part']);
     const result =
       unknownQuery === null ? await this.exportFile.execute(context, exportInput(query)) : null;
     logRoute(
@@ -348,8 +354,7 @@ export class AdminTranslationsController {
     description:
       'Needs languages.translation.approve; refused in an acting-as session. Only an AI draft or a ' +
       'text with status needs-approval (409 translations.not-awaiting-approval); never the author ' +
-      '(409 translations.own-text), nor a text only people translate (409 translations.human-only). ' +
-      'The checks run again. The text reaches buyers within seconds. With keys, all texts of one row ' +
+      '(409 translations.own-text). The checks run again. The text reaches buyers within seconds. With keys, all texts of one row ' +
       'of the list (the same English, the same translation) are approved together or not at all. A ' +
       'protected text of an email (a security email, a locked sentence) also needs a two-step code ' +
       'for the action languages.mail-translation.approve: 403 second-factor.required then ' +
@@ -369,7 +374,7 @@ export class AdminTranslationsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'translations.conflict, translations.not-awaiting-approval, translations.own-text or translations.human-only',
+      'translations.conflict, translations.not-awaiting-approval or translations.own-text',
   })
   async approveTranslation(
     @Call() context: CallContext,
@@ -389,6 +394,38 @@ export class AdminTranslationsController {
     );
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return approvedBody(result.value);
+  }
+
+  @Post('human-reviewed')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Mark texts as reviewed by a person (admin)',
+    description:
+      'Needs languages.translation.approve; refused in an acting-as session. Takes the flag Needs ' +
+      'human review off the texts of these keys, at the versions that were read. The words, the status ' +
+      'and the version stay. A text that changed meanwhile, or has no flag, is counted as skipped.',
+  })
+  @ApiHeader(CSRF)
+  @ApiBody({ type: MarkHumanReviewedRequest })
+  @ApiOkResponse({ type: HumanReviewedBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or request.csrf' })
+  @ApiNotFoundResponse({ ...ERROR, description: 'translations.key-not-found' })
+  async markHumanReviewed(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ): Promise<HumanReviewedBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, body, ['language', 'keys']);
+    if (invalid !== null) throw invalid;
+    const result = await this.markReviewed.execute(context, body as Record<string, unknown>);
+    const outcome = result.ok ? 'marked' : result.error.code;
+    logRoute(this.#logger, 'languages.mark-human-reviewed-route', context, outcome);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return { ...result.value };
   }
 
   @Get('ai-draft-parts')

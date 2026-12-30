@@ -31330,7 +31330,7 @@
       "publish": "Publish",
       "more": "More actions",
       "ready": "Ready to publish?",
-      "checks-left": "{count, plural, =0 {Every check is done.} one {# check left.} other {# checks left.}}",
+      "checks-left": "{count, plural, =0 {Every required check is done.} one {# check left.} other {# checks left.}}",
       "check": "Check",
       "progress": "Progress",
       "status": "Status",
@@ -31343,7 +31343,7 @@
         "fixed-lists": "Fixed lists (categories, attributes and their values, tags, certificates)",
         "claim-words": "Claim words for this language (halal, gluten free…)",
         "legal-pages": "Legal pages, in English only: lawyer sign-off",
-        "native-review": "Native reviewer sign-off"
+        "native-review": "Native reviewer sign-off (not required)"
       },
       "preview": "Preview on site",
       "done": "Done"
@@ -31371,6 +31371,7 @@
       "gate-not-ready": "Some checks are not done yet. Reload the page to see which.",
       "native-reviewer": "You signed the native review of this language, so someone else must publish it.",
       "native-review-done": "The native review is already signed.",
+      "publisher-cannot-sign": "You published this language, so someone else must sign its native review.",
       "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
       "scope-not-found": "This person has no limit any more. Reload the page.",
       "scope-conflict": "Someone changed this just now. Close this window and check the list.",
@@ -31379,7 +31380,8 @@
       "file-type": "The file must be a PDF.",
       "file-too-large": "The file is larger than 5 MB.",
       "file-infected": "The file was refused by the virus scan.",
-      "step-up-enrol": "Set up two-step sign-in first, in your profile."
+      "step-up-enrol": "Set up two-step sign-in first, in your profile.",
+      "native-review-missing": "No native reader has signed this language. Tick the box to publish without that."
     },
     "legal-page": {
       "terms": "Terms of service",
@@ -31405,7 +31407,7 @@
       "sign-native": "Sign off",
       "native-signed": "Signed on {date}",
       "native-by-you": "You signed on {date}. Someone else must publish.",
-      "native-before": "Not needed: published before",
+      "native-missing": "Not reviewed by a native reader",
       "legal": {
         "signed": "Signed",
         "not-signed": "Not signed",
@@ -31417,7 +31419,9 @@
     },
     "publish": {
       "title": "Publish {name}?",
-      "body": "Buyers can choose this language in their account. Its reviewed texts are shown on the site and in their emails; anything not reviewed stays in English.",
+      "body": "Buyers can choose this language in their account. Its approved texts are shown on the site and in their emails; anything not approved stays in English.",
+      "unsigned": "No native reader has signed this language. The audit log will show that you published it without a native review.",
+      "unsigned-confirm": "Publish without a native review",
       "step-up": "You will be asked for a two-step code next.",
       "confirm": "Publish",
       "cancel": "Cancel",
@@ -41308,7 +41312,8 @@
     "summary": {
       "done": "Site {percent}% done",
       "left": "{count, plural, one {# unique text left everywhere} other {# unique texts left everywhere}}",
-      "waiting": "{count, plural, one {# needs approval} other {# need approval}}"
+      "waiting": "{count, plural, one {# needs approval} other {# need approval}}",
+      "human-review": "{count, plural, one {# needs human review} other {# need human review}}"
     },
     "status": {
       "missing": "To translate",
@@ -41318,7 +41323,8 @@
       "changed": "English changed",
       "obsolete": "No longer used",
       "new-claim": "New claim word: the English has none",
-      "ai-draft": "AI draft"
+      "ai-draft": "AI draft",
+      "human-review": "Needs human review"
     },
     "cell": {
       "click": "Click to translate",
@@ -41340,8 +41346,7 @@
       "denied": "Your role cannot do this.",
       "unavailable": "Translations are not available right now. Try again shortly.",
       "unknown": "Something went wrong. Try again.",
-      "ai-draft": "These are the words of the AI draft. Approve the draft, or change the text.",
-      "human-only": "Only a person writes this text. Type your own translation."
+      "ai-draft": "These are the words of the AI draft. Approve the draft, or change the text."
     },
     "problem": {
       "text-empty": "The text is empty.",
@@ -41437,6 +41442,7 @@
         "to-translate": "To translate",
         "needs-approval": "Needs approval",
         "english-changed": "English changed",
+        "human-review": "Needs human review",
         "all": "All",
         "my-edits": "My edits"
       },
@@ -41535,6 +41541,7 @@
         "header": "Actions",
         "for": "Actions for {name}",
         "approve": "Approve…",
+        "reviewed": "Mark as reviewed…",
         "copy-key": "{count, plural, one {Copy key} other {Copy keys}}"
       },
       "bulk": {
@@ -41542,7 +41549,8 @@
         "selected": "{count, plural, one {# text selected} other {# texts selected}}",
         "all-open": "All matching texts selected",
         "export": "Export…",
-        "approve": "Approve…"
+        "approve": "Approve…",
+        "reviewed": "Mark as reviewed…"
       },
       "export": {
         "title": "Export translations",
@@ -41577,6 +41585,8 @@
         "area": "Area",
         "all-areas": "All areas ({count, plural, one {# text} other {# texts}})",
         "one-area": "{area} ({count, plural, one {# text} other {# texts}})",
+        "flagged": "Only texts that need human review",
+        "flagged-help": "For a specialist translator. When you upload the file, the texts they changed lose the mark. For texts they left as they are, use Mark as reviewed.",
         "file": "File",
         "file-n": "File {n} of {count}",
         "file-help": "One file holds at most {max, number} texts, so this part is {count} files. Download them one by one.",
@@ -41629,7 +41639,9 @@
         "refused": "Refused",
         "ai-drafts": "AI drafts",
         "doubtful": "With a doubt",
-        "doubtful-note": "Part of the AI drafts. After saving, Translations shows each reason."
+        "doubtful-note": "Part of the AI drafts. After saving, Translations shows each reason.",
+        "human-review": "Needs human review",
+        "human-review-note": "Part of the AI drafts. They can be approved; a translator checks them later."
       },
       "replaces": "{count, plural, one {# text takes} other {# texts take}} the place of a translation that is saved now.",
       "replaced": "{count, plural, one {# text took} other {# texts took}} the place of an earlier translation.",
@@ -41669,9 +41681,8 @@
           "incomplete-row": "The key, the fingerprint or the version is missing. Do not change those columns.",
           "rejected": "The text did not pass the checks.",
           "conflict": "This translation or its status changed after the file was made. Download a new file for this text.",
-          "human-only": "Only a person writes this text: legal, consent or certificate wording.",
           "ai-draft": "These are the words of an earlier AI draft. Approve or edit the text in the list.",
-          "marks-invalid": "The Check, Model or Run cell is empty or not known. Do not change those columns."
+          "marks-invalid": "The Check, Model, Run or Needs human review cell holds a value that is not known, or a needed one is empty. Do not change those columns."
         },
         "showing-first": "The first {shown, number} of {count, number} refused rows. Fix these and upload the file again to see the rest.",
         "download-first": "Download these {shown, number} rows"
@@ -41721,6 +41732,17 @@
       "meaning": "The meaning may differ from the English.",
       "not-compared": "Nothing compared this text with the English.",
       "note": "Note of the check:"
+    },
+    "reviewed": {
+      "title": "{count, plural, =0 {Nothing to mark} one {Mark # text as reviewed?} other {Mark # texts as reviewed?}}",
+      "body": "{count, plural, one {AI wrote this text} other {AI wrote these texts}} and it was marked for a translator to check. Mark {count, plural, one {it} other {them}} only if someone who knows {language} has compared {count, plural, one {it} other {them}} with the English. This does not approve or publish anything.",
+      "none": "None of the chosen texts needs human review.",
+      "confirm": "Mark as reviewed",
+      "cancel": "Cancel",
+      "close": "Close",
+      "done": "{count, plural, one {# text marked as reviewed} other {# texts marked as reviewed}}",
+      "skipped": "{count, plural, one {# text was} other {# texts were}} skipped: changed meanwhile, or already reviewed.",
+      "list-label": "Texts to mark as reviewed"
     }
   },
   "blocked-words": {

@@ -1,5 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import { isHumanOnlyText } from '@mondapac/translation-kit';
+import { needsHumanReview } from '@mondapac/translation-kit';
 import { TranslationCarriedOver } from '../domain/audit';
 import {
   SUPPORTED_LANGUAGES,
@@ -61,7 +61,6 @@ function judgePiece(
   key: SyncKey,
   text: string,
 ): boolean | null {
-  if (row.ai !== null && isHumanOnlyText(key)) return null;
   const judged = judgeSave({
     language: language.code,
     key: key.key,
@@ -138,6 +137,11 @@ async function carryOne(
       sensitive,
       version: 1,
       approvedByAccountId: row.status === 'changed' ? row.approvedByAccountId : null,
+      // The new key may be one that a specialist reads, where the old one was not.
+      needsHumanReview:
+        row.needsHumanReview ||
+        (row.ai !== null &&
+          needsHumanReview({ key: key.key, english: key.english, doubts: row.ai.doubts })),
     },
     {
       ...revision(1, row.updatedAt),

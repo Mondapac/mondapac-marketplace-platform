@@ -17,6 +17,7 @@ const fa: TranslationLanguage = {
   direction: 'rtl',
   state: 'draft',
   percent: 87,
+  humanReview: 412,
 };
 const ar: TranslationLanguage = {
   code: 'ar',
@@ -25,6 +26,7 @@ const ar: TranslationLanguage = {
   direction: 'rtl',
   state: 'published',
   percent: 12,
+  humanReview: 412,
 };
 
 const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
@@ -42,6 +44,7 @@ const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
   approvableByYou: false,
   newClaim: false,
   aiDraft: null,
+  needsHumanReview: false,
   ...over,
 });
 
@@ -66,9 +69,17 @@ const rows: TranslationRow[] = [
     english: 'Certified halal',
     status: 'needs-approval',
     text: 'حلال تأییدشده',
+    needsHumanReview: true,
     sensitive: true,
     approvableByYou: true,
     keys: [{ key: 'product.badge.halal', version: 1 }],
+  }),
+  row('checkout.agree-order', {
+    english: 'By placing the order you agree to the terms.',
+    status: 'reviewed',
+    text: 'با ثبت سفارش، شرایط را می‌پذیرید.',
+    needsHumanReview: true,
+    keys: [{ key: 'checkout.agree-order', version: 2 }],
   }),
   row('cart.count', {
     english: '{count, plural, one {# item} other {# items}}',
@@ -98,6 +109,7 @@ const reports: Readonly<Record<string, Partial<UploadReport>>> = {
     rowsRead: 3167,
     drafts: 3166,
     doubtful: 90,
+    needHumanReview: 412,
     refused: 1,
     refusedRows: [refusedRow(1886, 'checkout.kept-confirmed', 'unknown-key')],
   },
@@ -145,6 +157,7 @@ const uploaded = (body: { readonly aiDrafts: boolean; readonly dryRun: boolean }
     newClaims: 0,
     kept: 0,
     doubtful: 0,
+    needHumanReview: 0,
     empty: 0,
     refused: 0,
     refusedRows: [],
@@ -164,10 +177,14 @@ window.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
         'to-translate': 171,
         'needs-approval': 9,
         'english-changed': 1,
+        'human-review': 412,
         all: 1728,
         'my-edits': 4,
       },
     });
+  }
+  if (url.includes('file-parts')) {
+    return json({ maxRows: 5000, parts: [{ kind: 'site', area: 'checkout', texts: 5200 }] });
   }
   if (url.includes('translation-list/languages')) return json({ languages: [fa, ar] });
   if (url.includes('saved-filters')) return json({ filters: [] });

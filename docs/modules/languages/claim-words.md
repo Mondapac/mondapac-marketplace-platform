@@ -2,12 +2,13 @@
 
 The claim check (`hasClaimWordIn`, `packages/shared-kernel/src/claim-words.ts`) looks for a
 certification, religious or diet claim in a translation. A claim that the English does not make is
-refused; a claim that the English makes waits for a second person (ADR-0057 decision 8). This page is
-what a **native reader** checks for their language before it can be published (ADR-0068 decision 1).
+refused; a claim that the English makes waits for a second person (ADR-0057 decision 8). This page
+records what is checked for a language before it can be published (ADR-0068 decision 1).
 
 - The lists are in `claim-words-by-language.ts` beside the check, and the tested examples in
   `claim-words-by-language.spec.ts`. The table shows the main spellings, not every ending.
-- All languages share one list, so a claim written in another language is seen too.
+- All languages share one list, so a claim written in another language is seen too. Chinese and Hindi have
+  more words of their own (`claim-words-chinese-hindi.ts`), read only for a translation into that language.
 - "Ordinary words" are exceptions of one language: they hold the letters of a claim and mean
   something else. Each needs the context that makes it ordinary; in any other context the word stays
   a claim. They are matched only as they are spelled, and only for translations. The guards of model
@@ -70,8 +71,8 @@ what a **native reader** checks for their language before it can be published (A
 | it       | accreditato (credited)                         | after rimborso, importo, somma, pagamento, credito, bonifico or saldo; or before "sul conto", "sul saldo", "sulla carta" and the like                                                                                                                                                                                                                |
 | it       | olio, brodo, grasso, fibra vegetale            | always                                                                                                                                                                                                                                                                                                                                               |
 | el       | πιστοποίηση (authentication)                   | with δύο παραγόντων, δύο βημάτων, χρήστη, λογαριασμού or email; "κωδικός πιστοποίησης" at the end of a phrase                                                                                                                                                                                                                                        |
-| hi       | प्रमाणित करें / हो गया (authenticate)          | after खाता, ईमेल, फ़ोन नंबर, पहचान                                                                                                                                                                                                                                                                                                                   |
-| zh       | 认证 (authentication)                          | after a sign-in word: 身份, 实名, 邮箱, 邮件, 手机, 电话, 短信, 账号, 账户, 登录, 用户, 密码, 两步, 双重, 双因素, 多因素, 二次, 人脸, 指纹, 支付, 银行卡; 认证码, 认证成功 and 认证失败 at the start of a phrase                                                                                                                                     |
+| hi       | प्रमाणित करें / हो गया (authenticate) | after खाता, ईमेल, फ़ोन नंबर, पहचान, when the phrase ends there or goes on with signing in |
+| zh       | 认证 (authentication)                          | after a sign-in word: 身份, 实名, 邮箱, 邮件, 手机, 电话, 短信, 账号, 账户, 登录, 用户, 密码, 两步, 双重, 双因素, 多因素, 二次, 人脸, 指纹, 支付, 银行卡, and only when the phrase ends there or goes on with signing in; 认证码, 认证成功 and 认证失败 at the start of a phrase; 有机玻璃 (acrylic) and 高清真彩 (HD true colour) always                                                                                                                                     |
 | ko       | 인증 (authentication)                          | after a sign-in word: 본인, 이메일, 메일, 휴대폰, 전화번호, 계정, 신원, 문자, 카드, 결제, 비밀번호, 로그인, 얼굴, 생체, 지문, 사용자, 패스키, 2단계, 이중, 다중; 인증번호, 인증 코드 and the like at the start of a phrase; 인증 앱, 인증 방법                                                                                                       |
 | ko       | 식물성 기름, 오일, 유지 (vegetable oil)        | always                                                                                                                                                                                                                                                                                                                                               |
 | ja       | 認証 (authentication)                          | after a sign-in word: 本人, メール, 電話, SMS, 携帯, ログイン, ユーザー, アカウント, パスワード, パスキー, カード, 生体, 顔, 指紋, 二段階, 二要素, 多要素; 認証コード, 認証番号 and the like at the start of a phrase; 認証アプリ                                                                                                                    |
@@ -84,14 +85,63 @@ in Malay neither does a text that names a certifying body. The names are in `CER
 "看清真相" (see the truth), "有机会" (have a chance), "所有机构" (all institutions) and "ハラルド" (a name)
 are never claims.
 
-## Checked by a native reader
+## Checked
 
-| Language                                | Reader  | Date |
-| --------------------------------------- | ------- | ---- |
-| zh, hi, ru, it, fil, ms, de, el, ko, ja | not yet |      |
+| Language | How | Date |
+| --- | --- | --- |
+| fa, ar | the project owner's own languages, with the first languages (ADR-0057) | December 2026 |
+| zh, hi | two separate AI readings with sources, tests, security review; **no native reader yet** | 2026-12-30 |
+| ru, it, fil, ms, de, el, ko, ja | not yet | |
+
+### The two readings of Chinese and Hindi
+Two readers worked without seeing each other. Each wrote false claims as a careless translator or a dishonest
+seller would, and ordinary texts of a shop, and ran them through the check. All texts are tests
+(`apps/api/test/claim-words-readings.json`), also the ones that still pass.
+
+| | zh | hi |
+| --- | --- | --- |
+| False claims written | 687 | 662 |
+| Passed before | 381 | 349 |
+| Pass now | 22 | 12 |
+| Ordinary texts written | 267 | 204 |
+| Refused now without need | 15 | 6 |
+
+The new words were chosen with these texts at hand, so a fresh text passes more often than the table says.
+**The security review wrote its own texts on 30 December 2026**, before it had seen the lists:
+
+| | zh | hi |
+| --- | --- | --- |
+| False claims written | 124 | 122 |
+| Passed before | 29 | 43 |
+| Pass now | 4 | 6 |
+| Ordinary texts written | 60 | 60 |
+| Refused without need | 1 | 0 |
+
+It found one hole (认证应用, the sign-in app, also reads "certified and used in"), which is closed, and it
+**approved zh and hi as covered on 30 December 2026**, on the condition of that repair.
+
+The check is one of three controls: a person approves every text, and a certificate badge never comes from a
+translation (ADR-0019 R1). On the 11,963 Chinese and the 11,963 Hindi drafts of 30 December 2026 the new words refuse
+no text of the site, the mails or the pages that the old ones let through.
+
+**Known to pass:** a pun or a wrong sign for 清真 (氵青真), a comma inside the word, an indirect claim ("first choice if you do not
+eat pork"), "FSSAI approved" (approved is no claim here), and claims that the English check does not know either: cruelty free,
+no additives, plant protein, for diabetics, Ramadan. The last group is added to every language together or not at all
+(FE-20261230-claim-words-second-group).
+
+**Sources read.** Chinese: the organic certification measures (gov.cn), GB 7718-2025 with its official questions and answers
+(scjgj.quanzhou.gov.cn), the halal food rules of Linxia and Xinjiang (faolex.fao.org), the coeliac and halal leaflets of the
+Victorian health department (heas.health.vic.gov.au), the allergen leaflet of Hong Kong (cfs.gov.hk). Hindi: the national organic
+programme (APEDA), the vegan food rules of 2022 (FSSAI, gazette), the coeliac leaflet of Coeliac Australia, the healthy eating
+guide of NSW Health, a British council's allergen list. Not found or not readable: GB/T 19630, the Chinese Islamic
+Association, FSSAI's pages in Hindi and an Indian halal body. Words without a source are the readers' own knowledge.
 
 ## Before a language's `claimWordsCovered` turns `true`
 
-1. A native reader has checked the tables above and tried the check on their own examples.
-2. The worker of the release that turns the flag judges every stored row of the language again, and the
+1. Two separate readings as above, their false claims and ordinary texts in the tests, the sources and what still passes on
+   this page.
+2. The security review says that it is enough.
+3. The worker of the release that turns the flag judges every stored row of the language again, and the
    publish gate waits for it ([notes.md](notes.md), "Claim words judged again"). Nothing has to be written for it.
+
+A native reader reads this page in the later review of the flagged texts ([notes.md](notes.md), "Needs human review").

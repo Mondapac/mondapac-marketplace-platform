@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
+import { needsHumanReview } from '@mondapac/translation-kit';
 import { TranslationTakenBack } from '../domain/audit';
 import { SUPPORTED_LANGUAGES, type SupportedLanguageCode } from '../domain/supported-languages';
 import { SITE_KINDS, type KeyKind } from '../domain/translation';
@@ -11,7 +12,7 @@ import type { TranslationsDependencies } from './translations-dependencies';
 import { noteTextChange } from './translations-flow';
 
 // Claim words are looked at when a text is saved or approved, so a list that grows, or a language
-// whose list a native reader has just confirmed (`claimWordsCovered`), says nothing about the texts
+// whose list was just checked (`claimWordsCovered`), says nothing about the texts
 // that are there already. This judges them again (ADR-0068 decision 1).
 
 const logger = new Logger('ClaimRejudgeFlow');
@@ -195,6 +196,10 @@ async function takeBack(
         authorAccountId: row.authorAccountId,
         ai: verdict.ai,
         approvedByAccountId: null,
+        // Raised only, never taken away: a flag that somebody ended meanwhile stays as they left it.
+        ...(verdict.ai !== null && needsHumanReview({ ...key, doubts: verdict.ai.doubts })
+          ? { needsHumanReview: true }
+          : {}),
         at,
       },
       {

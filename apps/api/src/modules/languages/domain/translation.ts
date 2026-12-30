@@ -3,7 +3,7 @@ import type { Result } from '@mondapac/shared-kernel';
 import {
   areaOf,
   checkTranslation,
-  isHumanOnlyText,
+  needsHumanReview,
   type Manifest,
   type ManifestKey,
 } from '@mondapac/translation-kit';
@@ -40,6 +40,32 @@ export interface AiSource {
   readonly doubts: readonly DraftDoubt[];
   /** The doubts in words. Written by a model too: shown as plain text only. */
   readonly note: string | null;
+}
+
+/**
+ * The flag "Needs human review" of a text that is saved now (ADR-0068 decision 5). An AI text has it when the
+ * rule of the draft tools or its file asks for it, or the text before it had it. A person's own words never need it; the same words saved
+ * again are no edit and keep it. It stops nothing: an approval keeps it, and a person marks it as reviewed.
+ */
+export function humanReviewOf(
+  saved: {
+    readonly key: string;
+    readonly english: string;
+    readonly text: string;
+    readonly ai: AiSource | null;
+    /** The file of the AI draft asks for it. */
+    readonly asked: boolean;
+  },
+  before: { readonly text: string; readonly needsHumanReview: boolean } | null,
+): boolean {
+  if (saved.ai !== null) {
+    return (
+      saved.asked ||
+      (before?.needsHumanReview ?? false) ||
+      needsHumanReview({ ...saved, doubts: saved.ai.doubts })
+    );
+  }
+  return before !== null && before.needsHumanReview && sameWords(before.text, saved.text);
 }
 
 /** What waits for one person: an AI draft that nobody edited or approved. */
@@ -227,8 +253,7 @@ export interface TakenBack {
  * Judges a Reviewed text again with the claim words of the running release (ADR-0068 decision 1); null
  * when it may stay live. A claim that the English does not make takes it back whoever approved it: a
  * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
- * stays when it has one, but an AI text of a key that now needs two people, or that only people
- * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
+ * stays when it has one, but an AI text of a key that now needs two people does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
  * ({@link hasNewClaim}). A text that the rules of the mails refuse today is taken back like a new claim.
  * Throws when the claim check cannot run, so nothing counts as judged.
  */
@@ -248,7 +273,7 @@ export function judgeReviewed(
   const newClaim = inText && !inEnglish;
   const refused = newClaim || (mail !== null && mail.problems.length > 0);
   if (row.ai !== null) {
-    if (!refused && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    if (!refused && !needsTwoPeople(key.key)) return null;
     const doubts = new Set<DraftDoubt>([
       ...row.ai.doubts,
       ...(newClaim ? ['new-claim' as const] : []),

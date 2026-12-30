@@ -88,8 +88,12 @@ export type GateFailure =
   | { readonly code: 'languages.legal-pages-unavailable' }
   /** The English of a legal page is not the one the admin was shown: they look again. */
   | { readonly code: 'languages.legal-english-changed' }
-  /** The language is already signed off by a native reviewer, or was published before. */
+  /** The language is already signed off by a native reviewer. */
   | { readonly code: 'languages.native-review-done' }
+  /** The signer published the language before: the review is another person's (never both by one). */
+  | { readonly code: 'languages.publisher-cannot-sign' }
+  /** Somebody changed the language meanwhile. */
+  | { readonly code: 'languages.conflict' }
   | SignOffFileRefusal
   | { readonly code: 'access.unavailable' };
 
@@ -186,7 +190,6 @@ async function readGates(
           legalEnglish,
           signedEnglish: legalSignOff?.pages ?? null,
           nativeReviewSigned: native !== null,
-          everPublished: row.firstPublishedAt !== null,
         });
         reads.set(language, {
           row,
@@ -542,8 +545,9 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // ---- the native reviewer's sign-off ----------------------------------------------------------
 
 /**
- * A native reviewer signs a language off, once, before its first publish (design 6.2). The signer
- * may not publish that language (the publish use case refuses them).
+ * A native reviewer signs a language off, once, before or after its first publish: the review is not
+ * required for a publish (ADR-0068 decision 5). The signer may not publish that language, and who
+ * published it may not sign.
  */
 export async function signNativeReview(
   deps: GateDependencies,
@@ -565,7 +569,13 @@ export async function signNativeReview(
     async () => {
       const row = await deps.languages.find(context.market, language.value);
       if (row === null) return err({ code: 'languages.not-found' });
-      if (row.firstPublishedAt !== null) return err({ code: 'languages.native-review-done' });
+      // Held first: no publish of the language runs beside this, so one person is never both.
+      if (!(await deps.languages.hold(context.market, row.id, row.version))) {
+        return err({ code: 'languages.conflict' });
+      }
+      if (await deps.languages.publishedBy(context.market, language.value, adminId)) {
+        return err({ code: 'languages.publisher-cannot-sign' });
+      }
       const added = await deps.signOffs.addNativeReview(context.market, {
         id: deps.ids.next<'NativeReview'>(),
         languageId: row.id,

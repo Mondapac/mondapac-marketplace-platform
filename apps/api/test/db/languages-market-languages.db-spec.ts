@@ -23,6 +23,7 @@ import { LANGUAGES_EVENTS } from '../../src/modules/languages/domain/events';
 import { SUPPORTED_LANGUAGE_CODES } from '../../src/modules/languages';
 import { ConfigMarketDefaultLanguage } from '../../src/modules/languages/infrastructure/config-market-default-language';
 import { siteGateOf } from '../../src/modules/languages/application/testing/in-memory-panel-languages';
+import { PrismaSignOffRepository } from '../../src/modules/languages/infrastructure/prisma-sign-off.repository';
 import { PrismaPanelLanguageRepository } from '../../src/modules/languages/infrastructure/prisma-panel-language.repository';
 import { PrismaMarketLanguageRepository } from '../../src/modules/languages/infrastructure/prisma-market-language.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
@@ -87,6 +88,7 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
       panels: new PrismaPanelLanguageRepository(db.service),
       defaults: new ConfigMarketDefaultLanguage(markets),
       gate: siteGateOf(() => Promise.resolve({ ready: true, checksLeft: 0 })),
+      signOffs: new PrismaSignOffRepository(db.service),
       audit: { record: () => Promise.resolve() },
       outbox: languagesOutbox(db, ids),
       stepUp: {
@@ -126,6 +128,7 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
       await new PublishLanguage(gate, deps).execute(context, {
         language: 'fa',
         expectedVersion: 1,
+        withoutNativeReview: true,
       }),
     ).toMatchObject({ ok: true, value: { language: { state: 'published', version: 2 } } });
     clock.advance(Temporal.Duration.from({ seconds: 1 }));
@@ -199,6 +202,7 @@ describe.each(TEST_MARKETS)('Market languages store in market %s (database)', (c
       await new PublishLanguage(gate, deps).execute(admin(market), {
         language: 'ar',
         expectedVersion: 5,
+        withoutNativeReview: true,
       }),
     ).toEqual({ ok: false, error: { code: 'languages.conflict' } });
   });

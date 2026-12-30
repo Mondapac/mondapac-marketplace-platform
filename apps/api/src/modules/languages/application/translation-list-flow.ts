@@ -179,6 +179,8 @@ export interface TranslationGroupRowView {
   readonly aiDraft: AiDraftMarks | null;
   /** A panel text with a claim word that its English does not have: shown as a warning. */
   readonly newClaim: boolean;
+  /** A specialist human translator still has to look at the text; it stops nothing. */
+  readonly needsHumanReview: boolean;
 }
 
 export type TranslationGroupPage = ListPage<TranslationGroupRowView> & {
@@ -209,6 +211,7 @@ function rowView(language: string, group: TranslationGroup): TranslationGroupRow
     approvableByYou: group.approvableByYou,
     aiDraft: group.aiDraft,
     newClaim: hasNewClaim({ ...group, language }),
+    needsHumanReview: group.needsHumanReview,
   };
 }
 
@@ -312,6 +315,8 @@ export interface TranslatableLanguageView {
    * an account limited to some surfaces, of those surfaces.
    */
   readonly percent: number;
+  /** How many texts the account may work on still need a specialist's look, in every place. */
+  readonly humanReview: number;
 }
 
 /**
@@ -328,11 +333,25 @@ export async function listTranslatableLanguages(
   const access = await deps.translators.accessOf(context);
   const defaultLanguage = deps.defaults.defaultLanguage(context.market);
   const added = await deps.unitOfWork.run<
-    readonly { readonly language: string; readonly state: TranslatableLanguageView['state'] }[],
+    {
+      readonly languages: readonly {
+        readonly language: string;
+        readonly state: TranslatableLanguageView['state'];
+      }[];
+      readonly humanReview: ReadonlyMap<string, number>;
+    },
     never
-  >(context.market, async () => ok(await deps.languages.list(context.market)), {
-    readOnly: true,
-  });
+  >(
+    context.market,
+    async () => {
+      const [languages, humanReview] = await Promise.all([
+        deps.languages.list(context.market),
+        deps.translations.humanReviewCounts(context.market, access.kinds),
+      ]);
+      return ok({ languages, humanReview });
+    },
+    { readOnly: true },
+  );
   if (!added.ok) throw new Error('languages.list-translatable-languages: the read failed');
   // A limited account sees how far its own part of a language is.
   const coverage = await viewTranslationCoverage(
@@ -344,7 +363,7 @@ export async function listTranslatableLanguages(
     (coverage.ok ? coverage.value : []).map((row) => [row.language, row.percent]),
   );
   const views: TranslatableLanguageView[] = [];
-  for (const row of added.value) {
+  for (const row of added.value.languages) {
     if (row.language === defaultLanguage || !allowsLanguage(access, row.language)) continue;
     const entry = supportedLanguage(row.language);
     if (entry === null) continue;
@@ -355,6 +374,7 @@ export async function listTranslatableLanguages(
       direction: entry.direction,
       state: row.state,
       percent: percentOf.get(entry.code) ?? 0,
+      humanReview: added.value.humanReview.get(entry.code) ?? 0,
     });
   }
   return ok(views.sort((a, b) => a.code.localeCompare(b.code)));
@@ -392,6 +412,7 @@ function* exportGroups(
       'Translation',
       'Uses',
       'Status',
+      'Needs human review',
       ...columns.map((column) => (column === 'key' ? 'Keys' : 'Updated')),
     ],
   ];
@@ -404,6 +425,7 @@ function* exportGroups(
         group.text ?? '',
         group.uses,
         group.aiDraft === null ? STATUS_LABEL[group.status] : 'AI draft',
+        group.needsHumanReview ? 'yes' : '',
         ...columns.map((column) =>
           column === 'key'
             ? group.keys.map((k) => k.key).join(' ')

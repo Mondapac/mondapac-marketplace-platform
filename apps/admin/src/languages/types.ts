@@ -120,6 +120,8 @@ export interface LanguageGate {
   readonly checks: readonly {
     readonly id: GateCheck;
     readonly done: boolean;
+    /** False: it is shown, and the language can be published without it (the native review). */
+    readonly required: boolean;
     readonly progress: { readonly done: number; readonly total: number } | null;
   }[];
   readonly fixedLists:

@@ -2,7 +2,7 @@ import { createHash } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
-import { areaOf, fingerprintOf, isHumanOnlyText, KEY_PATTERN } from '@mondapac/translation-kit';
+import { areaOf, fingerprintOf, KEY_PATTERN } from '@mondapac/translation-kit';
 import { TranslationApproved, TranslationSaved } from '../domain/audit';
 import type { ConsumedStepUp } from '../../../platform/authz';
 import { surfaceOfKey, type LanguageSurface } from '../domain/surfaces';
@@ -12,6 +12,7 @@ import type { AiDraftMarks } from '../domain/translation-list';
 import {
   EMPTY_PLAN,
   hasNewClaim,
+  humanReviewOf,
   isAiDraft,
   keyFacts,
   MAX_PAGE_KEYS_READ,
@@ -72,8 +73,6 @@ export type TranslationsFailure =
   | { readonly code: 'translations.own-text' }
   /** The words of an AI draft that nobody approved, saved as a person's own: approve it instead. */
   | { readonly code: 'translations.ai-draft' }
-  /** An AI draft of a text that only people translate (ADR-0019 R10). */
-  | { readonly code: 'translations.human-only' }
   /** A protected text of a mail: `subject` names what the two-step code has to be given for. */
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
@@ -90,7 +89,7 @@ interface TargetInput {
 }
 
 /** The language to translate into, or null after a field issue. */
-function languageOf(
+export function languageOf(
   deps: TranslationsDependencies,
   context: CallContext,
   input: TargetInput,
@@ -151,6 +150,8 @@ export interface TranslationRowView {
   readonly aiDraft: AiDraftMarks | null;
   /** A panel text with a claim word that its English does not have (a warning, not a refusal). */
   readonly newClaim: boolean;
+  /** A specialist human translator still has to look at the text; it stops nothing. */
+  readonly needsHumanReview: boolean;
 }
 
 function rowOf(
@@ -183,6 +184,7 @@ function rowOf(
       english: key.english,
       text: row?.text ?? null,
     }),
+    needsHumanReview: row?.needsHumanReview ?? false,
   };
 }
 
@@ -230,6 +232,8 @@ export async function writeText(
     readonly noteChange?: boolean;
     /** The text is an AI draft: it is always saved as a Draft, and nobody is its author. */
     readonly ai?: AiSource;
+    /** The file of the AI draft asks for a specialist's look; the rule of the store may ask too. */
+    readonly humanReview?: boolean;
   },
   now: Temporal.Instant,
 ): Promise<Result<{ readonly row: TranslationRowView }, TranslationsFailure>> {
@@ -245,13 +249,10 @@ export async function writeText(
     ai === null &&
     existing !== null &&
     isAiDraft(existing) &&
-    // Nobody can approve the draft of a text that only people translate: a person writes it, in any words.
-    !isHumanOnlyText(key) &&
     sameWords(existing.text, request.text)
   ) {
     return err({ code: 'translations.ai-draft' });
   }
-  if (ai !== null && isHumanOnlyText(key)) return err({ code: 'translations.human-only' });
   const judged = judgeSave({
     language: target.language,
     key: key.key,
@@ -266,6 +267,16 @@ export async function writeText(
   if (!(await deps.translations.holdKey(context.market, key.key, key.fingerprint))) {
     return err({ code: 'translations.conflict' });
   }
+  const needsHumanReview = humanReviewOf(
+    {
+      key: key.key,
+      english: key.english,
+      text: request.text,
+      ai,
+      asked: request.humanReview === true,
+    },
+    existing,
+  );
   const version = (existing?.version ?? 0) + 1;
   const id = existing?.id ?? deps.ids.next<'Translation'>();
   const revision: TranslationRevision = {
@@ -294,6 +305,7 @@ export async function writeText(
     authorAccountId,
     ai,
     approvedByAccountId: null,
+    needsHumanReview,
     createdAt: existing?.createdAt ?? now,
     updatedAt: now,
   };
@@ -312,6 +324,8 @@ export async function writeText(
             authorAccountId,
             ai,
             approvedByAccountId: null,
+            // The same words saved again are no edit and decide nothing about the flag.
+            ...(ai === null && sameWords(existing.text, request.text) ? {} : { needsHumanReview }),
             at: now,
           },
           revision,
@@ -389,16 +403,16 @@ export interface ApproveTranslationInput extends TargetInput {
   readonly keys?: unknown;
 }
 
-interface WantedApproval {
+interface WantedText {
   readonly key: string;
   readonly expectedVersion: number;
 }
 
-/** The keys to approve in key order, or null after a field issue. */
-function wantedApprovals(
-  input: ApproveTranslationInput,
+/** The keys of a request in key order, each with the version that was read; null after a field issue. */
+export function wantedTexts(
+  input: Pick<ApproveTranslationInput, 'key' | 'keys' | 'expectedVersion'>,
   fields: FieldIssue[],
-): readonly WantedApproval[] | null {
+): readonly WantedText[] | null {
   const isGroup = input.keys !== undefined;
   const raw: unknown = isGroup ? input.keys : [input];
   if (isGroup && (input.key !== undefined || input.expectedVersion !== undefined)) {
@@ -409,7 +423,7 @@ function wantedApprovals(
     fields.push({ path: 'keys', code: 'value' });
     return null;
   }
-  const wanted: WantedApproval[] = [];
+  const wanted: WantedText[] = [];
   raw.forEach(
     (entry: { readonly key?: unknown; readonly expectedVersion?: unknown } | null, at) => {
       const path = isGroup ? `keys.${at}.` : '';
@@ -472,7 +486,7 @@ export async function approveTranslation(
   if (adminId === null) return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const target = languageOf(deps, context, input, fields);
-  const wanted = wantedApprovals(input, fields);
+  const wanted = wantedTexts(input, fields);
   if (fields.length > 0 || target === null || wanted === null) {
     return err({ code: 'validation.failed', fields });
   }
@@ -556,8 +570,6 @@ export function checkApproval(
     return err({ code: 'translations.not-awaiting-approval' });
   }
   if (existing.authorAccountId === adminId) return err({ code: 'translations.own-text' });
-  // The key may have joined the list after the draft came in.
-  if (existing.ai !== null && isHumanOnlyText(key)) return err({ code: 'translations.human-only' });
   // The checks run again: the claim lists or the English rules may have moved since the save.
   const judged = judgeSave({
     language: target.language,
@@ -598,7 +610,10 @@ export function approvalEntry({
   });
 }
 
-/** What an approval makes of a text. The first of two people takes an AI draft over as its author. */
+/**
+ * What an approval makes of a text. The first of two people takes an AI draft over as its author. No approval
+ * is the specialist's look, so it says nothing of the flag "Needs human review" (ADR-0068 decision 5).
+ */
 export function approvedState({ key, existing, sensitive }: Approval, adminId: Id<'Account'>) {
   const first = existing.ai !== null && needsTwoPeople(key.key);
   return {

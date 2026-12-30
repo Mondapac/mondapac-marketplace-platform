@@ -25,6 +25,7 @@ import { LanguagesFacadeImplementation } from '../presentation/languages.facade'
 import type { LanguagesDependencies } from './languages-dependencies';
 import type { PublishGateAnswer } from './ports/publish-gate';
 import { InMemoryMarketLanguages } from './testing/in-memory-market-languages';
+import { InMemorySignOffs } from './testing/in-memory-sign-offs';
 import { InMemoryPanelLanguages, siteGateOf } from './testing/in-memory-panel-languages';
 import { RecordingLanguagesOutbox } from './testing/recording-languages-outbox';
 import { AddLanguage } from './use-cases/add-language.use-case';
@@ -97,6 +98,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
   let proofLeft: boolean;
   let spent: string[];
   let deps: LanguagesDependencies;
+  let signOffs: InMemorySignOffs;
 
   const stepUp: StepUpProofConsumer = {
     consume: (_context, actionKey) => {
@@ -109,6 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
   beforeEach(() => {
     const clock = new FixedClock(T0);
     store = new InMemoryMarketLanguages();
+    signOffs = new InMemorySignOffs();
     audit = new RecordingAudit();
     outbox = new RecordingLanguagesOutbox();
     gateAnswer = { ready: true, checksLeft: 0 };
@@ -120,6 +123,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       panels: new InMemoryPanelLanguages(store),
       defaults: new ConfigMarketDefaultLanguage(markets),
       gate: siteGateOf(() => Promise.resolve(gateAnswer)),
+      signOffs,
       audit,
       outbox,
       stepUp,
@@ -128,10 +132,24 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     };
   });
 
+  const signNative = async (reviewer: Id<'Account'>) => {
+    const row = (await store.find(market, 'fa'))!;
+    await signOffs.addNativeReview(market, {
+      id: id<'NativeReview'>(0x71),
+      languageId: row.id,
+      language: 'fa',
+      reviewer,
+      signedAt: T0,
+    });
+  };
   const add = (language: unknown, context = admin()) =>
     new AddLanguage(gate, deps).execute(context, { language });
   const publish = (language: string, expectedVersion: unknown, context = admin()) =>
-    new PublishLanguage(gate, deps).execute(context, { language, expectedVersion });
+    new PublishLanguage(gate, deps).execute(context, {
+      language,
+      expectedVersion,
+      withoutNativeReview: true,
+    });
   const turnOff = (
     language: string,
     expectedVersion: unknown,
@@ -289,8 +307,42 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
       error: { code: 'languages.native-reviewer-cannot-publish' },
     });
     expect(spent).toEqual([]);
+    // The gate answered before the review was signed: the publish reads it again in its own unit.
+    gateAnswer = { ready: true, checksLeft: 0 };
+    await signNative(ADMIN);
+    expect(await publish('fa', 1)).toEqual({
+      ok: false,
+      error: { code: 'languages.native-reviewer-cannot-publish' },
+    });
+    expect(spent).toEqual([]);
+    signOffs.native.clear();
+    await signNative(id<'Account'>(0xbe));
     gateAnswer = { ready: true, checksLeft: 0, nativeReviewer: id<'Account'>(0xbe) };
     expect(await publish('fa', 1)).toMatchObject({ ok: true });
+    expect(audit.rows.at(-1)?.after).toMatchObject({ state: 'published', nativeReviewed: true });
+  });
+
+  it('publishes without a native review only when the admin says so, and keeps that', async () => {
+    await add('fa');
+    const without = (withoutNativeReview?: unknown) =>
+      new PublishLanguage(gate, deps).execute(admin(), {
+        language: 'fa',
+        expectedVersion: 1,
+        withoutNativeReview,
+      });
+    for (const nativeReviewer of [undefined, null]) {
+      gateAnswer = { ready: true, checksLeft: 0, nativeReviewer };
+      for (const said of [undefined, false]) {
+        expect(await without(said)).toEqual({
+          ok: false,
+          error: { code: 'languages.native-review-missing' },
+        });
+      }
+    }
+    expect(await without('yes')).toMatchObject({ error: { code: 'validation.failed' } });
+    expect(spent).toEqual([]);
+    expect(await without(true)).toMatchObject({ ok: true });
+    expect(audit.rows.at(-1)?.after).toMatchObject({ state: 'published', nativeReviewed: false });
   });
 
   it('turns a published language off with a reason and no code, and publishes it again', async () => {

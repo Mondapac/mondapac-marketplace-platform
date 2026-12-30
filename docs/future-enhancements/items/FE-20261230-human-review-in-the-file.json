@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-human-review-in-the-file",
+  "area": "content",
+  "title": "A translator marks a text as reviewed in the file",
+  "desc": "A flagged text that was right keeps Needs human review until an admin marks it in the panel. The translator's file could have a column in which the translator says that the text was read and is right, so that the upload clears the flag too.",
+  "src": "docs/modules/languages/notes.md, Needs human review",
+  "date": "2026-12-30",
+  "trig": "before the first specialist translator works through the flagged texts",
+  "prio": "متوسط",
+  "status": "موکول"
+}

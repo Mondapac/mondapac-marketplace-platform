@@ -55,6 +55,8 @@ export type LanguagesFailure =
   | { readonly code: 'languages.gate-not-ready'; readonly checksLeft: number }
   /** The admin signed the language off as its native reviewer: another admin publishes it. */
   | { readonly code: 'languages.native-reviewer-cannot-publish' }
+  /** No native reader reviewed the language, and the request does not say that it goes on without. */
+  | { readonly code: 'languages.native-review-missing' }
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
       readonly actionKey: string;
@@ -343,6 +345,8 @@ interface TransitionInput {
   readonly language?: unknown;
   readonly expectedVersion?: unknown;
   readonly reason?: unknown;
+  /** Publish only: the admin was told that no native reader reviewed the language, and goes on. */
+  readonly withoutNativeReview?: unknown;
 }
 
 const EVENT_OF: Readonly<
@@ -392,12 +396,17 @@ export async function changeLanguageState(
   if (!Number.isSafeInteger(expectedVersion) || (expectedVersion as number) < 1) {
     fields.push({ path: 'expectedVersion', code: 'type' });
   }
+  const goesOn = input?.withoutNativeReview;
+  if (goesOn !== undefined && typeof goesOn !== 'boolean') {
+    fields.push({ path: 'withoutNativeReview', code: 'type' });
+  }
   const reason = transition === 'turn-off' ? parseReason(input?.reason) : null;
   if (transition === 'turn-off' && reason === null) fields.push({ path: 'reason', code: 'value' });
   if (fields.length > 0 || entry === null) return err({ code: 'validation.failed', fields });
   const language = entry.code;
   const seen = expectedVersion as number;
 
+  let nativeReviewed: boolean | null = null;
   if (transition === 'publish') {
     // Before the unit (a facade or gate call never runs inside one); an error is not ready.
     let answer;
@@ -419,6 +428,11 @@ export async function changeLanguageState(
       logOutcome(context, transition, language, result);
       return result;
     }
+    if ((answer.nativeReviewer ?? null) === null && goesOn !== true) {
+      const result = err({ code: 'languages.native-review-missing' as const });
+      logOutcome(context, transition, language, result);
+      return result;
+    }
   }
 
   const now = deps.clock.now();
@@ -431,6 +445,19 @@ export async function changeLanguageState(
       const next = nextState(row.state, transition, row.firstPublishedAt !== null);
       if (!next.ok) return err(next.error);
       if (transition === 'publish') {
+        // Held first: a native review signed since the gate answered is seen here, and none is signed
+        // until this unit ends.
+        if (!(await deps.languages.hold(context.market, row.id, seen))) {
+          return err({ code: 'languages.conflict' });
+        }
+        const native = await deps.signOffs.nativeReview(context.market, row.id);
+        if (native?.reviewer === adminId) {
+          return err({ code: 'languages.native-reviewer-cannot-publish' });
+        }
+        nativeReviewed = native !== null;
+        if (!nativeReviewed && goesOn !== true) {
+          return err({ code: 'languages.native-review-missing' });
+        }
         const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
         if (!spent.ok) return err(stepUpFailure(spent.error));
       }
@@ -485,7 +512,12 @@ export async function changeLanguageState(
         context,
         MarketLanguageStateChanged.entry(row.id, {
           before: { state: row.state },
-          after: { language: language as SupportedLanguageCode, state: toState, version },
+          after: {
+            language: language as SupportedLanguageCode,
+            state: toState,
+            version,
+            nativeReviewed,
+          },
         }),
       );
       await deps.outbox.append(context, [

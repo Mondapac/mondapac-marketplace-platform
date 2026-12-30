@@ -2,8 +2,8 @@ import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site
- * and the panels that it must let through. A native reader checks the words of their language
- * (docs/modules/languages/claim-words.md) before `claimWordsCovered` turns true.
+ * and the panels that it must let through. What a language needs before its `claimWordsCovered` turns true:
+ * docs/modules/languages/claim-words.md.
  */
 const LANGUAGES: Readonly<
   Record<string, { readonly claims: readonly string[]; readonly ordinary: readonly string[] }>
@@ -781,6 +781,56 @@ describe.each(Object.entries(LANGUAGES))('claim words in %s', (language, { claim
   });
 });
 
+describe('the words of one language only', () => {
+  it('are read for that language, and never for another', () => {
+    expect(hasClaimWordIn('zh', '阿訇宰的羊')).toBe(true);
+    expect(hasClaimWordIn('ja', '植物奶')).toBe(false);
+    expect(hasClaimWordIn('hi', 'हरी बिंदी')).toBe(true);
+    expect(hasClaimWordIn('en', 'shakahari')).toBe(false);
+  });
+
+  it('find a Chinese claim split by a sign, not by a comma', () => {
+    expect(hasClaimWordIn('zh', '清/真牛肉')).toBe(true);
+    expect(hasClaimWordIn('zh', '清.真 牛肉')).toBe(true);
+    expect(hasClaimWordIn('zh', '看得清，真好')).toBe(false);
+  });
+
+  it('take a sign-in word for an excuse only when the phrase ends with signing in', () => {
+    expect(hasClaimWordIn('zh', '双重认证')).toBe(false);
+    expect(hasClaimWordIn('zh', '双重认证橄榄油')).toBe(true);
+    expect(hasClaimWordIn('hi', 'पहचान प्रमाणित करें')).toBe(false);
+    expect(hasClaimWordIn('hi', 'पहचान प्रमाणित किया मस्जिद ने')).toBe(true);
+  });
+
+  it('stay fast on a long run of signs', () => {
+    for (const [language, word] of [
+      ['zh', '宗教国际不含任何'],
+      ['zh', '猪肉'],
+      ['hi', 'दूध का इस्तेमाल '],
+      ['hi', 'धार्मिक मुक्त '],
+    ] as const) {
+      const started = Date.now();
+      hasClaimWordIn(language, word.repeat(Math.ceil(50_000 / word.length)));
+      expect(Date.now() - started).toBeLessThan(1500);
+    }
+  });
+});
+
+describe('what the security review of 2026-12-30 added', () => {
+  it.each([
+    ['zh', '乳糖不耐者可食'],
+    ['zh', '食物不耐受人群可食'],
+    ['zh', '政府批准'],
+    ['hi', 'लैक्टोज को सहन न करने वालों के लिए'],
+    ['hi', 'अल्कोहल की मात्रा शून्य'],
+    ['hi', 'रसायन का उपयोग नहीं'],
+    ['hi', 'जैन परिवार के लिए'],
+    ['hi', 'हिंदू धर्म के अनुसार'],
+  ])('is a claim in %s: "%s"', (language, text) => {
+    expect(hasClaimWordIn(language, text)).toBe(true);
+  });
+});
+
 describe('the ordinary words of a language', () => {
   it('count only in that language, never for a guard', () => {
     expect(hasClaimWord('Pesanan disahkan')).toBe(true);
@@ -791,6 +841,34 @@ describe('the ordinary words of a language', () => {
     expect(hasClaimWordIn('ms', 'ako')).toBe(true);
     expect(hasClaimWordIn('fil', 'Pembeli disahkan')).toBe(true);
     expect(hasClaimWord('二段階認証')).toBe(true);
+  });
+
+  it('let the sign-in app through in Chinese, never "certified and used in"', () => {
+    for (const text of [
+      '使用认证应用扫描',
+      '打开您的认证应用',
+      '在认证应用中输入代码',
+      '认证应用',
+      '打开认证应用程序。',
+    ]) {
+      expect([text, hasClaimWordIn('zh', text)]).toEqual([text, false]);
+    }
+    for (const text of [
+      '已获认证应用于全部分公司',
+      '我们的认证应用于全系列',
+      '通过认证应用于全国',
+      '国际认证应用广泛',
+      '经认证应用多年',
+      '采用认证应用技术',
+      '用认证应用配方制作',
+      '认证应用十年',
+      '认证应用范围广',
+      '已获 认证应用十年',
+      'ISO 认证应用',
+      '采用认证应用中国标准',
+    ]) {
+      expect([text, hasClaimWordIn('zh', text)]).toEqual([text, true]);
+    }
   });
 
   it('do not hide a claim beside them', () => {

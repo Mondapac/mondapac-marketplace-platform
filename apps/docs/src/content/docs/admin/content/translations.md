@@ -59,6 +59,17 @@ A translator can go through the approved texts later. Open the view **All**, sel
 
 A text that is right already stays in the list, because nobody had to edit it.
 
+### Texts that need human review
+
+AI also writes the difficult texts: legal words, claims such as halal, names of certificates, and texts whose meaning may be off. These get the mark **Needs human review**. You can approve and use them like any other text. The mark only says that a specialist translator should look at them later, and it stays after the approval.
+
+1. Open the view **Needs human review**. Its number is the count for this language.
+2. Compare the translation with the English.
+3. If the words are wrong, type better ones. The mark goes away when you save.
+4. If the words are right, open the **Actions** menu and select **Mark as reviewed…**. You can also select many rows and use the bulk action.
+
+To send them to a translator, select **Translator file**, then **Download translator file…**, and switch on **Only texts that need human review**. When you upload the filled-in file, the texts the translator changed lose the mark. Mark the ones that were already right yourself.
+
 ## Work with a translator in Excel
 
 A translator who does not use the panel can work in a file.

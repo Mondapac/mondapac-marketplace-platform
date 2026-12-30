@@ -80,6 +80,7 @@ import {
   SellerLanguagePreviewController,
 } from './presentation/preview.controller';
 import { ApproveAiDrafts } from './application/use-cases/approve-ai-drafts.use-case';
+import { MarkHumanReviewed } from './application/use-cases/mark-human-reviewed.use-case';
 import { ListAiDraftParts } from './application/use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from './application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from './application/use-cases/approve-translation.use-case';
@@ -161,6 +162,7 @@ const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
   ['panels', PANEL_LANGUAGE_REPOSITORY],
   ['defaults', MARKET_DEFAULT_LANGUAGE],
   ['gate', PUBLISH_GATE],
+  ['signOffs', SIGN_OFF_REPOSITORY],
   ['audit', AUDIT_WRITER],
   ['outbox', OUTBOX_WRITER],
   ['stepUp', STEP_UP_CONSUMER],
@@ -395,6 +397,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ExportTranslations,
       ImportTranslations,
       ApproveTranslation,
+      MarkHumanReviewed,
       ListAiDraftParts,
       SampleAiDrafts,
       ApproveAiDrafts,

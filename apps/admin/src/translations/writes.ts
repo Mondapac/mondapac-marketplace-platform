@@ -2,8 +2,11 @@ import { callApi, type ApiFailure } from '../api/client.ts';
 import { isStepUpCancelled, type GuardedCall } from '../step-up/step-up.tsx';
 import type { RowChange } from './row-store.ts';
 import {
+  HUMAN_REVIEWED_AT_ONCE,
+  HUMAN_REVIEWED_PATH,
   TRANSLATIONS_APPROVE_PATH,
   TRANSLATIONS_SAVE_PATH,
+  type HumanReviewedAnswer,
   type TranslationKey,
   type TranslationKeyAnswer,
   type TranslationRow,
@@ -33,7 +36,6 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'translations.conflict': 'conflict',
   'translations.own-text': 'own-text',
   'translations.ai-draft': 'ai-draft',
-  'translations.human-only': 'human-only',
   'translations.not-awaiting-approval': 'not-awaiting',
   'translations.key-not-found': 'key-not-found',
   'languages.not-found': 'language-gone',
@@ -77,6 +79,7 @@ function changeOf(row: TranslationRow, done: Written): RowChange {
     mine: rows.some((each) => each.mine),
     newClaim: rows.some((each) => each.newClaim),
     aiDraft: rows.find((each) => each.aiDraft !== null)?.aiDraft ?? null,
+    needsHumanReview: rows.some((each) => each.needsHumanReview),
   };
 }
 
@@ -154,4 +157,34 @@ export async function approveRow(
       csrfToken,
     ),
   );
+}
+
+export type ReviewedOutcome = HumanReviewedAnswer & {
+  /** The message key under `translations.error` when a call was refused; the calls before it count. */
+  readonly problem: string | null;
+};
+
+/** Takes the flag "Needs human review" off the texts of these rows, at the versions shown. */
+export async function markReviewed(
+  language: string,
+  rows: readonly TranslationRow[],
+  csrfToken: string,
+): Promise<ReviewedOutcome> {
+  const keys = rows.flatMap((row) =>
+    row.keys.map(({ key, version }) => ({ key, expectedVersion: version })),
+  );
+  let marked = 0;
+  let skipped = 0;
+  for (let from = 0; from < keys.length; from += HUMAN_REVIEWED_AT_ONCE) {
+    const result = await callApi<HumanReviewedAnswer>(
+      'POST',
+      HUMAN_REVIEWED_PATH,
+      { language, keys: keys.slice(from, from + HUMAN_REVIEWED_AT_ONCE) },
+      csrfToken,
+    );
+    if (!result.ok) return { marked, skipped, problem: problemOf(result.failure) };
+    marked += result.body.marked;
+    skipped += result.body.skipped;
+  }
+  return { marked, skipped, problem: null };
 }

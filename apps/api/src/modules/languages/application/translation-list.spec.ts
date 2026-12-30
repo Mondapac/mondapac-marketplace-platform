@@ -310,6 +310,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
         direction: 'rtl',
         state: 'published',
         percent: 14,
+        humanReview: 0,
       },
     ]);
   });
@@ -325,7 +326,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation list of market %s', (code)
     );
     expect(file.filename).toMatch(/^translations-fa-\d{4}-\d{2}-\d{2}\.csv$/);
     const text = await drain(file.chunks);
-    expect(text).toContain('Area,English,Translation,Uses,Status,Keys');
+    expect(text).toContain('Area,English,Translation,Uses,Status,Needs human review,Keys');
     expect(text).toContain("'=SUM(1)");
     expect(text).toContain('Browse products');
     const chosen = ok(

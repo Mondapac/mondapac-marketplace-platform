@@ -36,6 +36,9 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    gate refuses it. Such a language can be translated already, and a claim word that the check
    misses today leaves a row `reviewed`. So the flag may turn `true` only in a change that judges
    every stored row of that language again.
+   What the flag needs (30 December 2026, in place of a native reader's check): two separate readings
+   of the language with official sources, false claims and ordinary texts as tests, and the approval
+   of the security review. `claim-words.md` records them and names what still passes.
 2. **One list, generated for the apps.** The registry of the `languages` module is the source that
    people edit. `scripts/generate-language-registry.mjs` writes the part that the apps need (code,
    names, direction, `lang`, font, Stripe support) to `@mondapac/ui/languages`, and `pnpm
@@ -76,15 +79,24 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      corrects texts afterwards. What stays: the approval is a person's act, takes only what the same person could
      approve one by one, and runs every check again. The person sees how many texts are doubtful or
      sensitive and a sample with such texts in it. The site texts that need two people need them here
-     too, and the protected email texts need a two-step code. The native review, the lawyer's sign-off
+     too, and the protected email texts need a two-step code. The lawyer's sign-off
      and the publish step are not changed. The audit row says how many texts there were of each sort.
    - R7: product code calls a model only through `platform/ai`, with its route, budget and off
      switch. Drafts made outside the product come in through the import as an untrusted file
      (ADR-0057 decision 13) in a mode that can only write AI drafts.
    - R8: with AI off or failing, people translate by hand and by file as today.
-   - R10: legal, badge and certification-type texts are written by people only. Their keys are a
-     checked-in list of prefixes over all kinds; the draft job never sends them and the AI import
-     refuses them.
+   - **Nothing waits for a human translator** (project owner, 30 December 2026, in place of R10's "written
+     by people only" for the platform's translations). AI drafts legal, consent, badge and certificate texts
+     too. Such a text, and one with a doubt about a claim, a certificate or the meaning, carries the
+     flag **"Needs human review"**. The flag stops no import, no approval and no publishing. It stays
+     after the approval and goes away only when a person changes the words or marks the text as
+     reviewed: a specialist translator does that in a later phase. The keys are a checked-in list
+     (`HUMAN_REVIEW_KEYS`). Not changed: a person approves every draft, two people approve `consent.`,
+     `cookies.` and `review-policy.`, the claim check, and the English source texts, which people write.
+   - **The native reader's sign-off is not required** (project owner, 30 December 2026). The gate shows "Not reviewed
+     by a native reader", and an admin publishes only by saying so. The audit row then holds
+     `nativeReviewed: false`; nothing ever says that a native reader signed. The sign-off can be given
+     before or after the first publish; who signs cannot publish the language, and who published it cannot sign.
    - Only the platform's own fixed texts may go to a model, never a text or data of a customer or a
      seller. For the product's own calls these texts are a new data category, `platform-text`: the
      keys of the kinds `site`, `page`, `email`, `admin` and `seller`, and the lists of decision 9.
@@ -119,6 +131,7 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    person approves each one in the module that owns the list before a buyer sees it. Not allowed:
    names of certificate types, and any entry that is or holds a claim word, an allergen or a diet,
    or that is printed label text (ADR-0046 decision 4). Those are translated by people.
+   (30 December 2026: decision 5 now covers these entries too: AI drafts them, and they are flagged.)
 
 Tax invoices, Stripe receipts and product text stay as they are: English (ADR-0057 decision 11,
 ADR-0046). Digits stay Latin and the calendar Gregorian in every language.

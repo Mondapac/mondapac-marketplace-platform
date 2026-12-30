@@ -220,14 +220,15 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   domain/publish-gate.ts: site text Reviewed, buyer emails Reviewed (every active key of the kind;
   Needs approval, Draft and Changed are not), fixed lists, claim words, legal pages, native review.
   `languages.publish-language` asks it again on the server: 409 `languages.gate-not-ready` with
-  `checksLeft`, and 409 `languages.native-reviewer-cannot-publish` when the admin signed the
+  `checksLeft` (the native review is not counted), 409 `languages.native-review-missing` when nobody signed and the request
+  does not say `withoutNativeReview: true`, and 409 `languages.native-reviewer-cannot-publish` when the admin signed the
   language off as its native reviewer (four eyes).
 - Fixed lists: categories, attributes, attribute values, tags (catalog) and certificate types
   (certification), counted by `FixedListCoverageSource`s (platform/languages/fixed-list-coverage.ts)
   that `LanguagesGateBindingModule` binds at start. A list with no source, or a count that fails,
   makes the check not done (fail closed). Counts only; the gate's use case checks access.
 - Claim words: the registry flag `claimWordsCovered` (the shared check reads the language's script
-  and spellings, and a native reader confirmed it): en, fa and ar are covered.
+  and spellings, checked as claim-words.md says): en, fa, ar, zh and hi are covered.
 - Legal pages: one lawyer sign-off for the whole site, see "Legal pages in English only" below.
 - The gate is asked at publish time only: a Live language stays Live when a later change (new
   English, a changed legal page, a fixed-list entry added) would fail the gate; the language page
@@ -235,8 +236,9 @@ asDraft?, dryRun?}`; the body takes the large raw parser only with an admin cook
   translated when it has a name in the language (categories, attributes, values, tags,
   certificate types); a text check beyond the name is not made. Malware scan of the approval file
   runs only when a scanner is configured (FE-20261206-language-sign-off-scanner-required).
-- Native review: `languages.native_reviews`, one per language row, before the first publish only;
-  a language published once does not ask for it again.
+- Native review: `languages.native_reviews`, one per language row, before or after the first publish. It is shown and not
+  required (ADR-0068 decision 5, 30 December 2026): the page says "Not reviewed by a native reader", the admin ticks "Publish
+  without a native review", and the audit row of the publish holds `nativeReviewed: false`.
 - Routes (`languages/admin/languages/:language/...`): `GET gate` (view key), `POST native-review`
   (`languages.translation.approve`). Audit action `languages.native-review.signed`.
 - Deferred: FE-20261206-language-sign-off-pdf-inspection (the certification intake's PDF active
@@ -316,9 +318,9 @@ language, prefixes)` and `readPageTexts` with `prefixes` (1 to 8, `MAX_PAGE_PREF
 - To add or change a language: edit `domain/supported-languages.ts`, run
   `node scripts/generate-language-registry.mjs`, and commit both files. `pnpm boundaries` fails while
   they differ. The generated file is `packages/ui/src/languages/registry.generated.ts`.
-- `claimWordsCovered` is `false` for the ten newest languages, so the gate refuses to publish them.
-  Their claim words are in the check (`claim-words.md`); the flag becomes `true` per language after
-  a native reader's check of that list. The worker of that release judges every stored row of the
+- `claimWordsCovered` is `false` for ru, it, fil, ms, de, el, ko and ja, so the gate refuses to publish them.
+  Their claim words are in the check; the flag becomes `true` per language after the steps at the end
+  of `claim-words.md`. The worker of that release judges every stored row of the
   language again (see "Claim words judged again").
 - `font` says which font a page needs: the brand fonts, a self-hosted file, or the device's own font
   (Chinese, Japanese, Korean). The files arrive with the panel and site work.
@@ -576,7 +578,7 @@ there: the picker and the guest's cookie follow the published list. See
 
 ## Glossaries and draft tools (translation plan 2.1, first part)
 - How AI drafts are made and checked, outside the product: [drafts.md](drafts.md). Code: `draft-checks.ts`,
-  `draft-job.ts` and `human-only.ts` of `packages/translation-kit`, the glossaries in its `glossary/` folder,
+  `draft-job.ts` and `human-review.ts` of `packages/translation-kit`, the glossaries in its `glossary/` folder,
   and `scripts/translation/drafts.mjs`, which only reads and writes files.
 - **New check for everybody, `icu.plural-one`:** in Persian, Hindi, Russian and Filipino the plural form `one` is
   used for more numbers than 1, so a `one` that leaves out the number, or writes the digit 1 instead of `#`, tells
@@ -591,6 +593,36 @@ there: the picker and the guest's cookie follow the published list. See
 - Texts already stored are not judged again by themselves. An Approve runs the checks, so an older row that
   breaks a new rule is refused there and has to be corrected first.
 
+## Needs human review (ADR-0068 decision 5, 30 December 2026)
+- **What it is:** `languages.translations.needs_human_review`. AI wrote the words and a specialist translator reads them in a later
+  phase. It blocks nothing: not the import, the approval, the publish gate or the site.
+- **Who sets it** (`humanReviewOf`, `needsHumanReview` of `@mondapac/translation-kit`): the server, for every AI draft whose key is in
+  `HUMAN_REVIEW_KEYS`, whose English is only the name of a certificate type, or that has the doubt `claim`, `new-claim`,
+  `certificate-name` or `meaning`; and the file, with "yes" in the column "Needs human review" (optional; another value refuses the row).
+- **Who clears it:** a person who saves other words, or "Mark as reviewed…" (`POST languages/admin/translations/human-reviewed`, approve
+  key, 100 texts a call, each at the version that was read; one that changed is skipped). Marking changes no words, status or
+  version, writes no history row, and an audit row `languages.translation.human-reviewed` per text. An approval, the same words saved
+  again, and the same file uploaded again leave the flag as it is.
+- **Where it shows:** the view "Needs human review" with its count, a badge on the row, the count in the status line and per language in
+  `translation-list/languages`, the column in the CSV, and "Only texts that need human review" in the translator's file. That file
+  comes back through the ordinary upload: the texts the translator changed lose the flag. A text that was right stays flagged
+  until somebody marks it (FE-20261230-human-review-in-the-file).
+- "Mark as reviewed" moves no version, so an approval or a sync that read the text earlier never writes the flag: only a new AI draft,
+  other words, or a new doubt does (`TranslationChange.needsHumanReview`). A new AI draft over a flagged text keeps the flag.
+- **A key added to `HUMAN_REVIEW_KEYS` later** flags what is saved from then on. The AI texts stored before need a migration
+  like this one.
+- **Publish and native review:** the publisher and the signer of a language are two people, in either order: who signed gets
+  `languages.native-reviewer-cannot-publish`, who published gets `languages.publisher-cannot-sign`. Both hold the language's row first, so
+  the two at the same moment cannot pass each other.
+- **Migration** `20261225195000`: the column, a partial index (not in the Prisma schema, which knows none), and the flag on the AI texts
+  stored before it, also a consent, cookies or review text whose words are still the AI's after the first of its two approvals.
+- **Deploy:** the migration, then every API and worker node, then the panel. An older node runs on the new column but saves AI drafts
+  without the flag, and a person's edit there leaves it on; an older API refuses the new field of the publish; an older panel gets 409
+  `languages.native-review-missing` when it publishes an unsigned language.
+- **Rollback:** the panel, then the API and workers; the older version runs with the column in place. `down.sql` drops the flags for good:
+  download the flagged texts first.
+- Fixed lists and certificate names have no draft state and get their flag in their own way (next part).
+
 ## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)
 - **What it is:** a translation with `author_kind = 'ai'`, a model and a run, no author account, always status
   `draft`. It is live only after a person approved it: `translations_ai_approved_check` ties `reviewed` to
@@ -598,7 +630,7 @@ there: the picker and the guest's cookie follow the published list. See
 - **How it comes in:** only by `POST languages/admin/translations/import` with `aiDrafts: true` and the file of the
   draft tools ([drafts.md](drafts.md)). The server sets the author kind; the ordinary import refuses such a file by its
   column names, and this one refuses a translator's file. Marks are read as untrusted: the server adds its own doubts
-  (`recheckDraft`, claim words) and a file can take none away. `human-only` texts and unknown marks are refused.
+  (`recheckDraft`, claim words) and a file can take none away. Unknown marks are refused.
 - **A person's work wins:** a draft never replaces a text that a person wrote (also when its English changed), nor
   AI's words that a person approved for the present English (`kept`). A newer draft replaces an older draft.
 - **Who approves:** one person with `languages.translation.approve`, also a sensitive text, because the author is no
@@ -733,7 +765,7 @@ there: the picker and the guest's cookie follow the published list. See
   - A person's text becomes Needs approval. With a new claim it cannot be approved as it stands: it has to be written
     again, as with a new save.
   - An AI text that one person had approved becomes a draft again: with a new claim (doubt `new-claim`), and when
-    its key has joined the texts that need two people or that only people translate.
+    its key has joined the texts that need two people. A text taken back keeps or gets its "Needs human review".
   - Panel texts stay: there a new claim word is a warning that the list works out each time.
 - **The record:** a history row `rejudge` by `system`, an audit row `languages.translation.taken-back`, and the log line
   `languages.stored-claims-judged` with the counts.
@@ -742,7 +774,7 @@ there: the picker and the guest's cookie follow the published list. See
   the job fails. A save or an approval on a node of an older release takes the note back, so the gate closes until the
   next run; one during a run makes that run start again (`older_saves`), and after three
   such runs the log warns `languages.stored-claims-not-noted`. A language that is published stays published.
-- **To turn a language on:** the native reader's check (claim-words.md), the flag in
+- **To turn a language on:** the steps at the end of claim-words.md, the flag in
   `domain/supported-languages.ts`, the generator. Nothing else: the worker of that release does the judging.
 - **Deploy:** migration `20261225186000`, then API and worker. A node of the release before judges a save with its own
   lists, so when the last old node is gone, restart one worker (as for the key sync). Do it before a

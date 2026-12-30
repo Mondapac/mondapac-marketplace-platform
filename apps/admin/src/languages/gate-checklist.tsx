@@ -74,7 +74,7 @@ const LEGAL_TONE: Record<LegalPageStatus, 'success' | 'neutral' | 'attention'> =
 };
 
 /**
- * The "Ready to publish?" table of one language (design 5.2): each of the six checks with its
+ * The "Ready to publish?" table of one language (design 5.2): each of the checks with its
  * progress, a status label, and the work in its own column. The legal pages are listed under their
  * check, each with its status, then the lawyer's one sign-off of them, which counts for every
  * language. The server asks the same
@@ -149,8 +149,6 @@ export function GateChecklist({
             </span>
           );
         }
-        if (check.done)
-          return <span className="text-sm text-fg-muted">{t('gate.native-before')}</span>;
         return canSignNative ? (
           <Button variant="secondary" onClick={onSignNative}>
             {t('gate.sign-native')}
@@ -220,9 +218,13 @@ export function GateChecklist({
                 {progressOf(check)}
               </td>
               <td className="px-3 py-3 align-top max-sm:block max-sm:p-0">
-                <Badge tone={check.done ? 'success' : 'neutral'}>
-                  {t(check.done ? 'page.done' : 'page.not-done')}
-                </Badge>
+                {check.id === 'native-review' && !check.done ? (
+                  <Badge tone="attention">{t('gate.native-missing')}</Badge>
+                ) : (
+                  <Badge tone={check.done ? 'success' : 'neutral'}>
+                    {t(check.done ? 'page.done' : 'page.not-done')}
+                  </Badge>
+                )}
               </td>
               <td className="px-3 py-3 align-top max-sm:block max-sm:p-0">{actionOf(check)}</td>
             </tr>

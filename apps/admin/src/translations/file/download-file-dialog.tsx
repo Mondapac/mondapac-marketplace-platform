@@ -8,6 +8,7 @@ import {
   flashToast,
   ReportDownloadError,
   Select,
+  SwitchRow,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -40,6 +41,8 @@ export function DownloadFileDialog({
   const [parts, setParts] = useState<FileParts | 'failed' | null>(null);
   const [kind, setKind] = useState('');
   const [area, setArea] = useState('');
+  /** Only the texts a specialist translator still has to read. The API counts them, so no numbers here. */
+  const [flagged, setFlagged] = useState(false);
   const [part, setPart] = useState(1);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<'denied' | 'unavailable' | null>(null);
@@ -65,7 +68,9 @@ export function DownloadFileDialog({
 
   const ready = parts !== null && parts !== 'failed' ? parts : null;
   const texts = ready === null ? 0 : textsIn(ready.parts, kind, area);
-  const files = ready === null ? 1 : filesFor(texts, ready.maxRows);
+  // The flagged texts are counted for the whole language: at most that many are in the part.
+  const inFiles = flagged ? Math.min(texts, language.humanReview) : texts;
+  const files = ready === null ? 1 : filesFor(inFiles, ready.maxRows);
 
   async function download() {
     if (pending) return;
@@ -75,7 +80,7 @@ export function DownloadFileDialog({
     try {
       await downloadReport({
         path: FILE_EXPORT_PATH,
-        query: fileQuery({ language: language.code, kind, area, part }),
+        query: fileQuery({ language: language.code, kind, area, part, humanReview: flagged }),
         format: 'xlsx',
         fallbackName: `translations-${language.code}`,
         zone: null,
@@ -181,6 +186,17 @@ export function DownloadFileDialog({
             ]}
             onChange={(event) => {
               setArea(event.target.value);
+              setPart(1);
+              setFetched(0);
+            }}
+          />
+          <SwitchRow
+            label={t('flagged')}
+            help={t('flagged-help')}
+            checked={flagged}
+            disabled={pending}
+            onCheckedChange={(next) => {
+              setFlagged(next);
               setPart(1);
               setFetched(0);
             }}

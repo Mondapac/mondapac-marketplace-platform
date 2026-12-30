@@ -1028,6 +1028,7 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'languages/admin/translations/approve',
     // The AI drafts of one panel area, after a sample (languages, translation plan 2.1).
     'languages/admin/translations/approve-ai-drafts',
+    'languages/admin/translations/human-reviewed',
     // The translator's file that comes back: `dryRun` answers what it would do (languages, 0.6).
     'languages/admin/translations/import',
     // Start a staff preview of a language on the buyer site (languages, phase 8): the answer holds

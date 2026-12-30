@@ -33,6 +33,10 @@ export class TranslationGroupRowBody {
       'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',
   })
   newClaim!: boolean;
+  @ApiProperty({
+    description: 'A specialist human translator still has to look at the text; it stops nothing',
+  })
+  needsHumanReview!: boolean;
 }
 
 export class TranslationGroupPageBody {
@@ -67,6 +71,8 @@ export class TranslatableLanguageBody {
     description: 'Whole percent of the active site, mail and page keys that are Reviewed',
   })
   percent!: number;
+  @ApiProperty({ description: 'Texts that need human review, in every place the account may see' })
+  humanReview!: number;
 }
 
 export class TranslatableLanguagesBody {

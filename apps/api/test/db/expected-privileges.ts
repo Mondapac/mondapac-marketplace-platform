@@ -2316,6 +2316,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'author_account_id',
         'author_kind',
         'english_fingerprint',
+        'needs_human_review',
         'sensitive',
         'status',
         'text',

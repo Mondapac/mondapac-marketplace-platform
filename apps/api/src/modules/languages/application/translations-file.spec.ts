@@ -29,6 +29,8 @@ import type { TranslationsDependencies } from './translations-dependencies';
 import { ApproveAiDrafts } from './use-cases/approve-ai-drafts.use-case';
 import { ListAiDraftParts } from './use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from './use-cases/sample-ai-drafts.use-case';
+import { ListTranslatableLanguages } from './use-cases/list-translatable-languages.use-case';
+import { MarkHumanReviewed } from './use-cases/mark-human-reviewed.use-case';
 import { ApproveTranslation } from './use-cases/approve-translation.use-case';
 import { ExportTranslations } from './use-cases/export-translations.use-case';
 import { ListTranslationFileParts } from './use-cases/list-translation-file-parts.use-case';
@@ -870,7 +872,13 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         'seller-panel.orders.title': PANELS.seller.orders.title,
         ...PAY_AND_MAILS,
       };
-      type Marks = { check?: string; details?: string; model?: string; run?: string };
+      type Marks = {
+        check?: string;
+        details?: string;
+        model?: string;
+        run?: string;
+        review?: string;
+      };
       /** What scripts/translation/drafts.mjs writes: `[key, text, marks]` per row. */
       type DraftRow = readonly [string, string, Marks?];
       const draftFile = async (...rows: DraftRow[]) => {
@@ -884,6 +892,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           'Details',
           'Model',
           'Run',
+          'Needs human review',
         ]);
         for (const [key, text, marks = {}] of rows) {
           sheet.addRow([
@@ -894,6 +903,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
             marks.details ?? '',
             marks.model ?? 'model-1',
             marks.run ?? 'run-1',
+            marks.review ?? '',
           ]);
         }
         return asBase64(new Uint8Array(await workbook.xlsx.writeBuffer()));
@@ -995,6 +1005,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         [{ check: 'ok meaning' }],
         [{ model: '' }],
         [{ run: '<b>run</b>' }],
+        [{ review: 'no' }],
       ] as const)('refuses a row with the marks %j', async (marks) => {
         const report = await importDrafts(['header.search', 'جستجو', marks]);
         expect(report.refusedRows).toEqual([
@@ -1002,14 +1013,154 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
         ]);
       });
 
-      it('refuses a text that only people translate', async () => {
-        manifest = manifestOf(101, { ...SITE, ...CONSENT });
-        ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
-        const report = await importDrafts(['checkout.agree-order', 'شرایط ما']);
-        expect(report.refusedRows).toEqual([
-          { rowNumber: 2, key: 'checkout.agree-order', code: 'human-only' },
-        ]);
-        expect(await row('checkout.agree-order')).toBeNull();
+      describe('the flag "Needs human review"', () => {
+        const flagged = async (key: string) => (await row(key))?.needsHumanReview;
+        const markReviewed = (keys: readonly (readonly [string, number])[], context = admin()) =>
+          new MarkHumanReviewed(gate, deps).execute(context, {
+            language: 'fa',
+            keys: keys.map(([key, expectedVersion]) => ({ key, expectedVersion })),
+          });
+
+        beforeEach(async () => {
+          manifest = manifestOf(101, { ...SITE, ...CONSENT, ...COOKIES });
+          ok(await new SyncTranslationKeys(gate, deps).execute(system(), {}));
+        });
+
+        it('is set by the rule, by a doubt and by the file, whatever the file leaves out', async () => {
+          const report = await importDrafts(
+            ['checkout.agree-order', 'با شرایط موافقید'],
+            ['assistant.quick-halal', 'گوشت حلال را نشان بده'],
+            ['header.search', 'جستجو', { review: 'Yes' }],
+            ['footer.copyright', 'حق نشر {year} <b>Mondapac</b>'],
+          );
+          expect(report).toMatchObject({ drafts: 4, refused: 0, needHumanReview: 3 });
+          expect(await flagged('checkout.agree-order')).toBe(true);
+          expect(await flagged('assistant.quick-halal')).toBe(true);
+          expect(await flagged('header.search')).toBe(true);
+          expect(await flagged('footer.copyright')).toBe(false);
+          expect(
+            ok(await new ListTranslatableLanguages(gate, deps).execute(admin(), {})),
+          ).toMatchObject([{ code: 'fa', humanReview: 3 }]);
+        });
+
+        it('stops no approval and stays after it, also after the first of two people', async () => {
+          await importDrafts(
+            ['checkout.agree-order', 'با شرایط موافقید'],
+            ['cookies.body', 'سبد شما را به یاد داریم'],
+          );
+          expect(ok(await approve('checkout.agree-order', 1)).row).toMatchObject({
+            status: 'reviewed',
+            needsHumanReview: true,
+          });
+          expect(ok(await catalogue('fa'))?.messages).toMatchObject({
+            'checkout.agree-order': 'با شرایط موافقید',
+          });
+          expect(ok(await approve('cookies.body', 1)).row).toMatchObject({
+            status: 'needs-approval',
+            needsHumanReview: true,
+          });
+          ok(await approve('cookies.body', 2, admin('admin', SECOND)));
+          expect(await flagged('cookies.body')).toBe(true);
+        });
+
+        it('stays when a later AI draft of the same text asks for no review', async () => {
+          await importDrafts(['header.search', 'جستجو', { review: 'yes' }]);
+          await importDrafts(['header.search', 'بگرد']);
+          expect(await row('header.search')).toMatchObject({
+            text: 'بگرد',
+            needsHumanReview: true,
+          });
+        });
+
+        it('does not come back with an approval that read the text before it ended', async () => {
+          await importDrafts(['checkout.agree-order', 'با شرایط موافقید']);
+          const find = store.find.bind(store);
+          store.find = async (...args) => {
+            store.find = find;
+            const read = (await find(...args))!;
+            await store.markHumanReviewed(market, read.id, read.version);
+            return read;
+          };
+          ok(await approve('checkout.agree-order', 1));
+          expect(await row('checkout.agree-order')).toMatchObject({
+            status: 'reviewed',
+            needsHumanReview: false,
+          });
+        });
+
+        it('ends with a person who writes other words, and not with the same ones', async () => {
+          await importDrafts(['header.search', 'جستجو', { review: 'yes' }]);
+          ok(await approve('header.search', 1));
+          expect(ok(await save('header.search', ' جستجو', 2)).row.needsHumanReview).toBe(true);
+          expect(ok(await save('header.search', 'بگرد', 3)).row.needsHumanReview).toBe(false);
+        });
+
+        it('ends when a person marks the text as reviewed, at the version they read', async () => {
+          await importDrafts(
+            ['checkout.agree-order', 'با شرایط موافقید'],
+            ['header.search', 'جستجو', { review: 'yes' }],
+            ['footer.copyright', 'حق نشر {year} <b>Mondapac</b>'],
+          );
+          ok(await approve('checkout.agree-order', 1));
+          const before = store.revisions.length;
+          expect(
+            ok(
+              await markReviewed([
+                ['checkout.agree-order', 2],
+                ['header.search', 7],
+                ['footer.copyright', 1],
+              ]),
+            ),
+          ).toEqual({ marked: 1, skipped: 2 });
+          expect(await row('checkout.agree-order')).toMatchObject({
+            needsHumanReview: false,
+            status: 'reviewed',
+            version: 2,
+            ai: { model: 'model-1' },
+          });
+          expect(await flagged('header.search')).toBe(true);
+          expect(store.revisions).toHaveLength(before);
+          expect(audit.rows.at(-1)).toMatchObject({
+            action: 'languages.translation.human-reviewed',
+            after: { language: 'fa', version: 2 },
+          });
+          // The same file again does not bring the flag back.
+          await importDrafts(['checkout.agree-order', 'با شرایط موافقید']);
+          expect(await flagged('checkout.agree-order')).toBe(false);
+        });
+
+        it('refuses to mark an unknown key, no key at all, or without the permission', async () => {
+          expect(failure(await markReviewed([['nav.gone', 1]])).code).toBe(
+            'translations.key-not-found',
+          );
+          expect(failure(await markReviewed([])).code).toBe('validation.failed');
+          expect(
+            failure(await new MarkHumanReviewed(gate, deps).execute(admin(), { language: 'fa' }))
+              .code,
+          ).toBe('validation.failed');
+          expect(failure(await markReviewed([['header.search', 1]], admin('customer'))).code).toBe(
+            'access.denied',
+          );
+        });
+
+        it('gives a specialist a file of the flagged texts only', async () => {
+          await importDrafts(
+            ['checkout.agree-order', 'با شرایط موافقید'],
+            ['footer.copyright', 'حق نشر {year} <b>Mondapac</b>'],
+          );
+          const file = ok(await exportFile({ language: 'fa', humanReview: true }));
+          expect(file).toMatchObject({ rows: 1 });
+          expect(file.filename).toContain('human-review');
+          expect(audit.rows.at(-1)?.after).toMatchObject({ rows: 1, humanReview: true });
+          const corrected = await filled(file.bytes, {
+            'checkout.agree-order': 'با شرایط و قوانین موافقید',
+          });
+          ok(await importFile({ language: 'fa', data: asBase64(corrected) }));
+          expect(await flagged('checkout.agree-order')).toBe(false);
+          expect(failure(await exportFile({ language: 'fa', humanReview: 'yes' })).code).toBe(
+            'validation.failed',
+          );
+        });
       });
 
       it('takes the place of an older draft, never of what a person wrote or approved', async () => {
@@ -1395,6 +1546,7 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
                 ...now,
                 id: translationId,
                 sensitive: false,
+                needsHumanReview: false,
                 authorAccountId: null,
                 approvedByAccountId: null,
               },

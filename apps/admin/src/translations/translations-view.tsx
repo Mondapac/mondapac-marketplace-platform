@@ -10,6 +10,7 @@ import type { ListPagingMode } from '../shared/paged-list/types.ts';
 import { ApproveDialog } from './approve-dialog.tsx';
 import { ApproveDraftsDialog } from './approve-drafts-dialog.tsx';
 import { TranslatorFileMenu } from './file/translator-file-menu.tsx';
+import { ReviewedDialog } from './reviewed-dialog.tsx';
 import { createRowStore, type RowStore } from './row-store.ts';
 import { TranslationsList, type TranslationDialog } from './translations-list.tsx';
 import {
@@ -63,7 +64,8 @@ export function TranslationsView({
     readonly percent: number | null;
     readonly left: number | null;
     readonly waiting: number | null;
-  }>({ percent: null, left: null, waiting: null });
+    readonly humanReview: number | null;
+  }>({ percent: null, left: null, waiting: null, humanReview: null });
 
   // The numbers of the status line: the whole language, whatever the list's filters say.
   const readSummary = useCallback(async () => {
@@ -77,10 +79,12 @@ export function TranslationsView({
         TRANSLATION_LANGUAGES_PATH,
       ),
     ]);
+    const now = read.ok
+      ? read.body.languages.find((each) => each.code === language.code)
+      : undefined;
     setSummary({
-      percent: read.ok
-        ? (read.body.languages.find((each) => each.code === language.code)?.percent ?? null)
-        : null,
+      percent: now?.percent ?? null,
+      humanReview: now?.humanReview ?? null,
       left: counts.ok ? (counts.body.counts['to-translate'] ?? null) : null,
       waiting: counts.ok ? (counts.body.counts['needs-approval'] ?? null) : null,
     });
@@ -122,6 +126,9 @@ export function TranslationsView({
       summary.waiting === null || summary.waiting === 0
         ? null
         : t('summary.waiting', { count: summary.waiting }),
+      summary.humanReview === null || summary.humanReview === 0
+        ? null
+        : t('summary.human-review', { count: summary.humanReview }),
     ].filter((part): part is string => part !== null),
     locale,
   );
@@ -185,7 +192,19 @@ export function TranslationsView({
       }}
       heading={heading}
       dialogs={
-        dialog === null ? null : (
+        dialog === null ? null : dialog.kind === 'reviewed' ? (
+          <ReviewedDialog
+            rows={dialog.rows}
+            language={language}
+            csrfToken={csrfToken}
+            onClose={() => setDialog(null)}
+            onFinished={() => {
+              store.forget(dialog.rows.map((row) => row.id));
+              setDialog(null);
+              setRefresh((value) => value + 1);
+            }}
+          />
+        ) : (
           <ApproveDialog
             rows={dialog.rows}
             leftOut={dialog.leftOut}

@@ -79,6 +79,8 @@ export interface MarketLanguageRepository {
     surface: LanguageSurface,
     limit: number,
   ): Promise<readonly MarketLanguageHistoryEntry[]>;
+  /** Whether the admin ever published the language on the site, also before it was removed and re-added. */
+  publishedBy(market: MarketContext, language: string, admin: Id<'Account'>): Promise<boolean>;
 }
 
 export const MARKET_LANGUAGE_REPOSITORY = Symbol('MARKET_LANGUAGE_REPOSITORY');

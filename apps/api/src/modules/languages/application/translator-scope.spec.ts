@@ -39,6 +39,7 @@ import { ListTranslationsToApprove } from './use-cases/list-translations-to-appr
 import { ListTranslations } from './use-cases/list-translations.use-case';
 import { ListTranslatorScopes } from './use-cases/list-translator-scopes.use-case';
 import { RemoveTranslatorScope } from './use-cases/remove-translator-scope.use-case';
+import { MarkHumanReviewed } from './use-cases/mark-human-reviewed.use-case';
 import { SaveTranslation } from './use-cases/save-translation.use-case';
 import { SetTranslatorScope } from './use-cases/set-translator-scope.use-case';
 import { SignNativeReview } from './use-cases/sign-native-review.use-case';
@@ -334,6 +335,19 @@ describe.each([['AU'], ['ZZ']] as const)('translator scopes of market %s', (code
       expect(value(await approve('seller-panel.disputes.pay'))).toMatchObject({
         row: { status: 'reviewed' },
       });
+    });
+
+    it('marks as reviewed that language on that panel only', async () => {
+      const mark = (key: string, language = 'fa') =>
+        new MarkHumanReviewed(gate, deps).execute(as(TRANSLATOR), {
+          language,
+          keys: [{ key, expectedVersion: 1 }],
+        });
+      expect(await mark('admin-panel.tax.save')).toEqual(UNKNOWN);
+      expect(await mark('badge.halal')).toEqual(UNKNOWN);
+      expect(await mark('seller-panel.disputes.pay', 'ar')).toEqual(DENIED);
+      // In their scope: the text has no flag, so nothing is marked.
+      expect(value(await mark('seller-panel.disputes.pay'))).toEqual({ marked: 0, skipped: 1 });
     });
 
     it('sees no other text in a list, a count, an area or an export', async () => {
