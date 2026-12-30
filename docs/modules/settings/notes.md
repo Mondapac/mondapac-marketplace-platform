@@ -744,7 +744,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `POST /versions/:versionId/cancel`, `POST /holds`). Keys `settings.law-rules.view` and `.manage`, both protected.
 - Registry `domain/law-rules.ts`, starting values `infrastructure/law-rule-market.ts`, table `settings.law_rule_versions`.
 - **What reads a rule today:** the seven retention rules, the clean-ups of `sellers`, `identity`, `engagement` and `catalog`; `tax-year`, only the sentence on Tax settings;
-  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `own-tax-costs`, `reporting`, for Mondapac's own tax (by the day of each cost); `seller-registration-warning`, the notice on
+  `platform-discount-tax`, checkout in `ordering` (frozen on the order); `commission-tax`, `tax`, for the terms checkout freezes and the previews show; `commission-returned`, `commission-payouts`, for
+  what becomes of commission given back after its tax invoice (tax PR 3.5); `own-tax-costs`, `reporting`, for Mondapac's own tax (by the day of each cost); `seller-registration-warning`, the notice on
   the seller's dashboard (`reporting`); `invoice-limits`, the invoices of
   `ordering` (`buyerDetailsMinor` only: every sale gets an invoice, so `requiredMinor` changes nothing; tax PR 3.1).
 - **Rules that protect buyers** (R3): `was-price` is read by `promotions` (so by `search` too), `marketing-mail` by

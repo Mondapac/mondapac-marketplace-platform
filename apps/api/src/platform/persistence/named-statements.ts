@@ -173,6 +173,24 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values.at(-1), MAX_BOOK_FAULTS)
       );
     }
+    if (sql === COMMISSION_OUTSIDE_TEXT) {
+      const [sellerId, currency, limit] = [values[2], values[3], values.at(-1)] as unknown[];
+      if (typeof sellerId !== 'string' || !UUID.test(sellerId) || !isCurrency(currency)) {
+        return false;
+      }
+      if (!withinLimit(limit, MAX_COMMISSION_OUTSIDE)) return false;
+      const params = { sellerId, currency, limit: limit };
+      const expected = commissionOutsideStatement(market, params).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
+    if (sql === DUE_COMMISSION_RETURNS_TEXT) {
+      const [now, createdBefore, limit] = [values[2], values[3], values[6]] as unknown[];
+      if (!isUtcInstant(now) || !isUtcInstant(createdBefore)) return false;
+      if (!withinLimit(limit, MAX_DUE_COMMISSION_RETURNS)) return false;
+      const params = { now, createdBefore, limit: limit };
+      const expected = dueCommissionReturnsStatement(market, params).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
     if (sql === OWN_TAX_SUPPLIES_TEXT) {
       const [currency, from, to] = values.slice(2) as unknown[];
       if (!isCurrency(currency) || !isDay(from) || !isDay(to)) return false;
@@ -408,6 +426,20 @@ export interface PayoutBookFault {
     /** What the payout took for the order, or what the journal says. */
     readonly actual: bigint;
   } | null;
+}
+
+/** The most seller orders one `commission-payouts.commission-outside` call answers. */
+export const MAX_COMMISSION_OUTSIDE = 1000;
+
+/** The most tasks one `commission-payouts.due-commission-returns` call answers. */
+export const MAX_DUE_COMMISSION_RETURNS = 100;
+
+/** One row of `commission-payouts.due-commission-returns`. */
+export interface DueCommissionReturn {
+  readonly refundId: string;
+  readonly sellerId: string;
+  readonly sellerOrderId: string;
+  readonly attempts: number;
 }
 
 /** One row of `commission-payouts.reward-book-faults`, read like {@link PayoutBookFault}. */
@@ -800,6 +832,36 @@ export interface NamedStatements {
   readonly 'commission-payouts.reward-book-faults': {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: RewardBookFault;
+  };
+
+  /**
+   * Seller orders of one seller and currency that brought no money (net zero or below) while commission with
+   * its tax is left on them, that no payout holds and no commission invoice has (tax 3.5). The ledger of a
+   * seller only grows, so it is summed here and never sent to the client. Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.commission-outside': {
+    readonly params: {
+      readonly sellerId: string;
+      readonly currency: string;
+      readonly limit: number;
+    };
+    readonly row: { readonly sellerOrderId: string };
+  };
+
+  /**
+   * Open tasks of commission that a refund gave back (tax 3.5), due at `now` and made at or before
+   * `createdBefore`, whose commission an invoice holds: a task of an order that is not on an invoice yet
+   * keeps none of the others waiting, which the client could not say without a relation to a part of the
+   * lines. At most `limit`. Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.due-commission-returns': {
+    readonly params: {
+      /** ISO 8601 in UTC, as `Date.toISOString` writes it; `createdBefore` too. */
+      readonly now: string;
+      readonly createdBefore: string;
+      readonly limit: number;
+    };
+    readonly row: DueCommissionReturn;
   };
 
   /**
@@ -2115,6 +2177,124 @@ const REWARD_BOOK_FAULTS_TEXT = rewardBookFaultsStatement(
   1,
 ).sql;
 
+const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
+const isUtcInstant = (value: unknown): value is string =>
+  typeof value === 'string' && UTC_INSTANT.test(value);
+
+/**
+ * The statement of `commission-payouts.commission-outside`. The kinds that take from the balance are those of
+ * `isCredit` in the module's ledger (a contract test compares them).
+ */
+export function commissionOutsideStatement(
+  market: MarketContext,
+  { sellerId, currency, limit }: NamedStatementParams<'commission-payouts.commission-outside'>,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    SELECT s.seller_order_id::text AS seller_order_id
+      FROM (
+        SELECT e.seller_order_id,
+               sum(CASE WHEN e.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
+                                        'cashback-seller', 'commission-tax', 'seller-points',
+                                        'seller-points-tax')
+                        THEN -e.amount ELSE e.amount END) AS net,
+               sum(CASE WHEN e.kind IN ('commission', 'commission-tax') THEN e.amount
+                        WHEN e.kind IN ('refund-commission', 'refund-commission-tax') THEN -e.amount
+                        ELSE 0 END) AS commission_left,
+               bool_or(e.kind IN ('commission-tax', 'refund-commission-tax')) AS taxed
+          FROM "commission_payouts"."ledger_entries" AS e
+         WHERE e.market_id = ${marketId} AND e.tenant_id = ${tenantId}
+           AND e.seller_id = ${sellerId}::uuid AND e.currency = ${currency}
+         GROUP BY e.seller_order_id) AS s
+     WHERE s.taxed AND s.net <= 0 AND s.commission_left > 0
+       AND NOT EXISTS (
+         SELECT 1 FROM "commission_payouts"."payout_items" AS i
+          WHERE i.market_id = ${marketId} AND i.tenant_id = ${tenantId}
+            AND i.seller_order_id = s.seller_order_id AND i.freed_at IS NULL)
+       AND NOT EXISTS (
+         SELECT 1 FROM "commission_payouts"."commission_document_lines" AS l
+          WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+            AND l.seller_order_id = s.seller_order_id AND l.refund_id IS NULL)
+     ORDER BY s.seller_order_id
+     LIMIT ${limit}::int4`;
+}
+
+async function commissionOutside(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.commission-outside'>,
+): Promise<{ sellerOrderId: string }[]> {
+  if (
+    !UUID.test(params.sellerId) ||
+    !isCurrency(params.currency) ||
+    !withinLimit(params.limit, MAX_COMMISSION_OUTSIDE)
+  ) {
+    throw new RangeError('commission-payouts.commission-outside: seller, currency or limit');
+  }
+  const rows = (await runner.query(commissionOutsideStatement(market, params))) as {
+    seller_order_id: string;
+  }[];
+  return rows.map((row) => ({ sellerOrderId: row.seller_order_id }));
+}
+
+const COMMISSION_OUTSIDE_TEXT = commissionOutsideStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  { sellerId: '', currency: '', limit: 1 },
+).sql;
+
+/** The statement of `commission-payouts.due-commission-returns`. */
+export function dueCommissionReturnsStatement(
+  market: MarketContext,
+  { now, createdBefore, limit }: NamedStatementParams<'commission-payouts.due-commission-returns'>,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    SELECT t.refund_id::text AS refund_id, t.seller_id::text AS seller_id,
+           t.seller_order_id::text AS seller_order_id, t.attempts
+      FROM "commission_payouts"."commission_return_tasks" AS t
+     WHERE t.market_id = ${marketId} AND t.tenant_id = ${tenantId} AND t.state = 'pending'
+       AND t.next_attempt_at <= ${now}::timestamptz AND t.created_at <= ${createdBefore}::timestamptz
+       AND EXISTS (
+         SELECT 1 FROM "commission_payouts"."commission_document_lines" AS l
+          WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+            AND l.seller_order_id = t.seller_order_id AND l.refund_id IS NULL)
+     ORDER BY t.next_attempt_at, t.refund_id
+     LIMIT ${limit}::int4`;
+}
+
+async function dueCommissionReturns(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.due-commission-returns'>,
+): Promise<DueCommissionReturn[]> {
+  if (
+    !isUtcInstant(params.now) ||
+    !isUtcInstant(params.createdBefore) ||
+    !withinLimit(params.limit, MAX_DUE_COMMISSION_RETURNS)
+  ) {
+    throw new RangeError(
+      'commission-payouts.due-commission-returns: instant or limit out of range',
+    );
+  }
+  const rows = (await runner.query(dueCommissionReturnsStatement(market, params))) as {
+    refund_id: string;
+    seller_id: string;
+    seller_order_id: string;
+    attempts: number;
+  }[];
+  return rows.map((row) => ({
+    refundId: row.refund_id,
+    sellerId: row.seller_id,
+    sellerOrderId: row.seller_order_id,
+    attempts: row.attempts,
+  }));
+}
+
+const DUE_COMMISSION_RETURNS_TEXT = dueCommissionReturnsStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  { now: '', createdBefore: '', limit: 1 },
+).sql;
+
 /**
  * The statement of `reporting.own-tax-supplies`. The tax on a commission is a ledger row of its own,
  * whose base is the commission it taxes, posted with it: a seller order's commission of the period has
@@ -2377,6 +2557,18 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'commission-payouts.payout-book-faults'>,
+      );
+    case 'commission-payouts.commission-outside':
+      return await commissionOutside(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.commission-outside'>,
+      );
+    case 'commission-payouts.due-commission-returns':
+      return await dueCommissionReturns(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.due-commission-returns'>,
       );
     case 'commission-payouts.reward-book-faults':
       return await rewardBookFaults(

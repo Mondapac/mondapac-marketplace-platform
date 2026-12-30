@@ -748,7 +748,8 @@ async function applyChange(
       },
     }),
   );
-  if (noticeHours > 0) await tellAdmins(deps, context, { id, rule, decision: 'scheduled' }, now);
+  if (noticeHours > 0 || LAW_RULES[rule].alwaysTold === true)
+    await tellAdmins(deps, context, { id, rule, decision: 'scheduled' }, now);
   return ok({ id });
 }
 
@@ -772,7 +773,7 @@ export function cancelLawRuleChange(
 interface CancellableChange {
   readonly version: LawRuleVersion;
   readonly risky: boolean;
-  /** The admins heard that it is coming, so they hear that it is not. */
+  /** The admins heard that it is coming, so they hear that it is not; or the rule always tells them. */
   readonly told: boolean;
 }
 
@@ -794,7 +795,9 @@ async function cancellableChange(
   return ok({
     version,
     risky: cancelIsRisky(versions, version, starting),
-    told: values !== null && noticeOver(rule, followedBy(versions, version), starting, values) > 0,
+    told:
+      LAW_RULES[rule].alwaysTold === true ||
+      (values !== null && noticeOver(rule, followedBy(versions, version), starting, values) > 0),
   });
 }
 

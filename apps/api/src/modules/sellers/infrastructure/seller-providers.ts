@@ -216,8 +216,8 @@ import {
   type TaxReasonCipher,
   type TaxRegistrationStore,
 } from '../application/ports/tax-registration.store';
+import { FacadeBuyingGatePolicy } from './facade-buying-gate-policy';
 import { MarketDraftingSwitch } from './market-drafting-switch';
-import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
 import { LateBoundOwnCommissionRates } from './late-bound-own-commission-rates';
@@ -685,9 +685,9 @@ export const sellerProviders: readonly FactoryProvider[] = [
   },
   {
     provide: BUYING_GATE_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
-      new MarketConfigBuyingGatePolicy(markets),
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): BuyingGatePolicy =>
+      new FacadeBuyingGatePolicy(settings),
   },
   // Bound to commission-payouts at start by SellerOwnRatesModule.
   {

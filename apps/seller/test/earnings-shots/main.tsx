@@ -5,6 +5,8 @@ import messages from '../../messages/en.json';
 import '../../app/globals.css';
 import { PayoutsList } from '../../src/earnings/list/payouts-list.tsx';
 import { PayoutDetailView } from '../../src/earnings/payout/payout-detail.tsx';
+import { CommissionInvoiceView } from '../../src/earnings/payout/commission-invoice.tsx';
+import { commissionInvoice } from './commission-invoice.ts';
 import { emptyPage, first, payout } from './api-stub.ts';
 
 const state = new URLSearchParams(globalThis.location.search).get('state');
@@ -12,7 +14,9 @@ const state = new URLSearchParams(globalThis.location.search).get('state');
 createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Melbourne" messages={messages}>
     <main className="mx-auto max-w-7xl p-4 md:p-6">
-      {state === 'detail' ? (
+      {state === 'invoice' ? (
+        <CommissionInvoiceView invoice={commissionInvoice} />
+      ) : state === 'detail' ? (
         <PayoutDetailView
           payout={payout}
           paging="pages"

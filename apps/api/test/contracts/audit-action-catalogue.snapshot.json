@@ -6961,14 +6961,14 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|claimed|not-claimed), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)",
       "startsAt": "instant",
       "values": "listOf(integer, max 4)"
     },
     "after": {
       "decision": "enumOf(single-admin|second-admin)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
       "proposedBy": "id",
@@ -6981,16 +6981,16 @@
     "targetId": "id",
     "actors": ["authenticated"],
     "before": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|claimed|not-claimed), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)",
       "followedVersionId": "optional(id)",
       "values": "listOf(integer, max 4)"
     },
     "after": {
-      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|claimed|not-claimed), max 4)",
+      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)",
       "decision": "enumOf(single-admin|second-admin)",
       "noticeHours": "integer",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",
@@ -7013,7 +7013,7 @@
       "effectiveAt": "instant",
       "held": "boolean",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
       "proposedBy": "id",
@@ -7029,13 +7029,13 @@
     "after": {
       "kind": "enumOf(schedule|cancel|release)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "values": "listOf(integer, max 4)",
       "versionId": "optional(id)",
       "followsId": "optional(id)",
       "holdSeq": "optional(integer)",
       "startsAt": "optional(instant)",
-      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|claimed|not-claimed), max 4)"
+      "choices": "listOf(enumOf(does-not-reduce|reduces|on-top|included|not-subtracted|subtracted|not-asked|remind-only|stop-sales|not-told|email|own-document|next-invoice|off|on|warn|close|claimed|not-claimed), max 4)"
     }
   },
   {
@@ -7045,7 +7045,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)"
     }
   },
   {
@@ -8281,7 +8281,7 @@
     "before": null,
     "after": {
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
     }
@@ -8293,7 +8293,7 @@
     "actors": ["authenticated"],
     "before": {
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
     },
@@ -8315,7 +8315,7 @@
       "reasonGiven": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "topicOpen": "boolean",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
@@ -8329,7 +8329,7 @@
     "before": {
       "inForceAnswerId": "optional(id)",
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "topicOpen": "boolean",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"

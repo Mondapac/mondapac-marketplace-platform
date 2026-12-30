@@ -1004,6 +1004,14 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "commission-payouts.issue-commission-invoices",
+    "rule": "system"
+  },
+  {
+    "name": "commission-payouts.issue-commission-notes",
+    "rule": "system"
+  },
+  {
     "name": "commission-payouts.ledger-entries-recorded",
     "rule": "system"
   },
@@ -1132,6 +1140,11 @@
   {
     "name": "commission-payouts.view-next-payout",
     "rule": "own-resources",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "commission-payouts.view-own-commission-invoice",
+    "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },
   {
@@ -4512,6 +4525,10 @@
   },
   {
     "name": "settings.read-food-data-settings-system",
+    "rule": "system"
+  },
+  {
+    "name": "settings.read-invoice-issuer",
     "rule": "system"
   },
   {

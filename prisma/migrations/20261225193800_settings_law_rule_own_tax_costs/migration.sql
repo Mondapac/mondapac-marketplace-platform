@@ -9,11 +9,11 @@ BEGIN;
 ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('area-waiting-list', 'behaviour', 'buyer-terms-notice', 'commission-tax', 'diet-reports',
-      'email-mark', 'invoice-limits', 'marketing-mail', 'own-tax-costs', 'plan-notice',
-      'platform-discount-tax', 'points-notice', 'seller-applications',
-      'seller-registration-warning', 'seller-terms-acceptance', 'sign-in-records',
-      'tax-status-evidence', 'tax-year', 'unverified-accounts', 'was-price')),
+    "rule" IN ('area-waiting-list', 'behaviour', 'buyer-terms-notice', 'buying-gate', 'commission-returned',
+      'commission-tax', 'diet-reports', 'email-mark', 'invoice-limits', 'marketing-mail', 'own-tax-costs',
+      'plan-notice', 'platform-discount-tax', 'points-notice', 'seller-applications',
+      'seller-registration-warning', 'seller-terms-acceptance', 'sign-in-records', 'tax-status-evidence',
+      'tax-year', 'unverified-accounts', 'was-price')),
   ADD CONSTRAINT "law_rule_versions_own_tax_costs_check" CHECK (
     CASE WHEN "rule" <> 'own-tax-costs' THEN true
       WHEN jsonb_typeof("values") <> 'object' THEN false

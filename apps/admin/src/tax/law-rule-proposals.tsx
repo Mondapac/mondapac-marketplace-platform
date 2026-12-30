@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { blockedText, isOutdated } from './errors.ts';
+import { waitsForCount } from './buying-gate-impact.tsx';
 import { LawRuleReview, useDayText } from './law-rule-review.tsx';
 import { useRuleWords } from './law-rules.ts';
 import {
@@ -182,6 +183,7 @@ export function LawRuleApproveDialog({
   const { titleOf, linesOf, cancelledStart } = useProposalWords(page);
   const { send, pending, problem } = useTaxCall(csrfToken);
   const [preview, setPreview] = useState<LawRulePreview | null>(null);
+  const [counted, setCounted] = useState<string | null>(null);
   const asked = useRef(false);
   const rule = page.rules.find((row) => row.rule === proposal.rule);
   const isChange = proposal.kind === 'schedule';
@@ -239,7 +241,7 @@ export function LawRuleApproveDialog({
           ) : (
             <Button
               loading={pending}
-              disabled={isChange && preview === null}
+              disabled={isChange && (preview === null || waitsForCount(preview, counted))}
               onClick={() => void approve()}
             >
               {t('waiting.approve')}
@@ -252,7 +254,13 @@ export function LawRuleApproveDialog({
         {problem === null ? null : <Banner tone="critical">{errors(problem)}</Banner>}
         <p className="m-0 font-medium">{titleOf(proposal)}</p>
         {!isChange || rule === undefined ? null : preview !== null ? (
-          <LawRuleReview page={page} rule={rule} preview={preview} by="approver" />
+          <LawRuleReview
+            page={page}
+            rule={rule}
+            preview={preview}
+            by="approver"
+            onCounted={setCounted}
+          />
         ) : failed ? null : (
           <p role="status" className="m-0 text-fg-muted">
             {t('waiting.loading')}

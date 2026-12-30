@@ -82,6 +82,9 @@ export interface PayoutRepository {
   /** How many seller orders the payout holds. */
   countItems(market: MarketContext, id: Id<'Payout'>): Promise<number>;
 
+  /** Whether the commission of the payout has its tax invoice (tax 3.5). */
+  hasCommissionInvoice(market: MarketContext, id: Id<'Payout'>): Promise<boolean>;
+
   /** The payout payments' transfer id was written to. */
   findByTransferExecution(
     market: MarketContext,

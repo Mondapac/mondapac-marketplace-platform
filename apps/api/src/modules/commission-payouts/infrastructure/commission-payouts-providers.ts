@@ -1,5 +1,9 @@
 import type { FactoryProvider } from '@nestjs/common';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
+import {
+  SUBJECT_KEY_SERVICE,
+  type SubjectKeyService,
+} from '../../../platform/subject-keys/subject-key-service';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER,
@@ -21,6 +25,33 @@ import {
 } from '../application/ports/released-sales.reader';
 import { PrismaReleasedSalesReader } from './prisma-released-sales.reader';
 import { PrismaLedgerReportReader } from './prisma-ledger-report.reader';
+import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
+import {
+  COMMISSION_DOCUMENT_CIPHER,
+  COMMISSION_DOCUMENT_GATE,
+  COMMISSION_DOCUMENT_PEOPLE,
+  COMMISSION_DOCUMENT_TASKS,
+  COMMISSION_DOCUMENTS,
+  COMMISSION_POSTINGS,
+  COMMISSION_RETURNED_RULE,
+  type CommissionDocumentCipher,
+  type CommissionDocumentGate,
+  type CommissionDocumentPeople,
+  type CommissionDocumentRepository,
+  type CommissionPostingReader,
+  type CommissionReturnedRule,
+  SELLER_IDENTITY_ACCESS,
+  type SellerIdentityAccess,
+} from '../application/ports/commission-documents';
+import {
+  FacadeCommissionDocumentPeople,
+  FacadeSellerIdentityAccess,
+  SettingsCommissionReturnedRule,
+} from './facade-commission-document-facts';
+import { PrismaCommissionDocumentRepository } from './prisma-commission-document.repository';
+import { PrismaCommissionPostingReader } from './prisma-commission-posting.reader';
+import { SubjectKeyCommissionDocumentCipher } from './subject-key-commission-document-cipher';
+import { TopicsCommissionDocumentGate } from './topics-commission-document-gate';
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import {
   MARKET_COMMISSION_READER,
@@ -182,6 +213,54 @@ import { SellersSellerDirectory } from './sellers-seller-directory';
 
 /** Binds the ports of commission-payouts. Only this layer may reach `PrismaService`. */
 export const commissionPayoutsProviders: readonly FactoryProvider[] = [
+  {
+    provide: COMMISSION_DOCUMENTS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionDocumentRepository =>
+      new PrismaCommissionDocumentRepository(prisma),
+  },
+  {
+    // What a payout and a refund owe is written to the same tables.
+    provide: COMMISSION_DOCUMENT_TASKS,
+    inject: [COMMISSION_DOCUMENTS],
+    useFactory: (documents: CommissionDocumentRepository) => documents,
+  },
+  {
+    provide: COMMISSION_POSTINGS,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): CommissionPostingReader =>
+      new PrismaCommissionPostingReader(prisma),
+  },
+  {
+    provide: COMMISSION_DOCUMENT_GATE,
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
+    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade): CommissionDocumentGate =>
+      new TopicsCommissionDocumentGate(markets, tax),
+  },
+  {
+    provide: COMMISSION_RETURNED_RULE,
+    inject: [SETTINGS_FACADE],
+    useFactory: (settings: SettingsFacade): CommissionReturnedRule =>
+      new SettingsCommissionReturnedRule(settings),
+  },
+  {
+    provide: COMMISSION_DOCUMENT_PEOPLE,
+    inject: [SETTINGS_FACADE, SELLERS_FACADE],
+    useFactory: (settings: SettingsFacade, sellers: SellersFacade): CommissionDocumentPeople =>
+      new FacadeCommissionDocumentPeople(settings, sellers),
+  },
+  {
+    provide: SELLER_IDENTITY_ACCESS,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerIdentityAccess =>
+      new FacadeSellerIdentityAccess(sellers),
+  },
+  {
+    provide: COMMISSION_DOCUMENT_CIPHER,
+    inject: [SUBJECT_KEY_SERVICE],
+    useFactory: (keys: SubjectKeyService): CommissionDocumentCipher =>
+      new SubjectKeyCommissionDocumentCipher(keys),
+  },
   {
     provide: RELEASED_SALES_READER,
     inject: [PrismaService],

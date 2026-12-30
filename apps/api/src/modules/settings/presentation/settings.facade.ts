@@ -37,6 +37,7 @@ import type { ReadTaxDifferenceDaysSystem } from '../application/use-cases/read-
 import type { ReadTaxReportPeriod } from '../application/use-cases/read-tax-report-period.use-case';
 import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-second-admin.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
+import type { ReadInvoiceIssuer } from '../application/use-cases/read-invoice-issuer.use-case';
 import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-case';
 import type { ReadLawRuleSystem } from '../application/use-cases/read-law-rule-system.use-case';
 import type { ReadLawRuleTimeline } from '../application/use-cases/read-law-rule-timeline.use-case';
@@ -82,6 +83,7 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       readonly secondAdmin: ReadTaxSecondAdmin;
       readonly lawRule: ReadLawRule;
       readonly lawRuleSystem: ReadLawRuleSystem;
+      readonly invoiceIssuer: ReadInvoiceIssuer;
       readonly lawRuleTimeline: ReadLawRuleTimeline;
     },
   ) {}
@@ -112,6 +114,20 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       if (answer?.ok) return ok(answer.value as unknown as readonly LawRuleSince<R>[]);
     } catch (error) {
       ruleUnavailable(context, rule, error);
+    }
+    return err({ code: 'access.unavailable' as const });
+  }
+
+  async invoiceIssuer(context: CallContext) {
+    try {
+      const answer = await this.readTax?.invoiceIssuer.execute(context, {});
+      if (answer?.ok) return ok(answer.value);
+    } catch (error) {
+      logger.error({
+        ...{ msg: 'settings.invoice-issuer-unavailable', marketId: context.market.marketId },
+        error: error instanceof Error ? error.name : 'unknown',
+        correlationId: context.correlationId,
+      });
     }
     return err({ code: 'access.unavailable' as const });
   }

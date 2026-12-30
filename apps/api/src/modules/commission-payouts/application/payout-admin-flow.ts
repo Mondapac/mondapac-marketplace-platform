@@ -105,6 +105,8 @@ export interface PayoutDetailView extends PayoutRowView {
   } | null;
   /** The seller orders in the payout. */
   readonly orderCount: number;
+  /** Mondapac's tax invoice for its commission can be opened. */
+  readonly hasTaxInvoice: boolean;
   /**
    * The first {@link PAYOUT_DETAIL_ITEMS} of them, for a panel older than the orders list
    * (`payout-orders-flow`), which reads any number a page at a time.
@@ -210,6 +212,7 @@ export async function viewPayout(
       readonly today: bigint;
       readonly lateTransfer: LateTransferView | null;
       readonly history: readonly PayoutStep[];
+      readonly hasTaxInvoice: boolean;
     },
     PayoutFailure
   >(
@@ -236,6 +239,7 @@ export async function viewPayout(
         today,
         lateTransfer: await viewLateTransfer(deps, market, stored.payout),
         history: await deps.payouts.listHistory(market, payoutId),
+        hasTaxInvoice: await deps.payouts.hasCommissionInvoice(market, payoutId),
       });
     },
     { readOnly: true },
@@ -265,6 +269,7 @@ export async function viewPayout(
             approvedTransfer: moneyOf(payout.approval.approvedTransfer, currency),
           },
     orderCount: items.length,
+    hasTaxInvoice: found.value.hasTaxInvoice,
     items: items.slice(0, PAYOUT_DETAIL_ITEMS).map((item) => ({
       sellerOrderId: item.sellerOrderId,
       orderId: labels.sellerOrders.get(item.sellerOrderId)?.orderId ?? null,

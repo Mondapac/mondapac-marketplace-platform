@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-commission-documents-list",
+  "area": "orders",
+  "title": "A list of all commission invoices and notes",
+  "desc": "A commission invoice opens from its payout (tax PR 3.5). There is no list of all of them for the admin, or for the bookkeeper of a shop. Build it as a super list, with the export of the numbers and amounts.",
+  "src": "tax PR 3.5",
+  "date": "2026-12-30",
+  "trig": "When the bookkeeper or an accountant of a shop asks for all invoices of a period at once",
+  "prio": "پایین",
+  "status": "موکول"
+}

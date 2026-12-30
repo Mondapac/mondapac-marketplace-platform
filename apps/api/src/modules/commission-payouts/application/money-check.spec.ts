@@ -6,6 +6,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
   FakeAdminNames,
@@ -271,6 +272,7 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       cursors: stores.cursors,
       funding: new MemoryPayoutFunding(),
       ledger: new NetLedger().asRepository(),
+      documents: new RecordingDocumentTasks(),
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,

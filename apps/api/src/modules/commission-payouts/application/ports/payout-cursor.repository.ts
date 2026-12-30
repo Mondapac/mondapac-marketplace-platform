@@ -40,6 +40,12 @@ export interface PayoutCursorRepository {
    */
   lock(market: MarketContext, sellerId: Id<'Seller'>): Promise<PayoutCursor | null>;
 
+  /**
+   * The same row lock without the version bump, for a unit that moves no money: a payout run that read
+   * the cursor before goes on when this unit ends. False when the seller has no cursor.
+   */
+  hold(market: MarketContext, sellerId: Id<'Seller'>): Promise<boolean>;
+
   find(market: MarketContext, sellerId: Id<'Seller'>): Promise<PayoutCursor | null>;
 
   /** Writes the update to the cursor the unit holds the lock of. */

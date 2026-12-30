@@ -144,6 +144,7 @@
     "categoryRatesBps": { "zz_standard": 1500, "zz_reduced": 500, "zz_zero": 0 },
     "refundCredit": { "enabled": false },
     "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
+    "commissionInvoice": { "enabled": false },
     "yearStartMonth": 1,
     "platformDiscountEffect": "does-not-reduce",
     "commissionTaxMethod": "on-top",
@@ -179,7 +180,6 @@
     "pointsPage": "https://storefront.zz.test/account/rewards",
     "termsPage": "https://storefront.zz.test/terms",
     "emailKinds": { "enabled": true },
-    "customerPush": { "enabled": true },
     "marketingMail": { "quietFrom": "22:30", "quietUntil": "07:15" },
     "cartReminders": {
       "mode": "test",
@@ -369,8 +369,7 @@
     "sellerMemberLimit": 25,
     "socialSignIn": {
       "google": {
-        "redirectUri": "https://storefront.zz.test/api/identity/customer/social/google/callback",
-        "oneTap": true
+        "redirectUri": "https://storefront.zz.test/api/identity/customer/social/google/callback"
       }
     },
     "unverifiedAccountRetentionDays": 5,

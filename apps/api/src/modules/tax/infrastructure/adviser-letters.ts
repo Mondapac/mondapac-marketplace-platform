@@ -1,5 +1,6 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import { DocumentVault } from '../../../platform/documents/document-vault';
+import { LEGAL_TOPICS } from '../../../platform/market-config/legal-topics';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { ObjectStore } from '../../../platform/storage/object-store';
 import { fieldLabel } from '../../../platform/subject-keys/labels';
@@ -9,6 +10,7 @@ import type {
   AdviserPolicy,
   VaultedLetter,
 } from '../application/ports/adviser-answers';
+import type { SettingsFacade } from '../../settings';
 import type { AdviserTopic } from '../contracts/adviser-topics.contract';
 
 /** The label of `adviser_letters.data_key_envelope`: the wrapped key of one letter. */
@@ -57,23 +59,32 @@ export class SubjectKeyAdviserLetterVault implements AdviserLetterVault {
   }
 }
 
-/** {@link AdviserPolicy} on the Market config: the settings each reader of a topic also needs. */
+/** {@link AdviserPolicy}: the settings each reader of a topic also needs. */
 export class ConfigAdviserPolicy implements AdviserPolicy {
-  constructor(private readonly markets: MarketRegistry) {}
+  constructor(
+    private readonly markets: MarketRegistry,
+    private readonly settings: Pick<SettingsFacade, 'lawRule'>,
+  ) {}
 
-  switchedOn(market: MarketContext): ReadonlySet<AdviserTopic> {
-    const { commissionPayouts, promotions, sellers, tax } = this.markets.get(market.marketId);
-    const on = new Set<AdviserTopic>();
+  async switchedOn(context: CallContext): Promise<ReadonlySet<AdviserTopic>> {
+    const { commissionPayouts, promotions, tax } = this.markets.get(context.market.marketId);
+    // The lawyer's topics: their features follow the answer. Keys of the server or a sign-in method that
+    // is off may still hold one; the page says so.
+    const on = new Set<AdviserTopic>(LEGAL_TOPICS);
     // Nothing else holds these: the recorded answer is what opens them.
     if (promotions !== undefined) {
       on.add('platform-discounts').add('platform-free-delivery').add('gifts-and-credit');
     }
     if (commissionPayouts !== undefined) on.add('commission').add('own-registration');
-    // Left out means enforced, as `sellers` reads it.
-    if (sellers !== undefined && sellers.taxRegistrationGate?.enforced !== false) {
-      on.add('unregistered-sellers');
-    }
+    // A rule that cannot be read counts as on, the safe side; `sellers` first keeps its last good answer.
+    const gate = await this.settings.lawRule(context, 'buying-gate').then(
+      (rule) => (rule.ok ? rule.value?.values.gate : null),
+      () => null,
+    );
+    if (gate !== 'off') on.add('unregistered-sellers');
     if (tax?.invoice?.enabled === true) on.add('tax-invoice').add('adjustment-document');
+    // The notes after a commission invoice need the same answer.
+    if (tax?.commissionInvoice?.enabled === true) on.add('adjustment-document');
     return on;
   }
 

@@ -1,6 +1,7 @@
-import { useId, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 import { ltr } from '../format/direction.ts';
 import { formatDate, formatMoney } from '../format/format.ts';
+import { DocumentFrame } from './document-frame.tsx';
 
 interface InvoiceMoney {
   /** Minor units as a decimal string. */
@@ -361,7 +362,7 @@ function Sheet({
   invoice: { reference, seller, buyer },
   labels,
   locale,
-  heading: Heading,
+  heading,
   children,
 }: {
   readonly title: string;
@@ -375,39 +376,28 @@ function Sheet({
   readonly heading: 'h1' | 'h2';
   readonly children: ReactNode;
 }) {
-  const id = useId();
-  const Party = Heading === 'h1' ? 'h2' : 'h3';
+  const Party = heading === 'h1' ? 'h2' : 'h3';
   return (
-    <article
-      aria-labelledby={`${id} ${id}-number`}
-      className="flex flex-col gap-4 rounded-lg border border-line bg-surface p-4 print:border-0 print:p-0"
+    <DocumentFrame
+      title={title}
+      number={number}
+      heading={heading}
+      facts={[
+        [labels.issued, formatDate(`${issuedOn}T00:00:00Z`, locale, 'UTC')],
+        ...(about === undefined
+          ? []
+          : [
+              [
+                about[0],
+                <>
+                  <bdi>{about[1]}</bdi>
+                  <span className="block text-fg-muted">{about[2]}</span>
+                </>,
+              ] as const,
+            ]),
+        [labels.order, <bdi key="order">{reference}</bdi>],
+      ]}
     >
-      <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-2">
-        <Heading id={id} className="text-xl font-semibold">
-          {title}
-        </Heading>
-        <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-sm">
-          <dt className="text-fg-muted">{number[0]}</dt>
-          <dd className="font-medium tabular-nums">
-            <bdi id={`${id}-number`}>{number[1]}</bdi>
-          </dd>
-          <dt className="text-fg-muted">{labels.issued}</dt>
-          <dd>{formatDate(`${issuedOn}T00:00:00Z`, locale, 'UTC')}</dd>
-          {about === undefined ? null : (
-            <>
-              <dt className="text-fg-muted">{about[0]}</dt>
-              <dd>
-                <bdi>{about[1]}</bdi>
-                <span className="block text-fg-muted">{about[2]}</span>
-              </dd>
-            </>
-          )}
-          <dt className="text-fg-muted">{labels.order}</dt>
-          <dd>
-            <bdi>{reference}</bdi>
-          </dd>
-        </dl>
-      </header>
       {seller === null ? (
         <p className="text-sm text-fg-muted">{labels.namesRemoved}</p>
       ) : (
@@ -437,6 +427,6 @@ function Sheet({
         </div>
       )}
       {children}
-    </article>
+    </DocumentFrame>
   );
 }

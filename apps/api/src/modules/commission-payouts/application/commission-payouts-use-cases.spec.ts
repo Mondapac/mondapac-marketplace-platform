@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import type { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { expectSystemOnly } from '../../../../test/support/system-only-denial';
@@ -297,6 +298,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
 
   let ledger: MemoryLedger;
   let commissionTax: FakeCommissionTax;
+  let documents: RecordingDocumentTasks;
   let audit: RecordingAudit;
   let known: Set<string>;
   let deps: CommissionPayoutsDependencies;
@@ -308,11 +310,13 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     review = new RecordingReview();
     ledger = new MemoryLedger();
     commissionTax = new FakeCommissionTax();
+    documents = new RecordingDocumentTasks();
     audit = new RecordingAudit();
     known = new Set([SELLER_A, SELLER_B]);
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       ledger,
+      documents,
       commissionTax,
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       marketCommission: new MarketCommissionReader(
@@ -1811,6 +1815,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
         commissionTax.terms = { rateBps: 1000, method: 'on-top' };
         expect(await recordRefund(refunded())).toEqual(ok('recorded'));
         expect(ledger.rows.some((r) => (TAX as readonly string[]).includes(r.kind))).toBe(false);
+        expect(documents.returns).toEqual([]);
       });
 
       it.each(['on-top', 'included'] as const)(
@@ -1860,6 +1865,8 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
           expect(back.reduce((total, r) => total + r.amount.amount, 0n)).toBe(
             original!.amount.amount,
           );
+          // Each owes a document, once.
+          expect(documents.returns).toEqual([REFUND_1, REFUND_2, REFUND_3]);
           // One row for every commission returned.
           expect(back).toHaveLength(taxOf('refund-commission', LINE_1).length);
         },

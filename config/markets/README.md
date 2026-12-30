@@ -122,7 +122,7 @@ while the assistant is off.
   without it answers `access.unavailable` to re-apply and reports `reapplyLimitReached` as
   null). Slice 10 adds the optional `customRoleLimits` (`{ "seller": 1 to 200, "platform": 1 to 500 }`, both
   required when present; 20 and 50 for AU: the custom roles a seller, and the Market's platform
-  scope, may hold; a Market without it answers `access.unavailable` to creating a role). Slice 12 adds two optional keys for the Seller Owner's confirmation of a second-factor reset an admin started: `links.lifetimeMinutes.confirm-second-factor-reset` (1 to 1440; 1440 for AU, identity design 3.7, HF15) and the `confirm-second-factor-reset` page in `links.targets.seller`; a Market without either answers `access.unavailable` to starting such a reset. Slice 11 adds the optional `sellerMemberLimit` (integer 2 to 500; 25 for AU: the active members and pending Staff invitations of one seller together; a Market without it answers `access.unavailable` to inviting Staff). Social sign-in adds the optional `socialSignIn.google.redirectUri` (an https page URL, http only for loopback: the identity callback `.../identity/customer/social/google/callback` as the browser reaches it, registered with Google exactly); Google sign-in is on for a Market only with it and a client: the one saved in the admin panel (Settings > Connections) or else the server's `GOOGLE_SIGN_IN_CLIENT_ID` and `GOOGLE_SIGN_IN_CLIENT_SECRET` (AU: `https://www.mondapac.com.au/api/identity/customer/social/google/callback`, john 4 Dec 2026; still off until one of the two holds the Google values; mondapac.com.au must redirect permanently to www, and the www host must be listed in the storefront's `STOREFRONT_HOSTS`). `socialSignIn.facebook.redirectUri` is the same for Facebook (`.../social/facebook/callback`, a "Valid OAuth Redirect URI" of the Facebook app exactly), with the app saved in Connections or the server's `FACEBOOK_SIGN_IN_APP_ID` and `FACEBOOK_SIGN_IN_APP_SECRET`; its admin switch (Settings > Buyer sign-in) is off by default. `socialSignIn.google.oneTap` (optional, true or false; missing is false, and false for AU) switches Google One Tap for guests on, on top of everything Google sign-in needs. Later identity slices add their values here.
+  scope, may hold; a Market without it answers `access.unavailable` to creating a role). Slice 12 adds two optional keys for the Seller Owner's confirmation of a second-factor reset an admin started: `links.lifetimeMinutes.confirm-second-factor-reset` (1 to 1440; 1440 for AU, identity design 3.7, HF15) and the `confirm-second-factor-reset` page in `links.targets.seller`; a Market without either answers `access.unavailable` to starting such a reset. Slice 11 adds the optional `sellerMemberLimit` (integer 2 to 500; 25 for AU: the active members and pending Staff invitations of one seller together; a Market without it answers `access.unavailable` to inviting Staff). Social sign-in adds the optional `socialSignIn.google.redirectUri` (an https page URL, http only for loopback: the identity callback `.../identity/customer/social/google/callback` as the browser reaches it, registered with Google exactly); Google sign-in is on for a Market only with it and a client: the one saved in the admin panel (Settings > Connections) or else the server's `GOOGLE_SIGN_IN_CLIENT_ID` and `GOOGLE_SIGN_IN_CLIENT_SECRET` (AU: `https://www.mondapac.com.au/api/identity/customer/social/google/callback`, john 4 Dec 2026; still off until one of the two holds the Google values; mondapac.com.au must redirect permanently to www, and the www host must be listed in the storefront's `STOREFRONT_HOSTS`). `socialSignIn.facebook.redirectUri` is the same for Facebook (`.../social/facebook/callback`, a "Valid OAuth Redirect URI" of the Facebook app exactly), with the app saved in Connections or the server's `FACEBOOK_SIGN_IN_APP_ID` and `FACEBOOK_SIGN_IN_APP_SECRET`; its admin switch (Settings > Buyer sign-in) is off by default. Google One Tap for guests has no key here: the answer on the legal topic `google-one-tap` opens it (Settings > Adviser answers), on top of everything Google sign-in needs. Later identity slices add their values here.
 - `allowedOrigins`: one list per route population, `{ "admin": [...], "seller": [...],
 "customer": [...] }`, all three keys required (identity design 6.4, HF14; ADR-0034 decision
   3). Each list holds at most 20 exact browser origins (`scheme://host[:port]`, no path, none
@@ -205,7 +205,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   list open, `listPage` (`/sell/waiting-list`) and `signUpPage` (`/sell`), whole URLs of the Market's storefront
   origin. Left out, the Market has no waiting list and its routes answer 503. How long an address is kept is the
   law rule `area-waiting-list` (ADR-0076), 12 months to start with.
-- `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
+- `taxRegistrationGate` (optional; ADR-0073 decision 3). A starting value only (ADR-0076): an admin changes the rule on
+  Settings > Rules, and then this line is not read: `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".
   `difference` says what a later difference with the register does to a settled seller after its deadline (decision 3.8):
@@ -412,9 +413,6 @@ as `<url>?token=<token>`. A Market without both sends no marketing mail (persona
 `emailKinds.enabled`: whether a customer chooses the kinds of marketing email in Settings (offers,
 news, cart reminders, review invitations; read by `legal`). Off (AU) or absent, there is one choice
 for all; the kinds a customer already chose are respected either way (marketing plan PR 5.1).
-`customerPush.enabled`: whether a customer can turn marketing notifications on for a phone or computer
-(marketing plan PR 5.5). Off (AU) or absent, no device is added or confirmed; turning one off always
-works. The server also needs its Web Push keys (`WEB_PUSH_VAPID_*`).
 `marketingMail`: the daily quiet hours of every marketing mail, `quietFrom` and `quietUntil`, `HH:mm`
 in the Market's time zone (AU 20:00 to 09:00; the window may pass midnight). None leaves in them, and
 a Market without this section sends no marketing mail at all (marketing plan PR 5.3). **A starting value only**
@@ -438,15 +436,6 @@ delivery address sharing one count; a further attempt answers 429 `request.throt
 `piiRevealAlertAt` (AU 40, at most `piiRevealsPerHour`) is the reveal count from which each reveal
 records a security event, kept as one live security-centre alert per admin (`admin-bulk-pii-reveal`). Each 1 to 1000. Without the
 section those admin actions answer `access.unavailable` (503).
-
-## `guestSignUpForms` section (optional)
-
-Owned by `storefront`. `enabled`: whether sign-up forms (a popup that lets a guest make an account)
-may be shown in this Market. Off (false or absent) approving and resuming one are refused, one approved
-before is hidden, and the panel says why; writing, previewing and sending one for approval still work. AU:
-`false`. Turn it on only after everything under "Before a sign-up form is approved" in
-`docs/modules/storefront/storefront.md` is done: bot control at the edge, the hourly cap of code mails,
-the Privacy policy text and the Cookie policy text.
 
 ## `search` section (optional)
 

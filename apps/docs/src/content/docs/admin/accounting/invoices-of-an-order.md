@@ -1,7 +1,7 @@
 ---
 title: Invoices of an order
 description: Find, print and read the invoices, and the notes of their refunds, that Mondapac issues on behalf of the sellers of an order.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/orders/[orderId]/invoices
 offByDefault:

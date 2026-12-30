@@ -116,6 +116,7 @@ describe('Google One Tap (database integration)', () => {
       ).forModule('identity'),
       signInProviders: providers,
       signInSwitches: { switchedOn: () => Promise.resolve(['google'] as const) },
+      legalTopics: { isOpen: () => Promise.resolve(true) },
       flowSecrets,
       oneTapTokens: tokens,
       policy: new MarketConfigIdentityPolicy(markets),

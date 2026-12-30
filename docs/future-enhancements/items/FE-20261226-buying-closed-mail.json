@@ -5,7 +5,7 @@
   "desc": "The seller panel's Home says that buyers cannot buy, why, and what to do. A seller who does not open the panel does not learn it, nor that the business register shows another GST status (a warning: buyers can still buy, ADR-0073 decision 3.8). Send a mail and a bell notice when a difference starts, when its date passes, when the store closes and when it opens. Texts need the owner's approval.",
   "src": "Tax section PR 0.6",
   "date": "2026-12-26",
-  "trig": "Before sellers.taxRegistrationGate is switched on in a Market",
+  "trig": "Before the rule Sellers closed for buying over GST (buying-gate) is switched on in a Market",
   "prio": "بالا",
   "status": "موکول"
 }

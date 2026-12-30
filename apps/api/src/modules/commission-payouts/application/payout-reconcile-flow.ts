@@ -3,7 +3,7 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { EventDelivery } from '../../../platform/events/event-delivery';
 import { PayoutAlert } from '../../../platform/security-events/security-event-catalogue';
-import { BALANCE_TOO_LOW, moveTo, type Payout } from '../domain/payout';
+import { BALANCE_TOO_LOW, isSettled, moveTo, type Payout } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import {
   alertFailure,
@@ -107,6 +107,7 @@ async function settleInUnit(
   let payout = current;
   const step = async (next: Payout): Promise<boolean> => {
     if (!(await deps.payouts.change(market, payout, next))) return false;
+    if (isSettled(next.state)) await deps.documents.oweInvoice(market, next, now);
     payout = next;
     return (await followSplit(deps, context, next, now)).ok;
   };

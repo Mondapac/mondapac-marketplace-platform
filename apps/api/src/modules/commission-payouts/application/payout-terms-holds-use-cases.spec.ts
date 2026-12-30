@@ -8,6 +8,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import {
   MemoryMarketCommission,
   payoutStores,
@@ -117,6 +118,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
+      documents: new RecordingDocumentTasks(),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
       commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(

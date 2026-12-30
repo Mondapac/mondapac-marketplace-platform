@@ -73,6 +73,15 @@ export class PrismaPayoutCursorRepository implements PayoutCursorRepository {
     return row === null ? null : toCursor(row);
   }
 
+  async hold(market: MarketContext, sellerId: Id<'Seller'>) {
+    // Changes nothing: the update takes the row's lock.
+    const held = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.updateMany({
+      where: { marketId: market.marketId, sellerId },
+      data: { version: { increment: 0 } },
+    });
+    return held.count === 1;
+  }
+
   async find(market: MarketContext, sellerId: Id<'Seller'>) {
     const row = await this.prisma.tx(market).commissionPayoutsPayoutScheduleCursor.findFirst({
       where: { marketId: market.marketId, sellerId },

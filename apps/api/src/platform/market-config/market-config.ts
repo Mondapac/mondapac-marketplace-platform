@@ -736,12 +736,10 @@ const identitySchema = z
      * Social sign-in for customers: per provider, the redirect URI registered with the provider
      * (the callback route, `.../identity/customer/social/<provider>/callback`, as the browser
      * reaches it). Absent, or no client credentials on the server: the provider is off.
-     * `google.oneTap` switches Google's One Tap window on for guests (guest sign-up phase 4);
-     * missing means off.
      */
     socialSignIn: z
       .strictObject({
-        google: z.strictObject({ redirectUri: pageUrl, oneTap: z.boolean().optional() }).optional(),
+        google: z.strictObject({ redirectUri: pageUrl }).optional(),
         facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),
@@ -1484,7 +1482,8 @@ const sellersSchema = z
     areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
-     * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
+     * decision 3.4): the starting value of the law and tax rule `buying-gate` (ADR-0076), which an
+     * admin changes. LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
      * Tax settings counts them). `difference` says what a later difference with the register does to
      * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.
@@ -2766,8 +2765,8 @@ const marketSchema = z
      * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
      * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
      * points, that gets nothing. `pushMode` (PR 5.5): the same for the phone notifications of
-     * campaigns, off when absent; they need `notifications.customerPush` too. `linkOrigin`: the buyer site the button opens, one of
-     * `mailLayout.linkOrigins`.
+     * campaigns, off when absent; they need the legal topic `push-marketing` too.
+     * `linkOrigin`: the buyer site the button opens, one of `mailLayout.linkOrigins`.
      * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
      * link, code or terms are offered, and referrals that exist finish on their own terms.
      */
@@ -2814,13 +2813,6 @@ const marketSchema = z
       })
       .optional(),
     /**
-     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
-     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
-     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
-     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
-     */
-    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
-    /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of
      * `catalog.taxCategories`, every one named and no other (checked below), so a tax-free category
@@ -2835,6 +2827,9 @@ const marketSchema = z
      * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
+     * `commissionInvoice.enabled`: a seller gets Mondapac's own tax invoice for the commission of each
+     * payout (tax 3.5), once the adviser's topics are open too. Off (false or absent) none is issued, and
+     * the payouts made meanwhile wait: they get theirs when it is switched on.
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
@@ -2872,6 +2867,7 @@ const marketSchema = z
               .optional(),
           })
           .optional(),
+        commissionInvoice: z.strictObject({ enabled: z.boolean() }).optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
@@ -2941,11 +2937,6 @@ const marketSchema = z
          * already chose are respected either way.
          */
         emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
-        /**
-         * Whether a customer can turn marketing notifications on for a phone or computer (marketing
-         * plan PR 5.5). Off or absent: no device is added; turning one off always works.
-         */
-        customerPush: z.strictObject({ enabled: z.boolean() }).optional(),
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from

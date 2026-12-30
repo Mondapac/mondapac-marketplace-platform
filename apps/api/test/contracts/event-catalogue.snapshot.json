@@ -1991,7 +1991,7 @@
     "type": "settings.law-rule-risk-decided.v1",
     "aggregateType": "law-rule-version",
     "fields": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "decision": "enumOf(scheduled|cancelled|hold-placed|hold-ended|proposed)"
     }
   },

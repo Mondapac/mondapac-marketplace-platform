@@ -88,7 +88,7 @@ describe.each(['AU', 'ZZ'])('the mail about a GST difference in %s', (code) => {
       subscriber: 'sellers.tax-difference-mail',
       attempt: 1,
     };
-    return { useCase, sent, mail, input: { delivery, sellerId } };
+    return { useCase, sent, mail, gate, input: { delivery, sellerId } };
   }
   const STILL_OPEN = 'Buyers can still buy from your store.';
   const MAY_CLOSE = "If it is not settled by that date, buyers can't buy";
@@ -150,6 +150,16 @@ describe.each(['AU', 'ZZ'])('the mail about a GST difference in %s', (code) => {
     t.mail.failing = true;
     await expect(t.useCase.execute(system(), t.input)).rejects.toThrow('mail is down');
     t.mail.failing = false;
+    await t.useCase.execute(system(), t.input);
+    expect(t.sent).toHaveLength(1);
+  });
+
+  it('tries again later while the rule of the buying gate cannot be read', async () => {
+    const t = setUp();
+    t.gate.fresh = false;
+    await expect(t.useCase.execute(system(), t.input)).rejects.toThrow('cannot be read');
+    expect(t.sent).toHaveLength(0);
+    t.gate.fresh = true;
     await t.useCase.execute(system(), t.input);
     expect(t.sent).toHaveLength(1);
   });

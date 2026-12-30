@@ -28,7 +28,7 @@ import {
   type PopupTiming,
   unservedParts,
 } from '../domain/popups';
-import { signUpFormsOn } from './guest-sign-up-forms';
+import { signUpFormsOn, withSignUpForms, type SignUpFormsAsked } from './guest-sign-up-forms';
 import { adminOf } from './page-flow';
 import { libraryImageOf } from './slide-images/slide-image';
 import { libraryIdsOf } from './public-popup-flow';
@@ -292,7 +292,7 @@ export function summaryOf(
  * the unit closes (`withOffers`, in each use case).
  */
 export async function detailOf(
-  deps: StorefrontDependencies,
+  deps: StorefrontDependencies & SignUpFormsAsked,
   context: CallContext,
   popup: PopupRecord,
 ): Promise<PopupDetailView> {
@@ -312,7 +312,7 @@ export async function detailOf(
   const admin = adminOf(context);
   const named = (accountId: Id<'Account'>): PopupActorView => ({ accountId, displayName: null });
   return {
-    ...summaryOf(popup, deps.clock.now(), liveRow, signUpFormsOn(deps, context)),
+    ...summaryOf(popup, deps.clock.now(), liveRow, signUpFormsOn(deps)),
     draft,
     // The live version's end is the popup's: approval may have taken it from the offer.
     live: liveRow === null ? null : { ...versionView(liveRow), endsAt: popup.endsAt },
@@ -335,7 +335,7 @@ export async function detailOf(
             },
             deps.blockedWords.termsFor(market),
           ),
-    signUpForms: signUpFormsOn(deps, context),
+    signUpForms: signUpFormsOn(deps),
     signUpOfferChanged: false,
     pending,
     offers: {},
@@ -519,7 +519,7 @@ export async function saveNextDraft(
 
 /** The detail of a popup read again after a change, inside the caller's unit. */
 export const reloadPopup = async (
-  deps: StorefrontDependencies,
+  deps: StorefrontDependencies & SignUpFormsAsked,
   context: CallContext,
   id: Id<'StorefrontPopup'>,
 ): Promise<PopupDetailView> =>
@@ -527,10 +527,11 @@ export const reloadPopup = async (
 
 /** An editor creates a popup; its first version is the draft. */
 export async function createPopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   body: unknown,
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const parsed = parseNewPopup(body);
@@ -555,10 +556,11 @@ export async function createPopup(
 
 /** An editor replaces the draft: the whole body again, saved as a new version. */
 export async function updatePopupDraft(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown; readonly body: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
@@ -596,10 +598,11 @@ export async function updatePopupDraft(
 }
 
 export async function viewPopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   if (adminOf(context) === null) return err({ code: 'access.denied' });
   const id = popupIdOf(input?.popup);
   if (id === null) return err({ code: 'storefront.popup-not-found' });
@@ -616,10 +619,11 @@ export async function viewPopup(
 
 /** An editor archives a popup: it is never served again and takes no further change. */
 export async function archivePopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
+  const deps = await withSignUpForms(ports, context);
   const admin = adminOf(context);
   if (admin === null) return err({ code: 'access.denied' });
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };

@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type {
   DocumentRefusal,
   DocumentType,
@@ -118,13 +118,14 @@ export interface AdviserLetterVault {
   discard(objectKey: string): Promise<void>;
 }
 
-/** What the Market's own configuration says beside the answers. */
+/** What the Market's configuration and its law and tax rules say beside the answers. */
 export interface AdviserPolicy {
   /**
    * The topics whose reader is switched on by its own setting. Both locks are needed: an open topic
-   * changes nothing until its reader is on, and a topic nothing reads yet is never in the set.
+   * changes nothing until its reader is on, and a topic nothing reads yet is never in the set. Asked
+   * outside any unit.
    */
-  switchedOn(market: MarketContext): ReadonlySet<AdviserTopic>;
+  switchedOn(context: CallContext): Promise<ReadonlySet<AdviserTopic>>;
   /** Days the content of a letter is kept after its last answer ended; null keeps it. */
   letterRetentionDays(market: MarketContext): number | null;
 }

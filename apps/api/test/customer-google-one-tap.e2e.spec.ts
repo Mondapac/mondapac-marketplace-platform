@@ -109,7 +109,7 @@ describe('Google One Tap over HTTP (integration)', () => {
     }
 
     it.each([
-      ['the Market switch', () => (fakes.provider.oneTap = false)],
+      ['the recorded legal answer', () => (fakes.provider.oneTap = false)],
       ['the keys or the redirect address', () => (fakes.provider.configured = false)],
       ['the admin’s Google method', () => (fakes.provider.switchedOn = false)],
     ])('has no route without %s, also for what is under way', async (_name, switchOff) => {
