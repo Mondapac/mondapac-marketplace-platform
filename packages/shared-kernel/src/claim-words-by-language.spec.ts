@@ -1,5 +1,15 @@
 import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
-import { READINGS } from './claim-words-readings.spec-data';
+import readings from './claim-words-readings.json';
+
+interface Reading {
+  readonly refused: readonly string[];
+  /** Claims that the check does not see, and ordinary texts that it refuses: known. */
+  readonly stillPass: readonly string[];
+  readonly ordinary: readonly string[];
+  readonly falseAlarm: readonly string[];
+}
+/** The texts of the two separate readings of 2026-12-30 (docs/modules/languages/claim-words.md). */
+const READINGS: Readonly<Record<'zh' | 'hi', Reading>> = readings;
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site

@@ -96,7 +96,7 @@ are never claims.
 ### The two readings of Chinese and Hindi
 Two readers worked without seeing each other. Each wrote false claims as a careless translator or a dishonest
 seller would, and ordinary texts of a shop, and ran them through the check. All texts are tests
-(`claim-words-readings.spec-data.ts`), also the ones that still pass.
+(`claim-words-readings.json`), also the ones that still pass.
 
 | | zh | hi |
 | --- | --- | --- |
