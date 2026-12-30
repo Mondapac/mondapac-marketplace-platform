@@ -54,6 +54,7 @@ describe('the tax on the commission is written in one place', () => {
       `${INFRASTRUCTURE}/prisma-ledger-report.reader.ts`,
       store,
       `${INFRASTRUCTURE}/prisma-market-ledger.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-month-end.reader.ts`,
       `${INFRASTRUCTURE}/prisma-payout-order.reader.ts`,
       `${INFRASTRUCTURE}/prisma-released-sales.reader.ts`,
       `${INFRASTRUCTURE}/prisma-seller-page-list.reader.ts`,
@@ -118,6 +119,8 @@ describe('the tax on the commission is written in one place', () => {
       'apps/api/src/modules/commission-payouts/domain/dispute.ts',
       'apps/api/src/modules/commission-payouts/domain/ledger.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
+      // The lines of a month end package (accounting 3.2).
+      'apps/api/src/modules/reporting/domain/month-end-figures.ts',
     ]);
     expect(naming(api, /refund-commission-tax/).filter((file) => !kindsFile(file))).toEqual([
       // The SELECT behind the report of Mondapac's own GST (tax PR 2.2).

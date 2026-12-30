@@ -81,3 +81,8 @@ export {
   type WalletSettlementFacade,
 } from './wallet-settlement.facade';
 export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';
+export {
+  WALLET_MONTH_END_FACADE,
+  type WalletMonthEndFacade,
+  type CreditMonth,
+} from './month-end.contract';

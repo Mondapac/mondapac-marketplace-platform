@@ -2847,6 +2847,9 @@ const marketSchema = z
      * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
      * `adviserLetterRetentionDays`: how many days a letter of the tax adviser is kept after the last
      * answer it proves was replaced or withdrawn (ADR-0073 decision 10.4). Absent: letters are kept.
+     * `accountingPackageRetentionYears`: how many years the files of the month end packages are kept, from
+     * the day each was made; it applies until the rule `accounting-packages` has a version in force. Absent:
+     * no rule, and they are kept.
      */
     tax: z
       .strictObject({
@@ -2886,6 +2889,7 @@ const marketSchema = z
           })
           .optional(),
         adviserLetterRetentionDays: z.number().int().min(365).max(7305).optional(),
+        accountingPackageRetentionYears: z.number().int().min(5).max(20).optional(),
       })
       .optional(),
     /**

@@ -636,3 +636,10 @@ apps/docs, "Payment disputes".
 - **Release order:** migrations, every API and worker node, then the panels. Record Mondapac's registration only after every
   node runs this version: a node of the release before pays without writing a task, and that payout gets no invoice.
 - **Going back:** the `down.sql` refuses once a task or a document exists.
+
+## Month end reads (accounting 3.2, 2026-12-30)
+
+`contracts/month-end.contract.ts` gives `reporting` two reads for its month end package: the sellers' books of a month (ledger sums by kind,
+payouts posted, balances at the start and the end) and the nightly money checks of the month with the sellers that have an open difference.
+Both are system use cases, read only, for one Market and a closed window. The sums over the whole ledger take about 6 s at 2.5 million rows;
+they run in the worker, a few times a month. The package itself: docs/modules/reporting/notes.md, "Month end package".

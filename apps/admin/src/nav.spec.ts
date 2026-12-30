@@ -298,6 +298,7 @@ describe('admin nav: daily work only', () => {
       'stripe-events',
       'store-credit',
       'ledger',
+      'month-end',
       'membership-programs',
       'membership-plans',
       'membership-members',
@@ -418,6 +419,22 @@ describe('admin nav: Stripe events', () => {
       badgeSource: 'stripe-events',
     });
     expect(ids(['payments.stripe-event.rerun'])).not.toContain('stripe-events');
+  });
+});
+
+describe('admin nav: Month end', () => {
+  it('is the last item of Accounting, for its own view key only, without a counter', () => {
+    expect(ids(['reporting.month-end.view'])).toEqual(['home', 'month-end']);
+    const accounting = adminNav.items.filter((item) => item.group === 'accounting');
+    expect(accounting.at(-1)).toMatchObject({
+      id: 'month-end',
+      href: '/month-end',
+      labelKey: 'nav.month-end',
+    });
+    expect(accounting.at(-1)?.badgeSource).toBeUndefined();
+    expect(ids(['reporting.month-end.create', 'reporting.month-end.download'])).not.toContain(
+      'month-end',
+    );
   });
 });
 

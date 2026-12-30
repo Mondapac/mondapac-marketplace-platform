@@ -149,6 +149,9 @@ while the assistant is off.
   section tax is unavailable and checkout fails closed. The AU values wait for the tax adviser.
   `adviserLetterRetentionDays` (optional): how long a letter of the tax adviser is kept after its last
   answer ended, 365 to 7305 days (AU 1827, five years). Left out, letters are kept for good.
+  `accountingPackageRetentionYears` (optional): how many years the files of the month end packages are kept from
+  the day each was made, 5 to 20 (AU 7, the tax adviser's answer of 26 Dec 2026). **A starting value only** (ADR-0076) of the
+  rule `accounting-packages`. Left out, they are kept for good.
 
 Payment, carrier, certification-issuer and legal-entity settings are added by the modules
 that own them, after their readiness gates (ADR-0013).

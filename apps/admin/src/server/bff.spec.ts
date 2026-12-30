@@ -5199,6 +5199,24 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes the request for a month end package and its file, for a real month and version only', async () => {
+    const base = 'reporting/admin/month-ends';
+    const file = await run('GET', `${base}/2026-11/packages/3/file`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}/2026-11/packages/3/file`,
+    );
+    for (const wrong of ['2026-13/packages/1', '2026-1/packages/1', '2026-11/packages/0']) {
+      const refused = await run('GET', `${base}/${wrong}/file`, readHeaders);
+      expect([wrong, refused.response.status]).toEqual([wrong, 404]);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
+    // The pages read their months on the server, never through the relay.
+    for (const read of [base, `${base}/2026-11`]) {
+      const refused = await run('GET', read, readHeaders);
+      expect([read, refused.response.status]).toEqual([read, 404]);
+    }
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',

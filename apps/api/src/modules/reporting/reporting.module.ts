@@ -43,6 +43,11 @@ import { ViewMarketplaceSellerSignUps } from './application/use-cases/view-marke
 import { FacadeSellerSignUpSources } from './infrastructure/facade-seller-sign-up-sources';
 import { syncSellerSignUpsJob } from './presentation/jobs/sync-seller-sign-ups.job';
 import { RollUpGuestSignUps } from './application/use-cases/roll-up-guest-sign-ups.use-case';
+import { BuildMonthEnds } from './application/use-cases/build-month-ends.use-case';
+import { PurgeMonthEnds } from './application/use-cases/purge-month-ends.use-case';
+import { monthEndProviders } from './infrastructure/month-end-providers';
+import { buildMonthEndsJob, purgeMonthEndsJob } from './presentation/jobs/month-ends.job';
+import { MonthEndController } from './presentation/month-end.controller';
 import {
   SIGN_UP_TEST_SOURCE,
   type SignUpTestSource,
@@ -404,12 +409,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     DeliveryReportController,
     DeliveriesController,
     TaxReportController,
+    MonthEndController,
     CampaignReportController,
   ],
   providers: [
     ...reportingProviders,
     ...registrationWarningProviders,
     ...ownTaxProviders,
+    ...monthEndProviders,
     ...taxReportProviders,
     registerLists('reporting', REPORTING_LISTS),
     PersistenceModule.auditWriterFor('reporting'),
@@ -1561,6 +1568,14 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
         ...discountUsesJobs(syncDiscounts, backfillDiscounts),
         reconcileNetRevenueJob(reconcileNet),
         backfillNetRevenueJob(backfillNet),
+      ],
+    ),
+    registerJobsFrom(
+      'reporting',
+      [BuildMonthEnds, PurgeMonthEnds],
+      (build: BuildMonthEnds, purge: PurgeMonthEnds) => [
+        buildMonthEndsJob(build),
+        purgeMonthEndsJob(purge),
       ],
     ),
     registerJobsFrom('reporting', [RollUpGuestSignUps], (rollUp: RollUpGuestSignUps) => [

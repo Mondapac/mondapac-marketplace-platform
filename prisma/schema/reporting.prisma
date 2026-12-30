@@ -765,3 +765,41 @@ model ReportingSellerSignUp {
   @@map("seller_sign_ups")
   @@schema("reporting")
 }
+
+/// A request for the month end package of one month (accounting 3.2) and what came of it: a version with
+/// its file and figures, nothing new since the last version, or why there is none.
+model ReportingMonthEndPackage {
+  id          String    @id @db.Uuid
+  marketId    String    @map("market_id") @db.VarChar(8)
+  tenantId    String    @map("tenant_id")
+  /// The first day of the month, in the Market's zone.
+  month       DateTime  @db.Date
+  /// waiting | ready | unchanged | failed (CHECK).
+  state       String    @db.VarChar(16)
+  /// Null: the worker asked for it by itself.
+  requestedBy String?   @map("requested_by") @db.Uuid
+  requestedAt DateTime  @map("requested_at") @db.Timestamptz(6)
+  /// When a worker began to build it, and how often one did: a build that died is taken again.
+  takenAt     DateTime? @map("taken_at") @db.Timestamptz(6)
+  takes       Int       @default(0) @db.SmallInt
+  finishedAt  DateTime? @map("finished_at") @db.Timestamptz(6)
+  /// Set exactly on a failed one (CHECK, closed list).
+  failure     String?   @db.VarChar(32)
+  /// 1, 2, 3 … in the month; set, like the six below, exactly on a ready one (CHECK).
+  version     Int?
+  objectKey   String?   @map("object_key") @db.VarChar(200)
+  bytes       Int?
+  sha256      String?   @db.Char(64)
+  /// The fingerprint of the figures: the same one makes no new version.
+  digest      String?   @db.Char(64)
+  /// The lines of the summary and the fingerprint of each part, as the domain's MonthEndFigures.
+  figures     Json?
+  /// The file was deleted when the time to keep it was over; the row stays.
+  purgedAt    DateTime? @map("purged_at") @db.Timestamptz(6)
+
+  /// A partial unique index in the migration keeps one waiting request for each month.
+  @@unique([marketId, month, version])
+  @@index([marketId, month, requestedAt])
+  @@map("month_end_packages")
+  @@schema("reporting")
+}

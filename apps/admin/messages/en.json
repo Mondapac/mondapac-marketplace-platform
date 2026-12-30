@@ -219,6 +219,7 @@
     },
     "store-credit": "Store credit",
     "ledger": "Ledger",
+    "month-end": "Month end",
     "disputes": "Disputes",
     "money-checks": "Money checks",
     "stripe-events": "Stripe events",
@@ -20876,6 +20877,172 @@
       }
     }
   },
+  "month-end": {
+    "title": "Month end",
+    "year": "Year",
+    "not-locked": "A month is not locked. When something of it changes later, you can create a new version. Older versions stay as they were.",
+    "months-of": "Months of {year}",
+    "empty-title": "No month to show yet",
+    "empty": "A month appears here when it is over, from the first paid order on.",
+    "no-access-title": "No access",
+    "no-access": "You do not have access to the month end packages.",
+    "not-found-title": "Month not found",
+    "not-found": "There is no package for this month. A month must be over, and at most 84 months ago.",
+    "unavailable": "The month end packages could not be loaded. Try again.",
+    "not-known": "Not known",
+    "version": "Version {version, number}",
+    "col": {
+      "month": "Month",
+      "status": "Status",
+      "made": "Made",
+      "sales": "Goods sold",
+      "balance": "Seller balances at the end",
+      "files": "Files"
+    },
+    "status": {
+      "waiting": "Being made",
+      "failed": "Failed",
+      "incomplete": "Ready, not complete",
+      "ready": "Ready",
+      "none": "No package"
+    },
+    "create": {
+      "button": "Create package",
+      "again": "Create again",
+      "of": "Create the package of {month}",
+      "done": "The package is being made. This takes a minute or two.",
+      "already": "A package of this month is being made already.",
+      "denied": "Your role cannot create month end packages.",
+      "not-open": "This month cannot have a package: it is not over yet, or it is too long ago.",
+      "failed": "The package could not be requested. Try again."
+    },
+    "download": {
+      "button": "Download",
+      "of": "Download the package of {month}",
+      "version": "Download version {version, number}",
+      "done": "The package was downloaded.",
+      "denied": "Your role cannot download month end packages.",
+      "purged": "This file was deleted, because the time to keep it is over.",
+      "damaged": "This file is not the one we saved, so it was not downloaded. Tell support.",
+      "unavailable": "The file could not be downloaded. Try again."
+    },
+    "waiting": "The package is being made. This takes a minute or two, and this page shows it when it is ready.",
+    "failure": {
+      "title": "The package could not be made",
+      "history-not-ready": "We are still reading older orders into the reports. Try again later.",
+      "not-tied": "Two of our books do not agree for this month, so there is no package. Look at Money checks, and tell support if nothing is open there.",
+      "storage-unavailable": "The place where we keep the files does not answer. Try again later.",
+      "too-large": "This month has more rows than one package can hold. Tell support.",
+      "unexpected": "Something went wrong. Try again. If it happens again, tell support.",
+      "unknown": "Something went wrong. Try again. If it happens again, tell support."
+    },
+    "unchanged": "We looked again on {time}. Nothing has changed since version {version, number}, so no new version was made.",
+    "none-title": "No package yet",
+    "none": "We make the package by itself on the fourth day after the month. You can also create it now.",
+    "made": "Version {version, number}, made {time}. Later changes are not in it.",
+    "incomplete": "This month is not complete yet: a fee, a tax or a courier invoice is not known. Create the package again later.",
+    "changes": {
+      "title": "Changed since version {version, number}",
+      "line": "Line",
+      "difference": "Difference",
+      "only-rows": "The totals are the same, but single rows changed in: {parts}."
+    },
+    "balances-note": "This is every seller's balance on the last day of the month. It is not the amount we can pay out now.",
+    "versions": {
+      "title": "Versions",
+      "version": "Version",
+      "by": "Made by",
+      "admin": "An admin",
+      "automatic": "Automatically",
+      "purged": "Deleted {time}"
+    },
+    "part": {
+      "sales": "Sales",
+      "refunds": "Refunds",
+      "commission": "Commission",
+      "payment-fees": "Payment fees",
+      "payouts": "Payouts",
+      "courier-invoices": "Courier invoices",
+      "store-credit": "Store credit",
+      "seller-balances": "Seller balances"
+    },
+    "line": {
+      "sales": {
+        "goods": "Goods sold, with tax",
+        "goods-tax": "Tax in the goods",
+        "delivery": "Delivery charged to buyers, with tax",
+        "delivery-tax": "Tax in the delivery",
+        "store-orders": "Store orders paid",
+        "delivery-tax-not-known": "Store orders without a saved tax on the delivery"
+      },
+      "refunds": {
+        "amount": "Refunded to buyers, with tax",
+        "tax": "Tax in the refunds",
+        "delivery": "Of it delivery, with tax",
+        "delivery-tax": "Tax in the refunded delivery",
+        "refunds": "Refunds"
+      },
+      "commission": {
+        "charged": "Commission charged to sellers",
+        "given-back": "Commission given back with refunds",
+        "tax-charged": "Tax on the commission",
+        "tax-given-back": "Tax on the commission given back",
+        "seller-cashback": "Cashback paid by sellers",
+        "seller-cashback-returned": "Cashback returned to sellers"
+      },
+      "payment-fees": {
+        "payment-processing": "Card fees, with tax",
+        "dispute": "Dispute fees, with tax",
+        "tax": "Tax in the fees, as far as Stripe stated it",
+        "without-tax": "Fees without a stated tax",
+        "orders-not-known": "Orders with a fee that is not known yet"
+      },
+      "courier-invoices": {
+        "billed": "Billed by couriers, with tax",
+        "tax": "Tax in the courier invoices",
+        "invoices": "Courier invoices",
+        "without-tax": "Courier invoices without a known amount or tax"
+      },
+      "seller-balances": {
+        "opening": "Seller balances at the start of the month",
+        "sale": "Goods of sellers sold",
+        "shipping": "Delivery earned by sellers",
+        "commission": "Commission",
+        "refund-sale": "Refunds taken from sellers",
+        "refund-shipping": "Refunded delivery taken from sellers",
+        "refund-commission": "Commission given back",
+        "dispute-debit": "Lost disputes taken from sellers",
+        "dispute-reinstate": "Disputes given back to sellers",
+        "cashback-seller": "Cashback paid by sellers",
+        "refund-cashback-seller": "Cashback returned to sellers",
+        "commission-tax": "Tax on the commission",
+        "refund-commission-tax": "Tax on the commission given back",
+        "seller-points": "Extra points paid by sellers",
+        "seller-points-tax": "Tax on the extra points",
+        "refund-seller-points": "Extra points given back to sellers",
+        "refund-seller-points-tax": "Tax on the extra points given back",
+        "payouts": "Payouts to sellers",
+        "closing": "Seller balances at the end of the month",
+        "owed-to-sellers": "Of it balances in favour of sellers",
+        "owed-by-sellers": "Of it balances sellers owe",
+        "on-its-way": "On its way to sellers, already taken off"
+      },
+      "store-credit": {
+        "opening": "Store credit owed to buyers at the start of the month",
+        "closing": "Store credit owed to buyers at the end of the month",
+        "grant-promo": "Given by Mondapac",
+        "grant-refund": "Given instead of money back",
+        "hold": "Kept for orders in progress",
+        "capture": "Spent on orders",
+        "release": "Freed again",
+        "expire": "Expired",
+        "clawback": "Taken back",
+        "return": "Returned with refunds",
+        "settle": "Paid out in money",
+        "reverse": "Corrected"
+      }
+    }
+  },
   "payouts": {
     "title": "Payouts",
     "no-access-title": "No access",
@@ -30029,6 +30196,14 @@
         "effect-shorter": "From the start, reports older than this are deleted for good. This cannot be undone.",
         "too-early": "Keeping reports for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
+      "accounting-packages": {
+        "name": "How long month end packages are kept",
+        "records": "Month end packages",
+        "about": "The files under Accounting > Month end, counted from the day each version was made. The starting value is the tax adviser's answer.",
+        "effect": "A longer time keeps files that are not deleted yet.",
+        "effect-shorter": "From the start, files older than this are deleted for good. This cannot be undone. The figures on the page stay.",
+        "too-early": "Keeping files for a shorter time needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
       "platform-discount-tax": {
         "name": "GST when Mondapac pays a discount",
         "about": "For discounts and coupons on goods where Mondapac pays all or part. It does not change discounts the seller pays, or delivery.",
@@ -35940,6 +36115,46 @@
           {
             "label": "Stripe events",
             "href": "/stripe-events"
+          }
+        ]
+      },
+      "month-end": {
+        "title": "Month end",
+        "about": "For every month that is over, one package of files for the accountant: sales, refunds, commission, payment fees, payouts, courier invoices, store credit and seller balances.",
+        "good": [
+          "We make the package by itself on the fourth day after the month. You can create one at any time after the month is over.",
+          "A new version is made only when something of the month changed. The changes from the version before are on the page and in the files.",
+          "A package holds the same tables as CSV files and as one Excel workbook.",
+          "Every download is written down in the audit log.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile. The days in the files are days of the market."
+        ],
+        "related": [
+          {
+            "label": "Ledger",
+            "href": "/ledger"
+          },
+          {
+            "label": "Money checks",
+            "href": "/money-checks"
+          },
+          {
+            "label": "Payouts",
+            "href": "/payouts"
+          }
+        ]
+      },
+      "month-end-month": {
+        "title": "Month end of one month",
+        "about": "The figures of the newest version, what changed since the version before, and every version you can download.",
+        "good": [
+          "Not known means that we do not have the figure yet. It is not 0.",
+          "Seller balances are what each seller is owed, or owes, at the end of the month. They are not the amount we can pay out now.",
+          "Ready, not complete means that a fee, a tax or a courier invoice of the month is still missing. Create the package again when it is there."
+        ],
+        "related": [
+          {
+            "label": "Month end",
+            "href": "/month-end"
           }
         ]
       },

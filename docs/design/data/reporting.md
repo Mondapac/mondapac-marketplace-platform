@@ -238,6 +238,15 @@ All rows are small (under 200 bytes), so even 10x this volume stays under a few 
   not paid in the window by primary key. `ledger_entries (market_id, seller_order_id)` serves
   lookups by seller order.
 
+## Month end packages (`20261225194000`)
+
+- `month_end_packages`: one row per request for the package of a month and what came of it (`waiting`, `ready`, `unchanged`, `failed`). A
+  `ready` row is a version: number, key, size and SHA-256 of its zip, and `figures` (JSONB, the lines and one fingerprint a part). The row never
+  changes after that, but for `purged_at`; a trigger holds it for every role. No row is deleted.
+- Indexes: `(market_id, month, requested_at)` for the page, unique `(market_id, month, version)`, and one waiting request a month (partial unique).
+- Growth: some tens of rows a year in a Market.
+- NOT rebuildable: an older version says what was known then. Row and file stay in backup scope.
+
 ## Retention and later work
 
 - `ledger_entries` and `daily_ledger` hold ids and money only; like the rest, derived data the
