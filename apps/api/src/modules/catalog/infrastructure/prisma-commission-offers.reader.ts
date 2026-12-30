@@ -5,8 +5,8 @@ import type {
   CommissionOffersReader,
 } from '../application/ports/commission-offers.reader';
 
-/** How many published revisions back the start of a category is looked for. */
-const REVISIONS_BACK = 20;
+/** How many published revisions back the start of a category is looked for: more than anybody makes by hand between two runs. */
+export const REVISIONS_BACK = 200;
 
 /** A published revision with its primary category: as written, and as a merge made it. */
 interface Published {

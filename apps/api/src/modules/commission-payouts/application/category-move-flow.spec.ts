@@ -335,6 +335,29 @@ describe.each(TEST_MARKETS)('the commission of moved products in market %s', (co
     expect(await paid(second)).toMatchObject({ points: -200 });
   });
 
+  it('does not take an older choice, back because of a merge, for a new one', async () => {
+    const [older, newer] = [0x3f0, 0x3f1].map((n) => id<'ProductRevision'>(n));
+    put(1, [CHEAP, ROOT], { chosenBySeller: true, categorySince: newer });
+    await follow();
+    // "Dates" is merged into "Sweets", where the product was before, and its seller saves it again.
+    put(1, [DEAR, ROOT], { chosenBySeller: true, categorySince: older });
+    expect(await follow()).toMatchObject({ scheduled: 1 });
+  });
+
+  it('goes on with the other sellers when one change cannot be written', async () => {
+    put(1, [CHEAP, ROOT]);
+    put(2, [CHEAP, ROOT], { sellerId: OTHER });
+    await follow();
+    put(1, [DEAR, ROOT]);
+    put(2, [DEAR, ROOT], { sellerId: OTHER });
+    const add = jest.spyOn(offerCategories, 'addMove').mockRejectedValueOnce(new Error('too slow'));
+    await expect(follow()).rejects.toThrow('category moves not written');
+    expect(await told()).toMatchObject([{ sellerId: OTHER }]);
+    add.mockRestore();
+    expect(await follow()).toMatchObject({ scheduled: 1 });
+    expect(await told()).toHaveLength(2);
+  });
+
   it('tells a seller once when two runs overlap', async () => {
     const offers = [put(1, [CHEAP, ROOT]), put(2, [CHEAP, ROOT])];
     await follow();

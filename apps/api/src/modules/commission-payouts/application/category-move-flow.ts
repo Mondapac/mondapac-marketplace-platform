@@ -48,6 +48,8 @@ export interface CategoryMovesFollowed {
 
 /** Offers written per statement. */
 const WRITE_BATCH = 500;
+/** One change of a seller is one unit, however many Offers it has. */
+const UNIT_TIMEOUT_MS = 30_000;
 
 interface Waiting {
   readonly offer: CommissionOffer;
@@ -87,7 +89,7 @@ export async function followCategoryMoves(
     // Every category costs the same. What was written down would be old when the next difference comes.
     const cancelled = await locked(deps, context, async () => {
       await deps.offerCategories.clear(market);
-      return cancelLeft(deps, context, now, back);
+      return cancelLeft(deps, context, back);
     });
     return ok({ ...nothing, cancelled });
   }
@@ -113,13 +115,20 @@ export async function followCategoryMoves(
   }
 
   let [scheduled, cancelled] = [0, 0];
+  const failures: unknown[] = [];
   for (const change of changesOf(run, told, nameOf)) {
-    const done = await locked(deps, context, () => schedule(run, change, nameOf));
-    if (done === null) continue;
-    scheduled += 1;
-    cancelled += done;
+    try {
+      const done = await locked(deps, context, () => schedule(run, change, nameOf));
+      if (done === null) continue;
+      scheduled += 1;
+      cancelled += done;
+    } catch (error) {
+      // One change that cannot be written does not keep the notices of the other sellers back.
+      failures.push(error);
+    }
   }
-  cancelled += await locked(deps, context, () => cancelLeft(deps, context, now, back));
+  cancelled += await locked(deps, context, () => cancelLeft(deps, context, back));
+  if (failures.length > 0) throw new AggregateError(failures, 'category moves not written');
   return ok({ offers, scheduled, cancelled });
 }
 
@@ -129,10 +138,14 @@ async function locked<T>(
   { market }: CallContext,
   work: () => Promise<T>,
 ): Promise<T> {
-  const done = await deps.unitOfWork.run<T, never>(market, async () => {
-    await deps.differences.lock(market);
-    return ok(await work());
-  });
+  const done = await deps.unitOfWork.run<T, never>(
+    market,
+    async () => {
+      await deps.differences.lock(market);
+      return ok(await work());
+    },
+    { timeoutMs: UNIT_TIMEOUT_MS },
+  );
   if (!done.ok) throw new Error('a unit that refuses nothing was refused');
   return done.value;
 }
@@ -164,16 +177,18 @@ async function schedule(
       market,
       still.slice(i, i + WRITE_BATCH).map(({ offer, kept }) => ({
         ...keptNow(kept, now, nameOf),
-        ...{ sellerId: offer.sellerId, since: offer.categorySince },
+        ...{ sellerId: offer.sellerId, since: laterOf(kept.since, offer.categorySince) },
         move: { id: move.id, path: offer.path, startsAt },
       })),
     );
   }
   const replaced = new Set(still.flatMap(({ kept }) => kept.move?.id ?? []));
-  const left = (await offerCategories.withoutOffers(market, now)).filter(({ id }) =>
+  // Not the time the run began: an overlapping run may have written the change since.
+  const at = deps.clock.now();
+  const left = (await offerCategories.withoutOffers(market, at)).filter(({ id }) =>
     replaced.has(id),
   );
-  for (const { id } of left) await offerCategories.cancelMove(market, id, { at: now, told: false });
+  for (const { id } of left) await offerCategories.cancelMove(market, id, { at, told: false });
   return left.length;
 }
 
@@ -182,6 +197,10 @@ const sameRow = (written: OfferCategory | undefined, kept: OfferCategory): boole
   written.move?.id === kept.move?.id &&
   samePath(written.path, kept.path) &&
   samePath(written.move?.path ?? [], kept.move?.path ?? []);
+
+/** The newer of two revisions (their ids are in the order they were made): a merge can bring an old one back. */
+const laterOf = (a: OfferCategory['since'], b: OfferCategory['since']): OfferCategory['since'] =>
+  a === null || (b !== null && b > a) ? b : a;
 
 const productsOf = (waiting: readonly Waiting[]): number =>
   new Set(waiting.map(({ offer }) => offer.productId)).size;
@@ -233,10 +252,11 @@ async function followPage(
     const tell: Waiting[] = [];
     const write: OfferCategory[] = [];
     for (const offer of offers) {
-      const { offerId, sellerId, path, categorySince: since } = offer;
+      const { offerId, sellerId, path } = offer;
       // In no category for now: it keeps what it pays, and is followed once it is in one again.
       if (path.length === 0) continue;
       const kept = written.get(offerId);
+      const since = laterOf(kept?.since ?? null, offer.categorySince);
       const here = { offerId, sellerId, path, names: namesOf(path, nameOf), since, move: null };
       if (kept === undefined) {
         write.push(here);
@@ -244,7 +264,7 @@ async function followPage(
       }
       const step = categoryStep(differences, kept, path, now, startsAt);
       if (step === 'none') {
-        if (kept.since !== since) write.push({ ...kept, since });
+        if (since !== kept.since) write.push({ ...kept, since });
         continue;
       }
       const ownRates = own.get(sellerId);
@@ -316,19 +336,19 @@ function changesOf(
  * of every product: not when some were deleted, or now pay something else, or went back in an earlier run.
  */
 async function cancelLeft(
-  { offerCategories }: CategoryMoveDependencies,
+  { offerCategories, clock }: CategoryMoveDependencies,
   { market }: CallContext,
-  now: Temporal.Instant,
   back: WentBack,
 ): Promise<number> {
-  const left = await offerCategories.withoutOffers(market, now);
+  const at = clock.now();
+  const left = await offerCategories.withoutOffers(market, at);
   for (const { id, products, beforeBps } of left) {
     const went = back.get(id);
     const told =
       went !== undefined &&
       went.products.size === products &&
       [...went.points].every((points) => points === beforeBps);
-    await offerCategories.cancelMove(market, id, { at: now, told });
+    await offerCategories.cancelMove(market, id, { at, told });
   }
   return left.length;
 }

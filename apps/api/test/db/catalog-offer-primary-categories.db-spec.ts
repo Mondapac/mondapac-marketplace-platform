@@ -9,7 +9,10 @@ import { Product } from '../../src/modules/catalog/domain/product';
 import { simpleProductType } from '../../src/modules/catalog/domain/product-types/simple';
 import { PrismaCategoryPathsReader } from '../../src/modules/catalog/infrastructure/prisma-category-paths.reader';
 import { CommissionOffersQuery } from '../../src/modules/catalog/application/use-cases/commission-offers.use-case';
-import { PrismaCommissionOffersReader } from '../../src/modules/catalog/infrastructure/prisma-commission-offers.reader';
+import {
+  PrismaCommissionOffersReader,
+  REVISIONS_BACK,
+} from '../../src/modules/catalog/infrastructure/prisma-commission-offers.reader';
 import { PrismaOfferPrimaryCategoriesReader } from '../../src/modules/catalog/infrastructure/prisma-offer-primary-categories.reader';
 import { PrismaOfferRepository } from '../../src/modules/catalog/infrastructure/prisma-offer.repository';
 import { PrismaProductRepository } from '../../src/modules/catalog/infrastructure/prisma-product.repository';
@@ -362,7 +365,7 @@ describe.each(TEST_MARKETS)('catalog offer primary categories in market %s (data
     );
     const long = await product(
       market,
-      { ...first, then: Array.from({ length: 22 }, () => ({ primary: chosen })) },
+      { ...first, then: Array.from({ length: REVISIONS_BACK + 2 }, () => ({ primary: chosen })) },
       seller,
     );
     for (const productId of [edited, saved, long]) await offer(market, productId, seller);
