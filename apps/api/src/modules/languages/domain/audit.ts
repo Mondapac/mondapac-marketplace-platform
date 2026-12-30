@@ -1,4 +1,5 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
+import { FIXED_LISTS } from '../../../platform/languages/fixed-list-coverage';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
 import { LEGAL_PAGES } from './publish-gate';
 import { AUTHOR_KINDS, KEY_KINDS, TRANSLATION_STATUSES } from './translation';
@@ -255,6 +256,34 @@ export const NativeReviewSigned = defineAuditAction({
   after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES) },
 });
 
+/**
+ * Names of the fixed lists (categories, attributes, values, tags, certificate types) got the flag "Needs
+ * human review" in a language: by an admin for one list, or by a load of AI drafts (ADR-0068 decision 5).
+ */
+export const FixedTextsFlagged = defineAuditAction({
+  action: 'languages.fixed-texts.flagged',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated', 'system'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    count: auditField.integer(),
+  },
+});
+
+/** A person read the flagged names of one fixed list and found them right: the flags are gone. */
+export const FixedTextsHumanReviewed = defineAuditAction({
+  action: 'languages.fixed-texts.human-reviewed',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    list: auditField.enumOf(FIXED_LISTS),
+    count: auditField.integer(),
+  },
+});
+
 /** The audit target type of a language on one panel; the target id is the panel row's id. */
 export const PANEL_LANGUAGE_TARGET = 'languages.panel-language';
 
@@ -333,6 +362,8 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   LegalSignOffAdded,
   SiteLegalSignOffAdded,
   NativeReviewSigned,
+  FixedTextsFlagged,
+  FixedTextsHumanReviewed,
   PanelLanguagePagesSeen,
   PanelLanguageStateChanged,
   TranslatorScopeSet,

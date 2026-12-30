@@ -7,6 +7,7 @@ export {
   type MailTextInForce,
   type PageTextSync,
 } from './languages.facade';
+export { FIXED_TEXT_FLAGS, type FixedTextFlags } from './fixed-text-flags';
 export type { TranslationCatalogue } from './translation-catalogue';
 export {
   LANGUAGES_LANGUAGE_MANAGE,

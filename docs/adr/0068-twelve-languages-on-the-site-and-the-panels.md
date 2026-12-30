@@ -93,6 +93,9 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      reviewed: a specialist translator does that in a later phase. The keys are a checked-in list
      (`HUMAN_REVIEW_KEYS`). Not changed: a person approves every draft, two people approve `consent.`,
      `cookies.` and `review-policy.`, the claim check, and the English source texts, which people write.
+     **The names of the fixed lists** (categories, attributes and their values, tags, certificate types) are live as soon as they
+     are saved and have no Draft. Their flag is kept in `languages.fixed_text_flags` for the words it was set on, so it goes
+     away when the words change. It stops nothing either.
    - **The words of the certificate types per language** (name, description, claim terms) are checked in too
      (`config/certification-seed/languages/`). The system writes them on every type that has no claim terms in the
      language, as a new published revision, and never over a person's (`addTypeLanguage`). More words only make the

@@ -2181,6 +2181,10 @@
     "rule": "anonymous"
   },
   {
+    "name": "languages.flag-fixed-texts-system",
+    "rule": "system"
+  },
+  {
     "name": "languages.read-catalogue-version",
     "rule": "anonymous"
   },

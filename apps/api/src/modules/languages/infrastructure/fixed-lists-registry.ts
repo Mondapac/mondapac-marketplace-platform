@@ -5,13 +5,14 @@ import {
   type FixedListCount,
   type FixedListCoverageRegistry,
   type FixedListCoverageSource,
+  type FixedListText,
 } from '../../../platform/languages/fixed-list-coverage';
 import type { FixedListsReader } from '../application/ports/fixed-lists';
 
 /**
  * The owners of fixed lists, bound at start by `LanguagesGateBindingModule` (catalog,
  * certification). Asks every source; a source that fails, or a list no source counts, makes the
- * answer null: the gate's fixed-lists check is then not done (fail closed). Counts only.
+ * answer null: the gate's fixed-lists check is then not done (fail closed).
  */
 export class FixedListsRegistry implements FixedListCoverageRegistry, FixedListsReader {
   readonly #logger = new Logger('FixedListsRegistry');
@@ -22,16 +23,33 @@ export class FixedListsRegistry implements FixedListCoverageRegistry, FixedLists
     this.#sources.push(source);
   }
 
-  async count(market: MarketContext, language: string): Promise<readonly FixedListCount[] | null> {
-    const counted = new Set(this.#sources.flatMap((source) => source.lists));
-    if (!FIXED_LISTS.every((list) => counted.has(list))) return null;
+  count(market: MarketContext, language: string): Promise<readonly FixedListCount[] | null> {
+    return this.askAll(market, 'languages.fixed-lists-count-failed', (source) =>
+      source.count(market, language),
+    );
+  }
+
+  names(
+    market: MarketContext,
+    language: string,
+    original: string,
+  ): Promise<readonly FixedListText[] | null> {
+    return this.askAll(market, 'languages.fixed-lists-names-failed', (source) =>
+      source.names(market, language, original),
+    );
+  }
+
+  private async askAll<T>(
+    market: MarketContext,
+    failed: string,
+    ask: (source: FixedListCoverageSource) => Promise<readonly T[]>,
+  ): Promise<readonly T[] | null> {
+    const bound = new Set(this.#sources.flatMap((source) => source.lists));
+    if (!FIXED_LISTS.every((list) => bound.has(list))) return null;
     try {
-      const answers = await Promise.all(
-        this.#sources.map((source) => source.count(market, language)),
-      );
-      return answers.flat();
+      return (await Promise.all(this.#sources.map(ask))).flat();
     } catch {
-      this.#logger.warn({ msg: 'languages.fixed-lists-count-failed', marketId: market.marketId });
+      this.#logger.warn({ msg: failed, marketId: market.marketId });
       return null;
     }
   }

@@ -12,6 +12,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'languages.gate-not-ready': 'gate-not-ready',
   'languages.native-reviewer-cannot-publish': 'native-reviewer',
   'languages.native-review-missing': 'native-review-missing',
+  'languages.fixed-lists-unavailable': 'unavailable',
+  'languages.fixed-texts-changed': 'fixed-texts-changed',
   'languages.native-review-done': 'native-review-done',
   'languages.publisher-cannot-sign': 'publisher-cannot-sign',
   'languages.legal-english-missing': 'legal-english-missing',

@@ -25,6 +25,8 @@ import {
   type SignOffRepository,
 } from '../application/ports/sign-off.repository';
 import { FixedListsRegistry } from './fixed-lists-registry';
+import { FIXED_TEXT_FLAG_REPOSITORY } from '../application/ports/fixed-text-flags';
+import { PrismaFixedTextFlagRepository } from './prisma-fixed-text-flag.repository';
 import { LEGAL_PAGE_ENGLISH } from '../../../platform/languages/legal-page-english';
 import { LEGAL_PAGES_READER } from '../application/ports/legal-pages';
 import { LegalPagesRegistry } from './legal-pages-registry';
@@ -181,6 +183,11 @@ export const languagesProviders: readonly FactoryProvider[] = [
     inject: [OBJECT_STORE, MALWARE_SCANNER],
     useFactory: (store: ObjectStore, scanner: MalwareScanner): SignOffFiles =>
       new ObjectSignOffFiles(store, scanner),
+  },
+  {
+    provide: FIXED_TEXT_FLAG_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService) => new PrismaFixedTextFlagRepository(prisma),
   },
   {
     // One registry: the binding module binds the owners of fixed lists; the gate reads it.

@@ -3,6 +3,7 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type { LegalSignOffRecord } from '../../src/modules/languages/application/ports/sign-off.repository';
+import { PrismaFixedTextFlagRepository } from '../../src/modules/languages/infrastructure/prisma-fixed-text-flag.repository';
 import { PrismaSignOffRepository } from '../../src/modules/languages/infrastructure/prisma-sign-off.repository';
 import { PrismaCatalogFixedLists } from '../../src/modules/catalog/infrastructure/prisma-catalog-fixed-lists';
 import { PrismaCertificationFixedLists } from '../../src/modules/certification/infrastructure/prisma-certification-fixed-lists';
@@ -177,6 +178,78 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
       expect(count.translated).toBeGreaterThanOrEqual(0);
       expect(count.translated).toBeLessThanOrEqual(count.total);
     }
+  });
+
+  it('names what it counts, with the word of the default language beside it', async () => {
+    const sources = [
+      new PrismaCatalogFixedLists(db.service, db.unitOfWork),
+      new PrismaCertificationFixedLists(db.service, db.unitOfWork),
+    ];
+    for (const language of ['en', 'fa']) {
+      const counts = (
+        await Promise.all(sources.map((source) => source.count(market, language)))
+      ).flat();
+      const names = (
+        await Promise.all(sources.map((source) => source.names(market, language, 'en')))
+      ).flat();
+      for (const { list, translated } of counts) {
+        expect([list, names.filter((name) => name.list === list).length]).toEqual([
+          list,
+          translated,
+        ]);
+      }
+      expect(new Set(names.map((name) => name.ref)).size).toBe(names.length);
+      if (language === 'en') {
+        expect(names.length).toBeGreaterThan(0);
+        for (const { name, original } of names) expect(original).toBe(name);
+      }
+      // Every ref the owners make fits the CHECK of the flags' table.
+      const flags = new PrismaFixedTextFlagRepository(db.service);
+      value(
+        await inUnit(market, async () => {
+          const rows = names.map(({ ref }) => ({ ref, textHash: 'abcdef012345' }));
+          await flags.put(market, 'zz', rows, T0);
+          await flags.remove(
+            market,
+            'zz',
+            rows.map(({ ref }) => ref),
+          );
+        }),
+      );
+    }
+  });
+
+  it('keeps one flag per name, in its own Market and language only', async () => {
+    const flags = new PrismaFixedTextFlagRepository(db.service);
+    const list = async (target: MarketContext, language: string) =>
+      value(await inUnit(target, () => flags.list(target, language)));
+    const put = (ref: string, textHash: string, language = 'qa') =>
+      inUnit(market, () => flags.put(market, language, [{ ref, textHash }], T0));
+
+    value(await put('category:fish', 'aaaaaaaaaaaa'));
+    value(await put('value:food-contains/peanut', 'bbbbbbbbbbbb'));
+    value(await put('category:fish', 'cccccccccccc'));
+    expect(await list(market, 'qa')).toEqual([
+      { ref: 'category:fish', textHash: 'cccccccccccc' },
+      { ref: 'value:food-contains/peanut', textHash: 'bbbbbbbbbbbb' },
+    ]);
+    expect(await list(market, 'qb')).toEqual([]);
+    expect(await list(other, 'qa')).toEqual([]);
+
+    value(await inUnit(other, () => flags.remove(other, 'qa', ['category:fish'])));
+    value(await inUnit(market, () => flags.remove(market, 'qa', ['value:food-contains/peanut'])));
+    expect(await list(market, 'qa')).toHaveLength(1);
+
+    for (const [ref, hash] of [
+      ['seller:x', 'aaaaaaaaaaaa'],
+      ['category:with space', 'aaaaaaaaaaaa'],
+      ['category:fish2', 'NOT-A-HASH'],
+    ] as const) {
+      await expect(put(ref, hash)).rejects.toThrow();
+    }
+    await expect(
+      sql.query(`UPDATE languages.fixed_text_flags SET ref = 'category:x'`),
+    ).rejects.toMatchObject({ code: DENIED });
   });
 
   it('counts the active customer accounts that keep a language, in this Market only', async () => {

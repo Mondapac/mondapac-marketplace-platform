@@ -621,7 +621,22 @@ there: the picker and the guest's cookie follow the published list. See
   `languages.native-review-missing` when it publishes an unsigned language.
 - **Rollback:** the panel, then the API and workers; the older version runs with the column in place. `down.sql` drops the flags for good:
   download the flagged texts first.
-- Fixed lists and certificate names have no draft state and get their flag in their own way (next part).
+
+### The names of the fixed lists
+- **What it is:** a row of `languages.fixed_text_flags` per Market, language and `ref` (`category:<slug>`, `attribute:<code>`,
+  `value:<attribute>/<value>`, `tag:<slug>`, `certificate:<code>`) with the fingerprint of the words that were flagged. The names stay in
+  `catalog` and `certification`, where a save is live at once. A flag counts only while the live name has those words, so an edit
+  or an import clears it and neither module has to tell this one. The same words written again have the flag again.
+- **Who sets it:** a load of AI drafts, once, through `FIXED_TEXT_FLAGS` (`flag(context, language, refs)`, system actor; refs without a name in
+  the language come back as `unknown`); or an admin with the approve key for a whole list, "Mark all to review", after an import of a file.
+- **Who clears it:** "Mark as reviewed" per list (approve key). The call carries the digest of the flagged names that were read;
+  409 `languages.fixed-texts-changed` when they moved.
+- **Where it shows:** Settings > Languages > a language, "Names that need human review": counts per list and an Excel file of the flagged
+  names. The names come from the owners through `FixedListCoverageSource.names`, read outside any unit; 503
+  `languages.fixed-lists-unavailable` when an owner cannot answer.
+- Refs hold slugs and codes, which never change for an entry. A flag of a retired entry stays as a row that nobody sees.
+- **Migration** `20261225195100`: a new table only. Order: the migration, every API and worker node, then the panel. `down.sql` drops the flags for good:
+  download the names first.
 
 ## AI drafts (translation plan 2.1, second part; ADR-0068 decision 5)
 - **What it is:** a translation with `author_kind = 'ai'`, a model and a run, no author account, always status

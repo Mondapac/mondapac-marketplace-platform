@@ -8,6 +8,7 @@ import { LanguagesPanel } from '../../src/languages/languages-panel.tsx';
 import { PanelLanguagePanel } from '../../src/languages/panel-language-panel.tsx';
 import {
   LANGUAGE_SURFACES,
+  type FixedTextFlags,
   type LanguageGate,
   type LanguageSurfaces,
   type MarketLanguage,
@@ -92,6 +93,21 @@ const readyGate: LanguageGate = {
   ready: true,
   checksLeft: 0,
   checks: gate.checks.map((check) => ({ ...check, done: check.required })),
+};
+const flags: FixedTextFlags = {
+  lists: [
+    { list: 'categories', translated: 206, flagged: 14, digest: 'aaaaaaaaaaaa' },
+    { list: 'attributes', translated: 42, flagged: 0, digest: null },
+    { list: 'attribute-values', translated: 1366, flagged: 1366, digest: 'bbbbbbbbbbbb' },
+    { list: 'tags', translated: 0, flagged: 0, digest: null },
+    { list: 'certificates', translated: 4, flagged: 4, digest: 'cccccccccccc' },
+  ],
+  texts: Array.from({ length: 14 }, (_, n) => ({
+    list: 'categories' as const,
+    ref: `category:fish-${n}`,
+    name: n % 2 === 0 ? 'ماهی و غذاهای دریایی' : 'شیر تازه و لبنیات',
+    original: n % 2 === 0 ? 'Fish and seafood' : 'Fresh milk and dairy',
+  })),
 };
 const place = (over: Partial<SurfaceState>): Partial<SurfaceState> => over;
 const row = (code: string, over: readonly Partial<SurfaceState>[]) => ({
@@ -206,6 +222,7 @@ createRoot(document.getElementById('root')!).render(
         <LanguagePanel
           initial={persian}
           initialGate={gate}
+          fixedTexts={flags}
           history={entries}
           csrfToken="tok"
           canManage
