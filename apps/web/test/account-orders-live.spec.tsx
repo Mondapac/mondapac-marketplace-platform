@@ -516,7 +516,7 @@ describe('order page', () => {
       const page = await mainWithContent();
       const line = await within(page).findByText(/^Please collect it by/u);
       expect(line.textContent).toMatch(
-        /^Please collect it by Fri, Jan 1, 2027, 3:00\sPM GMT\+10\. After that we cancel this part and refund you in full\.$/u,
+        /^Please collect it by Fri, Jan 1, 2027, 3:00\sPM\sGMT\+10\. After that we cancel this part and refund you in full\.$/u,
       );
       cleanup();
       const open = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;

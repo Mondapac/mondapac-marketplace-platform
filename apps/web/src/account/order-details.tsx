@@ -28,7 +28,7 @@ import {
   type RenewOutcome,
 } from './account-state.tsx';
 import { BuyAgain } from './orders.tsx';
-import { ltr } from '../i18n/bidi.ts';
+import { isolate, ltr } from '../i18n/bidi.ts';
 import { toCollect } from './live-orders.ts';
 import { reviewLinkOf, type PendingOrder } from '../reviews/reviews-model.ts';
 import { usePendingOrders } from '../reviews/use-reviews.ts';
@@ -237,7 +237,7 @@ export function OrderDetails({
               <Icon name="clock" />
               <span>
                 {t('order.collect-by', {
-                  when: formatDeadline(part.collectBy, locale, marketTimezone),
+                  when: isolate(formatDeadline(part.collectBy, locale, marketTimezone), locale),
                 })}
               </span>
             </p>

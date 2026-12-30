@@ -6,9 +6,9 @@ describe('formatDeadline', () => {
 
   it("gives the day and time in the Market's zone, whatever the viewer's zone", () => {
     expect(formatDeadline(at, 'en-AU', 'Australia/Brisbane')).toMatch(
-      /^Fri,? 1 Jan 2027,? (?:at )?6:30\sam AEST$/u,
+      /^Fri,? 1 Jan 2027,? (?:at )?6:30\sam\u00a0AEST$/u,
     );
-    expect(formatDeadline(at, 'en', 'Etc/UTC')).toMatch(/^Thu, Dec 31, 2026, 8:30\sPM UTC$/u);
+    expect(formatDeadline(at, 'en', 'Etc/UTC')).toMatch(/^Thu, Dec 31, 2026, 8:30\sPM\u00a0UTC$/u);
   });
 
   it('keeps Latin digits and the Gregorian calendar in Persian', () => {

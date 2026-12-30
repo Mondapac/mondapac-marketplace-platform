@@ -22,7 +22,7 @@ export function formatInstantDay(
 
 /**
  * The day and time of an instant with its zone, for a deadline a buyer must keep ("Fri, 1 Jan 2027,
- * 3:00 pm AEST").
+ * 3:00 pm AEST"). The zone never stands alone on a new line.
  */
 export function formatDeadline(iso: string, locale: string, timeZone: string): string {
   return new Intl.DateTimeFormat(dateLocale(locale), {
@@ -34,7 +34,12 @@ export function formatDeadline(iso: string, locale: string, timeZone: string): s
     minute: '2-digit',
     timeZone,
     timeZoneName: 'short',
-  }).format(new Date(iso));
+  })
+    .formatToParts(new Date(iso))
+    .map(({ value }, at, parts) =>
+      parts[at + 1]?.type === 'timeZoneName' ? value.replace(/ $/u, '\u00a0') : value,
+    )
+    .join('');
 }
 
 /** Whether text is an IANA time zone this runtime knows (`Australia/Brisbane`). */
