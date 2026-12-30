@@ -1,7 +1,7 @@
 import { PageHeader } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { DocumentActions } from '../orders/document-actions.tsx';
-import { ANSWERS_HREF, TOPICS } from './answers-types.ts';
+import { ANSWERS_HREF, TAX_TOPICS } from './answers-types.ts';
 
 /** One question of the printed list, from the message catalogue. */
 interface Question {
@@ -10,7 +10,7 @@ interface Question {
 }
 
 /**
- * The questions for the tax adviser, one part per topic, with sample amounts and room for the answer.
+ * The questions for the tax adviser, one part per tax topic, with sample amounts and room for the answer.
  * It goes to somebody outside the platform, so it holds no answer and no data of the Market.
  */
 export function QuestionList() {
@@ -39,7 +39,7 @@ export function QuestionList() {
             </div>
           ))}
         </dl>
-        {TOPICS.map((topic, i) => (
+        {TAX_TOPICS.map((topic, i) => (
           <section
             key={topic}
             className="flex flex-col gap-4 border-t border-line pt-4 print:border-0"

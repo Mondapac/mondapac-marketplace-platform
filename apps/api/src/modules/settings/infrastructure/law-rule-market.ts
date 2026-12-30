@@ -36,6 +36,8 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const applications = sellers?.applicationRetention;
   const [taxableAmount, commissionTax] = [tax?.platformDiscountEffect, tax?.commissionTaxMethod];
   const warning = tax?.sellerRegistrationWarning;
+  // Left out means on (ADR-0073 decision 3.4): only a Market that says off lets an unsettled seller sell.
+  const { enforced = true, difference = 'warn' } = sellers?.taxRegistrationGate ?? {};
   return {
     currency,
     timeZone,
@@ -78,6 +80,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'seller-registration-warning': warning ?? null,
       'seller-terms-acceptance': SELLER_TERMS,
       'buyer-terms-notice': notifications?.termsPage === undefined ? null : BUYER_TERMS,
+      'buying-gate': { gate: enforced ? 'on' : 'off', difference },
     },
   };
 }

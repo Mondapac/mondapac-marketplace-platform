@@ -1,7 +1,7 @@
 ---
 title: Sellers closed for buying
 description: See which sellers buyers cannot buy from because their GST status is not settled, and open them again.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 sources:
   - apps/admin/messages/en.json#sellers.tax
   - apps/admin/messages/en.json#tax-settings.readiness
@@ -11,7 +11,7 @@ sources:
   - apps/api/src/modules/sellers/domain/buying-gate.ts
 offByDefault:
   switch: The rule that closes a store for buying
-  where: sellers.taxRegistrationGate.enforced in config/markets/AU.json. A Market file without this line has the rule on.
+  where: Settings, Rules, Sellers closed for buying over GST. It starts as "Buyers can buy".
   before:
     - The tax adviser has confirmed how sellers who are not registered for GST may sell (topic unregistered-sellers)
     - "Settings, Tax settings: you have checked the sellers counted in the row Sellers closed for buying"
@@ -42,7 +42,7 @@ A status that was settled can differ from the register at a later check. The pla
 - <i class="i-users"></i> **The seller gets** one email, and sees a warning on its **Dashboard** until the status is settled.
 - <i class="i-clipboard"></i> **The number of days** is in **Tax settings**, **Time to settle a GST difference**. A date already given does not move.
 
-Whether such a difference only warns or closes the store at the date is a rule of the market. In Australia it only warns. Australia has no register lookup yet, so no difference is found there for now.
+Whether such a difference only warns or closes the store at the date is set in the rule, under **When the register shows something else later**. It starts as **Only warn the seller**, the lawyer's answer. Australia has no register lookup yet, so no difference is found there for now.
 
 Two kinds of store stay closed while the rule is on, whatever the register shows: one whose status was never settled, and one that is not registered for GST. The sellers of these stores see that reason instead of the warning. While the rule is off, they get the warning too if the register differs.
 
@@ -59,7 +59,16 @@ Buyers never see the reason. The seller sees it on its **Dashboard**, with what 
 
 ## While the rule is off
 
-Nothing closes. Sellers see only the warning about a different answer in the register. The page of a seller that would close says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It is a number: open a seller to see its reason. It stays open, also when the number is 0, because real sales need the rule. A release turns the rule on; no button does.
+Nothing closes. Sellers see only the warning about a different answer in the register. The page of a seller that would close says "The rule that closes a store for buying is off in this market" and what the rule would do. In **Tax settings**, the row **Sellers closed for buying** says how many stores would close. It is a number: open a seller to see its reason. It stays open, also when the number is 0, because real sales need the rule. 
+
+## Turn the rule on or off
+
+1. Open **Settings**, then **Rules** under **Law & tax**. Select **Change** in the row **Sellers closed for buying over GST**.
+2. Choose **Buyers can't buy**. Leave the second choice on **Only warn the seller**: before you choose **Stop buying after the date**, the Seller terms must change, because they promise that sales stay open.
+3. Choose a day at least 3 days ahead and select **Check change**. You see how many approved sellers buyers could not buy from if it started today.
+4. Write a reason, select **Schedule** and enter your two-step code. If a second admin is needed, send it for approval instead. Tell those sellers before the day comes.
+
+To turn the rule off, choose **Buyers can buy**. This can start at once. The other admins get a notice of every change. See [Law and tax rules](/admin/settings/law-and-tax-rules/).
 
 ## Example
 

@@ -399,6 +399,25 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('reduces');
   });
 
+  it('tells the other admins of every change of the buying rule, also of one without notice', async () => {
+    const change = (gate: string, startsOn: string | null, followsId: string | null) => ({
+      ...{ rule: 'buying-gate', values: { gate, difference: 'warn' }, followsId },
+      ...(startsOn === null ? { startsNow: true } : { startsNow: false, startsOn }),
+    });
+    const decided = (decision: string) => [{ payload: { rule: 'buying-gate', decision } }];
+    const before = starting['buying-gate']?.gate;
+    let last: string | null = null;
+    if (before !== 'on') last = await scheduled(change('on', day(10), null));
+    outbox.appended.length = 0;
+    // Opening needs no notice. Cancelling it leaves stores closed, so it is told as well.
+    const off = await scheduled(change('off', day(12), last));
+    expect(outbox.appended).toMatchObject(decided('scheduled'));
+    outbox.appended.length = 0;
+    codes = [`settings.law-rule.cancel ${off}`];
+    expect(await cancel(off)).toEqual(ok({ id: off }));
+    expect(outbox.appended).toMatchObject(decided('cancelled'));
+  });
+
   it('changes how the tax on the commission is worked out, from its day on', async () => {
     const system = testCallContext(market, 'system', 'law-rules-job-0003');
     const read = async () => {

@@ -28,7 +28,7 @@ import { plainProductName, popupTextPrefix, popupWordsIn } from '../domain/popup
 import { wireOfferLine, type WireOfferLine } from '../domain/slider-public';
 import type { PopupOfferFacts } from './ports/popup-offers';
 import { campaignShowings, popupRef } from './campaign-display';
-import { signUpFormsOn } from './guest-sign-up-forms';
+import { signUpFormsOn, withSignUpForms } from './guest-sign-up-forms';
 import { isApprovedOffer } from './popup-sign-up-offer';
 import { chainOf } from './public-slide-flow';
 import { libraryImageOf, slideImagePath } from './slide-images/slide-image';
@@ -380,15 +380,16 @@ export function publishedPopupOf(
 }
 
 async function readPublishedPopup(
-  deps: PublishedPopupDependencies,
+  ports: PublishedPopupDependencies,
   context: CallContext,
   input: unknown,
 ): Promise<Result<PublishedPopupAnswer, PublicPopupFailure>> {
   const parsed = parsePopupAsk(input);
   if (!parsed.ok) return err({ code: 'validation.failed', fields: parsed.problems });
+  const deps = await withSignUpForms(ports, context);
   const ask = parsed.value;
   const now = deps.clock.now();
-  const signUpForms = signUpFormsOn(deps, context);
+  const signUpForms = signUpFormsOn(deps);
 
   // 1. Our own rows, in one read-only unit of the request's Market.
   const read = await deps.unitOfWork.run<

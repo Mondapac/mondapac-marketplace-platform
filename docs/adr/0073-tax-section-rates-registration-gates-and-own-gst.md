@@ -7,12 +7,15 @@ confirms sensitive changes with a two-step code and a reason; Mondapac's GST and
 reported apart. Every rule marked **assumption** waits for the registered tax adviser's written answer.
 This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
 **Superseded in part by:** ADR-0076 (2026-12-26; decision 6.2: the invoice limits are a law and tax rule an admin
-changes, the Market file holds their starting value).
+changes, the Market file holds their starting value; decisions 3.4 and 3.8: so is the switch of the buying gate, see the
+addendum of 27 December 2026).
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
 **Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
 show a warning, and sales stay open."): decision 3.8 is new, and a later difference with the register only warns
 unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mohammad and Reza.
+**Amended:** 2026-12-27, on the project owner's order that legal locks are opened in the panel too: decision 4.6 is
+new, and decision 4.5 counts the tax adviser's topics alone.
 **Answers without amending:** ADR-0026 decisions 6 and 9 (decision 6 below).
 **Changes:** `docs/design/domain/tax.md` 2.3, 3.1, 4.1 to 4.5, 4.7, 4.9 to 4.11, 5 to 8,
 10, 13.1, 14 and 15.4.
@@ -160,7 +163,7 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
    | `memberships`: buyer plans | both `platform-discounts` and `gifts-and-credit` |
 
    A reader with more than one subject needs all its topics.
-5. **Real payments** open only when every topic is open (tax design 13.1) and the switch of 3.4 is on.
+5. **Real payments** open only when every topic of the tax adviser is open (tax design 13.1) and the switch of 3.4 is on.
    Checkout accepts only test keys today. The PR that changes this keeps a lock in its place: start-up refuses
    a live key while the switch is off in a hosted Market, and with real payments checkout refuses when a
    seller's registration or Mondapac's status is unknown or cannot be read, or when a topic that decides the
@@ -170,6 +173,17 @@ unless the Market says otherwise (decisions 3.1 and 3.6). Reviewed by Hassan, Mo
    on. Without it, or if it cannot be read, checkout refuses real payments. A topic that closes later does not
    withdraw it; the checks above then apply. Test mode comes only from the server's validated payment key,
    never from a request; what is not proven to be test is real.
+6. **The lawyer's topics** stand beside the tax adviser's, with the same record, reason, two-step code and rule
+   about a second admin: `guest-sign-up-forms`, `push-marketing` and `google-one-tap`. Each replaces a switch
+   of the Market file, which is gone, so no release is needed to open or close one. Other modules ask through a
+   platform port (`LEGAL_TOPIC_GATE`), not the contract of 4.3, because `tax` imports `identity`. No answer or a
+   failed read is closed, for jobs too. An answer is the lawyer's word, not a technical check: what must be ready before
+   it (bot protection, keys, a trial) is named on the page. A feature an admin already switches in the panel
+   (seller sign-up, the food barcode source) gets no second lock here. `google-one-tap` has no switch of its
+   own: opening it starts the feature where Google sign-in is on. It is **on hold** in code at first: since Connections an admin
+   can save another Google client, and until that client is pinned a credential collected on another website could sign in here. So is `push-marketing`, until the
+   consent records which limits the buyer saw. The three flags were off in every Market, so
+   they go in the same change as their readers move, unlike 4.4.
 
 ### 5. Who supplies the delivery (assumption)
 1. Delivery **booked by Mondapac** is Mondapac's supply. Its GST follows Mondapac's status, never the
@@ -501,6 +515,21 @@ Tax section PR 2.3.
    is in no total. Whether it is owed stays a question for the adviser.
 4. **The dashboard shows the same figure** through `ReportingKpiFacade.marketplaceOwnTax`, under the page's own protected key. A
    contract test names its one caller.
+## Addendum of 27 December 2026: the buying gate is a rule an admin changes (ADR-0076)
+This changes where decisions 3.4 and 3.8 are read, not what they say. Decision 6.2 is unchanged for the rest.
+1. Whether the gate is on, and whether a later difference warns or closes, are the two values of the law and tax
+   rule `buying-gate`. `sellers.taxRegistrationGate` of the Market file is its starting value; missing still means on
+   and `warn`.
+2. A change that can close more sellers (switching on, or `close` while on) waits 72 hours, so that sellers can be told and
+   a mistake stopped. Before it is confirmed the admin sees how many approved sellers would close today. A change that
+   opens sellers can start at once: it ends a wrong closing. Only what replaces a version that cannot be read
+   waits 72 hours whatever it does (ADR-0076 point 3.3). The other admins get a bell notice of every change.
+3. When the rule cannot be read, `sellers` keeps the last good answer, so nobody closes because of the fault. The one
+   exception is a process that never read it: it takes on and `warn`, so sellers without a settled answer are closed for
+   its requests until the rule can be read. In a Market without a register lookup that can be most sellers. Jobs and events never act
+   on either guess: they get `sellers.unavailable` and try again, and the job that tells `search` waits.
+4. `close` still needs new Seller terms first (point 3.8); the page says so next to the choice, and the platform cannot check it.
+5. The gate being on is not the approval of real payments (decision 4.5), and nothing is switched on by this change.
 
 ## Note of 30 December 2026 (PR 3.5, tax invoices for the commission)
 

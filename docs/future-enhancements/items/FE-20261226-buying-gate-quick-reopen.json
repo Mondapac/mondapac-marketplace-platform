@@ -5,7 +5,7 @@
   "desc": "The sweep of the buying gate runs every five minutes and compares with the state it saw last. A seller that is settled between two sweeps (for example a new seller that was confirmed before its first sweep) sends no event, so an Offer that search dropped meanwhile stays out of the lists until its next event or the six-hourly rebuild. Append sellers.buying-gate-changed.v1 in the unit that settles a standing. Cart and checkout are not affected.",
   "src": "Reviews of tax section PR 0.6 (PR 2563), docs/modules/sellers/notes.md",
   "date": "2026-12-26",
-  "trig": "Before sellers.taxRegistrationGate.enforced is turned on in a Market",
+  "trig": "Before the rule Sellers closed for buying over GST (buying-gate) is switched on in a Market",
   "prio": "پایین",
   "status": "موکول"
 }

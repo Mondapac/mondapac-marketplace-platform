@@ -124,8 +124,8 @@ sale and refund".
 ## Buying closes until a seller's registration is settled (tax section PR 0.6, 26 Dec 2026)
 
 - `sellers` decides it and `tax` knows nothing of it: docs/modules/sellers/notes.md, "Closed for buying until the GST status is
-  settled". The Market files of AU and ZZ say
-  `sellers.taxRegistrationGate.enforced: false`; a Market file without the line has the rule ON.
+  settled". It is the law and tax rule
+  `buying-gate`, off at the start in AU and ZZ; the topic `unregistered-sellers` counts as in use while it is on.
 - No event is sent when the adviser topic `unregistered-sellers` changes: the sweep sees it within 5 minutes.
 - **For PR 1.2:** the monthly check writes the standing; nothing has to tell the gate.
 
@@ -152,6 +152,10 @@ sale and refund".
   | `promotions`: gifts with purchase, codes in a batch (points, apology and invite coupons too) | `platform-discounts` and `gifts-and-credit` |
   | `promotions`: a coupon for a free delivery (points); `memberships` | these two and `platform-free-delivery` |
 
+- **The lawyer's topics** (`guest-sign-up-forms`, `push-marketing`, `google-one-tap`; ADR-0073 decision 4.6) are read
+  through the platform port `LEGAL_TOPIC_GATE` (`src/platform/market-config/legal-topics.ts`), which this module
+  answers (`AdviserLegalTopics`): closed without an answer and on a fault. Readers: `storefront`, `notifications`,
+  `identity`. The readiness list of Tax settings and the question list leave them out.
 - **A fault is not a "no".** `tax.unavailable`: a request does as if the topic were closed, a job tries again and
   remembers nothing.
 - **The recorded answer is the only lock.** `promotions.gstRulingConfirmed` of the Market file is gone (john, 27 Dec 2026):
@@ -161,7 +165,9 @@ sale and refund".
   opens something not settled yet stays closed although its answer is confirmed, and the page says "On hold". Today
   `platform-free-delivery`: the adviser did not answer how GST counts on a delivery that Mondapac pays, and checkout has no
   rule for it. The PR that takes the topic off both lists makes sure of that answer and builds the rule; a confirmed answer recorded meanwhile then opens the topic. The admin was told so when
-  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built. It never holds
+  recording it. Also `seller-points` (ADR-0081), until the document a shop gets for its extra points is built, and
+  `google-one-tap`, until the Google client is pinned (FE-20261227-connections-one-tap-pinned-client), and
+  `push-marketing`, until the consent records which limits the buyer saw (FE-20261226-push-consent-shown-limits). It never holds
   back real payments (ADR-0073 decision 4.5).
 - **Before the release that split the topic** (free delivery on its own): no Market may hold a recorded, confirmed
   answer on `platform-discounts` in `tax.adviser_answers`, or discounts open while old workers still run. Record it after

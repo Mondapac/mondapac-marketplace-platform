@@ -57,7 +57,9 @@ export class SweepBuyingGate extends UseCase<void, SweptBuyingGate, never> {
   protected async handle(context: CallContext): Promise<Result<SweptBuyingGate, never>> {
     const { market } = context;
     const { unitOfWork, buyingGateStates, buyingGatePolicy, sellingFacts } = this.deps;
-    const enforced = buyingGatePolicy.enforced(market);
+    const rule = await buyingGatePolicy.read(context);
+    // Nothing is stored or announced on a guess: the job fails, and its next run tries again.
+    if (!rule.fresh) throw new Error('the rule of the buying gate cannot be read');
     const counts = { sellers: 0, closed: 0, opened: 0, failed: 0 };
     let after: Id<'Seller'> | null = null;
     for (;;) {
@@ -80,7 +82,7 @@ export class SweepBuyingGate extends UseCase<void, SweptBuyingGate, never> {
       );
       if (!read.ok) return read;
       const { sellerIds, states, facts } = read.value;
-      const gate = enforced ? await readBuyingGate(this.deps, context, sellerIds) : null;
+      const gate = rule.enforced ? await readBuyingGate(this.deps, context, sellerIds, rule) : null;
       const stopped = await stoppedByTerms(
         this.deps.termsPolicy,
         context,

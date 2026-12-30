@@ -20,7 +20,7 @@ in Market configuration).
 ### 1. One registry, one table
 1. A **rule** is a named set of values, declared in `settings/domain/law-rules.ts` with the limits of each value. The
    first are `invoice-limits`, `tax-year` and `tax-status-evidence`; `platform-discount-tax`, `commission-tax` and `commission-returned`
-   followed (ADR-0073, addendum of 2026-12-26 and note on PR 3.4), then `seller-registration-warning` (its addendum of 2026-12-27). A value is a whole number or one of a few named options, each built in code.
+   followed (ADR-0073, addendum of 2026-12-26 and note on PR 3.4), then `seller-registration-warning` and `buying-gate` (its addenda of 2026-12-27). A value is a whole number or one of a few named options, each built in code.
 2. `settings.law_rule_versions` holds one row per change: the whole rule, from a start on. "In force" is worked out,
    never stored. One CHECK per rule holds the names and limits of the registry; a database test compares the two.
 3. The live versions of a rule are one chain: each names the one it follows and starts after it.
@@ -54,7 +54,8 @@ in Market configuration).
    there. One admin may do that, also while a second one is required (not when a version cannot be read, point 4), and every
    admin is told.
 3. What replaces a version that cannot be read needs the longest notice of its rule.
-4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled.
+4. Every admin who may change rules gets a bell notice when one of these is scheduled or cancelled. A rule whose every
+   change matters to them says so (`alwaysTold`), like `buying-gate`: also switching it off, or cancelling that.
    A proposal of a second-admin step rings it too, so that somebody approves it.
    Cancelling where a version cannot be read is possible at once, and counts as one of these.
 

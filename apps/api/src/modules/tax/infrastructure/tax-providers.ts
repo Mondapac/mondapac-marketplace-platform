@@ -128,7 +128,8 @@ export const taxProviders: readonly FactoryProvider[] = [
   },
   {
     provide: ADVISER_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): AdviserPolicy => new ConfigAdviserPolicy(markets),
+    inject: [MarketRegistry, SETTINGS_FACADE],
+    useFactory: (markets: MarketRegistry, settings: SettingsFacade): AdviserPolicy =>
+      new ConfigAdviserPolicy(markets, settings),
   },
 ];

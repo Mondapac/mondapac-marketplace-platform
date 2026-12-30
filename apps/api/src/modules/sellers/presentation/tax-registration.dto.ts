@@ -266,6 +266,11 @@ export class TaxRegistrationAppliedBody {
   @ApiProperty() ordersAffected!: number;
 }
 
+export class TaxReadinessClosedWhenBody {
+  @ApiProperty({ description: 'While an overdue difference only warns.' }) warn!: number;
+  @ApiProperty({ description: 'While an overdue difference closes.' }) close!: number;
+}
+
 export class TaxReadinessBody {
   @ApiProperty({ description: 'The approved sellers of the Market.' }) approved!: number;
   @ApiProperty({ description: 'Of them, those the register says something else about.' })
@@ -278,6 +283,10 @@ export class TaxReadinessBody {
     description: 'Of them, those closed for buying, or that would be while `enforced` is false.',
   })
   closed!: number;
+  @ApiProperty({
+    description: 'The same count for each answer to what an overdue difference does.',
+  })
+  closedWhen!: TaxReadinessClosedWhenBody;
   @ApiProperty({ description: 'Whether this Market closes sellers without a settled answer.' })
   enforced!: boolean;
 }

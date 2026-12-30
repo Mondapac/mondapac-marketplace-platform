@@ -1,5 +1,4 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { BuyingGateRules } from '../../domain/buying-gate';
 import type { IdentifierIndexKey } from '../../domain/business-identifier';
 import type { TaxRegistrationPeriod } from '../../domain/tax-registration';
 import type { TaxReport, TaxReportClosing } from '../../domain/tax-report';
@@ -59,8 +58,11 @@ export interface TaxReadiness {
   readonly differs: number;
   /** Never settled by the register or an admin, or no answer is in force at all. */
   readonly notChecked: number;
-  /** Closed for buying where the gate is enforced, whether or not it is (ADR-0073 decision 3). */
-  readonly closed: number;
+  /**
+   * Closed for buying where the gate is enforced, whether or not it is (ADR-0073 decision 3), for each
+   * answer to what an overdue difference does: an admin sees both before the rule changes.
+   */
+  readonly closedWhen: { readonly warn: number; readonly close: number };
 }
 
 /**
@@ -84,7 +86,7 @@ export interface TaxRegistrationStore {
   readiness(
     market: MarketContext,
     now: Temporal.Instant,
-    rules: BuyingGateRules,
+    unregisteredMaySell: boolean,
   ): Promise<TaxReadiness>;
 
   addDraft(market: MarketContext, draft: TaxRegistrationDraft): Promise<void>;

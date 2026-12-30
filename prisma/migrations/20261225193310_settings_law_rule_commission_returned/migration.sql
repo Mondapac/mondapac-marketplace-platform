@@ -9,7 +9,7 @@ BEGIN;
 ALTER TABLE "settings"."law_rule_versions"
   DROP CONSTRAINT "law_rule_versions_rule_check",
   ADD CONSTRAINT "law_rule_versions_rule_check" CHECK (
-    "rule" IN ('area-waiting-list', 'behaviour', 'buyer-terms-notice', 'commission-returned',
+    "rule" IN ('area-waiting-list', 'behaviour', 'buyer-terms-notice', 'buying-gate', 'commission-returned',
       'commission-tax', 'diet-reports', 'email-mark', 'invoice-limits', 'marketing-mail', 'plan-notice',
       'platform-discount-tax', 'points-notice', 'seller-applications', 'seller-registration-warning',
       'seller-terms-acceptance', 'sign-in-records', 'tax-status-evidence', 'tax-year',

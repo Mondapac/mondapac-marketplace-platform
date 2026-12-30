@@ -3,6 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { StorefrontPopupDuplicated, StorefrontPopupRestored } from '../domain/audit';
 import { copyName, copyWindow, draftOfVersion, type PopupDraftInput } from '../domain/popups';
 import { adminOf } from './page-flow';
+import { withSignUpForms } from './guest-sign-up-forms';
 import {
   insertNewPopup,
   invalidField,
@@ -51,7 +52,7 @@ async function sourceOf(
  * versions and approval stay with the source, which is only read.
  */
 export async function duplicatePopup(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
@@ -59,6 +60,7 @@ export async function duplicatePopup(
   if (admin === null) return err({ code: 'access.denied' });
   const id = popupIdOf(input?.popup);
   if (id === null) return err({ code: 'storefront.popup-not-found' });
+  const deps = await withSignUpForms(ports, context);
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
   const zone = deps.zones?.zoneOf(context.market.marketId) ?? 'UTC';
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
@@ -96,7 +98,7 @@ export async function duplicatePopup(
  * version and withdraws a submission; the draft it replaces stays in the versions.
  */
 export async function restorePopupVersion(
-  deps: StorefrontDependencies,
+  ports: StorefrontDependencies,
   context: CallContext,
   input: { readonly popup: unknown; readonly body: unknown },
 ): Promise<Result<PopupDetailView, PopupFailure>> {
@@ -106,6 +108,7 @@ export async function restorePopupVersion(
   if (typeof wanted !== 'number' || !Number.isInteger(wanted) || wanted < 1) {
     return err(invalidField('versionNo', wanted === undefined ? 'required' : 'format'));
   }
+  const deps = await withSignUpForms(ports, context);
   const stamp: PopupStamp = { at: deps.clock.now(), by: admin.accountId };
   return deps.unitOfWork.run<PopupDetailView, PopupFailure>(context.market, async () => {
     const locked = await lockForChange(deps, context, input.popup);

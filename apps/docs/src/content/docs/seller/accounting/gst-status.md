@@ -8,7 +8,7 @@ sources:
   - apps/api/src/modules/sellers/domain/buying-gate.ts
 offByDefault:
   switch: The rule that closes a store for buying
-  where: sellers.taxRegistrationGate.enforced in config/markets/AU.json. A release turns it on, not the panel.
+  where: Settings, Rules, Sellers closed for buying over GST in the admin panel.
   before:
     - The tax adviser has answered in writing how sellers who are not registered for GST may sell
     - Every approved seller has a settled GST status, or knows that the store will close

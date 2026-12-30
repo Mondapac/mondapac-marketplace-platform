@@ -78,10 +78,11 @@ export class OwnBuyingStatus extends UseCase<
     const owner = sellerActorOf(context);
     if (owner === null) return err({ code: 'access.denied' });
     try {
-      const enforced = this.deps.buyingGatePolicy.enforced(context.market);
+      const rule = await this.deps.buyingGatePolicy.read(context);
+      const { enforced } = rule;
       // The adviser's topic only closes, so a warning never depends on reading it.
       const deps = enforced ? this.deps : { ...this.deps, unregisteredTopic: NOT_ASKED };
-      const gate = await readBuyingGate(deps, context, [owner.sellerId]);
+      const gate = await readBuyingGate(deps, context, [owner.sellerId], rule);
       const { reason, difference, differenceCloses } = gate.get(owner.sellerId)!;
       if (enforced && reason !== null) {
         return ok({ state: 'closed', reason, settleBy: null, overdue: false, closes: false });

@@ -36,6 +36,9 @@ export class SellingEligibilitySystem extends UseCase<
   ): Promise<
     Result<SellingEligibilityAnswer, SellingEligibilityFailure | SellingEligibilityUnavailable>
   > {
-    return sellingEligibilityFor(this.deps, context, input.sellerIds, { faults: 'unavailable' });
+    return sellingEligibilityFor(this.deps, context, input.sellerIds, {
+      faults: 'unavailable',
+      only: input.only,
+    });
   }
 }

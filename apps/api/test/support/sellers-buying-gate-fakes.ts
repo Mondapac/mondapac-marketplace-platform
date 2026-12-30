@@ -4,6 +4,7 @@ import type {
   BuyingGateReader,
   BuyingGateState,
   BuyingGateStateRepository,
+  BuyingGateSwitch,
   UnregisteredSellersTopic,
 } from '../../src/modules/sellers/application/ports/buying-gate';
 import type { BuyingGateFacts } from '../../src/modules/sellers/domain/buying-gate';
@@ -48,12 +49,12 @@ export class InMemoryBuyingGate
     );
   }
 
-  enforced(): boolean {
-    return this.on;
-  }
+  /** False: the rule cannot be read, and the last good answer is given. */
+  fresh = true;
 
-  differenceCloses(): Promise<boolean> {
-    return Promise.resolve(this.closesForDifference);
+  read(): Promise<BuyingGateSwitch> {
+    const { on, closesForDifference, fresh } = this;
+    return Promise.resolve({ enforced: on, differenceCloses: closesForDifference, fresh });
   }
 
   /** `SellerTaxTopicsModule` binds the real reader at start; the fake keeps its own answer. */

@@ -2,9 +2,8 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { LinkTargets } from '../ports/link-secrets';
-import type { SignInMethodSwitches } from '../ports/sign-in-method-switches';
-import type { SignInProviderName, SignInProviders } from '../ports/sign-in-providers';
-import { oneTapClientIdFor } from '../social/one-tap';
+import type { SignInProviderName } from '../ports/sign-in-providers';
+import { oneTapClientIdFor, type OneTapGateDependencies } from '../social/one-tap';
 
 export interface DescribeSocialSignInOutput {
   /** The providers configured for the Market and switched on; empty hides every button. */
@@ -20,9 +19,7 @@ export interface DescribeSocialSignInOutput {
   readonly googleOneTapClientId: string | null;
 }
 
-export interface DescribeSocialSignInDependencies {
-  readonly signInProviders: SignInProviders;
-  readonly signInSwitches: SignInMethodSwitches;
+export interface DescribeSocialSignInDependencies extends OneTapGateDependencies {
   readonly targets: LinkTargets;
 }
 

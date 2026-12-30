@@ -550,7 +550,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
 
   it('counts approved sellers by where the answer in force stands for their number', async () => {
     const readiness = (unregisteredMaySell = false) =>
-      inUnit(() => store.readiness(market, NOW, { unregisteredMaySell, differenceCloses: false }));
+      inUnit(() => store.readiness(market, NOW, unregisteredMaySell));
     const before = await readiness();
     // Not approved: never counted.
     await newSeller();
@@ -570,7 +570,7 @@ describe.each(TEST_MARKETS)('sellers tax registration changes in market %s (data
       differs: before.differs + 1,
       notChecked: before.notChecked + 3,
       // Everybody but the seller whose answer agrees. The difference has no settled answer behind it.
-      closed: before.closed + 4,
+      closedWhen: { warn: before.closedWhen.warn + 4, close: before.closedWhen.close + 4 },
     });
 
     // The gate reads the same facts, one row per seller with a period in force.

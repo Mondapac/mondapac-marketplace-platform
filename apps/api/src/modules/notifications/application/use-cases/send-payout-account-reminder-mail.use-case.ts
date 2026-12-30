@@ -88,7 +88,7 @@ export class SendPayoutAccountReminderMail extends UseCase<
     const panelUrl = deps.policy.sellerSignInPage(market);
     if (panelUrl === null) return 'link.unconfigured';
     // Approved, not eligible to sell: a seller closed for buying may still be owed money.
-    const standing = await deps.sellers.sellingEligibility(context, [sellerId]);
+    const standing = await deps.sellers.sellingEligibility(context, [sellerId], 'approved');
     if (!standing.ok) {
       throw new Error(`payout-account-reminder-mail: eligibility: ${standing.error.code}`);
     }

@@ -11,6 +11,7 @@ import {
 import type {
   BuyingGatePolicy,
   BuyingGateReader,
+  BuyingGateSwitch,
   UnregisteredSellersTopic,
 } from '../ports/buying-gate';
 
@@ -24,13 +25,11 @@ export interface BuyingGateDependencies {
 
 /** What the rules need from outside: the adviser's topic and the Market's rule. Asked outside a unit. */
 export async function buyingGateRulesOf(
-  deps: Pick<BuyingGateDependencies, 'buyingGatePolicy' | 'unregisteredTopic'>,
+  deps: Pick<BuyingGateDependencies, 'unregisteredTopic'>,
   context: CallContext,
+  { differenceCloses }: BuyingGateSwitch,
 ): Promise<BuyingGateRules> {
-  return {
-    unregisteredMaySell: await deps.unregisteredTopic.isOpen(context),
-    differenceCloses: await deps.buyingGatePolicy.differenceCloses(context),
-  };
+  return { unregisteredMaySell: await deps.unregisteredTopic.isOpen(context), differenceCloses };
 }
 
 export interface BuyingGateAnswer {
@@ -42,18 +41,19 @@ export interface BuyingGateAnswer {
 }
 
 /**
- * What the gate says of each seller, whether or not the Market enforces it: the caller asks the
- * policy for that. One read-only unit and one reading of the clock; the adviser's topic is asked before it,
+ * What the gate says of each seller, whether or not `rule` enforces it: the caller, who read it, looks
+ * at that. One read-only unit and one reading of the clock; the adviser's topic is asked before it,
  * because units do not nest. A seller the read does not name has no period. A fault throws.
  */
 export async function readBuyingGate(
-  deps: BuyingGateDependencies,
+  deps: Omit<BuyingGateDependencies, 'buyingGatePolicy'>,
   context: CallContext,
   sellerIds: readonly Id<'Seller'>[],
+  rule: BuyingGateSwitch,
 ): Promise<ReadonlyMap<Id<'Seller'>, BuyingGateAnswer>> {
   if (sellerIds.length === 0) return new Map();
   const { market } = context;
-  const rules = await buyingGateRulesOf(deps, context);
+  const rules = await buyingGateRulesOf(deps, context, rule);
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run(
     market,
