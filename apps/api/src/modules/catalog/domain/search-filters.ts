@@ -1,6 +1,6 @@
 import { pickText } from '@mondapac/shared-kernel';
 import { BRAND_FACET, ORIGIN_ATTRIBUTE, type LoadedSearchDefinition } from './search-attributes';
-import { countryName } from './iso-countries';
+import { countryName, originText } from './iso-countries';
 
 /** How a filter is shown and read: a choice of values, a number range, or a yes switch. */
 export type SearchFilterKind = 'choice' | 'range' | 'toggle';
@@ -138,9 +138,17 @@ export function buildGlobalFilters(input: {
   for (const code of new Set(input.countryCodes)) {
     const english = countryName(code);
     if (english === null) continue;
-    const labels = countryOptions?.get(code)?.labels ?? {};
-    const label = named === undefined ? null : pick(labels, named.locale, named.locale);
-    countries.push({ code, label: label ?? english });
+    if (named === undefined) {
+      countries.push({ code, label: english });
+      continue;
+    }
+    // While the attribute is still a text it has no options: the name the product page gives it.
+    const option = countryOptions?.get(code);
+    const label =
+      option === undefined
+        ? originText(code, named.locale)
+        : (pick(option.labels, named.locale, named.locale) ?? english);
+    countries.push({ code, label });
   }
   countries.sort((a, b) => a.label.localeCompare(b.label, named?.locale));
   return [

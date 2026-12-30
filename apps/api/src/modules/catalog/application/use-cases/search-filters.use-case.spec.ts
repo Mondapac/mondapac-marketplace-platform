@@ -286,7 +286,7 @@ describe.each(TEST_MARKETS)('search filters in market %s', (code) => {
       new Map([
         ['au', 'استرالیا'],
         ['nz', 'New Zealand'],
-        ['ir', 'Iran'],
+        ['ir', 'ایران'],
       ]),
     );
   });
