@@ -1,7 +1,7 @@
 ---
 title: Customer wallet settings
 description: Switch store credit on or off for a Market, and change its limits and times.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - admin:/settings/wallet
 sources:
