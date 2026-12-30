@@ -120,6 +120,18 @@ export interface CarrierGateway {
   /** What this fleet carries in the Market; null when it is OFF there (never a candidate). */
   capabilities(market: MarketContext): FleetCapabilities | null;
 
+  /**
+   * Whether the fleet can be asked about the deliveries it already has: true also while it is switched
+   * off for new orders, as long as its settings and keys are there.
+   */
+  reachable(market: MarketContext): boolean;
+
+  /**
+   * The fleet's `idempotentBooking`, also while it is switched off for new orders: it decides what a
+   * refused cancellation of a delivery it already has means.
+   */
+  dedupes(market: MarketContext): boolean;
+
   book(
     market: MarketContext,
     request: CarrierBookingRequest,

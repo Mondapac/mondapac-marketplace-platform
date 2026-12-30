@@ -236,6 +236,33 @@ describe('SellerNotifications of a commission change', () => {
     expect(text.closest('a')?.getAttribute('href')).toBe('/earnings');
   });
 
+  it.each([
+    [
+      'order-disputed',
+      /^A buyer disputed the payment of an order with their bank\. The money is on hold\. Contact us about this order$/,
+    ],
+    [
+      'order-dispute-reminder',
+      /^Reminder: we need your answer about a disputed payment\. Contact us about this order$/,
+    ],
+  ] as const)('words %s and opens its order', async (kind, words) => {
+    const item = notice(NEW, { kind: `seller.${kind}`, params: { sellerOrderId: ORDER } });
+    counts = [{ unread: 1, newest: item }];
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.startsWith('notifications/seller/notices?')
+          ? { ok: true as const, status: 200, body: { items: [item], next: null } }
+          : answer(path, method),
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: 'Notifications, 1 unread' }));
+    const text = await screen.findByText(
+      (_, element) => element?.tagName !== 'A' && words.test(element?.textContent ?? ''),
+    );
+    expect(text.closest('a')?.getAttribute('href')).toBe(`/orders/${ORDER}`);
+  });
+
   it('shows the bell to a member who may see the earnings', () => {
     expect(showsNoticeBell(['commission-payouts.earnings.view'])).toBe(true);
   });

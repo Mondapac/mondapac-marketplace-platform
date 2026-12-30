@@ -60,7 +60,12 @@ export interface DisputeListFilter {
    * Market's disputed orders); null without one, empty: none.
    */
   readonly orderIds: readonly Id<'Order'>[] | null;
+  /** The admin who looks after the case, or `none` for the cases nobody looks after. */
+  readonly owner: Id<'Account'> | 'none' | null;
 }
+
+/** What the owner filter takes besides an admin's id: the caller's own cases, or nobody's. */
+export const DISPUTE_OWNER_FILTERS = ['me', 'none'] as const;
 
 export const DISPUTE_ROW_ACTIONS = ['open', 'decide'] as const;
 export type DisputeRowAction = (typeof DISPUTE_ROW_ACTIONS)[number];
@@ -79,6 +84,7 @@ export function disputeViewCounts(
 
 /** The columns an export may add, in the order the panel's column picker lists them. */
 export const DISPUTE_EXPORT_COLUMNS = [
+  'owner',
   'reason',
   'stripe-status',
   'money',

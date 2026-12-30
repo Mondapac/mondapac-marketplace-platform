@@ -125,6 +125,7 @@ describe.each(TEST_MARKETS)(
           markets,
           new FixedServiceAreaReader(areas),
           () => null,
+          () => false,
         ),
         quotes: undefined as never,
         ledger: undefined as never,

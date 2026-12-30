@@ -337,6 +337,13 @@ describe('LaidOutMailTransport (email standard sections 2, 4, 9)', () => {
     });
   });
 
+  it('passes on that the sender wants to hear of a blocked address', async () => {
+    expect((await layOut(message(PART_REJECTED, { whenBlocked: 'fail' }))).whenBlocked).toBe(
+      'fail',
+    );
+    expect((await layOut(message(PART_REJECTED))).whenBlocked).toBeUndefined();
+  });
+
   it('refuses a document of another family, which could hide a marketing mail', async () => {
     const document = readMailText(PART_REJECTED, 'marketing', 'Subject');
     await expect(layOut(message(PART_REJECTED, { document }))).rejects.toThrow(MailSendError);

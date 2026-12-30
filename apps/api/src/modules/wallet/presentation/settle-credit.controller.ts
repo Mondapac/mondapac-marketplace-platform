@@ -22,12 +22,16 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { TakeBackCredit } from '../application/use-cases/take-back-credit.use-case';
+import { ViewTakeBack } from '../application/use-cases/view-take-back.use-case';
 import { ApproveSettlement } from '../application/use-cases/approve-settlement.use-case';
 import { ListWaitingSettlements } from '../application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from '../application/use-cases/reject-settlement.use-case';
 import { SettleCredit } from '../application/use-cases/settle-credit.use-case';
 import { closedBody, refusal } from './http-answers';
+import { TakeBackCreditRequest, TakeBackViewBody, takeBackViewBody } from './admin-credit.dto';
 import {
+  ApproveSettlementRequest,
   CreditSettlementBody,
   creditSettlementBody,
   RejectSettlementRequest,
@@ -43,6 +47,11 @@ const SETTLEMENT = {
   format: 'uuid',
   description: 'A pending settlement.',
 };
+const CREDIT = {
+  name: 'requestId',
+  format: 'uuid',
+  description: 'An admin credit that was given.',
+};
 const FORBIDDEN =
   'access.denied, request.csrf, second-factor.required (details.actionKey: wallet.credit.settle, ' +
   'details.subject: what the code must be given for) or second-factor.enrolment-required';
@@ -52,8 +61,8 @@ const DECISION =
   'an acting-as session. Audited. ';
 
 /**
- * Settling a customer's store credit before their account is deleted, and the decision of a second
- * admin above the caps. A thin adapter.
+ * Settling a customer's store credit before their account is deleted, taking back a wrong credit an
+ * admin gave, and the decision of a second admin above the caps. A thin adapter.
  */
 @ApiTags('wallet')
 @RoutePopulation('admin')
@@ -67,6 +76,8 @@ export class AdminSettleCreditController {
     private readonly waiting: ListWaitingSettlements,
     private readonly approve: ApproveSettlement,
     private readonly reject: RejectSettlement,
+    private readonly takeBack: TakeBackCredit,
+    private readonly takeBackView: ViewTakeBack,
   ) {}
 
   @Post('customers/:customerAccountId/settlements')
@@ -141,6 +152,98 @@ export class AdminSettleCreditController {
     return creditSettlementBody(result.value);
   }
 
+  @Get('credit-requests/:requestId/take-back')
+  @ApiOperation({
+    summary: 'What is left of one admin credit, for taking it back (admin)',
+    description:
+      'Needs wallet.credit.settle. The credit as it stands now, and how much the calling admin ' +
+      'takes back without a second admin. Refused in an acting-as session.',
+  })
+  @ApiParam(CREDIT)
+  @ApiOkResponse({ type: TakeBackViewBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'wallet.credit-request-not-found (also when it was not given) or wallet.disabled',
+  })
+  async viewTakeBack(
+    @Call() context: CallContext,
+    @Param('requestId') creditRequestId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.takeBackView.execute(context, { creditRequestId });
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return takeBackViewBody(result.value);
+  }
+
+  @Post('credit-requests/:requestId/take-back')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Take back a wrong credit that an admin gave, or a part of it (admin)',
+    description:
+      'Needs wallet.credit.settle (protected) and a fresh two-step proof for ' +
+      '`wallet.credit.settle`, given for exactly this take-back: the refusal names its subject. ' +
+      'Only what is left of this credit; the credit itself stays as it was given and a new ' +
+      'journal says what was taken. Above the per-issue limit (with what was taken back of ' +
+      'the same credit without a second admin) or the daily limit of the admin (with their ' +
+      'settlements) nothing moves yet: the answer is `pending` and a second admin decides. The ' +
+      'same idempotencyKey with the same request answers the first result again. The customer is ' +
+      'not told. Refused in an acting-as session. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(CREDIT)
+  @ApiBody({ type: TakeBackCreditRequest })
+  @ApiCreatedResponse({ type: CreditSettlementBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: FORBIDDEN })
+  @ApiNotFoundResponse({
+    ...ERROR,
+    description: 'wallet.credit-request-not-found (also when it was not given) or wallet.disabled',
+  })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'wallet.balance-changed (less is left), wallet.settlement-pending, ' +
+      'wallet.account-not-active or idempotency.key-reused',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'wallet.unavailable or access.unavailable',
+  })
+  async takeBackCredit(
+    @Call() context: CallContext,
+    @Param('requestId') creditRequestId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, [
+      'amount',
+      'currency',
+      'reasonCode',
+      'ticketRef',
+      'idempotencyKey',
+    ]);
+    if (invalid !== null) throw invalid;
+    const body = requestBody as Record<string, unknown>;
+    const result = await this.takeBack.execute(context, {
+      creditRequestId,
+      amount: body.amount,
+      currency: body.currency,
+      reasonCode: body.reasonCode,
+      ticketRef: body.ticketRef,
+      idempotencyKey: body.idempotencyKey,
+    });
+    this.#log('wallet.take-back-credit-route', context, result);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return creditSettlementBody(result.value);
+  }
+
   @Get('settlements/waiting')
   @ApiOperation({
     summary: 'The settlements that wait for a second admin (admin)',
@@ -164,10 +267,13 @@ export class AdminSettleCreditController {
   @ApiOperation({
     summary: "Approve another admin's pending settlement (admin, maker-checker)",
     description:
-      DECISION + 'The wallet is emptied now, with every check made again. No body is read.',
+      DECISION +
+      'It is carried out now, with every check made again. The optional body says which kind of ' +
+      'request was shown.',
   })
   @ApiHeader(CSRF)
   @ApiParam(SETTLEMENT)
+  @ApiBody({ type: ApproveSettlementRequest, required: false })
   @ApiOkResponse({ type: CreditSettlementBody })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
@@ -177,7 +283,9 @@ export class AdminSettleCreditController {
   })
   @ApiNotFoundResponse({
     ...ERROR,
-    description: 'wallet.settlement-not-found, wallet.customer-not-found or wallet.disabled',
+    description:
+      'wallet.settlement-not-found, wallet.customer-not-found, wallet.credit-request-not-found or ' +
+      'wallet.disabled',
   })
   @ApiConflictResponse({
     ...ERROR,
@@ -192,10 +300,17 @@ export class AdminSettleCreditController {
   async approveSettlement(
     @Call() context: CallContext,
     @Param('settlementId') settlementId: string,
+    @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const result = await this.approve.execute(context, { settlementId });
+    // A panel of the release before sends no body: it shows settlements only.
+    const sent = request.is('application/json') === 'application/json';
+    const invalid = sent ? closedBody(request, requestBody, ['kind']) : null;
+    if (invalid !== null) throw invalid;
+    const kind = sent ? (requestBody as Record<string, unknown>).kind : undefined;
+    const result = await this.approve.execute(context, { settlementId, kind });
     this.#log('wallet.approve-settlement-route', context, result);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return creditSettlementBody(result.value);

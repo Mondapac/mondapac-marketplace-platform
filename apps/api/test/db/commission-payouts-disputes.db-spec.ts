@@ -394,7 +394,12 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
           ]),
         ),
       ).toBe(RESTRICT);
-      expect(await codeOf(owner.query(`TRUNCATE commission_payouts.dispute_cases`))).toBe(RESTRICT);
+      // Its notes, owners and reminders point at it (accounting PR 3.1), so a plain TRUNCATE is
+      // refused by their foreign keys, and one with CASCADE by the guard trigger.
+      expect(await codeOf(owner.query(`TRUNCATE commission_payouts.dispute_cases`))).toBe('0A000');
+      expect(await codeOf(owner.query(`TRUNCATE commission_payouts.dispute_cases CASCADE`))).toBe(
+        RESTRICT,
+      );
     });
 
     it('keeps a decision insert-only, with one first decision and one reversal per seller order', async () => {
@@ -577,6 +582,7 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
         minAmount: null,
         maxAmount: null,
         orderIds: null,
+        owner: null,
       };
       const newest = { key: 'opened', direction: 'desc' } as const;
       const page1 = await value(market, () => list.page(market, underReview, newest, 0, 2));

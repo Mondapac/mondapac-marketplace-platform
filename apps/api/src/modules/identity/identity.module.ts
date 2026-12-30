@@ -244,6 +244,7 @@ import { CustomerNameOf } from './application/use-cases/customer-name-of.use-cas
 import { OfferReviewAlertRecipients } from './application/use-cases/offer-review-alert-recipients.use-case';
 import { CustomerPushSessions } from './application/use-cases/customer-push-sessions.use-case';
 import { OrderAlertSessions } from './application/use-cases/order-alert-sessions.use-case';
+import { DisputeCaseAdmins } from './application/use-cases/dispute-case-admins.use-case';
 import { AdminAccountSettled } from './application/use-cases/admin-account-settled.use-case';
 import { SettledPlatformAdmins } from './application/use-cases/settled-platform-admins.use-case';
 import { SeoIndexingAlertRecipients } from './application/use-cases/seo-indexing-alert-recipients.use-case';
@@ -1625,6 +1626,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(CustomerNameOf, { unitOfWork: true, accounts: true }),
     useCaseProvider(OfferReviewAlertRecipients, { keyHolders: true }),
     useCaseProvider(SeoIndexingAlertRecipients, { keyHolders: true }),
+    useCaseProvider(DisputeCaseAdmins, { keyHolders: true }),
     useCaseProvider(AdminAccountSettled, {
       unitOfWork: true,
       assignments: true,
@@ -2978,6 +2980,7 @@ function useCaseProvider<D, U>(
         OfferReviewAlertRecipients,
         SeoIndexingAlertRecipients,
         SettledPlatformAdmins,
+        DisputeCaseAdmins,
         AdminAccountSettled,
         MailTextAlert,
         OrderAlertSessions,
@@ -3030,6 +3033,7 @@ function useCaseProvider<D, U>(
         offerReviewAlertRecipients: OfferReviewAlertRecipients,
         seoIndexingAlertRecipients: SeoIndexingAlertRecipients,
         settledPlatformAdmins: SettledPlatformAdmins,
+        disputeCaseAdmins: DisputeCaseAdmins,
         adminAccountSettled: AdminAccountSettled,
         mailTextAlert: MailTextAlert,
         orderAlertSessions: OrderAlertSessions,
@@ -3082,6 +3086,7 @@ function useCaseProvider<D, U>(
           offerReviewAlertRecipients,
           seoIndexingAlertRecipients,
           settledPlatformAdmins,
+          disputeCaseAdmins,
           adminAccountSettled,
           mailTextAlert,
           orderAlertSessions,

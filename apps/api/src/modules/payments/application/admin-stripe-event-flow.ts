@@ -651,12 +651,12 @@ function cellOf(column: StripeEventExportColumn, row: StripeEventRow): ExportCel
 }
 
 /** The rows are ids, words and times only, so the most of them fit in memory. */
-// eslint-disable-next-line @typescript-eslint/require-await
 async function* exportRows(
   events: readonly ListedStripeEvent[],
   columns: readonly StripeEventExportColumn[],
 ): AsyncGenerator<readonly (readonly ExportCell[])[]> {
-  yield [[...BASE_HEADERS, ...columns.map((column) => HEADERS[column])]];
+  // Nothing is read here; the file writer takes its rows as an async iterable.
+  yield await Promise.resolve([[...BASE_HEADERS, ...columns.map((column) => HEADERS[column])]]);
   for (let start = 0; start < events.length; start += EXPORT_CHUNK) {
     yield events.slice(start, start + EXPORT_CHUNK).map((event) => {
       const row = rowOf(event, false);

@@ -655,6 +655,17 @@
     }
   },
   {
+    "type": "commission-payouts.seller-order-dispute-reminded.v1",
+    "aggregateType": "dispute-reminder",
+    "fields": {
+      "reminderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id",
+      "orderId": "id",
+      "disputeId": "id"
+    }
+  },
+  {
     "type": "commission-payouts.seller-order-disputed.v1",
     "aggregateType": "seller-order",
     "fields": {
@@ -1912,6 +1923,13 @@
   {
     "type": "wallet.admin-credit-given.v1",
     "aggregateType": "admin-credit-request",
+    "fields": {
+      "creditId": "id"
+    }
+  },
+  {
+    "type": "wallet.admin-credit-taken-back.v1",
+    "aggregateType": "credit-take-back",
     "fields": {
       "creditId": "id"
     }

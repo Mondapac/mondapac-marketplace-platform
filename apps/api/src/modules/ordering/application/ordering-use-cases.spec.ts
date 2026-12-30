@@ -72,6 +72,7 @@ import { SellerExportOrders } from './use-cases/seller-export-orders.use-case';
 import { CancelCarrierAfterRefund } from './use-cases/cancel-carrier-after-refund.use-case';
 import { AdminViewOrderDocument } from './use-cases/admin-view-order-document.use-case';
 import { AdminViewOrder } from './use-cases/admin-view-order.use-case';
+import { DisputedOrderBuyerQuery } from './use-cases/disputed-order-buyer.use-case';
 import { CancelPayment } from './use-cases/cancel-payment.use-case';
 import { SettleStaleRedemptions } from './use-cases/settle-stale-redemptions.use-case';
 import { AdminRebookDelivery } from './use-cases/admin-rebook-delivery.use-case';
@@ -1887,6 +1888,61 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           err({ code: 'access.denied' }),
         );
       });
+    });
+
+    it('gives the buyer of a disputed order only with all three keys, and never a phone', async () => {
+      const result = await start();
+      if (!result.ok) throw new Error('checkout failed');
+      labels.customers.set(ACCOUNT, { displayName: 'Jane Doe', email: 'jane@example.com' });
+      const { orderId } = result.value;
+      const keys = [
+        'ordering.order.view',
+        'commission-payouts.dispute.evidence',
+        'identity.customer-account.view',
+      ];
+      const ask = (held: readonly string[], context = adminContext()) =>
+        new DisputedOrderBuyerQuery(
+          createUseCaseGate(markets, {
+            check: (_context, { rule }) =>
+              Promise.resolve(
+                rule.kind === 'permissions' && rule.allOf.every((key) => held.includes(key))
+                  ? { allowed: true }
+                  : { allowed: false, denial: { code: 'access.denied' } },
+              ),
+          }),
+          deps,
+        ).execute(context, { orderId });
+
+      // Exactly these fields: a new one in the address book does not reach the pack by itself.
+      expect(await ask(keys)).toEqual(
+        ok({
+          accountId: ACCOUNT,
+          displayName: 'Jane Doe',
+          email: 'jane@example.com',
+          address: {
+            recipient: 'Aisha Rahman',
+            line1: '12 Example Street',
+            line2: null,
+            suburb: 'Sunnybank',
+            region: 'QLD',
+            postcode: '4109',
+            countryCode: 'AU',
+          },
+        }),
+      );
+      for (const missing of keys) {
+        expect(await ask(keys.filter((key) => key !== missing))).toEqual(
+          err({ code: 'access.denied' }),
+        );
+      }
+      expect(await ask(keys, customer)).toEqual(err({ code: 'access.denied' }));
+
+      // After the erasure nothing of the buyer is left, and the order still answers.
+      labels.customers.delete(ACCOUNT);
+      shipToCipher.destroyed.add(ACCOUNT);
+      expect(await ask(keys)).toEqual(
+        ok({ accountId: ACCOUNT, displayName: null, email: null, address: null }),
+      );
     });
 
     it('names the products, stores and customer, with one batched call per lookup', async () => {

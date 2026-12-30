@@ -7,6 +7,7 @@ import messages from '../../../messages/en.json';
 import type { AdminSession } from '../../../src/server/session.ts';
 import DisputesPageRoute from './page.tsx';
 import DisputePageRoute from './[disputeId]/page.tsx';
+import EvidencePageRoute from './[disputeId]/evidence/page.tsx';
 
 // The two dispute pages: the permission gate (no API read without
 // commission-payouts.dispute.view), the states of the detail read, and a heading on every branch.
@@ -48,6 +49,14 @@ vi.mock('../../../src/disputes/disputes-list.tsx', () => ({
     >
       the list
     </p>
+  ),
+}));
+vi.mock('../../../src/disputes/dispute-totals.tsx', () => ({
+  DisputeTotals: () => <p>the totals</p>,
+}));
+vi.mock('../../../src/disputes/evidence-pack.tsx', () => ({
+  EvidencePackView: ({ disputeId }: { readonly disputeId: string }) => (
+    <p data-pack={disputeId}>the pack</p>
   ),
 }));
 vi.mock('../../../src/disputes/dispute-detail.tsx', () => ({
@@ -94,6 +103,28 @@ beforeEach(() => {
   );
 });
 afterEach(cleanup);
+
+describe('evidence pack page', () => {
+  const EVIDENCE = 'commission-payouts.dispute.evidence';
+
+  it('opens the pack only with both permissions, and reads nothing itself', async () => {
+    mocks.session.mockResolvedValue({ kind: 'ok', session: session([VIEW, EVIDENCE]) });
+    render(await EvidencePageRoute(params()));
+    expect(screen.getByText('the pack').getAttribute('data-pack')).toBe(ID);
+    for (const keys of [[VIEW], [EVIDENCE], []]) {
+      cleanup();
+      mocks.session.mockResolvedValue({ kind: 'ok', session: session(keys) });
+      render(await EvidencePageRoute(params()));
+      expect(screen.queryByText('the pack')).toBeNull();
+      expect(screen.getByText(messages.disputes.pack.error.denied)).toBeTruthy();
+    }
+    expect(mocks.get).not.toHaveBeenCalled();
+  });
+
+  it('is not found for anything but an id', async () => {
+    await expect(EvidencePageRoute(params('x'))).rejects.toThrow('not-found');
+  });
+});
 
 describe('disputes list page', () => {
   it('shows the list to an admin who may view disputes', async () => {

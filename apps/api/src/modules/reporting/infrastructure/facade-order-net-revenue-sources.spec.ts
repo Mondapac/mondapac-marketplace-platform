@@ -63,8 +63,8 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
       asked.push(request);
       return answer(name, page);
     };
-    const reward = { creditId: 'p1', amount: 500n, currency, givenAt: at(4) };
-    const gift = { creditId: 'w1', amount: 900n, currency, givenAt: at(3) };
+    const reward = { creditId: 'p1', amount: 500n, currency, takenBack: 0n, givenAt: at(4) };
+    const gift = { creditId: 'w1', amount: 900n, currency, takenBack: 250n, givenAt: at(3) };
     type PerSellerOrder = { readonly sellerOrderIds: readonly string[] };
     const perOrder =
       (name: string, rows: readonly { orderId: string }[]) =>
@@ -279,7 +279,7 @@ describe.each(['AU', 'ZZ'] as const)('the sources of an order in market %s', (co
           currency,
           givenAt: at(3),
           amount: 900n,
-          takenBack: 0n,
+          takenBack: 250n,
         },
       ]),
     );

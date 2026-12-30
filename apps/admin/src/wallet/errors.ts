@@ -1,7 +1,8 @@
 import type { ApiFailure } from '../api/client.ts';
 
 /** The screens a refusal is shown on; a few codes read differently on each. */
-export type WalletContext = 'settings' | 'issue' | 'decide' | 'settle' | 'settle-decide';
+export type WalletContext =
+  'settings' | 'issue' | 'decide' | 'settle' | 'settle-decide' | 'take-back' | 'take-back-decide';
 
 const COMMON: Readonly<Record<string, string>> = {
   'wallet.cannot-turn-off-with-history': 'cannot-turn-off-with-history',
@@ -46,6 +47,15 @@ export function walletProblemOf(failure: ApiFailure, context: WalletContext): st
       context === 'settle-decide' &&
       ['balance-changed', 'approver-is-requester', 'customer-not-found'].includes(named)
     ) {
+      return `${named}-settle-decide`;
+    }
+    if (
+      (context === 'take-back' || context === 'take-back-decide') &&
+      ['balance-changed', 'account-not-active'].includes(named)
+    ) {
+      return named === 'account-not-active' ? `${named}-take-back` : `${named}-${context}`;
+    }
+    if (context === 'take-back-decide' && named === 'approver-is-requester') {
       return `${named}-settle-decide`;
     }
     return named;

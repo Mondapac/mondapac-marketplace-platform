@@ -9,12 +9,23 @@ import { WALLET_LIMIT_NEWS, WALLET_LIMIT_SETTINGS } from './wallet-limits';
  * An admin credit was given to a customer: granted at once, or approved by a second admin. Once per
  * request (the aggregate, version 1), in the unit that writes the journal. Its id only: no amount,
  * customer, admin, note or reason; a consumer reads it back through `WalletReportingFacade`. A
- * pending, rejected or expired request moved no money and publishes nothing, and an admin credit
- * once given is never failed or taken back.
+ * pending, rejected or expired request moved no money and publishes nothing. What is taken back of it
+ * later has its own event, {@link AdminCreditTakenBack}.
  */
 export const AdminCreditGiven = defineEvent({
   type: 'wallet.admin-credit-given.v1',
   aggregateType: 'admin-credit-request',
+  payload: { creditId: eventField.id() },
+});
+
+/**
+ * An admin credit, or a part of it, was taken back: at once, or when a second admin approved it. Once
+ * per take-back (the aggregate, version 1), in the unit that writes its journal. The credit's id only; a
+ * consumer reads the credit back through `WalletReportingFacade`, with all that was taken back so far.
+ */
+export const AdminCreditTakenBack = defineEvent({
+  type: 'wallet.admin-credit-taken-back.v1',
+  aggregateType: 'credit-take-back',
   payload: { creditId: eventField.id() },
 });
 
@@ -70,6 +81,7 @@ export const WalletLimitChanged = defineEvent({
 /** Every event type the wallet publishes, registered with the event catalogue at boot. */
 export const WALLET_EVENTS: readonly EventDefinition[] = [
   AdminCreditGiven,
+  AdminCreditTakenBack,
   PointsCreditGiven,
   CreditSettled,
   WalletBooksMismatched,

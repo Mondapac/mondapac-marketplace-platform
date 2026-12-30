@@ -590,6 +590,17 @@ export interface IdentityFacade {
   >;
 
   /**
+   * The admins who can look after a payment dispute (accounting PR 3.1): active, with a second factor,
+   * holding `commission-payouts.dispute.view`. Ids only. For a platform admin acting as themselves.
+   * `access.unavailable` when it cannot be read.
+   */
+  disputeCaseAdmins(
+    context: CallContext,
+  ): Promise<
+    Result<readonly Id<'Account'>[], AccessDenied | { readonly code: 'access.unavailable' }>
+  >;
+
+  /**
    * Whether this admin account has held a platform role, any of them, for
    * {@link SECOND_ADMIN_WAIT_HOURS} hours: who asks for something that another admin approves. For an
    * admin asking about a decision of their own. `access.unavailable` when it cannot be read: the

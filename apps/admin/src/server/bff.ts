@@ -17,6 +17,7 @@ import {
   EMAIL_TEST_PATH,
   RELEASE_ADDRESS_PATH,
 } from '../email-sending/types.ts';
+import { COURIERS_PATH } from '../fleet-selection/couriers.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -227,7 +228,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `limit`). The export of the list as a file: the chosen ids or the list's own query.
     'wallet/admin/credit-requests',
     'wallet/admin/credit-requests/export',
-    // The settlements of store credit that wait for a second admin (wallet), oldest first, no query.
+    // The three figures above that list (wallet), no query.
+    'wallet/admin/credit-summary',
+    // The settlements and take-backs of store credit that wait for a second admin (wallet), oldest first, no query.
     'wallet/admin/settlements/waiting',
     // The payment dispute cases (commission-payouts; the Disputes super list), read-only list
     // (query: `view` or the older `filter`, `status`, `money`, `q`, `search`, the filters, `sort`,
@@ -235,6 +238,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // server and again after a decision. The export of the list as a file: the chosen ids or the
     // list's own query.
     'commission-payouts/admin/disputes',
+    // Won, lost and the money lost of a period, and the admins who can own a case (accounting 3.1).
+    'commission-payouts/admin/dispute-totals',
+    'commission-payouts/admin/dispute-owners',
     // The commission of the Market, read again after a change (commission-payouts; protected key).
     'commission-payouts/admin/market-commission',
     'commission-payouts/admin/disputes/export',
@@ -622,6 +628,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     CONNECTIONS_PATH,
     // The switch of email through Amazon SES (settings; keys settings.connections.view / .manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers (settings; same keys).
+    COURIERS_PATH,
     ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
@@ -781,6 +789,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/seller-sign-up',
     // The switch of email through Amazon SES; a fresh two-step code (key settings.connections.manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers; a fresh two-step code each time (same key).
+    COURIERS_PATH,
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -1634,6 +1644,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Take back a wrong credit that an admin gave (wallet), behind a code for that take-back.
+    'wallet/admin/credit-requests/:id/take-back',
     // Settle a customer's store credit before the account is deleted (wallet), behind a two-step code.
     'wallet/admin/customers/:id/settlements',
     // A second admin's decision on a settlement above the caps, behind a code for that decision.
@@ -1644,6 +1656,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+    // The work on a dispute case (accounting 3.1): an internal note, a seller's answer, a reminder
+    // to a seller, and the evidence pack (its opening is recorded and counted).
+    'commission-payouts/admin/disputes/:id/notes',
+    'commission-payouts/admin/disputes/:id/seller-orders/:id/answer',
+    'commission-payouts/admin/disputes/:id/seller-orders/:id/reminder',
+    'commission-payouts/admin/disputes/:id/evidence-pack',
     // Cancel a change of the Market's commission before its start, behind a two-step code.
     'commission-payouts/admin/market-commission/versions/:id/cancel',
     // Close a difference of the money checks with a reason (commission-payouts), behind a two-step
@@ -1677,6 +1695,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // The admin who looks after a dispute case (accounting 3.1).
+    'commission-payouts/admin/disputes/:id/owner',
     // A plan's draft saved as a whole at the version seen; it reaches no member (memberships, plan
     // builder; protected key memberships.plan.draft).
     'memberships/admin/plans/:id/draft',
@@ -2026,6 +2046,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One customer's wallet and the caller's credit caps (wallet), for the issue screen, and the
     // wallet journal of the customer page's Money tab (query: `cursor`, `limit`).
     'wallet/admin/customers/:id',
+    // What is left of a credit that an admin gave (wallet), for the Take back dialog; no query.
+    'wallet/admin/credit-requests/:id/take-back',
     'wallet/admin/customers/:id/history',
     // The customer page (customers): the overview, audited by the API.
     'customers/admin/customers/:id',
@@ -2075,6 +2097,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/disputes/:id',
     // One difference of the money checks, read again after it was closed (commission-payouts).
     'commission-payouts/admin/money-checks/differences/:id',
+    // Its owner, notes and evidence checklist, read again after a change.
+    'commission-payouts/admin/disputes/:id/work',
     // One security alert with its delivery timeline (security), read again after an act.
     'security/admin/alerts/:id',
     // One buyer review for the moderator dialog (reviews).
@@ -3013,12 +3037,15 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  // The period of the totals above the Disputes list.
+  'commission-payouts/admin/dispute-totals': ['period'],
   // The view, search, filters and page mode of the Disputes super list (the API validates them).
   'commission-payouts/admin/disputes': [
     'view',
     'filter',
     'status',
     'money',
+    'owner',
     'q',
     'search',
     'sellerId',
@@ -3041,6 +3068,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'money',
+    'owner',
     'q',
     'search',
     'sellerId',
@@ -4776,7 +4804,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'wallet/admin/credit-requests/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(note|approval-reason|expires|decided-by|decided|decision-reason|journal)(,(note|approval-reason|expires|decided-by|decided|decision-reason|journal)){0,6}$/,
+      /^(note|approval-reason|expires|decided-by|decided|decision-reason|journal|left|taken-back)(,(note|approval-reason|expires|decided-by|decided|decision-reason|journal|left|taken-back)){0,8}$/,
     // At most 200 request ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(pending|decided|granted|all)$/,
@@ -4870,12 +4898,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^received$/,
     direction: /^(asc|desc)$/,
   },
+  'commission-payouts/admin/dispute-totals': { period: /^(30d|90d|12m|all)$/ },
   'commission-payouts/admin/disputes': {
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     filter: /^(needs-response|decision-needed|under-review|won|closed)$/,
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
+    owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
     q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
@@ -4897,13 +4927,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/disputes/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(reason|stripe-status|money|evidence-due|closed|updated|seller-ids)(,(reason|stripe-status|money|evidence-due|closed|updated|seller-ids)){0,6}$/,
+      /^(owner|reason|stripe-status|money|evidence-due|closed|updated|seller-ids)(,(owner|reason|stripe-status|money|evidence-due|closed|updated|seller-ids)){0,7}$/,
     // At most 200 dispute ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
+    owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
     q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,

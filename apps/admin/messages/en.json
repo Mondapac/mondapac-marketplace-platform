@@ -2422,7 +2422,7 @@
         "seller-referrals": "Seller referrals to review"
       },
       "wallet": {
-        "credit-requests": "Store credit requests and settlements to decide"
+        "credit-requests": "Store credit requests to decide"
       },
       "customers": {
         "deletion-requests": "Account deletion requests"
@@ -12330,18 +12330,50 @@
       "add": "Add {fleet}",
       "moved": "{fleet} moved to position {position}",
       "removed": "{fleet} removed from the list",
-      "add-off": "Add {fleet} (off in this Market)",
+      "add-off": "Add {fleet} (takes no orders now)",
       "add-group": "Fleets that can be added"
+    },
+    "couriers": {
+      "title": "Couriers",
+      "intro": "Which couriers can get new orders. Each switch saves on its own, not with Save. A courier also needs its keys, on the Connections page.",
+      "on-help": "New orders can go to it.",
+      "off-help": "No new order goes to it.",
+      "on-without-keys": "On, but it cannot take orders yet. Check its keys.",
+      "open-keys": "Open the keys of {courier}",
+      "on-title": "Turn on {courier}?",
+      "on-body": "If its keys are saved, new orders can go to {courier} within a minute. Its deliveries can be real and cost money.",
+      "off-title": "Turn off {courier}?",
+      "off-body": "No new order goes to {courier}. Deliveries on their way go on, and you can still cancel them. Keep its keys until the last one has arrived.",
+      "turn-on": "Turn on",
+      "turn-off": "Turn off",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "code-next": "Next, we ask for your two-step code.",
+      "done-on": "{courier} is on.",
+      "done-off": "{courier} is off.",
+      "error": {
+        "conflict": "Someone changed this first. Check it and try again.",
+        "denied": "Your role cannot turn couriers on or off.",
+        "unavailable": "This is not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "acting-as": "You cannot change settings while acting as someone else.",
+        "throttled": "Too many attempts. Wait a moment and try again."
+      },
+      "view-only": "Your role can see this switch but not change it.",
+      "only-couriers": "Your role can turn couriers on or off, but not change the other settings here.",
+      "already-on": "Someone else already turned {courier} on.",
+      "already-off": "Someone else already turned {courier} off."
     },
     "fleets": {
       "title": "Fleets",
       "intro": "Reliability is a score from 0 to 100 that you set for now. A score worked out from delivery history will replace it later."
     },
     "fleet": {
-      "on": "On in this Market",
-      "off": "Off in this Market",
+      "on": "Can take orders",
+      "off": "Takes no orders now",
       "methods": "Serves: {methods}",
-      "no-methods": "Not used in this Market"
+      "no-methods": "No delivery methods now"
     },
     "reliability": {
       "label": "Reliability (0 to 100)",
@@ -18795,6 +18827,9 @@
         "connections": {
           "change": "change the key of an outside service"
         },
+        "couriers": {
+          "change": "turn a courier on or off"
+        },
         "mail-sending": {
           "change": "change how email is sent"
         },
@@ -18864,7 +18899,7 @@
         "credit": {
           "issue": "issue store credit",
           "approve": "decide a credit request",
-          "settle": "settle a customer's store credit"
+          "settle": "remove a customer's store credit"
         },
         "limit": {
           "change": "change this store credit limit or time",
@@ -19249,7 +19284,9 @@
         "decision-reason": "Decision reason",
         "note": "Note",
         "journal": "Journal reference",
-        "actions": "Actions"
+        "actions": "Actions",
+        "left": "Left",
+        "taken-back": "Taken back"
       },
       "caption": "Credit requests",
       "row-name": "request for customer {customer}, {amount}",
@@ -19360,7 +19397,8 @@
         "approve": "Approve…",
         "reject": "Reject…",
         "give": "Give credit…",
-        "balance": "Customer's balance…"
+        "balance": "Customer's balance…",
+        "take-back": "Take back credit…"
       },
       "approve": {
         "title": "Approve {amount} for {customer}?",
@@ -19399,8 +19437,10 @@
       },
       "notice": {
         "approved": "Credit approved. {amount} was added.",
-        "rejected": "Request rejected. No credit was issued."
-      }
+        "rejected": "Request rejected. No credit was issued.",
+        "taken-back": "{amount} taken back."
+      },
+      "taken-back": "{amount} taken back"
     },
     "error": {
       "cannot-turn-off-with-history": "The wallet cannot go back to Off because credit has already been issued. Choose Paused instead.",
@@ -19432,24 +19472,35 @@
       "currency-unsupported": "This wallet's currency is not supported here, so credit cannot be issued.",
       "balance-changed": "The balance changed, so nothing was settled. Check the new amounts. If you already paid money back, compare it with the new amount before you confirm again.",
       "credit-held": "Some credit is set aside for an order, so nothing was settled.",
-      "settlement-pending": "A settlement for this customer already waits for a second admin.",
+      "settlement-pending": "Another request for this customer already waits for a second admin.",
       "payment-reference-used": "This payment reference was already used for another settlement. Check the reference.",
-      "settlement-not-found": "This settlement no longer exists.",
-      "settlement-decided": "Someone already decided this settlement.",
-      "settlement-expired": "This settlement expired, so it can no longer be decided. The credit is still in the wallet.",
+      "settlement-not-found": "This request no longer exists.",
+      "settlement-decided": "Someone already decided this request.",
+      "settlement-expired": "This request expired, so it can no longer be decided. The credit is still in the wallet.",
       "settlement-was-rejected": "A second admin rejected this settlement, so nothing was settled. Ask them why before you ask again.",
       "settlement-was-expired": "This settlement expired before a second admin decided, so nothing was settled. You can ask again.",
       "customer-not-found-settle": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Enable the account first.",
       "customer-not-found-settle-decide": "This customer's account is disabled or gone, so nothing was settled. They would not get the email about it. Reject the settlement, or enable the account first.",
       "balance-changed-settle-decide": "The customer's balance changed after this was asked for, so nothing was settled. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
-      "approver-is-requester-settle-decide": "You asked for this settlement. A different admin has to decide it.",
+      "approver-is-requester-settle-decide": "You asked for this. A different admin has to decide it.",
       "account-not-active-settle": "This customer's wallet is not active, so nothing was settled. Ask a Platform Administrator.",
       "validation-settle": "Check the details and try again.",
       "denied-settle": "You cannot settle store credit. Your account may lack permission, or you may be acting as a seller.",
       "unavailable-settle": "We could not confirm this. Select Settle again: the same credit is never settled twice.",
       "validation-settle-decide": "Choose a reason.",
-      "denied-settle-decide": "You cannot decide settlements. Your account may lack permission, or you may be acting as a seller.",
-      "unavailable-settle-decide": "We could not confirm this. Check whether the settlement is still in the list, then try again."
+      "denied-settle-decide": "You cannot decide these requests. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-settle-decide": "We could not confirm this. Check whether the request is still in the list, then try again.",
+      "balance-changed-take-back": "The credit left has changed, so nothing was taken back. Check the new amount.",
+      "balance-changed-take-back-decide": "The credit left changed after this was asked for, so nothing was taken back. Reject it with the reason “Wrong details” and tell the admin who asked to ask again.",
+      "account-not-active-take-back": "This customer's wallet is closed, so nothing was taken back. Ask a Platform Administrator.",
+      "validation-take-back": "Check the details and try again.",
+      "denied-take-back": "You cannot take back credit. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-take-back": "We could not confirm this. Select Take back again: the same credit is never taken back twice.",
+      "request-was-rejected": "A second admin rejected this request, so nothing was taken back. Ask them why before you ask again.",
+      "request-was-expired": "This request expired before a second admin decided, so nothing was taken back. You can ask again.",
+      "validation-take-back-decide": "The request changed. Check it again, then decide.",
+      "denied-take-back-decide": "You cannot decide these requests. Your account may lack permission, or you may be acting as a seller.",
+      "unavailable-take-back-decide": "We could not confirm this. Check whether the request is still in the list, then try again."
     },
     "queue": {
       "tab": {},
@@ -19534,7 +19585,7 @@
         "ticket": "Enter a ticket reference such as SUP-1042."
       },
       "stopped": {
-        "waits": "A settlement for this customer already waits for a second admin.",
+        "waits": "Another request for this customer already waits for a second admin.",
         "held": "Some credit is set aside for an order. Finish or cancel that order first, then settle the rest.",
         "nothing": "There is no store credit left to settle.",
         "account": "This customer's wallet is not active, so it cannot be settled here. Ask a Platform Administrator.",
@@ -19542,17 +19593,21 @@
       }
     },
     "settlements": {
-      "title": "Settlements to approve",
-      "intro": "An admin asked to remove all the store credit of each of these customers, so that their account can be deleted. Nothing is removed until a second admin approves it.",
-      "row-name": "settlement of {amount} for {customer}",
+      "title": "Store credit to remove",
+      "intro": "Each request removes store credit from a customer. Nothing is removed until a second admin approves it.",
+      "row-name": {
+        "settle": "settlement of {amount} for {customer}",
+        "take-back": "take-back of {amount} from {customer}"
+      },
       "own": "You asked for one or more of these. A different admin has to decide them.",
-      "view-only": "You can see these settlements but not decide them. That needs the permission to approve store credit.",
-      "empty": "No settlements are waiting.",
-      "more": "More settlements are waiting. They show here once these are decided.",
-      "waiting": "{count, plural, one {# settlement of store credit waits} other {# settlements of store credit wait}} for a second admin.",
-      "waiting-more": "More than {count} settlements of store credit wait for a second admin.",
-      "open": "See settlements",
+      "view-only": "You can see these requests but not decide them. That needs the permission to approve store credit.",
+      "empty": "No requests are waiting.",
+      "more": "More requests are waiting. They show here once these are decided.",
+      "waiting": "{count, plural, one {# request to remove store credit waits} other {# requests to remove store credit wait}} for a second admin.",
+      "waiting-more": "More than {count} requests to remove store credit wait for a second admin.",
+      "open": "See requests",
       "col": {
+        "type": "Type",
         "total": "Credit to remove",
         "refund": "Credit from refunds",
         "ticket": "Support ticket",
@@ -19592,6 +19647,89 @@
       "notice": {
         "approve": "Settlement approved. The store credit was removed.",
         "reject": "Settlement rejected. The store credit stays in the wallet."
+      },
+      "type": {
+        "settle": "Settlement",
+        "take-back": "Take-back"
+      },
+      "take-back": {
+        "credit-id": "Credit request ID",
+        "approve": {
+          "title": "Approve taking back {amount} from {customer}?",
+          "body": "This credit leaves the customer's wallet now.",
+          "check": "Before you approve, find this credit in Store credit by its request ID and check that the reason is right.",
+          "type-to-confirm": "Type the request ID {id} to confirm",
+          "confirm": "Approve take-back"
+        },
+        "reject": {
+          "title": "Reject taking back {amount} from {customer}?",
+          "confirm": "Reject take-back"
+        },
+        "approval-reason": {
+          "issue-cap": "Above the limit of one admin for one credit",
+          "daily-cap": "Above the daily limit of the admin who asked"
+        },
+        "notice": {
+          "approve": "Take-back approved. {amount} was removed.",
+          "reject": "Take-back rejected. The credit stays in the wallet."
+        }
+      }
+    },
+    "tiles": {
+      "loading": "Loading the figures",
+      "what": "What is {label}?",
+      "failed": "Couldn't load",
+      "owed": {
+        "label": "We owe customers",
+        "scope": "All store credit not spent yet",
+        "means": "Every customer's balance, from any source, with credit on hold for orders."
+      },
+      "expires-soon": {
+        "label": "Expires in 30 days",
+        "scope": "Credit not spent yet",
+        "means": "Credit that ends in the next 30 days if nobody spends it."
+      },
+      "waiting": {
+        "label": "Waiting for approval",
+        "scope": "{count, plural, one {# request} other {# requests}}",
+        "means": "Credit an admin asked to give. Not in the balance yet. Take-backs are not counted."
+      }
+    },
+    "take-back": {
+      "title": "Take back credit from {customer}?",
+      "title-waits": "Take-back from {customer}",
+      "body": "This credit leaves the customer's wallet. The record of the credit stays, and a new line shows what was taken back.",
+      "not-for-deletion": "To empty a wallet before an account is deleted, use “Settle store credit” on the customer's page.",
+      "given": "Given",
+      "taken-before": "Taken back before",
+      "left": "Left",
+      "amount": "Amount ({currency})",
+      "amount-help": "Up to {left}. Spent or on-hold credit can't be taken back.",
+      "amount-error": {
+        "required": "Enter an amount.",
+        "format": "Enter an amount like {example}.",
+        "zero": "The amount must be more than zero.",
+        "left": "Only {left} is left.",
+        "currency": "This credit's currency is not supported here."
+      },
+      "reason": {
+        "wrong-customer": "Wrong customer",
+        "wrong-amount": "Wrong amount",
+        "duplicate": "Given twice",
+        "not-justified": "Not justified",
+        "misuse": "Misuse"
+      },
+      "ticket": "Support ticket (optional)",
+      "ticket-help": "Example: SUP-1042. No name, phone or email.",
+      "over-limit": "This is above the limit for one admin. A second admin must approve it. Until then the customer can still spend the credit.",
+      "confirm": "Take back {amount}",
+      "confirm-empty": "Take back credit",
+      "ask": "Ask to take back {amount}",
+      "waits": "Nothing is taken back yet. Another admin must approve it.",
+      "stopped": {
+        "waits": "Another request for this customer already waits for a second admin.",
+        "nothing": "Nothing is left of this credit, so it can't be taken back.",
+        "currency": "This credit's currency is not supported here, so it can't be taken back. Ask a Platform Administrator."
       }
     }
   },
@@ -19770,6 +19908,7 @@
         "stripe-status": "Stripe status",
         "updated": "Last updated",
         "seller-ids": "Seller IDs",
+        "owner": "Owner",
         "actions": "Actions"
       },
       "row-name": "case {id} of {sellers}",
@@ -19793,7 +19932,8 @@
           "status": "Stripe status",
           "money": "Money",
           "evidenceDue": "Evidence due",
-          "opened": "Opened"
+          "opened": "Opened",
+          "owner": "Owner"
         },
         "status": {
           "warning_needs_response": "Inquiry: needs response",
@@ -19816,6 +19956,10 @@
           "next-24-hours": "Within 24 hours",
           "next-3-days": "Within 3 days",
           "next-7-days": "Within 7 days"
+        },
+        "owner": {
+          "me": "Assigned to me",
+          "none": "No owner"
         }
       },
       "sort": {
@@ -19886,7 +20030,255 @@
       }
     },
     "empty": {},
-    "col": {}
+    "col": {},
+    "work-not-loaded": "The evidence, the owner and the notes could not be loaded. Reload the page.",
+    "work-stale": "Saved, but the page could not refresh. Reload it to see the latest.",
+    "evidence-list": {
+      "title": "Evidence",
+      "intro": "Nothing here is sent to the bank. Save the pack, then submit it in the Stripe Dashboard.",
+      "store": "Seller {id}",
+      "not-loaded": "Couldn't check this. Reload the page.",
+      "state": {
+        "ready": "Ready",
+        "missing": "Missing",
+        "not-needed": "Not needed",
+        "no-record": "No record",
+        "not-loaded": "Not loaded"
+      },
+      "row": {
+        "order": "Order and receipt",
+        "delivery": "Delivery proof",
+        "emails": "Emails sent to the buyer",
+        "answers": "Seller's answer"
+      },
+      "order": {
+        "paid": "Paid {at}.",
+        "not-paid": "No payment record found."
+      },
+      "delivery": {
+        "delivered-both": "Delivered {at}, with tracking number and courier record.",
+        "delivered-tracking": "Delivered {at}, with tracking number.",
+        "delivered-courier": "Delivered {at}, with courier record.",
+        "delivered-none": "Delivered {at}.",
+        "collected": "Collected {at}.",
+        "not-collected": "Not collected yet.",
+        "shipped": "Shipped {at}. No delivery record yet.",
+        "not-shipped": "Not shipped yet.",
+        "cancelled": "Cancelled, so nothing was delivered."
+      },
+      "emails": {
+        "sent": "{count, plural, one {# email} other {# emails}}, last sent {at}.",
+        "no-record": "We have no record of emails for this order."
+      },
+      "answer": {
+        "recorded": "Recorded {at}.",
+        "asked": "Asked on {at}.",
+        "not-asked": "Not asked yet.",
+        "not-needed": "The case closed without an answer.",
+        "no-seller": "No seller part is on this case.",
+        "unreadable": "This answer cannot be shown.",
+        "remind": "Remind",
+        "remind-label": "Remind {store}",
+        "record": "Record answer…",
+        "record-label": "Record answer from {store}",
+        "again": "Record new answer…",
+        "again-label": "Record new answer from {store}",
+        "reminded": "Reminder sent to {store}.",
+        "wait": "Reminded {at}. You can remind again after {after}.",
+        "remind-stale": "This seller was already reminded or has answered. The page shows the latest.",
+        "remind-failed": "The reminder could not be sent. Try again.",
+        "remind-denied": "You don't have access to remind sellers.",
+        "dialog-title": "Record the seller's answer",
+        "dialog-about": "What <name>{store}</name> told us about this order.",
+        "dialog-label": "Answer",
+        "dialog-help": "This goes into the evidence pack. It cannot be changed or removed later; a new answer replaces it in the pack. Leave out contact details and anything about other buyers.",
+        "dialog-save": "Record answer",
+        "saved": "Answer recorded."
+      }
+    },
+    "owner": {
+      "title": "Owner and notes",
+      "heading": "Owner",
+      "none": "No owner",
+      "you": "you",
+      "assign-me": "Assign to me",
+      "choose": "Choose owner…",
+      "change": "Change…",
+      "remove": "Remove",
+      "saved": "Owner saved.",
+      "removed": "Owner removed.",
+      "remove-title": "Remove {name} as owner?",
+      "remove-body": "The case will have no owner. Notes stay.",
+      "remove-confirm": "Remove owner",
+      "cancel": "Cancel",
+      "dialog-title": "Choose an owner",
+      "dialog-label": "Owner",
+      "dialog-help": "Admins who can see disputes.",
+      "dialog-save": "Save owner",
+      "dialog-load-failed": "The admins could not be loaded.",
+      "dialog-required": "Choose an admin.",
+      "error": {
+        "stale": "Someone changed the owner meanwhile. The page shows the latest.",
+        "not-allowed": "This admin cannot see disputes. Choose another admin.",
+        "denied": "You don't have access to change the owner.",
+        "unavailable": "The owner could not be saved. Try again."
+      }
+    },
+    "notes": {
+      "title": "Notes",
+      "add": "Add note…",
+      "help": "Only admins see these notes. They never go into the evidence pack.",
+      "not-loaded": "The notes could not be loaded. Reload the page.",
+      "empty": "No notes yet.",
+      "list-label": "Notes, newest first",
+      "by": "{author} · {time}",
+      "former-admin": "A former admin",
+      "erased": "Text removed when the account was deleted.",
+      "older": "Show older notes",
+      "add-title": "Add a note",
+      "field": "Note",
+      "field-help": "For admins only. A note cannot be changed or removed later.",
+      "save": "Add note",
+      "added": "Note added."
+    },
+    "text": {
+      "cancel": "Cancel",
+      "counter": "{used} of {max}",
+      "error": {
+        "required": "Write the text first.",
+        "invalid": "This text cannot be saved. Check it and try again.",
+        "erased": "The buyer's account was deleted, so nothing more can be written on this case.",
+        "closed": "This case is closed. An answer can no longer be recorded.",
+        "denied": "You don't have access to write on this case.",
+        "unavailable": "The text could not be saved. Try again."
+      }
+    },
+    "totals": {
+      "title": "Dispute totals",
+      "period": "Period",
+      "option": {
+        "30d": "30 days",
+        "90d": "90 days",
+        "12m": "12 months",
+        "all": "All time"
+      },
+      "scope": {
+        "30d": "Closed in the last 30 days",
+        "90d": "Closed in the last 90 days",
+        "12m": "Closed in the last 12 months",
+        "all": "All closed disputes"
+      },
+      "what": "What is {name}?",
+      "loading": "Loading…",
+      "failed": "The totals could not be loaded.",
+      "none-closed": "No cases closed in this period.",
+      "won": {
+        "label": "Won",
+        "means": "Disputes closed in our favour."
+      },
+      "lost": {
+        "label": "Lost",
+        "means": "Disputes closed in the buyer's favour."
+      },
+      "win-rate": {
+        "label": "Win rate",
+        "means": "Won out of won and lost. Inquiries are not counted."
+      },
+      "amount-lost": {
+        "label": "Amount lost",
+        "means": "Lost disputes the bank did not refund, before any recovery from sellers."
+      },
+      "retry": "Try again"
+    },
+    "pack": {
+      "open": "Open evidence pack",
+      "title": "Evidence pack",
+      "back": "Back to dispute",
+      "print": "Print",
+      "pdf": "Download PDF",
+      "file-name": "evidence-pack-{reference}",
+      "line": "Order {reference} · Dispute {dispute} · Prepared {at}",
+      "loading": "Preparing the pack…",
+      "retry": "Try again",
+      "error": {
+        "denied": "You don't have access to evidence packs.",
+        "not-found": "This dispute does not exist, or it belongs to another market.",
+        "throttled": "You opened many customer records in a short time. Wait a while, then reload this page.",
+        "unavailable": "The pack could not be prepared. Try again."
+      },
+      "gaps": "Missing or incomplete: {parts}.",
+      "gap": {
+        "buyer": "buyer details",
+        "payment": "payment record",
+        "delivery": "delivery proof",
+        "courier-record": "courier record",
+        "emails": "emails sent to the buyer",
+        "seller-answer": "seller's answer"
+      },
+      "buyer-hidden": "Buyer name, email and address are left out because your role can't see them.",
+      "section": {
+        "dispute": "Dispute",
+        "receipt": "Order and receipt",
+        "buyer": "Buyer",
+        "delivery": "Delivery",
+        "emails": "Emails sent to the buyer",
+        "answers": "Seller's answer"
+      },
+      "field": {
+        "reason": "Reason",
+        "disputed": "Disputed amount",
+        "opened": "Opened",
+        "order": "Order",
+        "placed": "Placed",
+        "paid": "Paid",
+        "shipping": "Delivery",
+        "shipping-discount": "Delivery discount",
+        "store-total": "Store total",
+        "total": "Total",
+        "tax": "GST",
+        "store-credit": "Paid with store credit",
+        "card": "Paid by card",
+        "refund": "Refund {number}",
+        "name": "Name",
+        "email": "Email",
+        "address": "Delivery address",
+        "method": "Method",
+        "carrier": "Carrier",
+        "tracking": "Tracking number",
+        "shipped": "Shipped",
+        "delivered": "Delivered",
+        "collected": "Collected",
+        "courier": "Courier booking",
+        "booked": "Booked",
+        "updated": "Last courier update",
+        "proof": "Proof of delivery"
+      },
+      "table": {
+        "item": "Item",
+        "quantity": "Qty",
+        "price": "Unit price",
+        "amount": "Amount",
+        "discount": "Discount {amount}",
+        "email": "Email",
+        "about": "About",
+        "handed": "Sent"
+      },
+      "refund": "{amount}, {at}",
+      "refund-pending": "{amount}, not settled yet",
+      "courier": "{fleet}, booking {reference}",
+      "proof-held": "Held by the courier",
+      "emails-help": "The time we passed each email to our email service.",
+      "recorded-by": "Recorded by Mondapac staff, {at}",
+      "email": {
+        "confirmation": "Order confirmation",
+        "accepted": "Order accepted",
+        "ready": "Ready for collection",
+        "shipped": "Order shipped",
+        "refund": "Refund",
+        "cancelled": "Order cancelled",
+        "other": "Order update"
+      }
+    }
   },
   "ledger": {
     "title": "Ledger",
@@ -35250,7 +35642,7 @@
       },
       "disputes-disputeId": {
         "title": "Dispute",
-        "about": "One dispute: the order, the evidence, the Stripe status and who bears the loss.",
+        "about": "One dispute: the order, the evidence, the owner and notes, the Stripe status and who bears the loss.",
         "good": [
           "An open dispute holds the seller's money for that order until the case closes.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
@@ -35263,6 +35655,20 @@
           {
             "label": "Refunds",
             "href": "/refunds"
+          }
+        ]
+      },
+      "disputes-disputeId-evidence": {
+        "title": "Evidence pack",
+        "about": "What Mondapac holds about the disputed order, on one page to print or save as a PDF.",
+        "good": [
+          "Nothing here is sent to the bank. Save the pack, then submit it in the Stripe Dashboard.",
+          "Each opening is recorded and counts in your hourly limit for personal data."
+        ],
+        "related": [
+          {
+            "label": "Disputes",
+            "href": "/disputes"
           }
         ]
       },
@@ -47162,7 +47568,6 @@
             "inline": "the webhook secret"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "uber-direct": {
@@ -47201,7 +47606,6 @@
             "inline": "the webhook signing key"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "zoom2u": {
@@ -47221,7 +47625,6 @@
             "placeholder": "Paste the API key"
           }
         },
-        "switch-help": "Saving the key does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "doordash-drive": {
@@ -47253,7 +47656,6 @@
             "placeholder": "Paste the signing secret"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "auspost": {
@@ -47285,7 +47687,6 @@
             "placeholder": "Paste the account number"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "amazon-ses": {

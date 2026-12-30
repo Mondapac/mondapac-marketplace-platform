@@ -79,6 +79,9 @@ export const SETTINGS_BUSINESS_DETAILS_STEP_UP = 'settings.business-details.chan
 /** Opening or closing seller sign-up (`PUT settings/admin/seller-sign-up`). */
 export const SETTINGS_SELLER_SIGN_UP_STEP_UP = 'settings.seller-sign-up.change';
 
+/** Switching a courier on or off for new orders (`PUT settings/admin/couriers`). */
+export const SETTINGS_COURIERS_STEP_UP = 'settings.couriers.change';
+
 /** Starting or stopping email through Amazon SES (`PUT settings/admin/email-sending`). */
 export const SETTINGS_MAIL_SENDING_STEP_UP = 'settings.mail-sending.change';
 
@@ -178,6 +181,8 @@ export const SETTINGS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  // Couriers (Connections PR 6b): every change.
+  { key: SETTINGS_COURIERS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // Buyer sign-in providers: every change.
   { key: SETTINGS_SIGN_IN_METHODS_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
   // The tax controls (tax section PR 1.1): every change, for its own proposal only.

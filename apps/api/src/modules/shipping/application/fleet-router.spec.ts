@@ -194,6 +194,7 @@ describe.each([
           declaredFleetAreas(() => deps.fleets),
         ),
         () => null,
+        () => false,
       ),
       quotes: undefined as never,
       ledger: undefined as never,
@@ -534,6 +535,42 @@ describe.each([
       expect(uber.calls).toEqual([]);
     });
 
+    it.each(['carrier.not-configured', 'carrier.unauthorized'] as const)(
+      'asks nobody else when the fleet asked again answers %s: the earlier try may have booked',
+      async (failure) => {
+        drive.bookFailures = [{ code: 'carrier.unavailable' }, { code: failure }];
+        await book();
+        expect(await book()).toEqual(ok('unknown'));
+        expect(uber.calls).not.toContain('book');
+        expect(bookings.attempts.get(`${code}|${SELLER_ORDER}`)).toBe('mondapac_drive');
+      },
+    );
+
+    it('retries later when nothing reached the fleet that was asked again', async () => {
+      drive.bookFailures = [{ code: 'carrier.unavailable' }, { code: 'carrier.not-sent' }];
+      await book();
+      expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(uber.calls).not.toContain('book');
+      expect(await book()).toEqual(ok('booked'));
+      expect(bookedBy()).toBe('mondapac_drive');
+    });
+
+    it('answers unknown, not no-carrier, when every fleet was switched off after a try', async () => {
+      drive.bookFailures = [{ code: 'carrier.unavailable' }];
+      await book();
+      for (const fleet of [drive, uber, zoom, post]) fleet.declared = null;
+      expect(await book()).toEqual(ok('unknown'));
+      // An order nobody was asked for has no carrier.
+      bookings.attempts.clear();
+      expect(await book()).toEqual(ok('no-carrier'));
+    });
+
+    it('knows its booking also after every fleet was switched off', async () => {
+      await book();
+      for (const fleet of [drive, uber, zoom, post]) fleet.declared = null;
+      expect(await book()).toEqual(ok('already-booked'));
+    });
+
     it('treats a note about a fleet that is now off as unknown', async () => {
       bookings.attempts.set(`${code}|${SELLER_ORDER}`, 'mondapac_drive');
       drive.declared = null;
@@ -590,6 +627,13 @@ describe.each([
 
     it('reads a refusal as not-cancellable from a fleet that dedupes', async () => {
       await book();
+      drive.cancelAnswer = err({ code: 'carrier.refused' });
+      expect(await cancel()).toEqual(ok('not-cancellable'));
+    });
+
+    it('still cancels, and reads a refusal the same way, after the fleet was switched off', async () => {
+      await book();
+      drive.declared = null;
       drive.cancelAnswer = err({ code: 'carrier.refused' });
       expect(await cancel()).toEqual(ok('not-cancellable'));
     });
@@ -715,6 +759,7 @@ describe.each([['ZZ', 'JPY', '1000001', '1000002']] as const)(
       markets,
       new FixedServiceAreaReader(areas, (m) => configuredFleetsByArea(markets.get(m.marketId))),
       () => null,
+      () => false,
     );
 
     it('is on only where the Market lists it, books deterministically and once per reference', async () => {

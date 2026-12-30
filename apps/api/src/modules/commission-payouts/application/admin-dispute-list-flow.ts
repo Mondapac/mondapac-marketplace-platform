@@ -25,6 +25,7 @@ import {
   DISPUTE_EXPORT_COLUMNS,
   DISPUTE_LIST_VIEWS,
   DISPUTE_MONEY_STATES,
+  DISPUTE_OWNER_FILTERS,
   DISPUTE_SORT_KEYS,
   disputeViewCounts,
   type DisputeBucketCounts,
@@ -45,6 +46,8 @@ import {
 } from '../domain/dispute';
 import { decimalOf } from './admin-payout-list-flow';
 import type { DisputeFailure as BaseDisputeFailure, DisputeRowView } from './dispute-flow';
+import type { AdminNames } from './ports/admin-names';
+import type { DisputeCaseWorkRepository } from './ports/dispute-case-work.repository';
 import type { AdminDisputeListReader } from './ports/admin-dispute-list.reader';
 import type { DisputeRepository, SellerOrderRef } from './ports/dispute.repository';
 import type { OrderLabels } from './ports/order-labels';
@@ -69,6 +72,9 @@ export interface AdminDisputeListDependencies {
   readonly disputes: Pick<DisputeRepository, 'sellerOrdersOfOrders'>;
   /** Ordering's references: the name of each case, and the search by one. */
   readonly orderLabels: OrderLabels;
+  /** Who looks after each case (accounting PR 3.1), and their names. */
+  readonly work: Pick<DisputeCaseWorkRepository, 'ownersOf'>;
+  readonly adminNames: AdminNames;
   readonly sellerNames: SellerNames;
   readonly storeSearch: StoreNameSearch;
   /** One probe per key of {@link DISPUTE_ROW_RULES}: the gate says which ones the caller holds. */
@@ -132,6 +138,8 @@ export interface DisputeListInput {
   /** The disputed amount in minor units, a string of digits; both ends included. */
   readonly minAmount?: unknown;
   readonly maxAmount?: unknown;
+  /** `me`, or `none` for the cases nobody looks after. */
+  readonly owner?: unknown;
   readonly sort?: unknown;
   readonly direction?: unknown;
   /** Page numbers (List paging `pages`): page from 1, page x pageSize at most 1,000,000. */
@@ -146,6 +154,8 @@ export interface DisputeListInput {
 }
 
 export interface AdminDisputeRow extends DisputeRowView {
+  /** Who looks after the case; null: nobody. `name` is null when it cannot be read. */
+  readonly owner: { readonly accountId: Id<'Account'>; readonly name: string | null } | null;
   readonly updatedAt: Temporal.Instant;
   readonly actions: readonly DisputeRowAction[];
 }
@@ -194,6 +204,8 @@ type Paging =
 export interface DisputeSelector {
   /** The filter without the seller and reference parts; `orderIds` is resolved for the read. */
   readonly filter: DisputeListFilter;
+  /** `me` becomes the caller's own account when the list is read. */
+  readonly owner: (typeof DISPUTE_OWNER_FILTERS)[number] | null;
   /** An order reference typed in `q`: ordering says which order it is. */
   readonly orderReference: string | null;
   readonly sellerId: Id<'Seller'> | null;
@@ -221,6 +233,7 @@ export function parseDisputeSelector(input: DisputeListInput, fields: Fields): D
     'all';
   const status = oneOf<DisputeStatus>('status', input.status, DISPUTE_STATUSES);
   const moneyState = oneOf<DisputeMoneyState>('money', input.money, DISPUTE_MONEY_STATES);
+  const owner = oneOf('owner', input.owner, DISPUTE_OWNER_FILTERS);
   const id = <K extends string>(path: string, value: unknown): Id<K> | null => {
     if (value === undefined || value === '') return null;
     const parsed = typeof value === 'string' ? parseId<K>(value.trim().toLowerCase()) : null;
@@ -282,7 +295,9 @@ export function parseDisputeSelector(input: DisputeListInput, fields: Fields): D
       minAmount,
       maxAmount,
       orderIds: null,
+      owner: owner === 'none' ? 'none' : null,
     },
+    owner,
     orderReference,
     sellerId,
     search,
@@ -431,6 +446,23 @@ async function resolveReference(
   }
 }
 
+/** The filter narrowed to the caller's own cases when `owner` is `me`. */
+function withOwner(context: CallContext, { filter, owner }: DisputeSelector): DisputeListFilter {
+  return owner === 'me' && context.actor.kind === 'authenticated'
+    ? { ...filter, owner: context.actor.accountId }
+    : filter;
+}
+
+/** The names of the owners of some cases; one that cannot be read is absent. */
+async function ownerNamesOf(
+  deps: AdminDisputeListDependencies,
+  context: CallContext,
+  owners: ReadonlyMap<string, Id<'Account'>>,
+): Promise<ReadonlyMap<string, string>> {
+  const ids = [...new Set(owners.values())];
+  return ids.length === 0 ? new Map() : deps.adminNames.namesOf(context, ids);
+}
+
 /** The filter narrowed to the order of a typed reference; an unknown one matches nothing. */
 function withReference(
   filter: DisputeListFilter,
@@ -551,6 +583,7 @@ export async function listAdminDisputes(
       readonly nextCursor: string | null;
       readonly counts: DisputeBucketCounts;
       readonly refs: readonly SellerOrderRef[];
+      readonly owners: ReadonlyMap<string, Id<'Account'>>;
     },
     DisputeListFailure
   >(
@@ -559,7 +592,7 @@ export async function listAdminDisputes(
       const withSellers = await withOrders(
         deps,
         context,
-        parsed.value.filter,
+        withOwner(context, parsed.value),
         sellers.value.sellerIds,
         parsed.value.search !== null,
       );
@@ -598,21 +631,31 @@ export async function listAdminDisputes(
         context.market,
         cases.map((c) => c.orderId),
       );
-      return ok({ cases, total, nextCursor, counts, refs });
+      const owners = await deps.work.ownersOf(
+        context.market,
+        cases.map((c) => c.disputeId),
+      );
+      return ok({ cases, total, nextCursor, counts, refs, owners });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { cases, refs } = read.value;
-  const [names, labels, granted] = await Promise.all([
+  const { cases, refs, owners } = read.value;
+  const [names, labels, ownerNames, granted] = await Promise.all([
     storeNamesOf(deps, context, refs),
     deps.orderLabels.labelsOf(context, { orderIds: cases.map((c) => c.orderId) }),
+    ownerNamesOf(deps, context, owners),
     cases.length === 0 ? Promise.resolve(new Set<string>()) : heldKeys(context, deps.probes),
   ]);
   const byOrder = sellersByOrder(refs);
+  const ownerOf = (c: DisputeCase): AdminDisputeRow['owner'] => {
+    const accountId = owners.get(c.disputeId);
+    return accountId === undefined ? null : { accountId, name: ownerNames.get(accountId) ?? null };
+  };
   return ok({
     disputes: cases.map((c) => ({
       ...rowOf(c, byOrder.get(c.orderId) ?? [], names, labels.orders.get(c.orderId) ?? null),
+      owner: ownerOf(c),
       actions: rowActions(c, DISPUTE_ROW_RULES, granted) as DisputeRowAction[],
     })),
     counts: disputeViewCounts(read.value.counts),
@@ -653,6 +696,7 @@ const EXPORT_KEYS = new Set([
   'dueBefore',
   'minAmount',
   'maxAmount',
+  'owner',
   'sort',
   'direction',
 ]);
@@ -668,6 +712,7 @@ const HEADERS: Readonly<Record<DisputeExportColumn | 'base', readonly string[]>>
     'Currency',
     'Opened (UTC)',
   ],
+  owner: ['Owner'],
   reason: ['Reason'],
   'stripe-status': ['Bank status'],
   money: ['Money'],
@@ -692,8 +737,15 @@ const MONEY_LABELS: Readonly<Record<DisputeMoneyState, string>> = Object.freeze(
   none: 'None',
 });
 
-function cellOf(column: DisputeExportColumn, c: DisputeCase, sellers: readonly Id<'Seller'>[]) {
+function cellOf(
+  column: DisputeExportColumn,
+  c: DisputeCase,
+  sellers: readonly Id<'Seller'>[],
+  owner: string,
+) {
   switch (column) {
+    case 'owner':
+      return owner;
     case 'reason':
       return c.reason;
     case 'stripe-status':
@@ -781,7 +833,7 @@ export async function exportAdminDisputes(
         const withSellers = await withOrders(
           deps,
           context,
-          selector.filter,
+          withOwner(context, selector),
           sellers.value.sellerIds,
           selector.search !== null,
         );
@@ -821,7 +873,11 @@ async function* exportRows(
   for (let start = 0; start < ids.length; start += EXPORT_CHUNK) {
     const chunk = ids.slice(start, start + EXPORT_CHUNK);
     const read = await deps.unitOfWork.run<
-      { readonly cases: readonly DisputeCase[]; readonly refs: readonly SellerOrderRef[] },
+      {
+        readonly cases: readonly DisputeCase[];
+        readonly refs: readonly SellerOrderRef[];
+        readonly owners: ReadonlyMap<string, Id<'Account'>>;
+      },
       DisputeListFailure
     >(
       context.market,
@@ -831,7 +887,11 @@ async function* exportRows(
           context.market,
           cases.map((c) => c.orderId),
         );
-        return ok({ cases, refs });
+        const owners = await deps.work.ownersOf(
+          context.market,
+          cases.map((c) => c.disputeId),
+        );
+        return ok({ cases, refs, owners });
       },
       { readOnly: true },
     );
@@ -842,13 +902,17 @@ async function* exportRows(
       const found = byId.get(id);
       return found === undefined ? [] : [found];
     });
-    const [names, labels] = await Promise.all([
+    const { owners } = read.value;
+    const [names, labels, ownerNames] = await Promise.all([
       storeNamesOf(deps, context, read.value.refs),
       deps.orderLabels.labelsOf(context, { orderIds: cases.map((c) => c.orderId) }),
+      columns.includes('owner') ? ownerNamesOf(deps, context, owners) : new Map<string, string>(),
     ]);
     const byOrder = sellersByOrder(read.value.refs);
     yield cases.map((c) => {
       const sellers = byOrder.get(c.orderId) ?? [];
+      const ownerId = owners.get(c.disputeId);
+      const owner = ownerId === undefined ? '' : (ownerNames.get(ownerId) ?? `Admin ${ownerId}`);
       return [
         c.disputeId,
         c.orderId,
@@ -858,7 +922,7 @@ async function* exportRows(
         decimalOf(c.amount.amount, c.amount.currency),
         c.amount.currency,
         c.openedAt.toString(),
-        ...columns.map((column) => cellOf(column, c, sellers)),
+        ...columns.map((column) => cellOf(column, c, sellers, owner)),
       ];
     });
   }

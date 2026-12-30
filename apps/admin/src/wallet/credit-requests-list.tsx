@@ -61,6 +61,8 @@ import { CreditRequestsTable } from './list/credit-requests-table.tsx';
 import { formatMinor } from './money.ts';
 import type { IssueKeys } from './credit-form.tsx';
 import { GiveCreditDialog, type CreditAsk } from './give-credit-dialog.tsx';
+import { StoreCreditTiles } from './store-credit-tiles.tsx';
+import { TakeBackDialog } from './take-back-dialog.tsx';
 
 type Failure = 'denied' | 'refused' | 'unavailable';
 
@@ -167,6 +169,9 @@ export function CreditRequestsList({
   const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
   const [decide, setDecide] = useState<DecideAsk>(null);
   const [details, setDetails] = useState<CreditListRow | null>(null);
+  const [taking, setTaking] = useState<CreditListRow | null>(null);
+  // Moves after each action that changes the figures above the list.
+  const [figures, setFigures] = useState(0);
   const [notice, setNotice] = useState<string | null>(null);
   const [giving, setGiving] = useState<CreditAsk | null>(initialAsk);
   // The keys of the credits whose answer was lost: kept here, so opening the dialog again and
@@ -269,7 +274,7 @@ export function CreditRequestsList({
 
   // Not while a dialog is open, and one task later than the dialog that just closed: it gives the
   // focus back to its opener in a timeout of its own, and the list takes it after that.
-  const dialogOpen = decide !== null || details !== null || giving !== null;
+  const dialogOpen = decide !== null || details !== null || giving !== null || taking !== null;
   useEffect(() => {
     if (loading || dialogOpen || !focusList.current) return;
     const timer = setTimeout(() => {
@@ -408,6 +413,7 @@ export function CreditRequestsList({
   // again, quietly, and the focus goes to the list.
   const readAgain = (focus: boolean) => {
     focusList.current = focus;
+    setFigures((count) => count + 1);
     void load(queryNow.current, true);
   };
 
@@ -421,6 +427,7 @@ export function CreditRequestsList({
       onSelect: () => {
         setNotice(null);
         if (action === 'open') setDetails(row);
+        else if (action === 'take-back') setTaking(row);
         else setDecide({ kind: action, row });
       },
     })),
@@ -530,6 +537,7 @@ export function CreditRequestsList({
 
   return (
     <>
+      <StoreCreditTiles version={figures} />
       <SuperList
         heading={{
           actions: (
@@ -723,6 +731,22 @@ export function CreditRequestsList({
             closeGiving();
             focusList.current = true;
             reset({ view: 'pending', q: '', filters: {}, cursors: [] });
+          }}
+        />
+      )}
+      {taking === null ? null : (
+        <TakeBackDialog
+          row={taking}
+          csrfToken={csrfToken}
+          zone={zone}
+          onClose={(asked) => {
+            setTaking(null);
+            if (asked) readAgain(true);
+          }}
+          onTaken={(amount) => {
+            setTaking(null);
+            toast.success(t('notice.taken-back', { amount }));
+            readAgain(true);
           }}
         />
       )}

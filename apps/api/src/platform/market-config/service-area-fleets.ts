@@ -17,7 +17,7 @@ export interface CityFleet {
   readonly code: string;
   /** What the admin sees: the configured display name, else the fleet's own name. */
   readonly displayName: string;
-  /** False when configuration switches the fleet off: shown greyed, never booked while off. */
+  /** False while the fleet is switched off: shown greyed, never booked. */
   readonly enabled: boolean;
   /** The areas configuration lists for the fleet: the seed of the store, nothing more. */
   readonly configuredAreas: readonly string[];
@@ -86,7 +86,11 @@ function declared(shipping: Shipping, code: (typeof ORDER)[number]): Declared | 
 }
 
 /** The city fleets the Market configures, in the form's order. None without a `shipping` section. */
-export function cityFleetsOf(config: MarketConfig): readonly CityFleet[] {
+export function cityFleetsOf(
+  config: MarketConfig,
+  /** The admin's switch of a fleet now; without it what configuration starts with. */
+  isOn: (fleet: string, atStart: boolean) => boolean = (_, atStart) => atStart,
+): readonly CityFleet[] {
   const shipping = config.shipping;
   if (shipping === undefined) return [];
   const fleets: CityFleet[] = [];
@@ -97,7 +101,7 @@ export function cityFleetsOf(config: MarketConfig): readonly CityFleet[] {
       Object.freeze({
         code,
         displayName: fleet.displayName ?? DEFAULT_NAMES[code] ?? code,
-        enabled: fleet.enabled,
+        enabled: isOn(code, fleet.enabled),
         configuredAreas: Object.freeze([...fleet.serviceAreas]),
       }),
     );

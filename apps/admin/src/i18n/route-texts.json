@@ -119,7 +119,7 @@
   ],
   "(shell)/reviews": ["orders.reference", "reviews-moderation"],
   "(shell)/sellers": ["sellers.list", "sellers.orphaned", "sellers.queues"],
-  "(shell)/disputes": ["disputes", "orders.reference"],
+  "(shell)/disputes": ["disputes", "orders.delivery", "orders.delivery-method", "orders.reference"],
   "(shell)/invoices": [
     "invoices",
     "orders.actions.refund-reason",

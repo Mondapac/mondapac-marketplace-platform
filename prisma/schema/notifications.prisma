@@ -562,6 +562,25 @@ model NotificationsMailTextRevision {
   @@schema("notifications")
 }
 
+/// An email about an order that was handed to the mail provider for its buyer (accounting PR 3.1): which
+/// one and when, for the evidence pack of a disputed payment. Never an address or a text. Insert-only.
+model NotificationsBuyerOrderMail {
+  /// The event that made the mail; one event makes at most one mail for the buyer.
+  eventId       String   @id @map("event_id") @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  orderId       String   @map("order_id") @db.Uuid
+  /// The part of the order the mail is about; null when it is about the whole order.
+  sellerOrderId String?  @map("seller_order_id") @db.Uuid
+  /// confirmation, accepted, ready, shipped, refund or cancelled (CHECK).
+  kind          String
+  sentAt        DateTime @map("sent_at") @db.Timestamptz(6)
+
+  @@index([marketId, orderId, sentAt])
+  @@map("buyer_order_mails")
+  @@schema("notifications")
+}
+
 /// Events of the notifications module (ADR-0006 decisions 1 and 2), as every module's outbox. Ids,
 /// codes and versions only: never a text or an address.
 model NotificationsOutbox {
