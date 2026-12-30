@@ -301,7 +301,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
             subjectType: 'commission-reward',
             subjectRef: reward!.id,
             providerRef: null,
-            sellers: [{ sellerId, offerIds: [] }],
+            sellerIds: [sellerId],
             orderId: null,
             ours: { amountMinor: reward!.takenMinor + 7n, currency, state: null },
             stripe: { amountMinor: reward!.takenMinor, currency, state: null },

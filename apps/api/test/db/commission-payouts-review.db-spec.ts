@@ -105,6 +105,8 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     const reviews = app.select(SystemRequestsModule);
     const sellerSettings = new PrismaSellerSettingRepository(prisma);
     const marketNumbers = new PrismaMarketCommissionRepository(prisma);
+    // Another spec plans differences of categories in the same database.
+    marketNumbers.categoryDifferences = () => Promise.resolve(new Map());
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
       ledger: new PrismaLedgerRepository(prisma),
