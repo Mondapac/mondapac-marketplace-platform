@@ -41,14 +41,14 @@ describe('when the sellers read is unavailable', () => {
   });
 
   it('shows the error card with Try again, announced as an alert', () => {
-    const reset = vi.fn();
+    const retry = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <SellersError error={new Error('read failed')} reset={reset} />
+        <SellersError error={new Error('read failed')} retry={retry} />
       </NextIntlClientProvider>,
     );
     expect(screen.getByRole('alert')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: messages.sellers.retry }));
-    expect(reset).toHaveBeenCalledTimes(1);
+    expect(retry).toHaveBeenCalledTimes(1);
   });
 });

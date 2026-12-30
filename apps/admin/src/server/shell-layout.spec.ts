@@ -21,6 +21,7 @@ vi.mock('next/headers', () => ({ cookies: mocks.cookies, headers: mocks.headers 
 vi.mock('next/navigation', () => ({ redirect: mocks.redirect }));
 
 import ShellLayout from '../../app/(shell)/layout.tsx';
+import { SafeRefresh } from '../shared/safe-refresh.tsx';
 import { SESSION_READ_TIMEOUT_MS } from './session.ts';
 
 const jar = (names: string[]) => ({ getAll: () => names.map((name) => ({ name, value: 'x' })) });
@@ -69,7 +70,7 @@ describe('(shell) layout', () => {
   it('renders the panel for a signed-in visitor', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'ok', body: { accountId: 'a' } });
     await expect(ShellLayout({ children: 'panel' })).resolves.toMatchObject({
-      props: { folder: '(shell)', children: 'panel' },
+      props: { folder: '(shell)', children: { type: SafeRefresh, props: { children: 'panel' } } },
     });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });
@@ -85,7 +86,7 @@ describe('(shell) layout', () => {
   it('lets the page show its own error when the session cannot be read', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'unavailable' });
     await expect(ShellLayout({ children: 'panel' })).resolves.toMatchObject({
-      props: { folder: '(shell)', children: 'panel' },
+      props: { folder: '(shell)', children: { type: SafeRefresh, props: { children: 'panel' } } },
     });
     expect(mocks.redirect).not.toHaveBeenCalled();
   });

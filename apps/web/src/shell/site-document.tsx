@@ -35,6 +35,7 @@ import { titleTemplate } from '../seo/defaults.ts';
 import { loadSiteSeo } from '../seo/seo-settings.ts';
 import { headIcons } from '../seo/site-icons.ts';
 import { indexingOnFor } from '../seo/indexing.ts';
+import { SafeRefresh } from '../errors/safe-refresh.tsx';
 import { StoreShell } from './store-shell.tsx';
 import {
   loadAssistant,
@@ -200,29 +201,31 @@ export async function SiteDocument({
         <NextIntlClientProvider messages={messages}>
           <AppearanceProvider look={look}>
             {preview === null ? null : <PreviewBar preview={preview} />}
-            <StoreShell
-              content={content}
-              cartSource={cartSource}
-              liveCart={liveCart}
-              photoBase={photos}
-              departments={departments}
-              locator={locator}
-              deliverTo={deliverTo}
-              deliverGuess={deliverGuess}
-              consent={consent}
-              analyticsAvailable={ga4Id !== null}
-              campaignsAvailable={campaignsAvailable}
-              googleAvailable={googleAvailable}
-              oneTap={oneTapClientId === null ? null : { clientId: oneTapClientId, nonce }}
-              signIn={checkout.customer}
-              customer={customer}
-              live={storefrontIsLive()}
-              assistant={assistant}
-              megaMenu={megaMenu}
-              languages={languages}
-            >
-              {children}
-            </StoreShell>
+            <SafeRefresh>
+              <StoreShell
+                content={content}
+                cartSource={cartSource}
+                liveCart={liveCart}
+                photoBase={photos}
+                departments={departments}
+                locator={locator}
+                deliverTo={deliverTo}
+                deliverGuess={deliverGuess}
+                consent={consent}
+                analyticsAvailable={ga4Id !== null}
+                campaignsAvailable={campaignsAvailable}
+                googleAvailable={googleAvailable}
+                oneTap={oneTapClientId === null ? null : { clientId: oneTapClientId, nonce }}
+                signIn={checkout.customer}
+                customer={customer}
+                live={storefrontIsLive()}
+                assistant={assistant}
+                megaMenu={megaMenu}
+                languages={languages}
+              >
+                {children}
+              </StoreShell>
+            </SafeRefresh>
           </AppearanceProvider>
         </NextIntlClientProvider>
         <RegisterServiceWorker />

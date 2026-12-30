@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { RouteTexts } from '../../src/i18n/route-texts.tsx';
 import { requireSession } from '../../src/server/session.ts';
+import { SafeRefresh } from '../../src/shared/safe-refresh.tsx';
 
 /**
  * Sends a signed-out visitor to sign-in before anything of the panel is sent. This layout sits
@@ -12,5 +13,9 @@ import { requireSession } from '../../src/server/session.ts';
  */
 export default async function ShellLayout({ children }: { readonly children: ReactNode }) {
   await requireSession();
-  return <RouteTexts folder="(shell)">{children}</RouteTexts>;
+  return (
+    <RouteTexts folder="(shell)">
+      <SafeRefresh>{children}</SafeRefresh>
+    </RouteTexts>
+  );
 }
