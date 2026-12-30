@@ -9,7 +9,8 @@
       "در تنظیمات اولیه پلتفرم سه زبان انگلیسی، عربی و فارسی و چینی رو انتشار بده",
       "هندی رو هم جزو منتشر شده ها بذار"
     ],
-    "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only."
+    "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only.",
+    "beforeLegalPages": null
   },
   "releaseCheck": null,
   "languages": [

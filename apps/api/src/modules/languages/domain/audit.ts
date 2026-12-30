@@ -38,6 +38,8 @@ export const MarketLanguageStateChanged = defineAuditAction({
     version: auditField.integer(),
     /** Publish only. False: the admin was told that no native reader reviewed the language, and went on. */
     nativeReviewed: auditField.optional(auditField.boolean()),
+    /** False: published by the owner’s order before the legal pages were published and signed. */
+    legalPagesSigned: auditField.optional(auditField.boolean()),
   },
 });
 

@@ -85,6 +85,8 @@ export interface GateAnswer {
   /** The required checks that are not done. */
   readonly checksLeft: number;
   readonly ready: boolean;
+  /** Everything is done but the legal pages, which the owner may order to follow later. */
+  readonly onlyLegalPagesLeft: boolean;
   /** Per list; null when the fixed lists could not be counted. */
   readonly fixedLists: readonly FixedListCount[] | null;
   readonly legalPages: readonly { readonly page: LegalPage; readonly status: LegalPageStatus }[];
@@ -161,6 +163,7 @@ export function evaluateGate(input: GateInput): GateAnswer {
     checks,
     checksLeft,
     ready: checksLeft === 0,
+    onlyLegalPagesLeft: checksLeft === 1 && legal.done !== legal.total,
     fixedLists: everyListCounted ? input.fixedLists : null,
     legalPages,
   };

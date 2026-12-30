@@ -1301,6 +1301,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
           seed: {
             forMarket: () => ({
               order: 'owner-order-test',
+              beforeLegalPages: false,
               releaseCheck: null,
               languages: [{ language: 'fa', surfaces: ['site'] }],
             }),

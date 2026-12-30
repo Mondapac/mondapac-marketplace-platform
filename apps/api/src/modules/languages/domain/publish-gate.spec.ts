@@ -90,6 +90,11 @@ describe('evaluateGate', () => {
       progress: { done: 2, total: 4 },
     });
     expect(answer.ready).toBe(false);
+    expect(answer.onlyLegalPagesLeft).toBe(true);
+    const more = evaluateGate(base({ signedEnglish: null, claimsJudged: false }));
+    expect(more.onlyLegalPagesLeft).toBe(false);
+    expect(evaluateGate(base({ claimsJudged: false })).onlyLegalPagesLeft).toBe(false);
+    expect(evaluateGate(base()).onlyLegalPagesLeft).toBe(false);
   });
 
   it('asks for a new sign-off when a legal page was not on the list that was signed', () => {

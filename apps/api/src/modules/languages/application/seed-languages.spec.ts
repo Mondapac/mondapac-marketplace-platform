@@ -91,6 +91,7 @@ const WORDS: Readonly<Record<string, string>> = {
 };
 const ALL_SURFACES: MarketLanguageSeed = {
   order: ORDER,
+  beforeLegalPages: false,
   releaseCheck: {
     name: 'release-check-test',
     at: CHECKED,
@@ -344,6 +345,25 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
     );
     expect(value(await run())).toMatchObject({ outcome: 'done', written: 0, published: 0 });
     expect(await languages.find(market, 'fa')).toBeNull();
+  });
+
+  it('goes live before the legal pages only when the owner said so, and records it', async () => {
+    siteGate = { ready: false, checksLeft: 1, onlyLegalPagesLeft: true };
+    const site = async () => (await languages.find(market, 'fa'))?.state;
+    value(await run());
+    expect(await site()).toBe('draft');
+    seed = { ...seed!, beforeLegalPages: true };
+    // Anything else that is left still keeps the language back.
+    siteGate = { ready: false, checksLeft: 1, onlyLegalPagesLeft: false };
+    value(await run());
+    expect(await site()).toBe('draft');
+    siteGate = { ready: false, checksLeft: 1, onlyLegalPagesLeft: true };
+    value(await run());
+    expect(await site()).toBe('published');
+    expect(
+      audit.rows.find(({ entry }) => entry.action === 'languages.market-language.state-changed')
+        ?.entry.after,
+    ).toMatchObject({ state: 'published', legalPagesSigned: false });
   });
 
   it('publishes nothing behind a gate that is not green, and tries again', async () => {

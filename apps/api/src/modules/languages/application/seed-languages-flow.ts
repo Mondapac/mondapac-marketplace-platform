@@ -558,7 +558,7 @@ async function publish(
       'publish',
       // No native reader looked at it: the history says so.
       { language, expectedVersion: read.value.site.version, withoutNativeReview: true },
-      order,
+      { ...order, beforeLegalPages: seed.beforeLegalPages },
     );
     return result.ok;
   }

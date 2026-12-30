@@ -36,6 +36,11 @@ const marketFile = z.strictObject({
     /** The owner's own words, as they gave them. */
     words: z.array(z.string().min(1).max(1000)).min(1),
     covers: z.string().min(1).max(1000),
+    /**
+     * The owner's words that let the languages of the site go live before the legal pages are published and
+     * signed; null keeps the publish gate as it is for an admin.
+     */
+    beforeLegalPages: z.string().min(1).max(1000).nullable(),
   }),
   releaseCheck: z
     .strictObject({
@@ -91,6 +96,7 @@ export class FileLanguageSeedSource implements LanguageSeedSource {
     const { order, releaseCheck, languages } = parsed.data;
     return {
       order: order.name,
+      beforeLegalPages: order.beforeLegalPages !== null,
       releaseCheck:
         releaseCheck === null
           ? null

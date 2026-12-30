@@ -360,6 +360,12 @@ interface TransitionInput {
   readonly withoutNativeReview?: unknown;
 }
 
+/** What the owner's order for the site of a language says beside its name. */
+export interface PublishOrder extends OwnerOrder {
+  /** The owner said that the languages go live before the legal pages are published and signed. */
+  readonly beforeLegalPages?: boolean;
+}
+
 const EVENT_OF: Readonly<
   Record<
     LanguageTransition,
@@ -398,7 +404,7 @@ export async function changeLanguageState(
   context: CallContext,
   transition: LanguageTransition,
   input: TransitionInput,
-  order?: OwnerOrder,
+  order?: PublishOrder,
 ): Promise<Result<LanguageChangeView, LanguagesFailure>> {
   const by = deciderOf(context, order);
   if (by === null || (isOwnerOrder(by) && transition !== 'publish'))
@@ -421,6 +427,7 @@ export async function changeLanguageState(
   const seen = expectedVersion as number;
 
   let nativeReviewed: boolean | null = null;
+  let legalPagesSigned: boolean | null = null;
   if (transition === 'publish') {
     // Before the unit (a facade or gate call never runs inside one); an error is not ready.
     let answer;
@@ -429,7 +436,10 @@ export async function changeLanguageState(
     } catch {
       answer = { ready: false, checksLeft: 1 };
     }
-    if (!answer.ready) {
+    // Only an order of the system: an admin has no such answer to give.
+    const beforeLegalPages =
+      isOwnerOrder(by) && order?.beforeLegalPages === true && answer.onlyLegalPagesLeft === true;
+    if (!answer.ready && !beforeLegalPages) {
       const result = err({
         code: 'languages.gate-not-ready' as const,
         checksLeft: Math.max(1, answer.checksLeft),
@@ -442,6 +452,7 @@ export async function changeLanguageState(
       logOutcome(context, transition, language, result);
       return result;
     }
+    legalPagesSigned = answer.ready;
     nativeReviewed = (answer.nativeReviewer ?? null) !== null;
     if (!nativeReviewed && goesOn !== true) {
       const result = err({ code: 'languages.native-review-missing' as const });
@@ -519,6 +530,7 @@ export async function changeLanguageState(
             state: toState,
             version,
             nativeReviewed,
+            legalPagesSigned,
           },
         }),
       );

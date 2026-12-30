@@ -215,6 +215,7 @@ async function readGate(
 const answerOf = ({ answer, native }: GateRead): PublishGateAnswer => ({
   ready: answer.ready,
   checksLeft: answer.checksLeft,
+  onlyLegalPagesLeft: answer.onlyLegalPagesLeft,
   nativeReviewer: native?.reviewer ?? null,
 });
 

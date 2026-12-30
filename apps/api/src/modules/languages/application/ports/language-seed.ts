@@ -21,6 +21,8 @@ export interface ReleaseCheck {
 export interface MarketLanguageSeed {
   /** The order's name (`domain/owner-order.ts`). */
   readonly order: string;
+  /** The owner said that the site's languages go live before the legal pages are published. */
+  readonly beforeLegalPages: boolean;
   readonly releaseCheck: ReleaseCheck | null;
   /** In the order in which they are loaded. */
   readonly languages: readonly SeededLanguage[];

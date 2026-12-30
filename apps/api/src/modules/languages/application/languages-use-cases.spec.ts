@@ -321,6 +321,19 @@ describe.each([['AU'], ['ZZ']] as const)('buyer languages of market %s', (code) 
     expect(audit.rows.at(-1)?.after).toMatchObject({ state: 'published', nativeReviewed: false });
   });
 
+  it('keeps the legal pages required for an admin, whatever the gate says beside it', async () => {
+    await add('fa');
+    gateAnswer = { ready: false, checksLeft: 1, onlyLegalPagesLeft: true, nativeReviewer: null };
+    expect(
+      await new PublishLanguage(gate, deps).execute(admin(), {
+        language: 'fa',
+        expectedVersion: 1,
+        withoutNativeReview: true,
+        beforeLegalPages: true,
+      } as never),
+    ).toEqual({ ok: false, error: { code: 'languages.gate-not-ready', checksLeft: 1 } });
+  });
+
   it('turns a published language off with a reason and no code, and publishes it again', async () => {
     await add('fa');
     await publish('fa', 1);
