@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { CommissionInvoiceView } from '../application/commission-document-read-flow';
+import type { CommissionInvoiceView } from '../application/use-cases/view-commission-invoice.use-case';
 import { totalOf, type CommissionAmounts } from '../domain/commission-document';
 
 // The body of Mondapac's tax invoice for the commission of one payout (tax 3.5), the same for an admin and

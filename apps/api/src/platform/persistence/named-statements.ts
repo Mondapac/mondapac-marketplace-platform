@@ -179,7 +179,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         return false;
       }
       if (!withinLimit(limit, MAX_COMMISSION_OUTSIDE)) return false;
-      const params = { sellerId, currency, limit: limit as number };
+      const params = { sellerId, currency, limit: limit };
       const expected = commissionOutsideStatement(market, params).values;
       return values.length === expected.length && values.every((value, n) => value === expected[n]);
     }
@@ -187,7 +187,7 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
       const [now, createdBefore, limit] = [values[2], values[3], values[6]] as unknown[];
       if (!isUtcInstant(now) || !isUtcInstant(createdBefore)) return false;
       if (!withinLimit(limit, MAX_DUE_COMMISSION_RETURNS)) return false;
-      const params = { now, createdBefore, limit: limit as number };
+      const params = { now, createdBefore, limit: limit };
       const expected = dueCommissionReturnsStatement(market, params).values;
       return values.length === expected.length && values.every((value, n) => value === expected[n]);
     }

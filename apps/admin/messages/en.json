@@ -21312,7 +21312,7 @@
         "total": "Total returned (including GST)",
         "settled": "This amount was added back to the sales balance."
       },
-      "recipient-withheld": "Your role can't see the business details of sellers."
+      "recipient-withheld": "The seller's details can't be shown. Your role needs the permission to see business details."
     }
   },
   "held-money": {

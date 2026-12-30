@@ -55,7 +55,7 @@ export function DocumentFrame({
         </Heading>
         <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-sm">
           <dt className="text-fg-muted">{number[0]}</dt>
-          <dd className="font-medium tabular-nums">
+          <dd className="font-medium">
             <bdi id={`${id}-number`} className="whitespace-nowrap">
               {number[1]}
             </bdi>

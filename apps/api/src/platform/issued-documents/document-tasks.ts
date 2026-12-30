@@ -45,6 +45,15 @@ export interface DocumentRun<Task, Refusal> {
   }[];
 }
 
+/** No when it cannot be asked: what was done so far is reported, and the next run asks again. */
+async function isStillOpen({ stillOpen }: { readonly stillOpen?: () => Promise<boolean> }) {
+  try {
+    return stillOpen === undefined || (await stillOpen());
+  } catch {
+    return false;
+  }
+}
+
 /** Issues what is due. A task that is refused, or fails, never holds up the others. */
 export async function issueDueDocuments<
   Task extends { readonly attempts: number },
@@ -60,8 +69,9 @@ export async function issueDueDocuments<
   const startedAt = deps.clock.now().epochMilliseconds;
   const outOfTime = () => deps.clock.now().epochMilliseconds - startedAt >= RUN_BUDGET_MS;
   for (let batch = 0; batch < MAX_BATCHES && !outOfTime(); batch += 1) {
-    if (batch > 0 && tasks.stillOpen !== undefined && !(await tasks.stillOpen())) break;
-    // A refused task is due again a minute later at the earliest, so no batch repeats one.
+    if (batch > 0 && !(await isStillOpen(tasks))) break;
+    // A refused task is due again a minute later at the earliest, so a batch repeats one only when its
+    // refusal could not be counted.
     const due = await deps.unitOfWork.run<readonly Task[], never>(
       market,
       async () => ok(await tasks.findDue(deps.clock.now(), BATCH)),

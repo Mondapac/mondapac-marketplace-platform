@@ -1,10 +1,12 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import { MAX_COMMISSION_OUTSIDE } from '../../../platform/persistence/named-statements';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { CommissionPostingReader } from '../application/ports/commission-documents';
 import { COMMISSION_TAX_KINDS, type CommissionPosting } from '../domain/commission-document';
 import type { LedgerKind } from '../domain/ledger';
 import { PAYOUT_ORDER_CHUNK } from './prisma-payout-order.reader';
+
+/** The most the statement answers; the next invoice takes the rest. */
+const MAX_COMMISSION_OUTSIDE = 1000;
 
 function* chunksOf<T>(all: readonly T[]): Generator<T[]> {
   for (let start = 0; start < all.length; start += PAYOUT_ORDER_CHUNK) {

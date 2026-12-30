@@ -68,5 +68,5 @@ Select **Print or save as PDF**. The invoice and every note start on a page of t
 | No button some minutes after a payout with GST on the commission | An answer is not confirmed under [Adviser answers](/admin/settings/adviser-answers/), or commission invoices are switched off | Confirm the answers. The payouts wait, and their invoices follow by themselves, also for payouts made while the switch was off |
 | No new invoice for any seller | Mondapac's legal name or ABN is missing under **Settings**, **General**, **Business details** | Fill them in. The invoices follow by themselves |
 | No invoice for one seller only | The seller's approved details have no legal name | Check the business details of the seller. The platform tries again by itself |
-| "Your role can't see the business details of sellers" | The name and ABN of the seller need their own permission | Ask a Platform Administrator, if you need them |
+| "The seller's details can't be shown" | The name and ABN need the permission **sellers.business-details.view**, or they could not be read just now | Reload the page. If it stays, ask a Platform Administrator |
 | "The names on this document were removed" | The time to keep them has passed | Nothing. The number and the amounts are still here |

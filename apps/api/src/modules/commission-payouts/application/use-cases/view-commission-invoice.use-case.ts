@@ -11,6 +11,8 @@ import {
   type CommissionInvoiceView,
 } from '../commission-document-read-flow';
 
+export type { CommissionInvoiceView };
+
 type Input = { readonly payoutId: unknown };
 
 /** `commission-payouts.view-commission-invoice`: an admin reads the invoice of any payout. */

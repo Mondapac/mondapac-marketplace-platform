@@ -284,7 +284,9 @@ async function openReturns(
     const rows = rowsOf.get(sellerOrderId) ?? [];
     if (invoices.has(sellerOrderId)) {
       const line = returnLineOf(rows, refundId, 'earlier');
-      if (line !== null) isNothing(line) ? closed.push(refundId) : lines.push(line);
+      if (line === null) continue;
+      if (isNothing(line)) closed.push(refundId);
+      else lines.push(line);
     } else if (!held.has(sellerOrderId)) {
       const order = takeOrder(rows, 'outside');
       if (order.lines.length === 0 && order.closed.includes(refundId)) closed.push(refundId);

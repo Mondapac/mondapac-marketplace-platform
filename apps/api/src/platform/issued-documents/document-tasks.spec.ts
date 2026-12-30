@@ -42,6 +42,11 @@ describe('issueDueDocuments', () => {
     });
   });
 
+  it('reports what it did when it cannot ask whether they are open', async () => {
+    const stillOpen = () => Promise.reject(new Error('no answer'));
+    expect(await run({ stillOpen })).toMatchObject({ value: { issued: 20 } });
+  });
+
   it('starts no task after 45 seconds: the next run goes on', async () => {
     const slow = await run({
       issueOne: () => {

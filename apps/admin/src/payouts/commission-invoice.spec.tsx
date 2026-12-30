@@ -131,7 +131,7 @@ it('prints in the light theme and goes back to the dark one', () => {
 
 it('says so when the role may not see who the seller is', () => {
   mount({ parties: { ...parties, recipient: null } });
-  expect(screen.getByText("Your role can't see the business details of sellers.")).toBeTruthy();
+  expect(screen.getByText(/^The seller's details can't be shown\./)).toBeTruthy();
   expect(screen.getByText('Mondapac Pty Ltd')).toBeTruthy();
   expect(screen.queryByText('Al Noor Pty Ltd')).toBeNull();
 });
