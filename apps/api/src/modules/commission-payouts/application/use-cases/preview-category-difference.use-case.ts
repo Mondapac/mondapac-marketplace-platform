@@ -9,6 +9,8 @@ import {
   type CategoryDifferencePreview,
 } from '../category-difference-flow';
 
+export type { CategoryDifferencePreview };
+
 /** `commission-payouts.preview-category-difference`: what a difference would do; stores nothing (protected key). */
 export class PreviewCategoryDifference extends UseCase<
   CategoryDifferenceChangeInput,

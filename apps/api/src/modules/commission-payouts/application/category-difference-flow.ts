@@ -489,6 +489,7 @@ export async function previewCategoryDifference(
     if (!read.ok) return withStoreNames(deps, context, read);
     const { change, own } = read.value;
     const { current: _current, ...shown } = change;
+    void _current;
     const approved = await deps.sellers.approved(context);
     return ok({
       ...shown,

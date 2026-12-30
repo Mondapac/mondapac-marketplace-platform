@@ -203,7 +203,7 @@ import { PreviewCategoryDifference } from './application/use-cases/preview-categ
 import { ScheduleCategoryDifference } from './application/use-cases/schedule-category-difference.use-case';
 import { CancelCategoryDifference } from './application/use-cases/cancel-category-difference.use-case';
 import { AdminCategoryDifferenceController } from './presentation/category-difference.controller';
-import { CatalogModule } from '../catalog/catalog.module';
+import { CatalogModule } from '../catalog';
 import { ViewMarketCommission } from './application/use-cases/view-market-commission.use-case';
 import { PreviewMarketCommission } from './application/use-cases/preview-market-commission.use-case';
 import { ScheduleMarketCommission } from './application/use-cases/schedule-market-commission.use-case';

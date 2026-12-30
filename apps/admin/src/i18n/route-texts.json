@@ -122,6 +122,7 @@
   ],
   "(shell)/settings": [
     "ai-settings",
+    "attributes.select",
     "business-details",
     "catalog.tax",
     "commission-settings",
@@ -722,7 +723,6 @@
   "(shell)/certificates/[certificateId]": ["certificates.review"],
   "(shell)/settings/storefront/listings": ["storefront-listing-settings", "storefront-settings"],
   "(shell)/settings/storefront/mega-menu": [
-    "attributes.select",
     "confirm-remove",
     "content.mega-menus.shown-on",
     "mega-menu-settings",
@@ -734,7 +734,6 @@
     "storefront-settings"
   ],
   "(shell)/settings/storefront/site-search": [
-    "attributes.select",
     "confirm-remove",
     "content.blocked-words-warning",
     "picker",

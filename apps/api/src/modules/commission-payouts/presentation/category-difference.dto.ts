@@ -1,8 +1,6 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type {
-  CategoryDifferencePreview,
-  CategoryDifferencesView,
-} from '../application/category-difference-flow';
+import type { CategoryDifferencePreview } from '../application/use-cases/preview-category-difference.use-case';
+import type { CategoryDifferencesView } from '../application/use-cases/view-category-differences.use-case';
 import { MAX_REASON_LENGTH, MIN_REASON_LENGTH } from '../domain/market-commission-change';
 import { MarketCommissionCancelledBody, TouchedSellersBody } from './market-commission.dto';
 

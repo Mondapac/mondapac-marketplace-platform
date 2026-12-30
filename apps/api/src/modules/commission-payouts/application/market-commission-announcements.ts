@@ -18,7 +18,7 @@ import {
   type MarketCommissionVersion,
 } from '../domain/market-commission-change';
 import { effectiveSteps, isPayoutSetting, type EffectiveStep } from '../domain/payout-settings';
-import { SELLER_RATE_SETTING, type SellerSettingVersion } from '../domain/seller-setting';
+import { SELLER_RATE_SETTING } from '../domain/seller-setting';
 import { announceDifference } from './category-difference-flow';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CategoryDifferenceRepository } from './ports/category-difference.repository';

@@ -112,9 +112,9 @@ describe('commission by category', () => {
     await choose('Pantry');
     // Nothing is above a main category: "the general rate" would say the same as no difference.
     const kinds = () =>
-      [
-        ...(dialog().getByLabelText('Commission of this category') as HTMLSelectElement).options,
-      ].map(({ value }) => value);
+      [...dialog().getByLabelText<HTMLSelectElement>('Commission of this category').options].map(
+        ({ value }) => value,
+      );
     expect(kinds()).toEqual(['', 'higher', 'lower']);
     type('Commission of this category', 'higher');
     type('Points', '31');
@@ -167,7 +167,7 @@ describe('commission by category', () => {
     answers({ ...after, after: null, rateBefore: 1200, rateAfter: 1500 });
     mount();
     press('Change Meat and poultry');
-    expect((dialog().getByLabelText('Points') as HTMLInputElement).value).toBe('3');
+    expect(dialog().getByLabelText<HTMLInputElement>('Points').value).toBe('3');
     press('Check change');
     expect(dialog().getByText(/^This is already the difference/)).toBeTruthy();
     type('Commission of this category', 'none');
@@ -183,7 +183,7 @@ describe('commission by category', () => {
     call.mockResolvedValue(
       fail(409, 'commission-payouts.category-change-pending', {
         category: { id: 'dates', path: 'Pantry > Dates' },
-      }) as never,
+      }),
     );
     mount();
     press('Change Meat and poultry');

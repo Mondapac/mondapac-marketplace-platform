@@ -8,6 +8,8 @@ import {
   type CategoryDifferencesView,
 } from '../category-difference-flow';
 
+export type { CategoryDifferencesView };
+
 /** `commission-payouts.view-category-differences`: the commission differences of the categories and their changes (admin). */
 export class ViewCategoryDifferences extends UseCase<
   Record<string, never>,

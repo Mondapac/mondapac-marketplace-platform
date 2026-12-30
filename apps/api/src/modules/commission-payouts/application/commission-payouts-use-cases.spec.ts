@@ -34,7 +34,7 @@ import {
 import type { CommissionTaxTerms } from '../domain/commission';
 import { reversedAmount } from '../domain/reversal';
 import { netBySellerOrder, savingsOf, type LedgerEntry, type LedgerKind } from '../domain/ledger';
-import {
+import type {
   FakeCommissionCategories,
   MemoryMarketCommission,
   type MemorySellerSettings,

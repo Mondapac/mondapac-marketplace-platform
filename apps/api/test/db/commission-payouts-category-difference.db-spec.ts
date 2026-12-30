@@ -181,7 +181,12 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
     });
     // What every reader of a commission sees.
     const read = await inUnit(() => numbers.categoryDifferences(market));
-    expect(read.get(dates)?.map(({ value }) => value).sort()).toEqual([300, null]);
+    expect(
+      read
+        .get(dates)
+        ?.map(({ value }) => value)
+        .sort(),
+    ).toEqual([300, null]);
     expect(await inUnit(() => differences.find(other, versionId), other)).toBeNull();
     expect((await inUnit(() => numbers.categoryDifferences(other), other)).has(dates)).toBe(false);
   });
@@ -254,10 +259,10 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
     it('a second waiting version, one after a waiting one, and a first one alone', async () => {
       const versionId = await done(dates);
       const first = (await live()).find(({ decided }) => decided === null)!.id;
-      await refusedWith(insert({ supersedes_id: first }), UNIQUE!);
-      await refusedWith(insert({ supersedes_id: versionId }), REFUSED!);
-      await refusedWith(insert(none), UNIQUE!);
-      await refusedWith(insert({ ...none, category_id: olives }), REFUSED!);
+      await refusedWith(insert({ supersedes_id: first }), UNIQUE);
+      await refusedWith(insert({ supersedes_id: versionId }), REFUSED);
+      await refusedWith(insert(none), UNIQUE);
+      await refusedWith(insert({ ...none, category_id: olives }), REFUSED);
     });
 
     it('a number, an effect or a wait that does not fit', async () => {
@@ -275,7 +280,7 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
         { reason: 'short' },
         { scheduled_by: null },
       ]) {
-        await refusedWith(insert({ ...follows, ...wrong }), CHECK!);
+        await refusedWith(insert({ ...follows, ...wrong }), CHECK);
       }
       // The version of another category.
       await refusedWith(insert({ ...follows, category_id: olives }), '23503');
@@ -287,14 +292,17 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
       const update = (set: string, client: Client = sql) =>
         client.query(`UPDATE ${VERSIONS} SET ${set} WHERE id = $1`, [versionId]);
       const cancelled = `cancelled_at = now(), cancelled_by = '${by}', cancel_reason = '${REASON}'`;
-      await refusedWith(update('difference_bps = 100'), DENIED!);
-      await refusedWith(update('difference_bps = 100', owner), REFUSED!);
-      await refusedWith(sql.query(`DELETE FROM ${VERSIONS}`), DENIED!);
-      await refusedWith(owner.query(`DELETE FROM ${VERSIONS} WHERE id = $1`, [versionId]), REFUSED!);
+      await refusedWith(update('difference_bps = 100'), DENIED);
+      await refusedWith(update('difference_bps = 100', owner), REFUSED);
+      await refusedWith(sql.query(`DELETE FROM ${VERSIONS}`), DENIED);
+      await refusedWith(
+        owner.query(`DELETE FROM ${VERSIONS} WHERE id = $1`, [versionId]),
+        REFUSED,
+      );
       await expect(owner.query(`TRUNCATE ${VERSIONS} CASCADE`)).rejects.toThrow();
       await start(versionId);
-      await refusedWith(update(cancelled), REFUSED!);
-      await refusedWith(sql.query(`UPDATE ${STARTS} SET recorded_at = now()`), DENIED!);
+      await refusedWith(update(cancelled), REFUSED);
+      await refusedWith(sql.query(`UPDATE ${STARTS} SET recorded_at = now()`), DENIED);
     });
   });
 });
