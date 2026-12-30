@@ -198,8 +198,9 @@ describe('buildPublishedSpecifications', () => {
     const origin = { 'country-of-origin': def() };
     const shown = (stored: string) =>
       build({ 'country-of-origin': stored }, origin)[0]?.specifications[0]?.value;
-    expect(shown('au')).toEqual({ kind: 'text', text: 'Australia' });
-    expect(shown('MY')).toEqual({ kind: 'text', text: 'Malaysia' });
+    // In the asked language, which is Persian in this file.
+    expect(shown('au')).toEqual({ kind: 'text', text: 'استرالیا' });
+    expect(shown('MY')).toEqual({ kind: 'text', text: 'مالزی' });
     expect(shown('multiple')).toEqual({ kind: 'text', text: 'Multiple countries' });
     expect(shown('Australia and Fiji')).toEqual({ kind: 'text', text: 'Australia and Fiji' });
     // Only the country of origin: a code in another text stays as written.

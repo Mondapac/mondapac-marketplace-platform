@@ -103,6 +103,28 @@ export function axisValuesOf(
   );
 }
 
+/**
+ * The labels (every language) of the options one variant chose, axis by axis in the family's order
+ * (`axisOrder`), then by code; an option without labels is an empty map. Pure.
+ */
+export function optionLabelsOf(
+  facts: AxisFacts,
+  chosen: Readonly<Record<string, string>>,
+  axisOrder: readonly string[],
+): Readonly<Record<string, string>>[] {
+  const rank = (code: string) => {
+    const at = axisOrder.indexOf(code);
+    return at === -1 ? axisOrder.length : at;
+  };
+  return Object.keys(chosen)
+    .sort((a, b) => rank(a) - rank(b) || (a < b ? -1 : 1))
+    .map((code) => {
+      const revisionId = facts.definitions.get(code)?.revisionId ?? '';
+      const option = facts.options.get(revisionId)?.find((entry) => entry.code === chosen[code]);
+      return option?.labels ?? {};
+    });
+}
+
 /** {@link readAxisFacts} and {@link axisValuesOf} in one call. */
 export async function readAxisValues(
   tx: MarketTransaction,

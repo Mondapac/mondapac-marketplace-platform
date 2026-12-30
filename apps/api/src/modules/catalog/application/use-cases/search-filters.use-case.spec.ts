@@ -253,6 +253,50 @@ describe.each(TEST_MARKETS)('search filters in market %s', (code) => {
     ]);
   });
 
+  it('names the global filters in another language from the attributes, each else in English', async () => {
+    definitions = new Map([
+      ['brand', definition('brand', { names: { [language]: 'Brand' } })],
+      [
+        'country-of-origin',
+        definition('country-of-origin', {
+          names: { [language]: 'Country of origin', fa: 'کشور مبدأ' },
+          options: new Map([
+            ['au', { labels: { fa: 'استرالیا' }, mergedInto: null, active: true }],
+            ['nz', { labels: { [language]: 'New Zealand' }, mergedInto: null, active: true }],
+          ]),
+        }),
+      ],
+    ]);
+
+    const answer = await ask({
+      categoryId: null,
+      locale: 'fa',
+      brandSlugs: ['alpha'],
+      countryCodes: ['au', 'nz', 'ir'],
+    });
+
+    expect(asked).toEqual([['brand', 'country-of-origin']]);
+    const [brand, country] = answer.ok ? answer.value : [];
+    expect(brand).toMatchObject({
+      name: 'Brand',
+      options: [{ code: 'alpha', label: 'Brand alpha' }],
+    });
+    expect(country?.name).toBe('کشور مبدأ');
+    expect(new Map(country?.options.map((o) => [o.code, o.label]))).toEqual(
+      new Map([
+        ['au', 'استرالیا'],
+        ['nz', 'New Zealand'],
+        ['ir', 'ایران'],
+      ]),
+    );
+  });
+
+  it('reads no attribute for the global filters in the default language', async () => {
+    await ask({ categoryId: null, locale: language, countryCodes: ['au'] });
+    await ask({ categoryId: null, locale: 'fa' });
+    expect(asked).toEqual([]);
+  });
+
   it('has no filters for an unknown or malformed category', async () => {
     expect(await ask({ categoryId: cat(99) })).toEqual({ ok: true, value: [] });
     expect(await ask({ categoryId: 'not-an-id' })).toEqual({ ok: true, value: [] });

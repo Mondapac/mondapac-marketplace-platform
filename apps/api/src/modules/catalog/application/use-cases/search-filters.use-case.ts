@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, languageOf, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -8,6 +8,7 @@ import type {
   SearchFiltersRequest,
 } from '../../contracts/catalog-filters.facade';
 import { isBrandSlug } from '../../domain/brand';
+import { BRAND_FACET, ORIGIN_ATTRIBUTE } from '../../domain/search-attributes';
 import { buildCategoryFilters, buildGlobalFilters } from '../../domain/search-filters';
 import {
   chainOf,
@@ -80,7 +81,24 @@ export class SearchFiltersQuery extends UseCase<
         async () => {
           if (categoryId === null) {
             const brands = await this.deps.filterReader.brands(market, brandSlugs);
-            return ok(buildGlobalFilters({ brands, countryCodes }));
+            // English names are built in; another language reads the attributes' own translations. A
+            // request that names nothing only asks which filters there are, so it reads none.
+            const inDefault =
+              languageOf(input.locale) === languageOf(this.deps.policy.locales(market).default);
+            if (inDefault || brandSlugs.length + countryCodes.length === 0) {
+              return ok(buildGlobalFilters({ brands, countryCodes }));
+            }
+            const definitions = await this.deps.filterReader.definitions(market, [
+              BRAND_FACET,
+              ORIGIN_ATTRIBUTE,
+            ]);
+            return ok(
+              buildGlobalFilters({
+                brands,
+                countryCodes,
+                named: { definitions, locale: input.locale },
+              }),
+            );
           }
           const nodes = await this.deps.treeReader.nodes(market, TREE_LIMIT);
           const chain = chainOf(categoryId, nodes);

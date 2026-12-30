@@ -1,3 +1,5 @@
+import { languageOf } from '@mondapac/shared-kernel';
+
 /** The code of the country of origin attribute, a Core member (core group plan). */
 export const ORIGIN_ATTRIBUTE = 'country-of-origin';
 
@@ -369,11 +371,20 @@ export function countryListOptions(locales: readonly string[]): readonly Country
 /**
  * The words for a country of origin whose free text holds a bare code of the list ("au",
  * "multiple"), as an import may write it before the attribute becomes the list; any other text is
- * returned as it is.
+ * returned as it is. With a `locale`, a country is named in that language from the runtime's locale
+ * data (as {@link countryListOptions} does), and in English where it has none.
  */
-export function originText(text: string): string {
+export function originText(text: string, locale = 'en'): string {
   const code = text.toLowerCase();
-  return code === MULTIPLE_COUNTRIES ? MULTIPLE_COUNTRIES_LABEL : (countryName(code) ?? text);
+  if (code === MULTIPLE_COUNTRIES) return MULTIPLE_COUNTRIES_LABEL;
+  const english = countryName(code);
+  if (english === null || languageOf(locale) === 'en') return english ?? text;
+  try {
+    const names = new Intl.DisplayNames([locale], { type: 'region', fallback: 'none' });
+    return names.of(code.toUpperCase())?.trim() || english;
+  } catch {
+    return english;
+  }
 }
 
 /** Texts people write for a product of several countries. */

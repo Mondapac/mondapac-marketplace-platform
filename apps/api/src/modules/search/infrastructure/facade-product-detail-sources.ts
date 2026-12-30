@@ -31,9 +31,15 @@ export class FacadeProductDetailSources implements ProductDetailSources {
     context: CallContext,
     productId: Id<'Product'>,
     locale: string,
+    attributeLocale?: string,
   ): Promise<{ readonly product: DetailProduct | null } | null> {
     try {
-      const result = await this.catalog.publishedProduct(context, productId, locale);
+      const result = await this.catalog.publishedProduct(
+        context,
+        productId,
+        locale,
+        attributeLocale,
+      );
       if (!result.ok) return null;
       const published = result.value;
       if (published === null) return { product: null };

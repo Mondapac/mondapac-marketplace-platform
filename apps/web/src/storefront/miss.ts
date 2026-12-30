@@ -1,5 +1,6 @@
 import 'server-only';
 import type { ApiRead } from './api.ts';
+import { productDetailPath } from './language-query.ts';
 import { productIdOfSegment } from './links.ts';
 import { keepProductAnswer, keepStoreAnswer, type KeepRule } from './page-read-cache.ts';
 import { isProductId } from './product-detail.ts';
@@ -27,14 +28,13 @@ export async function productIsMissing(
   segment: string,
   read: MissRead,
   apiOn: boolean,
+  /** The language the page will most likely ask in, so that it finds this answer kept. */
+  language?: string,
 ): Promise<boolean> {
   const id = productIdOfSegment(segment);
   // Only the sample has paths that are not product ids; with the API on they are no product.
   if (!isProductId(id)) return apiOn ? true : sampleProduct(id) === undefined;
-  const answer = await read(
-    `search/product-detail/${encodeURIComponent(id.toLowerCase())}`,
-    keepProductAnswer,
-  );
+  const answer = await read(productDetailPath(id, language), keepProductAnswer);
   if (answer.kind === 'off') return sampleProduct(id) === undefined;
   return answer.kind === 'failed' && answer.status === 404;
 }

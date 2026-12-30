@@ -247,7 +247,7 @@ export function buildPublishedSpecifications(input: {
         // Still a text, a country may be stored as its code: a buyer reads its name.
         value:
           code === ORIGIN_ATTRIBUTE && definition.dataType === 'text' && value.kind === 'text'
-            ? { kind: 'text', text: originText(value.text) }
+            ? { kind: 'text', text: originText(value.text, input.locales.requested) }
             : value,
       });
       rows += 1;

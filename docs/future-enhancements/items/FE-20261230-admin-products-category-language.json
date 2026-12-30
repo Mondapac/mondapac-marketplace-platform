@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-admin-products-category-language",
+  "area": "content",
+  "title": "Admin Products list: main category in the panel's language",
+  "desc": "The Products list of the admin panel shows the main category with its English name in a Persian or Arabic panel, while the Categories page shows the translated name. The product page and the filters of the site got the buyer's language with PR 2728.",
+  "src": "PR of the starting languages, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "With the next work on the admin Products list",
+  "prio": "متوسط",
+  "status": "موکول"
+}

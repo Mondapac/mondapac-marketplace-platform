@@ -89,7 +89,7 @@ import { DEFAULT_SELLER_SORT } from '../sellers/sellers-state.ts';
 import { sampleSellers } from './sample-sellers.ts';
 import { sampleClosedStore, sampleUnavailableProduct } from './sample-unavailable.ts';
 import { localeParam } from '../i18n/locale.ts';
-import { categoriesPath } from './language-query.ts';
+import { categoriesPath, productDetailPath } from './language-query.ts';
 import { loadSellerRings } from '../reviews/reviews-source.ts';
 import { SELLER_RATINGS_SHOWN } from './features.ts';
 import { withSellerRings } from './seller-rings.ts';
@@ -205,16 +205,15 @@ export async function loadProduct(id: string): Promise<ProductDetail | undefined
   // Only the sample has paths that are not product ids; with the API on they are no product.
   if (!isProductId(id)) return storefrontApiConfig() === null ? sampleProduct(id) : undefined;
   // Shared with the proxy's existence check through the page-read cache: one API read per view.
-  const read = await apiGet<ProductDetailBody>(
-    `search/product-detail/${encodeURIComponent(id.toLowerCase())}`,
-    { share: keepProductAnswer },
-  );
+  const locale = await getLocale();
+  const read = await apiGet<ProductDetailBody>(productDetailPath(id, locale), {
+    share: keepProductAnswer,
+  });
   if (read.kind === 'off') return sampleProduct(id);
   if (read.kind === 'failed') {
     if (read.status === 404) return undefined;
     throw new Error('product detail unavailable');
   }
-  const locale = await getLocale();
   const [t, tp, photo, tree] = await Promise.all([
     getTranslations('seller'),
     getTranslations('product'),

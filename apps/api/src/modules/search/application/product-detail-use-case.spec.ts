@@ -134,9 +134,20 @@ class StubSources implements ProductDetailSources {
   readonly badgesAsked: Id<'Offer'>[][] = [];
   pricesFailing = false;
   stockFailing = false;
-  readonly asked: { kind: string; actor: string; locale?: string; keys?: number }[] = [];
-  product(context: CallContext, _productId: Id<'Product'>, locale: string) {
-    this.asked.push({ kind: 'product', actor: context.actor.kind, locale });
+  readonly asked: {
+    kind: string;
+    actor: string;
+    locale?: string;
+    attributeLocale?: string | undefined;
+    keys?: number;
+  }[] = [];
+  product(
+    context: CallContext,
+    _productId: Id<'Product'>,
+    locale: string,
+    attributeLocale?: string,
+  ) {
+    this.asked.push({ kind: 'product', actor: context.actor.kind, locale, attributeLocale });
     return Promise.resolve(this.product_);
   }
   prices(context: CallContext, keys: readonly DetailKey[]) {
@@ -439,6 +450,22 @@ describe.each([
       await run();
 
       expect(images.asked).toEqual([]);
+    });
+  });
+
+  it("asks for the attribute names in the buyer's language and keeps the texts' own", async () => {
+    shelves.documents = [hit(1)];
+    price(1, 1, 500n);
+
+    expect((await run({ productId: PRODUCT, language: 'fa' })).ok).toBe(true);
+    expect(sources.asked.find((a) => a.kind === 'product')).toMatchObject({
+      locale,
+      attributeLocale: 'fa',
+    });
+
+    expect(await run({ productId: PRODUCT, language: 'fa/../x' })).toEqual({
+      ok: false,
+      error: { code: 'validation.failed', fields: [{ path: 'language', code: 'invalid' }] },
     });
   });
 

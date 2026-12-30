@@ -153,8 +153,12 @@ export function ProductPage({
                         <dl className="spec">
                           {group.rows.map((s) => (
                             <div key={s.code ?? s.label}>
-                              <dt>{s.label}</dt>
-                              <dd>{s.value}</dd>
+                              <dt>
+                                <bdi>{s.label}</bdi>
+                              </dt>
+                              <dd>
+                                <bdi>{s.value}</bdi>
+                              </dd>
                             </div>
                           ))}
                         </dl>

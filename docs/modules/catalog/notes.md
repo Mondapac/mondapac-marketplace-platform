@@ -1489,7 +1489,8 @@ FE-20261222-related-products-picked-follow-match.
 - The settings of Catalogue > Variants > Variant types (display style, option order, swatch colours) reach the buyer. `publishedProduct` gives `variantTypes` (`PublishedVariantType`): the axes the published Variants use, in the feature set's order, each with its name, `displayStyle` and the used options ALREADY in the setting's order (`orderOptions`, the function the admin page previews with; the whole option list is ordered, then cut). No stored settings means the defaults (buttons, manual order). Empty for a product with one published Variant. `swatch` is null for every style but `swatches`.
 - `GET search/product-detail/:productId` answers the same list as `variantTypes`, cut to the options of the Variants on sale, and each unit has `axes: {typeCode, optionCode}[]`. When the options do not name every sold Variant exactly once, the list is empty and the page keeps the picker of labels.
 - The page rule is in docs/modules/storefront/storefront.md, "Variant choice of the product page". The one help sentence for sellers (`sellerHelp`) stays in the panel.
-- Future items: FE-20261224-variant-type-display-language, FE-20261224-variant-structured-data-axes.
+- The names are in the buyer's language since 30 Dec 2026 (`publishedProduct(…, locale, attributeLocale)`). A Variant label is frozen at submission, so a revision older than a language has none in it: the label is then built from the option labels of today, but only when the same build in the default language gives exactly the stored label. A label a seller typed stays as typed (`variantLabelIn`).
+- Future item: FE-20261224-variant-structured-data-axes.
 
 ## Active Offers per seller in bulk (seller map PR 3, 2026-12-25)
 

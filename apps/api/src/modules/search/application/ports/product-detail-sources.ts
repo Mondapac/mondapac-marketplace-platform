@@ -125,6 +125,8 @@ export interface ProductDetailSources {
     context: CallContext,
     productId: Id<'Product'>,
     locale: string,
+    /** The language of the attribute names and values; absent: `locale`. */
+    attributeLocale?: string,
   ): Promise<{ readonly product: DetailProduct | null } | null>;
   /** Keyed by {@link detailKeyOf}; a key without a price in force is absent. */
   prices(

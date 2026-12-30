@@ -5,6 +5,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiParam,
+  ApiQuery,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiTooManyRequestsResponse,
@@ -25,16 +26,22 @@ const fail = (status: number, code: string, details?: object): HttpException =>
 
 const money = (value: Money) => ({ amount: value.amount.toString(), currency: value.currency });
 
-/** The route takes no query string: any key is `validation.failed` (400). */
-function checkQuery(query: Record<string, unknown>): void {
+/** The query string: `language` only, once, as text; any other key is `validation.failed` (400). */
+function languageOf(query: Record<string, unknown>): string | undefined {
   const fields = Object.keys(query)
+    .filter((key) => key !== 'language')
     .sort()
     .slice(0, 10)
     .map((key) => ({
       path: Array.from(key).slice(0, 64).join('').replace(/\p{C}/gu, '�'),
       code: 'unknown-field',
     }));
+  const language = query['language'];
+  if (language !== undefined && typeof language !== 'string') {
+    fields.push({ path: 'language', code: 'type' });
+  }
   if (fields.length > 0) throw fail(400, 'validation.failed', { fields });
+  return language as string | undefined;
 }
 
 /**
@@ -59,9 +66,16 @@ export class ProductDetailController {
       'lowest unit price first, and the public photos of the product (ids and sizes; the storefront builds the photo URLs by code). Each Offer lists its priced Variants with the buyer price (Money: ' +
       'minor units as a string and the currency), the public stock state (never the exact count) ' +
       'the seller public store name and minimum order, and its certification badges (decided live by certification; empty when none). Only Offers that are sellable now and ' +
-      'whose seller may sell are returned. Takes no query string.',
+      'whose seller may sell are returned. `language`: the attribute names and values ' +
+      '(specifications, variant types, options and Variant labels) come in it, each one falling ' +
+      "back to the Market's default; the product's own texts do not change. Nothing else is accepted.",
   })
   @ApiParam({ name: 'productId', format: 'uuid' })
+  @ApiQuery({
+    name: 'language',
+    required: false,
+    description: "The buyer's language code (fa, ar…); absent: the Market's default.",
+  })
   @ApiOkResponse({ type: ProductDetailBody })
   @ApiBadRequestResponse({ description: 'validation.failed (details.fields)' })
   @ApiNotFoundResponse({ description: 'search.product-not-found' })
@@ -72,8 +86,14 @@ export class ProductDetailController {
     @Param('productId') productId: string,
     @Query() query: Record<string, unknown>,
   ): Promise<ProductDetailBody> {
-    checkQuery(query);
-    const detail = this.answer(context, await this.detail.execute(context, { productId }));
+    const language = languageOf(query);
+    const detail = this.answer(
+      context,
+      await this.detail.execute(context, {
+        productId,
+        ...(language === undefined ? {} : { language }),
+      }),
+    );
     return {
       productId: detail.productId,
       name: detail.name,

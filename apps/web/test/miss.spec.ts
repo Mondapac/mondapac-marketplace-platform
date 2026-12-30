@@ -61,6 +61,15 @@ describe('a product path with no page, API on', () => {
     expect(asked).toEqual([`search/product-detail/${ID}`]);
   });
 
+  it('asks in the language a guest picked, as the page will, and never repeats a bad cookie', async () => {
+    await proxy(request(`/p/halal-lamb-${ID}`, { cookie: 'sf-language=fa' }));
+    await proxy(request(`/p/halal-lamb-${ID}`, { cookie: 'sf-language=fa%26x=1' }));
+    expect(asked.filter((path) => path.startsWith('search/'))).toEqual([
+      `search/product-detail/${ID}?language=fa`,
+      `search/product-detail/${ID}`,
+    ]);
+  });
+
   it('rewrites a segment with no id without a read', async () => {
     const response = await proxy(request('/p/no-such-product'));
 

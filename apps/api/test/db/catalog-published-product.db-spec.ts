@@ -491,6 +491,83 @@ describe.each(TEST_MARKETS)('catalog published product in market %s (database)',
       expect(persian?.options.find((o) => o.code === 'red')?.label).toBe('قرمز');
     });
 
+    it('gives attribute names, options and Variant labels in their own language, the texts unchanged', async () => {
+      const tag = uuid7().slice(-8);
+      const [size, colour, storage] = [`size-${tag}`, `colour-${tag}`, `storage-${tag}`];
+      await definition(market, size, {
+        dataType: 'select',
+        names: { en: 'Size' },
+        options: { s: option('Small', { fa: 'کوچک' }), l: option('Large', { fa: 'بزرگ' }) },
+      });
+      await definition(market, colour, {
+        dataType: 'select',
+        names: { en: 'Colour', fa: 'رنگ' },
+        options: { red: option('Red', { fa: 'قرمز' }), blue: option('Blue') },
+      });
+      await definition(market, storage, {
+        dataType: 'select',
+        names: { en: 'Storage', fa: 'نگهداری' },
+        options: { chilled: option('Chilled', { fa: 'در یخچال' }) },
+      });
+      const pair = (s: string, c: string, label: string) => ({
+        state: 'published' as const,
+        // As a revision submitted before the language was added: no Persian label is stored.
+        labels: { en: label },
+        options: { [size]: s, [colour]: c },
+      });
+      const a = await product(market, {
+        texts: { en: { name: 'Shirt' }, fa: { name: 'پیراهن' } },
+        variants: [
+          pair('s', 'red', 'Red · Small'),
+          pair('l', 'red', 'Family pack'),
+          pair('s', 'blue', 'Blue · Small'),
+        ],
+        attributes: {
+          groups: [
+            { groupCode: 'options', attributes: [axis(colour), axis(size)] },
+            {
+              groupCode: 'details',
+              attributes: [{ code: storage, required: false, isVariantOption: false }],
+            },
+          ],
+          values: { [storage]: 'chilled' },
+        },
+      });
+
+      const answer = await run(
+        market,
+        () =>
+          reader.read(market, a.productId, {
+            requested: 'en',
+            fallback: 'en',
+            attributes: 'fa',
+          }),
+        true,
+      );
+
+      // The page address is made of the name, so the texts do not follow the attributes' language.
+      expect(answer?.name).toBe('Shirt');
+      expect(answer?.specifications).toEqual([
+        {
+          groupCode: 'details',
+          specifications: [
+            { code: storage, name: 'نگهداری', value: { kind: 'text', text: 'در یخچال' } },
+          ],
+        },
+      ]);
+      expect(answer?.variantTypes.map((type) => type.name)).toEqual(['رنگ', 'Size']);
+      expect(answer?.variantTypes[0]?.options.map((o) => [o.code, o.label]).sort()).toEqual([
+        ['blue', 'Blue'],
+        ['red', 'قرمز'],
+      ]);
+      // Built from the options; a typed label and one with an option without a name stay English.
+      expect(answer?.variants.map((v) => v.label)).toEqual([
+        'قرمز · کوچک',
+        'Family pack',
+        'Blue · Small',
+      ]);
+    });
+
     it('are empty for one Variant, and never read another Market settings', async () => {
       const pack = `pack-${uuid7().slice(-8)}`;
       await definition(market, pack, {
