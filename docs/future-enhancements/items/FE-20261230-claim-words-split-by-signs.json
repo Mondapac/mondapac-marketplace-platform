@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-claim-words-split-by-signs",
+  "area": "content",
+  "title": "Claim words split by a dot or a line in Chinese, Korean and Hindi",
+  "desc": "hasClaimWord (packages/shared-kernel/src/claim-words.ts) misses a claim word of these scripts with a sign inside it, such as 清.真, 清|真, 할.랄 or ह.लाल: SPLIT_SIGNS knows only spaces, dashes and middle dots, and only Chinese and Japanese. It also misses plain phrases of the site languages: Persian مورد تایید شرع and بدون خوک, Arabic هدية معتمدة, and tayyib in Latin letters. A word glued to others, as sellers write codes, passes too: GETCERTIFIED, ALLGLUTENFREE, APPROVED10. Seller texts that buyers read (follower gift names, discount codes) rely on it.",
+  "src": "Security review of the follower gift name check (Hassan)",
+  "date": "2026-12-30",
+  "trig": "with the next change of the claim words, before seller promotions are switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

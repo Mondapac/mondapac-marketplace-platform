@@ -345,7 +345,7 @@ export function DiscountFormPage({
           <Card title={tf('basics')}>
             <TextField
               label={tf('name.label')}
-              help={tf('name.help')}
+              help={tf(form.type === 'STORE_FOLLOWER' ? 'name.help-followers' : 'name.help')}
               maxLength={MAX_NAME}
               {...text('name')}
             />

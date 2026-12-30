@@ -457,6 +457,14 @@ export const layerOfRecord = (
     ? 'SHIPPING'
     : layerOf(record.type, record.ownerSellerId === null ? 'platform' : 'seller');
 
+/**
+ * The types whose name buyers read: the Follow button of a store shows its follower gifts by name.
+ * Every other name is for the seller and the admins only (`code-answer.ts` keeps it out of the cart).
+ * A type whose name a buyer is shown belongs here, so that the name is checked for claims.
+ */
+const NAMED_TO_BUYERS: readonly CreatableType[] = ['STORE_FOLLOWER'];
+export const buyersReadName = (type: CreatableType): boolean => NAMED_TO_BUYERS.includes(type);
+
 /** The platform's share of a promotion's discounts, in basis points. */
 export function platformShareBps(funding: Funding, splitBps: number | null): number {
   if (funding === 'SELLER') return 0;

@@ -31,6 +31,7 @@ import type { SavedCodeRepository } from './ports/saved-code.repository';
 import type { CustomerAccounts } from './ports/customer-accounts';
 import type { SettledAdmins } from './ports/settled-admins';
 import type { GoodsGroups } from './ports/goods-groups';
+import type { NameClaimCheck } from './ports/name-claim-check';
 import type { DeliveredOrderFacts } from './ports/order-facts';
 import type { ReferralSignals } from './ports/referral-signals';
 import type { WalletCredit } from './ports/wallet-credit';
@@ -99,6 +100,8 @@ export interface PromotionsDependencies {
   readonly sellerCatalogue: SellerCatalogue;
   /** Which goods a category, a brand or a collection stands for (marketing plan PR 2.1). */
   readonly goodsGroups: GoodsGroups;
+  /** Whether a name that buyers read holds a certification term. */
+  readonly nameClaims: NameClaimCheck;
   /** The published names of products: those a promotion under review covers, and a buyer's gift. */
   readonly productNames: ProductNames;
   // Phase 3.

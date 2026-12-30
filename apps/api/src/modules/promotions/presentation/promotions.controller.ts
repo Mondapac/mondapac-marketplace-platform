@@ -1221,7 +1221,9 @@ export class SellerPromotionsController {
       'Seller-funded. A new seller (inside the Market new-seller days) and a discount above the ' +
       'Market threshold go to an admin before they apply: the answer is status ' +
       '`PENDING_REVIEW`. Test mode, a special campaign and platform funding are not available ' +
-      'to a seller.',
+      'to a seller. Buyers read the name of a STORE_FOLLOWER promotion and any discount code, so ' +
+      'a certification, religious or diet claim in one is refused (field `name` or `code`, code ' +
+      '`claim-term`).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: PromotionRequest })
@@ -1250,7 +1252,10 @@ export class SellerPromotionsController {
   }
 
   @Patch('promotions/:id')
-  @ApiOperation({ summary: 'Edit one of the seller own promotions' })
+  @ApiOperation({
+    summary: 'Edit one of the seller own promotions',
+    description: 'The name of a STORE_FOLLOWER promotion is checked for claims, as on create.',
+  })
   @ApiHeader(CSRF)
   @ApiParam({ name: 'id', format: 'uuid' })
   @ApiBody({ type: PromotionEditRequest })

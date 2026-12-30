@@ -29,6 +29,7 @@ import type { PromotionsFailure } from './failures';
 import { collectionIssues } from './goods-facts';
 import { giftIssues } from './gift-product';
 import { hoursOf, packZoneOf } from './hours';
+import { claimIssues } from './name-claims';
 import { activeSettings, isStillActive } from './market-switch';
 import {
   canStillWait,
@@ -152,6 +153,9 @@ export async function createPromotion(
   const gift = await giftIssues(deps, context, caller.owner, draft);
   if (gift === null) return err({ code: 'promotions.unavailable' });
   if (gift.length > 0) return err(invalid(gift));
+  const claims = await claimIssues(deps, context, caller.owner, draft, 'create');
+  if (claims === null) return err({ code: 'promotions.unavailable' });
+  if (claims.length > 0) return err(invalid(claims));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
   const packZone = await packZoneOf(deps, context, caller.owner, settings, draft);
@@ -298,6 +302,9 @@ export async function editPromotion(
   const gift = await giftIssues(deps, context, caller.owner, draft);
   if (gift === null) return err({ code: 'promotions.unavailable' });
   if (gift.length > 0) return err(invalid(gift));
+  const claims = await claimIssues(deps, context, caller.owner, draft, 'edit');
+  if (claims === null) return err({ code: 'promotions.unavailable' });
+  if (claims.length > 0) return err(invalid(claims));
   const hours = await hoursOf(deps, context, caller.owner, settings, draft);
   if (hours === 'unavailable') return err({ code: 'promotions.unavailable' });
   const packZone = await packZoneOf(deps, context, caller.owner, settings, draft);

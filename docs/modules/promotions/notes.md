@@ -1904,6 +1904,26 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
 - **Not a setting here:** `platformBudgetStepUpMinor` (when a budget needs a code), the format of codes, and the
   number of promotions a seller may have. They guard this page itself or are technical.
 
+## Claims in the name of a follower gift and in a seller's code (2026-12-30)
+
+- **Fault:** buyers read the name of a seller's STORE_FOLLOWER promotion beside the Follow button, and a gift under the
+  approval threshold goes live without a review, so "Halal certified welcome gift" reached buyers unchecked.
+- **Rule:** when a seller makes or edits one, the name passes `claimIssues` (`application/name-claims.ts`): the
+  Market's certification terms (`certification.matchClaimTerms`, as for store texts) and the shared `hasClaimWord`, which
+  knows the languages of the site. Either refuses the save: `validation.failed`, field `name`, code `claim-term`. When
+  certification does not answer, nothing is saved (`promotions.unavailable`).
+- `hasClaimWord` runs without the exceptions of a language, because the name does not say which one it is in. It is wider
+  than certifications: "Islamic New Year gift" is refused too.
+- **Codes:** the cart, the saved coupons and the order page name a seller's code back to the buyer, so a new code passes
+  the same check (field `code`). A code never changes, so an edit does not ask again.
+- **Only this type's name:** no other name a seller writes reaches a buyer (the cart, the offers and the coupons name the
+  discount in their own words), so "Halal lamb week" stays a good name for a sale. `NAMED_TO_BUYERS` in
+  `domain/promotion.ts` is the list to extend.
+- A gift saved before this check keeps its name until its next edit, and an older code can never be edited. Where
+  seller promotions already ran without it, read the names of the STORE_FOLLOWER promotions and the sellers' codes
+  once, and pause what makes a claim.
+- Known gaps of the shared word list, also for words glued inside a code: FE-20261230-claim-words-split-by-signs.
+
 ## An admin's take-back of cashback and invite rewards (30 Dec 2026)
 
 An admin takes such a credit back in the wallet (docs/modules/wallet/notes.md, "Taking back cashback and invite rewards").

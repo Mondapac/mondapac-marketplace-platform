@@ -562,6 +562,7 @@ const FIELD_OF: Readonly<Record<string, FormField>> = {
 const KNOWN = new Set([
   'required',
   'too-long',
+  'claim-term',
   'before-start',
   'exceeds-seller-maximum',
   'below-one-gift',
