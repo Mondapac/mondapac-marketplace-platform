@@ -1,0 +1,81 @@
+---
+title: Monitoring and logs
+description: How to see that the platform is well, and how to find one request in the log.
+reviewed: 2026-12-30
+sources:
+  - apps/api/src/platform/health/health.controller.ts
+  - apps/api/src/platform/logging/**
+  - apps/api/src/platform/worker/worker-runtime.ts
+  - apps/api/src/audit-verify.ts
+---
+
+Three things tell you how the platform is: two addresses, the log, and the alerts in the admin panel.
+
+## Is it alive?
+
+| Question | Ask | Good answer |
+| --- | --- | --- |
+| Does the API run? | `GET /health` | `200` |
+| Can it work? | `GET /health/ready` | `200`. `503` means no database |
+| Does the worker run? | Its log | `worker.heartbeat` each minute |
+| Does the photo worker run? | Its log | `photo-worker.heartbeat` |
+
+Let the load balancer ask `/health/ready`. The worker opens no port, so watch its heartbeat instead: an alarm after five minutes of silence is a good start.
+
+## The log
+
+Every line is one JSON object on the standard output. `LOG_LEVEL` says how much is written. A line has a `msg`, which is a fixed word such as `job.failed`, so you can count and search it.
+
+The log never has a password, a key, a cookie, the body of a request, or the search words after the `?` of an address. If you add a line, keep it that way: an id is enough.
+
+## Find one request
+
+Every answer has the header `x-correlation-id`. All lines of this request have the same value.
+
+Example: a seller reports an error at 10:42.
+
+1. Open the page again with the network view of the browser, and copy `x-correlation-id` from the red request. If this is not possible, search by time and address.
+2. Search the log:
+
+   ```bash
+   docker compose -f docker-compose.prod.yml logs api | grep 4b1c9f0e
+   ```
+
+3. Read from the first line down. The first error is the cause.
+4. If the request was fine but nothing happened afterwards, look at the log of the worker: the event may have failed.
+
+## Words worth an alarm
+
+| In the log | It means |
+| --- | --- |
+| `job.failed` | A timed job ended with an error. It runs again by itself; often is bad |
+| `outbox.lagging` | Events wait too long. The worker is slow or away |
+| `event-delivery.dead` | An event was given up after many tries. Somebody must look |
+| `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
+| `connections.not-opened` | A saved key cannot be read |
+| `audit.row.mismatch` | A row of the audit log was changed. Treat it as an incident |
+
+## The alerts in the panel
+
+**Security › Alerts** shows what needs a person: unusual changes, failed checks of the books, and signs of misuse. **Security › On call** says who is responsible this week. Money has a page of its own, **Accounting › Money checks**.
+
+Some alerts also go by email. That works only when emails are sent.
+
+## Check the audit log
+
+Every important change leaves a row that nobody can change without a trace, because each row carries a seal of the ones before it. To check all rows of a Market:
+
+```bash
+APP_ROLE=api node apps/api/dist/audit-verify.js --market AU --full
+```
+
+`0` means that everything is in order, `2` that something was found, `3` that the check did not finish. `1` means that the command itself was wrong. It only reads.
+
+## If something goes wrong
+
+| You see | Look at |
+| --- | --- |
+| `ready` answers `503` | Is PostgreSQL running, and can the server reach it? |
+| Everything is slow | The slowest queries of PostgreSQL, then the number of connections |
+| The numbers on a page are old | The worker. It builds them |
+| The log is empty | `LOG_LEVEL` is too high, or you look at another role |

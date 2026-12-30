@@ -1,0 +1,97 @@
+---
+title: AI gateway
+description: The one door through which the platform asks an AI model, and the rules behind it.
+reviewed: 2026-12-30
+sources:
+  - apps/api/src/platform/ai/ai-gateway.ts
+  - apps/api/src/platform/ai/capability.ts
+  - apps/api/src/platform/ai/catalogue/**
+  - docs/adr/0019-*.md
+  - docs/adr/0052-*.md
+  - docs/adr/0053-*.md
+offByDefault:
+  switch: Each AI feature has a switch of its own
+  where: Settings › AI Gateway in the admin panel
+  before:
+    - The contract with the AI service and the place of its data are approved
+    - The feature has passed its test with the real model
+---
+
+import Sequence from '../../../../components/diagrams/Sequence.astro';
+
+The shopping assistant, the text writer and a few other helpers use an AI model. None of them talks to a model directly. They all go through one door in `apps/api/src/platform/ai`. This page is for a developer who adds or changes such a helper.
+
+## Three rules that never bend
+
+- <i class="i-shield-check"></i> **AI never says that something is certified.** The Halal badge
+  comes only from the checked certificate in our database.
+- <i class="i-users"></i> **A person decides.** AI does not approve, refuse, refund or pay. It
+  proposes, and a person presses the button.
+- <i class="i-check"></i> **Everything works without AI.** If the model is off, slow or too dear,
+  the page goes on without it.
+
+## The way of a request
+
+<Sequence
+  caption="A seller asks for a product text."
+  parties={['Module', 'Gateway', 'AI model']}
+  steps={[
+    { from: 'Module', to: 'Gateway', text: 'Run the capability “write a text” with these fields' },
+    { from: 'Gateway', text: 'Is it on, for this Market and for this shop?' },
+    { from: 'Gateway', text: 'Is there money left in the budget?' },
+    { from: 'Gateway', text: 'Hide emails, phone numbers and other private data' },
+    { from: 'Gateway', to: 'AI model', text: 'Ask, with a time limit' },
+    { from: 'AI model', to: 'Gateway', text: 'The answer' },
+    { from: 'Gateway', text: 'Has it the right form? Write down the cost, never the text' },
+    { from: 'Gateway', to: 'Module', text: 'A draft, or a reason why there is none' },
+  ]}
+/>
+
+## Capability, route and model
+
+- A **capability** is one thing that AI may do, such as "answer a buyer". A module declares it in `contracts/ai-capabilities.ts`, with its limits and the version of its instructions.
+- A **route** is a way to a service: which company and which region. Routes are in code, because each needs a contract. Nobody can add one in the panel.
+- A **model** is chosen for each Market in the panel, under **Settings › AI Models**. "None" is a normal choice, and it is the first one.
+
+If the first model does not answer, the gateway tries the next one on the list of the Market.
+
+## What the module gets back
+
+Either a result, or one of these reasons: `off`, `over-budget`, `rate-limited`, `unavailable`, `timeout`, `rejected-output`. Treat all of them in the same way: go on without AI. Do not show the reason to a buyer.
+
+## Turn it off
+
+- One capability: **Settings › AI Gateway**, for the whole Market or for one shop.
+- Everything, on a server: `AI_KILL_SWITCH=true`, then start it again.
+
+## Add a capability
+
+Example: a short summary of a long complaint for an admin.
+
+1. Check [the rules](/developers/architecture/reference/decision-records/) first: ADR-0019. A helper near money, passwords or identity documents is not allowed.
+2. Declare the capability, with the fields it may send. Send as few as possible.
+3. Call the gateway from the module that owns the page. Put its file on the list that `pnpm boundaries` checks.
+4. Check the form of the answer, and show it as plain text. Never as HTML, and never with a link that the model wrote.
+5. Write the page for the case "no AI" first.
+6. Add an evaluation set with made-up data. It needs a case that tries to give orders to the model, and a case that asks for a certificate.
+7. The security tester reviews it. It stays off until the test with the real model has passed.
+
+## Tests
+
+`pnpm verify` never calls a model: it uses a stand-in. The tests with a real model are separate:
+
+```bash
+pnpm --filter @mondapac/api eval:assistant
+```
+
+There are others for the shopping list photo and for the writer. A pass counts for one route, one model and one version of the instructions. If you change one of them, run it again.
+
+On your computer, `AI_TEST_ROUTES` opens a test route with made-up data. A production start refuses this variable.
+
+## If something goes wrong
+
+| You see                        | Look at                                                                               |
+| ------------------------------ | ------------------------------------------------------------------------------------- |
+| The button for AI is not there | The capability is off, or no model is chosen for this Market                          |
+| It worked and has stopped      | The budget of the day or the month, under **Settings › AI Gateway**                   |
+| `rejected-output` in the log   | The answer had the wrong form, or it broke a rule. The log has the code, not the text |

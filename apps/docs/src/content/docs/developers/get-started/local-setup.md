@@ -1,7 +1,7 @@
 ---
 title: Local setup
 description: Run the API, the worker, the panels and the buyer site on your computer.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 sources:
   - docker-compose.yml
   - package.json#engines
@@ -9,6 +9,8 @@ sources:
 ---
 
 At the end of this page the whole platform runs on your computer, with an empty database or with sample stores and products.
+
+For the details of what to install, see [Requirements](/developers/get-started/requirements/).
 
 ## What you need
 
@@ -82,6 +84,12 @@ Use the `*.localhost` names. A browser shares cookies between two ports of the s
 
 To check that the API is well, open `http://localhost:3000/health/ready`.
 
+## Next
+
+- [Create the first admin](/developers/get-started/first-admin/), if your database is empty
+- [Try the platform with sample data](/developers/get-started/sample-data/), for shops, products and orders
+- [Environment variables](/developers/get-started/reference/environment-variables/), when you want to change something
+
 ## If something goes wrong
 
 | You see | Why | What to do |
@@ -91,6 +99,8 @@ To check that the API is well, open `http://localhost:3000/health/ready`.
 | The API stops with "The database role was refused by the start-up self-check" | `DATABASE_URL` names the wrong login | Take the line from `.env.example` again |
 | A panel answers, but every page fails to load | The API is not running | Look at the terminal of the API |
 | No mail arrives | The worker is not running | Start `pnpm dev:worker` |
+
+More of them are on [Problems and fixes](/developers/get-started/problems/).
 
 ## The documentation site
 

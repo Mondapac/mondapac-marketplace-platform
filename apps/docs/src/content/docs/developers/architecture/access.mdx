@@ -1,0 +1,86 @@
+---
+title: Sign-in, roles and permissions
+description: How the platform knows who is asking, what they may do, and when it asks for a new code.
+reviewed: 2026-12-30
+sources:
+  - apps/api/src/platform/authz/**
+  - apps/api/src/modules/identity/contracts/**
+  - docs/adr/0018-*.md
+---
+
+import Sequence from '../../../../components/diagrams/Sequence.astro';
+
+Every request passes three questions: who are you, may you do this, and is this thing yours? This page shows where each question is answered. It is for a developer who adds an address or a use case.
+
+## Four groups of people
+
+Buyers, sellers, admins and marketers have separate accounts. The same email can be a buyer and a seller: these are two accounts, with two passwords. A session of one group is never accepted for another, and a session belongs to one Market.
+
+## The session
+
+A sign-in makes a session in the database and gives the browser a cookie with a random value. The cookie says nothing about the person. When an admin blocks an account, its sessions end at once, because the API looks at the database for each request.
+
+A script on a page cannot read this cookie. For every request that changes something, the page also sends a second value in a header. How to do that is on [Sign-in and permissions](/api/start/sign-in/) in the API part.
+
+## The way of one request
+
+<Sequence
+  caption="An admin changes a price of a product."
+  parties={['Controller', 'Gate', 'Use case', 'Database']}
+  steps={[
+    { from: 'Controller', text: 'Who is it? No session: 401' },
+    { from: 'Controller', to: 'Gate', text: 'Run this use case for this person' },
+    { from: 'Gate', text: 'Does the person hold the permission? No: 403' },
+    { from: 'Gate', to: 'Use case', text: 'Go on' },
+    { from: 'Use case', to: 'Database', text: 'Read the product of this Market and this owner' },
+    { from: 'Use case', text: 'Not found, or it belongs to somebody else: 404' },
+    { from: 'Use case', to: 'Database', text: 'Save, with a row in the audit log' },
+  ]}
+/>
+
+The gate asks `identity` for the permissions of this person each time. Nothing is remembered from the last request, so a role that is taken away stops working at once.
+
+## Permissions and roles
+
+A **permission** is one key, such as `catalog.brand.edit`: the module, the thing, the action. Permissions are written in code, in `contracts/` of the module that owns them. The full list is on [Permissions](/developers/architecture/reference/permissions/).
+
+A **role** is a set of permissions with a name.
+
+- Admin roles are made in the panel, under **Settings › Roles & permissions**. Some come ready, such as Finance or Viewer.
+- The highest admin role holds everything. A few permissions can be given to nobody else.
+- Shops have ready roles too, such as owner, and a shop can make its own. It can only choose from the permissions that belong to shops.
+
+## Add a use case with a permission
+
+Example: a new action "archive a brand".
+
+1. Write the key in `contracts/` of the module, with a short text that the roles page shows.
+2. In the use case, name the key as its access rule. Without a rule the API does not start.
+3. Read the row with the Market and, for a shop, with the seller of the caller. Never take the seller from the body of the request.
+4. In the panel, hide the button when the person lacks the key. This is only for a tidy screen.
+5. Write a test for each case: nobody, a person without the key, a person of another shop, the right person.
+
+Some use cases have no key, for example "a buyer reads their own orders". They name a rule instead of a key. The rule is in the same place, so a reviewer always finds it.
+
+## When a new code is needed
+
+For sensitive actions, a session is not enough. The API asks for a fresh two-step code: it answers `403` with `second-factor.required`, the panel shows the small window, and the same request is sent again. The proof is for this person, this session and this action, and it lives for a few minutes.
+
+You ask for it with `@RequiresStepUp` on the controller. Use it for money, for roles, for settings of the law, and for anything that shows private documents.
+
+## When you change it
+
+- Our security tester reviews every change in sign-in, roles and sessions.
+- A refusal has a code, never a reason that helps a stranger. "Wrong email" and "wrong password" have the same answer.
+- Never write a session value, a code or a password to a log.
+- An automatic job has no person. It runs as the system, for one Market, and only for the use cases that allow it.
+
+## If something goes wrong
+
+| You see                                     | Look at                                                                   |
+| ------------------------------------------- | ------------------------------------------------------------------------- |
+| `access.unauthenticated`                    | There is no session, it has ended, or it is of another group              |
+| `access.denied`                             | The role lacks the key. Compare it with the list                          |
+| `access.seller-not-approved`                | The shop is not approved yet                                              |
+| `access.unavailable`                        | The permissions could not be read. The API then refuses, it never guesses |
+| `404` for a row you can see in the database | It belongs to another shop or another Market                              |

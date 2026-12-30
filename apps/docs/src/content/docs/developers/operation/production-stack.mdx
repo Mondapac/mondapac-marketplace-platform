@@ -1,0 +1,106 @@
+---
+title: Production stack
+description: Which parts run on a server, what each needs, and what the staging file starts.
+reviewed: 2026-12-30
+sources:
+  - docker-compose.prod.yml
+  - apps/api/Dockerfile
+  - apps/web/Dockerfile
+  - .env.production.example
+---
+
+import Layers from '../../../../components/diagrams/Layers.astro';
+
+This page is for the person who runs the platform on a server. No public production exists yet. What is here is a **staging** setup: one computer that runs everything, to try a version before anybody else sees it.
+
+## The parts
+
+<Layers
+  caption="Only the parts of the first row may be reached from the internet."
+  layers={[
+    {
+      title: 'Apps, behind HTTPS',
+      boxes: [
+        { icon: 'globe', title: 'web', tone: 'main', text: 'The buyer site, port 3003' },
+        { icon: 'store', title: 'seller', tone: 'main', text: 'The seller panel, port 3001' },
+        { icon: 'monitor', title: 'admin', tone: 'main', text: 'The admin panel, port 3002' },
+      ],
+      arrow: 'ask',
+    },
+    {
+      title: 'One image, three roles',
+      boxes: [
+        { icon: 'link', title: 'api', text: 'Answers the apps, port 3000' },
+        { icon: 'clock', title: 'worker', text: 'Events, timed jobs, emails' },
+        { icon: 'image', title: 'photo-worker', text: 'Only for the photo studio' },
+      ],
+      arrow: 'use',
+    },
+    {
+      title: 'Services',
+      boxes: [
+        { icon: 'columns', title: 'PostgreSQL 17', text: 'All business data' },
+        { icon: 'zap', title: 'Redis or Valkey', text: 'Only counts requests' },
+        { icon: 'shield-check', title: 'ClamAV', text: 'Searches documents for viruses' },
+        { icon: 'file', title: 'S3 and KMS', text: 'Files, and the key that protects keys' },
+      ],
+    },
+  ]}
+/>
+
+Two public addresses go to the API itself: the pictures of products, and the messages of Stripe and the couriers.
+
+## Start the staging setup
+
+You need Docker, a copy of the repository and the values for the environment.
+
+1. Copy `.env.production.example` to `.env.production` and fill in each value. What each one means is on [Configuration and secrets](/developers/operation/configuration/).
+2. Build the images:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml build
+   ```
+
+3. Bring the tables up to date. This is a step of its own, on purpose:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
+   ```
+
+4. Start everything:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+   ```
+
+5. Open `/health/ready` of the API. It answers `{"status":"ok"}`.
+
+ClamAV loads its list of viruses at the first start, so it needs a few minutes. The API waits for it.
+
+## What the staging file leaves out
+
+The file is kept small. It starts no worker and sends no email, and it has no HTTPS of its own. Before a setup serves real people, add:
+
+- <i class="i-clock"></i> a **worker** from the same image with `APP_ROLE=worker`, and the same keys
+  as the API
+- <i class="i-lock"></i> a proxy with HTTPS in front of the apps
+- <i class="i-mail"></i> the sending of emails
+- <i class="i-file"></i> the backups of [Backup and recovery](/developers/operation/backup/)
+
+## How many of each
+
+- **api**: as many as you need. They share nothing but the database.
+- **worker**: one is enough. Two are safe, because each job and each event is locked while one works on it.
+- **photo-worker**: one, on a computer with enough memory.
+- **PostgreSQL**: one. It is the part to look after most.
+
+Each API opens several connections to the database. Before you add another API, multiply `DATABASE_POOL_MAX` by their number and compare it with the limit of PostgreSQL.
+
+## If something goes wrong
+
+| You see                                      | Look at                                                           |
+| -------------------------------------------- | ----------------------------------------------------------------- |
+| `set in .env.production`                     | A required value is missing. The message names it                 |
+| The API starts again and again               | `docker compose logs api`. The first error names the variable     |
+| Every page of a panel answers "unknown host" | The address is not in `ADMIN_PANEL_HOSTS` or `SELLER_PANEL_HOSTS` |
+| No event is handled, no email comes          | There is no worker                                                |
