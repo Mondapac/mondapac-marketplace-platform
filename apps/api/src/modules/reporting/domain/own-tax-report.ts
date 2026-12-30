@@ -296,7 +296,8 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
     notClaimed = 0,
   ) => {
     const waitsForAdviser = [...EVERY_ROW, ROW_TOPIC[id]].some((topic) => !openTopics.has(topic));
-    const isKnown = missing === 0 || missing < items;
+    // A cost that is not claimed says nothing of the tax in the others.
+    const isKnown = missing === 0 || missing + notClaimed < items;
     const known = waitsForAdviser || !isKnown ? { net: null, tax: null } : { net, tax };
     return { id, ...known, waitsForAdviser, documents: items, missing, notClaimed };
   };

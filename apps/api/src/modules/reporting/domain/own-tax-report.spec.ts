@@ -306,6 +306,25 @@ describe('the tax in costs that is claimed back', () => {
     expect(answer.totals).toEqual({ collected: 100n, paid: null, toPay: null });
   });
 
+  it('is unknown in a row whose only known costs are not claimed', () => {
+    const invoice = (documents: number, withoutTax: number) =>
+      cost({
+        ...{ documents, tax: 0n },
+        withoutTax: { documents: withoutTax, amount: withoutTax === 0 ? 0n : 550n },
+      });
+    // The rule changed inside the period.
+    const { rows, totals } = ownTaxFigures({
+      ...{ currency: CURRENCY, supplies: [supply({})], suppliesWhileRegistered: [] },
+      ...{ ordersWithUnknownFees: 0, openTopics: new Set(OWN_TAX_TOPICS) },
+      costs: [
+        { ...CLAIMED, courierInvoices: 'not-claimed', groups: [invoice(1, 0)] },
+        { ...CLAIMED, groups: [invoice(2, 2)] },
+      ],
+    });
+    expect(rows[2]).toMatchObject({ net: null, tax: null, missing: 2, notClaimed: 1 });
+    expect(totals).toEqual({ collected: 100n, paid: null, toPay: null });
+  });
+
   it('still waits for the adviser, whatever the rule says', () => {
     const openTopics = new Set(OWN_TAX_TOPICS.filter((topic) => topic !== 'costs'));
     const claims = { courierInvoices: 'not-claimed', cardFees: 'not-claimed' } as const;
