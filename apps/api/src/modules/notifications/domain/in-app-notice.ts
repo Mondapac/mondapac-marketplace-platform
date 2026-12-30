@@ -378,6 +378,7 @@ export const LAW_RULE_CODES = [
   'unverified-accounts',
   'behaviour',
   'diet-reports',
+  'accounting-packages',
   'platform-discount-tax',
   'commission-tax',
   'commission-returned',

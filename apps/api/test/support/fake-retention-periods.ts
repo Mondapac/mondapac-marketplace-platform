@@ -15,6 +15,7 @@ export const TEST_RETENTION: RetentionValues = {
   'unverified-accounts': { days: 7 },
   behaviour: { accountMonths: 12, guestDays: 30 },
   'diet-reports': { years: 2 },
+  'accounting-packages': { years: 7 },
 };
 
 /** Law rules a test sets by hand: a null rule has no period, a held one deletes nothing. */

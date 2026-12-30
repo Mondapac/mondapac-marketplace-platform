@@ -899,6 +899,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX delivery_costs_market_id_result_amount_seller_order_id_idx ON reporting.delivery_costs USING btree (market_id, result_amount, seller_order_id) WHERE (result_amount IS NOT NULL)',
   'reporting.delivery_costs_market_id_seller_order_id_unsettled_idx':
     "CREATE INDEX delivery_costs_market_id_seller_order_id_unsettled_idx ON reporting.delivery_costs USING btree (market_id, seller_order_id) WHERE ((cost_status)::text = ANY ((ARRAY['unknown'::character varying, 'waiting'::character varying])::text[]))",
+  // Reporting: one request for a month end package waits at a time (accounting 3.2).
+  'reporting.month_end_packages_waiting_key':
+    "CREATE UNIQUE INDEX month_end_packages_waiting_key ON reporting.month_end_packages USING btree (market_id, month) WHERE ((state)::text = 'waiting'::text)",
   // Reporting: the orders whose net revenue a later read can still settle (net revenue, PR 2.1).
   'reporting.order_net_revenue_market_id_order_id_unsettled_idx':
     "CREATE INDEX order_net_revenue_market_id_order_id_unsettled_idx ON reporting.order_net_revenue USING btree (market_id, order_id) WHERE ((status)::text = ANY ((ARRAY['waiting'::character varying, 'disputed'::character varying, 'unknown'::character varying])::text[]))",

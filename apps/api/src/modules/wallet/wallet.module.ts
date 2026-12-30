@@ -133,6 +133,8 @@ import {
 import { WALLET_EVENTS } from './domain/events';
 import { IdentityCreditPeople } from './infrastructure/identity-credit-people';
 import { walletProviders } from './infrastructure/wallet-providers';
+import { monthEndProviders } from './infrastructure/month-end-providers';
+import { WALLET_MONTH_END_FACADE } from './contracts/month-end.contract';
 import { expireAdminCreditRequestsJob } from './presentation/jobs/expire-admin-credit-requests.job';
 import { expireSettlementsJob } from './presentation/jobs/expire-settlements.job';
 import { expireWalletCreditJob } from './presentation/jobs/expire-wallet-credit.job';
@@ -267,6 +269,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       WALLET_STATUS_REVERTER,
     ),
     ...walletProviders,
+    ...monthEndProviders,
     {
       provide: CREDIT_PEOPLE,
       inject: [IDENTITY_FACADE],
@@ -585,6 +588,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
     },
   ],
   exports: [
+    WALLET_MONTH_END_FACADE,
     WALLET_MONEY_CHECK_FACADE,
     WALLET_WORK_QUEUE_FACADE,
     WALLET_FACADE,

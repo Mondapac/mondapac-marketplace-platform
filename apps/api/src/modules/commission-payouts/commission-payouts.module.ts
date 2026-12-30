@@ -44,6 +44,7 @@ import {
 import { CommissionPayoutsWorkQueueFacadeImplementation } from './presentation/commission-payouts-work-queue.facade';
 import { COMMISSION_PAYOUTS_WORK_QUEUE_FACADE } from './contracts/commission-payouts-work-queue.facade';
 import { COMMISSION_PAYOUTS_REPORTING_FACADE } from './contracts/commission-payouts-reporting.facade';
+import { COMMISSION_PAYOUTS_MONTH_END_FACADE } from './contracts/month-end.contract';
 import {
   LEDGER_REPORT_READER,
   type LedgerReportReader,
@@ -325,6 +326,7 @@ import {
 import { COMMISSION_PAYOUTS_AUDIT_ACTIONS } from './domain/audit';
 import { disputeCaseProviders } from './infrastructure/dispute-case-providers';
 import { commissionPayoutsProviders } from './infrastructure/commission-payouts-providers';
+import { monthEndProviders } from './infrastructure/month-end-providers';
 import {
   AdminCommissionController,
   AdminLedgerController,
@@ -1161,6 +1163,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         sellerAccessSubscriptions(suspended, reinstated),
     ),
     ...commissionPayoutsProviders,
+    ...monthEndProviders,
     ...disputeCaseProviders,
     ...[
       CommissionRates,
@@ -1409,6 +1412,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
   // The dispute pieces are exported for the binding module of the same folder only (they are not
   // part of the module's entry point).
   exports: [
+    COMMISSION_PAYOUTS_MONTH_END_FACADE,
     COMMISSION_PAYOUTS_FACADE,
     COMMISSION_PAYOUTS_GENERAL_RATE_FACADE,
     COMMISSION_PAYOUTS_OWN_RATES_FACADE,

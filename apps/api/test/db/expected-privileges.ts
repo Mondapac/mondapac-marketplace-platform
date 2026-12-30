@@ -1690,6 +1690,24 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // far its deliveries were read again change.
     // Tax section PR 2.2: a Stripe fee is copied once and never changes.
     'reporting.fee_charges': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Accounting 3.2: a trigger decides which of these change when; a version never does.
+    'reporting.month_end_packages': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'bytes',
+        'digest',
+        'failure',
+        'figures',
+        'finished_at',
+        'object_key',
+        'purged_at',
+        'sha256',
+        'state',
+        'taken_at',
+        'takes',
+        'version',
+      ],
+    },
     'reporting.courier_invoices': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

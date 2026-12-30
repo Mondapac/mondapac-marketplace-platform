@@ -71,7 +71,8 @@ in Market configuration).
 
 ### 5. Retention periods (added with the retention rules, 2026-12-26)
 1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `area-waiting-list`, `email-mark`, `sign-in-records`,
-   `unverified-accounts`, `behaviour`, `diet-reports`. The clean-ups ask through a port in `platform/`, because `identity`
+   `unverified-accounts`, `behaviour`, `diet-reports`, and since 2026-12-30 `accounting-packages` (the month end
+   packages of accounting 3.2, from the day each was made). The clean-ups ask through a port in `platform/`, because `identity`
    imports no module, and again before every batch.
 2. A **legal hold** on one of them stops its clean-up and leaves the rule alone. A clean-up that would take such records
    with it keeps what holds them (an application with GST evidence). Only the statement, file or account

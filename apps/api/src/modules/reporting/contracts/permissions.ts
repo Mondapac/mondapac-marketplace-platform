@@ -76,9 +76,36 @@ export const REPORTING_SELLER_GOAL_MANAGE = definePermission('reporting', {
   protected: false,
 });
 
+/**
+ * See Accounting > Month end (accounting 3.2): the figures of the month end packages, what Mondapac owes
+ * sellers and buyers among them. Protected: only the Platform Administrator can put it in another role.
+ */
+export const REPORTING_MONTH_END_VIEW = definePermission('reporting', {
+  key: 'reporting.month-end.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Ask for the package of a month. Also needs {@link REPORTING_MONTH_END_VIEW}. */
+export const REPORTING_MONTH_END_CREATE = definePermission('reporting', {
+  key: 'reporting.month-end.create',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Download the files of a package; every download is audited. Also needs {@link REPORTING_MONTH_END_VIEW}. */
+export const REPORTING_MONTH_END_DOWNLOAD = definePermission('reporting', {
+  key: 'reporting.month-end.download',
+  scope: 'platform',
+  protected: true,
+});
+
 export const REPORTING_PERMISSIONS = declarePermissions('reporting', [
   REPORTING_DELIVERY_REPORT_VIEW,
   REPORTING_MARKETPLACE_REPORT_EXPORT,
+  REPORTING_MONTH_END_CREATE,
+  REPORTING_MONTH_END_DOWNLOAD,
+  REPORTING_MONTH_END_VIEW,
   REPORTING_SELLER_GOAL_MANAGE,
   REPORTING_SELLER_REPORT_EXPORT,
   REPORTING_TAX_REPORT_EXPORT,

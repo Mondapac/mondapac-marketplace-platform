@@ -92,7 +92,6 @@
     "translations"
   ],
   "(shell)/coupons": ["attributes.select", "coupons", "customer-select", "promotions.unavailable"],
-  "(shell)/accounting": ["accounting"],
   "(shell)/payouts": ["orders.reference", "payouts"],
   "(shell)/pickups": [
     "orders.actions.pickup",
@@ -245,6 +244,8 @@
     "pickups",
     "shipments"
   ],
+  "(shell)/month-end": ["month-end"],
+  "(shell)/accounting": ["accounting"],
   "(shell)/held-money": [
     "held-money",
     "orders.reference",

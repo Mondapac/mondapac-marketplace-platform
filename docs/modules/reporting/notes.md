@@ -1741,3 +1741,34 @@ Mondapac:
   today; define it on the seller's sale before one does.
 - No migration and no backfill: no paid order had such a discount before. **Release condition:** an answer is recorded on the topic `platform-discounts` only after
   every API node and worker runs this version. An older worker would store the sale without Mondapac's part.
+
+## Month end package (accounting 3.2, 2026-12-30)
+
+One zip per ended month for the accountant: README, one XLSX workbook and the same tables as CSV. Plain files; a month is never locked.
+
+- **Files.** `domain/month-end*.ts` (which months, the figures, what ties, what may happen to a request),
+  `application/month-end-build.ts` and `month-end-files.ts` (the tables), one use case per file beside it, `presentation/jobs/month-ends.job.ts` (build every minute, purge every 6 hours).
+- **Sources.** Facts of `reporting` for sales, refunds, commission, fees and courier invoices; `commission-payouts`
+  (`month-end.contract.ts`) and `wallet` through their facades. No table of another module is read. An unknown amount is null, in the files "not known", never 0.
+- **When.** Asked for by an admin, or by itself from the fourth day after the month (the last three ended months,
+  three tries each; a storage or a history that is not ready does not count as one). A package an admin asked for before that day does not replace it.
+  Months go back 84. One request of a month waits at a time (partial unique index).
+- **It must tie, or there is no package** (`not-tied`): the balance of each seller at the start plus the month is the balance at the end, read
+  a second time and on its own. The same holds for the store credit of buyers.
+- **Seller balance** = the signed ledger, less what was paid, less what is on its way. `payout_postings.receivable_minor` is not used: refunds and
+  disputes are not posted there. A transfer Stripe reverses after it was paid shows as "Open difference in the money checks". It is **not** the
+  Overview's "Owed to sellers", which is what can be paid now.
+- **Versions.** A digest of the figures and of the rows decides: the same means `unchanged` and no new version, if the older file is still
+  there and undamaged. The money checks are in the digest; store names and the time are not. After an answer an admin waits 5 minutes for the same month. The changes against the version before are worked out from the stored `figures`.
+- **The file** is in the private object storage; the row holds its key, size and SHA-256. Both are checked at every download, which is audited
+  before the first byte goes out.
+- **Retention:** law rule `accounting-packages`, 7 years (the tax adviser's answer 12), 5 to 20. **From which date is still open**: we count from
+  the day the version was made, the latest of the possible days, so nothing goes too early. The purge deletes the file and keeps the row and its figures; a legal hold stops it, and
+  the clean-up of files no row names. **Before the database is restored to an earlier point, stop `reporting.purge-month-ends`** or put the rule on hold:
+  versions made after that point have a file and no row any more.
+- **Size:** 50,000 rows in all tables together, because the workbook is made in memory; more ends as `too-large`.
+- **Keys:** `reporting.month-end.view`, `.create`, `.download`. Only Platform Administrator holds them; give them to the accounting people.
+- **Release order:** migrations `20261225194000` and `20261225194010`, every API node and worker, then the panel. **Going back:** the
+  `down.sql` files refuse once a package was made or the rule was changed. The code can go back without them.
+- **Later:** FE-20261230-month-end-accounting-program-export, FE-20261230-month-end-order-rows, FE-20261230-month-end-detect-changed-month,
+  FE-20261230-month-end-reads-at-scale.
