@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { contentPatterns, readAudience } from '../audience.mjs';
+import { signInOnMarkedDatabase } from '../pictures/marked-database.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
 import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
@@ -341,4 +342,40 @@ test('a new page is in the menu of its folder without a line in a shared file', 
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('the sample orders stop unless the API uses the marked database', async () => {
+  const run = async ({ marker = 'ops-test', stored = 1, url = 'postgresql://localhost/x' }) => {
+    const done = [];
+    const db = {
+      query: (sql) => {
+        if (sql.includes('pg_db_role_setting')) {
+          return Promise.resolve({
+            rows: marker === null ? [] : [{ setconfig: [`mondapac.env=${marker}`] }],
+          });
+        }
+        if (sql.includes('identity.sessions')) return Promise.resolve({ rowCount: stored });
+        return Promise.resolve({ rows: [{ at: new Date(0) }] });
+      },
+      end: () => Promise.resolve(done.push('closed')),
+    };
+    const answer = signInOnMarkedDatabase({
+      url,
+      email: 'Admin@example.com',
+      signIn: () => Promise.resolve(done.push('signed in') && 'session'),
+      open: () => Promise.resolve(done.push('opened') && db),
+    });
+    return { done, answer: await answer.catch((error) => error) };
+  };
+  assert.deepEqual(await run({}), { done: ['opened', 'signed in', 'closed'], answer: 'session' });
+  for (const marker of [null, 'pilot', 'other']) {
+    const { done, answer } = await run({ marker });
+    assert.ok(answer instanceof Error);
+    assert.deepEqual(done, ['opened', 'closed']);
+  }
+  const elsewhere = await run({ stored: 0 });
+  assert.match(elsewhere.answer.message, /another database/);
+  const remote = await run({ url: 'postgresql://db.example.com/x' });
+  assert.ok(remote.answer instanceof Error);
+  assert.deepEqual(remote.done, []);
 });

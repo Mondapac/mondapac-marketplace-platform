@@ -445,7 +445,8 @@ history are the next section.
   key sync, translate and approve these before a language goes live.
 - New keys without a carried translation (prefix `notifications.`): `part-cancelled-by-customer`, `part-expired`,
   `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
-  `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`;
+  `order-ready-pickup.how-to-collect`, `.safety` and `.collect-by` (until when to collect it, only where the platform
+  cancels an uncollected part); `order-shipped.tracking-number` and `.tracking-link`;
   `welcome-offer.opening` and `.how-it-works`.
 - **Account mails (1.2) are not carried over.** Texts that stayed whole kept their key. Eight bodies were cut inside a line,
   where no rule can tell which words of a translation belong to which part, so their 18 new keys start as Missing and the

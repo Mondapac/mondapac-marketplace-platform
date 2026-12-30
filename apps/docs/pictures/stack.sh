@@ -101,7 +101,7 @@ case "${1:-}" in
     # Without the languages pack: the guides show the English panels and site.
     MIGRATION_DATABASE_URL=$MIGRATION NODE_OPTIONS="$STAND_IN" node scripts/ops-data/index.mjs \
       --only admin,catalog,sellers,products,content,orders,reviews
-    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/busy-store.mjs
+    MIGRATION_DATABASE_URL=$MIGRATION NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/busy-store.mjs
     MIGRATION_DATABASE_URL=$MIGRATION node apps/docs/pictures/switches.mjs settings
     front_ends
     echo "Ready. Take the pictures with: node apps/docs/pictures/shoot.mjs"

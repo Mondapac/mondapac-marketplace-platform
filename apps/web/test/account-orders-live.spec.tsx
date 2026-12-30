@@ -508,6 +508,24 @@ describe('order page', () => {
       expect(shownCode(page)).toBe('0 4 2 7');
     });
 
+    it('says until when to collect it, in the zone of the Market, and nothing without a deadline', async () => {
+      const deadline = [{ sellerId: SELLER, collectBy: '2027-01-01T05:00:00Z' }];
+      const withDeadline = { ...pickupBody({}), pickupDeadlines: deadline };
+      const order = accountOrderOf(withDeadline, LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={order} />, 'Australia/Brisbane');
+      const page = await mainWithContent();
+      const line = await within(page).findByText(/^Please collect it by/u);
+      expect(line.textContent).toMatch(
+        /^Please collect it by Fri, Jan 1, 2027, 3:00\sPM GMT\+10\. After that we cancel this part and refund you in full\.$/u,
+      );
+      cleanup();
+      const open = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
+      renderLive([], <OrderDetails reference={ORDER} order={open} />, 'Australia/Brisbane');
+      const plain = await mainWithContent();
+      await within(plain).findByText('Pickup code for Halal Corner');
+      expect(within(plain).queryByText(/collect it by/u)).toBeNull();
+    });
+
     it('shows pickup progress as Placed, Accepted, Ready, Collected, with no delivery step', async () => {
       const order = accountOrderOf(pickupBody({}), LABELS, '') as AccountOrder;
       renderLive([], <OrderDetails reference={ORDER} order={order} />);

@@ -159,7 +159,7 @@ export interface NoticeView {
 
 /**
  * One notice of the list: the view and, for a seller order notice, the customer's short name
- * ("Maryam R."), read at list time through ordering and identity, never stored on the notice.
+ * ("Maryam", the first name), read at list time through ordering and identity, never stored on the notice.
  * Null when the member lacks `identity.customer-short-name.view`, the customer gave no name or
  * the lookup failed. PERSONAL DATA: never logged.
  */

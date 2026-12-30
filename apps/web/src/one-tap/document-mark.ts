@@ -24,20 +24,36 @@ export const oneTapClientIdIn = (body: unknown): string | null =>
     ? clientIdOf((body as { googleOneTapClientId?: unknown }).googleOneTapClientId)
     : null;
 
+/** The path however its address is written; null when it cannot be read. */
+function plainPath(pathname: string): string | null {
+  try {
+    return decodeURIComponent(pathname)
+      .toLowerCase()
+      .replace(/\/{2,}/gu, '/');
+  } catch {
+    return null;
+  }
+}
+
+const isCheckoutPath = (path: string): boolean =>
+  path === CHECKOUT_PATH || path.startsWith(`${CHECKOUT_PATH}/`);
+
+/**
+ * Whether the document at `pathname` may reach Google Analytics. Never at checkout, which holds
+ * Stripe's card fields (PCI DSS 4.0 6.4.3), nor at an address that cannot be read.
+ */
+export function mayMeasureDocument(pathname: string): boolean {
+  const path = plainPath(pathname);
+  return path !== null && !isCheckoutPath(path);
+}
+
 /**
  * Whether the document at `pathname` may ever load the script. Never at checkout, which holds
  * Stripe's card fields (PCI DSS 4.0 6.4.3), however the address is written, and never on a preview.
  */
 export function mayMarkDocument(pathname: string): boolean {
-  let path: string;
-  try {
-    path = decodeURIComponent(pathname)
-      .toLowerCase()
-      .replace(/\/{2,}/gu, '/');
-  } catch {
-    return false;
-  }
-  if (path === CHECKOUT_PATH || path.startsWith(`${CHECKOUT_PATH}/`)) return false;
+  const path = plainPath(pathname);
+  if (path === null || isCheckoutPath(path)) return false;
   // Answers of the site's own routes are no documents.
   if (path.startsWith('/api/')) return false;
   return !isPagePreviewPath(path) && !isPopupPreviewPath(path);

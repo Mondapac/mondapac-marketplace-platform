@@ -62,7 +62,7 @@ const LEFT_OUT: Readonly<Record<string, readonly string[]>> = {
   'order-confirmation-accepted': ['not-a-tax-invoice'],
   'order-confirmation-awaiting': ['not-a-tax-invoice'],
   'order-shipped': ['tracking-number', 'tracking-link'],
-  'order-ready-pickup': ['how-to-collect', 'safety'],
+  'order-ready-pickup': ['how-to-collect', 'safety', 'collect-by'],
   'welcome-offer': ['opening', 'how-it-works'],
   ...Object.fromEntries(
     ['cancelled-by-customer', 'expired', 'not-collected', 'not-ready', 'rejected'].map((name) => [

@@ -20,6 +20,23 @@ export function formatInstantDay(
   }).format(new Date(iso));
 }
 
+/**
+ * The day and time of an instant with its zone, for a deadline a buyer must keep ("Fri, 1 Jan 2027,
+ * 3:00 pm AEST").
+ */
+export function formatDeadline(iso: string, locale: string, timeZone: string): string {
+  return new Intl.DateTimeFormat(dateLocale(locale), {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZone,
+    timeZoneName: 'short',
+  }).format(new Date(iso));
+}
+
 /** Whether text is an IANA time zone this runtime knows (`Australia/Brisbane`). */
 export function isTimeZone(value: unknown): value is string {
   if (typeof value !== 'string' || value === '' || value.length > 64) return false;

@@ -2,6 +2,7 @@ import {
   FakeOrderProducts,
   FakePromotions,
 } from '../../../../test/support/ordering-promotions-fakes';
+import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent } from '@mondapac/shared-kernel';
 import {
@@ -51,6 +52,7 @@ import { testOrderingPolicy } from '../../../../test/support/ordering-policy';
 import { PICKUP_MAX_FAILED_ATTEMPTS } from '../domain/pickup-code';
 import type { OrderingDependencies } from './checkout-flow';
 import { ConfirmPayment } from './use-cases/confirm-payment.use-case';
+import { OrderNoticeQuery } from './use-cases/order-notice.use-case';
 import { RecordShipments } from './use-cases/record-shipments.use-case';
 import { AdminReissuePickupCode } from './use-cases/admin-reissue-pickup-code.use-case';
 import { RegeneratePickupCode } from './use-cases/regenerate-pickup-code.use-case';
@@ -241,6 +243,15 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     if (!said.ok) throw new Error('ready failed');
     return placed;
   };
+  /** With the Market's refunds on, the automatic cancel runs. */
+  const refunds = (on: boolean) => {
+    deps = {
+      ...deps,
+      policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
+        refundsEnabled: () => on,
+      }),
+    };
+  };
   const wrong = (typed = '1111') => typed;
 
   describe('at checkout', () => {
@@ -336,13 +347,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     });
 
     it('tells the shop when the buyer must collect by, ready mark plus the Market grace', async () => {
-      // The Market's refunds are on, so the automatic cancel runs.
-      deps = {
-        ...deps,
-        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
-          refundsEnabled: () => true,
-        }),
-      };
+      refunds(true);
       const { order, pickup } = await readyOrder();
       const seen = await new SellerViewOrder(gate, deps).execute(sellerA, {
         sellerOrderId: pickup.id,
@@ -356,13 +361,7 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
     });
 
     it('shows no collect-by when the automatic cancel does not apply to the order', async () => {
-      // The Market's refunds are on, so the automatic cancel runs.
-      deps = {
-        ...deps,
-        policy: Object.assign(Object.create(deps.policy) as typeof deps.policy, {
-          refundsEnabled: () => true,
-        }),
-      };
+      refunds(true);
       const { pickup } = await readyOrder();
       // Paid before the automatic cancel was switched on: the deadline job never touches it.
       orders.partFactsOf = (_m, orderIds) =>
@@ -460,6 +459,85 @@ describe.each([['AU'], ['ZZ']] as const)('pickup code in market %s', (code) => {
       const view = await viewOwn(order.id);
 
       expect(view.ok && view.value.pickupCodes).toEqual([]);
+    });
+  });
+
+  describe('the buyer sees until when to collect', () => {
+    /** The deadlines on the buyer's page, and the one the order mails get, for the pickup part. */
+    const deadlines = async (order: { id: string }, pickup: { id: string }) => {
+      const view = await viewOwn(order.id);
+      const notice = await new OrderNoticeQuery(gate, deps).execute(system, { orderId: order.id });
+      if (!view.ok || !notice.ok) throw new Error('not read');
+      return {
+        page: view.value.pickupDeadlines.map((d) => [d.sellerId, d.collectBy.toString()]),
+        mail: notice.value.sellerOrders
+          .find((part) => part.sellerOrderId === pickup.id)!
+          .collectBy?.toString(),
+        others: notice.value.sellerOrders
+          .filter((part) => part.sellerOrderId !== pickup.id)
+          .map((part) => part.collectBy),
+      };
+    };
+    const NONE = { page: [], mail: undefined, others: [null] };
+    const facts = (over: { refundedInFull?: boolean; autoCancelApplies?: boolean }) => {
+      orders.partFactsOf = (_m, orderIds) =>
+        Promise.resolve(
+          new Map(
+            orderIds.flatMap((orderId) =>
+              (orders.rows.get(orderId)?.sellerOrders ?? []).map(
+                (part) =>
+                  [
+                    part.id,
+                    { refundedInFull: false, autoCancelApplies: true, costOverCap: false, ...over },
+                  ] as const,
+              ),
+            ),
+          ),
+        );
+    };
+
+    it('says the ready mark plus the Market grace, for the ready pickup part only', async () => {
+      refunds(true);
+      const { order, pickup } = await readyOrder();
+      const by = T0.add({ hours: 24 }).toString();
+      expect(await deadlines(order, pickup)).toEqual({
+        page: [[SELLER_A, by]],
+        mail: by,
+        others: [null],
+      });
+    });
+
+    it('says nothing before ready and after the handover', async () => {
+      refunds(true);
+      vault.next = ['0427'];
+      const { order, pickup } = await paid();
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+      await ready(sellerA, pickup.id);
+      expect((await confirmPickup(sellerA, pickup.id, '0427')).ok).toBe(true);
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+    });
+
+    it('says nothing where the platform would not cancel the part', async () => {
+      const { order, pickup } = await readyOrder();
+      refunds(false);
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+      refunds(true);
+      facts({ autoCancelApplies: false });
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+      facts({ refundedInFull: true });
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+    });
+
+    it('still shows the order and the code when the deadline cannot be read', async () => {
+      const logged = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+      refunds(true);
+      const { order, pickup } = await readyOrder();
+      orders.partFactsOf = () => Promise.reject(new Error('down'));
+      expect(await deadlines(order, pickup)).toEqual(NONE);
+      const view = await viewOwn(order.id);
+      expect(view.ok && view.value.pickupCodes).toHaveLength(1);
+      expect(JSON.stringify(logged.mock.calls)).not.toContain('0427');
+      logged.mockRestore();
     });
   });
 

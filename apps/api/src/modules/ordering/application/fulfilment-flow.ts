@@ -46,7 +46,7 @@ import type { IssuedPickupCode } from './ports/pickup-code-vault';
 import { awaitsHandover, pickupStatusFor } from './pickup-flow';
 import { linesRefundedInFull, refundedInFull } from '../domain/refund';
 import { sellerMaySeeShipTo } from '../domain/ship-to-retention';
-import { collectDeadlineOf } from '../domain/acceptance';
+import { collectDeadlinesOf } from './collect-deadline-flow';
 import { DEFAULT_PAGE_SIZE, MAX_PAGE_SIZE, MAX_PAGED_ROWS, openShipTo } from './read-flow';
 
 // The seller's side of an order once it is paid: see it and tell the platform it is ready; the
@@ -378,44 +378,6 @@ export async function viewSellerOrder(
       { readOnly: true },
     ),
   );
-}
-
-/**
- * When the platform cancels a ready pickup its buyer has not collected (the Market's ready grace
- * after the ready mark), for the shop to see. Null for any other order, an order the automatic
- * cancel does not apply to (paid before it was switched on), while refunds are off (the deadline
- * job does nothing then) and when the rules or the flag cannot be read: advisory, it never fails the
- * order page (as the admin lists).
- */
-async function collectByFor(
-  deps: OrderingDependencies,
-  context: CallContext,
-  record: Pick<SellerOrderRecord, 'orderId' | 'sellerOrder'>,
-): Promise<Temporal.Instant | null> {
-  const sellerOrder = record.sellerOrder;
-  if (!awaitsHandover(sellerOrder) || !deps.policy.refundsEnabled(context.market)) return null;
-  try {
-    // An order paid before the automatic cancel was switched on is never cancelled by it: it has
-    // no deadline to show (the admin lists read the same flag).
-    const facts = await deps.unitOfWork.run<
-      Awaited<ReturnType<OrderingDependencies['orders']['partFactsOf']>>,
-      never
-    >(
-      context.market,
-      async () => ok(await deps.orders.partFactsOf(context.market, [record.orderId])),
-      { readOnly: true },
-    );
-    if (!facts.ok || facts.value.get(sellerOrder.id)?.autoCancelApplies !== true) return null;
-    const rules = await deps.policy.acceptanceRules(context);
-    return rules === null ? null : collectDeadlineOf(sellerOrder, rules.readyGraceHours);
-  } catch {
-    logger.warn({
-      msg: 'ordering.seller-order.collect-by-rules-failed',
-      marketId: context.market.marketId,
-      correlationId: context.correlationId,
-    });
-    return null;
-  }
 }
 
 /**
@@ -896,7 +858,8 @@ export async function labelled(
     ? await openShipTo(deps, context, record.accountId, record.shipToSealed)
     : null;
   const customer = customers?.get(record.accountId) ?? null;
-  const collectBy = await collectByFor(deps, context, record);
+  const deadlines = await collectDeadlinesOf(deps, context, record.orderId, [record.sellerOrder]);
+  const collectBy = deadlines.get(record.sellerOrder.id) ?? null;
   return ok({
     ...one!,
     // Built field by field, so nothing else of the sealed details reaches the seller.

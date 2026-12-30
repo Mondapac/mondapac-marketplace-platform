@@ -32,7 +32,7 @@ const order = (n: number, minutes: number, read = false) => ({
   params: { sellerOrderId: id(9), items: n },
   createdAt: at(minutes),
   read,
-  customerShortName: 'Maryam R.',
+  customerShortName: 'Maryam',
 });
 const items = [order(3, 4), order(2, 30)];
 
