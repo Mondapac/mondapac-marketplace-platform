@@ -300,7 +300,7 @@ export const assistantProviders: readonly FactoryProvider[] = [
                 const read = await customers.ownFoodPreferences(context, 'assistant-basket');
                 return read.ok ? profileForBasket(read.value) : read;
               },
-              display: async (context) => (await settings.foodDataSettings(context)).buyerDisplay,
+              display: (context) => settings.foodDataSettings(context),
             },
           ),
         ),

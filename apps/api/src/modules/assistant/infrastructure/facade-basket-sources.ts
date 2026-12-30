@@ -23,7 +23,10 @@ export interface FoodReads {
   readonly profile: (
     context: CallContext,
   ) => Promise<Result<SavedFoodProfile | null, { readonly code: string }>>;
-  readonly display: (context: CallContext) => Promise<boolean>;
+  /** The Market's food settings; `readable` false: "off" is only a guess. */
+  readonly display: (
+    context: CallContext,
+  ) => Promise<{ readonly buyerDisplay: boolean; readonly readable: boolean }>;
 }
 
 /**
@@ -48,7 +51,7 @@ export function profileForBasket(
 const CLOSED_FOOD: FoodReads = Object.freeze({
   dietFacts: () => Promise.resolve(err({ code: 'unavailable' })),
   profile: () => Promise.resolve(err({ code: 'unavailable' })),
-  display: () => Promise.resolve(false),
+  display: () => Promise.resolve({ buyerDisplay: false, readable: false }),
 });
 
 /** How many results of one line the planner looks at (the storefront search's own order). */
@@ -104,7 +107,8 @@ export class FacadeBasketSources implements BasketSources {
 
   async foodDisplay(context: CallContext): Promise<boolean | 'unknown'> {
     try {
-      return (await this.food.display(context)) === true;
+      const { buyerDisplay, readable } = await this.food.display(context);
+      return readable === true ? buyerDisplay === true : 'unknown';
     } catch {
       return 'unknown';
     }

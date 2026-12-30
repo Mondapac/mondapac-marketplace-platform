@@ -115,7 +115,8 @@ export interface SettingsFacade {
    * The Market's Allergen data entry settings (diet and allergen plan, DA1): the two entry method
    * switches, whether the label reading can work now (`labelReadReady`), the computed label thresholds and the "free from" coverage, for any caller including
    * the system actor. Never an error: an unreadable store, a refusal or a throw answers every safe
-   * value (both methods off, no "low" label on a guess, "free from" only at 100 %).
+   * value (both methods off, no "low" label on a guess, "free from" only at 100 %) with
+   * `readable` false.
    */
   foodDataSettings(context: CallContext): Promise<FoodDataSettings>;
 

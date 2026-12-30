@@ -100,7 +100,7 @@ describe('FacadeBasketSources', () => {
       new FacadeBasketSources(searching(ok([])), () => Promise.resolve('multi-store'), noUnits, {
         dietFacts: () => Promise.resolve(ok(new Map())),
         profile,
-        display: () => Promise.resolve(true),
+        display: () => Promise.resolve({ buyerDisplay: true, readable: true }),
       }).foodProfile(context);
     expect(await reading(() => Promise.resolve(err({ code: 'consent-outdated' })))).toEqual(
       err({ code: 'consent-outdated' }),
@@ -124,5 +124,21 @@ describe('FacadeBasketSources', () => {
     expect(profileForBasket({ status: 'consent-outdated' })).toEqual(
       err({ code: 'consent-outdated' }),
     );
+  });
+
+  it('tells "off" from settings that could not be read', async () => {
+    const shown = (display: FoodReads['display']) =>
+      new FacadeBasketSources(searching(ok([])), () => Promise.resolve('multi-store'), noUnits, {
+        dietFacts: () => Promise.resolve(ok(new Map())),
+        profile: () => Promise.resolve(ok(null)),
+        display,
+      }).foodDisplay(context);
+    expect(await shown(() => Promise.resolve({ buyerDisplay: true, readable: true }))).toBe(true);
+    expect(await shown(() => Promise.resolve({ buyerDisplay: false, readable: true }))).toBe(false);
+    // What the settings facade answers over a store that fails (settings-use-cases.spec.ts).
+    expect(await shown(() => Promise.resolve({ buyerDisplay: false, readable: false }))).toBe(
+      'unknown',
+    );
+    expect(await shown(() => Promise.reject(new Error('down')))).toBe('unknown');
   });
 });
