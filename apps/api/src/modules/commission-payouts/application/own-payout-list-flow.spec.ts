@@ -486,7 +486,7 @@ describe.each([['AU'], ['ZZ']] as const)('the seller Payouts list in market %s',
       await book.xlsx.load(Buffer.concat(chunks) as unknown as ArrayBuffer);
       const sheet = book.worksheets[0]!;
       expect(sheet.name).toBe('Payouts');
-      expect(sheet.getRow(1).getCell(6).value).toBe('Kept against what you owed');
+      expect(sheet.getRow(1).getCell(6).value).toBe('Kept against what you owed (minus: added)');
       expect(sheet.getRow(2).getCell(2).value).toBe('Failed');
       expect(sheet.getRow(2).getCell(3).value).toBe(code === 'AU' ? '2.50' : '250');
       sheet.getRow(2).eachCell((cell) => expect(typeof cell.value).toBe('string'));

@@ -26,6 +26,7 @@ import {
   type PayoutOrderParts,
   type PayoutOrdersAnswer,
 } from './types.ts';
+import { isGivenBack } from '../payout-types.ts';
 
 /** The seller's own part of the order; the API names the action when it may be opened. */
 const orderHref = ({ sellerOrderId, actions }: PayoutOrder): string | undefined =>
@@ -304,7 +305,7 @@ function Totals({
           { id: 'net', label: t('totals.net'), value: money(totals.net) },
           {
             id: 'netted',
-            label: t('totals.netted'),
+            label: t(isGivenBack(netted) ? 'totals.given-back' : 'totals.netted'),
             value: money(netted === '0' ? netted : `-${netted}`),
           },
           { id: 'transfer', label: t('totals.transfer'), value: money(transfer), emphasis: true },

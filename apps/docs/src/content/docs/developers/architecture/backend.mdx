@@ -123,7 +123,7 @@ The last save is one transaction. Either the new state **and** the event are sav
 An event says that something has happened, such as "seller order ready". The module that says it does not know who listens.
 
 <Sequence
-  caption="From one saved event to an email. The buyer’s request does not wait for any of this."
+  caption="From one saved event to an email. The seller’s request does not wait for any of this."
   parties={['ordering', 'Database', 'Worker', 'notifications']}
   steps={[
     { from: 'ordering', to: 'Database', text: 'Saves the order and the event in its outbox' },

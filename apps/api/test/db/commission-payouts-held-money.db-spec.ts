@@ -187,9 +187,9 @@ describe.each(TEST_MARKETS)('the Held money reads in market %s (database)', (cod
     const money = await read(market, () => reader.sellerMoney(market, [s, nobody], CURRENCY[code]));
     expect(money.get(s)).toEqual({
       open: [{ sellerOrderId: due.sellerOrderId, net: 750n, eligibleAt }],
-      receivable: 40n,
+      balance: 40n,
     });
-    expect(money.get(nobody)).toEqual({ open: [], receivable: 0n });
+    expect(money.get(nobody)).toEqual({ open: [], balance: 0n });
 
     const ids = [due, taken, owed].map((one) => one.sellerOrderId);
     expect(await read(market, () => reader.orderMoney(market, ids, CURRENCY[code]))).toEqual(
@@ -230,7 +230,7 @@ describe.each(TEST_MARKETS)('the Held money reads in market %s (database)', (cod
     const money = await read(market, () => reader.sellerMoney(market, [s], CURRENCY[code]));
     expect(money.get(s)).toEqual({
       open: [{ sellerOrderId: open.sellerOrderId, net: 900n, eligibleAt: null }],
-      receivable: 300n,
+      balance: 300n,
     });
   });
 });

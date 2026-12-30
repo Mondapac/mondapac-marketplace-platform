@@ -48,7 +48,7 @@ Under **Payout history**, select the day of a payout. Its page shows the status,
 | **Refunds**                     | What went back to the customer before this payout, less the commission returned  |
 | **Net**                         | What the order added to the payout                                               |
 
-**With other lines** shows the orders that also have a dispute, cashback you gave or tax on the commission. A refund made after the payout is not on this page: it is taken from a later payout.
+**With other lines** shows the orders that also have a dispute, cashback you gave or tax on the commission. A refund made after the payout is not on this page: it is taken from a later payout. It works the other way too: if you are owed more for an order that is already paid out, for example after a dispute is won back, your next payout adds it and says **Added: we owed you this from earlier payouts**.
 
 Select **Download statement** for one file with every order, the totals and the amount sent. It is a list for your own books, not a tax invoice. When GST is added to the commission, the page also has the button **Tax invoice**: see [Tax invoices for the commission](/seller/accounting/commission-invoices/).
 

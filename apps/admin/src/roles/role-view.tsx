@@ -1,6 +1,6 @@
 import { BackLink, Badge, Banner, Icon, LinkButton, SettingsTitle } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
-import { groupByResource, humanise, roleName } from './role-name.ts';
+import { groupByResource, permissionGroup, permissionLabel, roleName } from './role-name.ts';
 import type { RoleCatalogue, RoleRecord } from './types.ts';
 
 /** B3 read-only: the role, why it cannot be edited here, and its permissions by resource. */
@@ -55,21 +55,13 @@ export async function RoleView({
       ) : (
         groups.map(([resource, resourceKeys]) => (
           <section key={resource} className="rounded-lg border border-line bg-surface p-5">
-            <h2 className="mb-2 font-semibold">
-              {t.has(`permission.resource.${resource}`)
-                ? t(`permission.resource.${resource}`)
-                : humanise(resource.split('.')[1] ?? resource)}
-            </h2>
+            <h2 className="mb-2 font-semibold">{permissionGroup(t, resource)}</h2>
             <ul className="flex flex-col gap-1">
               {resourceKeys.map((key) => (
                 <li key={key} className="flex flex-wrap items-center gap-2">
                   <Icon name="check" className="text-success-fg" />
                   <span className="sr-only">{t('identity.roles.included')}</span>
-                  <span>
-                    {t.has(`permission.${key}.label`)
-                      ? t(`permission.${key}.label`)
-                      : humanise(key.split('.').slice(2).join(' '))}
-                  </span>
+                  <span>{permissionLabel(t, key)}</span>
                   {isProtected.has(key) ? (
                     <Badge tone="neutral">{t('identity.roles.protected')}</Badge>
                   ) : null}

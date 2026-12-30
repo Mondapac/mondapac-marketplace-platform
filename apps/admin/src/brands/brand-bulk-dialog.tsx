@@ -1,7 +1,8 @@
 'use client';
 
-import { COUNTRY_OPTIONS, Select } from '@mondapac/ui';
+import { Select } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useCountries } from '../shared/code-words.ts';
 import { useState } from 'react';
 import { BulkDecideDialog } from '../shared/paged-list/bulk-decide-dialog.tsx';
 import { useBulkReason } from './brand-bulk-reasons.ts';
@@ -33,6 +34,7 @@ export function BrandBulkDialog({
 }) {
   const t = useTranslations(`brands.bulk.${kind}`);
   const tb = useTranslations('brands.bulk');
+  const countries = useCountries();
   const reasonText = useBulkReason();
   const [reason, setReason] = useState('');
   // '' is no choice yet; CLEAR is the explicit choice to remove the origin.
@@ -50,7 +52,7 @@ export function BrandBulkDialog({
         label={tb('set-origin.country')}
         placeholder={tb('set-origin.pick')}
         value={country}
-        options={[{ value: CLEAR, label: tb('set-origin.none') }, ...COUNTRY_OPTIONS]}
+        options={[{ value: CLEAR, label: tb('set-origin.none') }, ...countries.options]}
         onChange={(event) => setCountry(event.target.value)}
       />
     ) : undefined;

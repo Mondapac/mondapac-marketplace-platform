@@ -8,6 +8,7 @@ import { formatInstant } from '../shared/format.ts';
 import { listText, numberFormat } from '../shared/intl.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { useRoleNames } from './role-names.ts';
+import { useFieldWords, useValueWords } from '../shared/code-words.ts';
 
 type Values = Readonly<Record<string, unknown>>;
 
@@ -58,15 +59,19 @@ const REGISTRY: Readonly<
   'identity.admin-invitation-sensitive': { roleId: { kind: 'role-ref', title: 'role' } },
 };
 
+/** The fields that hold a code of the API; every other text is shown as it was typed. */
+const CODE_FIELDS: ReadonlySet<string> = new Set(['status', 'kind', 'unsupported', 'order']);
+
 /** The names of the ids a `role-ref` field holds (role id -> role name); empty when unknown. */
 const RoleNames = createContext<ReadonlyMap<string, string>>(new Map());
 
 /** A field's title: the registry's wording, else the field's own name made readable. */
 function useFieldTitle(kind: string): (field: string) => string {
   const t = useTranslations('system-requests.diff');
+  const nameOf = useFieldWords();
   return (field) => {
     const title = REGISTRY[kind]?.[field]?.title;
-    return title === undefined ? humanKey(field) : t(`field.${title}`);
+    return title === undefined ? nameOf(field) : t(`field.${title}`);
   };
 }
 
@@ -124,6 +129,10 @@ function Value({
   const t = useTranslations('system-requests.diff');
   const locale = useLocale();
   const rule = REGISTRY[kind]?.[field];
+  const nameOf = useFieldWords();
+  const wordOf = useValueWords();
+  /** A code in the panel's words, where the field holds codes and never a typed text. */
+  const said = (text: string) => (CODE_FIELDS.has(field) ? (wordOf(text) ?? text) : text);
   const roleNames = useContext(RoleNames);
   if (rule?.kind === 'role-ref' && depth === 0) {
     const name = (id: unknown) =>
@@ -164,7 +173,7 @@ function Value({
       <span className="text-fg-muted">{t('empty')}</span>
     ) : (
       <span className="whitespace-pre-wrap break-words">
-        <bdi>{value}</bdi>
+        <bdi>{said(value)}</bdi>
       </span>
     );
   }
@@ -183,7 +192,14 @@ function Value({
     if (depth >= 2 || value.some((entry) => typeof entry === 'object' && entry !== null)) {
       return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
     }
-    return <span className="break-words">{listText(value.map(String), locale)}</span>;
+    return (
+      <span className="break-words">
+        {listText(
+          value.map((entry) => said(String(entry))),
+          locale,
+        )}
+      </span>
+    );
   }
   if (isRecord(value)) {
     if (depth >= 2) return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
@@ -191,7 +207,7 @@ function Value({
       <dl className="flex flex-col gap-1">
         {Object.entries(value).map(([key, inner]) => (
           <div key={key} className="flex flex-wrap gap-x-2">
-            <dt className="text-fg-muted">{humanKey(key)}:</dt>
+            <dt className="text-fg-muted">{nameOf(key)}:</dt>
             <dd>
               <Value kind={kind} field={key} value={inner} depth={depth + 1} />
             </dd>
@@ -336,7 +352,19 @@ export function ChangeDiff({
 }
 
 /** The action names the panel words; any other is shown by its own name. */
-const ACTIONS = ['delete', 'merge', 'import'] as const;
+const ACTIONS = [
+  'delete',
+  'merge',
+  'import',
+  'create',
+  'discard',
+  'archive',
+  'merge-values',
+  'move-products',
+  'invite',
+  'grant',
+  'correct',
+] as const;
 
 /**
  * The "Requested action" card of a request that waits for approval: the action (from

@@ -28,7 +28,7 @@ The heading has the total. It is the sum of five amounts, and each amount of mon
 
 | Amount | What it is |
 | --- | --- |
-| **Ready** | Goes out in each seller's next payout |
+| **Ready** | Goes out in each seller's next payout. This includes money we owe for an order that was already paid out, for example after a dispute was won back |
 | **In the waiting time** | Paid orders that are not delivered, or still in the waiting time before payout |
 | **In payouts not sent yet** | Payouts already made that wait for approval or are being sent |
 | **Held** | Money stopped by a hold. Opens [Held money](/admin/accounting/held-money/) on **Held** |
@@ -37,7 +37,7 @@ The heading has the total. It is the sum of five amounts, and each amount of mon
 What a seller owes Mondapac is taken off that seller's own money first. Two lines under the amounts show only when there is something to say:
 
 - **Some sellers still owe us …** This is not taken off the total, because it does not lower what we owe the other sellers.
-- **We also owe sellers … that no payout run will pay.** This can happen after a correction on an order that was already paid out. It is not in the total.
+- **We also owe sellers … on orders that are already paid out but on hold.** It goes out in the first payout after the hold is released. It is not in the total.
 
 The amounts are counted again at most once a minute. The time under them says when.
 
