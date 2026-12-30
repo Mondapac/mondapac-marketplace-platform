@@ -55,6 +55,13 @@ import { SuspendSellerAccess } from './suspend-seller-access.use-case';
 // page's reason; the decisions through the seller-access contract. Both Market fixtures. The
 // PostgreSQL side (encryption at rest, CHECKs, privileges) is test/db/access-decisions.db-spec.ts.
 
+/** Whether sellers purged the application (sellers design 8.4). */
+const wasPurged = jest.fn<Promise<boolean>, [CallContext, Id<'Seller'>]>();
+beforeEach(() => {
+  wasPurged.mockReset();
+  wasPurged.mockResolvedValue(false);
+});
+
 const START = Temporal.Instant.from('2026-10-08T10:00:00Z');
 const PASSWORD = 'correct horse battery staple';
 const REASON = 'Canary reason: the food-safety licence number does not match | twice';
@@ -167,6 +174,7 @@ function setUp(options: { readonly reapplyLimit?: null } = {}) {
     reapply,
     allow: new AllowSellerReapply(gate, {
       ...decisionDeps,
+      purgedApplications: { wasPurged },
       reapplyAllowances: fakes.reapplyAllowanceRepository,
       policy,
     }),
@@ -696,6 +704,20 @@ describe.each(TEST_MARKETS)('seller access decisions in market %s (slice 9)', (c
       const status = await s.status.execute(sellerActorOf(OWNER), {});
       return status.ok ? !status.value.reapplyLimitReached : null;
     };
+
+    it('allows nothing once sellers has purged the application, or cannot say', async () => {
+      const s = await spent();
+      wasPurged.mockResolvedValueOnce(true);
+      expect(await allow(s)).toEqual({ ok: false, error: { code: 'seller.unknown' } });
+      wasPurged.mockRejectedValueOnce(new Error('sellers is down'));
+      await expect(allow(s)).rejects.toThrow('sellers is down');
+      expect(await canApply(s)).toBe(false);
+      expect(s.fakes.audits).toEqual([]);
+      // Asked about this seller, and an actor without the key learns nothing.
+      expect(wasPurged.mock.calls.map(([, sellerId]) => sellerId)).toEqual([SELLER, SELLER]);
+      await expect(allow(s, sellerActorOf(OWNER))).resolves.toMatchObject({ ok: false });
+      expect(wasPurged).toHaveBeenCalledTimes(2);
+    });
 
     it('gives exactly one more, each time an admin allows it', async () => {
       const s = await spent();

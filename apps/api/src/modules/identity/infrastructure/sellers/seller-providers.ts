@@ -16,6 +16,8 @@ import {
   REAPPLY_ALLOWANCE_REPOSITORY,
   type ReapplyAllowanceRepository,
 } from '../../application/ports/reapply-allowance.repository';
+import { PURGED_APPLICATIONS } from '../../application/ports/purged-applications';
+import { IDENTITY_SELLER_PURGE_MARK } from '../../contracts/seller-purge-mark.binding';
 import { ROLE_SEED, type RoleSeed } from '../../application/ports/role-seed';
 import {
   SELLER_ACCESS_REPOSITORY,
@@ -38,6 +40,7 @@ import {
   type StepUpRepository,
 } from '../../application/ports/step-up.repository';
 import { CheckedInRoleSeed } from '../seed/checked-in-role-seed';
+import { LateBoundPurgedApplications } from './late-bound-purged-applications';
 import { PrismaAccessDecisionRepository } from './prisma-access-decision.repository';
 import { PrismaReapplyAllowanceRepository } from './prisma-reapply-allowance.repository';
 import { PrismaSellerAccessRepository } from './prisma-seller-access.repository';
@@ -83,6 +86,17 @@ export const sellerProviders: readonly FactoryProvider[] = [
       prisma: PrismaService,
       subjectKeys: SubjectKeyService,
     ): ReapplyAllowanceRepository => new PrismaReapplyAllowanceRepository(prisma, subjectKeys),
+  },
+  {
+    // Whether sellers purged the application (sellers design 8.4).
+    provide: PURGED_APPLICATIONS,
+    useFactory: () => new LateBoundPurgedApplications(),
+  },
+  // What sellers binds the mark through (restricted contract).
+  {
+    provide: IDENTITY_SELLER_PURGE_MARK,
+    inject: [PURGED_APPLICATIONS],
+    useFactory: (purged: LateBoundPurgedApplications) => purged,
   },
   {
     // Slice 11: the seller team list's member read.
