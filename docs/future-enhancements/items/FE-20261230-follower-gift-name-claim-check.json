@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-follower-gift-name-claim-check",
+  "area": "seller",
+  "title": "Check the name of a store's follower gift for certification claims",
+  "desc": "Buyers read the name of a seller's STORE_FOLLOWER promotion on the Follow button (view-store-follow-gift.use-case.ts, apps/web follow-button.tsx), and promotions runs no certification claim check on it, as sellers does for store profile texts (store-text-claim-check.ts). A gift under the approval threshold goes live without a review, so a name such as 'Halal certified welcome gift' reaches buyers unchecked. Run the same check when a seller makes or edits a promotion, fail closed, also with the joiners U+200C and U+200D inside a word.",
+  "src": "Security review of PR 2715 (Hassan)",
+  "date": "2026-12-30",
+  "trig": "before seller promotions are switched on",
+  "prio": "بالا",
+  "status": "موکول"
+}

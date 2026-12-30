@@ -56,7 +56,9 @@ vi.mock('../server/session.ts', () => ({
     ),
 }));
 
-import { languageChoice, readPanelLanguage } from './panel-language.ts';
+import { GET as manifest } from '../../app/manifest.webmanifest/route.ts';
+import { languageChoice, memberPanelLanguage, readPanelLanguage } from './panel-language.ts';
+import { manifestPath } from './web-manifest.ts';
 
 const SESSION = '__Host-session-seller-AU=secret';
 const PREVIEW = `__Host-language-preview-AU=mlc1_${'c'.repeat(43)}`;
@@ -95,6 +97,29 @@ afterEach(() => {
 });
 
 const english = { language: 'en', locale: 'en-AU', preview: false };
+
+describe('memberPanelLanguage', () => {
+  it("is the member's own language, or English for a member without another", async () => {
+    Object.assign(state, { cookie: SESSION, locale: 'fa' });
+    expect(await memberPanelLanguage()).toMatchObject({ language: 'fa', locale: 'fa-AU' });
+    state.locale = 'en';
+    expect(await memberPanelLanguage()).toMatchObject(english);
+  });
+
+  it('is unknown without a live session, whatever this browser chose', async () => {
+    Object.assign(state, { cookie: `${SESSION}; mp-language=fa`, signedIn: false });
+    expect(await memberPanelLanguage()).toBeNull();
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it('is unknown when the texts cannot be read, and English when the panel no longer has them', async () => {
+    Object.assign(state, { cookie: SESSION, locale: 'fa' });
+    delete answers['languages/seller/panel-texts/fa'];
+    expect(await memberPanelLanguage()).toBeNull();
+    state.locale = 'ko';
+    expect(await memberPanelLanguage()).toMatchObject(english);
+  });
+});
 
 describe('readPanelLanguage', () => {
   it("is English in the Market's locale without a choice, and asks the API nothing", async () => {
@@ -181,5 +206,37 @@ describe('languageChoice', () => {
     expect(await languageChoice(null)).toEqual({ languages, value: 'fa' });
     expect(await languageChoice('zh')).toEqual({ languages, value: 'zh' });
     expect(await languageChoice('ko')).toEqual({ languages, value: 'en' });
+  });
+});
+
+describe('the name of the installed app', () => {
+  const app = { 'seller-panel.panel.app.title': 'فروشندهٔ Mondapac' };
+  const get = async (language: string) =>
+    (await (
+      await manifest(new Request(`http://seller.localhost:3001${manifestPath(language)}`))
+    ).json()) as Record<string, unknown>;
+
+  it('is in the language the page asks for, read without the session', async () => {
+    state.cookie = SESSION;
+    answers['languages/seller/sign-in-texts/fa'] = { language: 'fa', messages: app };
+    expect(await get('fa')).toMatchObject({
+      id: '/',
+      name: 'فروشندهٔ Mondapac',
+      short_name: 'Seller panel',
+      lang: 'fa-AU',
+      dir: 'rtl',
+    });
+    expect(askedPaths()).toEqual([
+      'languages/seller/sign-in-texts',
+      'languages/seller/sign-in-texts/fa',
+    ]);
+    expect(headersOf('languages/seller/sign-in-texts/fa').get('cookie') ?? '').toBe('');
+  });
+
+  it('is English on the old address and for a language the panel does not offer', async () => {
+    expect(manifestPath('en')).toBe('/manifest.webmanifest');
+    for (const language of ['en', 'de', '../x']) {
+      expect(await get(language)).toMatchObject({ name: 'Mondapac Seller', lang: 'en-AU' });
+    }
   });
 });

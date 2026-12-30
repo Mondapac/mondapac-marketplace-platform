@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-saved-names-with-joiners",
+  "area": "admin",
+  "title": "Persian and Hindi names and searches with a joiner are refused",
+  "desc": "Many API checks refuse every hidden character (\\p{C}), also the joiners U+200C and U+200D that ordinary Persian and Hindi words need: names of saved filters and views, brands, topics and cultures, and the search words of the product and offer lists. Promotion names take them since PR 2715 (plainName in promotions/domain/promotion.ts). Allow the two joiners in the others in the same way, and never a name of joiners alone.",
+  "src": "Review of PR 2715 (Sajad)",
+  "date": "2026-12-30",
+  "trig": "before Persian or Hindi is published on a panel",
+  "prio": "متوسط",
+  "status": "موکول"
+}

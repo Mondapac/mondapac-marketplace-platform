@@ -1,11 +1,11 @@
 {
   "id": "FE-20261225-seller-panel-english-leftovers",
   "area": "seller",
-  "title": "Fixed English that is left in the seller panel",
-  "desc": "In a panel in another language these stay in English: the names of countries in the brand proposal (packages/ui/src/data/countries.ts; Intl.DisplayNames has them), the name of the installed app (manifest.ts) and the bare 404 (FE-20261225-seller-panel-not-found-page). A sentence without a translation shows in English inside a right-to-left page, so its full stop lands on the left.",
+  "title": "Small English texts that are left in the seller panel",
+  "desc": "Country names, conditions, product types, the names of the installed app, the words of phone notifications, the 404 page and the name of a new exclusive cashback have words in the panel's language since 30 December 2026. Left: a list of names inside a sentence is joined with \", \" instead of the language's own comma (about a dozen places; the admin panel has listText in shared/intl.ts); the Badges card of an offer shows a certificate type by its code to a member who may not see certificates; the places of time zones stay in Latin letters, as their ids do; an exclusive cashback keeps the name it was made with, also when the language changes, and an admin reads that name in the review.",
   "src": "Translation plan 1.3",
   "date": "2026-12-25",
-  "trig": "before the first seller panel language is published",
+  "trig": "when one of these is seen in a translated panel",
   "prio": "پایین",
   "status": "موکول"
 }

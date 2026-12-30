@@ -28,8 +28,6 @@ import {
 } from './perks-shared.ts';
 
 const LIST_PATH = `${PROMOTIONS_BASE_PATH}?type=CASHBACK&limit=100`;
-/** The name of a cashback the seller makes: the card has no name field (one cashback per shop). */
-const DEFAULT_NAME = 'Exclusive cashback';
 
 /** A cashback that can still apply or be edited: not rejected, not past its end. */
 export function isLive(promotion: OwnPromotion, now: Date): boolean {
@@ -129,7 +127,9 @@ function CashbackDialog({
     setPending(true);
     setProblem(null);
     const body = cashbackBody({
-      name: promotion?.name ?? DEFAULT_NAME,
+      // The card has no name field (one cashback per shop). `raw`: a name that is saved must not
+      // hold the direction marks of a shown text.
+      name: promotion?.name ?? (t.raw('cashback.default-name') as string),
       bps: Math.round(value * 100),
       capMinor,
       startsAt: promotion?.startsAt ?? null,
