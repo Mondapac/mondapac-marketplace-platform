@@ -80,7 +80,9 @@ export const isBlocked = (reason: string | null): boolean =>
  * `heldGains`, the part of them under a hold, waits for the release: it is not paid and pays no debt.
  * But a part of it may have been given back before the hold came, and that is no debt of the seller.
  * Which order a payout gave money back for is not stored, so the seller is charged no more than what
- * they owe apart from what was given back, or than the whole account with the held orders shows.
+ * they owe apart from what was given back, or than the whole account with the held orders shows. Where
+ * both readings are possible the seller has the benefit: a debt up to the held amount may then wait for
+ * the release.
  */
 export function signedBalance(account: {
   readonly owes: bigint;
