@@ -472,7 +472,7 @@ model LanguagesFixedTextFlag {
   marketId  String   @map("market_id") @db.VarChar(8)
   tenantId  String   @map("tenant_id")
   language  String   @db.VarChar(3)
-  /// `category:<slug>`, `attribute:<code>`, `value:<attribute>/<value>`, `tag:<slug>` or
+  /// `category:<id>`, `attribute:<code>`, `value:<attribute>/<value>`, `tag:<id>` or
   /// `certificate:<code>`; no foreign key, the entry is in another module's schema.
   ref       String
   /// The fingerprint of the words that were flagged (12 hexadecimal characters, CHECK).
