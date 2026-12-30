@@ -48,7 +48,9 @@ The information comes from the seller, and a recipe can change. It is a guide, n
 
 ## When the assistant plans a basket
 
-If Mondapac has opened it, the [Shopping assistant](/buyer/more/shopping-assistant/) can plan a basket from your list and leave out foods you avoid. If you saved your preferences before the box named the assistant, it asks you to open **Food preferences**, read the new wording and save again. Until then it plans no basket. The notes on the product page and in your cart stay as they were.
+The [Shopping assistant](/buyer/more/shopping-assistant/) can plan a basket from your shopping list. If Mondapac has also opened the food filter for baskets, it uses your saved preferences when you are logged in: it leaves out products that do not fit, and products without complete food information. The basket then says **Filtered for your food needs**. **If you do not see these words, your preferences were not used.**
+
+Did you save your preferences before the box named the assistant? Then, while the food filter is open, the assistant plans no basket for you until you open **Food preferences**, read the new wording, tick the box and save again. The notes on the product page and in your cart work as before.
 
 ## Tell us about a mistake
 
