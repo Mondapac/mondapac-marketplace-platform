@@ -44,6 +44,12 @@ class DisputeSellerBody {
   storeName!: string | null;
 }
 
+class DisputeRowOwnerBody {
+  @ApiProperty({ format: 'uuid' }) accountId!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
+  name!: string | null;
+}
+
 class DisputeRowBody {
   @ApiProperty({ format: 'uuid' }) disputeId!: string;
   @ApiProperty({ format: 'uuid' }) orderId!: string;
@@ -63,6 +69,8 @@ class DisputeRowBody {
   @ApiProperty({ type: MoneyBody }) amount!: MoneyBody;
   @ApiProperty({ format: 'date-time' }) openedAt!: string;
   @ApiProperty({ format: 'date-time' }) updatedAt!: string;
+  @ApiProperty({ type: DisputeRowOwnerBody, nullable: true, description: 'Null: nobody.' })
+  owner!: DisputeRowOwnerBody | null;
   @ApiProperty({
     enum: DISPUTE_ROW_ACTIONS,
     isArray: true,
@@ -294,6 +302,7 @@ const rowBody = (row: AdminDisputeRow): DisputeRowBody => ({
   amount: money(row.amount),
   openedAt: row.openedAt.toString(),
   updatedAt: row.updatedAt.toString(),
+  owner: row.owner === null ? null : { accountId: row.owner.accountId, name: row.owner.name },
   actions: [...row.actions],
 });
 

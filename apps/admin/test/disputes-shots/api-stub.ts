@@ -1,4 +1,6 @@
-// The panel's API client, answered from fixtures: the list route and nothing else.
+// The panel's API client, answered from fixtures: the list, the totals, the owners and the pack.
+import { pack } from './case-fixtures.ts';
+
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 const stores = [
   'Cedar Lane Halal Meats',
@@ -54,12 +56,33 @@ const disputes = Array.from({ length: 25 }, (_, n) => n).map((n) => {
       i === 0 || i === 5 ? `2026-11-${String(18 + (n % 6)).padStart(2, '0')}T10:00:00Z` : null,
     amount: { amountMinor: String(4500 + n * 1375), currency: 'AUD' },
     openedAt: `2026-11-${String(1 + (n % 15)).padStart(2, '0')}T0${n % 10}:30:00Z`,
+    owner: i % 3 === 0 ? { accountId: id(901), name: 'Dana Ali' } : null,
     updatedAt: `2026-11-${String(2 + (n % 15)).padStart(2, '0')}T0${n % 10}:30:00Z`,
     actions: i === 1 ? ['open', 'decide'] : ['open'],
   };
 });
 
+const answer = (body: unknown) => Promise.resolve({ ok: true, status: 200, body });
+
 export function callApi(_method: string, path: string) {
+  if (path.startsWith('commission-payouts/admin/dispute-totals')) {
+    return answer({
+      period: '90d',
+      won: 61,
+      lost: 14,
+      winRateBps: 8133,
+      amountLost: [{ amountMinor: '184250', currency: 'AUD' }],
+    });
+  }
+  if (path === 'commission-payouts/admin/dispute-owners') {
+    return answer({
+      admins: [
+        { accountId: id(901), name: 'Dana Ali', isYou: false },
+        { accountId: id(902), name: 'Sara Karimi', isYou: true },
+      ],
+    });
+  }
+  if (path.endsWith('/evidence-pack')) return answer(pack);
   if (path.startsWith('commission-payouts/admin/disputes?')) {
     return Promise.resolve({
       ok: true,

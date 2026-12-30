@@ -170,6 +170,13 @@ import { AdminExportOrders } from './application/use-cases/admin-export-orders.u
 import { AdminListOrders } from './application/use-cases/admin-list-orders.use-case';
 import { SellerExportOrders } from './application/use-cases/seller-export-orders.use-case';
 import { AdminViewOrder } from './application/use-cases/admin-view-order.use-case';
+import { DisputedOrderBuyerQuery } from './application/use-cases/disputed-order-buyer.use-case';
+import { DisputedOrderFactsQuery } from './application/use-cases/disputed-order-facts.use-case';
+import { DisputedOrderReceiptQuery } from './application/use-cases/disputed-order-receipt.use-case';
+import {
+  ORDERING_DISPUTE_EVIDENCE_FACADE,
+  type OrderingDisputeEvidenceFacade,
+} from './contracts/ordering-dispute-evidence.facade';
 import { AdminViewOrderDelivery } from './application/use-cases/admin-view-order-delivery.use-case';
 import {
   CARRIER_DETAIL_READER,
@@ -879,6 +886,9 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
       ListOrders,
       CountOwnOrders,
       AdminViewOrder,
+      DisputedOrderFactsQuery,
+      DisputedOrderReceiptQuery,
+      DisputedOrderBuyerQuery,
       AdminViewOrderActivity,
       AdminViewOrderDocument,
       AdminExportOrders,
@@ -1739,6 +1749,20 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         ownOrderOfReference: (context, request) => ownOfReference.execute(context, request),
       }),
     },
+    // Accounting PR 3.1: one disputed order for the dispute page and its evidence pack.
+    {
+      provide: ORDERING_DISPUTE_EVIDENCE_FACADE,
+      inject: [DisputedOrderFactsQuery, DisputedOrderReceiptQuery, DisputedOrderBuyerQuery],
+      useFactory: (
+        facts: DisputedOrderFactsQuery,
+        receipt: DisputedOrderReceiptQuery,
+        buyer: DisputedOrderBuyerQuery,
+      ): OrderingDisputeEvidenceFacade => ({
+        orderFacts: (context, orderId) => facts.execute(context, { orderId }),
+        receipt: (context, orderId) => receipt.execute(context, { orderId }),
+        buyer: (context, orderId) => buyer.execute(context, { orderId }),
+      }),
+    },
     // Delivery cost report phase 3: what shipping checks a courier's invoice against.
     {
       provide: CourierDeliveryFactsQuery,
@@ -1961,6 +1985,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
     // For payments only (test/money-check-importers.spec.ts).
     ORDERING_MONEY_CHECK_FACADE,
     ORDERING_ORDER_LABELS_FACADE,
+    ORDERING_DISPUTE_EVIDENCE_FACADE,
     ORDERING_PURCHASES_FACADE,
     ORDERING_REPORTING_FACADE,
     // For `OrderingPlacedOrdersModule` only; the entry point does not export the class.

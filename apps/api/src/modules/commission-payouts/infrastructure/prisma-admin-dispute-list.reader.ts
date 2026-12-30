@@ -37,6 +37,12 @@ function where(market: MarketContext, filter: DisputeListFilter) {
   if (filter.caseOrOrderId !== null) {
     and.push({ OR: [{ disputeId: filter.caseOrOrderId }, { orderId: filter.caseOrOrderId }] });
   }
+  if (filter.owner === 'none') {
+    // Never assigned, or the owner was taken off.
+    and.push({ OR: [{ owner: { is: null } }, { owner: { is: { ownerAccountId: null } } }] });
+  } else if (filter.owner !== null) {
+    and.push({ owner: { is: { ownerAccountId: filter.owner } } });
+  }
   if (filter.orderIds !== null) and.push({ orderId: { in: [...filter.orderIds] } });
   return {
     marketId: market.marketId,

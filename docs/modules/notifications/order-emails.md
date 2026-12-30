@@ -90,3 +90,10 @@ come with their own packages.
   `.subject|body` for a mail without parts (the manifest); slots are the same
   `{name}` slots, filled in one pass. Seller and admin mails stay English only (john, 11 Nov 2026).
 - Not yet translatable: the refund reason words and amount style (see FE-20261206-language-mail-*).
+
+## Which emails a buyer was sent (accounting PR 3.1, 2026-12-27)
+
+`notifications.buyer_order_mails` keeps one row per order email that was handed to the mail provider: the event, the order, the
+seller order, the kind and the time; no address and no text. It is written in the same inbox unit as the send, so a skipped mail
+has no row. Only the evidence pack of a dispute reads it (`notifications.list-buyer-order-mails`, admins). Emails sent before
+this release have no row, so a missing row never proves that nothing was sent.

@@ -8,6 +8,7 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { StepUpProvider } from '../step-up/step-up.tsx';
+import type { DisputeCaseWork } from './case-types.ts';
 import { DisputeDetailView } from './dispute-detail.tsx';
 import { evidenceDue, reasonText } from './evidence.ts';
 import { type DisputeDetail } from './types.ts';
@@ -61,11 +62,17 @@ const detail = (over: Partial<DisputeDetail> = {}): DisputeDetail => ({
   ],
   ...over,
 });
-const mountDetail = (view: DisputeDetail, canDecide = true, canOpen = true) =>
+const mountDetail = (
+  view: DisputeDetail,
+  canDecide = true,
+  canOpen = true,
+  work: DisputeCaseWork | null = null,
+) =>
   render(
     wrap(
       <DisputeDetailView
         initial={view}
+        initialWork={work}
         zone={ZONE}
         canDecide={canDecide}
         canOpenOrders={canOpen}
@@ -151,6 +158,41 @@ describe('dispute detail', () => {
     expect(
       screen.queryByText(/(Times|Dates)( and days)?( are shown)?( are)? in [A-Z]/u),
     ).toBeNull();
+  });
+
+  it('orders the cards and offers the evidence pack only to who may open it', () => {
+    const work: DisputeCaseWork = {
+      disputeId: detail().disputeId,
+      canFollowUp: false,
+      canOpenEvidence: true,
+      owner: { accountId: null, name: null, isYou: false, version: 0 },
+      notes: [],
+      evidence: {
+        order: { state: 'ready', paidAt: null },
+        delivery: null,
+        emails: { state: 'missing', count: 0, lastSentAt: null },
+        answers: [],
+      },
+    };
+    mountDetail(detail(), true, true, work);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((each) => each.textContent)).toEqual([
+      'Summary',
+      'Evidence',
+      'Seller parts',
+      'Owner and notes',
+      'Timeline',
+    ]);
+    expect(screen.getByRole('link', { name: 'Open evidence pack' }).getAttribute('href')).toBe(
+      `/disputes/${detail().disputeId}/evidence`,
+    );
+    cleanup();
+    mountDetail(detail(), true, true, { ...work, canOpenEvidence: false });
+    expect(screen.queryByRole('link', { name: 'Open evidence pack' })).toBeNull();
+    cleanup();
+    // The work could not be read: the rest of the case still shows.
+    mountDetail(detail());
+    expect(screen.getByText(/The evidence, the owner and the notes could not be/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Decide' })).toBeTruthy();
   });
 
   it('offers Decide only with the permission and an allowed decision', () => {

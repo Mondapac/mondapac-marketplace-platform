@@ -235,6 +235,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // server and again after a decision. The export of the list as a file: the chosen ids or the
     // list's own query.
     'commission-payouts/admin/disputes',
+    // Won, lost and the money lost of a period, and the admins who can own a case (accounting 3.1).
+    'commission-payouts/admin/dispute-totals',
+    'commission-payouts/admin/dispute-owners',
     // The commission of the Market, read again after a change (commission-payouts; protected key).
     'commission-payouts/admin/market-commission',
     'commission-payouts/admin/disputes/export',
@@ -1639,6 +1642,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/limits/:id/cancel',
     // Who bears a lost chargeback, per seller order (commission-payouts), behind a two-step code.
     'commission-payouts/admin/disputes/:id/seller-orders/:id/decision',
+    // The work on a dispute case (accounting 3.1): an internal note, a seller's answer, a reminder
+    // to a seller, and the evidence pack (its opening is recorded and counted).
+    'commission-payouts/admin/disputes/:id/notes',
+    'commission-payouts/admin/disputes/:id/seller-orders/:id/answer',
+    'commission-payouts/admin/disputes/:id/seller-orders/:id/reminder',
+    'commission-payouts/admin/disputes/:id/evidence-pack',
     // Cancel a change of the Market's commission before its start, behind a two-step code.
     'commission-payouts/admin/market-commission/versions/:id/cancel',
     // Close a difference of the money checks with a reason (commission-payouts), behind a two-step
@@ -1672,6 +1681,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'reviews/admin/moderation/:id/photos/:id/remove',
   ],
   PUT: [
+    // The admin who looks after a dispute case (accounting 3.1).
+    'commission-payouts/admin/disputes/:id/owner',
     // A plan's draft saved as a whole at the version seen; it reaches no member (memberships, plan
     // builder; protected key memberships.plan.draft).
     'memberships/admin/plans/:id/draft',
@@ -2070,6 +2081,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'commission-payouts/admin/disputes/:id',
     // One difference of the money checks, read again after it was closed (commission-payouts).
     'commission-payouts/admin/money-checks/differences/:id',
+    // Its owner, notes and evidence checklist, read again after a change.
+    'commission-payouts/admin/disputes/:id/work',
     // One security alert with its delivery timeline (security), read again after an act.
     'security/admin/alerts/:id',
     // One buyer review for the moderator dialog (reviews).
@@ -2982,12 +2995,15 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'sort',
     'direction',
   ],
+  // The period of the totals above the Disputes list.
+  'commission-payouts/admin/dispute-totals': ['period'],
   // The view, search, filters and page mode of the Disputes super list (the API validates them).
   'commission-payouts/admin/disputes': [
     'view',
     'filter',
     'status',
     'money',
+    'owner',
     'q',
     'search',
     'sellerId',
@@ -3010,6 +3026,7 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'view',
     'status',
     'money',
+    'owner',
     'q',
     'search',
     'sellerId',
@@ -4808,12 +4825,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     sort: /^(found|last-found)$/,
     direction: /^(asc|desc)$/,
   },
+  'commission-payouts/admin/dispute-totals': { period: /^(30d|90d|12m|all)$/ },
   'commission-payouts/admin/disputes': {
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     filter: /^(needs-response|decision-needed|under-review|won|closed)$/,
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
+    owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
     q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,
@@ -4835,13 +4854,14 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/disputes/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(reason|stripe-status|money|evidence-due|closed|updated|seller-ids)(,(reason|stripe-status|money|evidence-due|closed|updated|seller-ids)){0,6}$/,
+      /^(owner|reason|stripe-status|money|evidence-due|closed|updated|seller-ids)(,(owner|reason|stripe-status|money|evidence-due|closed|updated|seller-ids)){0,7}$/,
     // At most 200 dispute ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(all|needs-response|decision-needed|under-review|won|closed)$/,
     status:
       /^(warning_needs_response|warning_under_review|warning_closed|needs_response|under_review|won|lost|prevented)$/,
     money: /^(withdrawn|inquiry|reinstated|none)$/,
+    owner: /^(me|none)$/,
     // A dispute id or an order id, exact, or an order reference.
     q: UUID_OR_ORDER_REFERENCE,
     sellerId: UUID,

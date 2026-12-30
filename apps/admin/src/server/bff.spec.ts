@@ -5179,6 +5179,31 @@ describe('relay of the wallet and step-up routes', () => {
     expect(wide.upstream).not.toHaveBeenCalled();
   });
 
+  it('passes the owner filter, the totals period and the routes of the work on a case', async () => {
+    const upstream = async (path: string) =>
+      (await run('GET', path, readHeaders)).upstream.mock.calls[0]?.[0];
+    const base = 'commission-payouts/admin';
+    expect(await upstream(`${base}/disputes?owner=me`)).toBe(
+      `http://api.test/${base}/disputes?owner=me`,
+    );
+    expect(await upstream(`${base}/disputes?owner=${id}`)).toBe(`http://api.test/${base}/disputes`);
+    expect(await upstream(`${base}/disputes/export?format=csv&owner=none&columns=owner`)).toBe(
+      `http://api.test/${base}/disputes/export?format=csv&columns=owner&owner=none`,
+    );
+    expect(await upstream(`${base}/dispute-totals?period=12m&x=1`)).toBe(
+      `http://api.test/${base}/dispute-totals?period=12m`,
+    );
+    expect(await upstream(`${base}/dispute-totals?period=1d`)).toBe(
+      `http://api.test/${base}/dispute-totals`,
+    );
+    expect(await upstream(`${base}/disputes/${id}/work`)).toBe(
+      `http://api.test/${base}/disputes/${id}/work`,
+    );
+    // The pack is made by a POST only: a link or a prefetch never opens one.
+    const read = await run('GET', `${base}/disputes/${id}/evidence-pack`, readHeaders);
+    expect(read.upstream).not.toHaveBeenCalled();
+  });
+
   it('passes the held-price super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',

@@ -27,6 +27,7 @@ import {
 import {
   DISPUTE_LIST_VIEWS,
   DISPUTE_MONEY_STATES,
+  DISPUTE_OWNER_FILTERS,
   DISPUTE_SORT_KEYS,
 } from '../../domain/admin-dispute-list';
 import {
@@ -113,6 +114,7 @@ const DISPUTES: ListDefinition = {
     filters: [
       ['status', { kind: 'word', values: DISPUTE_STATUSES }],
       ['money', { kind: 'word', values: DISPUTE_MONEY_STATES }],
+      ['owner', { kind: 'word', values: DISPUTE_OWNER_FILTERS }],
       ['evidenceDue', { kind: 'word', values: EVIDENCE_DUE_PRESETS }],
       ['opened', { kind: 'word', values: SAVED_DATE_PRESETS }],
     ],

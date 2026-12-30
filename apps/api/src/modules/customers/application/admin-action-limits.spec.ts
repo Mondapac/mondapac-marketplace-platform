@@ -26,6 +26,8 @@ import { InMemoryCustomerTimeline } from './testing/in-memory-customer-managemen
 import { MemoryAdminActionLimits } from './testing/memory-admin-action-limits';
 import { AdminCustomerAddressReveal } from './use-cases/admin-customer-address-reveal.use-case';
 import { AdminCustomerPasswordReset } from './use-cases/admin-customer-password-reset.use-case';
+import { CountPersonalDataReveal } from './use-cases/count-personal-data-reveal.use-case';
+import { NoteAddressShown } from './use-cases/note-address-shown.use-case';
 import { AdminCustomerSignInReveal } from './use-cases/admin-customer-sign-in-reveal.use-case';
 
 // The per-admin limits on the customer page's actions on personal data (security review of #969,
@@ -189,8 +191,16 @@ describe.each(['AU', 'ZZ'] as const)('per-admin limits on customer PII actions i
     const signInReveal = new AdminCustomerSignInReveal(gate, sectionDeps);
     const passwordReset = new AdminCustomerPasswordReset(gate, sectionDeps);
     const addressReveal = new AdminCustomerAddressReveal(gate, managementDeps);
+    const count = new CountPersonalDataReveal(gate, managementDeps);
+    const note = new NoteAddressShown(gate, managementDeps);
     const accountId = customer.accountId;
     return {
+      accountId,
+      ids,
+      timelineOf: () => timeline.entries.get(`${market.marketId}:${accountId}`) ?? [],
+      countReveal: (context: CallContext) => count.execute(context, {}),
+      noteAddress: (context: CallContext, id: string = accountId) =>
+        note.execute(context, { accountId: id }),
       clock,
       admin,
       address,
@@ -289,6 +299,58 @@ describe.each(['AU', 'ZZ'] as const)('per-admin limits on customer PII actions i
     ).toHaveLength(limits.piiRevealsPerHour - half);
     // The reveals and the password reset are separate counts.
     expect((await t.resetPassword(admin)).ok).toBe(true);
+  });
+
+  it('counts a reveal on another module’s page in the same limit and alert', async () => {
+    const t = setup();
+    const admin = t.admin();
+    await times(limits.piiRevealAlertAt - 1, () => t.countReveal(admin));
+    expect(t.recorder.events).toEqual([]);
+    expect((await t.countReveal(admin)).ok).toBe(true);
+    expect(t.recorder.events).toHaveLength(1);
+    await times(limits.piiRevealsPerHour - limits.piiRevealAlertAt, () => t.revealSignIn(admin));
+    await expect(t.countReveal(admin)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'request.throttled' },
+    });
+    // Only an admin acting as themselves has a count; a failing alert refuses.
+    const seller = testCallContext(
+      market,
+      testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: t.ids.next<'Account'>(),
+        sessionId: t.ids.next<'Session'>(),
+        sellerId: t.ids.next<'Seller'>(),
+      }),
+    );
+    await expect(t.countReveal(seller)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    t.failingEvents.on = true;
+    const other = t.admin();
+    await times(limits.piiRevealAlertAt - 1, () => t.countReveal(other));
+    await expect(t.countReveal(other)).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'access.unavailable' },
+    });
+  });
+
+  it('notes an address shown on another module’s page, for who may see customers', async () => {
+    const t = setup();
+    await expect(t.noteAddress(t.admin())).resolves.toMatchObject({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    const viewer = t.admin(['identity.customer-account.view']);
+    expect(await t.noteAddress(viewer)).toEqual(ok(true));
+    expect(t.timelineOf().map((entry) => [entry.kind, entry.detail])).toEqual([
+      ['address-revealed', 'address'],
+    ]);
+    expect(await t.noteAddress(viewer, '01990000-0000-7000-8000-00000000dead')).toMatchObject({
+      ok: false,
+      error: { code: 'customers.customer-not-found' },
+    });
   });
 
   it('records the bulk-reveal event from the Market’s alert count on, naming the admin', async () => {

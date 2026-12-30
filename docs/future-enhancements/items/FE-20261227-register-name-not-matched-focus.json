@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261227-register-name-not-matched-focus",
+  "area": "seller",
+  "title": "رفتن فوکوس وقتی ذخیره با not-matched و بدون نام پاسخ می‌گیرد",
+  "desc": "در همان صفحهٔ نام ثبتی، ذخیره‌ای که پاسخ not-matched می‌گیرد و نامی همراهش نیست، فوکوس را جایی نمی‌برد. فوکوس به پیام یا پرسش برود، با تست (use-step-save.ts و business-form.tsx).",
+  "src": "بازبینی رضا (UI/UX)، ثبت‌نام فروشنده PR 2614",
+  "date": "2026-12-27",
+  "trig": "PR بعدی در apps/seller/src/setup",
+  "prio": "پایین",
+  "status": "موکول"
+}
