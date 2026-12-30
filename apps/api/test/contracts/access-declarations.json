@@ -4356,6 +4356,10 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "sellers.remind-unfinished-applications",
+    "rule": "system"
+  },
+  {
     "name": "sellers.request-area-waiting",
     "rule": "anonymous"
   },
@@ -4472,6 +4476,10 @@
     "rule": "system"
   },
   {
+    "name": "sellers.send-application-reminder-mail",
+    "rule": "system"
+  },
+  {
     "name": "sellers.send-area-waiting-confirmation",
     "rule": "system"
   },
@@ -4490,6 +4498,10 @@
   {
     "name": "sellers.send-terms-mail",
     "rule": "system"
+  },
+  {
+    "name": "sellers.stop-application-reminders",
+    "rule": "anonymous"
   },
   {
     "name": "sellers.store-hours-read",
@@ -4658,6 +4670,10 @@
   {
     "name": "settings.read-seller-answer-days",
     "rule": "anonymous"
+  },
+  {
+    "name": "settings.read-seller-reminders-system",
+    "rule": "system"
   },
   {
     "name": "settings.read-sign-in-methods",

@@ -41,6 +41,7 @@ const parts = [480000, 470000, 900000].map((amount, i) => ({
   payoutId: i === 0 ? id(106) : id(700 + i),
   partNo: i + 1,
   state: i === 0 ? 'awaiting-approval' : 'queued',
+  netted: aud('0'),
   transfer: aud(String(amount)),
   orderCount: i === 2 ? 1 : 4,
   aboveLimit: i === 2,

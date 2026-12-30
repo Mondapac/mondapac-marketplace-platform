@@ -47,8 +47,8 @@ export class OwedToSellersBody {
   @ApiProperty({
     type: OverviewMoneyBody,
     description:
-      'Owed to sellers, but no payout run pays it: payouts kept back too much, or a paid order is ' +
-      'worth more now. Not part of the total.',
+      'Owed to sellers on paid orders that are worth more now and have a hold. It goes out in the ' +
+      'first payout after the release. Not part of the total.',
   })
   notScheduled!: OverviewMoneyBody;
   @ApiProperty({

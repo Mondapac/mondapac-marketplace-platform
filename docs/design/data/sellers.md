@@ -649,6 +649,29 @@ People who asked for one email when Mondapac takes sellers at their postcode. No
 - Grants: SELECT, INSERT, DELETE, and UPDATE of `confirmed_at`, `mail_attempts` and `next_mail_at` only.
 - Every delete destroys the key of the row (`platform.subject_keys` keeps the destroyed key's row, as for every subject: at most 183,000 a year in a Market).
 
+### 3.17 `sellers.application_reminders` (seller sign-up journey PR 4.1)
+
+How many reminders of an unfinished application went out, and whether the seller wants no more. Migration
+`20261225194500`. Behaviour in `docs/modules/sellers/notes.md`, "Reminders of an unfinished application".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `seller_id` | `uuid` | no | PK; FK `(market_id, seller_id)` to `seller_files`, RESTRICT |
+| `market_id`, `tenant_id` | | no | |
+| `sent_count` | `smallint` | no | CHECK 1 to 3: what the mail promises |
+| `last_sent_at` | `timestamptz(6)` | no | |
+| `stopped_at` | `timestamptz(6)` | yes | The seller used "Stop these reminders". Never cleared |
+
+- No row: nothing went out yet. The first reminder inserts it (`ON CONFLICT DO NOTHING`), the next ones update it from the count they
+  read, so two runs at once count one.
+- The job reads the files left between 1 and 30 days ago, 100 a page in the order of `seller_id`: by the partial index of A4 or the primary
+  key, whichever is cheaper (7 ms at most for a page of 100,000 files). Every run starts again and reads each due file in a unit of its own, also those outside the
+  open areas, which stay due for 29 days. Look at it again above 10⁴ unfinished files in a Market, or when a run nears its 300 seconds.
+- Grants: SELECT, INSERT, DELETE, and UPDATE of `sent_count`, `last_sent_at` and `stopped_at`. The purge deletes the row before its file;
+  a trigger refuses every other delete of `mondapac_app`, which would start the count again.
+- `down.sql` refuses once a row exists: `sellers.outbox` keeps the number of each reminder.
+- One row a seller at most; the outbox holds one event for each reminder.
+
 ## 4. Encryption at rest and the keyed index
 
 ### 4.1 What is clear, what is encrypted (D 8.1, T2 option B)
@@ -857,6 +880,7 @@ its `DELETE` works only for a purged seller (10.2). It also covers `register_che
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | With the purge, when built (slice 10) | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
+| `application_reminders` | `SELECT, INSERT`, `UPDATE (sent_count, last_sent_at, stopped_at)` | 18 | Deleted only by the purge (3.17) |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; deleted only by the purge |
 | `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the week, and the special days from the store's yesterday on; no row is updated |
 | `store_status_periods` | `SELECT, INSERT`, `UPDATE (ended_at, ended_by_account_id)` | 18 | History of the status; deleted only by the purge |
@@ -1088,7 +1112,7 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 | Trigger | Refuses | For |
 |---|---|---|
 | `purged_applications_never_approved` | A mark without a file, or for one with an approved revision, a decision intent or a pending, approved or superseded revision. It locks the file (`FOR NO KEY UPDATE`), so an approval or a submission cannot run beside it | Every role |
-| `<table>_delete_only_when_purged` (18 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`. A repair by hand runs as `mondapac_migrator`: a superuser counts as a member of `mondapac_app`, so it is refused too |
+| `<table>_delete_only_when_purged` (22 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`. A repair by hand runs as `mondapac_migrator`: a superuser counts as a member of `mondapac_app`, so it is refused too |
 | `seller_files_never_after_purge` | A new file of a marked seller. AFTER, not BEFORE: an insert that waited for the purge sees the mark only then | Every role |
 
 **Then the rows**, in foreign-key order, each statement with `market_id` and `seller_id` at the top level (P 4):
@@ -1096,7 +1120,7 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 `register_check_log`; `tax_registration_drafts`, `tax_registration_standings`, `tax_evidence_files`,
 `tax_registration_periods`, `seller_tax_profiles`; `admin_flags`; the activities, their history and requests;
 `seller_cultures`; `seller_order_alerts`; special days, hours and status; the health tables;
-`buying_gate_states`; `store_images` (renditions by cascade), `store_profile_revisions`, `store_profiles`;
+`buying_gate_states`; `application_reminders`; `store_images` (renditions by cascade), `store_profile_revisions`, `store_profiles`;
 `seller_admin_settings`; the **held** `shop_slugs` row, which frees the address;
 `seller_files` where `version = $v + 1`. A row of the seller's own work that does not raise the file's
 version goes only when it is older than the cut-off: one written meanwhile stays, holds the file by its foreign

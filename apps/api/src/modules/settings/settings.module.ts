@@ -89,6 +89,7 @@ import { SettingsFacadeImplementation } from './presentation/settings.facade';
 import { ViewOrderAcceptanceSettings } from './application/use-cases/view-order-acceptance-settings.use-case';
 import { ChangeOrderAcceptanceSettings } from './application/use-cases/change-order-acceptance-settings.use-case';
 import { ReadOrderAcceptance } from './application/use-cases/read-order-acceptance.use-case';
+import { ReadSellerRemindersSystem } from './application/use-cases/read-seller-reminders-system.use-case';
 import { ReadSellerAnswerDays } from './application/use-cases/read-seller-answer-days.use-case';
 import { ReadStoreHoursLimits } from './application/use-cases/read-store-hours-limits.use-case';
 import {
@@ -376,6 +377,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ChangeOrderAlertsSettings,
       ReadOrderAlerts,
       ReadOrderAlertsSystem,
+      ReadSellerRemindersSystem,
       ViewAdminAlertsSettings,
       ChangeAdminAlertsSettings,
       ReadAdminAlerts,
@@ -1184,6 +1186,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadLawRuleTimeline,
         ReadSellerAnswerDays,
         ReadInvoiceIssuer,
+        ReadSellerRemindersSystem,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -1213,6 +1216,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         lawRuleTimeline: ReadLawRuleTimeline,
         sellerAnswerDays: ReadSellerAnswerDays,
         invoiceIssuer: ReadInvoiceIssuer,
+        sellerReminders: ReadSellerRemindersSystem,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -1243,6 +1247,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             lawRuleSystem,
             invoiceIssuer,
             lawRuleTimeline,
+            sellerReminders,
           },
         ),
     },

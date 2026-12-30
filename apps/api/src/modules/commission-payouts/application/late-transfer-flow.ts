@@ -98,7 +98,7 @@ async function holdForReview(
   );
 }
 
-/** What payouts have kept back from the seller beyond what the seller owes, now. */
+/** What the platform owes the seller beside the orders still to be paid, now, held or not. */
 async function creditOf(
   deps: PayoutDependencies,
   market: MarketContext,
@@ -106,7 +106,7 @@ async function creditOf(
 ): Promise<bigint> {
   const nets = await deps.ledger.netBySellerOrder(market, payout.sellerId, payout.currency);
   const position = await deps.payouts.position(market, payout.sellerId);
-  return settlementOf(nets, position, payout.currency).credit;
+  return settlementOf(nets, position, payout.currency, new Set()).credit;
 }
 
 /**
@@ -149,7 +149,7 @@ async function postLate(
   if (returned > 0n) {
     const before = await creditOf(deps, market, payout);
     await deps.payouts.postLateReturn(market, payout, late, returned, now);
-    // The money was already kept back from a payout: now the platform owes it to the seller.
+    // The money was already kept back from a payout: the platform owes it, and the next one gives it back.
     if ((await creditOf(deps, market, payout)) > before) {
       await alert(deps, context, payout.sellerId, 'seller-owed');
     }

@@ -162,7 +162,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 |---|---|---|
 | `market_id`, `payout_id`, `kind`, `seq` | | PK. `seq` is 1; only `late-transfer-returned` goes on (2, 3, …), without gaps |
 | `tenant_id`, `seller_id`, `currency` | | Copies of the payout; FK `(market_id, payout_id, seller_id, currency)` and the insert guard |
-| `payable_minor`, `in_transit_minor`, `receivable_minor`, `cash_minor` | `bigint` | Debit positive, credit negative; the sum is 0 (CHECK); each kind has its accounts and directions (CHECK) |
+| `payable_minor`, `in_transit_minor`, `receivable_minor`, `cash_minor` | `bigint` | Debit positive, credit negative; the sum is 0 (CHECK); each kind has its accounts and directions (CHECK). A payout that gives money back debits `receivable_minor` when it is sent (D 4.22; migrations 20261225194100 and 194110) |
 | `transfer_execution_id` | `uuid` | payments' transfer (identifier, no FK); set exactly on `transfer-settled`, `transfer-after-abandon`, `late-transfer-returned` |
 | `posted_at` | `timestamptz` | For a state of the payout: the instant of that state |
 
@@ -266,7 +266,7 @@ Insert-only (O5). `id uuid` PK; `assessment_id`; `refund_id uuid` (ordering's re
 |---|---|---|---|
 | `id` | `uuid` | no | PK. **The instruction key** sent as `instructTransfer({instructionKey: id, sellerId, amount, reference: id})` (Ali PC P-a; PAY-data 3.8 stores it under its unique key). A retry is a new row, a new key (D 9). No separate key column: the PK is the uniqueness (PD8) |
 | `seller_id` | `uuid` | no | Identifier |
-| `currency`, `gross_minor`, `netted_minor`, `transfer_minor` | | no | `gross >= 1`; `netted >= 0`; `transfer >= 0`; **immutable** (no grant; guard) |
+| `currency`, `gross_minor`, `netted_minor`, `transfer_minor` | | no | `gross >= 0`; `netted` below zero is what the payout gives back (D 4.22), and is required when `gross = 0`; `transfer >= 0`; **immutable** (no grant; guard) |
 | `approval_mode` | `text` | no | `auto`, `manual` (from the terms at run time) |
 | `terms_record_id`, `minimum_amount_minor` | `uuid`, `bigint` | no | FK `payouts_terms_fkey (market_id, terms_record_id, currency, minimum_amount_minor)` → `payout_terms_records`: the minimum is the one of the record used (measured: a forged minimum `23503`) |
 | `state` | `text` | no | CHECK `pending`, `awaiting-approval`, `approved`, `instructing`, `instructed`, `paid`, `failed`, `not-sent`, `voided`, `settled-by-netting` |
@@ -277,7 +277,7 @@ Insert-only (O5). `id uuid` PK; `assessment_id`; `refund_id uuid` (ordering's re
 
 Constraints (measured, 10): `payouts_amounts_check` `transfer = gross − netted`; `payouts_minimum_check` `(transfer = 0 AND netted > 0) OR transfer >= minimum` (AC "minimum"); `payouts_netting_check` `(state = 'settled-by-netting') = (transfer = 0)`; `payouts_approval_check`: approval columns all or none, only on `manual`, **`approved_transfer = transfer`** (approval binds the amount; measured 5,999 for 6,000 refused), a manual payout past `awaiting-approval` (except `voided`) has an approval (measured), `pending` and `settled-by-netting` only for `auto`; `payouts_transfer_check` `instructed`, `paid`, `failed` ⇒ `transfer_execution_id` (measured). Partial unique **`payouts_market_id_seller_id_live_key (market_id, seller_id) WHERE state IN ('pending', 'awaiting-approval', 'approved', 'instructing')`**: one live payout per seller (measured `23505`; 11.1 L13). FK target `payouts_market_id_id_seller_id_currency_key`.
 
-Guard trigger (W6): transitions exactly as D 3.6, finals `paid`, `failed`, `not-sent`, `voided`, `settled-by-netting`; `instructed → paid | failed` only with `transfer_execution_id` set. Deferred constraint triggers `payouts_items_sum` and `payout_items_sum` (function `check_payout_items()`): `gross_minor = Σ payout_items.amount_minor` at `COMMIT` (measured: a payout without items refused).
+Guard trigger (W6): transitions exactly as D 3.6, finals `paid`, `failed`, `not-sent`, `voided`, `settled-by-netting`; `instructed → paid | failed` only with `transfer_execution_id` set. Deferred constraint triggers `payouts_items_sum` and `payout_items_sum` (function `check_payout_items()`): `gross_minor = Σ payout_items.amount_minor` at `COMMIT` (measured: a payout without items refused; since D 4.22 one with `gross = 0` that gives money back is allowed).
 
 **`payout_items`** (V4): PK `(market_id, payout_id, settlement_item_id)`; `seller_id`, `currency` proved by FK `(market_id, payout_id, seller_id, currency)` → `payouts` (measured: JPY item on an AUD payout `23503`); `amount_minor >= 1` (the item's amount when taken; equal to the item's frozen amount, repository test). The history of an item across voided and failed payouts stays here.
 
@@ -385,7 +385,7 @@ Domain: D 4.13. New columns of `payouts`, all null on a payout of one transfer: 
 |---|---|
 | `payouts_state_check`, `payouts_approval_reason_check`, `payouts_approval_check` | the state `queued` and the reason `above-limit`; a queued part may have its approval already |
 | `payouts_minimum_check` | the minimum holds for the total of a split, not for each part |
-| `payouts_split_check` | the five columns come together; always MANUAL; netting on part 1 only; only a later part is `queued` |
+| `payouts_split_check` | the five columns come together; always MANUAL; netting on part 1 only, giving back (`netted < 0`) on any part; only a later part is `queued` |
 | `payouts_above_limit_reason_check` | a reason exactly when an approved part is above its limit |
 | `payouts_market_id_split_id_part_no_key` | one row per part (partial, `split_id IS NOT NULL`) |
 | `payouts_market_id_seller_id_queued_tail_key` | one split in progress per seller, also between two parts |

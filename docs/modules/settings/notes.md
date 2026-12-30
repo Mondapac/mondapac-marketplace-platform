@@ -616,6 +616,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
 - **Check ABNs automatically** is the runtime setting `seller-register-lookup` with a two-step code, on the Seller sign-up
   page. API and worker follow it (`FollowedBusinessRegisterSwitch`, 15 s). Its start value is
   `sellers.registerLookup.enabled` of the Market file.
+- **Remind sellers automatically** (`seller-application-reminders`, same page, off) is read by the hourly job of `sellers`
+  (`settings.read-seller-reminders-system`). It is not followed: a change counts from the next run.
 - **Which Markets:** a service says in `usedIn` whether a Market's configuration names it (ABN Lookup: the adapter `abr`).
   Elsewhere it is not offered, but a stored key can still be removed or marked as leaked.
 - The last test of the server's own value counts only since this process started, because the value may be another one now.

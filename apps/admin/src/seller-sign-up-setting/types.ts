@@ -11,6 +11,8 @@ export const SELLER_SIGN_UP_CODE = 'seller-sign-up';
 export const ANSWER_DAYS_CODE = 'seller-application-answer-days';
 /** Whether the platform asks the business register about each seller's number by itself. */
 export const REGISTER_CODE = 'seller-register-lookup';
+/** Whether sellers with an unfinished application are reminded by email. */
+export const REMINDERS_CODE = 'seller-application-reminders';
 export const ANSWER_DAYS_BOUNDS = { min: 1, max: 10 } as const;
 
 export interface SellerSignUpAnswer {
@@ -21,6 +23,8 @@ export interface SellerSignUpAnswer {
   readonly answerDays: { readonly value: string; readonly version: number } | null;
   /** Null in a Market with no business register to ask, or when an older API does not name it. */
   readonly register: { readonly on: boolean; readonly version: number } | null;
+  /** Null when an older API does not name it. */
+  readonly reminders: { readonly on: boolean; readonly version: number } | null;
   /** Whether a change is reviewed in this Market (Admin Inbox > System requests). */
   readonly reviewed: boolean;
 }
@@ -60,6 +64,7 @@ export function sellerSignUpAnswerOf(
   const sign = rowOf(SELLER_SIGN_UP_CODE);
   const days = rowOf(ANSWER_DAYS_CODE);
   const register = rowOf(REGISTER_CODE);
+  const reminders = rowOf(REMINDERS_CODE);
   if (sign === null ? before === null : sign.value !== 'on' && sign.value !== 'off') return null;
   return {
     open: sign === null ? before!.open : sign.value === 'on',
@@ -70,6 +75,10 @@ export function sellerSignUpAnswerOf(
       register === null
         ? (before?.register ?? null)
         : { on: register.value === 'on', version: register.version },
+    reminders:
+      reminders === null
+        ? (before?.reminders ?? null)
+        : { on: reminders.value === 'on', version: reminders.version },
     reviewed: sign?.reviewed ?? before!.reviewed,
   };
 }

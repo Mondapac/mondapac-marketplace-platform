@@ -877,6 +877,13 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     const certificateId = await draftCertificate(seller);
     const submissions = await reviewCertificate(sellerId, certificateId, 'changes-requested');
     expect(Object.values(await certificateRows(certificateId, submissions))).not.toContain(0);
+    // A reminder of the time before the application was sent, stopped by the seller.
+    await sql.query(
+      `INSERT INTO sellers.application_reminders
+         (seller_id, market_id, tenant_id, sent_count, last_sent_at, stopped_at)
+       VALUES ($1, $2, 'default', 1, now(), now())`,
+      [sellerId, code],
+    );
     const files = () => [...store.objects.keys()].filter((key) => key.includes(sellerId));
     expect(files().filter((key) => key.startsWith('certification/'))).toHaveLength(2);
     expect(
@@ -904,6 +911,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
         'identity.seller_memberships',
         'legal.seller_acceptances',
         'pricing.price_series',
+        'sellers.application_reminders',
         'sellers.business_file_revisions',
         'sellers.change_requests',
         'sellers.seller_activity_requests',
@@ -1116,7 +1124,7 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
          JOIN pg_class c ON c.oid = t.tgrelid JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE t.tgname LIKE '%_delete_only_when_purged' ORDER BY 1`,
     );
-    expect(guarded).toHaveLength(21);
+    expect(guarded).toHaveLength(22);
     let met = 0;
     for (const { name } of guarded) {
       for (const { sellerId } of [approved, waiting, draft]) {

@@ -46,6 +46,19 @@ import {
   type AreaWaitingStore,
 } from '../application/ports/area-waiting';
 import {
+  APPLICATION_REMINDER_POLICY,
+  APPLICATION_REMINDER_STORE,
+  REMINDER_STOP_TOKENS,
+  type ApplicationReminderPolicy,
+  type ApplicationReminderStore,
+  type ReminderStopTokens,
+} from '../application/ports/application-reminders';
+import {
+  HmacReminderStopTokens,
+  PrismaApplicationReminderStore,
+  SettingsApplicationReminderPolicy,
+} from './application-reminder-adapters';
+import {
   HmacAreaWaitingSecrets,
   PlatformAreaWaitingPolicy,
   PrismaAreaWaitingStore,
@@ -665,6 +678,24 @@ export const sellerProviders: readonly FactoryProvider[] = [
       periods: RetentionPeriods,
       signUp: SellerSignUpSwitch,
     ): AreaWaitingPolicy => new PlatformAreaWaitingPolicy(markets, periods, signUp),
+  },
+  // Seller sign-up journey PR 4.1: the reminders of unfinished applications.
+  {
+    provide: APPLICATION_REMINDER_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): ApplicationReminderStore =>
+      new PrismaApplicationReminderStore(prisma),
+  },
+  {
+    provide: REMINDER_STOP_TOKENS,
+    inject: [SELLERS_SECRET],
+    useFactory: (secret: Uint8Array): ReminderStopTokens => new HmacReminderStopTokens(secret),
+  },
+  {
+    provide: APPLICATION_REMINDER_POLICY,
+    inject: [SETTINGS_FACADE, SELLER_SIGN_UP_SWITCH],
+    useFactory: (settings: SettingsFacade, signUp: SellerSignUpSwitch): ApplicationReminderPolicy =>
+      new SettingsApplicationReminderPolicy(settings, signUp),
   },
   {
     provide: TAX_REASON_CIPHER,

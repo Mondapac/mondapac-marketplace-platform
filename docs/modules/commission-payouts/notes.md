@@ -208,12 +208,24 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
 
 - **Release:** run the migration while no payout run is due (it holds payout writes; 34.6 s for 500,000 payouts), then
   every API and worker node, then the admin panel. The panel reads `lateTransfer`, which an older API does not send.
-- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit;
+- **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit
+  (met 2026-12-30, see "Money the platform owes a seller");
   the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
   account change asked about again before a late transfer is netted.
 - **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
   seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
 - A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
+
+## Money the platform owes a seller (2026-12-30)
+
+Rules: docs/design/domain/commission-payouts.md 4.22. No switch: the payout run does it.
+
+- **Release:** the two migrations (194100 changes the CHECKs, 194110 validates them), then every API and worker node,
+  then the panels. **No payout run may be due until all nodes are new:** an older node takes money given back for a debt. An older panel shows a given-back amount as a negative "kept back".
+- **After the release** the first payout of a seller who is owed such money is larger than the orders in it. It waits
+  for approval like any other payout of that seller.
+- **Rollback:** the down migration refuses once any payout with `netted_minor` below zero is stored, also a waiting or
+  cancelled one. Do not run payouts on an older version then; go forward instead.
 
 ## The nightly comparison with Stripe (accounting 1.3, 2026-12-27)
 

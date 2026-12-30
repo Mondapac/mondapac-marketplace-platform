@@ -158,6 +158,25 @@ describe('own brand under the seller Brand field', () => {
     expect(screen.getByRole('alert').textContent).toContain('Acme Tea');
   });
 
+  it('says that the look-alike waits for review when the API names no listed brand', async () => {
+    vi.mocked(callApi).mockImplementation((method) =>
+      Promise.resolve(
+        method === 'POST'
+          ? {
+              ok: false as const,
+              failure: { status: 409, code: 'brand.near-duplicate', details: { brands: [] } },
+            }
+          : ok(LIST),
+      ),
+    );
+    view(true, 'ACME tea');
+    await act(() => Promise.resolve());
+    fireEvent.click(screen.getByRole('button', { name: 'Propose this brand…' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Send proposal' }));
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('alert').textContent).toContain('is already waiting for review');
+  });
+
   it('stops proposing at the limit', async () => {
     vi.mocked(callApi).mockResolvedValue(ok({ ...LIST, openCount: 5 }));
     view(true, 'New Label');

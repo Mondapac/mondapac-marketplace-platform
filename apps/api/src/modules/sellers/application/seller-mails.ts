@@ -1,6 +1,7 @@
 import { englishMail, type EnglishMail } from '../../../platform/mail/texts/compose-in-force';
 import type { STATE_PARTS } from '../../../platform/mail/texts/english-parts/store-mails';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
+import { STEPS_TOTAL, type ReminderStanding } from '../domain/application-reminder';
 
 // The mails of this module to a seller's Owner (docs/modules/notifications/mail-texts.md): each function
 // gives the values of one mail; its words are in platform/mail/texts/english-parts/store-mails.ts, or are
@@ -116,6 +117,31 @@ export const areaOpenMail = (
   facts: { readonly postcode: string; readonly signUpPage: string },
   edited: EditedMailTexts,
 ): EnglishMail => englishMail('sellers.area-open', null, facts, edited);
+
+/**
+ * The reminder of an application that is not finished, or not submitted (seller sign-up journey PR 4.1).
+ * It holds no value of the seller's file, only the step to go on with.
+ */
+export const applicationReminderMail = (
+  facts: {
+    readonly standing: ReminderStanding;
+    readonly signInPage: string;
+    /** The page that stops the reminders, with the application's token. */
+    readonly stopPage: string;
+  },
+  edited: EditedMailTexts,
+): EnglishMail => {
+  const { standing, signInPage, stopPage } = facts;
+  const pages = { signInPage, stopPage };
+  return standing.kind === 'ready'
+    ? englishMail('sellers.application-reminder', 'ready', pages, edited)
+    : englishMail(
+        'sellers.application-reminder',
+        'unfinished',
+        { ...pages, step: String(standing.step), steps: String(STEPS_TOTAL) },
+        edited,
+      );
+};
 
 export type SellerTermsMailState = keyof (typeof STATE_PARTS)['sellers.seller-terms'];
 

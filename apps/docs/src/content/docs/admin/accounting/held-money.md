@@ -28,7 +28,7 @@ Some money of a seller cannot be paid out yet. A payment may be disputed, or the
 
 The oldest money is on top. **Money held** above the list is the total of all rows that match, also those on other pages. Each order is counted once. When two holds stop the same order, one row has the amount and says **Also stopped by another hold**. The other shows $0.00 and says **Counted in another row**.
 
-The amount of a blocked seller is what is due now. The amount of a hold over a whole seller also has the orders that are not delivered yet. In both, what the seller owes Mondapac is taken off first.
+The amount of a blocked seller is what is due now. The amount of a hold over a whole seller also has the orders that are not delivered yet. In both, what the seller owes Mondapac is taken off first, and what Mondapac owes the seller for an earlier order is added.
 
 A blocked seller leaves the list after the next payout run that can pay. Until then, the row may say **Ready now. Waits for the next payout run.**
 

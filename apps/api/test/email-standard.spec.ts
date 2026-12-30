@@ -23,6 +23,7 @@ import {
   activityRequestMail,
   aiAccessEnabledMail,
   applicationReceiptMail,
+  applicationReminderMail,
   areaOpenMail,
   areaWaitingConfirmMail,
   changesRequestedMail,
@@ -600,6 +601,21 @@ function sellerNoticeSamples(): Sample[] {
           ),
           state,
         ),
+    ),
+    ...([{ kind: 'step', step: 3 }, { kind: 'ready' }] as const).map((standing) =>
+      account(
+        `sellers-application-reminder-${standing.kind}`,
+        'sellers.application-reminder',
+        applicationReminderMail(
+          {
+            standing,
+            signInPage: 'https://seller.au.mondapac.test/sign-in',
+            stopPage: 'https://seller.au.mondapac.test/stop-reminders#r1.TOKEN',
+          },
+          NO_EDITED_TEXTS,
+        ),
+        standing.kind === 'ready' ? 'ready' : 'unfinished',
+      ),
     ),
     account(
       'sellers-area-waiting-confirm',

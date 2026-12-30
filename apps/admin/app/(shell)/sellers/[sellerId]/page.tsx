@@ -82,7 +82,11 @@ import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
 import { ProgressView } from '../../../../src/sellers/progress-view.tsx';
-import { progressPath, type SellerProgress } from '../../../../src/sellers/progress-types.ts';
+import {
+  progressPath,
+  REMINDER_PERMISSION,
+  type SellerProgress,
+} from '../../../../src/sellers/progress-types.ts';
 import { LIST_PERMISSION } from '../../../../src/sellers/types.ts';
 import { CommissionRateCard } from '../../../../src/commission/rate-card.tsx';
 import { LedgerCard } from '../../../../src/commission/ledger-card.tsx';
@@ -874,7 +878,15 @@ export default async function SellerReviewPage({
       ? message('no-revision')
       : shell(
           <div className="flex flex-col gap-6">
-            <ProgressView progress={progress} zone={zone} />
+            <ProgressView
+              progress={progress}
+              zone={zone}
+              csrfToken={
+                gate.session.permissionKeys.includes(REMINDER_PERMISSION)
+                  ? gate.session.csrfToken
+                  : null
+              }
+            />
             {registerNow === null ? null : (
               <RegisterNowCard
                 sellerId={sellerId}
