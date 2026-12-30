@@ -90,6 +90,13 @@ export class PrismaSavedItemRepository implements SavedItemRepository {
     return count > 0;
   }
 
+  async deleteAllOfAccount(market: MarketContext, accountId: Id<'Account'>) {
+    const { count } = await this.prisma.tx(market).cartSavedItem.deleteMany({
+      where: { marketId: market.marketId, accountId },
+    });
+    return count;
+  }
+
   async purgeSavedBefore(market: MarketContext, before: Temporal.Instant, limit: number) {
     const tx = this.prisma.tx(market);
     const old = { marketId: market.marketId, savedAt: { lte: toDate(before) } };

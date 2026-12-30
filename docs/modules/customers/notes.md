@@ -173,10 +173,16 @@ the customers barrel.
 - **M2, pre-launch blocker for any buyer UI.** The buyer is asked for no step-up (no customer OTP),
   signing in or resetting the password does not cancel the request, and no email is sent. Until
   these exist the buyer deletion screen must not ship.
-- **M3, erasure does not yet cover** `assistant.conversations` (the assistant text is the
-  important one: it can hold what the buyer typed), cart rows and saved items, per-account
-  `notifications` rows and the wallet account row. Each owning module needs its own
-  forget-account call, added to the executor like `engagement.forgetAccount`.
+- **M3, erasure does not yet cover** per-account `notifications` rows and the wallet account row.
+  Each owning module needs its own forget-account call, added to the executor like
+  `engagement.forgetAccount`. Covered since 30 Dec 2026, both `system` use cases that may run twice:
+  - `assistant.forgetBuyer` (`ASSISTANT_PRIVACY_FACADE`): every chat of the account with its
+    messages, its feedback and its key, whatever the retention setting. How it stays complete while
+    a turn runs: `docs/modules/assistant/conversation.md`, Storage.
+  - `cart.forgetBuyer` (`CART_PRIVACY_FACADE`): the signed-in cart with its lines, and the items
+    saved for later. A guest's cart carries no account and ends with its own purge.
+
+  A step that fails leaves the request `executing`; the next run does the remaining steps again.
 - **The blocker check outside the serializable unit.** The request's blocker read (orders, refunds,
   wallet) is not part of the serializable insert: an order placed in between is caught by the
   executor's two re-checks (before the claim and after every session is ended).

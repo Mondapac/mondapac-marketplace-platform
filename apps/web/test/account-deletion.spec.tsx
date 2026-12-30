@@ -307,7 +307,7 @@ describe('/account/delete', () => {
     await screen.findByRole('heading', { level: 2, name: 'What is removed' });
     const text = main().textContent ?? '';
     expect(text).not.toMatch(
-      /email you|we.ll email|confirmation email|one-time|code|locked|sign in before|dispute/i,
+      /email you|we.ll email|confirmation email|one-time|\bcodes?\b|locked|sign in before|dispute/i,
     );
   });
 

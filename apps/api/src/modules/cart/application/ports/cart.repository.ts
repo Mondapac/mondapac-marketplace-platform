@@ -74,6 +74,8 @@ export interface CartRepository {
     accountBefore: Temporal.Instant,
     limit: number,
   ): Promise<number>;
+  /** Deletes every cart of the account, whatever its status, with its lines (account erasure). */
+  deleteAllOfAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
 }
 
 export const CART_REPOSITORY = Symbol('CART_REPOSITORY');

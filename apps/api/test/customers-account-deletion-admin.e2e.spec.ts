@@ -93,6 +93,8 @@ describe.each(TEST_MARKETS)('admin deletion routes over HTTP in market %s', (cod
     memberships: { forgetBuyer: () => Promise.resolve(ok({})) },
     promotions: { forgetBuyer: () => Promise.resolve(ok({})) },
     loyalty: { forgetBuyer: () => Promise.resolve(ok({})) },
+    assistant: { forgetBuyer: () => Promise.resolve(ok({})) },
+    cart: { forgetBuyer: () => Promise.resolve(ok({})) },
   });
 
   const account = (

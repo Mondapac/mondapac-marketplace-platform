@@ -2890,6 +2890,8 @@ export class IdentityFakes {
     },
     hasHadKey: (_market: MarketContext, subject: Id) =>
       Promise.resolve(this.subjectKeys.has(subject)),
+    isDestroyed: (_market: MarketContext, subject: Id) =>
+      Promise.resolve(this.subjectKeys.get(subject) === 'destroyed'),
   };
 
   /** The second factor's secrets over the fake subject keys (the real adapter, slice 7b). */

@@ -38,3 +38,4 @@ export {
   type AssistantSellUnit,
   type CartAssistantFacade,
 } from './cart-assistant.facade';
+export { CART_PRIVACY_FACADE, type CartPrivacyFacade } from './cart-privacy.facade';

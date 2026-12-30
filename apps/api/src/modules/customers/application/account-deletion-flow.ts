@@ -529,6 +529,16 @@ export async function executeAccountDeletions(
         failed += 1;
         continue;
       }
+      const unchatted = await deps.assistant.forgetBuyer(context, request.accountId);
+      if (!unchatted.ok) {
+        failed += 1;
+        continue;
+      }
+      const emptied = await deps.cart.forgetBuyer(context, request.accountId);
+      if (!emptied.ok) {
+        failed += 1;
+        continue;
+      }
       const detached = await deps.reviews.detachAuthor(context, request.accountId);
       if (!detached.ok) {
         failed += 1;

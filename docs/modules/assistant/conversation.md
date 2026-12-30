@@ -150,6 +150,12 @@ session and CSRF token, only after the buyer clicks (ADR-0019 R4).
   keeps it, encrypted under the conversation's key. The daily purge job deletes conversations
   older than the retention in force (a shorter setting applies to older conversations too; a guest
   30 days at most) and destroys their keys. No transcript text is ever logged.
+- Account erasure: `assistant.forget-buyer-conversations` (`system`, called by `customers` after
+  identity erased the account) deletes every conversation the buyer has as a customer, 200 in a unit,
+  and destroys their keys. Conversations of the seller chat stay: they belong to the shop. A turn
+  still running cannot leave a chat behind: writing the first turn of an account's conversation and
+  the erasure take the same advisory lock (class 1718, `assistant.lock-account`), and nothing is
+  written for an account whose subject key is destroyed.
 - The model call never runs inside a database transaction: one read-only unit before it, one
   read-write unit after it.
 

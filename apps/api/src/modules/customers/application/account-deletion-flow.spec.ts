@@ -220,6 +220,24 @@ class Facades {
       );
     },
   };
+  assistantOk = true;
+  readonly assistant = {
+    forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`assistant.forget-buyer:${accountId}`);
+      return Promise.resolve(
+        this.assistantOk ? ok({ conversations: 2 }) : err({ code: 'access.denied' }),
+      );
+    },
+  };
+  cartOk = true;
+  readonly cart = {
+    forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
+      this.calls.push(`cart.forget-buyer:${accountId}`);
+      return Promise.resolve(
+        this.cartOk ? ok({ carts: 1, savedItems: 2 }) : err({ code: 'access.denied' }),
+      );
+    },
+  };
   loyaltyOk = true;
   readonly loyalty = {
     forgetBuyer: (_context: CallContext, accountId: Id<'Account'>) => {
@@ -343,6 +361,8 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       memberships: facades.memberships,
       promotions: facades.promotions,
       loyalty: facades.loyalty,
+      assistant: facades.assistant,
+      cart: facades.cart,
       stepUp,
     };
   });
@@ -747,6 +767,8 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
         `wallet.of:${BUYER}`,
         `identity.erase:${BUYER}`,
         `engagement.forget:${BUYER}`,
+        `assistant.forget-buyer:${BUYER}`,
+        `cart.forget-buyer:${BUYER}`,
         `reviews.detach:${BUYER}`,
         `catalog.forget-reporter:${BUYER}`,
         `loyalty.forget-buyer:${BUYER}`,
@@ -827,6 +849,20 @@ describe.each(TEST_MARKET_IDS)('buyer account deletion flow in market %s', (code
       staleClaim();
       expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
       expect(facades.calls.at(-1)).toBe(`promotions.forget-buyer:${BUYER}`);
+    });
+
+    it.each([
+      ['assistantOk', 'assistant.forget-buyer', -7],
+      ['cartOk', 'cart.forget-buyer', -6],
+    ] as const)('a failed %s step leaves the request executing', async (flag, call, at) => {
+      await due();
+      facades[flag] = false;
+      expect(await run()).toEqual(ok({ completed: 0, blocked: 0, failed: 1 }));
+      expect(rowsOf()[0]).toMatchObject({ status: 'executing' });
+      facades[flag] = true;
+      staleClaim();
+      expect(await run()).toEqual(ok({ completed: 1, blocked: 0, failed: 0 }));
+      expect(facades.calls.at(at)).toBe(`${call}:${BUYER}`);
     });
 
     it("a failed end of the buyer's points leaves the request executing", async () => {
