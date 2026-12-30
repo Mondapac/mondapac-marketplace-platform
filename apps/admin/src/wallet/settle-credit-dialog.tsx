@@ -12,7 +12,7 @@ import {
   TextField,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type FormEvent } from 'react';
 import { TICKET_PATTERN } from '../account-deletion/types.ts';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
@@ -106,7 +106,7 @@ export function SettleCreditDialog({
   useEffect(() => {
     void read();
   }, [read]);
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (alerts > 0) alertRef.current?.focus();
   }, [alerts]);
 

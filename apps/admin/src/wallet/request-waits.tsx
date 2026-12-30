@@ -2,7 +2,7 @@
 
 import { Banner } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { shortInstantInZone } from '../shared/format.ts';
 import { SETTLEMENTS_HREF, type CreditSettlement } from './types.ts';
 
@@ -21,7 +21,8 @@ export function RequestWaits({
   const t = useTranslations('wallet');
   const locale = useLocale();
   const ref = useRef<HTMLDivElement>(null);
-  useEffect(() => ref.current?.focus(), []);
+  // In the step that shows it: a later effect would leave the admin without focus till then.
+  useLayoutEffect(() => ref.current?.focus(), []);
   return (
     <div ref={ref} tabIndex={-1} className="flex flex-col gap-4 outline-none">
       <Banner tone="info" title={t('settle.waits.title')}>

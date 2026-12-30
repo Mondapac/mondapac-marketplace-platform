@@ -11,7 +11,15 @@ import {
   type BadgeTone,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useEffect, useRef, useState, type FormEvent, type RefObject } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type RefObject,
+} from 'react';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
@@ -145,7 +153,7 @@ export function CreditForm({
   }, [load]);
 
   // A failed submit moves focus to the summary banner.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (problem !== null) alertRef.current?.focus();
   }, [problem, fields]);
 
