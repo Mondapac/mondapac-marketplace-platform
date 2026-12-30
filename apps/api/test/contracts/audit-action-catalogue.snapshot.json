@@ -1988,6 +1988,18 @@
     }
   },
   {
+    "action": "certification.type.language-added",
+    "targetType": "certification.type",
+    "targetId": "id",
+    "actors": ["system"],
+    "before": {
+      "revisionId": "id"
+    },
+    "after": {
+      "revisionId": "id"
+    }
+  },
+  {
     "action": "certification.type.reactivation-approved",
     "targetType": "certification.type",
     "targetId": "id",

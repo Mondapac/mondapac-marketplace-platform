@@ -145,3 +145,25 @@ Association, FSSAI's pages in Hindi and an Indian halal body. Words without a so
    publish gate waits for it ([notes.md](notes.md), "Claim words judged again"). Nothing has to be written for it.
 
 A native reader reads this page in the later review of the flagged texts ([notes.md](notes.md), "Needs human review").
+
+## The words of the certificate types in seller texts
+
+This is another check: `matchClaimTerms` of `certification` reads what sellers and admins write about a product. It
+uses the claim terms and the names of the Market's certificate types, in every language, on every text.
+
+- **Claim terms** are phrases on the page of a type. For twelve languages AI wrote them
+  (`config/certification-seed/languages/<language>.json`); no native reader has seen them yet. `addTypeLanguage` of
+  the certification facade writes them on the types. A text in a language can be saved in a fixed list only when every type has terms
+  in it.
+- **The bare name** (`claim-name-matcher.ts`): «وگن» alone is a claim, «ناوگان» (fleet) is not. It is found as a whole word;
+  in Arabic also with a prefix; in Chinese and Japanese anywhere, after checked-in ordinary phrases such as 有机会 (have a chance)
+  are taken out. A name in Latin letters is left to the claim terms, because "Bio" is also a text about a shop.
+- The live warning while a seller types knows the claim terms only. The check on save is the one that counts.
+
+Tried on 30 December 2026 on the fixed lists of the twelve languages and on site, mail and page drafts in Persian,
+Arabic, Chinese and Hindi (about 40,000 texts): only texts that name a certificate were found.
+
+**Known to pass:** a name with its letters apart («و گ ن»), a Persian name with an ending written on it («وگنه»), a Korean
+name behind another word (완전비건), other spellings that no term lists (كوشير), and German "Bio" before a food that no term lists, "Bioobst"
+among them (FE-20261230-german-bio-claim-words). **Known to be refused without need:** a few Chinese phrases that hold
+有机 or 清真 by chance (水清真好), and a type whose name a person wrote in Latin letters in such a language is found by its claim terms only.

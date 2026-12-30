@@ -94,6 +94,11 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      reviewed: a specialist translator does that in a later phase. The keys are a checked-in list
      (`HUMAN_REVIEW_KEYS`). Not changed: a person approves every draft, two people approve `consent.`,
      `cookies.` and `review-policy.`, the claim check, and the English source texts, which people write.
+   - **The words of the certificate types per language** (name, description, claim terms) are checked in too
+     (`config/certification-seed/languages/`). The system writes them on every type that has no claim terms in the
+     language, as a new published revision, and never over a person's (`addTypeLanguage`). More words only make the
+     check stricter, so no second admin is asked. The bare name of a type in a script other than Latin is now a claim
+     word by itself, found as a whole word; a new name in its place is a relaxation, as a removed claim term is.
    - **The native reader's sign-off is not required** (project owner, 30 December 2026). The gate shows "Not reviewed
      by a native reader", and an admin publishes only by saying so. The audit row then holds
      `nativeReviewed: false`; nothing ever says that a native reader signed. The sign-off can be given
