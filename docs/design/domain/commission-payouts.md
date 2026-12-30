@@ -493,7 +493,8 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
   (`exposesToMarket`: `market-change-pending` for a cancel, `system-requests.other-change-waits` for a reject or withdraw). A
   general change decided more than an hour before the own one does not count: the seller was told of it, so a wrong low value can still
   be rejected at any time. Accepted: a seller told of a higher own value may, after its cancel, meet a smaller planned rise with less
-  notice; it never pays more than it was told. Cancel the general change first, or decide once the own change started: then it goes back with the waits above.
+  notice; it never pays more than it was told. Accepted too: "told" is worked out from the times, so a notice job
+  that stood still for over an hour, or an own change cancelled and replaced within one pass of it, can leave a seller untold. Cancel the general change first, or decide once the own change started: then it goes back with the waits above.
 - **Bound to what was seen:** the two-step code names the seller, the setting, both values, the start, what it follows and what the
   seller gets at each step. The order of the checks and the refusal of an acting-as session are those of 4.14.
 - **Reviewed:** every change for one seller opens a System request in the same unit (area money, high risk). A reject before the

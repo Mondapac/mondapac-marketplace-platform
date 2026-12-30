@@ -116,7 +116,7 @@ export function wouldNeedMore(
   );
 }
 
-/** By then the notices about a change of the Market are out: their job runs every few minutes. */
+/** By then the notices about a change of the Market are out: their job runs every 15 minutes. */
 const TOLD_WITHIN = { hours: 1 };
 
 /**
