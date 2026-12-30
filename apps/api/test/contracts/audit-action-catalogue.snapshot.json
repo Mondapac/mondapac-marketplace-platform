@@ -8560,14 +8560,17 @@
       "status": "enumOf(pending)"
     },
     "after": {
+      "creditRequestId": "optional(id)",
       "customerAccountId": "id",
+      "kind": "optional(enumOf(settle|take-back))",
       "promo": "optional(money)",
       "refund": "optional(money)",
       "refundOutcome": "optional(enumOf(paid-back|given-up))",
       "requestedBy": "id",
       "status": "enumOf(approved)",
       "stepUpSessionId": "id",
-      "stepUpVerifiedAt": "instant"
+      "stepUpVerifiedAt": "instant",
+      "takeBackReason": "optional(enumOf(wrong-customer|wrong-amount|duplicate|not-justified|misuse))"
     }
   },
   {
@@ -8579,6 +8582,7 @@
       "status": "enumOf(pending)"
     },
     "after": {
+      "kind": "optional(enumOf(settle|take-back))",
       "requestedBy": "id",
       "status": "enumOf(expired)"
     }
@@ -8592,6 +8596,7 @@
       "status": "enumOf(pending)"
     },
     "after": {
+      "kind": "optional(enumOf(settle|take-back))",
       "reasonCode": "enumOf(no-agreement|payment-not-found|wrong-details|duplicate|policy)",
       "requestedBy": "id",
       "status": "enumOf(rejected)",
@@ -8607,14 +8612,17 @@
     "before": null,
     "after": {
       "approvalReason": "enumOf(issue-cap|daily-cap)",
+      "creditRequestId": "optional(id)",
       "customerAccountId": "id",
       "expiresAt": "instant",
+      "kind": "optional(enumOf(settle|take-back))",
       "promo": "optional(money)",
       "refund": "optional(money)",
       "refundOutcome": "optional(enumOf(paid-back|given-up))",
       "status": "enumOf(pending)",
       "stepUpSessionId": "id",
-      "stepUpVerifiedAt": "instant"
+      "stepUpVerifiedAt": "instant",
+      "takeBackReason": "optional(enumOf(wrong-customer|wrong-amount|duplicate|not-justified|misuse))"
     }
   },
   {
@@ -8710,6 +8718,21 @@
       "status": "enumOf(pending)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"
+    }
+  },
+  {
+    "action": "wallet.admin-credit.taken-back",
+    "targetType": "wallet.admin-credit-request",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "customerAccountId": "id",
+      "reasonCode": "enumOf(wrong-customer|wrong-amount|duplicate|not-justified|misuse)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant",
+      "takeBackId": "id"
     }
   },
   {

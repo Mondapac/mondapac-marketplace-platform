@@ -206,6 +206,16 @@ export function CreditDetailsDialog({
                 label: tl('details.customer-id'),
                 value: <span className="wrap-anywhere">{row.customerAccountId}</span>,
               },
+              { label: tl('col.amount'), value: formatMinor(row.amount, row.currency, locale) },
+              ...(row.left === null
+                ? []
+                : [
+                    {
+                      label: tl('col.taken-back'),
+                      value: formatMinor(row.takenBack, row.currency, locale),
+                    },
+                    { label: tl('col.left'), value: formatMinor(row.left, row.currency, locale) },
+                  ]),
               {
                 label: tl('details.requested-by'),
                 value: person(row.requestedBy, row.requestedByName),

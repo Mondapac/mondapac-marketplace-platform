@@ -374,8 +374,8 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
 - The Market's wallet switch does not matter: money already given stays given.
 - `wallet.admin-credit-given.v1` (payload `{ creditId }`, aggregate = the request, version 1) goes to
   the new `wallet.outbox` in the unit that writes the journal: once, at the grant or at the approval.
-  A pending, rejected or expired request publishes nothing. An admin credit cannot fail or be taken
-  back after it was given, so there is no other event. If a reversal is ever built, it needs one.
+  A pending, rejected or expired request publishes nothing. An admin credit cannot fail after it was given; one
+  that is taken back publishes `wallet.admin-credit-taken-back.v1` (last section).
 - Since marketing PR 6.3 D also `pointsCreditCost`: how many credits were given for points in a window (at most
   400 days) of one currency, and their sum, for the row Points rewards of Marketing cost. Not `system`: both
   keys of that card, for a platform admin acting as themselves. The grants are told by their reason
@@ -384,7 +384,8 @@ of the instant given (`[from, to)`, by id after a cursor, at most 500 a page).
 - The credits taken with points, one by one, for Net revenue: `pointsCredits` and `pointsCreditsGiven`, rule
   `system`, as the two reads of admin credits. The id is the grant's journal. `wallet.points-credit-given.v1`
   (payload `{ creditId }`, aggregate = the journal, version 1) goes out in the unit of the grant, once per key.
-- Reporting subscribes (`reporting.net-revenue-admin-credit`, `reporting.net-revenue-points-credit`).
+- Reporting subscribes (`reporting.net-revenue-admin-credit`, `reporting.net-revenue-admin-credit-taken-back`,
+  `reporting.net-revenue-points-credit`).
 - The window read has no index on `decided_at`: it walks the given requests of the Market. Fine while
   admin credits are few (FE-20261224-referral-credits-window-index).
 - Migration `20261225105000_promotions_wallet_outbox` (with promotions' outbox).
@@ -710,7 +711,7 @@ its expiry that the sweep has not closed yet is left out. The count carries no a
   same credit again is the same request.
 - Fixed with it: a Status filter that the chosen tab does not hold made the API refuse the list (`outside-view`).
   The filter offers only the tab's statuses, and changing the tab drops a status the new one does not hold.
-- Not here: what the platform owes in credit, expiry totals and taking credit back (accounting PR 2.6).
+- What the platform owes in credit, expiry totals and taking credit back: accounting PR 2.6, last section.
 
 ## The numbers of the wallet are admin settings (commission, payouts and money settings PR 6, 26 Dec 2026)
 
@@ -759,7 +760,7 @@ agreement.
 - A pending deletion that was blocked goes on by itself: its job retries. New credit before then (points, cashback)
   blocks it again, and is settled again.
 - The payment reference must hold a letter and no run of 12 digits, so that no card or account number is stored.
-- Not here: taking back credit after fraud (FE-20261226-store-credit-take-back-fraud).
+- Taking back one wrong credit without the customer's agreement is the last section.
 - Release: migration, then every API node, then the panel and the site.
 
 ### A second admin, a daily limit and an email (27 Dec 2026)
@@ -792,3 +793,36 @@ Both had to be in before refund credit is granted or credit can be spent at chec
 - Release, in this order: migration, every worker, every API node, the panel. An older worker knows no subscriber for
   `credit-settled` (that email would be lost) and no 24-hour wait. An API node of the release before cannot settle after the
   migration (refused, nothing written). A role that settles or decides needs `wallet.credit.view` too.
+
+## What we owe, and taking back a wrong credit (accounting PR 2.6, 27 Dec 2026)
+
+**The figures.** `wallet.view-credit-summary` (`GET /wallet/admin/credit-summary`, `wallet.credit.view`): what customers hold,
+what of it ends within 30 days, and the credit requests a second admin can still decide. One read-only unit. `owed` holds credit
+on hold for orders, and expired credit that the sweep has not written off yet. `owed` adds up every balance (51 ms with 300,000 wallets):
+near a million wallets, cache it for a moment or keep a running total; an index on the amounts would not help.
+
+**Taking back.** `wallet.take-back-credit` (`POST /wallet/admin/credit-requests/:id/take-back`) takes all or a part of what is left of
+one credit an admin gave. Never credit that was spent, is held for an order or has expired, and never cashback, rewards or points credit.
+
+- It is a row of `credit_settlement_requests` with `kind = 'take-back'`, and so has the flow of a settlement: the permission and step-up action
+  `wallet.credit.settle`, one pending request per wallet, the second admin (`wallet.credit.approve`, never the one who asked), the expiry, the queue.
+  It never writes `credit_settlements`: that table means "the customer agreed, and the deletion waits 24 hours for the email".
+- The money moves by one `clawback` journal (reason `credit-taken-back`) that names the lot of the credit. Nothing is changed or deleted.
+- The two caps are those of giving. The issue cap is on the amount **plus** what was already taken of this credit, by any admin, so
+  splitting does not avoid the second admin. The day total counts the admin's settlements and take-backs together.
+- Customer, wallet and lot come from the credit's row, never from the request. An active or a frozen wallet is fine, a closed one is refused. A disabled
+  customer is fine too (a settlement refuses them, because they would not get the email).
+- The two-step code is given for `take-back` of that credit with that amount: a code for a settlement does not fit, nor the reverse. The approver
+  sends the `kind` the screen showed; a missing one means `settle`, and a mismatch is refused before the code is spent.
+- The database holds it too: a deferred check, both ways, wants exactly one matching `clawback` journal for a carried-out take-back, and a take-back row for
+  every `clawback` of an admin credit. The promotions clawback of its own grants is not touched.
+- The customer sees "Store credit taken back" and the amount, never the reason, the ticket or the admin. No email:
+  FE-20261227-store-credit-taken-back-email, **needed before `spendAtCheckout` goes on**.
+- `wallet.admin-credit-taken-back.v1` (`{ creditId }`) makes reporting read the credit again, so Net revenue counts only what stayed given.
+- Emptying a wallet before an account is deleted is a settlement, never this: only a settlement has the customer's agreement and the email.
+
+**Release**, in this order: migrations `20261225193200` and `20261225193210`, every worker, every API node, then the panel. The panel must come last: an API node
+of the release before would show a take-back as a settlement, or fail to load the queue when it has no ticket, and the database refuses its approval. **Before going back to the older release, decide every
+pending take-back** (`SELECT count(*) FROM wallet.credit_settlement_requests WHERE kind = 'take-back' AND status = 'pending'` must be 0).
+Wait too until `wallet.outbox` is drained: an older worker knows no subscriber for `wallet.admin-credit-taken-back.v1`, and Net revenue would keep the credit.
+`down.sql` refuses while a take-back exists.

@@ -65,7 +65,8 @@ export const WALLET_CREDIT_APPROVE = definePermission('wallet', {
 
 /**
  * Settle all the store credit a customer has left, with their agreement, before their account is
- * deleted. Protected, platform scope only: it takes credit from a customer for good.
+ * deleted; or take back a wrong credit an admin gave, up to what is not spent. Protected, platform
+ * scope only: it takes credit from a customer for good.
  */
 export const WALLET_CREDIT_SETTLE = definePermission('wallet', {
   key: 'wallet.credit.settle',

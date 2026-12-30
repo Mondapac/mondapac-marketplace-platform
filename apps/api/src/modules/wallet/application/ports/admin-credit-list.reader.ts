@@ -1,8 +1,10 @@
-import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type {
   CreditListCursor,
   CreditListFilter,
   CreditSort,
+  CreditStanding,
+  CreditSummary,
   CreditStatusCounts,
 } from '../../domain/admin-credit-list';
 import type { AdminCreditRecord } from './admin-credit.repository';
@@ -47,4 +49,18 @@ export interface AdminCreditListReader {
     market: MarketContext,
     ids: readonly Id<'WalletCreditRequest'>[],
   ): Promise<readonly AdminCreditRecord[]>;
+
+  /** How these credits stand at `now`, by id; one that was not given is absent. */
+  standing(
+    market: MarketContext,
+    credits: readonly AdminCreditRecord[],
+    now: Temporal.Instant,
+  ): Promise<ReadonlyMap<string, CreditStanding>>;
+
+  /** The Market's figures at `now`, with the promotional credit that ends by `soon`. */
+  summary(
+    market: MarketContext,
+    now: Temporal.Instant,
+    soon: Temporal.Instant,
+  ): Promise<CreditSummary>;
 }

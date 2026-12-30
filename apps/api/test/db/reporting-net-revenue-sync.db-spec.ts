@@ -372,14 +372,20 @@ describe.each(TEST_MARKETS)('keeping net revenue right in market %s (database)',
       }
     });
 
-    it('records a credit given outside an order, then what is taken back of it', async () => {
-      const value = credit('promotions');
-      await handle({ source: 'promotions', creditId: value.creditId });
-      expect(await creditOf(value.creditId)).toMatchObject({ amount: 1000n, takenBackAmount: 0n });
-      given.promotions = [{ ...value, takenBack: 400n }];
-      await handle({ source: 'promotions', creditId: value.creditId });
-      expect(await creditOf(value.creditId)).toMatchObject({ takenBackAmount: 400n });
-    });
+    it.each(['promotions', 'wallet'] as const)(
+      'records a credit of %s given outside an order, then what is taken back of it',
+      async (source) => {
+        const value = credit(source);
+        await handle({ source, creditId: value.creditId });
+        expect(await creditOf(value.creditId)).toMatchObject({
+          amount: 1000n,
+          takenBackAmount: 0n,
+        });
+        given[source] = [{ ...value, takenBack: 400n }];
+        await handle({ source, creditId: value.creditId });
+        expect(await creditOf(value.creditId)).toMatchObject({ takenBackAmount: 400n });
+      },
+    );
 
     it('gives an event that met a held order row back, and handles it at its next delivery', async () => {
       const order = await placed();

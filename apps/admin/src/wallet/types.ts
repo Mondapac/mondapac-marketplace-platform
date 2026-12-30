@@ -50,6 +50,20 @@ export const SETTLEMENT_REJECT_REASONS = [
   'duplicate',
   'policy',
 ] as const;
+/** What a request in the queue of the second admin does with the credit. */
+export type SettlementKind = 'settle' | 'take-back';
+/** Why an admin takes back a credit that an admin gave. */
+export const TAKE_BACK_REASONS = [
+  'wrong-customer',
+  'wrong-amount',
+  'duplicate',
+  'not-justified',
+  'misuse',
+] as const;
+/** Why a second admin did not approve a take-back. */
+export const TAKE_BACK_REJECT_REASONS = ['wrong-details', 'duplicate', 'policy'] as const;
+/** As the API: a reference with a number this long may be a card or a bank account. */
+export const ACCOUNT_NUMBER = /([0-9][._#/-]*){12}/;
 /** The page of the settlements that wait for a second admin. */
 export const SETTLEMENTS_HREF = '/store-credit/settlements';
 export const NOTE_MAX = 500;
@@ -117,7 +131,12 @@ export interface CreditSettlement {
   readonly refund: string;
   readonly refundOutcome: RefundOutcome | null;
   readonly paymentReference: string | null;
-  readonly ticketRef: string;
+  /** Null only for a take-back without one. */
+  readonly ticketRef: string | null;
+  readonly kind: SettlementKind;
+  /** The credit a take-back takes from, and why; null for a settlement. */
+  readonly creditRequestId: string | null;
+  readonly takeBackReason: string | null;
   readonly status: SettlementStatus;
   readonly approvalReason: string | null;
   readonly requestedBy: string;
@@ -135,6 +154,12 @@ export interface WaitingSettlement extends CreditSettlement {
   readonly requestedByName: string | null;
   /** The signed-in admin asked for it: another admin decides. */
   readonly own: boolean;
+  /** The credit a take-back takes from, as it stands now. */
+  readonly credit: {
+    readonly given: string;
+    readonly takenBack: string;
+    readonly left: string;
+  } | null;
   readonly canDecide: boolean;
 }
 
@@ -143,4 +168,26 @@ export interface WaitingSettlements {
   readonly entries: readonly WaitingSettlement[];
   readonly more: boolean;
   readonly names: 'shown' | 'hidden' | 'unavailable';
+}
+
+/** One credit as the Take back dialog reads it. */
+export interface TakeBackView {
+  readonly creditRequestId: string;
+  readonly currency: string;
+  readonly amount: string;
+  readonly takenBack: string;
+  /** Not spent, not set aside for an order, not expired. */
+  readonly left: string;
+  /** The most the signed-in admin takes back without a second admin now. */
+  readonly alone: string;
+  readonly requestWaits: boolean;
+}
+
+/** The three figures above the Store credit list. */
+export interface CreditSummary {
+  readonly currency: string;
+  readonly owed: string;
+  readonly expiresSoon: string;
+  readonly waiting: string;
+  readonly waitingCount: number;
 }

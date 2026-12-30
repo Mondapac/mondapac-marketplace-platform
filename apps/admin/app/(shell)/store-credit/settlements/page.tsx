@@ -11,7 +11,7 @@ export async function generateMetadata() {
 }
 
 /**
- * The settlements of store credit that wait for a second admin (`wallet.credit.view`). A short
+ * The settlements and take-backs of store credit that wait for a second admin (`wallet.credit.view`). A short
  * queue, not a list with filters: a customer has at most one, and each expires. The API names the
  * rows this admin may decide.
  */

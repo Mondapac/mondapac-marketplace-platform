@@ -9,6 +9,7 @@ import {
   type CreditPeople,
   type CustomerNamesState,
 } from './ports/credit-people';
+import type { AdminCreditListReader } from './ports/admin-credit-list.reader';
 import type {
   CreditSettlementRepository,
   SettlementRequestRecord,
@@ -28,12 +29,23 @@ export const WAITING_SETTLEMENTS_MAX = 50;
 export interface WaitingSettlementsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly settlements: CreditSettlementRepository;
+  /** The credits that take-backs take from. */
+  readonly credits: Pick<AdminCreditListReader, 'byIds' | 'standing'>;
   readonly people: CreditPeople;
   readonly probes: Readonly<Record<string, PermissionProbe>>;
   readonly clock: Clock;
 }
 
+/** The credit a take-back takes from, as it stands now: the second admin checks it. */
+export interface CreditInQuestion {
+  readonly given: bigint;
+  readonly takenBack: bigint;
+  readonly left: bigint;
+}
+
 export interface WaitingSettlement extends CreditSettlementView {
+  /** Null for a settlement. */
+  readonly credit: CreditInQuestion | null;
   /** The customer's own name and sign-in address; null when unknown or not for this admin. */
   readonly customerName: string | null;
   readonly customerEmail: string | null;
@@ -51,6 +63,30 @@ export interface WaitingSettlements {
   readonly names: CustomerNamesState;
 }
 
+async function creditsInQuestion(
+  deps: WaitingSettlementsDependencies,
+  { market }: CallContext,
+  rows: readonly SettlementRequestRecord[],
+): Promise<ReadonlyMap<string, CreditInQuestion>> {
+  const ids = rows.flatMap((row) => row.creditRequestId ?? []);
+  if (ids.length === 0) return new Map();
+  const credits = await deps.credits.byIds(market, ids);
+  const standings = await deps.credits.standing(market, credits, deps.clock.now());
+  return new Map(
+    credits.map((credit) => {
+      const standing = standings.get(credit.id);
+      return [
+        credit.id,
+        {
+          given: credit.amountMinor,
+          takenBack: standing?.takenBack ?? 0n,
+          left: standing?.left ?? 0n,
+        },
+      ];
+    }),
+  );
+}
+
 export async function listWaitingSettlements(
   deps: WaitingSettlementsDependencies,
   context: CallContext,
@@ -59,13 +95,23 @@ export async function listWaitingSettlements(
   if (admin === null) return err({ code: 'access.denied' });
   const { market } = context;
   const now = deps.clock.now();
-  const read = await deps.unitOfWork.run<readonly SettlementRequestRecord[], SettleCreditFailure>(
+  const read = await deps.unitOfWork.run<
+    {
+      readonly found: readonly SettlementRequestRecord[];
+      readonly credits: ReadonlyMap<string, CreditInQuestion>;
+    },
+    SettleCreditFailure
+  >(
     market,
-    async () => ok(await deps.settlements.waiting(market, now, WAITING_SETTLEMENTS_MAX + 1)),
+    async () => {
+      const found = await deps.settlements.waiting(market, now, WAITING_SETTLEMENTS_MAX + 1);
+      return ok({ found, credits: await creditsInQuestion(deps, context, found) });
+    },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const rows = read.value.slice(0, WAITING_SETTLEMENTS_MAX);
+  const { found, credits } = read.value;
+  const rows = found.slice(0, WAITING_SETTLEMENTS_MAX);
   if (rows.length === 0) return ok({ entries: [], more: false, names: 'shown' });
   const [keys, customers, admins] = await Promise.all([
     heldKeys(context, deps.probes),
@@ -85,6 +131,7 @@ export async function listWaitingSettlements(
       const own = row.requestedBy === admin;
       return {
         ...settlementViewOf(row),
+        credit: credits.get(row.creditRequestId ?? '') ?? null,
         customerName: customer?.displayName ?? null,
         customerEmail: customer?.email ?? null,
         requestedByName: admins.get(row.requestedBy) ?? null,
@@ -92,7 +139,7 @@ export async function listWaitingSettlements(
         canDecide: !own && keys.has(WALLET_CREDIT_APPROVE.key),
       };
     }),
-    more: read.value.length > rows.length,
+    more: found.length > rows.length,
     names: customerNamesState(customers),
   });
 }

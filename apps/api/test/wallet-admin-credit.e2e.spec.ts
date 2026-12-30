@@ -13,6 +13,9 @@ import { ApproveSettlement } from '../src/modules/wallet/application/use-cases/a
 import { ListWaitingSettlements } from '../src/modules/wallet/application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from '../src/modules/wallet/application/use-cases/reject-settlement.use-case';
 import { SettleCredit } from '../src/modules/wallet/application/use-cases/settle-credit.use-case';
+import { TakeBackCredit } from '../src/modules/wallet/application/use-cases/take-back-credit.use-case';
+import { ViewCreditSummary } from '../src/modules/wallet/application/use-cases/view-credit-summary.use-case';
+import { ViewTakeBack } from '../src/modules/wallet/application/use-cases/view-take-back.use-case';
 import { ViewCustomerWallet } from '../src/modules/wallet/application/use-cases/view-customer-wallet.use-case';
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
@@ -85,7 +88,13 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
           .overrideProvider(ApproveSettlement)
           .useValue(stub('approve-settlement'))
           .overrideProvider(RejectSettlement)
-          .useValue(stub('reject-settlement')),
+          .useValue(stub('reject-settlement'))
+          .overrideProvider(TakeBackCredit)
+          .useValue(stub('take-back'))
+          .overrideProvider(ViewTakeBack)
+          .useValue(stub('take-back-view'))
+          .overrideProvider(ViewCreditSummary)
+          .useValue(stub('summary')),
     }));
     for (const [accountId, population, label] of [
       [CUSTOMER, 'customer', 'shopper'],
@@ -313,6 +322,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       refundOutcome: 'paid-back',
       paymentReference: 're_3Nx9',
       ticketRef: 'SUP-1042',
+      kind: 'settle',
+      creditRequestId: null,
+      takeBackReason: null,
       status: 'settled',
       approvalReason: null,
       requestedBy: ADMIN,
@@ -363,6 +375,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       refundOutcome: 'given-up',
       paymentReference: null,
       ticketRef: 'SUP-1042',
+      kind: 'settle',
+      creditRequestId: null,
+      takeBackReason: null,
       status: 'pending',
       approvalReason: 'issue-cap',
       requestedBy: ADMIN,
@@ -374,19 +389,51 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     };
     const people = { customerName: 'Sara', customerEmail: 's@example.test', requestedByName: null };
     next = ok({
-      entries: [{ ...row, ...people, own: false, canDecide: true, walletAccountId: 'secret' }],
+      entries: [
+        { ...row, ...people, credit: null, own: false, canDecide: true, walletAccountId: 'secret' },
+        {
+          ...row,
+          ...people,
+          kind: 'take-back',
+          creditRequestId: REQUEST,
+          takeBackReason: 'duplicate',
+          credit: { given: 900n, takenBack: 0n, left: 800n },
+          own: false,
+          canDecide: true,
+        },
+      ],
       more: false,
       names: 'shown',
     });
     const listed = await send('get', `${base}/waiting`, session);
     expect(listed.status).toBe(200);
     expect(listed.headers['cache-control']).toBe('no-store');
-    expect(listed.body).toMatchObject({ entries: [{ refund: '700', ...people, canDecide: true }] });
+    expect(listed.body).toMatchObject({
+      entries: [
+        { refund: '700', ...people, kind: 'settle', credit: null, canDecide: true },
+        {
+          kind: 'take-back',
+          creditRequestId: REQUEST,
+          takeBackReason: 'duplicate',
+          credit: { given: '900', takenBack: '0', left: '800' },
+        },
+      ],
+    });
     expect(JSON.stringify(listed.body)).not.toContain('secret');
 
     next = ok({ ...row, status: 'approved', decidedBy: ADMIN, decidedAt: START });
-    const approved = await send('post', `${base}/${REQUEST}/approve`, session, {});
+    const approve = `${base}/${REQUEST}/approve`;
+    // The release before sends no kind; the body holds nothing else.
+    expect(calls).toEqual([{ name: 'waiting', input: {} }]);
+    calls.length = 0;
+    expect((await send('post', approve, session, {})).status).toBe(200);
+    expect((await send('post', approve, session, { kind: 'settle', x: 1 })).status).toBe(400);
+    const approved = await send('post', approve, session, { kind: 'take-back' });
     expect(approved.status).toBe(200);
+    expect(calls.map(({ input }) => input)).toEqual([
+      { settlementId: REQUEST },
+      { settlementId: REQUEST, kind: 'take-back' },
+    ]);
     expect(approved.body).toMatchObject({ status: 'approved', decidedAt: START.toString() });
     const reject = `${base}/${REQUEST}/reject`;
     expect((await send('post', reject, session, { reasonCode: 'policy', x: 1 })).status).toBe(400);
@@ -394,8 +441,8 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     const rejected = await send('post', reject, session, { reasonCode: 'policy' });
     expect(rejected.body).toMatchObject({ decisionReason: 'policy' });
     expect(calls).toEqual([
-      { name: 'waiting', input: {} },
       { name: 'approve-settlement', input: { settlementId: REQUEST } },
+      { name: 'approve-settlement', input: { settlementId: REQUEST, kind: 'take-back' } },
       { name: 'reject-settlement', input: { settlementId: REQUEST, reasonCode: 'policy' } },
     ]);
     const noCsrf = { cookie: session.cookie };
@@ -439,6 +486,83 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     ]);
   });
 
+  it('shows what is left of a credit and takes it back, by the credit in the path', async () => {
+    await boot();
+    const session = sessionOf('admin');
+    const path = `/wallet/admin/credit-requests/${REQUEST}/take-back`;
+    const standing = { creditRequestId: REQUEST, currency, requestWaits: false };
+    next = ok({ ...standing, amount: 900n, takenBack: 100n, left: 800n, alone: 500n });
+    const shown = await send('get', path, session);
+    expect(shown.status).toBe(200);
+    expect(shown.headers['cache-control']).toBe('no-store');
+    expect(shown.body).toEqual({
+      ...standing,
+      amount: '900',
+      takenBack: '100',
+      left: '800',
+      alone: '500',
+    });
+
+    const body = {
+      amount: '800',
+      currency,
+      reasonCode: 'wrong-customer',
+      idempotencyKey: 'take-back-0001',
+    };
+    calls.length = 0;
+    expect((await send('post', path, { cookie: session.cookie }, body)).status).toBe(403);
+    const stray = await send('post', path, session, { ...body, creditRequestId: ADMIN });
+    expect(stray.body).toMatchObject({
+      details: { fields: [{ path: 'creditRequestId', code: 'unknown-field' }] },
+    });
+    expect(calls).toEqual([]);
+    const taken = {
+      id: REQUEST,
+      customerAccountId: CUSTOMER,
+      currency,
+      refundOutcome: null,
+      paymentReference: null,
+      ticketRef: null,
+      kind: 'take-back',
+      creditRequestId: REQUEST,
+      takeBackReason: 'wrong-customer',
+      status: 'settled',
+      approvalReason: null,
+      requestedBy: ADMIN,
+      expiresAt: null,
+      decidedBy: null,
+      decidedAt: null,
+      decisionReason: null,
+    };
+    next = ok({ ...taken, promo: 800n, refund: 0n, requestedAt: START });
+    const done = await send('post', path, session, body);
+    expect(done.status).toBe(201);
+    expect(done.body).toEqual({
+      ...taken,
+      promo: '800',
+      refund: '0',
+      requestedAt: START.toString(),
+    });
+    expect(calls).toEqual([{ name: 'take-back', input: { creditRequestId: REQUEST, ...body } }]);
+    next = err({ code: 'wallet.credit-request-not-found' });
+    expect((await send('get', path, session)).status).toBe(404);
+  });
+
+  it('shows the figures above the list', async () => {
+    await boot();
+    next = ok({ currency, owed: 124000n, expiresSoon: 8500n, waiting: 5000n, waitingCount: 1 });
+    const answer = await send('get', '/wallet/admin/credit-summary', sessionOf('admin'));
+    expect(answer.status).toBe(200);
+    expect(answer.headers['cache-control']).toBe('no-store');
+    expect(answer.body).toEqual({
+      currency,
+      owed: '124000',
+      expiresSoon: '8500',
+      waiting: '5000',
+      waitingCount: 1,
+    });
+  });
+
   it.each([
     ['wallet.approver-is-requester', 403],
     ['wallet.credit-request-not-found', 404],
@@ -474,7 +598,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     await boot();
     const session = sessionOf('admin');
     next = ok({
-      entries: [{ ...view, ...PEOPLE, actions: ['open', 'approve', 'reject'] }],
+      entries: [
+        { ...view, ...PEOPLE, left: 5000n, takenBack: 1000n, actions: ['open', 'take-back'] },
+      ],
       counts: { pending: 1, decided: 0, granted: 0, all: 1 },
       total: null,
       page: null,
@@ -509,7 +635,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
           decisionReason: null,
           journalId: null,
           ...PEOPLE,
-          actions: ['open', 'approve', 'reject'],
+          left: '5000',
+          takenBack: '1000',
+          actions: ['open', 'take-back'],
         },
       ],
       counts: { pending: 1, decided: 0, granted: 0, all: 1 },

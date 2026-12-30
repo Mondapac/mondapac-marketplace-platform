@@ -1264,6 +1264,7 @@
         "credit-returned": "Store credit returned from an order",
         "credit-expired": "Store credit expired",
         "credit-taken-back": "Cashback taken back after a refund",
+        "credit-corrected": "Store credit taken back",
         "credit-settled": "Store credit settled with you"
       }
     },
