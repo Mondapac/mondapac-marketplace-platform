@@ -4,6 +4,7 @@ import path from 'node:path';
 import { cleanup, render, renderHook, screen } from '@testing-library/react';
 import { COUNTRY_OPTIONS } from '@mondapac/ui';
 import { NextIntlClientProvider } from 'next-intl';
+import { renderToString } from 'react-dom/server';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -121,7 +122,11 @@ describe('every code of the API has a word', () => {
       const table = /STATUS_CODES[^{]*\{([^}]*)\}/.exec(source)?.[1] ?? '';
       return [...table.matchAll(/: '([A-Z_]+)'/g)].map((match) => match[1]!);
     });
-    expect(codes.length).toBeGreaterThan(30);
+    const drive = readApi('src/modules/shipping/domain/drive-webhook-event.ts');
+    codes.push(...[...drive.matchAll(/case '([A-Z_]+)'/g)].map((match) => match[1]!));
+    const test = readApi('src/modules/shipping/domain/fake-test-webhook-event.ts');
+    codes.push(...[...test.matchAll(/^ {2}'([A-Z_]+)',$/gm)].map((match) => match[1]!));
+    expect(codes).toEqual(expect.arrayContaining(['AT_DROPOFF', 'LOST']));
     expect(codes.filter((code) => !(wordKey(code) in words['courier-status']))).toEqual([]);
   });
 
@@ -145,7 +150,9 @@ describe('a code without a word', () => {
     expect(hook(useFieldWords)('someNewField')).toBe('Some new field');
     expect(hook(useAllergenWords)('sun-flower')).toBe('Sun flower');
     expect(hook(useCertificateTypeWords)('gmo-free')).toBe('Gmo free');
-    expect(hook(useValueWords)('Something typed')).toBeUndefined();
+    for (const typed of ['Something typed', 'PICKUP', 'Live']) {
+      expect(hook(useValueWords)(typed)).toBeUndefined();
+    }
     expect(hook(useCourierStatus)('LOST_AT_SEA')).toBe('LOST_AT_SEA');
     expect(hook(useCourierStatus)('constructor')).toBe('constructor');
     expect(hook(useCountries).nameOf('XX')).toBe('XX');
@@ -170,6 +177,16 @@ describe('in a translated panel', () => {
     const own = options.map((option) => option.value).filter((v) => ['AU', 'AF', 'DE'].includes(v));
     expect(own).toEqual(['DE', 'AU', 'AF']);
     expect(hook(useCountries).options).toBe(COUNTRY_OPTIONS);
+    // The server's page keeps the source's order.
+    const First = () => <>{useCountries().options[0]!.label}</>;
+    const Page = provide('fa', persian);
+    expect(
+      renderToString(
+        <Page>
+          <First />
+        </Page>,
+      ),
+    ).toBe('افغانستان');
   });
 
   it('words the values of a settings history, but not those of a page of typed texts', () => {

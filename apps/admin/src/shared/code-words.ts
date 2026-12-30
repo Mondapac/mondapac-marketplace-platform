@@ -8,7 +8,7 @@ import {
   type CountryOption,
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useSyncExternalStore } from 'react';
 import { isEnglish } from './intl.ts';
 
 // Words for what the API names by a code: a field, an action, a status, a country. Each hook gives
@@ -40,13 +40,17 @@ export function useFieldWords(): (field: string) => string {
   );
 }
 
+/** A code as the API writes one, never a typed "PICKUP" or "Live". */
+const CODE = /^[a-z][a-z0-9]*(?:[-_][a-z0-9]+)*$/;
+
 /** The word of a code that is the value of a field ("customers-only"); undefined when it has none. */
 export function useValueWords(): (value: string) => string | undefined {
   const t = useTranslations('code-words.value');
   return useCallback(
     (value: string) => {
       const key = wordKey(value);
-      return KEY.test(key) && t.has(key as 'active') ? t(key as 'active') : undefined;
+      const isCode = CODE.test(value) && KEY.test(key);
+      return isCode && t.has(key as 'active') ? t(key as 'active') : undefined;
     },
     [t],
   );
@@ -84,9 +88,12 @@ export function useCertificateTypeWords(): (code: string) => string {
   );
 }
 
+const never = () => () => undefined;
+
 /**
  * The countries in the page's language, in the order of their names, and the name for a code. The
- * names are texts of the panel, never `Intl.DisplayNames` (packages/ui/src/data/countries.ts).
+ * names are texts of the panel, never `Intl.DisplayNames` (packages/ui/src/data/countries.ts). The page the server renders, and its first
+ * paint, keep the source's order: Node and a browser may sort a language differently.
  */
 export function useCountries(): {
   readonly options: readonly CountryOption[];
@@ -94,16 +101,22 @@ export function useCountries(): {
 } {
   const t = useTranslations('countries');
   const locale = useLocale();
+  const hydrated = useSyncExternalStore(
+    never,
+    () => true,
+    () => false,
+  );
   return useMemo(() => {
     const nameOf = (code: string) => {
       const key = code.toUpperCase() as 'AU';
       return /^[A-Z]{2}$/.test(key) && t.has(key) ? t(key) : countryName(code);
     };
     if (isEnglish(locale)) return { options: COUNTRY_OPTIONS, nameOf };
-    const { compare } = new Intl.Collator(locale);
-    const options = COUNTRY_OPTIONS.map(({ value }) => ({ value, label: nameOf(value) })).sort(
-      (a, b) => compare(a.label, b.label),
-    );
+    const options = COUNTRY_OPTIONS.map(({ value }) => ({ value, label: nameOf(value) }));
+    if (hydrated) {
+      const { compare } = new Intl.Collator(locale);
+      options.sort((a, b) => compare(a.label, b.label));
+    }
     return { options, nameOf };
-  }, [t, locale]);
+  }, [t, locale, hydrated]);
 }

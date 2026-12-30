@@ -29,7 +29,7 @@ import {
 } from './shipments-types.ts';
 import { useListWords } from './shipments-t.ts';
 import { windowParts } from './shipments-window.ts';
-import { useCourierStatus } from '../../shared/code-words.ts';
+import { useCourierStatus, useValueWords } from '../../shared/code-words.ts';
 
 const STAGE_TONE: Record<string, BadgeTone> = {
   'awaiting-acceptance': 'attention',
@@ -229,6 +229,7 @@ function CarrierProgressCell({
 }) {
   const t = useTranslations('shipments.carrier-progress');
   const statusOf = useCourierStatus();
+  const wordOf = useValueWords();
   const locale = useLocale();
   if (!available) {
     return (
@@ -275,7 +276,7 @@ function CarrierProgressCell({
       </span>
       {showFleet ? (
         <span className="text-sm text-fg-muted [overflow-wrap:anywhere]" title={fleet}>
-          {t('booked-on', { fleet })}
+          {t('booked-on', { fleet: wordOf(fleet) ?? fleet })}
         </span>
       ) : null}
     </div>
@@ -315,6 +316,7 @@ export function ShipmentsTable({
   /** The Actions menu of a row; a row with no items has none. */
   readonly actions: (row: ShipmentRow) => readonly MenuItem[];
 }) {
+  const wordOf = useValueWords();
   const t = useListWords(scope);
   const content = (column: OptionalColumn, row: ShipmentRow): ReactNode => {
     switch (column) {
@@ -351,7 +353,7 @@ export function ShipmentsTable({
           <EmptyWord>{t('not-recorded')}</EmptyWord>
         ) : (
           <span className="break-words" title={row.fleet}>
-            {row.fleet}
+            {wordOf(row.fleet) ?? row.fleet}
           </span>
         );
       case 'fee':

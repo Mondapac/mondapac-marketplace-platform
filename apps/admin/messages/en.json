@@ -33077,8 +33077,8 @@
       "catalog--category-create": "New category",
       "catalog--category-details": "Category details",
       "catalog--category-discard": "Discard a category",
-      "catalog--category-move": "Move of a category",
-      "catalog--category-products-move": "Move of products to another category",
+      "catalog--category-move": "Category move",
+      "catalog--category-products-move": "Products moved to another category",
       "catalog--category-reorder": "Order of categories",
       "catalog--category-restructure": "Category merge or archive",
       "catalog--feature-set-create": "New feature set",
@@ -48599,7 +48599,7 @@
       "approved-culture-ids": "Approved culture IDs",
       "area-version": "Area version",
       "available": "Available",
-      "basis-points": "Percent (basis points)",
+      "basis-points": "Basis points (100 = 1%)",
       "bing-verification": "Bing verification",
       "byte-size": "Byte size",
       "can-be-filter": "Can be a filter",
@@ -48805,12 +48805,12 @@
       },
       "commission-payouts": {
         "commission-rate": {
-          "clear": "Commission rate clear",
+          "clear": "Commission rate cleared",
           "reverted": "Commission rate reverted",
           "set": "Commission rate set"
         },
         "payout-terms": {
-          "clear": "Payout terms clear",
+          "clear": "Payout terms cleared",
           "reverted": "Payout terms reverted",
           "set": "Payout terms set"
         }
@@ -48866,17 +48866,17 @@
       },
       "sellers": {
         "activity-change-request": {
-          "close": "Activity change request close",
-          "create": "Activity change request create"
+          "close": "Activity change request closed",
+          "create": "Activity change request created"
         },
         "ai-access": {
           "changed": "AI access changed"
         },
         "blog-access": {
-          "change": "Blog access change"
+          "change": "Blog access changed"
         },
         "business-activities": {
-          "change": "Business activities change"
+          "change": "Business activities changed"
         },
         "business-details": {
           "viewed": "Business details viewed"
@@ -49006,6 +49006,8 @@
       "arrived-at-dropoff": "At the delivery address",
       "arrived-at-pickup": "At the pickup address",
       "assigned": "Courier assigned",
+      "at-dropoff": "At the delivery address",
+      "at-pickup": "At the pickup address",
       "awaiting-collection": "Awaiting collection",
       "canceled": "Cancelled",
       "cancelled": "Cancelled",
@@ -49013,6 +49015,7 @@
       "created": "Created",
       "delivered": "Delivered",
       "delivery-failed": "Delivery failed",
+      "dispatching": "Finding a courier",
       "done": "Delivered",
       "dropoff": "On the way to the buyer",
       "dropped-off": "Delivered",
@@ -49020,8 +49023,9 @@
       "enroute-to-pickup": "On the way to pickup",
       "enroute-to-return": "On the way back",
       "failed": "Failed",
-      "initiated": "Initiated",
       "in-transit": "In transit",
+      "initiated": "Initiated",
+      "lost": "Lost",
       "on-hold-with-courier": "On hold with the courier",
       "on-route": "On the way",
       "on-route-to-dropoff": "On the way to the buyer",
@@ -49035,6 +49039,7 @@
       "queued": "Queued",
       "returned": "Returned",
       "returning": "On the way back",
+      "scheduled": "Scheduled",
       "sealed": "Sealed",
       "tried-to-deliver": "Tried to deliver",
       "unable-to-deliver": "Unable to deliver",
