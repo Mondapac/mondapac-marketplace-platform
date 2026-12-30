@@ -6,6 +6,7 @@ import { changeOf, deltasOf, percent, pointsChange } from './view.ts';
 // n/a on a zero or tiny base.
 
 const VS = 'vs previous 7 days';
+const PTS = (figure: string) => `${figure} pts`;
 const totals = (over: Partial<KpiTotals> = {}): KpiTotals => ({
   salesInclTax: '0',
   salesExclTax: '0',
@@ -54,12 +55,14 @@ describe('changeOf', () => {
 
 describe('pointsChange and percent', () => {
   it('moves a rate in points, and has no change without both rates', () => {
-    expect(pointsChange(700, 500, 'lower-is-better', VS)).toMatchObject({
+    expect(pointsChange(700, 500, 'lower-is-better', VS, PTS)).toMatchObject({
       value: '+2.0 pts',
       sentiment: 'bad',
     });
-    expect(pointsChange(9500, 9000, 'higher-is-better', VS)).toMatchObject({ sentiment: 'good' });
-    expect(pointsChange(null, 9000, 'higher-is-better', VS).value).toBe('n/a');
+    expect(pointsChange(9500, 9000, 'higher-is-better', VS, PTS)).toMatchObject({
+      sentiment: 'good',
+    });
+    expect(pointsChange(null, 9000, 'higher-is-better', VS, PTS).value).toBe('n/a');
   });
 
   it('prints a rate with one decimal, or a dash', () => {
@@ -75,12 +78,12 @@ describe('small bases and nulls', () => {
       value: '0.0%',
       direction: 'flat',
     });
-    expect(pointsChange(502, 500, 'lower-is-better', VS)).toMatchObject({ direction: 'flat' });
+    expect(pointsChange(502, 500, 'lower-is-better', VS, PTS)).toMatchObject({ direction: 'flat' });
   });
 
   it('shows no points change on a base of fewer than five orders', () => {
-    expect(pointsChange(9000, 5000, 'higher-is-better', VS, 1).value).toBe('n/a');
-    const d = deltasOf(totals(), totals({ orders: 10, ordersShipped: 2 }), VS);
+    expect(pointsChange(9000, 5000, 'higher-is-better', VS, PTS, 1).value).toBe('n/a');
+    const d = deltasOf(totals(), totals({ orders: 10, ordersShipped: 2 }), VS, PTS);
     expect(d.onTime.value).toBe('n/a');
   });
 });
@@ -91,6 +94,7 @@ describe('deltasOf', () => {
       totals({ salesInclTax: '2000', refundedInclTax: '300', ordersCancelled: 3 }),
       totals({ salesInclTax: '1000', refundedInclTax: '100', ordersCancelled: 1 }),
       VS,
+      PTS,
     );
     expect(d.sales.sentiment).toBe('good');
     expect(d.refunded.sentiment).toBe('bad');

@@ -22,6 +22,14 @@ export interface WalletAccountRecord {
   readonly currency: string;
 }
 
+export interface PromotionGrantRecord {
+  readonly journalId: Id<'WalletJournal'>;
+  readonly customerAccountId: Id<'Account'>;
+  readonly currency: string;
+  /** What was given. */
+  readonly amountMinor: bigint;
+}
+
 export interface BalanceRecord {
   readonly walletAccountId: Id<'WalletAccount'>;
   readonly availableMinor: bigint;
@@ -205,6 +213,12 @@ export interface WalletRepository {
     readonly lotId: Id<'WalletLot'>;
     readonly walletAccountId: Id<'WalletAccount'>;
   } | null>;
+
+  /** The grant of a promotion (cashback, an invite reward) by its journal; null for any other. */
+  findPromotionGrant(
+    market: MarketContext,
+    journalId: Id<'WalletJournal'>,
+  ): Promise<PromotionGrantRecord | null>;
 
   findHold(
     market: MarketContext,

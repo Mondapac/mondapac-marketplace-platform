@@ -10,6 +10,7 @@ import type {
   CreditSettlementRepository,
   SettlementDecision,
   SettlementRequestRecord,
+  TakeBackSource,
 } from '../../src/modules/wallet/application/ports/credit-settlement.repository';
 import {
   COUNTED_SETTLEMENT_STATUSES,
@@ -195,6 +196,24 @@ export class MemoryWallet implements WalletRepository {
     return Promise.resolve(
       found === undefined ? null : { lotId: found.id, walletAccountId: found.wallet },
     );
+  }
+  async findPromotionGrant(m: MarketContext, journalId: Id<'WalletJournal'>) {
+    const journal = this.journals.find((one) => one.id === journalId);
+    const found = await this.findLotOfJournal(m, journalId);
+    if (
+      found === null ||
+      journal?.kind !== 'grant-promo' ||
+      journal.actor.kind !== 'system' ||
+      journal.reasonCode !== 'promotion'
+    ) {
+      return null;
+    }
+    return {
+      journalId,
+      customerAccountId: this.accounts.get(found.walletAccountId)!.customer as Id<'Account'>,
+      currency: journal.currency,
+      amountMinor: this.lots.get(found.lotId)!.original,
+    };
   }
   findLotWallet(_m: MarketContext, id: Id<'WalletLot'>) {
     return Promise.resolve(this.lots.get(id)?.wallet ?? null);
@@ -568,11 +587,14 @@ export class MemoryCreditSettlements implements CreditSettlementRepository {
     }
     this.requests.push(request);
   }
-  takenBack(_m: MarketContext, credit: Id<'WalletCreditRequest'>) {
+  takenBack(_m: MarketContext, source: TakeBackSource) {
     return Promise.resolve(
       this.requests
         .filter(
-          (row) => row.creditRequestId === credit && ['settled', 'approved'].includes(row.status),
+          (row) =>
+            row.creditRequestId === source.creditRequestId &&
+            row.grantJournalId === source.grantJournalId &&
+            ['settled', 'approved'].includes(row.status),
         )
         .reduce((total, row) => total + row.promoMinor, 0n),
     );

@@ -178,6 +178,8 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET wallet/admin/credit-summary',
         'GET wallet/admin/credit-requests/:id/take-back',
         'POST wallet/admin/credit-requests/:id/take-back',
+        'GET wallet/admin/promotion-credits/:id/take-back',
+        'POST wallet/admin/promotion-credits/:id/take-back',
         'POST wallet/admin/customers/:id/settlements',
         'GET wallet/admin/settlements/waiting',
         'POST wallet/admin/settlements/:id/approve',

@@ -19,6 +19,7 @@ import type {
   WalletAccountRecord,
   WalletRepository,
 } from '../application/ports/wallet.repository';
+import { PROMOTION_CREDIT_REASON } from '../contracts/wallet-reporting.facade';
 import type { CapturedTake, GiveBack, Lot, LotSource, Take } from '../domain/lots';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -318,6 +319,34 @@ export class PrismaWalletRepository implements WalletRepository {
       : {
           lotId: row.id as Id<'WalletLot'>,
           walletAccountId: row.walletAccountId as Id<'WalletAccount'>,
+        };
+  }
+
+  async findPromotionGrant(market: MarketContext, journalId: Id<'WalletJournal'>) {
+    const row = await this.prisma.tx(market).walletLot.findFirst({
+      where: {
+        marketId: market.marketId,
+        journalId,
+        journal: {
+          kind: 'grant-promo',
+          actorKind: 'system',
+          reasonCode: PROMOTION_CREDIT_REASON,
+        },
+      },
+      select: {
+        originalMinor: true,
+        currency: true,
+        wallet: { select: { customerAccountId: true } },
+      },
+    });
+    const customer = row?.wallet.customerAccountId ?? null;
+    return row === null || customer === null
+      ? null
+      : {
+          journalId,
+          customerAccountId: customer as Id<'Account'>,
+          currency: row.currency,
+          amountMinor: row.originalMinor,
         };
   }
 

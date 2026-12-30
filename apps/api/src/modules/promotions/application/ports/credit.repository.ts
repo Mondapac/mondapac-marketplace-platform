@@ -70,14 +70,25 @@ export interface CreditRepository {
     id: Id<'PromotionCredit'>,
     until: Temporal.Instant,
   ): Promise<boolean>;
+  /** The credit that a recipient's wallet grant holds; null when no settled credit names it. */
+  findByWalletJournal(
+    market: MarketContext,
+    recipient: Id<'Account'>,
+    walletJournalId: string,
+  ): Promise<CreditRecord | null>;
+  /** What was taken back of these credits (DONE clawbacks), by id; one without any is absent. */
+  clawedBackOf(
+    market: MarketContext,
+    creditIds: readonly Id<'PromotionCredit'>[],
+  ): Promise<ReadonlyMap<string, bigint>>;
   /** The clawbacks of one credit, by `seq` (customers phase 4c-2). */
   listClawbacks(
     market: MarketContext,
     creditId: Id<'PromotionCredit'>,
   ): Promise<readonly ClawbackRecord[]>;
   /**
-   * Inserts a PENDING clawback; `duplicate` when the credit already has one for this refund or at
-   * this `seq` (another refund counted from the same total: the caller tries again).
+   * Inserts a PENDING clawback; `duplicate` when the credit already has one for this refund or
+   * take-back, or at this `seq` (another one counted from the same total: the caller tries again).
    */
   insertClawback(market: MarketContext, record: ClawbackRecord): Promise<'inserted' | 'duplicate'>;
   /** PENDING to DONE with what the wallet took; false when it was DONE already. */
@@ -95,7 +106,7 @@ export interface CreditRepository {
     promotionId: Id<'Promotion'>,
     recipient?: Id<'Account'>,
   ): Promise<number>;
-  /** What a referrer really received in store credit under a promotion: GRANTED credits only. */
+  /** What a referrer really has of store credit under a promotion: GRANTED, less what was taken back. */
   referrerCreditTotal(
     market: MarketContext,
     promotionId: Id<'Promotion'>,

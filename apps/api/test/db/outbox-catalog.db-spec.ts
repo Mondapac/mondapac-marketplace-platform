@@ -689,6 +689,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Storefront (SEO settings S1): the relay's claim index of storefront.outbox.
   'storefront.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON storefront.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Lawyer's answer 8: one open case per seller without a payout account.
+  'sellers.payout_account_cases_market_id_seller_id_open_key':
+    'CREATE UNIQUE INDEX payout_account_cases_market_id_seller_id_open_key ON sellers.payout_account_cases USING btree (market_id, seller_id) WHERE (closed_at IS NULL)',
   // Lawyer's answer 10: one open request per seller to accept new Seller terms.
   'sellers.terms_requests_market_id_seller_id_open_key':
     'CREATE UNIQUE INDEX terms_requests_market_id_seller_id_open_key ON sellers.terms_requests USING btree (market_id, seller_id) WHERE ((accepted_at IS NULL) AND (closed_at IS NULL))',
@@ -865,6 +868,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX admin_credit_requests_market_id_expires_at_id_idx ON wallet.admin_credit_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
   'wallet.credit_settlement_requests_market_id_credit_request_id_idx':
     'CREATE INDEX credit_settlement_requests_market_id_credit_request_id_idx ON wallet.credit_settlement_requests USING btree (market_id, credit_request_id) WHERE (credit_request_id IS NOT NULL)',
+  'wallet.credit_settlement_requests_market_id_grant_journal_id_idx':
+    'CREATE INDEX credit_settlement_requests_market_id_grant_journal_id_idx ON wallet.credit_settlement_requests USING btree (market_id, grant_journal_id) WHERE (grant_journal_id IS NOT NULL)',
   'wallet.credit_settlement_requests_market_id_expires_at_id_idx':
     "CREATE INDEX credit_settlement_requests_market_id_expires_at_id_idx ON wallet.credit_settlement_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
   'wallet.credit_settlement_requests_one_pending_key':

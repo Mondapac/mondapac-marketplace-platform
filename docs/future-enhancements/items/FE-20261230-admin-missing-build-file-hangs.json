@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-admin-missing-build-file-hangs",
+  "area": "admin",
+  "title": "A missing build file of the admin panel gets the not-found page",
+  "desc": "The page for unknown addresses of the admin panel (apps/admin/app/(shell)/[...missing]) also answers a missing file under /_next and /favicon.ico with HTML. A tab that is open during a release may then wait for its old script without end. The seller panel sends these to a plain 404 (MISSING_FILES in apps/seller/next.config.ts and app/missing-file); do the same here.",
+  "src": "Review of PR 2715 (Sajad)",
+  "date": "2026-12-30",
+  "trig": "before the next release of the admin panel",
+  "prio": "بالا",
+  "status": "موکول"
+}

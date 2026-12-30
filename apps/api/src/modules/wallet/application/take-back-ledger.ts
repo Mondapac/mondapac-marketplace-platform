@@ -1,16 +1,15 @@
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
-import { AdminCreditTakenBack } from '../domain/events';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import { AdminCreditTakenBack, CreditTakenBack } from '../domain/events';
 import { leftOf, TAKEN_BACK_REASON } from '../domain/credit-settlement';
 import type { Lot } from '../domain/lots';
-import type { AdminCreditRecord } from './ports/admin-credit.repository';
-import type { SettlementRequestRecord } from './ports/credit-settlement.repository';
+import type { SettlementRequestRecord, TakeBackSource } from './ports/credit-settlement.repository';
 import type { BalanceRecord, WalletAccountRecord } from './ports/wallet.repository';
 import type { AdminCreditDependencies } from './wallet-dependencies';
 import { actorOf, gate, internalIds, INTERNAL_KEY_PREFIX, type WalletFailure } from './wallet-flow';
 
-// The ledger side of taking back a wrong admin credit: what is left of it, and the one `clawback`
-// journal that lowers the wallet. The credit's own row and journal are never touched.
+// The ledger side of taking back a credit that an admin or a promotion gave: what is left of it, and
+// the one `clawback` journal that lowers the wallet. The credit's own row and journal are never touched.
 
 /** The key of a take-back's journal; the database finds the journal by it (check_settlement_request). */
 export const takeBackKeyOf = (id: Id<'WalletCreditSettlement'>): string =>
@@ -22,23 +21,56 @@ export type TakeBackLedgerFailure =
   /** Less than the amount is left of this credit. */
   | { readonly code: 'wallet.balance-changed' };
 
+/** A credit that was given, as a take-back needs it. */
+export interface GivenCredit {
+  readonly source: TakeBackSource;
+  /** The grant that made its lot. */
+  readonly journalId: Id<'WalletJournal'>;
+  readonly customerAccountId: Id<'Account'>;
+  readonly currency: string;
+  readonly amountMinor: bigint;
+}
+
+/** What a request of the kind `take-back` takes from; the table keeps exactly one of the two. */
+export function sourceOf(row: SettlementRequestRecord): TakeBackSource {
+  const { creditRequestId, grantJournalId } = row;
+  if (creditRequestId !== null) return { creditRequestId, grantJournalId: null };
+  if (grantJournalId === null) throw new Error('wallet.take-back: no credit');
+  return { creditRequestId: null, grantJournalId };
+}
+
+/** The credit, read again from its own record; null when there is none or it was not given. */
+export async function givenCredit(
+  deps: Pick<AdminCreditDependencies, 'wallet' | 'credits'>,
+  market: MarketContext,
+  source: TakeBackSource,
+): Promise<GivenCredit | null> {
+  if (source.grantJournalId !== null) {
+    const grant = await deps.wallet.findPromotionGrant(market, source.grantJournalId);
+    return grant === null ? null : { source, ...grant };
+  }
+  const credit = await deps.credits.find(market, source.creditRequestId);
+  if (credit === null || credit.journalId === null) return null;
+  const { journalId, customerAccountId, currency, amountMinor } = credit;
+  return { source, journalId, customerAccountId, currency, amountMinor };
+}
+
 export interface Takeable {
-  readonly credit: AdminCreditRecord;
+  readonly credit: GivenCredit;
   readonly balance: BalanceRecord;
   readonly lot: Lot;
 }
 
 /**
- * The lot of a credit in the wallet of its own customer. Null for a credit that was not given.
+ * The lot of a credit in the wallet of its own customer.
  * Read under the balance lock when something is taken: a hold or an expiry may have taken from it.
  */
 export async function lotOfCredit(
   deps: Pick<AdminCreditDependencies, 'wallet'>,
   context: CallContext,
-  credit: AdminCreditRecord,
+  credit: GivenCredit,
   wallet: WalletAccountRecord,
 ): Promise<Lot | null> {
-  if (credit.journalId === null) return null;
   const found = await deps.wallet.findLotOfJournal(context.market, credit.journalId);
   if (found === null || found.walletAccountId !== wallet.id) return null;
   const lot = await deps.wallet.findLot(context.market, found.lotId);
@@ -52,7 +84,7 @@ export async function lotOfCredit(
 export async function takeable(
   deps: AdminCreditDependencies,
   context: CallContext,
-  credit: AdminCreditRecord | null,
+  credit: GivenCredit | null,
   wallet: WalletAccountRecord | null,
   balance: BalanceRecord | null,
   amount: bigint,
@@ -106,12 +138,18 @@ export async function carryOutTakeBack(
   });
   await deps.wallet.setLotRemaining(market, lot.id, lot.remaining - amount);
   await deps.wallet.saveBalance(market, next, now);
+  const { creditRequestId } = credit.source;
+  const event = { aggregateId: id, occurredAt: now };
   await deps.outbox.append(context, [
-    AdminCreditTakenBack.record({
-      aggregateId: id,
-      aggregateVersion: 1,
-      occurredAt: now,
-      payload: { creditId: credit.id },
-    }),
+    CreditTakenBack.record({ ...event, aggregateVersion: 1, payload: { takeBackId: id } }),
+    ...(creditRequestId === null
+      ? []
+      : [
+          AdminCreditTakenBack.record({
+            ...event,
+            aggregateVersion: 2,
+            payload: { creditId: creditRequestId },
+          }),
+        ]),
   ]);
 }

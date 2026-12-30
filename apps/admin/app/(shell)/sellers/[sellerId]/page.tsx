@@ -106,6 +106,12 @@ import {
   TERMS_VIEW_PERMISSION,
   type PayoutTerms,
 } from '../../../../src/payouts/seller-types.ts';
+import { VIEW_PERMISSION as HELD_MONEY_PERMISSION } from '../../../../src/held-money/held-money-types.ts';
+import { PayoutAccountCaseCard } from '../../../../src/sellers/payout-account-case-card.tsx';
+import {
+  payoutAccountCasePath,
+  type PayoutAccountCase,
+} from '../../../../src/sellers/payout-account-case-types.ts';
 import { SellerTermsCard } from '../../../../src/sellers/seller-terms-card.tsx';
 import {
   SELLER_TERMS_VIEW_PERMISSION,
@@ -185,6 +191,13 @@ async function loadTaxRegistration(sellerId: string): Promise<TaxRegistration | 
 /** Whether new Seller terms wait for the seller; null when it cannot be read, which the card says. */
 async function loadSellerTerms(sellerId: string): Promise<SellerTermsState | null> {
   const read = await serverGet<SellerTermsState>(sellerTermsPath(sellerId));
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  return read.kind === 'ok' ? read.body : null;
+}
+
+/** What follows from a missing payout account; null when it cannot be read, which the card says. */
+async function loadPayoutAccountCase(sellerId: string): Promise<PayoutAccountCase | null> {
+  const read = await serverGet<PayoutAccountCase>(payoutAccountCasePath(sellerId));
   if (read.kind === 'signed-out') redirect('/session-ended');
   return read.kind === 'ok' ? read.body : null;
 }
@@ -514,11 +527,12 @@ export default async function SellerReviewPage({
       const showCultures = result.body.access !== 'pending' && result.body.access !== 'rejected';
       const cultures = showCultures ? await loadCultures(sellerId, true) : null;
       const showTax = permissionKeys.includes(TAX_VIEW_PERMISSION);
-      // Only an approved seller is ever asked to accept a new version of the Seller terms.
+      // Only an approved seller is ever asked to accept new Seller terms or to set up its payout account.
       const showTerms = showCultures && permissionKeys.includes(SELLER_TERMS_VIEW_PERMISSION);
-      const [tax, terms] = await Promise.all([
+      const [tax, terms, payoutAccountCase] = await Promise.all([
         showTax ? loadTaxRegistration(sellerId) : null,
         showTerms ? loadSellerTerms(sellerId) : null,
+        showTerms ? loadPayoutAccountCase(sellerId) : null,
       ]);
       // Not approved and nothing waiting (withdrawn, rejected): the saved number can differ from
       // the one of the application shown, so its register state has a card of its own.
@@ -568,6 +582,13 @@ export default async function SellerReviewPage({
             />
           ) : null}
           {showTerms ? <SellerTermsCard view={terms} now={Date.now()} /> : null}
+          {showTerms ? (
+            <PayoutAccountCaseCard
+              sellerId={sellerId}
+              view={payoutAccountCase}
+              canSeeHeldMoney={permissionKeys.includes(HELD_MONEY_PERMISSION)}
+            />
+          ) : null}
           {showCultures ? (
             <CulturesCard
               sellerId={sellerId}

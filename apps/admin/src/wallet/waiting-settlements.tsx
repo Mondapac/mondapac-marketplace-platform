@@ -255,6 +255,7 @@ export function WaitingSettlementsList({
         <DecideDialog
           key={`${ask.kind}-${ask.row.id}`}
           ask={ask}
+          canOpenCustomers={canOpenCustomers}
           csrfToken={csrfToken}
           onClose={() => setAsk(null)}
           onDone={() => {
@@ -285,12 +286,14 @@ export function WaitingSettlementsList({
  * of a payment made outside the platform.
  */
 function DecideDialog({
+  canOpenCustomers,
   ask: { kind, row },
   csrfToken,
   onClose,
   onDone,
   onFailed,
 }: {
+  readonly canOpenCustomers: boolean;
   readonly ask: Ask;
   readonly csrfToken: string;
   readonly onClose: () => void;
@@ -307,6 +310,8 @@ function DecideDialog({
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const takeBack = row.kind === 'take-back';
+  // Cashback or an invite reward: it has no request in Store credit to look up.
+  const ofPromotion = takeBack && row.creditRequestId === null;
 
   async function decide() {
     if (busy.current || (kind === 'reject' && reason === '')) return;
@@ -401,8 +406,14 @@ function DecideDialog({
               ...(takeBack
                 ? [
                     {
-                      label: ts('take-back.credit-id'),
-                      value: <bdi className="wrap-anywhere">{row.creditRequestId}</bdi>,
+                      label: ts(
+                        ofPromotion ? 'take-back.promotion-credit-id' : 'take-back.credit-id',
+                      ),
+                      value: (
+                        <bdi className="wrap-anywhere">
+                          {row.creditRequestId ?? row.grantJournalId}
+                        </bdi>
+                      ),
                     },
                     {
                       label: t('credit.reason-label'),
@@ -456,13 +467,25 @@ function DecideDialog({
           <p>
             {ts(
               takeBack
-                ? 'take-back.approve.check'
+                ? ofPromotion
+                  ? 'take-back.approve.check-promotion'
+                  : 'take-back.approve.check'
                 : row.refundOutcome === null
                   ? 'approve.check'
                   : `approve.check-${row.refundOutcome}`,
               { amount: money(row.refund) },
             )}
           </p>
+          {ofPromotion && canOpenCustomers ? (
+            <p>
+              <a
+                className="font-medium text-link underline"
+                href={`/customers/${encodeURIComponent(row.customerAccountId)}?tab=money`}
+              >
+                {ts('take-back.open-customer')}
+              </a>
+            </p>
+          ) : null}
         </div>
       }
       rowName={reference}

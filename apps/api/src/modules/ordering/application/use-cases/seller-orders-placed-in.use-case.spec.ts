@@ -10,6 +10,7 @@ import type { AccessDecision } from '../../../../platform/authz';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { FIRST_PAID_MAX_SELLERS, FirstPaidOrders } from './first-paid-orders.use-case';
 import { OrdersPlacedIn } from './orders-placed-in.use-case';
 import { PLACED_IN_MAX_SPANS, SellerOrdersPlacedIn } from './seller-orders-placed-in.use-case';
 
@@ -60,6 +61,10 @@ describe.each(['AU', 'ZZ'])('SellerOrdersPlacedIn in market %s', (code) => {
             asked.push(call);
             return Promise.resolve(7);
           },
+          firstPaidAt: (...call: readonly unknown[]) => {
+            asked.push(call);
+            return Promise.resolve(new Map([[SELLER, SPAN.from]]));
+          },
         },
       } as never,
     ] as const;
@@ -95,6 +100,27 @@ describe.each(['AU', 'ZZ'])('SellerOrdersPlacedIn in market %s', (code) => {
       ok: false,
       error: { code: 'validation.failed' },
     });
+  });
+
+  it('answers the first paid orders to the system only', async () => {
+    const first = new FirstPaidOrders(...parts([]));
+    const system = testCallContext(market, 'system');
+    expect(await first.execute(system, { sellerIds: [SELLER] })).toEqual({
+      ok: true,
+      value: new Map([[SELLER, SPAN.from]]),
+    });
+    expect(asked).toEqual([[market, [SELLER]]]);
+    expect(await first.execute(admin, { sellerIds: [SELLER] })).toMatchObject({
+      ok: false,
+      error: { code: 'access.denied' },
+    });
+    const tooMany = Array.from({ length: FIRST_PAID_MAX_SELLERS + 1 }, () => SELLER);
+    for (const sellerIds of [['x' as Id<'Seller'>], tooMany]) {
+      expect(await first.execute(system, { sellerIds })).toEqual({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+    }
   });
 
   describe("of the whole Market, for a change of Mondapac's own registration", () => {

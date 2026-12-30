@@ -61,7 +61,7 @@ import {
 import { walletLimitDependencies } from './application/wallet-limits-flow';
 import { AdminWalletLimitsController } from './presentation/wallet-limits.controller';
 import { announceWalletLimitsJob } from './presentation/jobs/announce-wallet-limits.job';
-import { WALLET_REPOSITORY } from './application/ports/wallet.repository';
+import { WALLET_REPOSITORY, type WalletRepository } from './application/ports/wallet.repository';
 import { AnnounceWalletLimits } from './application/use-cases/announce-wallet-limits.use-case';
 import { ApproveWalletLimit } from './application/use-cases/approve-wallet-limit.use-case';
 import { CancelWalletLimit } from './application/use-cases/cancel-wallet-limit.use-case';
@@ -102,6 +102,8 @@ import { ExpireSettlements } from './application/use-cases/expire-settlements.us
 import { LastSettledAt } from './application/use-cases/last-settled-at.use-case';
 import { ListWaitingSettlements } from './application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from './application/use-cases/reject-settlement.use-case';
+import { TakenBackCreditOf } from './application/use-cases/taken-back-credit-of.use-case';
+import { TakenBackOfGrant } from './application/use-cases/taken-back-of-grant.use-case';
 import { SettledCreditOf } from './application/use-cases/settled-credit-of.use-case';
 import type { WaitingSettlementsDependencies } from './application/waiting-settlements-flow';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
@@ -404,10 +406,33 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ) => new type(gate, { unitOfWork, settlements }),
     })),
     {
+      provide: TakenBackCreditOf,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_SETTLEMENT_REPOSITORY, WALLET_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+        wallet: WalletRepository,
+      ) => new TakenBackCreditOf(gate, { unitOfWork, settlements, wallet }),
+    },
+    {
+      provide: TakenBackOfGrant,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_SETTLEMENT_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+      ) => new TakenBackOfGrant(gate, { unitOfWork, settlements }),
+    },
+    {
       provide: WALLET_SETTLEMENT_FACADE,
-      inject: [SettledCreditOf, LastSettledAt],
-      useFactory: (settled: SettledCreditOf, last: LastSettledAt) =>
-        new WalletSettlementFacadeImplementation(settled, last),
+      inject: [SettledCreditOf, LastSettledAt, TakenBackCreditOf, TakenBackOfGrant],
+      useFactory: (
+        settled: SettledCreditOf,
+        last: LastSettledAt,
+        takenBack: TakenBackCreditOf,
+        ofGrant: TakenBackOfGrant,
+      ) => new WalletSettlementFacadeImplementation(settled, last, takenBack, ofGrant),
     },
     {
       provide: ViewCreditSummary,

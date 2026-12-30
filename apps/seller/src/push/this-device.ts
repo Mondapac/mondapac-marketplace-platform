@@ -62,7 +62,9 @@ function hasKey(subscription: PushSubscription, publicKey: string): boolean {
 async function activeWorker(): Promise<ServiceWorkerRegistration> {
   const { serviceWorker } = window.navigator;
   // Never from the HTTP cache: a new release's words reach the phone with its next push.
-  await serviceWorker.register(WORKER_PATH, { scope: '/', updateViaCache: 'none' });
+  const started = serviceWorker
+    .register(WORKER_PATH, { scope: '/', updateViaCache: 'none' })
+    .then(() => serviceWorker.ready);
   let timer: ReturnType<typeof setTimeout> | undefined;
   const late = new Promise<never>((_, reject) => {
     timer = setTimeout(
@@ -71,9 +73,19 @@ async function activeWorker(): Promise<ServiceWorkerRegistration> {
     );
   });
   try {
-    return await Promise.race([serviceWorker.ready, late]);
+    return await Promise.race([started, late]);
   } finally {
     clearTimeout(timer);
+  }
+}
+
+/** Fetches the worker again, whose words are in the member's language; a failure keeps the old one. */
+export async function renewWorkerHere(): Promise<void> {
+  if (!('serviceWorker' in window.navigator)) return;
+  try {
+    await (await window.navigator.serviceWorker.getRegistration('/'))?.update();
+  } catch {
+    // The next time the panel opens tries again.
   }
 }
 
@@ -139,7 +151,11 @@ export async function turnOnHere(publicKey: string, csrfToken: string): Promise<
     return { kind: 'problem', problem: 'browser' };
   }
   const answer = await register(subscription, csrfToken);
-  if (answer.kind === 'ok') return { kind: 'on', device: answer.device };
+  if (answer.kind === 'ok') {
+    // A worker this browser had already may speak the language of the member before.
+    void renewWorkerHere();
+    return { kind: 'on', device: answer.device };
+  }
   // The API does not know this browser: a subscription of its own would be of no use.
   await forgetHere();
   return { kind: 'problem', problem: problemOf(answer.failure) };
@@ -194,6 +210,8 @@ export async function confirmHere(csrfToken: string): Promise<void> {
     await forgetHere();
     return;
   }
+  // The browser may have asked for the worker before the member signed in. Nothing waits for it.
+  void renewWorkerHere();
   if (hasKey(subscription, view.publicKey)) {
     await register(subscription, csrfToken);
     return;

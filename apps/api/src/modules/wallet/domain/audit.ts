@@ -156,6 +156,23 @@ export const AdminCreditTakenBack = defineAuditAction({
   },
 });
 
+/** The audit target type of store credit that a promotion gave; the target id is its grant journal's. */
+export const PROMOTION_CREDIT_TARGET = 'wallet.promotion-credit';
+
+/** The same of a credit that a promotion gave: cashback, or an invite reward. */
+export const PromotionCreditTakenBack = defineAuditAction({
+  action: 'wallet.promotion-credit.taken-back',
+  targetType: PROMOTION_CREDIT_TARGET,
+  actors: ['authenticated'],
+  after: {
+    takeBackId: auditField.id(),
+    customerAccountId: auditField.id(),
+    amount: auditField.money(),
+    reasonCode: auditField.enumOf(TAKE_BACK_REASONS),
+    ...stepUp,
+  },
+});
+
 /** The audit target type of the credit an order spent; the target id is its hold's. */
 export const ORDER_CREDIT_TARGET = 'wallet.order-credit';
 
@@ -198,13 +215,14 @@ export const CustomerCreditSettled = defineAuditAction({
 });
 
 /**
- * What a request takes: a settlement, or a wrong admin credit, which it then names with the reason.
- * Rows from before the take-back (accounting PR 2.6) have none of the three.
+ * What a request takes: a settlement, or credit an admin or a promotion gave, which it then names
+ * with the reason. Rows from before the take-backs have none of these.
  */
 const requestKind = { kind: auditField.optional(auditField.enumOf(SETTLEMENT_KINDS)) };
 const requested = {
   ...requestKind,
   creditRequestId: auditField.optional(auditField.id()),
+  grantJournalId: auditField.optional(auditField.id()),
   takeBackReason: auditField.optional(auditField.enumOf(TAKE_BACK_REASONS)),
   ...settledParts,
 };
@@ -321,6 +339,7 @@ export const WALLET_AUDIT_ACTIONS = [
   AdminCreditRejected,
   AdminCreditExpired,
   AdminCreditTakenBack,
+  PromotionCreditTakenBack,
   OrderCreditReturned,
   CustomerCreditSettled,
   CreditSettlementRequested,

@@ -4519,6 +4519,29 @@
       },
       "wait": "You can't ask the register while a decision is being settled. Reload the page in a minute."
     },
+    "payout-account-case": {
+      "title": "Payout account",
+      "unavailable": "The state of the payout account could not be loaded.",
+      "retry": "Try again",
+      "state": {
+        "none": "Nothing asked",
+        "asked": "Waiting for the seller",
+        "checking": "Stripe is checking",
+        "stopped": "Sales stopped"
+      },
+      "none": "The seller has a payout account or no paid orders yet, or the rule about it is off. If its payouts were held for a review, they stay on hold until you release them in Held money.",
+      "asked": "The seller has paid orders and no payout account. It was asked to set one up on {date}.",
+      "reminder": "The last day is {date}. Nothing stops after it.",
+      "stops": "The last day is {date}. After it, buyers can't buy from this seller until the account is ready.",
+      "late": "The last day was {date}. The account is still not ready. Sales go on.",
+      "late-not-told": "The last day was {date}. Sales go on, because the store owner has not been emailed.",
+      "checking": "The seller gave its details and Stripe is checking them. Sales go on, and no new review starts meanwhile.",
+      "stopped": "Buyers can't buy from this seller. The last day was {date}. Selling starts again within about 15 minutes after the account is ready.",
+      "not-told": "The email to the store owner has not gone out yet. Until it has, sales do not stop. If this stays, check that the store has an owner and that the owner's email address works.",
+      "review-from": "If the account is still missing on {date}, the seller's payouts are held for a review.",
+      "review": "In review since {date}. The seller's payouts are on hold until you release them, even if the account is ready before that. Finish the review soon: from 90 days after the first paid order, the Seller terms promise to pay as soon as the account is ready.",
+      "open-held": "Open Held money"
+    },
     "seller-terms": {
       "title": "New Seller terms",
       "unavailable": "The state of the Seller terms could not be loaded.",
@@ -16475,7 +16498,8 @@
             "reversal": "Reversed",
             "hold": "Held",
             "release": "Released",
-            "settle": "Settled"
+            "settle": "Settled",
+            "clawback": "Taken back"
           },
           "reason": {
             "goodwill": "Goodwill",
@@ -16483,7 +16507,8 @@
             "promotion": "Promotion",
             "correction": "Correction",
             "credit-given-up": "Given up by the customer",
-            "credit-paid-back": "Paid back to the customer"
+            "credit-paid-back": "Paid back to the customer",
+            "credit-taken-back": "Taken back by an admin"
           }
         },
         "credits": {
@@ -16496,16 +16521,25 @@
             "amount": "Amount"
           },
           "kind": {
-            "referral": "Referral reward",
-            "cashback": "Cashback"
+            "cashback": "Cashback",
+            "referrer-reward": "Invite reward",
+            "referee-reward": "Reward for joining by invite"
           },
           "status": {
             "pending": "Pending",
-            "granted": "Granted",
-            "settled": "Settled",
+            "granted": "Added to wallet",
+            "recorded": "Test only",
             "failed": "Failed"
           },
-          "capped": "The newest {max} promotion credits are shown."
+          "capped": "The newest {max} promotion credits are shown.",
+          "taken-back": "{amount} taken back",
+          "actions": "Actions",
+          "actions-for": "Actions for {name}",
+          "take-back": "Take back credit…",
+          "row-name": "{kind} of {amount}, {day}",
+          "taken-back-notice": "{amount} taken back.",
+          "waits": "A take-back waits for a second admin. Nothing is taken back until they approve it.",
+          "wallet-entry": "Wallet entry ID <id></id>"
         },
         "list": {
           "filter": {
@@ -19729,10 +19763,11 @@
         "credit-id": "Credit request ID",
         "approve": {
           "title": "Approve taking back {amount} from {customer}?",
-          "body": "This credit leaves the customer's wallet now.",
+          "body": "This credit leaves the customer's wallet now, and we email the customer about it.",
           "check": "Before you approve, find this credit in Store credit by its request ID and check that the reason is right.",
           "type-to-confirm": "Type the request ID {id} to confirm",
-          "confirm": "Approve take-back"
+          "confirm": "Approve take-back",
+          "check-promotion": "This is cashback or an invite reward. Before you approve, open the customer's page and find this wallet entry ID under Promotion credits. Check their orders, and check that the reason is right."
         },
         "reject": {
           "title": "Reject taking back {amount} from {customer}?",
@@ -19745,7 +19780,9 @@
         "notice": {
           "approve": "Take-back approved. {amount} was removed.",
           "reject": "Take-back rejected. The credit stays in the wallet."
-        }
+        },
+        "promotion-credit-id": "Wallet entry ID",
+        "open-customer": "Open the customer's page"
       }
     },
     "tiles": {
@@ -19771,7 +19808,7 @@
     "take-back": {
       "title": "Take back credit from {customer}?",
       "title-waits": "Take-back from {customer}",
-      "body": "This credit leaves the customer's wallet. The record of the credit stays, and a new line shows what was taken back.",
+      "body": "This credit leaves the customer's wallet, and we email the customer about it. The record of the credit stays, and a new line shows what was taken back.",
       "not-for-deletion": "To empty a wallet before an account is deleted, use “Settle store credit” on the customer's page.",
       "given": "Given",
       "taken-before": "Taken back before",
@@ -30509,6 +30546,14 @@
         "effect-stop-sales": "Within about 15 minutes of the start, the first sellers who have not accepted the published version are asked by email and in the seller panel. If a seller does not accept in time, buyers can't buy from it.",
         "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
       },
+      "seller-payout-account": {
+        "name": "Sellers without a payout account",
+        "about": "What happens when an approved seller has paid orders and no payout account. The starting value does nothing.",
+        "effect-nothing": "Sellers are no longer reminded. Stores stopped by this rule can sell again at once. Payouts held for a review stay on hold until you release them.",
+        "effect-remind-only": "Within about 15 minutes of the start, the first sellers with paid orders and no payout account are reminded by email and in the seller panel. Stores stopped by this rule can sell again at once. Payouts held for a review stay on hold until you release them.",
+        "effect-stop-sales": "Within about 15 minutes of the start, the first sellers with paid orders and no payout account are told by email and in the seller panel. If the account is not ready in time, buyers can't buy from the seller, and later its payouts are held for your review.",
+        "too-early": "A stronger choice or fewer days needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before sellers are told. The earliest it can start is {day}."
+      },
       "buyer-terms-notice": {
         "name": "Tell buyers about new Terms of use",
         "about": "What happens when you publish a new version of the Terms of use. Buyers are never asked to accept again. The starting value tells nobody.",
@@ -30737,6 +30782,31 @@
         "label": "Reminder before the end (days)",
         "help": "One reminder email goes out this many days before the last day ends."
       },
+      "whenMissing": {
+        "name": "Without a payout account",
+        "label": "When a seller has paid orders and no payout account",
+        "help": "A seller whose details Stripe is still checking is not stopped.",
+        "option": {
+          "nothing": "Do nothing",
+          "remind-only": "Remind sellers",
+          "stop-sales": "Remind sellers, then stop their sales"
+        },
+        "option-help": {
+          "nothing": "Sellers are not told, and nothing stops.",
+          "remind-only": "Sellers get an email, a reminder and a notice. Nothing stops.",
+          "stop-sales": "When the days are over, buyers can't buy from the seller. Later its payouts are held until a person has reviewed the case. Orders already placed go on."
+        }
+      },
+      "stopDays": {
+        "name": "Days until sales stop",
+        "label": "Days until sales stop",
+        "help": "Full days after the first paid order, in the seller's own time zone. The Seller terms promise at least 30. If this rule starts later than that order, the seller gets all the days from then. With \"Remind sellers\" nothing stops: this only sets the last day that sellers are told."
+      },
+      "reviewDays": {
+        "name": "Days until the review",
+        "label": "Days until the review",
+        "help": "Counted from the same day, and more than the days until sales stop. The payouts of the seller are then held until you release them in Held money. The Seller terms promise at least 60, and no hold for a review from day 90."
+      },
       "whenTermsChange": {
         "name": "When a new version is published",
         "label": "When a new version is published",
@@ -30789,6 +30859,7 @@
     "time-same": "This cannot be the same as \"{name}\".",
     "value-invalid": "Enter a value from {min} to {max}.",
     "value-order": "This cannot be less than \"{name}\".",
+    "value-not-more": "This must be more than \"{name}\".",
     "value-above": "This cannot be more than \"{name}\".",
     "day-required": "Choose the start day.",
     "day-past": "Choose a day after today.",

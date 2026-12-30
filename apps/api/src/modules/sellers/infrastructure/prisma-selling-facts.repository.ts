@@ -15,9 +15,9 @@ const ONCE_APPROVED = ['approved', 'superseded'];
 /**
  * {@link SellingFactsRepository} on `sellers.seller_files`, `business_file_revisions`,
  * `admin_flags` and `seller_admin_settings`. The approved pointer is the authority (data design
- * 3.1); then the revisions it names, the open conflict flags and the open requests to accept the Seller
- * terms. The snapshots are safe: an
- * approved revision never changes (A18), and a flag or a request raised between the reads is seen by the next
+ * 3.1); then the revisions it names, the open conflict flags, the open requests to accept the Seller
+ * terms and the open payout account cases. The snapshots are safe: an
+ * approved revision never changes (A18), and a flag, a request or a case raised between the reads is seen by the next
  * call (nothing is cached).
  */
 export class PrismaSellingFactsRepository implements SellingFactsRepository {
@@ -76,6 +76,24 @@ export class PrismaSellingFactsRepository implements SellingFactsRepository {
         Temporal.Instant.fromEpochMilliseconds(row.dueAt.getTime()),
       ]),
     );
+    // At most one open case per seller (a partial unique index).
+    const cases = await tx.sellersPayoutAccountCase.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: withPointer },
+        stops: true,
+        checking: false,
+        toldAt: { not: null },
+        closedAt: null,
+      },
+      select: { sellerId: true, dueAt: true },
+    });
+    const accountDue = new Map(
+      cases.map((row) => [
+        row.sellerId,
+        Temporal.Instant.fromEpochMilliseconds(row.dueAt.getTime()),
+      ]),
+    );
     const conflicted = new Set(flags.map((row) => row.sellerId));
     const byRevision = new Map(revisions.map((row) => [row.id, row]));
     const facts = new Map<Id<'Seller'>, ApprovedSellingFacts>();
@@ -89,6 +107,7 @@ export class PrismaSellingFactsRepository implements SellingFactsRepository {
         operatingTimezone: row.operatingTimezone,
         openClaimConflict: conflicted.has(pointer.sellerId),
         termsDueAt: termsDue.get(pointer.sellerId) ?? null,
+        payoutAccountDueAt: accountDue.get(pointer.sellerId) ?? null,
       });
     }
     return facts;

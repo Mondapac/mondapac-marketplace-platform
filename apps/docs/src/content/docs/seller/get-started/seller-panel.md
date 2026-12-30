@@ -5,6 +5,7 @@ reviewed: 2026-12-30
 covers:
   - seller:/
   - seller:/settings
+  - seller:/[...missing]
 sources:
   - apps/seller/messages/en.json#dashboard
   - apps/seller/messages/en.json#palette
@@ -79,6 +80,7 @@ Mina opens the panel with her coffee. The bell says that one order waits. She pr
 
 | You see                                    | Why                                            | What to do                                                             |
 | ------------------------------------------ | ---------------------------------------------- | ---------------------------------------------------------------------- |
+| **Page not found** | What you opened was removed, or the link is wrong | Select **Go to the dashboard**, or choose a page in the menu |
 | A page of this guide is not in your menu   | Your role does not include it, or Mondapac has not turned it on | Ask the owner of the store                            |
 | "Your role has no figures here"            | Your work is in another part of the panel      | Select the button on the page                                          |
 | "Not enough data yet"                      | The period has too few orders                  | Choose a longer period                                                 |

@@ -44,7 +44,7 @@ import type {
   SettlementRequestRecord,
 } from './ports/credit-settlement.repository';
 import type { BalanceRecord, WalletAccountRecord } from './ports/wallet.repository';
-import { carryOutTakeBack, takeable } from './take-back-ledger';
+import { carryOutTakeBack, givenCredit, sourceOf, takeable } from './take-back-ledger';
 import type { AdminCreditDependencies } from './wallet-dependencies';
 import {
   accountGate,
@@ -128,8 +128,9 @@ export interface CreditSettlementView {
   /** Null only for a take-back without one. */
   readonly ticketRef: string | null;
   readonly kind: SettlementKind;
-  /** The credit a take-back takes from, and why. */
+  /** The credit a take-back takes from (an admin's, or the grant of a promotion), and why. */
   readonly creditRequestId: Id<'WalletCreditRequest'> | null;
+  readonly grantJournalId: Id<'WalletJournal'> | null;
   readonly takeBackReason: TakeBackReason | null;
   /** `pending`: nothing moved yet, a second admin decides. */
   readonly status: SettlementStatus;
@@ -153,6 +154,7 @@ export const settlementViewOf = (record: SettlementRequestRecord): CreditSettlem
   ticketRef: record.ticketRef,
   kind: record.kind,
   creditRequestId: record.creditRequestId,
+  grantJournalId: record.grantJournalId,
   takeBackReason: record.takeBackReason,
   status: record.status,
   approvalReason: record.approvalReason,
@@ -285,6 +287,7 @@ async function carryOut(
 export const requestedAudit = (request: SettlementRequestRecord, proof: ConsumedStepUp) => ({
   kind: request.kind,
   creditRequestId: request.creditRequestId,
+  grantJournalId: request.grantJournalId,
   takeBackReason: request.takeBackReason,
   ...audited(request, proof),
 });
@@ -410,6 +413,7 @@ export async function settleCredit(
         ticketRef,
         kind: 'settle',
         creditRequestId: null,
+        grantJournalId: null,
         takeBackReason: null,
         status: approvalReason === null ? 'settled' : 'pending',
         approvalReason,
@@ -492,8 +496,7 @@ async function carrying(
   now: Temporal.Instant,
 ): Promise<Result<() => Promise<void>, SettleCreditFailure>> {
   if (row.kind === 'take-back') {
-    if (row.creditRequestId === null) throw new Error('wallet.take-back: no credit');
-    const credit = await deps.credits.find(context.market, row.creditRequestId);
+    const credit = await givenCredit(deps, context.market, sourceOf(row));
     const ready = await takeable(deps, context, credit, wallet, balance, row.promoMinor, now);
     if (!ready.ok) return ready;
     return ok(() => carryOutTakeBack(deps, context, row, ready.value, now));

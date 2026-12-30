@@ -1232,6 +1232,23 @@ export class MemoryOrders implements OrderRepository {
     );
   }
 
+  firstPaidAt(
+    _m: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<string, Temporal.Instant>> {
+    const first = new Map<string, Temporal.Instant>();
+    for (const { sellerOrders, confirmedAt: paidAt } of this.rows.values()) {
+      for (const { sellerId, cancelledAt } of sellerOrders) {
+        if (!paidAt || cancelledAt || !sellerIds.includes(sellerId)) continue;
+        const known = first.get(sellerId);
+        if (known === undefined || paidAt.epochMilliseconds < known.epochMilliseconds) {
+          first.set(sellerId, paidAt);
+        }
+      }
+    }
+    return Promise.resolve(first);
+  }
+
   countOrdersPlacedIn(
     _m: MarketContext,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],

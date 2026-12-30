@@ -31,7 +31,7 @@ import { useGuardedCall } from '../step-up/step-up.tsx';
 import { AddOfferDialog } from './add-offer-dialog.tsx';
 import { HANDLINGS } from './offer-edit-form.tsx';
 import { focusFirstPrice, moveOnEnter } from './grid-keys.ts';
-import { readable } from './format.ts';
+import { conditionName } from './code-names.ts';
 import { sizeStatusOf, type QuickGroup, type SizeStatus } from './quick-entry-logic.ts';
 import { sendSizeWrites } from './size-writes.ts';
 import {
@@ -552,7 +552,7 @@ export function QuickEntryTable({
             </p>
             <p className="text-sm">
               {t('catalog.quick-entry.defaults', {
-                condition: readable(active.conditionCode),
+                condition: conditionName(t, active.conditionCode),
                 handling:
                   active.handling === null
                     ? t('catalog.quick-entry.handling-none')

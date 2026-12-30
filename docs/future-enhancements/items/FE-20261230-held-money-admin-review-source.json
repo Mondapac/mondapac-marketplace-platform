@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-held-money-admin-review-source",
+  "area": "admin",
+  "title": "Say in Held money what an Admin review hold is for",
+  "desc": "The system places the reason admin-review for a seller without a payout account, for a check of the money and for a late transfer after which an account may have been taken over. Held money shows the same words for all three, so an admin who finishes one review could release another hold. Show the source beside the reason and in the release dialog.",
+  "src": "Security review of the seller payout account rule",
+  "date": "2026-12-30",
+  "trig": "Before the rule seller-payout-account is set to stop sales",
+  "prio": "متوسط",
+  "status": "موکول"
+}

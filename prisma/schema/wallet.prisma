@@ -411,8 +411,11 @@ model WalletCreditSettlementRequest {
   ticketRef            String?   @map("ticket_ref")
   /// settle, or take-back: an admin's wrong credit, up to what is not spent (CHECK).
   kind                 String    @default("settle")
-  /// The admin credit a take-back takes from, and why; set exactly for a take-back (CHECK).
+  /// The admin credit a take-back takes from, or the journal of the grant of a promotion's credit;
+  /// exactly one for a take-back, else neither (CHECK). The journal has no foreign key: the check at
+  /// commit requires a fitting grant.
   creditRequestId      String?   @map("credit_request_id") @db.Uuid
+  grantJournalId       String?   @map("grant_journal_id") @db.Uuid
   takeBackReason       String?   @map("take_back_reason")
   /// settled, pending, approved, rejected or expired (CHECK).
   status               String
@@ -445,6 +448,8 @@ model WalletCreditSettlementRequest {
   @@index([marketId, status, requestedAt(sort: Desc), id(sort: Desc)])
   /// Partial (credit_request_id set) in the migration: what was taken back of a credit.
   @@index([marketId, creditRequestId])
+  /// Partial (grant_journal_id set) in the migration: the same of a promotion's credit.
+  @@index([marketId, grantJournalId])
   /// Partial (pending) in the migration: the expiry sweep.
   @@index([marketId, expiresAt, id])
   @@map("credit_settlement_requests")
