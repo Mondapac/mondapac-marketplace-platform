@@ -5,21 +5,25 @@ import { dirname, join } from 'node:path';
 import { ModuleKind, ScriptTarget, transpileModule } from 'typescript';
 
 // Real signals to a real process that runs the real main.ts and stop-signals.ts (main.spec.ts
-// observes the calls instead). Only what they import is replaced: each role file blocks the event
-// loop while it loads, as the module graph does, and starts a moment later.
+// observes the calls instead). Only what they import is replaced. The process signals itself at a
+// fixed point, so nothing here depends on how fast the machine is.
 
 const ROLES = ['api', 'worker', 'photo-worker'] as const;
 type Role = (typeof ROLES)[number];
 
-const LOAD_MS = 150;
-/** A role file: says that it loads, blocks, and exports a start that says so too. */
+const TIMEOUT_MS = 20_000;
+
+/** A role file: signals the process while it loads or once it has started, as SIGNAL_AT says. */
 const roleFile = (start: string) => `
   const { writeSync } = require('node:fs');
-  writeSync(1, 'loading\\n');
-  for (const end = Date.now() + ${LOAD_MS}; Date.now() < end;);
+  const signalAt = (point) => {
+    if (process.env.SIGNAL_AT === point) process.kill(process.pid, 'SIGTERM');
+  };
+  signalAt('loading');
   exports.${start} = async () => {
     await new Promise((resolve) => setTimeout(resolve, 20)); // The real start asks the database.
     writeSync(1, 'started\\n');
+    setTimeout(signalAt, 20, 'started');
     setInterval(() => undefined, 1000);
     return { stop: async () => writeSync(1, 'stopped\\n') };
   };`;
@@ -52,22 +56,18 @@ beforeAll(() => {
 
 afterAll(() => rmSync(root, { recursive: true, force: true }));
 
-/** Runs main.ts as `role`, sends SIGTERM when it first prints `when`, and reports how it ended. */
-function signalled(role: Role, when: 'loading' | 'started') {
+/** Runs main.ts as `role`, which signals itself at `point`, and reports how it ended. */
+function signalled(role: Role, point: 'loading' | 'started') {
   return new Promise<{ code: number | null; signal: string | null; output: string }>(
     (resolve, reject) => {
       const child = spawn(process.execPath, [join(root, 'main.js')], {
-        env: { ...process.env, APP_ROLE: role },
+        env: { ...process.env, APP_ROLE: role, SIGNAL_AT: point },
         stdio: ['ignore', 'pipe', 'inherit'],
       });
       // A signal that is lost leaves the process running: end it, so the test fails with its output.
-      const lost = setTimeout(() => child.kill('SIGKILL'), 3000);
+      const lost = setTimeout(() => child.kill('SIGKILL'), TIMEOUT_MS / 2);
       let output = '';
-      let sent = false;
-      child.stdout.on('data', (chunk: Buffer) => {
-        output += chunk.toString();
-        if (!sent && output.includes(when)) sent = child.kill('SIGTERM');
-      });
+      child.stdout.on('data', (chunk: Buffer) => (output += chunk.toString()));
       child.on('error', reject);
       child.on('close', (code, signal) => {
         clearTimeout(lost);
@@ -81,6 +81,8 @@ function signalled(role: Role, when: 'loading' | 'started') {
 const describeWithSignals = process.platform === 'win32' ? describe.skip : describe;
 
 describeWithSignals('SIGTERM to the process entry, main.ts (P 8)', () => {
+  jest.setTimeout(TIMEOUT_MS);
+
   it.each(ROLES)('ends the %s with exit 0 while its files load, before it starts', async (role) => {
     const { code, signal, output } = await signalled(role, 'loading');
 
