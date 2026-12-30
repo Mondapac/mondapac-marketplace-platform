@@ -1,3 +1,5 @@
+import { readFile } from 'node:fs/promises';
+import { resolve } from 'node:path';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -590,6 +592,70 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
     });
     expect((await at()).text).toBe('جستجوی کالا');
     expect(await save(before.text, before.version + 1)).toMatchObject({ ok: true });
+  });
+
+  it('flags the AI texts that were stored before the flag (the backfill of its migration)', async () => {
+    const file = resolve(
+      __dirname,
+      '../../../../prisma/migrations/20261225195000_languages_needs_human_review/migration.sql',
+    );
+    const update = /^UPDATE [\s\S]*?;$/mu.exec(await readFile(file, 'utf8'))?.[0];
+    if (update === undefined) throw new Error('no backfill in the migration');
+    const text = { one: 'One', two: 'Two', three: 'Three' };
+    manifest = manifestOf(BASE + 590, { ...SITE, cookies: text, backfill: text });
+    ok(await sync(market));
+    const draft = async (key: string, english: string, doubt = 'ok') => {
+      const book = new ExcelJS.Workbook();
+      const sheet = book.addWorksheet('Persian');
+      sheet.addRow(['Key', 'Fingerprint', 'AI draft: Persian', 'Check', 'Details', 'Model', 'Run']);
+      sheet.addRow([
+        key,
+        fingerprintOf(english),
+        'سلام',
+        doubt,
+        doubt === 'ok' ? '' : 'meaning: hello',
+        'model-1',
+        'r1',
+      ]);
+      const data = Buffer.from(await book.xlsx.writeBuffer()).toString('base64');
+      const input = { language: 'fa', data, aiDrafts: true };
+      expect(
+        ok(await new ImportTranslations(gate, deps).execute(as(market, writer), input)),
+      ).toMatchObject({ drafts: 1 });
+    };
+    await draft('cookies.one', 'One');
+    await draft('cookies.two', 'Two');
+    await draft('backfill.one', 'One');
+    await draft('backfill.two', 'Two', 'meaning');
+    // The first of two people takes the words of the AI over; of the other text they write their own.
+    const at = (key: string) => ({ language: 'fa', key, expectedVersion: 1 });
+    ok(await new ApproveTranslation(gate, deps).execute(as(market, writer), at('cookies.one')));
+    ok(
+      await new SaveTranslation(gate, deps).execute(as(market, writer), {
+        ...at('cookies.two'),
+        text: 'درود',
+      }),
+    );
+    // Undone at the end: the statement reads every row, also those of the other tests.
+    await sql.query('BEGIN');
+    try {
+      await sql.query('UPDATE languages.translations SET needs_human_review = false');
+      await sql.query(update);
+      const { rows } = await sql.query(
+        `SELECT key, needs_human_review AS flag FROM languages.translations
+          WHERE market_id = $1 AND language = 'fa' AND key ~ '^(cookies|backfill)[.](one|two)$'
+          ORDER BY key`,
+        [market.marketId],
+      );
+      expect(rows).toEqual([
+        { key: 'backfill.one', flag: false },
+        { key: 'backfill.two', flag: true },
+        { key: 'cookies.one', flag: true },
+        { key: 'cookies.two', flag: false },
+      ]);
+    } finally {
+      await sql.query('ROLLBACK');
+    }
   });
 
   it('takes an AI draft, which only a person makes live, and refuses the rest (CHECKs)', async () => {

@@ -1111,7 +1111,9 @@ export class PrismaTranslationRepository implements TranslationRepository {
         sensitive: change.sensitive,
         ...authorData(change),
         approvedByAccountId: change.approvedByAccountId,
-        needsHumanReview: change.needsHumanReview,
+        ...(change.needsHumanReview === undefined
+          ? {}
+          : { needsHumanReview: change.needsHumanReview }),
         version: change.expectedVersion + 1,
         updatedAt: toDate(change.at),
       },

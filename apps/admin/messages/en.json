@@ -31349,6 +31349,7 @@
       "gate-not-ready": "Some checks are not done yet. Reload the page to see which.",
       "native-reviewer": "You signed the native review of this language, so someone else must publish it.",
       "native-review-done": "The native review is already signed.",
+      "publisher-cannot-sign": "You published this language, so someone else must sign its native review.",
       "own-scope": "You cannot change what you may translate yourself. Ask another admin.",
       "scope-not-found": "This person has no limit any more. Reload the page.",
       "scope-conflict": "Someone changed this just now. Close this window and check the list.",
@@ -31397,7 +31398,7 @@
     "publish": {
       "title": "Publish {name}?",
       "body": "Buyers can choose this language in their account. Its reviewed texts are shown on the site and in their emails; anything not reviewed stays in English.",
-      "unsigned": "No native reader has signed this language. The history will show that you published it without a native review.",
+      "unsigned": "No native reader has signed this language. The audit log will show that you published it without a native review.",
       "unsigned-confirm": "Publish without a native review",
       "step-up": "You will be asked for a two-step code next.",
       "confirm": "Publish",

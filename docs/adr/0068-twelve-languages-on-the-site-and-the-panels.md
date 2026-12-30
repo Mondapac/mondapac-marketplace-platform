@@ -96,7 +96,7 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
    - **The native reader's sign-off is not required** (project owner, 30 December 2026). The gate shows "Not reviewed
      by a native reader", and an admin publishes only by saying so. The audit row then holds
      `nativeReviewed: false`; nothing ever says that a native reader signed. The sign-off can be given
-     before or after the first publish, and whoever signs still cannot publish.
+     before or after the first publish; who signs cannot publish the language, and who published it cannot sign.
    - Only the platform's own fixed texts may go to a model, never a text or data of a customer or a
      seller. For the product's own calls these texts are a new data category, `platform-text`: the
      keys of the kinds `site`, `page`, `email`, `admin` and `seller`, and the lists of decision 9.

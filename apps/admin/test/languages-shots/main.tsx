@@ -91,7 +91,7 @@ const readyGate: LanguageGate = {
   ...gate,
   ready: true,
   checksLeft: 0,
-  checks: gate.checks.map((check) => ({ ...check, done: true })),
+  checks: gate.checks.map((check) => ({ ...check, done: check.required })),
 };
 const place = (over: Partial<SurfaceState>): Partial<SurfaceState> => over;
 const row = (code: string, over: readonly Partial<SurfaceState>[]) => ({

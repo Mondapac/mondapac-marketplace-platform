@@ -614,7 +614,7 @@ export class InMemoryTranslations implements TranslationRepository {
         englishFingerprint: change.englishFingerprint,
         sensitive: change.sensitive,
         authorAccountId: change.authorAccountId,
-        needsHumanReview: change.needsHumanReview,
+        needsHumanReview: change.needsHumanReview ?? row.needsHumanReview,
         ai: change.ai,
         approvedByAccountId: change.approvedByAccountId,
         version: change.expectedVersion + 1,

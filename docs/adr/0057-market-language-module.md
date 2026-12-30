@@ -97,6 +97,9 @@ versioned catalogue that the site and the mail flow read. None of that belongs t
    5 Dec 2026). Each translated legal page also needs a lawyer sign-off recorded with the lawyer's
    name, the date and the approval file; the sign-off is void when the English text of that page
    changes, and the gate is red again until it is signed anew.
+   **Amended 30 December 2026 by ADR-0068 decision 5:** the native sign-off is no longer required for a
+   publish. Who publishes without it says so, and the audit row keeps that. The publisher and the signer
+   of one language are still two people.
 9. **Translations are data, per Market.** English source text stays with the code; a build-time
    manifest in a shared package lists every key with a fingerprint of its English. Key sync is a
    release step (database advisory lock, only a newer release, removed keys become `Obsolete`, no

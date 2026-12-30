@@ -359,18 +359,28 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       ]);
     });
 
-    it('carries no AI text to a key whose words only people choose', async () => {
+    it('flags an AI text that it carries to a key which a specialist reads', async () => {
       const ai = { model: 'm', run: 'r', doubts: [], note: null };
-      const human: KeyMove = { ...move, into: ['checkout.agree-order'] };
-      manifest = manifestOf(102, { ...SITE, checkout: { 'agree-order': 'You agree.' } });
-      const split = () => new Map([['checkout.agree-order', 'می‌پذیرید.']]);
-      deps = {
-        ...deps,
-        manifest: { current: () => manifest, moves: () => [{ ...human, split }] },
-      };
-      storeLive('fa', 'mail.body', BODY, { authorAccountId: null, ai, status: 'draft' });
-      expect(ok(await sync())).toMatchObject({ obsolete: 1, carried: 0 });
-      expect(await store.find(market, 'fa', 'checkout.agree-order')).toBeNull();
+      storeLive('fa', 'mail.body', BODY, { authorAccountId: null, ai, approvedByAccountId: OTHER });
+      const food: KeyMove = { ...move, into: ['product.food.short', 'mail.note'] };
+      manifest = manifestOf(102, {
+        ...SITE,
+        product: { food: { short: 'Contains' } },
+        mail: { note: 'Bye' },
+      });
+      const split = () =>
+        new Map([
+          ['product.food.short', 'دارای'],
+          ['mail.note', 'بدرود'],
+        ]);
+      deps = { ...deps, manifest: { current: () => manifest, moves: () => [{ ...food, split }] } };
+      expect(ok(await sync())).toMatchObject({ obsolete: 1, carried: 2 });
+      // Carried with its approval: the second write keeps the flag of the first.
+      expect(await store.find(market, 'fa', 'product.food.short')).toMatchObject({
+        status: 'reviewed',
+        needsHumanReview: true,
+      });
+      expect(await piece('note')).toMatchObject({ needsHumanReview: false });
     });
 
     it('raises nothing: a live piece that would now need an approval stays Missing', async () => {
@@ -625,6 +635,21 @@ describe.each([['AU'], ['ZZ']] as const)('translation store of market %s', (code
       expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
         status: 'draft',
         needsHumanReview: true,
+      });
+    });
+
+    it('leaves a flag that a person ended while the texts were judged', async () => {
+      storeLive('fa', 'header.search', 'جستجوی حلال', { needsHumanReview: true });
+      const hold = store.holdKey.bind(store);
+      store.holdKey = async (...args) => {
+        const row = (await store.find(market, 'fa', 'header.search'))!;
+        await store.markHumanReviewed(market, row.id, row.version);
+        return hold(...args);
+      };
+      ok(await sync());
+      expect(await store.find(market, 'fa', 'header.search')).toMatchObject({
+        status: 'needs-approval',
+        needsHumanReview: false,
       });
     });
 

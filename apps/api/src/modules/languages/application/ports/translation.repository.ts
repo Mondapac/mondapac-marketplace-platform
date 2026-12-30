@@ -89,7 +89,11 @@ export interface TranslationChange {
   readonly authorAccountId: Id<'Account'> | null;
   readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
-  readonly needsHumanReview: boolean;
+  /**
+   * Named only by a change that decides the flag. Left out, the row keeps the one it has: "Mark as reviewed"
+   * moves no version, so a flag read earlier may be out of date.
+   */
+  readonly needsHumanReview?: boolean;
   readonly at: Temporal.Instant;
 }
 

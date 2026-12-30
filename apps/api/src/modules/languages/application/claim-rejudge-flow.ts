@@ -196,9 +196,10 @@ async function takeBack(
         authorAccountId: row.authorAccountId,
         ai: verdict.ai,
         approvedByAccountId: null,
-        needsHumanReview:
-          row.needsHumanReview ||
-          (verdict.ai !== null && needsHumanReview({ ...key, doubts: verdict.ai.doubts })),
+        // Raised only, never taken away: a flag that somebody ended meanwhile stays as they left it.
+        ...(verdict.ai !== null && needsHumanReview({ ...key, doubts: verdict.ai.doubts })
+          ? { needsHumanReview: true }
+          : {}),
         at,
       },
       {

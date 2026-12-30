@@ -21,6 +21,7 @@ export const LANGUAGES_STATUS: Readonly<Record<string, number>> = Object.freeze(
   'languages.legal-english-changed': 409,
   'languages.legal-pages-unavailable': 503,
   'languages.native-review-done': 409,
+  'languages.publisher-cannot-sign': 409,
   'file.infected': 422,
   'file.scan-unavailable': 503,
   'file.storage-unavailable': 503,

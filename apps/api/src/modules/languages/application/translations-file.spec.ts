@@ -1063,6 +1063,31 @@ describe.each([['AU'], ['ZZ']] as const)('translation file of market %s', (code)
           expect(await flagged('cookies.body')).toBe(true);
         });
 
+        it('stays when a later AI draft of the same text asks for no review', async () => {
+          await importDrafts(['header.search', 'جستجو', { review: 'yes' }]);
+          await importDrafts(['header.search', 'بگرد']);
+          expect(await row('header.search')).toMatchObject({
+            text: 'بگرد',
+            needsHumanReview: true,
+          });
+        });
+
+        it('does not come back with an approval that read the text before it ended', async () => {
+          await importDrafts(['checkout.agree-order', 'با شرایط موافقید']);
+          const find = store.find.bind(store);
+          store.find = async (...args) => {
+            store.find = find;
+            const read = (await find(...args))!;
+            await store.markHumanReviewed(market, read.id, read.version);
+            return read;
+          };
+          ok(await approve('checkout.agree-order', 1));
+          expect(await row('checkout.agree-order')).toMatchObject({
+            status: 'reviewed',
+            needsHumanReview: false,
+          });
+        });
+
         it('ends with a person who writes other words, and not with the same ones', async () => {
           await importDrafts(['header.search', 'جستجو', { review: 'yes' }]);
           ok(await approve('header.search', 1));

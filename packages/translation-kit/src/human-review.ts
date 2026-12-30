@@ -8,6 +8,8 @@ import type { DraftDoubt } from './draft-checks';
  *
  * An entry that ends with a dot covers every key below it; any other entry is one key. A new text of
  * this sort adds its key here in the same pull request; taking one away needs a security review.
+ * The flag is set when a text is saved: a key added here for a text that already has an AI translation needs
+ * a migration that flags the stored rows, as `20261225195000_languages_needs_human_review` does.
  */
 export const HUMAN_REVIEW_KEYS: readonly string[] = [
   // Legal pages, consent and declarations.
@@ -16,7 +18,7 @@ export const HUMAN_REVIEW_KEYS: readonly string[] = [
   'account.auth.code.start-note',
   'account.auth.code.welcome.agree',
   'account.auth.social-agree',
-  'account.food.consent-2',
+  'account.food.',
   'checkout.agree-account',
   'checkout.agree-order',
   'consent.',
@@ -24,6 +26,8 @@ export const HUMAN_REVIEW_KEYS: readonly string[] = [
   'info-page.english-only',
   'info-page.english-only-links',
   'popup.sign-up.agree',
+  // What a buyer with an allergy or a diet relies on.
+  'product.food.',
   'review-policy.',
   'sell.form.privacy-notice',
   'sell.form.terms-later',

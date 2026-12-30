@@ -324,7 +324,8 @@ export async function writeText(
             authorAccountId,
             ai,
             approvedByAccountId: null,
-            needsHumanReview,
+            // The same words saved again are no edit and decide nothing about the flag.
+            ...(ai === null && sameWords(existing.text, request.text) ? {} : { needsHumanReview }),
             at: now,
           },
           revision,
@@ -609,7 +610,10 @@ export function approvalEntry({
   });
 }
 
-/** What an approval makes of a text. The first of two people takes an AI draft over as its author. */
+/**
+ * What an approval makes of a text. The first of two people takes an AI draft over as its author. No approval
+ * is the specialist's look, so it says nothing of the flag "Needs human review" (ADR-0068 decision 5).
+ */
 export function approvedState({ key, existing, sensitive }: Approval, adminId: Id<'Account'>) {
   const first = existing.ai !== null && needsTwoPeople(key.key);
   return {
@@ -618,8 +622,6 @@ export function approvedState({ key, existing, sensitive }: Approval, adminId: I
     authorAccountId: first ? adminId : existing.authorAccountId,
     ai: first ? null : existing.ai,
     approvedByAccountId: first ? null : adminId,
-    // No approval is the specialist's look: the flag stays (ADR-0068 decision 5).
-    needsHumanReview: existing.needsHumanReview,
   };
 }
 

@@ -41,6 +41,8 @@ for (const scheme of ['light', 'dark']) {
     for (const step of process.env.STEPS?.split(',') ?? [
       'list',
       'empty',
+      'reviewed',
+      'download',
       'file-ai',
       'file-ai-saved',
       'file-person',
@@ -58,7 +60,18 @@ for (const scheme of ['light', 'dark']) {
         scheme,
       );
       if (step === 'list') await page.getByText('Pay {amount}').first().waitFor();
-      else await page.getByRole('heading', { level: 1 }).waitFor();
+      else if (step === 'reviewed') {
+        await page
+          .getByRole('button', { name: /Actions for By placing/ })
+          .first()
+          .click();
+        await page.getByRole('menuitem', { name: 'Mark as reviewed…' }).click();
+        await page.getByRole('dialog').waitFor();
+      } else if (step === 'download') {
+        await page.getByRole('button', { name: 'Translator file' }).first().click();
+        await page.getByRole('menuitem', { name: /Download translator file/ }).click();
+        await page.getByRole('switch').waitFor();
+      } else await page.getByRole('heading', { level: 1 }).waitFor();
       if (step.startsWith('file-')) {
         await page.locator('input[type="file"]').setInputFiles({
           name: 'site-drafts-fa-2026-12-26-v3.xlsx',
