@@ -530,10 +530,21 @@ describe.each([
     expect(saved.blockedFields).toEqual(['about.text']);
   });
 
-  it('syncs the published texts for translation and serves reviewed ones', async () => {
-    expect(await value(run(SyncStorefrontFooterTexts, system))).toEqual({
-      code: 'storefront.footer-texts-skipped',
+  it('translates the default footer that buyers see before the first publish', async () => {
+    expect(await value(run(SyncStorefrontFooterTexts, system))).toMatchObject({
+      code: 'storefront.footer-texts-synced',
     });
+    expect(synced[0]).toMatchObject({ prefix: 'page.footer.' });
+    expect(synced[0]!.texts.map((entry) => entry.key)).toContain('page.footer.about');
+    translations = { fa: { 'page.footer.about': 'فروشندگان محلی' } };
+    expect(await publicFooter('fa')).toMatchObject({
+      version: 0,
+      language: 'fa',
+      about: { text: 'فروشندگان محلی' },
+    });
+  });
+
+  it('syncs the published texts for translation and serves reviewed ones', async () => {
     const next = clone(DEFAULT_FOOTER) as {
       trustBar: { items: { shown: boolean; title: string }[] };
       columns: { links: { shown: boolean }[] }[];

@@ -938,9 +938,9 @@ Changed: one grouped query for the whole list of emails. Null when it cannot be 
 - Publishing goes through `changeLanguageState` and `changePanelLanguageState`, once per surface. The system
   passes `withoutNativeReview` and the audit row says `nativeReviewed: false`. "Pages seen" of a panel comes from
   `releaseCheck` in the file: who looked at which pages, in words. Without it no panel is published.
-- `order.beforeLegalPages` is null: the site's languages wait for the four legal pages and the sign-off. When the owner says
-  in words that they go live before, his words stand there, and only an order of the system may pass that one
-  check. The audit row says `legalPagesSigned: false`. An admin cannot do this.
+- `order.beforeLegalPages` holds the owner's decision of 30 December 2026: the site's languages go live before the
+  four legal pages, which stay in English and unsigned. Only an order of the system may pass that one check;
+  with null there the languages wait for the pages. The audit row says `legalPagesSigned: false`. An admin cannot do this.
 - The names of the fixed lists (categories, attributes, values, countries) come from
   `config/catalog-seed/names/AU.<language>.json` through the catalog job `catalog.add-starting-names`. It gives
   each name once, as a revision of the kind `seed`; a name that an admin changed or took away stays so. It waits

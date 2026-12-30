@@ -70,7 +70,8 @@ entry turns live in the same change. A column with no live link is left out.
   Market; payload: the version). Storefront's own subscriber `storefront.sync-footer-texts` (no inbox)
   re-reads the published footer and hands its visible texts to languages under `page.footer.`
   (`trust.<id>.title|short|text`, `about`, `columns.<id>.title`, `links.<id>.label`), as ICU literals.
-  Hidden items and links are not sent.
+  Hidden items and links are not sent. The worker job `storefront.sync-default-footer-texts` (at start, then hourly)
+  does the same for the Market's default footer, which buyers see until the first publish.
 
 ## Routes
 

@@ -104,8 +104,8 @@ panel in twelve languages beside English, ten of them new. Four things in ADR-00
      approval, because the owner ordered them live. The rows name that order (`approved_by_order`) and never
      a person: no account, no translator and no reader is recorded for something that nobody did. The gate is not skipped: a
      language is published only when it is green, the look at the panels' pages may come from a check that
-     the release's authors made and described, and the native review is recorded as missing. The legal pages
-     stay required unless the owner says in words that the site's languages go live before them. What a
+     the release's authors made and described, and the native review is recorded as missing. The four legal
+     pages stay required for an admin; the owner decided that the starting languages go live before them. What a
      person wrote, approved, turned off or removed is never touched.
    - Only the platform's own fixed texts may go to a model, never a text or data of a customer or a
      seller. For the product's own calls these texts are a new data category, `platform-text`: the

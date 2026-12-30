@@ -552,7 +552,7 @@ export async function viewPublicFooter(
     };
     const language = input?.language;
     let translated: Readonly<Record<string, string>> | null = null;
-    if (typeof language === 'string' && LANGUAGE.test(language) && version > 0) {
+    if (typeof language === 'string' && LANGUAGE.test(language)) {
       translated = await deps.pageTranslations.texts(context, language, FOOTER_TEXT_PREFIX);
     }
     const used = translated !== null && Object.keys(translated).length > 0;
@@ -568,7 +568,7 @@ export async function viewPublicFooter(
 
 export type FooterTextsOutcome =
   | { readonly code: 'storefront.footer-texts-synced'; readonly texts: number }
-  /** Nothing published yet (or the row cannot be read): nothing to translate. */
+  /** The footer could not be read: nothing changes. */
   | { readonly code: 'storefront.footer-texts-skipped' };
 
 export type FooterTextsFailure =
@@ -577,24 +577,24 @@ export type FooterTextsFailure =
   | { readonly code: 'storefront.footer-translation-refused' };
 
 /**
- * The handler `storefront.sync-footer-texts`: reads the current published footer (not the one
- * the event names, so a late or repeated delivery converges on what buyers read) and makes its
- * visible texts the footer's translatable texts (`page.footer.*`). Rule `system`.
+ * The handler `storefront.sync-footer-texts`: reads the footer that buyers read now (the
+ * published one, not the one the event names; the Market's default footer before the first), so a
+ * late or repeated run converges, and makes its visible texts the footer's translatable texts (`page.footer.*`). Rule `system`.
  */
 export async function syncFooterTexts(
   deps: FooterDependencies,
   context: CallContext,
 ): Promise<Result<FooterTextsOutcome, FooterTextsFailure>> {
   if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
-  const read = await deps.unitOfWork.run<FooterDocument | null, never>(
+  const read = await deps.unitOfWork.run<FooterDocument, never>(
     context.market,
     async () => {
       const live = await livePublished(deps, context.market);
-      return ok(live?.document ?? null);
+      return ok(live?.document ?? deps.footerDefaults.forMarket(context.market));
     },
     { readOnly: true },
   );
-  if (!read.ok || read.value === null) return ok({ code: 'storefront.footer-texts-skipped' });
+  if (!read.ok) return ok({ code: 'storefront.footer-texts-skipped' });
   const texts = footerTextsOf(read.value);
   const answer = await deps.pageTranslations.sync(context, FOOTER_TEXT_PREFIX, texts);
   if (!answer.ok) {

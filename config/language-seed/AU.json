@@ -10,39 +10,25 @@
       "هندی رو هم جزو منتشر شده ها بذار"
     ],
     "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only.",
-    "beforeLegalPages": null
+    "beforeLegalPages": "On 2026-12-30T14:22:52Z the owner chose the option «همین حالا منتشر شود» on a card that asked whether the site's languages go live before the legal pages. The words are the option's label, he did not type them. The legal pages stay in English and unsigned."
   },
   "releaseCheck": null,
   "languages": [
     {
       "language": "fa",
-      "surfaces": [
-        "site",
-        "seller-panel",
-        "admin-panel"
-      ]
+      "surfaces": ["site", "seller-panel", "admin-panel"]
     },
     {
       "language": "ar",
-      "surfaces": [
-        "site",
-        "seller-panel",
-        "admin-panel"
-      ]
+      "surfaces": ["site", "seller-panel", "admin-panel"]
     },
     {
       "language": "zh",
-      "surfaces": [
-        "site",
-        "seller-panel"
-      ]
+      "surfaces": ["site", "seller-panel"]
     },
     {
       "language": "hi",
-      "surfaces": [
-        "site",
-        "seller-panel"
-      ]
+      "surfaces": ["site", "seller-panel"]
     }
   ]
 }

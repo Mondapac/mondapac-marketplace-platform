@@ -24,7 +24,7 @@ An Australian site starts with English, Persian, Arabic, Simplified Chinese and 
 - on the website and in the seller panel: all four;
 - in the admin panel: Persian and Arabic.
 
-If a check is not done, the language waits as a **Draft** and the worker tries again. Open the language to see which check is left. The website also waits for the four legal pages.
+If a check is not done, the language waits as a **Draft** and the worker tries again. Open the language to see which check is left. The website's starting languages do not wait for the four legal pages: those pages stay in English. A language that you add yourself does wait for them.
 
 Texts that a specialist should look at later have the mark **Needs human review** in [Translations](/admin/content/translations/). What you write, approve, turn off or remove yourself is never changed by an update.
 

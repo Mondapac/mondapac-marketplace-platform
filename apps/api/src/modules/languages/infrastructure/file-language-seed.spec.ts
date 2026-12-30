@@ -1,7 +1,7 @@
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { recheckDraft } from '@mondapac/translation-kit';
+import { fingerprintOf, recheckDraft } from '@mondapac/translation-kit';
 import { MANIFEST } from '@mondapac/translation-kit/manifest';
 import { judgeSave } from '../application/judge';
 import { supportedLanguage } from '../domain/supported-languages';
@@ -37,6 +37,35 @@ describe('the checked-in starting languages', () => {
 
   it('start no other Market', () => {
     expect(source.forMarket({ marketId: 'ZZ' } as never)).toBeNull();
+  });
+
+  it('hold every text of the default footer, which buyers see on a new installation', () => {
+    const file = path.resolve(
+      __dirname,
+      '../../../../../../config/storefront-footer-defaults/AU.json',
+    );
+    const { trustBar, about, columns } = (
+      JSON.parse(readFileSync(file, 'utf8')) as {
+        document: {
+          trustBar: { items: { title: string; shortTitle: string; text: string }[] };
+          about: { text: string };
+          columns: { title: string; links: { label: string }[] }[];
+        };
+      }
+    ).document;
+    const english = [
+      ...trustBar.items.flatMap(({ title, shortTitle, text }) => [title, shortTitle, text]),
+      about.text,
+      ...columns.flatMap(({ title, links }) => [title, ...links.map(({ label }) => label)]),
+    ];
+    for (const { language } of seed.languages) {
+      const texts = source.texts(language, 'page');
+      const missing = english.filter(
+        // The English of a page is an ICU literal: its apostrophes are doubled.
+        (text) => texts.find('page.footer', fingerprintOf(text.replaceAll("'", "''"))) === null,
+      );
+      expect([language, missing]).toEqual([language, []]);
+    }
   });
 
   // One test per language and place, so that a long file is not one long test.
@@ -100,7 +129,10 @@ describe('a file of the starting languages', () => {
   it('gives a key its own words, and every other key those of its English', () => {
     const source = new FileLanguageSeedSource(directoryWith({ 'texts/fa.site.json': texts() }));
     const found = source.texts('fa', 'site');
-    expect(found.find('a.b', 'aaaaaaaaaaaa')).toMatchObject({ text: 'یکِ دیگر', doubts: ['claim'] });
+    expect(found.find('a.b', 'aaaaaaaaaaaa')).toMatchObject({
+      text: 'یکِ دیگر',
+      doubts: ['claim'],
+    });
     expect(found.find('c.d', 'aaaaaaaaaaaa')).toMatchObject({ text: 'یک', doubts: [] });
     // The key's English moved: its own words were for the old one.
     expect(found.find('a.b', 'bbbbbbbbbbbb')).toMatchObject({ text: 'دو' });

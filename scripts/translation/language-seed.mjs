@@ -158,8 +158,7 @@ async function readDrafts(file, language) {
           model: cell(row, 'Model'),
           run: cell(row, 'Run'),
           doubts: check.filter((code) => kit.DRAFT_DOUBTS.includes(code)),
-          review:
-            check.includes('human-only') || cell(row, 'Needs human review').trim() === 'yes',
+          review: check.includes('human-only') || cell(row, 'Needs human review').trim() === 'yes',
         },
       ]);
     });
@@ -197,13 +196,17 @@ async function add(code, files) {
     const standing = readTexts(code, kind);
     const rows = new Map();
     if (kind === 'page') {
+      // No file of a page names its keys here: a text that stands by its English gets a key of its own.
+      const renewed = new Set([...added.values()].map(({ fingerprint }) => fingerprint));
+      for (const [fingerprint, row] of standing.byEnglish) {
+        if (!renewed.has(fingerprint)) rows.set(`page.text.${fingerprint}`, row);
+      }
       for (const [key, row] of standing.byKey) rows.set(key, row);
     } else {
       for (const { key, kind: its, fingerprint } of MANIFEST.keys) {
         if (its !== kind) continue;
         const own = standing.byKey.get(key);
-        const row =
-          own?.fingerprint === fingerprint ? own : standing.byEnglish.get(fingerprint);
+        const row = own?.fingerprint === fingerprint ? own : standing.byEnglish.get(fingerprint);
         if (row !== undefined) rows.set(key, row);
       }
     }
