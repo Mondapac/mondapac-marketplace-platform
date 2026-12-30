@@ -187,6 +187,8 @@ it('maps every refusal code of the ordering use cases to its exact status', () =
     'ordering.cart-not-ready': 409,
     'conflict.retry': 409,
     'request.throttled': 429,
+    'ordering.carrier-delivery-active': 409,
+    'ordering.carrier-try-open': 409,
     'ordering.check-unavailable': 503,
     'ordering.counter-screen-off': 409,
     'ordering.delivery-quote-changed': 409,

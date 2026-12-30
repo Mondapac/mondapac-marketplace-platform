@@ -1697,6 +1697,26 @@ export class PrismaOrderRepository implements OrderRepository {
     return updated.count === 0 ? 'stale' : 'saved';
   }
 
+  async replaceAttention(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+    next: DeliveryAttention,
+  ) {
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        deliveryAttention: expected,
+        fulfilment: { in: ['to-ship', 'shipped'] },
+        // A courier may hold a delivery of a part cancelled meanwhile: an admin must see that.
+        ...(next === 'carrier-unknown' ? {} : { cancelledAt: null }),
+      },
+      data: { deliveryAttention: next },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
+  }
+
   async saveCarrierProblem(market: MarketContext, sellerOrder: SellerOrder) {
     if (sellerOrder.deliveryAttention === null) return 'stale';
     const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({

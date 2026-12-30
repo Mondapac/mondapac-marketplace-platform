@@ -38,6 +38,12 @@ export interface CarrierPolicy {
    */
   realTimeCarrier(market: MarketContext): RealTimeCarrierSettings | null;
 
+  /**
+   * Whether this server knows which couriers are on and holds their keys. False only just after it
+   * started, until both were read once: a courier seen as off then may be on, so a booking waits.
+   */
+  couriersKnown(market: MarketContext): boolean;
+
   /** The parcel every booking assumes until offers carry their own sizes. */
   parcelDefaults(market: MarketContext): ParcelDefaults;
 

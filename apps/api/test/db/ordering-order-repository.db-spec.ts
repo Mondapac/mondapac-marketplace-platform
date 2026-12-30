@@ -2151,6 +2151,29 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(read?.sellerOrders[0]?.deliveryAttention).toBe('no-carrier');
     });
 
+    it('replaces a note only while it stands; on a cancelled part only by "nobody knows"', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      const part = order.sellerOrders[0]!;
+      await value(market, () =>
+        repository.saveAttention(market, { ...part, deliveryAttention: 'no-carrier' }),
+      );
+      const replace = (from: 'no-carrier' | 'carrier-unknown', to: typeof from, where = market) =>
+        value(where, () => repository.replaceAttention(where, part.id, from, to));
+      expect(await replace('carrier-unknown', 'no-carrier')).toBe('stale');
+      expect(await replace('no-carrier', 'carrier-unknown', other)).toBe('stale');
+      expect(await replace('no-carrier', 'carrier-unknown')).toBe('saved');
+      expect(await replace('carrier-unknown', 'no-carrier')).toBe('saved');
+
+      await sql.query(
+        "UPDATE ordering.seller_orders SET cancelled_at = $2, cancel_kind = 'admin' WHERE id = $1",
+        [part.id, new Date(T0.epochMilliseconds)],
+      );
+      // A courier may hold the delivery of a part that was cancelled meanwhile.
+      expect(await replace('no-carrier', 'carrier-unknown')).toBe('saved');
+      expect(await replace('carrier-unknown', 'no-carrier')).toBe('stale');
+    });
+
     it('saves a carrier problem on a shipped seller order, replaces an earlier one and keeps other reasons', async () => {
       const order = newOrder();
       await value(market, () => repository.insert(market, order));

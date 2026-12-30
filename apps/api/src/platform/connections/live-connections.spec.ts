@@ -394,6 +394,20 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       expect(seen()).toBe('panel:panel-key-2');
     });
 
+    it('says "asked again" for a change it cannot read, also over a set that cannot be opened', async () => {
+      await write(ONE, 'saved', 'panel-key-1');
+      vault = new ConnectionVault(new FileKeyWrapper(randomBytes(32)), 'file');
+      live = make();
+      await live.refresh();
+      const state = () => live.stateOf(market.marketId, 'one');
+      expect(state()).toMatchObject({ reason: 'unreadable' });
+      expect(state()).not.toHaveProperty('retrying');
+      await write(ONE, 'replaced', 'panel-key-2');
+      jest.spyOn(vault, 'open').mockRejectedValue(new Error('timeout'));
+      await live.refresh();
+      expect(state()).toMatchObject({ source: 'none', retrying: true });
+    });
+
     it('does not keep a leaked set, or one that is no longer kept for a restore', async () => {
       await write(ONE, 'saved', 'panel-key-1');
       await live.refresh();
@@ -405,6 +419,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       await live.refresh();
       expect(seen()).toBe('unreadable');
       expect(seen()).not.toContain('server');
+      expect(live.stateOf(market.marketId, 'one')).toMatchObject({ retrying: true });
     });
   });
 
@@ -414,6 +429,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     live = make();
     await live.refresh();
     expect(seen()).toBe('unreadable');
+    expect(live.stateOf(market.marketId, 'one')).not.toHaveProperty('retrying');
     vault = new ConnectionVault(null, 'none');
     live = make();
     await live.refresh();

@@ -394,6 +394,27 @@ describe.each([['AU'], ['ZZ']] as const)('MondapacDriveCarrier in market %s', (c
     expect(drive.seen).toHaveLength(2);
   });
 
+  it('answers unavailable when the key is refused after a try that may have booked, never after a 429', async () => {
+    for (const status of [401, 403]) {
+      drive.script.push({ status: 503 }, { status });
+      expect(await carrier.book(market, request)).toEqual({
+        ok: false,
+        error: { code: 'carrier.unavailable' },
+      });
+    }
+    drive.script.push({ status: 429 }, { status: 401 });
+    expect(await carrier.book(market, request)).toEqual({
+      ok: false,
+      error: { code: 'carrier.unauthorized' },
+    });
+    // A refusal still says that nothing is booked: Drive would have answered the first booking.
+    drive.script.push({ status: 503 }, { status: 422 });
+    expect(await carrier.book(market, request)).toEqual({
+      ok: false,
+      error: { code: 'carrier.refused' },
+    });
+  });
+
   it('gives up an attempt after the timeout', async () => {
     carrier = build({ timeoutMs: 100, maxAttempts: 1 });
     drive.script.push('hang');

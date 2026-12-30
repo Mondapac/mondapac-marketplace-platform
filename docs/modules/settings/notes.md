@@ -715,9 +715,18 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   (`CarrierGateway.reachable`), so a parcel on its way is never lost.
 - **An earlier try stays open:** when a courier may hold a booking (a timeout) and is then switched off, the answer is `unknown`, never
   `no-carrier`, and nobody else is asked, so no paid delivery is lost or doubled. A stored quote of a courier that is off is not used.
-- **Until the first read of the switches every courier is off**, whatever the file says.
-- **Before the first courier is turned on:** FE-20261227-carrier-unknown-not-booked, FE-20261227-carrier-book-retry-inside-call,
-  FE-20261227-couriers-off-before-first-read.
+- **Until the first read of the switches every courier is off**, whatever the file says. A booking then answers
+  `shipping.carrier-unavailable` and is tried again, never `no-carrier` (`CarrierPolicy.couriersKnown`); the same while a courier that is on
+  waits for the first read of its keys (`starting`).
+- **An unanswered try, then a refusal of the key** in the same call is `carrier.unavailable` (Mondapac Drive, DoorDash), and so is a DoorDash
+  409 whose delivery cannot be read back: the first try may have booked, so no other courier is asked.
+  The same in a later call: whatever a courier that never answered says when it is asked again, a refusal too, no
+  other courier is asked; an admin asks the courier.
+- **"The courier has no booking for it"** (Mark as checked on `carrier-unknown`, reason `not-booked`): shipping forgets the unanswered try
+  (`shipping.clear-carrier-attempt`), then the part becomes `no-carrier` and an admin can book another courier.
+  The server first names the courier that never answered and when it was asked (`ordering.carrier-try-open`), and the
+  admin confirms for that one try; another try in its place is named again. The forgotten try is in the audit trail
+  (`shipping.carrier-attempt.clear`).
 - **On is not enough:** without keys a courier is still not offered (`courier-keys.ts`). A revert never turns one on.
 
 ### Stripe, test mode (PR 7, 2026-12-27)
