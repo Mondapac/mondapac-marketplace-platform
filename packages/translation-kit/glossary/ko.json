@@ -52,7 +52,7 @@
   "Packing slip": ["포장 명세서"],
   "Order reference": ["주문 번호"],
   "Store hours": ["영업시간"],
-  "Price": ["가격", "배송비"],
+  "Price": ["가격"],
   "Special price": ["특가"],
   "Payment": ["결제"],
   "Card": ["카드"],

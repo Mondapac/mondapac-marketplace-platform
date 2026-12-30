@@ -298,16 +298,18 @@ const MALAY_CONFIRMED =
   '(?:pesanan|pembayaran|bayaran|bayaran balik|e-mel|emel|alamat|akaun|nombor telefon|tempahan|penghantaran|kata laluan)';
 const MALAY_BETWEEN = '(?:(?:anda|ini|saya|telah|sudah|belum|tidak|berjaya)\\s+){0,3}';
 /**
- * "Verified buyer", "verified purchase", an identity that is confirmed. Behind another noun they say
- * whose thing it is ("Produk pembeli disahkan", a buyer's product that is certified), so they count only
- * at the start of the text or a sentence, or behind one of these small words.
+ * "Verified buyer", "verified purchase", an identity that is confirmed. Malay leaves out "by" and puts
+ * the owner behind the thing, so words before or after can make a certificate of it ("Produk pembeli
+ * disahkan", "Pembelian disahkan mufti"). Only these whole phrases count, from the start of a sentence
+ * to its end; anything else stays a claim.
  */
-const MALAY_VERIFIED = '(?:pembeli|pembelian|identiti)';
-const MALAY_LEAD =
-  '(?:^|[.!?:;(\\n"“•·|]|(?<!\\p{L})(?:oleh|hanya|sebagai|seorang|semua|setiap))\\s*';
-/** What makes a certificate of it again: "confirmed as", "confirmed by" anyone but the two sides. */
-const MALAY_NOT_AFTER =
-  '(?!\\s+(?:patuh|sebagai|selamat)(?!\\p{L}))(?!\\s+oleh\\s+(?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))';
+const MALAY_SENTENCE = '(?:^|[.!?\\n])\\s*';
+const MALAY_VERIFIED =
+  `(?:${MALAY_SENTENCE}["“(]?(?:(?:hanya|seorang)\\s+)?(?:pembeli|pembelian|identiti)` +
+  `|${MALAY_SENTENCE}(?:semua|setiap)\\s+pembeli` +
+  '|(?<!\\p{L})ulasan\\s+oleh\\s+pembeli' +
+  '|(?<!\\p{L})saya\\s+sebagai\\s+["“]?pembeli)';
+const MALAY_VERIFIED_END = '(?=["”)]?\\s*(?:$|[.!?\\n])|\\s+boleh\\s+menulis\\s+ulasan(?!\\p{L}))';
 const ITALIAN_MONEY = '(?:rimborso|importo|somma|pagamento|credito|bonifico|saldo)';
 const ITALIAN_ACCOUNT = '(?:conto|saldo|credito|portafoglio|carta)';
 
@@ -364,14 +366,16 @@ export const CERTIFIED_THINGS: Readonly<Record<string, readonly string[]>> = {
 export const ORDINARY_WORDS: Readonly<Record<string, readonly string[]>> = {
   // "Confirmed": an order, a payment, an address; or the whole text, as a status.
   ms: [
-    `(?<=(?<!\\p{L})${MALAY_CONFIRMED}\\s+${MALAY_BETWEEN})disahkan(?!\\p{L})${MALAY_NOT_AFTER}`,
-    `(?<=${MALAY_LEAD}(?<!\\p{L})${MALAY_VERIFIED}\\s+${MALAY_BETWEEN})disahkan(?!\\p{L})${MALAY_NOT_AFTER}`,
+    `(?<=(?<!\\p{L})${MALAY_CONFIRMED}\\s+${MALAY_BETWEEN})disahkan(?!\\p{L})(?!\\s+(?:patuh|sebagai|selamat)(?!\\p{L}))(?!\\s+oleh\\s+(?!(?:penjual|pembeli|anda|kami)(?!\\p{L})))`,
+    `(?<=${MALAY_VERIFIED}\\s+${MALAY_BETWEEN})disahkan${MALAY_VERIFIED_END}`,
     String.raw`^\s*disahkan[.!]?\s*$`,
     String.raw`(?<!\p{L})susunan(?!\p{L})`,
   ],
   // "I, me": one of the readings of the check takes an a for an e, and "eko" is a claim. Beside a
-  // hyphen it may be that claim disguised ("ako-friendly").
-  fil: [String.raw`(?<![\p{L}\p{M}\p{N}\p{Pd}])ako(?![\p{L}\p{M}\p{N}\p{Pd}])`],
+  // joining sign, or before "friendly", it may be that claim disguised ("ako-friendly").
+  fil: [
+    String.raw`(?<![\p{L}\p{M}\p{N}\p{Pd}_/&+−⁃])ako(?![\p{L}\p{M}\p{N}]|\s*[\p{Pd}_/&+−⁃]|\s+friendly)`,
+  ],
   // "Credited" (money put on an account); "vegetable oil" and "vegetable stock".
   it: [
     String.raw`(?<!\p{L})accredit(?:o|eremo)(?!\p{L})`,
