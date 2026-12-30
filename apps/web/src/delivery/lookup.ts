@@ -10,8 +10,9 @@ import { addressLine } from './geo.ts';
 
 /**
  * The address lookup behind the Deliver to modal. `liveLookup` asks the API
- * (its address search is Mapbox) and its delivery area; `sampleLookup` answers from
- * sample places when the lookup is not configured (local demo, tests, CI).
+ * (its address search is Mapbox) and its delivery area; `typedLookup` asks only the delivery area,
+ * while no address search is connected and the buyer types suburb and postcode; `sampleLookup`
+ * answers from sample places without an API (local demo, tests, CI).
  */
 export interface AddressLookup {
   /** Addresses and suburbs matching what the buyer typed, best first (closer to `near` first). */
@@ -186,15 +187,28 @@ export function liveLookup(deps: LiveDeps): AddressLookup {
       const kept = await ask('keep', { q: addressLine(place) }, placeOf).catch(() => null);
       return kept !== null && kept.street !== '' ? kept : null;
     },
-    async delivers(postcode) {
-      try {
-        const answer = await deps.area(postcode);
-        if (answer.kind === 'in') return true;
-        if (answer.kind === 'out') return false;
-        return null;
-      } catch {
-        return null;
-      }
-    },
+    delivers: (postcode) => deliversOf(deps, postcode),
+  };
+}
+
+/** The API's yes or no for a postcode; null when it did not say. */
+async function deliversOf({ area }: LiveDeps, postcode: string): Promise<boolean | null> {
+  try {
+    const { kind } = await area(postcode);
+    return kind === 'in' ? true : kind === 'out' ? false : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The API is on but no address search is connected: nothing is looked up, the area is asked. */
+export function typedLookup(deps: LiveDeps): AddressLookup {
+  return {
+    search: () => Promise.resolve([]),
+    suburbAt: () => Promise.resolve(null),
+    addressAt: () => Promise.resolve(null),
+    locate: () => Promise.resolve(null),
+    keep: () => Promise.resolve(null),
+    delivers: (postcode) => deliversOf(deps, postcode),
   };
 }

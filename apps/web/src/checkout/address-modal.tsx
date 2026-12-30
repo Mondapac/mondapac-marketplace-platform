@@ -47,7 +47,7 @@ import {
 // address, or add one by search, on the map, with the device location or by hand. A centred
 // dialog (controls beside the map), a full screen on a phone with the map on top. The search and
 // the map are the Deliver to modal's; without a live lookup (API on, Mapbox off) there is neither
-// and the address is typed.
+// and the address is typed. Without a map token there is only the search.
 
 const NARROW = '(max-width: 760px)';
 /** How long the pin rests before its address is asked: a drag is many moves, one question. */
@@ -97,6 +97,9 @@ export function AddressModal({
   const { deliverTo, deliverGuess } = useStore();
   const { locator } = source;
   const canSearch = locator.live === true || locator.addresses.length > 0;
+  const map = canSearch ? locator.map : undefined;
+  const [mapFailed, setMapFailed] = useState(false);
+  const mapShown = map !== undefined && !mapFailed;
   const lookup = useMemo(
     () => (locator.live ? liveLookup({ area: deliveryAreaFor }) : sampleLookup(locator)),
     [locator],
@@ -119,7 +122,7 @@ export function AddressModal({
   const chosen = addresses.find((a) => a.id === pending);
   /** Where each address looked at stands on the map; null when it was not found. */
   const [spots, setSpots] = useState<Readonly<Record<string, GeoPoint | null>>>({});
-  const lookFor = view === 'list' && canSearch && chosen && !(chosen.id in spots) ? chosen : null;
+  const lookFor = view === 'list' && mapShown && chosen && !(chosen.id in spots) ? chosen : null;
   useEffect(() => {
     if (lookFor === null) return;
     let current = true;
@@ -504,7 +507,9 @@ export function AddressModal({
       </div>
     </>
   );
-  const privacy = canSearch ? <p className="lmpriv">{t('address-privacy')}</p> : null;
+  const privacy = canSearch ? (
+    <p className="lmpriv">{t(map ? 'address-privacy' : 'address-privacy-no-map')}</p>
+  ) : null;
   const spot = chosen ? spots[chosen.id] : undefined;
 
   let body: ReactNode;
@@ -555,7 +560,7 @@ export function AddressModal({
         <p className="acst" role="status">
           {shown.length === 0
             ? t('dialog-no-match')
-            : spot === null
+            : mapShown && spot === null
               ? t('address-not-on-map')
               : null}
         </p>
@@ -738,7 +743,7 @@ export function AddressModal({
       <div className="lmscrim" onClick={back} />
       <div className="lmbox">
         <div
-          className={`lmdlg${canSearch ? '' : ' nomap'}${view === 'find' ? ' find' : ''}`}
+          className={`lmdlg${map ? '' : ' nomap'}${view === 'find' ? ' find' : ''}`}
           ref={dialog}
           role="dialog"
           aria-modal="true"
@@ -801,14 +806,13 @@ export function AddressModal({
               )}
             </div>
           </form>
-          {canSearch ? (
+          {map ? (
             <DeliveryMap
-              map={locator.map}
+              map={map}
+              onFailed={() => setMapFailed(true)}
               areaName={area.areaName ?? td('our-area')}
               boundary={area.boundary}
               credit={area.outline?.credit}
-              bounds={area.bounds}
-              labels={locator.suburbs}
               point={mapPoint}
               pin={
                 view === 'list'

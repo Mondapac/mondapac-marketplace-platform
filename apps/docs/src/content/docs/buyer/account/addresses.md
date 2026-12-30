@@ -23,7 +23,7 @@ Your delivery location decides which stores and delivery methods you see. You ca
 ## Set where we deliver
 
 1. Select **Deliver to**.
-2. Type your street, suburb or postcode and choose the right line. You can also select **Use my current location**, or put the pin on the map.
+2. Type your street, suburb or postcode and choose the right line. You can also select **Use my current location**, or put the pin on the map. If there is no search, type your suburb and postcode.
 3. Read what the window says about the place. It is "We deliver to this area" or "We do not deliver here yet."
 4. Select **Confirm location**.
 

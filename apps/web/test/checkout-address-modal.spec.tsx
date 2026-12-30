@@ -9,6 +9,7 @@ import { missingFields, emptyAddress, storable, withUnit } from '../src/checkout
 import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_CART_SOURCE, SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 import { SAMPLE_DELIVERY_LOCATOR } from '../src/storefront/sample-delivery.ts';
+import { MAP } from './fake-delivery-map.tsx';
 import type {
   CheckoutSource,
   DeliveryAreaAnswer,
@@ -26,6 +27,7 @@ const { deliveryAreaFor, deliveryOptionsFor, payOrder } = vi.hoisted(() => ({
   payOrder: vi.fn(),
 }));
 vi.mock('../src/checkout/actions.ts', () => ({ deliveryAreaFor, deliveryOptionsFor, payOrder }));
+vi.mock('../src/delivery/mapbox-map.tsx', () => import('./fake-delivery-map.tsx'));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
@@ -81,7 +83,7 @@ afterEach(() => {
 const LIVE: CheckoutSource = {
   ...SAMPLE_CHECKOUT,
   areaCheck: 'api',
-  locator: { ...SAMPLE_DELIVERY_LOCATOR, live: true },
+  locator: { ...SAMPLE_DELIVERY_LOCATOR, live: true, map: MAP },
 };
 
 /** A synthetic Market: another currency's cart aside, its own postcodes, region and area name. */
@@ -349,7 +351,7 @@ describe('the live lookup', () => {
     await pick('80 Ruthven');
     expect((await screen.findAllByText(/We do not deliver to 4350 yet/)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'Save and deliver here' })).toBeNull();
-    expect(document.querySelector('.lmpin.out')).toBeTruthy();
+    expect((await screen.findByTestId('map')).dataset['outside']).toBe('true');
     fireEvent.click(button('Choose another address'));
     expect(screen.getByRole('combobox', { name: 'Search your address' })).toBeTruthy();
   });
@@ -360,16 +362,13 @@ describe('the live lookup', () => {
     renderCheckout(LIVE);
     openAdd();
     // No pin before the buyer sets one.
-    expect(document.querySelector<HTMLElement>('.lmpin')!.hidden).toBe(true);
-    const map = document.querySelector('.lmmap')!;
-    fireEvent.pointerDown(map, { clientX: 10, clientY: 10 });
-    fireEvent.pointerMove(map, { clientX: 20, clientY: 20 });
-    fireEvent.pointerMove(map, { clientX: 30, clientY: 30 });
-    fireEvent.pointerUp(map);
+    const map = await screen.findByTestId('map');
+    expect(map.dataset['pin']).toBe('set');
+    for (const at of [10, 20, 30]) fireEvent.click(map, { clientX: at, clientY: at });
     const street = await screen.findByLabelText('Street address');
     expect(requests('address')).toHaveLength(1);
     expect(street).toHaveProperty('value', '14 Gympie Road');
-    expect(screen.getByText('The closest address to your pin. Check the number.')).toBeTruthy();
+    expect(screen.getByText('The closest address we found. Check the number.')).toBeTruthy();
     type('Street address', '14A Gympie Road');
     type('Mobile number', '0400 111 222');
     save();
@@ -381,7 +380,7 @@ describe('the live lookup', () => {
     routes.address = () => Response.json({ place: null });
     renderCheckout(LIVE);
     openAdd();
-    fireEvent.pointerDown(document.querySelector('.lmmap')!, { clientX: 10, clientY: 10 });
+    fireEvent.click(await screen.findByTestId('map'), { clientX: 10, clientY: 10 });
     expect(
       (await screen.findAllByText('We could not find an address there.')).length,
     ).toBeGreaterThan(0);
@@ -452,10 +451,9 @@ describe('a newer choice wins', () => {
     );
     renderCheckout(LIVE);
     openAdd();
-    const map = () => document.querySelector('.lmmap')!;
+    const map = await screen.findByTestId('map');
     for (const [n, x] of [10, 60].entries()) {
-      fireEvent.pointerDown(map(), { clientX: x, clientY: 10 });
-      fireEvent.pointerUp(map());
+      fireEvent.click(map, { clientX: x, clientY: 10 });
       await waitFor(() => expect(answers).toHaveLength(n + 1));
     }
     answers[1]!(Response.json({ place: place('2 Second Street') }));
@@ -493,19 +491,30 @@ describe('the keyboard', () => {
   });
 });
 
-it('leaves a typed address alone when the map is tapped', () => {
+it('leaves a typed address alone when the map is tapped', async () => {
   renderCheckout(LIVE);
   openAdd();
   fireEvent.click(button('Enter address manually'));
   type('Street address', '1 Own Street');
-  expect(screen.queryByText(/Tap the map/)).toBeNull();
-  fireEvent.pointerDown(document.querySelector('.lmmap')!, { clientX: 10, clientY: 10 });
-  fireEvent.pointerUp(document.querySelector('.lmmap')!);
+  const map = await screen.findByTestId('map');
+  expect(map.dataset['pin']).toBe('none');
+  fireEvent.click(map, { clientX: 10, clientY: 10 });
   expect(screen.getByLabelText('Street address')).toHaveProperty('value', '1 Own Street');
   expect(screen.getByText('Filled in from your postcode.')).toBeTruthy();
 });
 
 describe('a buyer with saved addresses', () => {
+  it('looks nothing up for a map that is not there, and does not speak of one', () => {
+    renderCheckout(
+      { ...LIVE, locator: { ...SAMPLE_DELIVERY_LOCATOR, live: true } },
+      { addresses: book(2) },
+    );
+    fireEvent.click(button('Change'));
+    expect(screen.getByRole('dialog').classList.contains('nomap')).toBe(true);
+    expect(requests('places')).toHaveLength(0);
+    expect(screen.queryByText(/\bmap\b|\bpin\b/i)).toBeNull();
+  });
+
   it('shows the chosen address on the map with one search each, and still offers one not found', async () => {
     routes.places = () =>
       Response.json({
@@ -513,16 +522,14 @@ describe('a buyer with saved addresses', () => {
       });
     renderCheckout(LIVE, { addresses: book(2) });
     fireEvent.click(button('Change'));
-    const pin = () => document.querySelector<HTMLButtonElement>('.lmpin')!;
-    await waitFor(() => expect(pin().hidden).toBe(false));
+    const pin = () => screen.getByTestId('map').dataset['pin'];
     // The pin only shows the place here.
-    expect(pin().disabled).toBe(true);
-    expect(screen.queryByText(/Tap the map/)).toBeNull();
-    fireEvent.pointerDown(document.querySelector('.lmmap')!, { clientX: 10, clientY: 10 });
+    await waitFor(() => expect(pin()).toBe('view'));
+    fireEvent.click(screen.getByTestId('map'), { clientX: 10, clientY: 10 });
     expect(screen.getByRole('dialog', { name: 'Choose a delivery address' })).toBeTruthy();
     fireEvent.click(screen.getByRole('radio', { name: /Person1/ }));
     expect(await screen.findByText(/^We could not show this address on the map/)).toBeTruthy();
-    expect(pin().hidden).toBe(true);
+    expect(pin()).toBe('none');
     fireEvent.click(screen.getByRole('radio', { name: /Person0/ }));
     expect(requests('places')).toHaveLength(2);
     fireEvent.click(screen.getByRole('radio', { name: /Person1/ }));

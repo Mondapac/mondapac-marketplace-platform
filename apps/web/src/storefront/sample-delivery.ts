@@ -1,7 +1,7 @@
 import type { DeliveryLocatorSource, GeoPoint, MapBounds, Place } from './types.ts';
 
 // Sample data of the Deliver to modal, from the approved prototype (deliver-to-a-teal.html v3).
-// The map and address-lookup provider is not chosen (cost, privacy, address data), so these are
+// They stand in only while the site has no API; these are
 // made-up places on a box around Greater Brisbane, not real addresses or a real boundary.
 
 const BOUNDS: MapBounds = { north: -27.2, south: -27.75, west: 152.75, east: 153.3 };
@@ -68,7 +68,6 @@ export const SAMPLE_DELIVERY_LOCATOR: DeliveryLocatorSource = {
       ],
     ],
   },
-  bounds: BOUNDS,
   start: SUBURBS[1]!,
   addresses: ADDRESSES,
   suburbs: SUBURBS,

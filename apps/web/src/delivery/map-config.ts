@@ -18,7 +18,7 @@ const PUBLIC_TOKEN = /^pk\.[A-Za-z0-9._-]{20,400}$/u;
 const STYLE = /^mapbox:\/\/styles\/[a-z0-9_-]{1,64}\/[A-Za-z0-9_-]{1,64}$/u;
 
 /**
- * MAPBOX_MAP_TOKEN and MAPBOX_MAP_STYLE. No token: null (the modal keeps its drawn stub map). A
+ * MAPBOX_MAP_TOKEN and MAPBOX_MAP_STYLE. No token: null (the modals have no map). A
  * secret (sk.), malformed or search token, or a style without a token, throws so start-up fails.
  */
 export function parseMapConfig(env: Env): MapConfig | null {

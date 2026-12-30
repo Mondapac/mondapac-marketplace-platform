@@ -1316,7 +1316,7 @@ export interface Place {
   readonly point: GeoPoint;
 }
 
-/** The map's extent: the stubbed map draws this box. */
+/** The box around an outline. */
 export interface MapBounds {
   readonly north: number;
   readonly south: number;
@@ -1345,8 +1345,8 @@ export interface AreaOutline {
 }
 
 /**
- * What the Deliver to modal needs: the service area (ServiceArea config) and, while the map and
- * address-lookup provider is not chosen, the sample places its stubbed lookup knows.
+ * What the Deliver to modal needs: the service area (ServiceArea config), the map and address
+ * search when they are connected, and without an API the sample places its stubbed lookup knows.
  */
 export interface DeliveryLocatorSource {
   readonly area: {
@@ -1361,19 +1361,20 @@ export interface DeliveryLocatorSource {
    * every page. False or absent: the sample outline above.
    */
   readonly outlineFromApi?: boolean;
-  readonly bounds: MapBounds;
   /** Where the pin starts when the buyer has not chosen a place the lookup can find. */
   readonly start: Place;
   /** Sample only: the addresses the stubbed search finds. */
   readonly addresses: readonly Place[];
-  /** Sample only: the suburbs the stubbed reverse lookup and the map labels use. */
+  /** Sample only: the suburbs the stubbed reverse lookup uses. */
   readonly suburbs: readonly Place[];
   /**
-   * True when the address lookup is live (the API's address search and its delivery area); false or absent: the stubbed lookup on the sample places above.
+   * True when the address lookup is live (the API's address search and its delivery area). False or
+   * absent: with {@link outlineFromApi} the buyer types suburb and postcode; without it the stubbed
+   * lookup on the sample places above answers.
    */
   readonly live?: boolean;
   /**
-   * The real map (Mapbox GL JS, ADR-0048): its public token and style. Absent: the drawn stub map.
+   * The map (Mapbox GL JS, ADR-0048): its public token and style. Absent: the modals have no map.
    */
   readonly map?: { readonly token: string; readonly style: string };
 }

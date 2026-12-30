@@ -27,8 +27,8 @@ has a strict CSP (`worker-src 'self'`, no `blob:`), and the map library is large
 5. The centre, the delivery area and the bounds come from the Market's data, not from code.
 6. The pin is our own button inside the map's marker, so it keeps its accessible name and moves
    with the arrow keys. Rotation and pitch are off.
-7. Without a token, or if the map cannot start (no WebGL, chunk failure), the stub map is shown.
-   Mapbox's attribution stays visible as its terms require.
+7. Without a token, or if the map cannot start (no WebGL, chunk failure), the stub map is shown
+   (changed on 2026-12-30, see Amendments). Mapbox's attribution stays visible as its terms require.
 
 ## Consequences
 - Mapbox GL JS v2+ is under a proprietary licence and every map load counts toward Mapbox usage;
@@ -41,3 +41,8 @@ has a strict CSP (`worker-src 'self'`, no `blob:`), and the map library is large
   several Markets with different Mapbox accounts or styles, the token and style move to Market
   configuration.
 - A change of map provider replaces one component behind `DeliveryMapProps`.
+
+## Amendments
+- 2026-12-30 (decision 7): the stub map is removed, because a buyer could take the drawing for a real
+  map. Without a token the modals have no map area. If the map cannot start, its area says so in one
+  line and everything else works.
