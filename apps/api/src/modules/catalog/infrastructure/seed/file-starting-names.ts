@@ -48,7 +48,7 @@ export class FileStartingNamesSource implements StartingNamesSource {
       if (!parsed.success || `${parsed.data.market}.${parsed.data.language}.json` !== fileName) {
         throw new CatalogSeedFileError(`Names file ${fileName} is invalid or has another name`);
       }
-      const { market, language, categories, attributes, values } = parsed.data;
+      const { market, language, categories, attributes, values, review } = parsed.data;
       const names: StartingNames = {
         language,
         categories: new Map(
@@ -81,6 +81,7 @@ export class FileStartingNamesSource implements StartingNamesSource {
             ),
           ]),
         ),
+        review: new Set(review),
       };
       this.#byMarket.set(market, [...(this.#byMarket.get(market) ?? []), names]);
     }

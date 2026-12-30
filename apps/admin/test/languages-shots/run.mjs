@@ -52,6 +52,7 @@ for (const scheme of ['light', 'dark']) {
       'empty',
       'page',
       'sign-off',
+      'names-reviewed',
       'ready',
       'publish',
       'turn-off-312',
@@ -74,6 +75,7 @@ for (const scheme of ['light', 'dark']) {
           'scope-remove': 'list',
           'panel-rtl': 'panel',
           'sign-off': 'page',
+          'names-reviewed': 'page',
           publish: 'ready',
         }[step] ?? step;
       const buyers = { 'turn-off-312': '312', 'turn-off-unknown': 'fail', 'turn-off-0': '0' }[step];
@@ -110,6 +112,10 @@ for (const scheme of ['light', 'dark']) {
         await page.getByRole('button', { name: 'Add sign-off' }).click();
         await page.waitForTimeout(300);
       }
+      if (step === 'names-reviewed') {
+        await page.getByRole('button', { name: 'Mark as reviewed: Categories' }).click();
+        await page.waitForTimeout(300);
+      }
       if (step === 'publish') {
         await page.getByRole('button', { name: 'Publish' }).click();
         await page.waitForTimeout(300);
@@ -127,7 +133,9 @@ for (const scheme of ['light', 'dark']) {
       await page.screenshot({
         path: join(out, `${step}-${width}-${scheme}.png`),
         fullPage:
-          !['add', 'scope', 'scope-remove', 'sign-off', 'publish'].includes(step) && !buyers,
+          !['add', 'scope', 'scope-remove', 'sign-off', 'names-reviewed', 'publish'].includes(
+            step,
+          ) && !buyers,
       });
       await ctx.close();
     }

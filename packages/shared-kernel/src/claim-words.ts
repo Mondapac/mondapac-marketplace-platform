@@ -492,22 +492,25 @@ export function hasClaimWord(input: string): boolean {
   return separated !== input && carriesClaimInAnyReading(separated);
 }
 
-function carriesClaimInAnyReading(text: string): boolean {
+/** The forms in which a buyer can read a text: folded, and with imitated letters in several ways. */
+export function claimReadings(text: string): readonly string[] {
   const folded = foldForClaims(text);
-  return (
-    carriesClaim(folded) ||
-    carriesClaim(folded.replace(L_READING, 'l')) ||
-    carriesClaim(foldForClaims(text.replace(/[\u0153\u0152]/gu, 'o'))) ||
-    carriesClaim(foldForClaims(replaceLeet(prepare(text.replace(/[\u0153\u0152]/gu, 'o'))))) ||
-    carriesClaim(foldForClaims(replaceLeet(prepare(text)))) ||
-    carriesClaim(foldForClaims(replaceLeet(prepare(text).replaceAll('1', 'i')))) ||
-    carriesClaim(foldForClaims(replaceLeet(prepare(text)).replaceAll('a', 'e'))) ||
-    carriesClaim(foldForClaims(replaceLeet(prepare(text).replaceAll('@', 'e')))) ||
-    carriesClaim(skeletonOf(folded)) ||
-    carriesClaim(skeletonOf(folded).replace(L_READING, 'l')) ||
-    carriesClaim(replaceLeet(folded))
-  );
+  return [
+    folded,
+    folded.replace(L_READING, 'l'),
+    foldForClaims(text.replace(/[\u0153\u0152]/gu, 'o')),
+    foldForClaims(replaceLeet(prepare(text.replace(/[\u0153\u0152]/gu, 'o')))),
+    foldForClaims(replaceLeet(prepare(text))),
+    foldForClaims(replaceLeet(prepare(text).replaceAll('1', 'i'))),
+    foldForClaims(replaceLeet(prepare(text)).replaceAll('a', 'e')),
+    foldForClaims(replaceLeet(prepare(text).replaceAll('@', 'e'))),
+    skeletonOf(folded),
+    skeletonOf(folded).replace(L_READING, 'l'),
+    replaceLeet(folded),
+  ];
 }
+
+const carriesClaimInAnyReading = (text: string): boolean => claimReadings(text).some(carriesClaim);
 
 const ORDINARY = new Map(
   Object.entries(ORDINARY_WORDS).map(([language, phrases]) => [
@@ -533,7 +536,7 @@ const CLAIM_OF_LANGUAGE = new Map(
 const SPLIT_BY_SIGN = /(?<=\p{Script=Han})[\s./|_*]+(?=\p{Script=Han})/gu;
 
 /** The words that only this language's own list holds, and a Chinese claim split by a sign. */
-function carriesClaimOf(language: string, text: string): boolean {
+export function carriesClaimOf(language: string, text: string): boolean {
   const claim = CLAIM_OF_LANGUAGE.get(language);
   if (claim === undefined) return false;
   const folded = foldMarkedScripts(text);

@@ -44,6 +44,7 @@ import type { AttributeRelaxationStore } from '../ports/attribute-relaxation.sto
 import type { CertificateWords } from '../ports/certificate-words';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryEditStore } from '../ports/category-edit.store';
+import type { StartingNameFlags } from '../ports/starting-name-flags';
 import {
   namedEntryKey,
   type NamedEntry,
@@ -73,6 +74,7 @@ export interface AddStartingNamesDependencies {
   readonly startingNames: StartingNamesSource;
   readonly certificateWords: CertificateWords;
   readonly namesOnceGiven: NamesOnceGiven;
+  readonly nameFlags: StartingNameFlags;
   readonly store: CategoryEditStore;
   readonly attributeStore: AttributeDefinitionStore;
   readonly attributeAdminReader: AttributeAdminReader;
@@ -92,8 +94,17 @@ const CATEGORIES_PER_UNIT = 25;
 /** A text that an entry lacks, and what it needs to be written. */
 interface Gap {
   readonly entry: NamedEntry;
+  /** The entry as the review list of the release names it. */
+  readonly ref: string;
   readonly text: string;
   readonly checked: CheckedText;
+}
+
+/** What a part of the run did; `given`: the {@link namedEntryKey} of each name it wrote. */
+interface Written {
+  readonly written: number;
+  readonly waiting: number;
+  readonly given: readonly string[];
 }
 
 interface Catalogue {
@@ -109,7 +120,8 @@ interface Catalogue {
  * took away stays. Each name passes the claim-text check as the system, which cannot answer for a
  * language before every certificate type has its words in it: this asks certification to write them
  * first, and a language that still lacks some waits for a later run. A name with a certificate's word in it is left out. An entry gets all its
- * languages in one revision, whose author is the seed. Safe to run again and beside another worker.
+ * languages in one revision, whose author is the seed. What the release's review list names gets the
+ * mark "Needs human review" right after it was written. Safe to run again and beside another worker.
  */
 export class AddStartingNames extends UseCase<
   Record<string, never>,
@@ -164,6 +176,14 @@ export class AddStartingNames extends UseCase<
     const languages = names.map(({ language }) => language);
     const categories = await this.#categories(context, names, words, locales.default);
     const attributes = await this.#attributes(context, clean.value, words, languages);
+    const given = new Set([...categories.given, ...attributes.given]);
+    for (const { language, review } of names) {
+      const refs = clean.value
+        .filter(({ entry, ref }) => entry.language === language && review.has(ref))
+        .filter(({ entry }) => given.has(namedEntryKey(entry)))
+        .map(({ ref }) => ref);
+      if (refs.length > 0) await this.deps.nameFlags.flag(context, language, refs);
+    }
     return ok({
       categories: categories.written,
       attributes: attributes.written,
@@ -235,15 +255,16 @@ export class AddStartingNames extends UseCase<
     names: readonly StartingNames[],
     words: ReadonlyMap<string, string>,
     english: string,
-  ): Promise<{ readonly written: number; readonly waiting: number }> {
+  ): Promise<Written> {
     const { market } = context;
     const { unitOfWork, store, openReviews } = this.deps;
     let written = 0;
     let waiting = 0;
+    const given: string[] = [];
     for (let more = words.size > 0; more;) {
       try {
         const done = await unitOfWork.run<
-          { written: number; more: boolean; clashed: number },
+          { written: number; more: boolean; clashed: number; keys: string[] },
           never
         >(
           market,
@@ -252,6 +273,7 @@ export class AddStartingNames extends UseCase<
             let nodes = await store.loadAll(market, MAX_TREE_NODES);
             let count = 0;
             let clashed = 0;
+            const keys: string[] = [];
             // A second admin decides about these: a rejected edit is put back only when nothing came after it.
             const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
             for (const node of nodes) {
@@ -270,27 +292,33 @@ export class AddStartingNames extends UseCase<
                 clashed += 1;
                 continue;
               }
-              if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed });
+              if (count === CATEGORIES_PER_UNIT) return ok({ written: count, more: true, clashed, keys });
               const texts = [...node.texts, ...added];
               await this.#saveCategory(context, node, texts, added.length);
               nodes = nodes.map((other) => (other.id === node.id ? { ...other, texts } : other));
               count += 1;
+              keys.push(
+                ...added.map(({ locale }) =>
+                  namedEntryKey({ kind: 'category', id: node.id, language: locale }),
+                ),
+              );
             }
-            return ok({ written: count, more: false, clashed });
+            return ok({ written: count, more: false, clashed, keys });
             // It runs at the start of a worker, beside every other start-up job.
           },
           { timeoutMs: MAX_UNIT_TIMEOUT_MS },
         );
-        if (!done.ok) return { written, waiting };
+        if (!done.ok) return { written, waiting, given };
         written += done.value.written;
+        given.push(...done.value.keys);
         waiting = done.value.clashed;
         more = done.value.more;
       } catch (error) {
         if (!(error instanceof StaleAggregateError)) throw error;
-        return { written, waiting: waiting + 1 };
+        return { written, waiting: waiting + 1, given };
       }
     }
-    return { written, waiting };
+    return { written, waiting, given };
   }
 
   async #saveCategory(
@@ -323,7 +351,7 @@ export class AddStartingNames extends UseCase<
     gaps: readonly Gap[],
     words: ReadonlyMap<string, string>,
     languages: readonly string[],
-  ): Promise<{ readonly written: number; readonly waiting: number }> {
+  ): Promise<Written> {
     const { market } = context;
     const { unitOfWork, attributeStore, relaxations, openReviews, ids, clock, audit } = this.deps;
     const wanted = new Set(
@@ -331,7 +359,9 @@ export class AddStartingNames extends UseCase<
     );
     let written = 0;
     let waiting = 0;
+    const given: string[] = [];
     for (const id of wanted) {
+      let keys: string[] = [];
       try {
         const done = await unitOfWork.run<'written' | 'nothing' | 'waiting', never>(
           market,
@@ -343,17 +373,18 @@ export class AddStartingNames extends UseCase<
             const reviewed = await openReviews.openSubjects(market, CATALOGUE_REVIEW_AREA);
             if (reviewed.has(id)) return ok('waiting');
             const { state } = found;
-            let texts = 0;
+            keys = [];
             const fill = (
               have: Readonly<Record<string, string>>,
               entryOf: (language: string) => NamedEntry,
             ): Readonly<Record<string, string>> => {
               const all = { ...have };
               for (const language of languages) {
-                const text = words.get(namedEntryKey(entryOf(language)));
+                const key = namedEntryKey(entryOf(language));
+                const text = words.get(key);
                 if (text === undefined || Object.hasOwn(all, language)) continue;
                 all[language] = text;
-                texts += 1;
+                keys.push(key);
               }
               return all;
             };
@@ -367,7 +398,7 @@ export class AddStartingNames extends UseCase<
                 language,
               })),
             }));
-            if (texts === 0) return ok('nothing');
+            if (keys.length === 0) return ok('nothing');
             const next = found.revise({
               revisionId: ids.next<'AttributeDefinitionRevision'>(),
               names,
@@ -392,7 +423,7 @@ export class AddStartingNames extends UseCase<
             await audit.record(
               context,
               AttributeStartingNamesAddedAudit.entry(id, {
-                after: { revisionNo: next.value.state.revisionNo, texts },
+                after: { revisionNo: next.value.state.revisionNo, texts: keys.length },
               }),
             );
             return ok('written');
@@ -400,14 +431,17 @@ export class AddStartingNames extends UseCase<
           { timeoutMs: MAX_UNIT_TIMEOUT_MS },
         );
         if (!done.ok) continue;
-        if (done.value === 'written') written += 1;
+        if (done.value === 'written') {
+          written += 1;
+          given.push(...keys);
+        }
         if (done.value === 'waiting') waiting += 1;
       } catch (error) {
         if (!(error instanceof StaleAggregateError)) throw error;
         waiting += 1;
       }
     }
-    return { written, waiting };
+    return { written, waiting, given };
   }
 }
 
@@ -445,12 +479,14 @@ function gapsOf(catalogue: Catalogue, names: StartingNames, english: string): re
     field: CheckedText['field'],
     ref: string,
     text: string,
+    listed: string,
     alsoChecked = '',
   ): void => {
     // One check for a name and its description: neither is written without the other.
     const whole = alsoChecked === '' ? text : `${text}. ${alsoChecked}`;
     gaps.push({
       entry,
+      ref: listed,
       text,
       checked: { field, ref: ref.slice(0, 64), locale: language, text: whole },
     });
@@ -463,6 +499,7 @@ function gapsOf(catalogue: Catalogue, names: StartingNames, english: string): re
       'platform-category.name',
       category.slug,
       text.name,
+      `category:${category.slug}`,
       text.shortDescription ?? '',
     );
   }
@@ -474,7 +511,13 @@ function gapsOf(catalogue: Catalogue, names: StartingNames, english: string): re
       !Object.hasOwn(revision.names, language) &&
       fits(name, revision.names[english])
     ) {
-      add({ kind: 'attribute', id, language }, 'attribute-definition.name', code, name.text);
+      add(
+        { kind: 'attribute', id, language },
+        'attribute-definition.name',
+        code,
+        name.text,
+        `attribute:${code}`,
+      );
     }
     const labels = names.values.get(code);
     for (const option of labels === undefined ? [] : revision.options) {
@@ -486,6 +529,7 @@ function gapsOf(catalogue: Catalogue, names: StartingNames, english: string): re
         'attribute-definition.option-label',
         `${code}-${option.code}`,
         label.text,
+        `value:${code}/${option.code}`,
       );
     }
   }

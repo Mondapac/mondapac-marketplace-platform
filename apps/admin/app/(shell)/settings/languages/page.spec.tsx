@@ -116,6 +116,7 @@ describe('the page of one language', () => {
       expect(asked().slice(1)).toEqual([
         'languages/admin/languages/fa/history?surface=site',
         'languages/admin/languages/fa/gate',
+        'languages/admin/languages/fa/fixed-texts',
       ]);
     },
   );

@@ -21,6 +21,8 @@ export interface StartingNames {
   readonly attributes: ReadonlyMap<string, StartingName>;
   /** By attribute code, then value code. */
   readonly values: ReadonlyMap<string, ReadonlyMap<string, StartingName>>;
+  /** What a specialist human translator should look at later: `category:<slug>`, `attribute:<code>`, `value:<attribute>/<value>`. */
+  readonly review: ReadonlySet<string>;
 }
 
 /** The checked-in names (`config/catalog-seed/names`); no file, no names. */

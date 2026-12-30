@@ -275,6 +275,45 @@ export const NativeReviewSigned = defineAuditAction({
   after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES) },
 });
 
+/** The fixed lists, as `FIXED_LISTS` of the platform names them; a new one does not compile until it is here. */
+const FIXED_LIST_NAMES = [
+  'categories',
+  'attributes',
+  'attribute-values',
+  'tags',
+  'certificates',
+] as const;
+
+/**
+ * Names of the fixed lists (categories, attributes, values, tags, certificate types) got the flag "Needs
+ * human review" in a language: by an admin for one list, or by a load of AI drafts (ADR-0068 decision 5).
+ */
+export const FixedTextsFlagged = defineAuditAction({
+  action: 'languages.fixed-texts.flagged',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated', 'system'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    /** None for a load, which can span lists. */
+    list: auditField.optional(auditField.enumOf(FIXED_LIST_NAMES)),
+    count: auditField.integer(),
+  },
+});
+
+/** A person read the flagged names of one fixed list and found them right: the flags are gone. */
+export const FixedTextsHumanReviewed = defineAuditAction({
+  action: 'languages.fixed-texts.human-reviewed',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['authenticated'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    list: auditField.enumOf(FIXED_LIST_NAMES),
+    count: auditField.integer(),
+  },
+});
+
 /** The audit target type of a language on one panel; the target id is the panel row's id. */
 export const PANEL_LANGUAGE_TARGET = 'languages.panel-language';
 
@@ -362,6 +401,8 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   LegalSignOffAdded,
   SiteLegalSignOffAdded,
   NativeReviewSigned,
+  FixedTextsFlagged,
+  FixedTextsHumanReviewed,
   PanelLanguagePagesSeen,
   PanelLanguageStateChanged,
   TranslatorScopeSet,

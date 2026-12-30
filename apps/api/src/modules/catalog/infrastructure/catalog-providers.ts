@@ -78,6 +78,10 @@ import {
   SellersMemberCultures,
 } from './culture-visibility-sources';
 import { CERTIFICATE_WORDS, type CertificateWords } from '../application/ports/certificate-words';
+import {
+  STARTING_NAME_FLAGS,
+  type StartingNameFlags,
+} from '../application/ports/starting-name-flags';
 import { CLAIM_TERM_LOCALES, type ClaimTermLocales } from '../application/ports/claim-term-locales';
 import {
   ATTRIBUTE_DEFINITION_STORE,
@@ -85,6 +89,7 @@ import {
 } from '../application/ports/attribute-definition.store';
 import { FEATURE_SET_STORE, type FeatureSetStore } from '../application/ports/feature-set.store';
 import { CertificationCertificateWords } from './certification-certificate-words';
+import { LanguagesStartingNameFlags } from './languages-starting-name-flags';
 import { CertificationClaimTermLocales } from './certification-claim-term-locales';
 import { CertificationCategoryRetirement } from './certification-category-retirement';
 import {
@@ -391,6 +396,7 @@ import {
   type ClaimTextImpactReader,
 } from '../application/ports/claim-text-impact.reader';
 import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
+import { FIXED_TEXT_FLAGS, type FixedTextFlags } from '../../languages';
 import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigCatalogMarketPolicy } from './config-catalog-market-policy';
 import { HmacRateCounterKeys, localCatalogSecret } from './hmac-rate-counter-keys';
@@ -1002,6 +1008,11 @@ export const catalogProviders: readonly Provider[] = [
     inject: [CERTIFICATION_FACADE],
     useFactory: (certification: CertificationFacade): CertificateWords =>
       new CertificationCertificateWords(certification),
+  },
+  {
+    provide: STARTING_NAME_FLAGS,
+    inject: [FIXED_TEXT_FLAGS],
+    useFactory: (flags: FixedTextFlags): StartingNameFlags => new LanguagesStartingNameFlags(flags),
   },
   {
     provide: ATTRIBUTE_DEFINITION_STORE,

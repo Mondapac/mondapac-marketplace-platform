@@ -63,6 +63,7 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
         ]),
       ],
     ]),
+    review: new Set(['category:rice', 'value:size/small', 'attribute:unknown']),
   });
 
   function build(
@@ -167,6 +168,7 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
     } as unknown as CheckClaimText;
     const audits: { action: string; actor: string }[] = [];
     const events: unknown[] = [];
+    const flagged: [string, readonly string[]][] = [];
     const relaxations = new MemoryAttributeRelaxationStore();
     let sequence = 0;
     const useCase = new AddStartingNames(createUseCaseGate(markets, null), {
@@ -179,6 +181,12 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
           Promise.resolve(options.withoutWords?.includes(language) !== true),
       },
       namesOnceGiven: { read: () => Promise.resolve(new Set(options.onceGiven ?? [])) },
+      nameFlags: {
+        flag: (_context, language, refs) => {
+          flagged.push([language, refs]);
+          return Promise.resolve();
+        },
+      },
       store,
       attributeStore,
       attributeAdminReader: reader,
@@ -217,6 +225,7 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
       checked,
       audits,
       events,
+      flagged,
       textsOf,
       attribute,
       state,
@@ -286,6 +295,24 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
     expect(await run(built)).toEqual({ categories: 0, attributes: 0, refused: 0, waiting: 0 });
     expect(built.checked).toHaveLength(asked);
     expect(built.store.revisions).toHaveLength(2);
+  });
+
+  it('marks what the review list names, only what it has just written, and once', async () => {
+    const built = build();
+    await run(built);
+    const listed = ['category:rice', 'value:size/small'];
+    expect(built.flagged).toEqual([
+      ['fa', listed],
+      ['zh', listed],
+    ]);
+    await run(built);
+    expect(built.flagged).toHaveLength(2);
+    const held = build({ underReview: [RICE] });
+    await run(held);
+    expect(held.flagged).toEqual([
+      ['fa', ['value:size/small']],
+      ['zh', ['value:size/small']],
+    ]);
   });
 
   it('waits with a language whose certificates have no words yet, and writes the others', async () => {

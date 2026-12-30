@@ -17,6 +17,7 @@ import { LanguagePanel } from './language-panel.tsx';
 import { LanguagesPanel } from './languages-panel.tsx';
 import {
   LANGUAGE_SURFACES,
+  type FixedTextFlags,
   type LanguageGate,
   type LanguageSurface,
   type LanguageSurfaces,
@@ -849,6 +850,162 @@ describe('LanguagePanel', () => {
     );
     expect(screen.queryByRole('button', { name: 'More actions' })).toBeNull();
     expect(screen.getByText('Turned off')).toBeTruthy();
+  });
+});
+
+describe('Names that need human review', () => {
+  const EMPTY = { translated: 0, flagged: 0, digest: null };
+  const flags: FixedTextFlags = {
+    lists: [
+      { list: 'categories', translated: 3, flagged: 1, digest: 'aaaaaaaaaaaa' },
+      { list: 'attributes', ...EMPTY },
+      { list: 'attribute-values', translated: 5, flagged: 0, digest: null },
+      { list: 'tags', ...EMPTY },
+      { list: 'certificates', ...EMPTY },
+    ],
+    texts: [{ list: 'categories', ref: 'category:fish', name: 'ماهی', original: 'Fish' }],
+  };
+  const show = (fixedTexts: FixedTextFlags | null, canSignNative = true, language = persian) =>
+    render(
+      wrap(
+        <LanguagePanel
+          initial={language}
+          fixedTexts={fixedTexts}
+          history={[]}
+          csrfToken="csrf"
+          canManage
+          canSignNative={canSignNative}
+        />,
+      ),
+    );
+  const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
+
+  it('counts per list and marks the names of one list as reviewed after showing them', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { marked: 1 } });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: {
+        lists: flags.lists.map((entry) => ({ ...entry, flagged: 0, digest: null })),
+        texts: [],
+      },
+    });
+    show(flags);
+    expect(screen.getByText('1 to review')).toBeTruthy();
+    expect(button('Mark as reviewed: Attribute values').disabled).toBe(true);
+    expect(button('Mark all as not reviewed: Tags').disabled).toBe(true);
+
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText('Fish')).toBeTruthy();
+    expect(within(dialog).getByText('ماهی').getAttribute('lang')).toBe('fa');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+    await waitFor(() => expect(screen.queryByText('1 to review')).toBeNull());
+    // The button that opened the window is off now.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Names that need human review'),
+    );
+    expect(call).toHaveBeenNthCalledWith(
+      1,
+      'POST',
+      'languages/admin/languages/fa/fixed-texts/human-reviewed',
+      { list: 'categories', digest: 'aaaaaaaaaaaa' },
+      'csrf',
+    );
+    expect(button('Download names to review').disabled).toBe(true);
+  });
+
+  it('marks all names of a list to review', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { flagged: 5 } });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: flags });
+    show(flags);
+    fireEvent.click(button('Mark all as not reviewed: Attribute values'));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/All 5 translated names of this list/)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark all as not reviewed' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(call).toHaveBeenNthCalledWith(
+      1,
+      'POST',
+      'languages/admin/languages/fa/fixed-texts/flag',
+      { list: 'attribute-values' },
+      'csrf',
+    );
+  });
+
+  it('keeps the window open with the names of now when they changed meanwhile', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.fixed-texts-changed' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: {
+        lists: [{ ...flags.lists[0]!, digest: 'bbbbbbbbbbbb' }, ...flags.lists.slice(1)],
+        texts: [{ ...flags.texts[0]!, name: 'ماهی تازه' }],
+      },
+    });
+    show(flags);
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    const dialog = screen.getByRole('dialog');
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+    expect(await within(dialog).findByText('ماهی تازه')).toBeTruthy();
+    expect(within(dialog).getByText(/names have changed since you opened/)).toBeTruthy();
+  });
+
+  it('offers only Close when another admin took the last mark off meanwhile', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.fixed-texts-changed' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { lists: flags.lists.map((e) => ({ ...e, flagged: 0, digest: null })), texts: [] },
+    });
+    show(flags);
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    const dialog = screen.getByRole('dialog', { name: 'Mark 1 name as reviewed: Categories' });
+    const confirm = within(dialog).getByRole('button', { name: 'Mark as reviewed' });
+    confirm.focus();
+    fireEvent.click(confirm);
+    expect(await within(dialog).findByText(/Nothing in this list needs a review/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Mark as reviewed' })).toBeNull();
+    expect(
+      within(dialog).getByRole('heading', { name: 'Nothing to review: Categories' }),
+    ).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Close'));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says that the newest names could not be read after a mark', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { marked: 1 } });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 503, code: 'x' } });
+    show(flags);
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as reviewed' }),
+    );
+    expect(await screen.findByText(/could not load the newest names/)).toBeTruthy();
+  });
+
+  it('has no write for a person who cannot approve, and no section for the default language', () => {
+    const view = show(flags, false);
+    expect(screen.queryByRole('button', { name: /^Mark/ })).toBeNull();
+    expect(button('Download names to review').disabled).toBe(false);
+    view.unmount();
+    show(flags, true, english);
+    expect(screen.queryByText('Names that need human review')).toBeNull();
+  });
+
+  it('says that the names could not be read, and reads them again', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: flags });
+    show(null);
+    // The gate, which is not given here either, has the first one.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Try again' }).at(-1)!);
+    expect(await screen.findByText('1 to review')).toBeTruthy();
   });
 });
 

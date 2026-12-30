@@ -6685,6 +6685,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     // The publish gate of one language, and the approval file (a PDF attachment) of one lawyer
     // sign-off, an audited read (languages, phase 10).
     'languages/admin/languages/:language/gate',
+    // The fixed-list names that need human review in one language (languages, ADR-0068).
+    'languages/admin/languages/:language/fixed-texts',
     // The publish gate of one language on one panel (languages, ADR-0068).
     'languages/admin/languages/:language/panels/:panelSurface/gate',
     // How many buyers keep the language: the Turn off impact line (manage key; a count only).
@@ -6762,6 +6764,9 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'languages/admin/languages/:language/turn-off',
     'languages/admin/legal-sign-offs',
     'languages/admin/languages/:language/native-review',
+    // The flag "Needs human review" on the names of one fixed list, set or taken off (approve key).
+    'languages/admin/languages/:language/fixed-texts/flag',
+    'languages/admin/languages/:language/fixed-texts/human-reviewed',
     // The same for one panel (languages, ADR-0068): "pages seen", publish (two-step code) and turn
     // off (a reason); and what a translator's account may work on, set or taken away.
     'languages/admin/languages/:language/panels/:panelSurface/pages-seen',

@@ -132,6 +132,7 @@ import {
 import { ATTRIBUTE_SEED } from './application/ports/attribute-seed';
 import { NAMES_ONCE_GIVEN, STARTING_NAMES_SOURCE } from './application/ports/starting-names';
 import { CERTIFICATE_WORDS } from './application/ports/certificate-words';
+import { STARTING_NAME_FLAGS } from './application/ports/starting-name-flags';
 import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
@@ -956,6 +957,7 @@ import {
   OwnDescriptionWriterController,
 } from './presentation/description-writer.controller';
 import { OwnBusinessActivitiesController } from './presentation/own-business-activities.controller';
+import { LanguagesModule } from '../languages';
 import { SettingsModule } from '../settings';
 import { ListsModule, registerLists } from '../lists';
 import { CATALOG_LISTS } from './application/saved-filters/list-definitions';
@@ -1032,6 +1034,7 @@ const PORT = {
   attributeSeed: ATTRIBUTE_SEED,
   startingNames: STARTING_NAMES_SOURCE,
   certificateWords: CERTIFICATE_WORDS,
+  nameFlags: STARTING_NAME_FLAGS,
   namesOnceGiven: NAMES_ONCE_GIVEN,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
@@ -1659,6 +1662,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     MembershipsModule,
     CatalogReferencesModule,
     IdentityModule,
+    LanguagesModule,
     SettingsModule,
     ListsModule,
   ],
@@ -4822,6 +4826,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       unitOfWork: true,
       startingNames: true,
       certificateWords: true,
+      nameFlags: true,
       namesOnceGiven: true,
       store: true,
       attributeStore: true,

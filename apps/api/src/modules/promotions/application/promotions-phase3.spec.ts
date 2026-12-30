@@ -426,6 +426,7 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       const create = (text: string) => make(CreateOwnPromotion).execute(seller(), code(text));
 
       expect(fields(await create('HALAL-CERTIFIED'))).toEqual(['code:claim-term']);
+      expect(fields(await create('GETCERTIFIED'))).toEqual(['code:claim-term']);
       const { id: promotionId } = await sellerCreate(code('SPRING10'));
       p3.nameClaims.broken = true;
       expect(await create('SUMMER10')).toMatchObject({ error: { code: 'promotions.unavailable' } });

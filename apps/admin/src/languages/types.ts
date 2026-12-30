@@ -147,6 +147,25 @@ export const gatePath = (code: string) => `${languagePath(code)}/gate`;
 /** One sign-off for the site: it counts for every language. */
 export const LEGAL_SIGN_OFFS_PATH = 'languages/admin/legal-sign-offs';
 export const legalSignOffFilePath = (id: string) => `${LEGAL_SIGN_OFFS_PATH}/${id}/file`;
+/** The names of the fixed lists that need human review in one language (ADR-0068 decision 5). */
+export const fixedTextsPath = (code: string) => `${languagePath(code)}/fixed-texts`;
+export type FixedListId =
+  'categories' | 'attributes' | 'attribute-values' | 'tags' | 'certificates';
+export interface FixedTextFlags {
+  readonly lists: readonly {
+    readonly list: FixedListId;
+    readonly translated: number;
+    readonly flagged: number;
+    /** Names the flagged words that were read, to send with "Mark as reviewed"; null for none. */
+    readonly digest: string | null;
+  }[];
+  readonly texts: readonly {
+    readonly list: FixedListId;
+    readonly ref: string;
+    readonly name: string;
+    readonly original: string | null;
+  }[];
+}
 export const nativeReviewPath = (code: string) => `${languagePath(code)}/native-review`;
 /** How many buyers keep the language (the Turn off impact line; manage key). */
 export const turnOffImpactPath = (code: string) => `${languagePath(code)}/turn-off-impact`;
