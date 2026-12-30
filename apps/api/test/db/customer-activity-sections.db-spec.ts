@@ -8,6 +8,7 @@ import type { BehaviourFacts } from '../../src/modules/engagement/domain/behavio
 import { PrismaMarketingConsentRepository } from '../../src/modules/legal/infrastructure/prisma-marketing-consent.repository';
 import { PrismaCartReminderRepository } from '../../src/modules/notifications/infrastructure/prisma-cart-reminder.repository';
 import { PrismaSubjectKeyStore } from '../../src/platform/persistence/prisma-subject-key-store';
+import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { LocalKeyWrapper } from '../../src/platform/subject-keys/local-key-wrapper';
 import { NodeSubjectKeyService } from '../../src/platform/subject-keys/node-subject-key-service';
 import { TEST_MARKETS } from '../support/test-config';
@@ -34,9 +35,10 @@ const remindedAt = (hoursAgo: number) => REMINDED.subtract({ hours: hoursAgo });
 describe.each(TEST_MARKETS)('customer page activity reads in market %s (database)', (code) => {
   const market = marketOf(code);
   const other = marketOf(otherMarketOf(code));
-  const customer = randomUUID() as Id<'Account'>;
-  const stranger = randomUUID() as Id<'Account'>;
   const clock = new FixedClock(NOW);
+  const ids = new UuidV7IdGenerator(clock);
+  const customer = ids.next<'Account'>();
+  const stranger = ids.next<'Account'>();
   let db: Persistence;
   let events: PrismaBehaviourEventRepository;
   let consents: PrismaMarketingConsentRepository;
