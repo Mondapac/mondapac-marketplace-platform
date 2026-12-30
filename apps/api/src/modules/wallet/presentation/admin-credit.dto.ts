@@ -228,7 +228,11 @@ export class TakeBackCreditRequest {
   @ApiProperty({ description: 'Minor units, digits only: up to `left`.', example: '2500' })
   amount!: string;
   @ApiProperty({ description: 'ISO 4217; must be the Market currency.' }) currency!: string;
-  @ApiProperty({ enum: [...TAKE_BACK_REASONS], description: 'For the admins only.' })
+  @ApiProperty({
+    enum: [...TAKE_BACK_REASONS],
+    description:
+      'For the admins only. For the credit of a promotion: duplicate, not-justified or misuse.',
+  })
   reasonCode!: string;
   @ApiProperty({
     required: false,
@@ -241,7 +245,15 @@ export class TakeBackCreditRequest {
 }
 
 export class TakeBackViewBody {
-  @ApiProperty({ format: 'uuid' }) creditRequestId!: string;
+  @ApiProperty({ format: 'uuid', nullable: true, type: String, description: 'Of an admin credit.' })
+  creditRequestId!: string | null;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The grant of credit that a promotion gave.',
+  })
+  grantJournalId!: string | null;
   @ApiProperty() currency!: string;
   @ApiProperty({ description: 'Minor units that were given.' }) amount!: string;
   @ApiProperty({ description: 'Minor units taken back so far.' }) takenBack!: string;
@@ -257,6 +269,7 @@ export class TakeBackViewBody {
 
 export const takeBackViewBody = (view: TakeBackView): TakeBackViewBody => ({
   creditRequestId: view.creditRequestId,
+  grantJournalId: view.grantJournalId,
   currency: view.currency,
   amount: view.amount.toString(),
   takenBack: view.takenBack.toString(),

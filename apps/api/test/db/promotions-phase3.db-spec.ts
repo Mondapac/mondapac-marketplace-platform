@@ -1608,6 +1608,7 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
         id: ids.next<'CreditClawback'>(),
         creditId: credit.id,
         refundId: refundId as Id<'Refund'>,
+        takeBackId: null as Id<'WalletCreditSettlement'> | null,
         seq,
         amountMinor,
         currency: 'AUD',
@@ -1655,6 +1656,42 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
           { seq: 2, amountMinor: 200n, status: 'DONE', clawedMinor: 0n, walletJournalId: null },
         ],
       });
+      // An admin's take-back is a row of the credit too, once; and a row is of exactly one of the two.
+      const takeBackId = ids.next<'WalletCreditSettlement'>();
+      const third = { ...clawback(refund1, 3, 30n), refundId: null, takeBackId };
+      const again = { ...third, id: ids.next<'CreditClawback'>(), seq: 4 };
+      expect(await inUnit(() => credits.insertClawback(market, third))).toEqual(ok('inserted'));
+      expect(await inUnit(() => credits.insertClawback(market, again))).toEqual(ok('duplicate'));
+      for (const wrong of [
+        { refundId: null, takeBackId: null },
+        { refundId: ids.next<'Refund'>(), takeBackId: ids.next<'WalletCreditSettlement'>() },
+      ]) {
+        expect(
+          await inUnit(() => credits.insertClawback(market, { ...again, ...wrong })).catch(
+            () => 'refused',
+          ),
+        ).toBe('refused');
+      }
+      expect(await settle(third.id, 30n, ids.next())).toEqual(ok(true));
+      expect(await inUnit(() => credits.clawedBackOf(market, [credit.id]))).toEqual(
+        ok(new Map([[credit.id, 130n]])),
+      );
+      const [kept] = (
+        await sql.query<{ wallet_journal_id: string; recipient_account_id: string }>(
+          `SELECT wallet_journal_id, recipient_account_id FROM promotions.credit_issuances
+            WHERE id = $1`,
+          [credit.id],
+        )
+      ).rows;
+      const found = (recipient: string) =>
+        inUnit(() =>
+          credits.findByWalletJournal(market, recipient as Id<'Account'>, kept!.wallet_journal_id),
+        );
+      expect(await found(kept!.recipient_account_id)).toMatchObject({
+        ok: true,
+        value: { id: credit.id },
+      });
+      expect(await found(ids.next())).toEqual(ok(null));
       // Settled once; the share never changes; never deleted, for the application or the owner.
       for (const change of [
         `status = 'PENDING', clawed_minor = NULL, settled_at = NULL, wallet_journal_id = NULL`,

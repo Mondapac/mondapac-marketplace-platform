@@ -2428,6 +2428,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             sourceId: 'x',
             amountMinor: 250n,
             currency: 'AUD',
+            takenBackMinor: 50n,
             status: 'RECORDED',
             failureCode: null,
             walletJournalId: null,
@@ -2443,6 +2444,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(itemsOf(response)[0]).toMatchObject({
         id: CREDIT,
         amountMinor: '250',
+        takenBackMinor: '50',
+        walletGrantId: null,
         status: 'RECORDED',
       });
       expect(itemsOf(response)[0]).not.toHaveProperty('idempotencyKey');

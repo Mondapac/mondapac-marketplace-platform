@@ -44,7 +44,12 @@ import { WAS_PRICE_RULES, type WasPriceRules } from '../application/ports/was-pr
 import { FacadeWasPriceRules } from './facade-was-price-rules';
 import { STOREFRONT_FACADE, type StorefrontFacade } from '../../storefront';
 import { TAX_FACADE, type TaxFacade } from '../../tax';
-import { WALLET_FACADE, type WalletFacade } from '../../wallet';
+import {
+  WALLET_FACADE,
+  WALLET_SETTLEMENT_FACADE,
+  type WalletFacade,
+  type WalletSettlementFacade,
+} from '../../wallet';
 import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import { BATCH_CODE_CRYPTO, type BatchCodeCrypto } from '../application/ports/batch-code-crypto';
@@ -553,8 +558,9 @@ export const promotionsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: WALLET_CREDIT,
-    inject: [WALLET_FACADE],
-    useFactory: (wallet: WalletFacade): WalletCredit => new FacadeWalletCredit(wallet),
+    inject: [WALLET_FACADE, WALLET_SETTLEMENT_FACADE],
+    useFactory: (wallet: WalletFacade, settlements: WalletSettlementFacade): WalletCredit =>
+      new FacadeWalletCredit(wallet, settlements),
   },
   {
     provide: CREDIT_REPOSITORY,

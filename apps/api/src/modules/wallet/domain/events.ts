@@ -30,6 +30,18 @@ export const AdminCreditTakenBack = defineEvent({
 });
 
 /**
+ * Store credit was taken back from a customer, whoever gave it (an admin or a promotion): at once, or
+ * when a second admin approved it. Once per take-back (the aggregate, version 1), in the unit that
+ * writes its journal. Its id only: a consumer reads it back through `WalletSettlementFacade.takenBack`.
+ * Notifications tells the customer; promotions writes it on the credit it gave.
+ */
+export const CreditTakenBack = defineEvent({
+  type: 'wallet.credit-taken-back.v1',
+  aggregateType: 'credit-take-back',
+  payload: { takeBackId: eventField.id() },
+});
+
+/**
  * A buyer got store credit for points: once per grant (the aggregate is its journal, version 1), in the
  * unit that writes the journal. Its id only; a consumer reads it back through `WalletReportingFacade`.
  * Nothing takes such a credit back; whoever builds that needs an event for it.
@@ -82,6 +94,7 @@ export const WalletLimitChanged = defineEvent({
 export const WALLET_EVENTS: readonly EventDefinition[] = [
   AdminCreditGiven,
   AdminCreditTakenBack,
+  CreditTakenBack,
   PointsCreditGiven,
   CreditSettled,
   WalletBooksMismatched,

@@ -26,8 +26,8 @@ import type {
   PromotionUsage,
   RefundRow,
 } from './money-types.ts';
-import { WALLET_VIEW } from './page-types.ts';
-import type { CustomerOverview } from './page-types.ts';
+import { WALLET_SETTLE, WALLET_VIEW } from './page-types.ts';
+import type { CustomerOverview, PromotionCredits } from './page-types.ts';
 
 const call = vi.mocked(callApi);
 const wrap = (node: ReactNode, locale = 'en-AU') => (
@@ -78,6 +78,7 @@ const props = (currency = 'AUD', zone = 'Australia/Brisbane', marketId = 'AU') =
   zone,
   paging: 'pages' as const,
   walletBalance: null,
+  onCreditTaken: vi.fn(),
 });
 
 const list = <T,>(items: readonly T[], total = items.length): ListAnswer<T> => ({
@@ -254,6 +255,137 @@ describe('the Money tab sections of phase 2b', () => {
     render(wrap(<CustomerMoney {...props()} keys={new Set([...ALL, WALLET_VIEW])} />, 'fa-AU'));
     expect((await screen.findAllByText(/^\u2066\+.*7\.00.*\u2069$/u)).length).toBeGreaterThan(0);
     expect(screen.getAllByText(/^\u2066−.*3\.00.*\u2069$/u).length).toBeGreaterThan(0);
+  });
+
+  describe('taking back cashback and invite rewards', () => {
+    const credit = (over: Partial<PromotionCredits['items'][number]>) => ({
+      id: 'c-1',
+      promotionId: 'p-1',
+      kind: 'CASHBACK',
+      orderId: ORDER,
+      amountMinor: '1000',
+      currency: 'AUD',
+      status: 'GRANTED',
+      takenBackMinor: '0',
+      walletGrantId: 'g-1',
+      createdAt: '2026-11-05T01:00:00.000Z',
+      settledAt: '2026-11-05T01:05:00.000Z',
+      ...over,
+    });
+    const PATH = 'wallet/admin/promotion-credits/g-1/take-back';
+    const onCreditTaken = vi.fn();
+    let answer = 'settled';
+    beforeEach(() => {
+      answer = 'settled';
+      onCreditTaken.mockClear();
+    });
+    const mount = (keys: ReadonlySet<string>) => {
+      const items = [
+        credit({}),
+        credit({ id: 'c-2', kind: 'REFERRER_REWARD', status: 'PENDING', walletGrantId: null }),
+        credit({ id: 'c-3', kind: 'REFEREE_REWARD', takenBackMinor: '1000', walletGrantId: 'g-3' }),
+        credit({ id: 'c-4', status: 'RECORDED', walletGrantId: null }),
+      ];
+      route();
+      const others = call.getMockImplementation()!;
+      call.mockImplementation((method, path, ...rest) => {
+        if (path.startsWith(`promotions/admin/customers/${ID}/credits`)) {
+          return Promise.resolve(ok({ items, nextCursor: null }) as ApiResult<never>);
+        }
+        if (path === PATH) {
+          return Promise.resolve(
+            ok(
+              method === 'GET'
+                ? {
+                    currency: 'AUD',
+                    amount: '1000',
+                    takenBack: '0',
+                    left: '700',
+                    alone: '700',
+                    requestWaits: false,
+                  }
+                : { status: answer, expiresAt: '2026-11-24T01:00:00Z' },
+            ) as ApiResult<never>,
+          );
+        }
+        return others(method, path, ...rest);
+      });
+      render(wrap(<CustomerMoney {...props()} keys={keys} onCreditTaken={onCreditTaken} />));
+    };
+    const creditReads = () =>
+      call.mock.calls.filter((args) => args[1].includes(`customers/${ID}/credits`)).length;
+
+    it('takes a part of one that is in the wallet, and reads the credits and the balance again', async () => {
+      mount(new Set([...ALL, WALLET_SETTLE]));
+      const table = await screen.findByRole('table', { name: 'Promotion credits' });
+      for (const word of ['Invite reward', 'Reward for joining by invite', 'Test only']) {
+        expect(within(table).getByText(word)).toBeTruthy();
+      }
+      expect(within(table).getByText('$10.00 taken back')).toBeTruthy();
+      // Only the credit that is in the wallet and is not all taken back.
+      const menus = within(table).getAllByRole('button', { name: /^Actions for / });
+      expect(menus.map((menu) => menu.getAttribute('aria-label') ?? menu.textContent)).toEqual([
+        'Actions for Cashback of $10.00, 5 Nov 2026',
+      ]);
+      fireEvent.click(menus[0]!);
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Take back credit…' }));
+      const dialog = await screen.findByRole('dialog', {
+        name: 'Take back credit from Sara Ahmadi (sara@example.com)?',
+      });
+      fireEvent.change(await within(dialog).findByLabelText('Amount (AUD)'), {
+        target: { value: '7' },
+      });
+      const reason = within(dialog).getByLabelText('Reason');
+      expect(
+        within(reason)
+          .getAllByRole('option')
+          .map((option) => option.textContent),
+      ).toEqual(expect.arrayContaining(['Misuse', 'Not justified', 'Given twice']));
+      expect(within(reason).queryByRole('option', { name: 'Wrong customer' })).toBeNull();
+      fireEvent.change(reason, { target: { value: 'misuse' } });
+      const before = creditReads();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $7.00' }));
+      expect(await screen.findByText('$7.00 taken back.')).toBeTruthy();
+      // The rows were read again, so the menu that opened the dialog is gone.
+      const section = screen.getByRole('group', { name: 'Promotion credits' });
+      await waitFor(() => expect(document.activeElement).toBe(section));
+      expect(bodiesTo(PATH)).toEqual([
+        {
+          amount: '700',
+          currency: 'AUD',
+          reasonCode: 'misuse',
+          idempotencyKey: expect.stringMatching(/^take-back-/) as string,
+        },
+      ]);
+      expect(creditReads()).toBe(before + 1);
+      expect(onCreditTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it('says above the rows that a take-back waits for a second admin', async () => {
+      answer = 'pending';
+      mount(new Set([...ALL, WALLET_SETTLE]));
+      fireEvent.click(await screen.findByRole('button', { name: /^Actions for Cashback/ }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Take back credit…' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(await within(dialog).findByLabelText('Amount (AUD)'), {
+        target: { value: '7' },
+      });
+      fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'misuse' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $7.00' }));
+      await within(dialog).findByText('Sent for approval');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(await screen.findByText(/^A take-back waits for a second admin/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'See requests' }).getAttribute('href')).toBe(
+        '/store-credit/settlements',
+      );
+      expect(onCreditTaken).not.toHaveBeenCalled();
+    });
+
+    it('has no action without the permission', async () => {
+      mount(ALL);
+      const table = await screen.findByRole('table', { name: 'Promotion credits' });
+      expect(within(table).queryByRole('button', { name: /^Actions for / })).toBeNull();
+    });
   });
 
   it('shows amounts in the Market currency, never AUD by default (NZD and JPY)', async () => {

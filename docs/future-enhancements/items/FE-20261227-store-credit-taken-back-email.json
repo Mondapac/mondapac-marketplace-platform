@@ -2,10 +2,10 @@
   "id": "FE-20261227-store-credit-taken-back-email",
   "area": "admin",
   "title": "Email the buyer when an admin takes back store credit",
-  "desc": "Taking back a wrong store credit (wallet.take-back-credit) shows a line in the buyer's wallet activity and sends no email. An email needs its wording approved by the owner. Hassan's security review makes it a condition: it must be in before wallet spendAtCheckout goes on.",
+  "desc": "Taking back a wrong store credit (wallet.take-back-credit) shows a line in the buyer's wallet activity and sends no email. An email needs its wording approved by the owner. Hassan's security review makes it a condition: it must be in before wallet spendAtCheckout goes on. Done 30 Dec 2026: notifications.credit-taken-back goes out for every take-back; the owner approved the text on 30 Dec 2026.",
   "src": "Accounting PR 2.6, 27 Dec 2026",
   "date": "2026-12-27",
   "trig": "Before wallet spendAtCheckout goes on for real buyers",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

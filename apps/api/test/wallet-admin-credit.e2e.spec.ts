@@ -486,11 +486,14 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     ]);
   });
 
-  it('shows what is left of a credit and takes it back, by the credit in the path', async () => {
+  it.each([
+    ['credit-requests', { creditRequestId: REQUEST }, { grantJournalId: null }],
+    ['promotion-credits', { grantJournalId: REQUEST }, { creditRequestId: null }],
+  ])('shows what is left and takes it back, by the id in the path: %s', async (of, named, none) => {
     await boot();
     const session = sessionOf('admin');
-    const path = `/wallet/admin/credit-requests/${REQUEST}/take-back`;
-    const standing = { creditRequestId: REQUEST, currency, requestWaits: false };
+    const path = `/wallet/admin/${of}/${REQUEST}/take-back`;
+    const standing = { ...named, ...none, currency, requestWaits: false };
     next = ok({ ...standing, amount: 900n, takenBack: 100n, left: 800n, alone: 500n });
     const shown = await send('get', path, session);
     expect(shown.status).toBe(200);
@@ -506,14 +509,14 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
     const body = {
       amount: '800',
       currency,
-      reasonCode: 'wrong-customer',
+      reasonCode: 'misuse',
       idempotencyKey: 'take-back-0001',
     };
     calls.length = 0;
     expect((await send('post', path, { cookie: session.cookie }, body)).status).toBe(403);
-    const stray = await send('post', path, session, { ...body, creditRequestId: ADMIN });
+    const stray = await send('post', path, session, { ...body, ...named });
     expect(stray.body).toMatchObject({
-      details: { fields: [{ path: 'creditRequestId', code: 'unknown-field' }] },
+      details: { fields: [{ path: Object.keys(named)[0], code: 'unknown-field' }] },
     });
     expect(calls).toEqual([]);
     const taken = {
@@ -524,8 +527,9 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       paymentReference: null,
       ticketRef: null,
       kind: 'take-back',
-      creditRequestId: REQUEST,
-      takeBackReason: 'wrong-customer',
+      ...named,
+      ...none,
+      takeBackReason: 'misuse',
       status: 'settled',
       approvalReason: null,
       requestedBy: ADMIN,
@@ -543,7 +547,7 @@ describe.each(TEST_MARKETS)('admin credit over HTTP in market %s', (code) => {
       refund: '0',
       requestedAt: START.toString(),
     });
-    expect(calls).toEqual([{ name: 'take-back', input: { creditRequestId: REQUEST, ...body } }]);
+    expect(calls).toEqual([{ name: 'take-back', input: { ...named, ...body } }]);
     next = err({ code: 'wallet.credit-request-not-found' });
     expect((await send('get', path, session)).status).toBe(404);
   });

@@ -160,6 +160,7 @@ describe('an edited mail text', () => {
       'identity.mail.sign-in-code.customer',
       'identity.mail.staff-invitation.seller',
       'notifications.credit-settled',
+      'notifications.credit-taken-back',
       'notifications.email-sending-test',
       'notifications.mail-text-changed',
     ]);

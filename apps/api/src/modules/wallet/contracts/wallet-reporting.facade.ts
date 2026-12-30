@@ -7,6 +7,12 @@ import type { AccessDenied } from '../../../platform/authz';
  */
 export const POINTS_CREDIT_REASON = 'points-reward';
 
+/**
+ * The reason of a grant that a promotion made: cashback, or an invite reward. Reserved for `promotions`,
+ * which hears of every take-back of such a grant (`wallet.credit-taken-back.v1`) and must know it.
+ */
+export const PROMOTION_CREDIT_REASON = 'promotion';
+
 /** The longest window one {@link WalletReportingFacade.pointsCreditCost} covers. */
 export const MAX_POINTS_CREDIT_WINDOW_DAYS = 400;
 
