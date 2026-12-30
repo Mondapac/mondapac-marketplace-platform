@@ -6,16 +6,21 @@ import {
   auditCode,
   ReferralRefused,
   ReferralReleased,
+  ReferralReopened,
   ReferralReleaseRequested,
   ReferralReleaseStopped,
 } from '../domain/audit';
 import {
   isReferralBlock,
+  isTicketRef,
+  lastCheckOfRefused,
   REFERRAL_REFUSAL_REASONS,
+  REFERRAL_REOPEN_REASONS,
   type CreditRecord,
   type ReferralFinding,
   type ReferralRecord,
 } from '../domain/credit';
+import { PROMOTIONS_REFERRAL_REOPEN_STEP_UP } from '../contracts/step-up';
 import { ReferralCheckRequested } from '../domain/events';
 import { instantOf } from '../domain/promotion';
 import { adminAccountId } from './caller';
@@ -50,7 +55,7 @@ import {
   reserveRewards,
   shortageOf,
 } from './referral-reward';
-import { auditMoney, locked } from './shared';
+import { auditMoney, locked, stepUpFailure } from './shared';
 
 // The review of held referrals (marketing plan PR 3.3, R16). An admin decides, but the facts a
 // decision needs (what the order kept, its payout, the comparisons) are answered to the system only.
@@ -59,7 +64,8 @@ import { auditMoney, locked } from './shared';
 // people with what it found. "Compare again" is the same event without the request.
 //
 // A person can overrule a doubt they have seen (a shared address), never a block (one card for both,
-// goods given back, a cap, the budget). A release therefore names the last look the admin saw, and a
+// goods given back, a cap, the budget); only one card for both becomes a doubt once a refused
+// referral was opened again. A release therefore names the last look the admin saw, and a
 // doubt that is new since stops it: nobody has weighed it.
 
 const logger = new Logger('PromotionsReferralReview');
@@ -73,10 +79,11 @@ const isAfter = (at: Temporal.Instant | undefined, limit: Temporal.Instant): boo
   at !== undefined && at.epochMilliseconds > limit.epochMilliseconds;
 
 /** Referrals somebody else decides about: never one the admin takes part in. */
-async function readHeld(
+async function readForDecision(
   deps: PromotionsDependencies,
   context: CallContext,
   input: { readonly referralId?: unknown },
+  status: 'HELD' | 'REJECTED',
 ): Promise<Result<ReferralRecord, PromotionsFailure>> {
   const id = idOf<'Referral'>(input?.referralId);
   if (id === null) return err(invalid('referralId', 'value'));
@@ -87,13 +94,23 @@ async function readHeld(
   );
   if (!read.ok) return read;
   if (read.value === null) return err({ code: 'promotions.not-found' });
-  if (read.value.status !== 'HELD') return err({ code: 'promotions.referral-decided' });
+  if (read.value.status !== status) {
+    return err({
+      code:
+        status === 'HELD' ? 'promotions.referral-decided' : 'promotions.referral-not-reopenable',
+    });
+  }
   for (const person of [read.value.referrerAccountId, read.value.refereeAccountId]) {
     const own = await ownAccountRefusal(deps, context, person);
     if (own !== null) return err(own);
   }
   return ok(read.value);
 }
+const readHeld = (
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: { readonly referralId?: unknown },
+) => readForDecision(deps, context, input, 'HELD');
 
 const heldAudit = (referral: ReferralRecord) => ({
   heldFor: (referral.holdReasons ?? []).map(auditCode),
@@ -228,6 +245,74 @@ export async function refuseReferral(
   });
 }
 
+/**
+ * An admin opens a refused referral again, once, after the buyer asked support for a person to look
+ * (the promise of the terms and the privacy text). It waits under Needs review like any held one, and
+ * the worker looks at it at once; paying still takes a release. Every reopening takes a fresh code
+ * for that very referral, because after it a person may pay over one card for both.
+ */
+export async function reopenReferral(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: {
+    readonly referralId?: unknown;
+    readonly reason?: unknown;
+    readonly ticketRef?: unknown;
+  },
+): Promise<Result<ReferralCheckAsked, PromotionsFailure>> {
+  const adminId = adminAccountId(context);
+  if (adminId === null) return err({ code: 'access.denied' });
+  const reason = REFERRAL_REOPEN_REASONS.find((one) => one === input?.reason);
+  if (reason === undefined) return err(invalid('reason', 'value'));
+  const ticketRef = input?.ticketRef;
+  if (!isTicketRef(ticketRef)) return err(invalid('ticketRef', 'format'));
+  const switched = await activeSettings(deps, context);
+  if (!switched.ok) return switched;
+  const read = await readForDecision(deps, context, input, 'REJECTED');
+  if (!read.ok) return read;
+  const { market } = context;
+  const { id } = read.value;
+  return deps.unitOfWork.run<ReferralCheckAsked, PromotionsFailure>(market, async () => {
+    const refused = await deps.referrals.find(market, id);
+    if (
+      refused?.status !== 'REJECTED' ||
+      refused.rejectReason === null ||
+      refused.qualifyingOrderId === null ||
+      refused.reopened !== null
+    ) {
+      return err({ code: 'promotions.referral-not-reopenable' });
+    }
+    const spent = await deps.stepUp.consume(context, PROMOTIONS_REFERRAL_REOPEN_STEP_UP, id);
+    if (!spent.ok) {
+      const failure = stepUpFailure(spent.error);
+      return err(failure.code === 'second-factor.required' ? { ...failure, subject: id } : failure);
+    }
+    const from = refused.rejectReason;
+    const reopened = await deps.referrals.reopenRefused(
+      market,
+      refused,
+      { at: deps.clock.now(), by: adminId, from, reason, ticketRef },
+      lastCheckOfRefused(refused),
+    );
+    if (!reopened) return err({ code: 'promotions.referral-not-reopenable' });
+    await publishCheck(deps, context, id);
+    await deps.audit.record(
+      context,
+      ReferralReopened.entry(id, {
+        after: {
+          refusedFor: auditCode(from),
+          refusedAt: refused.decidedAt!,
+          reason: auditCode(reason),
+          orderId: refused.qualifyingOrderId,
+          stepUpSessionId: spent.value.sessionId,
+          stepUpVerifiedAt: spent.value.verifiedAt,
+        },
+      }),
+    );
+    return ok({ referralId: id });
+  });
+}
+
 // --- the worker's check -------------------------------------------------------------------------
 
 export interface ReferralCheckInput {
@@ -265,7 +350,10 @@ async function lookInUnit(
   const referral = await deps.referrals.find(market, id);
   if (referral === null || referral.status !== 'HELD') return ok(null);
 
-  const findings: ReferralFinding[] = check === 'same-card' ? ['SAME_CARD'] : [...check];
+  const findings: ReferralFinding[] = [
+    ...(check.sameCard ? (['SAME_CARD'] as const) : []),
+    ...check.doubts,
+  ];
   // One card for both stays proven: a later look cannot read the cards, or compares newer payments.
   if (referral.lastCheck?.findings.includes('SAME_CARD') && !findings.includes('SAME_CARD')) {
     findings.push('SAME_CARD');
@@ -304,7 +392,9 @@ async function lookInUnit(
     ...(referral.holdReasons ?? []),
     ...(referral.lastCheck?.findings ?? []),
   ];
-  const stops = findings.some((one) => isReferralBlock(one) || !weighed.includes(one));
+  const stops = findings.some(
+    (one) => isReferralBlock(one, referral.reopened !== null) || !weighed.includes(one),
+  );
   // Decided or asked for meanwhile: the next attempt sees the row as it is then.
   if (!(await deps.referrals.recordCheck(market, id, findings, wanted?.at ?? null, now))) {
     return tryAgain();
@@ -333,6 +423,9 @@ async function lookInUnit(
       after: {
         ...heldAudit(referral),
         requestedBy: wanted.by,
+        // What was overruled, and by whom it was opened again: one admin may do both.
+        findings: findings.map(auditCode),
+        reopenedBy: referral.reopened?.by ?? null,
         total: auditMoney(pay.costMinor, settings.currency),
       },
     }),

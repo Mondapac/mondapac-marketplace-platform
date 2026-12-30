@@ -55,13 +55,15 @@ describe('the referral check on the facades of ordering and payments', () => {
 
   it('refuses one card, holds what is shared or unknown, and clears only three differences', () => {
     const clear = { address: 'different', phone: 'different', card: 'different' } as const;
-    expect(checkReferral(clear)).toEqual([]);
-    expect(checkReferral({ ...clear, address: 'same', card: 'same' })).toBe('same-card');
-    expect(checkReferral({ address: 'same', phone: 'same', card: 'unknown' })).toEqual([
-      'SAME_ADDRESS',
-      'SAME_PHONE',
-      'CARD_UNKNOWN',
-    ]);
+    expect(checkReferral(clear)).toEqual({ sameCard: false, doubts: [] });
+    expect(checkReferral({ ...clear, address: 'same', card: 'same' })).toEqual({
+      sameCard: true,
+      doubts: ['SAME_ADDRESS'],
+    });
+    expect(checkReferral({ address: 'same', phone: 'same', card: 'unknown' })).toEqual({
+      sameCard: false,
+      doubts: ['SAME_ADDRESS', 'SAME_PHONE', 'CARD_UNKNOWN'],
+    });
     // Between friends too little to tell is no doubt; a comparison that did not happen is one.
     expect(sharedWithFriends([{ ...clear, card: 'unknown' }], true)).toEqual([]);
     expect(sharedWithFriends([clear], false)).toEqual(['FRIENDS_NOT_COMPARED']);

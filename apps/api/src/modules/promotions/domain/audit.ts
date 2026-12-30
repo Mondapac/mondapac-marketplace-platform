@@ -4,7 +4,13 @@ import { APOLOGY_DECLINE_REASONS, APOLOGY_LIMITS, APOLOGY_REASONS } from './apol
 import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
-import { REFERRAL_FINDINGS, REFERRAL_HOLD_REASONS, REFERRAL_REFUSAL_REASONS } from './credit';
+import {
+  REFERRAL_FINDINGS,
+  REFERRAL_HOLD_REASONS,
+  REFERRAL_REFUSAL_REASONS,
+  REFERRAL_REJECT_REASONS,
+  REFERRAL_REOPEN_REASONS,
+} from './credit';
 import { PACK_DATE_KINDS } from './pack-date';
 import {
   CREATABLE_TYPES,
@@ -495,6 +501,10 @@ export const ReferralProgramPublished = defineAuditAction({
   after: { ...referralTerms, ...stepUp },
 });
 
+const referralFindings = auditField.listOf(
+  auditField.enumOf(codesOf(REFERRAL_FINDINGS)),
+  REFERRAL_FINDINGS.length,
+);
 const heldReferral = {
   heldFor: auditField.listOf(
     auditField.enumOf(codesOf(REFERRAL_HOLD_REASONS)),
@@ -519,6 +529,10 @@ export const ReferralReleased = defineAuditAction({
   after: {
     ...heldReferral,
     requestedBy: auditField.id(),
+    /** What stood against it and was overruled. */
+    findings: referralFindings,
+    /** The admin who had opened it again after a refusal. */
+    reopenedBy: auditField.optional(auditField.id()),
     /** What both sides may get in all. */
     total: auditField.optional(auditField.money()),
   },
@@ -531,10 +545,7 @@ export const ReferralReleaseStopped = defineAuditAction({
   actors: ['system'],
   after: {
     requestedBy: auditField.id(),
-    findings: auditField.listOf(
-      auditField.enumOf(codesOf(REFERRAL_FINDINGS)),
-      REFERRAL_FINDINGS.length,
-    ),
+    findings: referralFindings,
   },
 });
 
@@ -544,6 +555,21 @@ export const ReferralRefused = defineAuditAction({
   targetType: REFERRAL_TARGET,
   actors: ['authenticated'],
   after: { ...heldReferral, reason: auditField.enumOf(codesOf(REFERRAL_REFUSAL_REASONS)) },
+});
+
+/** An admin opened a refused referral again: it waits for a person. The ticket is on the referral. */
+export const ReferralReopened = defineAuditAction({
+  action: 'promotions.referral.reopened',
+  targetType: REFERRAL_TARGET,
+  actors: ['authenticated'],
+  after: {
+    refusedFor: auditField.enumOf(codesOf(REFERRAL_REJECT_REASONS)),
+    refusedAt: auditField.instant(),
+    reason: auditField.enumOf(codesOf(REFERRAL_REOPEN_REASONS)),
+    orderId: auditField.id(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
 });
 
 const LIMIT_TARGET = 'promotions.promotion-limit';
@@ -625,6 +651,7 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   ReferralReleased,
   ReferralReleaseStopped,
   ReferralRefused,
+  ReferralReopened,
   CoFundingOptInChanged,
   PromotionReviewDecided,
   FirstOrderSettingsChanged,

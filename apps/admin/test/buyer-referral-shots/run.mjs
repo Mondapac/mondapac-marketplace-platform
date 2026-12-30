@@ -73,6 +73,9 @@ const views = [
   ['referral', 'review', 'Same address', row(), false],
   ['approve', 'review', 'Same address', row('Approve…'), false],
   ['refuse', 'review', 'Same address', row('Refuse…'), false],
+  ['refused', 'refused', 'Same payment card', row(), false],
+  ['reopen', 'refused', 'Same payment card', row('Open again…'), false],
+  ['reopened', 'reopened', 'Opened again', row(), false],
 ];
 const only = process.argv[3]?.split(',');
 const page = await browser.newPage({ deviceScaleFactor: 1 });

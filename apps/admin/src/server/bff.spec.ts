@@ -8793,6 +8793,7 @@ describe('relay of the buyer referral reward and its referrals (marketing plan P
     ['POST', `${list}/${id}/check`],
     ['POST', `${list}/${id}/release`],
     ['POST', `${list}/${id}/refuse`],
+    ['POST', `${list}/${id}/reopen`],
   ])('sends %s %s', async (method, target) => {
     expect(await send(method, target)).toEqual({
       status: 200,

@@ -410,6 +410,10 @@
       "severity": "s3"
     },
     {
+      "action": "promotions.referral.reopened",
+      "severity": "s3"
+    },
+    {
       "action": "sellers.minimum-order-limit.cancel",
       "severity": "s3"
     },

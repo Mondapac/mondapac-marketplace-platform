@@ -83,6 +83,7 @@ const row = (n: string, patch: Partial<ReferralRow> = {}): ReferralRow => ({
   rejectReason: null,
   decidedAt: null,
   decidedByPerson: false,
+  reopened: null,
   costMinor: '1500',
   terms: {
     version: 3,
@@ -133,7 +134,7 @@ const page = (
       />
     </NextIntlClientProvider>,
   );
-const type = (label: string, value: string) =>
+const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const button = (name: string | RegExp) => screen.getByRole<HTMLButtonElement>('button', { name });
 const dialog = () => within(screen.getByRole('dialog'));
@@ -507,6 +508,105 @@ describe('one referral', () => {
     );
   });
 
+  const REFUSED = {
+    status: 'REJECTED',
+    holdReasons: [],
+    heldAt: null,
+    lastCheck: null,
+    rejectReason: 'SAME_PAYMENT',
+    decidedAt: CHECKED,
+    costMinor: null,
+  } as const;
+  const REOPENED = {
+    at: '2026-12-26T00:00:00Z',
+    from: 'SAME_PAYMENT',
+    reason: 'SHARED_CARD',
+    ticketRef: 'SUP-1042',
+  } as const;
+
+  it('opens a refused one again with a reason and a ticket, and pays nothing', async () => {
+    reply.rows = [row('a1', REFUSED)];
+    reply.command = () => {
+      reply.rows = [
+        row('a1', {
+          holdReasons: ['REOPENED'],
+          lastCheck: { at: CHECKED, findings: ['SAME_CARD'] },
+          reopened: REOPENED,
+        }),
+      ];
+      return ok({});
+    };
+    await look('referrals');
+    await waitFor(() => expect(button('Open again…').disabled).toBe(false));
+    fireEvent.click(button('Open again…'));
+    expect(screen.getByText(/^It was refused for: Same payment card\./)).toBeTruthy();
+    fireEvent.click(button('Open again'));
+    expect(screen.getByText('Choose a reason.')).toBeTruthy();
+    expect(screen.getByText('Enter a ticket reference such as SUP-1042.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('radio', { name: 'Two different people share one card' }));
+    type(/^Support ticket/, '4111 1111 1111 1111');
+    fireEvent.click(button('Open again'));
+    expect(commands()).toEqual([]);
+    expect(document.activeElement).toBe(screen.getByLabelText(/^Support ticket/));
+    type(/^Support ticket/, ' SUP-1042 ');
+    fireEvent.click(button('Open again'));
+    await waitFor(() =>
+      expect(commands().map(([, path, body]) => [path, body])).toEqual([
+        [
+          `promotions/admin/referrals/${id('a1')}/reopen`,
+          { reason: 'SHARED_CARD', ticketRef: 'SUP-1042' },
+        ],
+      ]),
+    );
+    // It waits for a person now, who may approve over the shared card.
+    expect(await screen.findByText('First refused for')).toBeTruthy();
+    expect(screen.queryByText('It cannot be approved while this stays true.')).toBeNull();
+    expect(button('Refuse…')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Needs review'));
+    // The check on the row is still the automatic refusal: the worker has not looked yet.
+    await new Promise((resolve) => setTimeout(resolve, 3200));
+    expect(screen.queryByText('The check is finished.')).toBeNull();
+    expect(button('Approve…').disabled).toBe(true);
+    reply.rows = [
+      row('a1', {
+        holdReasons: ['REOPENED'],
+        lastCheck: { at: '2026-12-26T00:01:00Z', findings: ['SAME_CARD', 'SAME_PHONE'] },
+        reopened: REOPENED,
+      }),
+    ];
+    expect(await screen.findByText('The check is finished.', {}, { timeout: 5000 })).toBeTruthy();
+    expect(button('Approve…').disabled).toBe(false);
+  }, 15_000);
+
+  it('moves the focus to the new state when a refusal takes the buttons away', async () => {
+    reply.command = () => {
+      reply.rows = [row('a1', REFUSED)];
+      return ok({});
+    };
+    await open();
+    button('Refuse…').focus();
+    fireEvent.click(button('Refuse…'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Not a genuine invite' }));
+    fireEvent.click(button('Refuse'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Refused'));
+  });
+
+  it('opens a referral again only once, and only with its order', async () => {
+    reply.rows = [row('a1', { ...REFUSED, holdReasons: ['REOPENED'], reopened: REOPENED })];
+    await look('referrals');
+    expect(screen.queryByRole('button', { name: 'Open again…' })).toBeNull();
+    expect(screen.getByText(/^This referral was opened again before/)).toBeTruthy();
+    cleanup();
+    reply.rows = [row('a1', { ...REFUSED, orderId: null })];
+    await look('referrals');
+    expect(screen.queryByRole('button', { name: 'Open again…' })).toBeNull();
+    expect(screen.getByText(/because its order was not kept\.$/)).toBeTruthy();
+    cleanup();
+    reply.rows = [row('a1', REFUSED)];
+    await look('referrals', { decider: false });
+    expect(screen.queryByRole('button', { name: 'Open again…' })).toBeNull();
+  });
+
   it('does not wait for a check that would not run so soon after the last one', async () => {
     reply.rows = [row('a1', { lastCheck: { at: new Date().toISOString(), findings: [] } })];
     await open();
@@ -543,11 +643,10 @@ describe('the words', () => {
   });
 
   it('separates doubts from what stops an approval, and gives up on a lost one after an hour', () => {
-    expect([isBlock('SAME_ADDRESS'), isBlock('SAME_CARD'), isBlock('BUDGET_USED')]).toEqual([
-      false,
-      true,
-      true,
-    ]);
+    const blocks = (reopened: boolean) =>
+      (['SAME_ADDRESS', 'SAME_CARD', 'BUDGET_USED'] as const).map((one) => isBlock(one, reopened));
+    expect(blocks(false)).toEqual([false, true, true]);
+    expect(blocks(true)).toEqual([false, false, true]);
     expect([isFixable('BUDGET_USED'), isFixable('SAME_CARD')]).toEqual([true, false]);
     const asked = row('a1', { releaseRequestedAt: CHECKED });
     expect(isBeingPaid(asked, Date.parse(CHECKED) + 59 * 60_000)).toBe(true);

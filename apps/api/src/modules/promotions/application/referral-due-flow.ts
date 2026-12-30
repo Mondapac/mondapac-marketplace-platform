@@ -72,15 +72,14 @@ async function decideOne(
   };
   const soon = (why: string) => later(why, now.add({ minutes: RETRY_AFTER_MINUTES }));
   const muchLater = (why: string) => later(why, now.add({ hours: HELD_RECHECK_HOURS }));
+  const orderId = referral.qualifyingOrderId!;
+  const sellerOrderId = referral.qualifyingSellerOrderId!;
   const reject = async (reason: ReferralRejectReason): Promise<Outcome> => {
-    await unit(() =>
-      deps.referrals.decide(market, id, { status: 'REJECTED', reason }, now, 'WAITING'),
-    );
+    const refused = { status: 'REJECTED', reason, orderId, sellerOrderId } as const;
+    await unit(() => deps.referrals.decide(market, id, refused, now, 'WAITING'));
     return 'rejected';
   };
 
-  const orderId = referral.qualifyingOrderId!;
-  const sellerOrderId = referral.qualifyingSellerOrderId!;
   const anchor = await deps.payoutAnchors.anchorOf(context, sellerOrderId);
   if (!anchor.known) return soon('anchor-unknown');
   const { eligibleAt, onHold, disputeLost } = anchor.value;

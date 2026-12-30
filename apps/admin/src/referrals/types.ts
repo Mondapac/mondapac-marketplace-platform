@@ -120,6 +120,7 @@ export const HOLD_REASONS = [
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
   'FRIENDS_NOT_COMPARED',
+  'REOPENED',
 ] as const;
 export type HoldReason = (typeof HOLD_REASONS)[number];
 export type Finding =
@@ -142,8 +143,11 @@ const DOUBTS: readonly Finding[] = [
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
   'FRIENDS_NOT_COMPARED',
+  'REOPENED',
 ];
-export const isBlock = (finding: Finding): boolean => !DOUBTS.includes(finding);
+/** One card for both is a doubt, not a block, once a refused referral was opened again. */
+export const isBlock = (finding: Finding, reopened: boolean): boolean =>
+  !DOUBTS.includes(finding) && !(reopened && finding === 'SAME_CARD');
 /** Blocks that somebody can take away: more budget, another promotion, a released payout. */
 const FIXABLE: readonly Finding[] = [
   'BUDGET_USED',
@@ -172,6 +176,10 @@ export type RefusalReason = (typeof REFUSAL_REASONS)[number];
 export const REJECT_REASONS = [...REFUSAL_REASONS, 'BUDGET_EXHAUSTED'] as const;
 export type RejectReason = (typeof REJECT_REASONS)[number];
 
+/** Why an admin opens a refused referral again. */
+export const REOPEN_REASONS = ['SHARED_CARD', 'WRONG_DECISION', 'NEW_FACTS'] as const;
+export type ReopenReason = (typeof REOPEN_REASONS)[number];
+
 export interface ReferralRow {
   readonly id: string;
   readonly status: ReferralStatus;
@@ -193,6 +201,13 @@ export interface ReferralRow {
   readonly rejectReason: RejectReason | null;
   readonly decidedAt: string | null;
   readonly decidedByPerson: boolean;
+  /** An admin opened it again after it was refused, which can happen once. */
+  readonly reopened: {
+    readonly at: string;
+    readonly from: RejectReason;
+    readonly reason: ReopenReason;
+    readonly ticketRef: string;
+  } | null;
   readonly costMinor: string | null;
   /** Null: made before the reward had versions. */
   readonly terms: {

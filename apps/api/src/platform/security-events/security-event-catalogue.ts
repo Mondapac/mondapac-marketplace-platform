@@ -461,6 +461,7 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['promotions.promotion-limit.change', 's3'],
   ['promotions.promotion-limit.approve', 's3'],
   ['promotions.promotion-limit.cancel', 's3'],
+  ['promotions.referral.reopened', 's3'],
   ['shipping.delivery-limit.change', 's3'],
   ['shipping.delivery-limit.cancel', 's3'],
   ['sellers.minimum-order-limit.change', 's3'],

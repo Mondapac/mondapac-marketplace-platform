@@ -11,6 +11,7 @@ export type ReferralProblem =
   | 'tax-ruling'
   | 'referral-changed'
   | 'referral-decided'
+  | 'not-reopenable'
   | 'own-account'
   | 'generic';
 
@@ -25,6 +26,7 @@ const BY_CODE: Readonly<Record<string, ReferralProblem>> = {
   'promotions.tax-ruling-pending': 'tax-ruling',
   'promotions.referral-changed': 'referral-changed',
   'promotions.referral-decided': 'referral-decided',
+  'promotions.referral-not-reopenable': 'not-reopenable',
   'promotions.not-found': 'referral-decided',
   'promotions.own-account': 'own-account',
 };

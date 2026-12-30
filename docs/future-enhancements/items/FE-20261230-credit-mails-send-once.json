@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-credit-mails-send-once",
+  "area": "content",
+  "title": "Send the mails about settled and taken-back credit exactly once",
+  "desc": "The worker sends the mail about taken-back credit and the settlement mail at least once: a crash right after the mail provider took it sends the mail again. An idempotency key per take-back or settlement would stop the second one.",
+  "src": "PR 2700, review by Hassan, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "When a buyer reports the same mail twice",
+  "prio": "پایین",
+  "status": "موکول"
+}

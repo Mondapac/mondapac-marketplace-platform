@@ -843,7 +843,7 @@ Clause 10 of the Terms ("Misuse") promises it. One flow, one more source of cred
 - The email `notifications.credit-taken-back` (owner approved the text on 30 Dec 2026) says what was taken, what is left and how to ask a person to look again. Never the
   reason, the ticket or the admin. Wrong credit of an admin included. This was the condition for `spendAtCheckout`. Take-backs made before this release get no email.
 
-**Release**: migrations `20261225194700` and `20261225194710`, every worker, every API node, then the panel. An older worker has no subscriber for the new event. **Before going back**: decide every
+**Release**: migrations `20261225194700` and `20261225194710`, every worker, every API node, then the panel. An older worker has no subscriber for the new event. **Before going back**: stop new take-backs, then decide every
 pending take-back and drain `wallet.outbox`. `SELECT count(*) FROM promotions.credit_clawbacks WHERE take_back_id IS NOT NULL` must be 0: the older worker cannot
 read such a row, so a later refund of that credit would fail for ever. When it is not 0, do not go back; fix forward. `down.sql` of both refuses then too.
 

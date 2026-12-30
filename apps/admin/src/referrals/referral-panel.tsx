@@ -23,6 +23,7 @@ import { shortId } from '../shared/short-id.ts';
 import { formatMinor } from '../wallet/money.ts';
 import { referralProblemOf, type ReferralProblem } from './referral-commands.ts';
 import { ReferralStatusBadge, useRewardWords } from './referral-words.tsx';
+import { ReopenDialog } from './reopen-dialog.tsx';
 import {
   REFERRALS_PATH,
   REFUSAL_REASONS,
@@ -30,6 +31,7 @@ import {
   isBeingPaid,
   isBlock,
   isFixable,
+  type Finding,
   type ReferralPage,
   type ReferralRow,
   type RefusalReason,
@@ -87,7 +89,7 @@ export function ReferralPanel({
   const command = useCouponCommand(csrfToken);
   const [row, setRow] = useState(initial);
   const [failed, setFailed] = useState(false);
-  const [dialog, setDialog] = useState<'release' | 'refuse' | null>(null);
+  const [dialog, setDialog] = useState<'release' | 'refuse' | 'reopen' | null>(null);
   const [problem, setProblem] = useState<ReferralProblem | null>(null);
   /** What was asked of the worker, and the check that was on the row then. */
   const [waiting, setWaiting] = useState<{
@@ -98,6 +100,9 @@ export function ReferralPanel({
   /** The list may be old: nothing is decided before the referral was read again. */
   const [fresh, setFresh] = useState(false);
   const live = useRef(true);
+  /** A command was done, and the focus may have to move. */
+  const acted = useRef(false);
+  const state = useRef<HTMLDivElement>(null);
   const { id, status, people, orderId, lastCheck, holdReasons, terms } = row;
 
   const read = useCallback(async (): Promise<ReferralRow | null> => {
@@ -135,7 +140,9 @@ export function ReferralPanel({
       const answered =
         now !== null &&
         (now.status !== 'HELD' ||
-          (now.releaseRequestedAt === null && (now.lastCheck?.at ?? null) !== waiting.before));
+          (now.releaseRequestedAt === null &&
+            now.lastCheck !== null &&
+            now.lastCheck.at !== waiting.before));
       if (!answered && looks < LOOKS) {
         timer = setTimeout(() => void look(), LOOK_EVERY_MS);
         return;
@@ -161,7 +168,7 @@ export function ReferralPanel({
     };
   }, [waiting, read, onChanged]);
 
-  async function ask(path: 'check' | 'release' | 'refuse', body: object) {
+  async function ask(path: 'check' | 'release' | 'refuse' | 'reopen', body: object) {
     setProblem(null);
     setOutcome(null);
     if (
@@ -177,7 +184,11 @@ export function ReferralPanel({
     if (answer.kind === 'failed') {
       const named = referralProblemOf(answer.failure);
       setProblem(named);
-      if (named === 'referral-changed' || named === 'referral-decided') {
+      if (
+        named === 'referral-changed' ||
+        named === 'referral-decided' ||
+        named === 'not-reopenable'
+      ) {
         setDialog(null);
         void read();
         onChanged();
@@ -185,13 +196,25 @@ export function ReferralPanel({
       return;
     }
     setDialog(null);
+    acted.current = true;
     toast.success(tp(`done.${path}`));
     if (path !== 'refuse') {
-      setWaiting({ before: lastCheck?.at ?? null, release: path === 'release' });
+      // A referral that is opened again starts with its automatic refusal as the last check.
+      const before = lastCheck?.at ?? (path === 'reopen' ? row.decidedAt : null);
+      setWaiting({ before, release: path === 'release' });
     }
     await read();
     onChanged();
   }
+
+  // The button that was used is off or gone once its command is done: the state takes the focus.
+  useEffect(() => {
+    const at = document.activeElement;
+    if (!acted.current || dialog !== null) return;
+    if (at !== null && at !== document.body && !at.matches('dialog, :disabled')) return;
+    acted.current = false;
+    state.current?.focus();
+  });
 
   const instant = (at: string) => formatInstantInZone(at, locale, zone);
   const link = (href: string, text: string) => (
@@ -211,16 +234,23 @@ export function ReferralPanel({
   const held = status === 'HELD';
   const paying = held && isBeingPaid(row, Date.now());
   const findings = findingsOf(row);
-  const blocks = findings.filter(isBlock);
+  const stops = (one: Finding) => isBlock(one, row.reopened !== null);
+  const blocks = findings.filter(stops);
   // The worker pays over any doubt that was ever on the referral, not only the last ones.
-  const doubts = [...new Set([...holdReasons, ...findings])].filter((one) => !isBlock(one));
+  const doubts = [...new Set([...holdReasons, ...findings])].filter(
+    (one) => !stops(one) && one !== 'REOPENED',
+  );
   const stuck = command.pending || paying || waiting !== null || !fresh;
   const found = (list: readonly string[]) => (
     <ul className="list-disc ps-5">
       {list.map((one) => (
         <li key={one}>
           <span className="font-medium">{t(`finding.${one}`)}</span>
-          <span className="block text-sm text-fg-muted">{t(`finding-help.${one}`)}</span>
+          <span className="block text-sm text-fg-muted">
+            {one === 'SAME_CARD' && row.reopened !== null
+              ? tp('same-card-reopened')
+              : t(`finding-help.${one}`)}
+          </span>
         </li>
       ))}
     </ul>
@@ -234,7 +264,11 @@ export function ReferralPanel({
       closeLabel={tp('close')}
     >
       <div className="flex min-h-full flex-col gap-4">
-        <div className="flex flex-wrap items-center gap-2">
+        <div
+          ref={state}
+          tabIndex={-1}
+          className="flex flex-wrap items-center gap-2 rounded-md focus-visible:outline-2 focus-visible:outline-focus"
+        >
           <ReferralStatusBadge row={row} />
           {waiting === null ? null : (
             <span role="status" className="inline-flex items-center gap-2 text-sm text-fg-muted">
@@ -318,6 +352,22 @@ export function ReferralPanel({
               ...(row.rejectReason === null
                 ? []
                 : [{ label: tp('refused-for'), value: t(`rejected.${row.rejectReason}`) }]),
+              ...(row.reopened === null
+                ? []
+                : [
+                    {
+                      label: tp('reopened'),
+                      value: tp('reopened-value', {
+                        when: instant(row.reopened.at),
+                        why: t(`reopen.reason.${row.reopened.reason}`),
+                      }),
+                    },
+                    { label: tp('refused-before'), value: t(`rejected.${row.reopened.from}`) },
+                    {
+                      label: t('reopen.ticket'),
+                      value: <bdi className="break-all">{row.reopened.ticketRef}</bdi>,
+                    },
+                  ]),
               ...(terms === null
                 ? []
                 : [
@@ -346,7 +396,36 @@ export function ReferralPanel({
             </Button>
           </div>
         ) : null}
+        {status === 'REJECTED' && gates.decider ? (
+          row.reopened === null && orderId !== null ? (
+            <div className="flex flex-wrap gap-2">
+              <Button
+                variant="secondary"
+                disabled={stuck}
+                onClick={() => {
+                  setProblem(null);
+                  setDialog('reopen');
+                }}
+              >
+                {tp('reopen')}
+              </Button>
+            </div>
+          ) : (
+            <p className="text-sm text-fg-muted">
+              {tp(row.reopened === null ? 'no-order-to-reopen' : 'reopened-once')}
+            </p>
+          )
+        ) : null}
       </div>
+      {dialog === 'reopen' && row.rejectReason !== null ? (
+        <ReopenDialog
+          refusedFor={row.rejectReason}
+          pending={command.pending}
+          problem={problem}
+          onClose={() => setDialog(null)}
+          onReopen={(body) => void ask('reopen', body)}
+        />
+      ) : null}
       {dialog === 'release' ? (
         <Dialog
           open
@@ -393,6 +472,7 @@ export function ReferralPanel({
       ) : null}
       {dialog === 'refuse' ? (
         <RefuseDialog
+          final={row.reopened !== null}
           pending={command.pending}
           problem={problem}
           onClose={() => setDialog(null)}
@@ -404,11 +484,14 @@ export function ReferralPanel({
 }
 
 function RefuseDialog({
+  final,
   pending,
   problem,
   onClose,
   onRefuse,
 }: {
+  /** It was opened again before, so nobody can open it a second time. */
+  readonly final: boolean;
   readonly pending: boolean;
   readonly problem: ReferralProblem | null;
   readonly onClose: () => void;
@@ -445,7 +528,7 @@ function RefuseDialog({
     >
       <div ref={options} className="flex flex-col gap-4">
         {problem === null ? null : <Banner tone="critical">{t(`problem.${problem}`)}</Banner>}
-        <p>{tr('body')}</p>
+        <p>{tr(final ? 'body-final' : 'body')}</p>
         <RadioGroup
           legend={tr('reason')}
           name="refusal-reason"
@@ -453,13 +536,7 @@ function RefuseDialog({
           disabled={pending}
           options={REFUSAL_REASONS.map((value) => ({ value, label: t(`rejected.${value}`) }))}
           onChange={(value) => setReason(REFUSAL_REASONS.find((one) => one === value) ?? null)}
-          note={
-            tried && reason === null ? (
-              <span role="alert" className="text-critical-fg">
-                {tr('reason-required')}
-              </span>
-            ) : null
-          }
+          error={tried && reason === null ? tr('reason-required') : undefined}
         />
       </div>
     </Dialog>

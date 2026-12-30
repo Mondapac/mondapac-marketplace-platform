@@ -23,6 +23,7 @@ import {
   type ReferralHoldReason,
   type ReferralRecord,
   type ReferralRejectReason,
+  type ReferralReopening,
   type ReferralStatus,
 } from '../domain/credit';
 import type { FieldIssue } from '../domain/promotion';
@@ -143,6 +144,8 @@ export interface ReferralListRow {
   readonly rejectReason: ReferralRejectReason | null;
   readonly decidedAt: Temporal.Instant | null;
   readonly decidedByPerson: boolean;
+  /** An admin opened it again after it was refused; by whom is in the activity log. */
+  readonly reopened: Pick<ReferralReopening, 'at' | 'from' | 'reason' | 'ticketRef'> | null;
   readonly costMinor: bigint | null;
   /** The published terms it was made under; null for one older than the versions. */
   readonly terms: ReferralTermsRecord | null;
@@ -215,6 +218,7 @@ async function rowsOf(
     rejectReason: one.rejectReason,
     decidedAt: one.decidedAt,
     decidedByPerson: one.decidedBy !== null,
+    reopened: one.reopened,
     costMinor: one.costMinor,
     terms: one.termsId === null ? null : (terms.get(one.termsId) ?? null),
   }));
@@ -360,6 +364,7 @@ const REASON_LABELS: Readonly<Record<ReferralFinding | ReferralRejectReason, str
   FRIENDS_SAME_PHONE: 'Same phone number as another friend',
   FRIENDS_SAME_CARD: 'Same card as another friend',
   FRIENDS_NOT_COMPARED: 'Not compared with every friend',
+  REOPENED: 'Opened again after a refusal',
   SAME_CARD: 'Same card',
   OTHER_SOURCE: 'Someone else brought the buyer',
   ORDER_RETURNED: 'Order returned',
