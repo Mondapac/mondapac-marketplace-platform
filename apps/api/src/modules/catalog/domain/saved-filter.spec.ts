@@ -16,6 +16,11 @@ describe('parseSavedFilterName', () => {
     expect(parseSavedFilterName('  Meat,  Active ')).toEqual({ ok: true, value: 'Meat,  Active' });
   });
 
+  it('takes the joiners of Persian and Hindi', () => {
+    const name = 'کالاهای بی\u200Cعکس';
+    expect(parseSavedFilterName(name)).toEqual({ ok: true, value: name });
+  });
+
   it('counts characters, not UTF-16 units: 60 emoji fit, 61 do not', () => {
     expect(parseSavedFilterName('🥩'.repeat(SAVED_FILTER_NAME_MAX)).ok).toBe(true);
     expect(parseSavedFilterName('🥩'.repeat(SAVED_FILTER_NAME_MAX + 1)).ok).toBe(false);
@@ -30,6 +35,7 @@ describe('parseSavedFilterName', () => {
     ['x'.repeat(61), 'length'],
     ['a\nb', 'format'],
     ['a\u0000b', 'format'],
+    ['\u200C', 'format'],
     ['a‮b', 'format'],
   ])('refuses %j as %s', (value, reason) => {
     expect(parseSavedFilterName(value)).toEqual({ ok: false, error: reason });

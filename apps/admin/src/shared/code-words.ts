@@ -112,7 +112,11 @@ export function useCountries(): {
       return /^[A-Z]{2}$/.test(key) && t.has(key) ? t(key) : countryName(code);
     };
     if (isEnglish(locale)) return { options: COUNTRY_OPTIONS, nameOf };
-    const options = COUNTRY_OPTIONS.map(({ value }) => ({ value, label: nameOf(value) }));
+    const options = COUNTRY_OPTIONS.map(({ value, label }) => ({
+      value,
+      label: nameOf(value),
+      keywords: label,
+    }));
     if (hydrated) {
       const { compare } = new Intl.Collator(locale);
       options.sort((a, b) => compare(a.label, b.label));

@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -368,8 +368,8 @@ export function parseSelector(
     if (typeof q !== 'string' || Array.from(q).length > SEARCH_MAX_LENGTH) {
       return invalid(at('q'), 'length');
     }
-    // Control characters are never part of a name or a code.
-    if (/\p{C}/u.test(q)) return invalid(at('q'), 'format');
+    // Hidden characters are never part of a name or a code.
+    if (hasHiddenCharacter(q)) return invalid(at('q'), 'format');
     text = q.trim() === '' ? null : q.trim();
   }
   let typeCode: string | null = null;

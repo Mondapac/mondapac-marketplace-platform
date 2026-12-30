@@ -16,6 +16,7 @@
     "@dnd-kit/sortable": "10.0.0",
     "@dnd-kit/utilities": "3.2.2",
     "@mondapac/panel-server": "workspace:*",
+    "@mondapac/platform-import": "workspace:*",
     "@mondapac/ui": "workspace:*",
     "mapbox-gl": "3.33.0",
     "next": "16.4.6",

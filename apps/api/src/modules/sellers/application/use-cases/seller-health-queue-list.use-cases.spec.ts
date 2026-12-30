@@ -230,6 +230,8 @@ describe.each(['AU', 'ZZ'] as const)('"Needs a look" list and export in market %
     expect(prevNext).toMatchObject({ total: null, hasNext: false });
     expect(prevNext.items).toHaveLength(1);
     expect(await ask({ page: 9, pageSize: 2 })).toMatchObject({ items: [], hasNext: false });
+    // A joiner is part of a Persian name.
+    expect(await ask({ q: 'نان\u200Cوایی' })).toMatchObject({ items: [] });
     for (const input of [
       { page: 10_001, pageSize: 100 },
       { pageSize: 101 },
@@ -237,6 +239,7 @@ describe.each(['AU', 'ZZ'] as const)('"Needs a look" list and export in market %
       { nope: 1 },
       { q: 'a' },
       { q: 'bad\u0000text' },
+      { q: '\u200C\u200C\u200C' },
       { metric: 'speed' },
       { view: 'done' },
       { sellerId: 'abc' },

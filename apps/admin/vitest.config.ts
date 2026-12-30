@@ -13,7 +13,11 @@ export default defineConfig({
     alias: {
       // As in next.config.ts, for src/i18n/panel-messages.spec.ts.
       ...panelMessageAliases(fileURLToPath(new URL('.', import.meta.url))),
-      // The rules of the panel texts, from source (the package builds to dist for the API only).
+      // The shared CSV rules, from source (the package builds to dist for the API only).
+      '@mondapac/platform-import': fileURLToPath(
+        new URL('../../packages/platform-import/src/index.ts', import.meta.url),
+      ),
+      // The rules of the panel texts, from source for the same reason.
       '@mondapac/translation-kit': fileURLToPath(
         new URL('../../packages/translation-kit/src/index.ts', import.meta.url),
       ),

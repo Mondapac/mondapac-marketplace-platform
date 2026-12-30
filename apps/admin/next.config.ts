@@ -39,7 +39,12 @@ const buildId = process.env.GIT_SHA || process.env.SOURCE_VERSION || Date.now().
 const config: NextConfig = {
   generateBuildId: () => buildId,
   env: { NEXT_PUBLIC_BUILD_ID: buildId },
-  transpilePackages: ['@mondapac/ui', '@mondapac/panel-server', '@mondapac/translation-kit'],
+  transpilePackages: [
+    '@mondapac/ui',
+    '@mondapac/panel-server',
+    '@mondapac/platform-import',
+    '@mondapac/translation-kit',
+  ],
   poweredByHeader: false,
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,

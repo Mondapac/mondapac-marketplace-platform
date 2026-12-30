@@ -34,6 +34,8 @@ it('gives them in the page’s language, in the order of their names there', () 
   expect(options).toHaveLength(COUNTRY_OPTIONS.length);
   const own = options.filter(({ value }) => ['AU', 'AF', 'DE'].includes(value));
   expect(own.map(({ label }) => label)).toEqual(['آلمان', 'استرالیا', 'افغانستان']);
+  // The search still finds the English name.
+  expect(own.map(({ keywords }) => keywords)).toEqual(['Germany', 'Australia', 'Afghanistan']);
 });
 
 it('keeps the shared order in the page the server renders', () => {

@@ -1,4 +1,4 @@
-import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
 import { sellerStatusOf, type AccessState, type SellerStatus } from './seller-status';
 import { STORE_NAME_KEY_MAX_LENGTH, storeNameKey } from './store-name';
@@ -89,7 +89,6 @@ const KEYS = ['tab', 'kind', 'outsideArea', 'areaCode', 'search', 'after', 'limi
 export const AREA_CODE = /^[a-z0-9][a-z0-9-]{0,63}$/u;
 const MAX_ECHOED_UNKNOWN = 10;
 const UNSAFE_NAME = /[\p{Cc}\p{Cf}\p{Cs}]/gu;
-const SEARCH_FORBIDDEN = /[\p{Cc}\p{Cf}\p{Cs}]/u;
 const SLUG_CHARS = /^[a-z0-9-]+$/;
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
@@ -142,7 +141,7 @@ function parseSearch(value: unknown, problems: ListFieldProblem[]): ListSearch |
     problems.push({ path: 'search', code: 'type' });
     return null;
   }
-  if (SEARCH_FORBIDDEN.test(value)) {
+  if (hasHiddenCharacter(value)) {
     problems.push({ path: 'search', code: 'characters' });
     return null;
   }

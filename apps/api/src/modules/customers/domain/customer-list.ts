@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
 import { isLocalDay } from './local-day';
 
@@ -171,7 +171,7 @@ export function parseCustomerSelector(
     if (
       Array.from(trimmed).length < CUSTOMER_SEARCH_MIN ||
       Array.from(trimmed).length > CUSTOMER_SEARCH_MAX ||
-      /\p{C}/u.test(trimmed)
+      hasHiddenCharacter(trimmed)
     ) {
       return fail(`${prefix}q`, 'length');
     }
