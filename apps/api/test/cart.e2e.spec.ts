@@ -1,6 +1,6 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { money, parseId, Temporal, type Money } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import {
@@ -87,6 +87,14 @@ class MemoryCarts implements CartRepository {
   markOrdered(_m: unknown, cartId: Id<'Cart'>, at: Temporal.Instant) {
     this.ordered.set(cartId, at);
     return Promise.resolve();
+  }
+  deleteAllOfAccount(m: MarketContext, accountId: Id<'Account'>) {
+    const own = [...this.rows.values()].filter(
+      (c) =>
+        c.marketId === m.marketId && c.owner.kind === 'account' && c.owner.accountId === accountId,
+    );
+    for (const cart of own) this.rows.delete(cart.id);
+    return Promise.resolve(own.length);
   }
   idleAccountCarts() {
     return Promise.resolve([]);

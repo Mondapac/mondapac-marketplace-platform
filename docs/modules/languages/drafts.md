@@ -38,6 +38,20 @@ then (Persian: the owner, 25 December 2026). The translator then gets that word 
 and another word is a `glossary` doubt. The mark `certificate-name` stays in every case, and the names themselves and
 the badge texts are still written by people.
 
+### Words a native reader still has to choose
+The word stands in the glossary and in the drafts of 30 December 2026, and is not wrong enough to change
+without a native reader (FE-20261230-glossary-native-words). When one changes, the drafts that hold it change too.
+
+| Language | Term | Word now | Why it is asked |
+| --- | --- | --- | --- |
+| ko | Suburb | 교외 지역 | means the outskirts, odd in an address; ideas: 동네, 지역 |
+| ko | Reward | 보상 | also means compensation; shops often write 리워드 |
+| ja | Diet | 食事制限 | sounds medical |
+| ms | Checkout | Daftar keluar | close to Log keluar (sign out) |
+| el | Cashback | Επιστροφή μετρητών | close to Refund, Επιστροφή χρημάτων |
+| el, it | Store credit | Πίστωση καταστήματος, Credito del negozio | may read as the credit of one shop |
+| ru | Store credit | Бонусный баланс | may read as a gift balance |
+
 ## Steps
 Run `pnpm --filter "@mondapac/api^..." build` first, so that the manifest is that of your commit. `<job>` is an empty
 folder **outside** the repository. Each command is

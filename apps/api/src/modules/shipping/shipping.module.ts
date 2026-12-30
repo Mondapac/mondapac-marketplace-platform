@@ -124,6 +124,7 @@ import { ViewFleetBoard } from './application/use-cases/view-fleet-board.use-cas
 import { ViewFleetSelection } from './application/use-cases/view-fleet-selection.use-case';
 import { BookCarrierDelivery } from './application/use-cases/book-carrier-delivery.use-case';
 import { RebookCarrierDelivery } from './application/use-cases/rebook-carrier-delivery.use-case';
+import { ClearCarrierAttempt } from './application/use-cases/clear-carrier-attempt.use-case';
 import { CancelCarrierDelivery } from './application/use-cases/cancel-carrier-delivery.use-case';
 import { CarrierTrackingLinks } from './application/use-cases/carrier-tracking-links.use-case';
 import { AdminCarrierDetail } from './application/use-cases/admin-carrier-detail.use-case';
@@ -447,6 +448,7 @@ const addressSearchUseCaseProvider = <U>(
       PickupAvailability,
       BookCarrierDelivery,
       RebookCarrierDelivery,
+      ClearCarrierAttempt,
       CarrierShipmentQuery,
       CarrierTrackingLinks,
       CarrierProgressOf,
@@ -499,6 +501,7 @@ const addressSearchUseCaseProvider = <U>(
         PickupAvailability,
         BookCarrierDelivery,
         RebookCarrierDelivery,
+        ClearCarrierAttempt,
         CarrierShipmentQuery,
         CancelCarrierDelivery,
         CarrierTrackingLinks,
@@ -518,6 +521,7 @@ const addressSearchUseCaseProvider = <U>(
         pickup: PickupAvailability,
         book: BookCarrierDelivery,
         rebook: RebookCarrierDelivery,
+        clearAttempt: ClearCarrierAttempt,
         shipment: CarrierShipmentQuery,
         cancel: CancelCarrierDelivery,
         trackingLinks: CarrierTrackingLinks,
@@ -536,6 +540,7 @@ const addressSearchUseCaseProvider = <U>(
           pickup,
           book,
           rebook,
+          clearAttempt,
           shipment,
           cancel,
           trackingLinks,

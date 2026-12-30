@@ -16,6 +16,7 @@ import {
   RecordingOutbox,
   TransactionalUnitOfWork,
 } from '../../../../../test/support/sellers-submit-fakes';
+import { FakePayoutAccountPolicy } from '../../../../../test/support/sellers-payout-account-fakes';
 import { FakeTermsPolicy } from '../../../../../test/support/sellers-terms-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
@@ -63,6 +64,8 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
   let states: InMemoryBuyingGateStates;
   let outbox: RecordingOutbox;
   let terms: FakeTermsPolicy;
+  let payoutAccount: FakePayoutAccountPolicy;
+  let accountDue: Map<Id<'Seller'>, Temporal.Instant>;
   let termsDue: Map<Id<'Seller'>, Temporal.Instant>;
   let sweep: () => ReturnType<SweepBuyingGate['execute']>;
   const allowed = createUseCaseGate(markets, { check: () => Promise.resolve({ allowed: true }) });
@@ -82,6 +85,8 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
     states = new InMemoryBuyingGateStates();
     outbox = new RecordingOutbox();
     terms = new FakeTermsPolicy();
+    payoutAccount = new FakePayoutAccountPolicy();
+    accountDue = new Map();
     termsDue = new Map();
     const useCase = new SweepBuyingGate(allowed, {
       unitOfWork: new TransactionalUnitOfWork([outbox]),
@@ -90,10 +95,19 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       sellingFacts: {
         approvedSellingFacts: (_market: MarketContext, sellerIds: readonly Id<'Seller'>[]) =>
           Promise.resolve(
-            new Map(sellerIds.map((id) => [id, { termsDueAt: termsDue.get(id) ?? null }])),
+            new Map(
+              sellerIds.map((id) => [
+                id,
+                {
+                  termsDueAt: termsDue.get(id) ?? null,
+                  payoutAccountDueAt: accountDue.get(id) ?? null,
+                },
+              ]),
+            ),
           ),
       } as unknown as SellingFactsRepository,
       termsPolicy: terms,
+      payoutAccountPolicy: payoutAccount,
       outbox,
       ids,
       clock,
@@ -131,6 +145,23 @@ describe.each(['AU', 'ZZ'] as const)('the buying gate in %s', (code) => {
       terms.value = { ...terms.value, whenNew: 'remind-only' };
       expect(await sweep()).toEqual(ok({ sellers: 1, closed: 0, opened: 1, failed: 0 }));
       expect(told()).toEqual([late]);
+    });
+
+    it('closes and opens for a missing payout account, and changes nothing without its rule', async () => {
+      gate.on = false;
+      payoutAccount.value = { ...payoutAccount.value, whenMissing: 'stop-sales' };
+      const late = approve();
+      accountDue.set(late, clock.now());
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 1, opened: 0, failed: 0 }));
+      expect(told()).toEqual([late]);
+      expect(reasonOf(late)).toBe('no-payout-account');
+      payoutAccount.fails = true;
+      await expect(sweep()).rejects.toThrow();
+      expect(reasonOf(late)).toBe('no-payout-account');
+      payoutAccount.fails = false;
+      accountDue.delete(late);
+      expect(await sweep()).toEqual(ok({ sellers: 1, closed: 0, opened: 1, failed: 0 }));
+      expect(reasonOf(late)).toBeNull();
     });
 
     it('changes nothing when the rule of the terms cannot be read', async () => {

@@ -5,10 +5,23 @@ import { useLocale, useTranslations } from 'next-intl';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { BuyingGateImpact } from './buying-gate-impact.tsx';
 import { useRuleWords, wordsOf } from './law-rules.ts';
-import type { LawRule, LawRuleField, LawRulePreview, LawRules } from './law-rules-types.ts';
+import type {
+  LawRule,
+  LawRuleCode,
+  LawRuleField,
+  LawRulePreview,
+  LawRules,
+} from './law-rules-types.ts';
 import { startInMarket } from './rates.ts';
 
 export const HOURS_A_DAY = 24;
+
+/** The rules whose choice, in the field named, has words of its own for what it does. */
+const CHOICE_WITH_EFFECT: Readonly<Partial<Record<LawRuleCode, string>>> = {
+  'seller-terms-acceptance': 'whenNew',
+  'seller-payout-account': 'whenMissing',
+  'buyer-terms-notice': 'whenTermsChange',
+};
 
 /** A day of the Market in words. */
 export function useDayText() {
@@ -54,13 +67,9 @@ export function LawRuleReview({
   // Records are deleted for good: said as a warning, not in passing. A mark that exists keeps its end.
   const shorter = differs(-1);
   const deletes = shorter && rule.rule !== 'email-mark';
-  // Each choice of these two rules does something else to sellers or buyers.
-  const choice =
-    rule.rule === 'seller-terms-acceptance'
-      ? `effect-${after.whenNew}`
-      : rule.rule === 'buyer-terms-notice'
-        ? `effect-${after.whenTermsChange}`
-        : 'effect';
+  // Each choice of these rules does something else to sellers or buyers.
+  const choiceField = CHOICE_WITH_EFFECT[rule.rule];
+  const choice = choiceField === undefined ? 'effect' : `effect-${after[choiceField]}`;
   const effect = t(`rule.${rule.rule}.${shorter ? 'effect-shorter' : choice}`);
   const heldAtStart =
     rule.hold?.held === true &&

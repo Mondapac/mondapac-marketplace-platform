@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-malay-confirmed-open-tail",
+  "area": "content",
+  "title": "Malay claim check: close the older exception for confirmed orders",
+  "desc": "The exception for Pesanan / Pembayaran / Akaun disahkan (an order, a payment, an account that is confirmed) takes almost any word after it and before it, so Pesanan disahkan mufti or Daging pesanan disahkan is not seen as a claim. Accept only whole phrases, as for Pembeli disahkan (MALAY_VERIFIED in claim-words-by-language.ts), and check the Malay drafts again. Found by Hassan's review, 30 December 2026.",
+  "src": "docs/modules/languages/claim-words.md, Ordinary words",
+  "date": "2026-12-30",
+  "trig": "before the site is published in Malay",
+  "prio": "بالا",
+  "status": "موکول"
+}

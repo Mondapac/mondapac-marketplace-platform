@@ -296,6 +296,18 @@ export class MemoryConversations implements ConversationRepository {
     if (row.retentionDays > 0) this.destroyed.add(id);
     return Promise.resolve(true);
   }
+  async eraseOfAccount(market: MarketContext, accountId: string, limit: number) {
+    const own = [...this.rows]
+      .filter(
+        ([, row]) =>
+          row.market === market.marketId &&
+          row.owner.kind === 'account' &&
+          row.owner.accountId === accountId,
+      )
+      .slice(0, limit);
+    for (const [id] of own) await this.deleteOwn(market, id, accountId);
+    return own.length;
+  }
   create(
     market: MarketContext,
     conversation: ConversationRecord & { startedAt: Temporal.Instant },

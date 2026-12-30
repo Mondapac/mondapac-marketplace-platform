@@ -292,6 +292,38 @@ describe.each(['AUD', 'JPY'])('a paid order in %s', (currency) => {
     }
   });
 
+  it('puts the collect-by deadline on its ready pickup part only', () => {
+    const base = orderBody(currency);
+    const ready = {
+      ...base.sellerOrders[1]!,
+      sellerId: SELLER_B.toUpperCase(),
+      readyAt: '2026-10-21T01:00:00.000Z',
+    };
+    const collectBy = '2026-10-22T01:00:00Z';
+    const entry = { sellerId: SELLER_B, collectBy };
+    const deadlineOf = (seller: object, pickupDeadlines: unknown) =>
+      accountOrderOf({ ...base, sellerOrders: [seller], pickupDeadlines }, LABELS)?.parts[0]
+        ?.collectBy;
+    expect(deadlineOf(ready, [entry])).toBe(collectBy);
+    for (const seller of [
+      { ...ready, fulfilment: 'delivered', deliveredAt: '2026-10-22T02:00:00.000Z' },
+      { ...ready, cancelledAt: '2026-10-21T02:00:00.000Z' },
+      { ...ready, deliveryMethod: 'instant' },
+    ]) {
+      expect(deadlineOf(seller, [entry])).toBeUndefined();
+    }
+    // Another seller's, none (an older API) or a malformed one: the order still shows.
+    for (const bad of [
+      undefined,
+      [null],
+      [{ ...entry, sellerId: SELLER }],
+      [{ ...entry, collectBy: 'soon' }],
+      [{ ...entry, collectBy: 7 }],
+    ]) {
+      expect(deadlineOf(ready, bad)).toBeUndefined();
+    }
+  });
+
   it('puts the carrier tracking link on its shipped part, https only (BUG-055)', () => {
     const base = orderBody(currency);
     // The shape GET /orders/:id really answers: a part has no seller order id, a link carries its

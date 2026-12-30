@@ -18,6 +18,8 @@ export {
   HandledAllergensChangedEvent,
   // Consumed by search: a seller closed for buying or opened again (tax section PR 0.6).
   SellerBuyingGateChanged,
+  // Consumed by commission-payouts: the review of a seller without a payout account holds its payouts.
+  SellerPayoutAccountNoticeDue,
   // Consumed by catalog and pricing: the application was purged, its drafts and prices go too (0.6b).
   SellerFilePurged,
 } from '../domain/events';

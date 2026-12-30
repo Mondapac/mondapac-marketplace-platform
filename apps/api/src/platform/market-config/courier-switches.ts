@@ -45,6 +45,11 @@ export class LiveCourierSwitches {
     return read !== undefined && atStart !== null && (read.get(courier) ?? atStart);
   }
 
+  /** Whether the switches of the Market were read at least once; before that `isOn` says nothing. */
+  isRead(marketId: MarketId): boolean {
+    return this.#published.has(marketId);
+  }
+
   /** The Market file's own value; null where the Market has no settings of the courier. */
   atStart(marketId: MarketId, courier: CourierCode): boolean | null {
     const { shipping } = this.markets.get(marketId);

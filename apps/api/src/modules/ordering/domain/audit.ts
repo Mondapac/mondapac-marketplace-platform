@@ -264,6 +264,8 @@ export const DELIVERY_CHECK_REASONS = [
   'cancelled-confirmed',
   'handled-outside',
   'false-alarm',
+  // Only for `carrier-unknown`: the courier says it holds nothing, so another may be booked.
+  'not-booked',
 ] as const;
 
 /**

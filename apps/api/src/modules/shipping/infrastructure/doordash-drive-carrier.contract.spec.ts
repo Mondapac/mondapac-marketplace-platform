@@ -414,6 +414,34 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     expect(dd.seen.map((call) => call.method)).toEqual(['POST', 'POST', 'GET']);
   });
 
+  it('answers unavailable when the key is refused after a try that may have booked, never after a 429', async () => {
+    carrier = build({ maxAttempts: 2 });
+    for (const status of [400, 401, 403, 422]) {
+      dd.script.push('network', { status });
+      expect(await carrier.book(market, request)).toEqual({
+        ok: false,
+        error: { code: 'carrier.unavailable' },
+      });
+    }
+    dd.script.push({ status: 429 }, { status: 401 });
+    expect(await carrier.book(market, request)).toEqual({
+      ok: false,
+      error: { code: 'carrier.unauthorized' },
+    });
+  });
+
+  it.each([401, 404, 500])(
+    'answers unavailable when a delivery it already holds cannot be read back (%i)',
+    async (status) => {
+      carrier = build({ maxAttempts: 1 });
+      dd.script.push({ status: 409 }, { status });
+      expect(await carrier.book(market, request)).toEqual({
+        ok: false,
+        error: { code: 'carrier.unavailable' },
+      });
+    },
+  );
+
   it('refuses a duplicate that DoorDash holds as cancelled, so the router tries another fleet', async () => {
     expect((await carrier.book(market, request)).ok).toBe(true);
     expect((await carrier.cancel(market, ID)).ok).toBe(true);

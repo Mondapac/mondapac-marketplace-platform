@@ -167,6 +167,7 @@ import type {
 import type {
   CarrierBookingOutcome,
   CarrierDeliveryFailure,
+  ClearCarrierAttemptFailure,
   CarrierDeliveryRequest,
   CarrierShipment,
   ChargeFailure,
@@ -1231,6 +1232,23 @@ export class MemoryOrders implements OrderRepository {
     );
   }
 
+  firstPaidAt(
+    _m: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<string, Temporal.Instant>> {
+    const first = new Map<string, Temporal.Instant>();
+    for (const { sellerOrders, confirmedAt: paidAt } of this.rows.values()) {
+      for (const { sellerId, cancelledAt } of sellerOrders) {
+        if (!paidAt || cancelledAt || !sellerIds.includes(sellerId)) continue;
+        const known = first.get(sellerId);
+        if (known === undefined || paidAt.epochMilliseconds < known.epochMilliseconds) {
+          first.set(sellerId, paidAt);
+        }
+      }
+    }
+    return Promise.resolve(first);
+  }
+
   countOrdersPlacedIn(
     _m: MarketContext,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
@@ -1485,6 +1503,21 @@ export class MemoryOrders implements OrderRepository {
       { id: sellerOrderId } as SellerOrder,
       (current) => current.deliveryAttention === expected,
       (current) => ({ ...current, deliveryAttention: null }),
+    );
+  }
+  replaceAttention(
+    _m: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+    next: DeliveryAttention,
+  ) {
+    return this.patchSeller(
+      { id: sellerOrderId } as SellerOrder,
+      (current) =>
+        current.deliveryAttention === expected &&
+        (current.fulfilment === 'to-ship' || current.fulfilment === 'shipped') &&
+        (next === 'carrier-unknown' || current.cancelledAt === null),
+      (current) => ({ ...current, deliveryAttention: next }),
     );
   }
   readonly fallbackOverCap = new Map<string, Temporal.Instant>();
@@ -2082,6 +2115,13 @@ export class FakeShipping implements ShippingFacade {
     return Promise.resolve(
       this.carrierBookings.get(request.sellerOrderId) ?? ok('no-carrier' as const),
     );
+  }
+  /** What `clearCarrierAttempt` answers, and what it was asked for. */
+  clearAttemptAnswer: Result<'cleared', ClearCarrierAttemptFailure> = ok('cleared' as const);
+  clearedAttempts: (readonly [string, unknown])[] = [];
+  clearCarrierAttempt(_c: CallContext, sellerOrderId: string, asked: unknown) {
+    this.clearedAttempts.push([sellerOrderId, asked]);
+    return Promise.resolve(this.clearAttemptAnswer);
   }
   /** What `rebookCarrierDelivery` answers per seller order id; `no-carrier` when absent. */
   rebookAnswers = new Map<string, Result<CarrierBookingOutcome, CarrierDeliveryFailure>>();

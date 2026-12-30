@@ -1,7 +1,7 @@
 ---
 title: Quick sign-in with Google
 description: Log in, or make an account, with one press in a small Google window while you shop.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 offByDefault:
   switch: Quick sign-in with Google (Google One Tap)
   where: the topic Quick sign-in with Google in Settings, Adviser answers

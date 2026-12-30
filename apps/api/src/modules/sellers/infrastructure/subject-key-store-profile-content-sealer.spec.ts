@@ -61,6 +61,9 @@ class FakeKeys implements SubjectKeyService {
   hasHadKey(): Promise<boolean> {
     return Promise.resolve(true);
   }
+  isDestroyed(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
 }
 
 describe.each(TEST_MARKETS)('SubjectKeyStoreProfileContentSealer in market %s', (code) => {

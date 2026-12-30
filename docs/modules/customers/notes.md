@@ -136,8 +136,8 @@ the customers barrel.
   gives the claim back (`pending`, cancellable) and the request waits; (5)
   `identity.eraseCustomerAccount` with the request id (subject key destroyed, account row,
   credential, sessions and links deleted, audit `identity.account.erased` with `after.requestId`;
-  `already-erased` on a re-run); (6) `engagement.forgetAccount`, `reviews.detachAuthor`
-  (reviews and ratings stay as "Former customer"), catalog's `forgetDietReporter` and memberships'
+  `already-erased` on a re-run); (6) `engagement.forgetAccount`, assistant's
+  and cart's `forgetBuyer` (chats, cart, saved items), `reviews.detachAuthor` (reviews and ratings stay as "Former customer"), catalog's `forgetDietReporter` and memberships'
   `forgetBuyer` (the buyer club's counted orders); (7) one unit deletes the account's
   `customers.addresses` rows, closes the request `completed` (only from `executing`) and writes
   audit and event. A failing request is logged by class name and left `executing`; a later run
@@ -173,10 +173,20 @@ the customers barrel.
 - **M2, pre-launch blocker for any buyer UI.** The buyer is asked for no step-up (no customer OTP),
   signing in or resetting the password does not cancel the request, and no email is sent. Until
   these exist the buyer deletion screen must not ship.
-- **M3, erasure does not yet cover** `assistant.conversations` (the assistant text is the
-  important one: it can hold what the buyer typed), cart rows and saved items, per-account
-  `notifications` rows and the wallet account row. Each owning module needs its own
-  forget-account call, added to the executor like `engagement.forgetAccount`.
+- **M3, erasure does not yet cover** per-account `notifications` rows and the wallet account row.
+  Each owning module needs its own forget-account call, added to the executor like
+  `engagement.forgetAccount`. Covered since 30 Dec 2026, both `system` use cases that may run twice:
+  - `assistant.forgetBuyer` (`ASSISTANT_PRIVACY_FACADE`): every chat of the account with its
+    messages, its feedback and its key, whatever the retention setting. How it stays complete while
+    a turn runs: `docs/modules/assistant/conversation.md`, Storage.
+  - `cart.forgetBuyer` (`CART_PRIVACY_FACADE`): the signed-in cart with its lines, and the items
+    saved for later. A guest's cart carries no account and ends with its own purge.
+
+  A step that fails leaves the request `executing`; the next run does the remaining steps again.
+  Known gap: a cart write that passed the session check just before the erasure can still commit a
+  cart or a saved item (ids and quantities only) after it; it ends with its own purge
+  (FE-20261230-cart-write-during-account-erasure). Chats of a signed-out visitor carry no account
+  and end after 30 days at most.
 - **The blocker check outside the serializable unit.** The request's blocker read (orders, refunds,
   wallet) is not part of the serializable insert: an order placed in between is caught by the
   executor's two re-checks (before the claim and after every session is ended).

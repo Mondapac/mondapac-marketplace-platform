@@ -228,7 +228,9 @@ template, no share image and the leaf icon. Every field of the answer is checked
   verified before launch.
 - **Analytics.** `analyticsIdOf` (`src/analytics/ga4-config.ts`): the panel's GA4 id for the request's
   Market wins; `STOREFRONT_GA4_IDS` is the fallback while the panel has none. The proxy's CSP, the
-  layout's tag, the cookie settings page and the consent action all use it.
+  layout's tag, the cookie settings page and the consent action all use it. Checkout is the exception: its document
+  holds Stripe's card fields (PCI DSS 4.0 6.4.3), so it never loads the tag and its CSP allows no
+  Google host (`mayMeasureDocument`, and `analyticsAllowed` in the shop's root layout only).
 - **OnlineStore.** The home page node gets `legalName`, `alternateName` (the trading name when it
   differs from the site name), `address` and `taxID` (the ABN) from Settings › Business details, and
   `sameAs` (the enabled links) from the Social media settings, all through the footer's answer

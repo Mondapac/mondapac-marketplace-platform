@@ -844,6 +844,23 @@ export function markDeliveryChecked(sellerOrder: SellerOrder): SellerOrder | nul
   return { ...sellerOrder, deliveryAttention: null };
 }
 
+/**
+ * An admin asked the courier of a `carrier-unknown` part and it holds nothing: the part needs a
+ * courier (`no-carrier`), or nothing once it is delivered, cancelled or refunded in full. Undefined
+ * for any other flag.
+ */
+export function attentionWhenNotBooked(
+  sellerOrder: SellerOrder,
+  refundedInFull: boolean,
+): 'no-carrier' | null | undefined {
+  if (sellerOrder.deliveryAttention !== 'carrier-unknown') return undefined;
+  const open =
+    (sellerOrder.fulfilment === 'to-ship' || sellerOrder.fulfilment === 'shipped') &&
+    sellerOrder.cancelledAt === null &&
+    !refundedInFull;
+  return open ? 'no-carrier' : null;
+}
+
 /** The attention a delivery or pickup leaves: a carrier problem is over, any other value stays. */
 function withoutCarrierProblem(sellerOrder: SellerOrder): DeliveryAttention | null {
   const { deliveryAttention } = sellerOrder;

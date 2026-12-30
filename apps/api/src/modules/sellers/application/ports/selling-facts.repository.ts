@@ -17,6 +17,11 @@ export interface ApprovedSellingFacts {
    * not told so. The rule in force decides whether they do.
    */
   readonly termsDueAt: Temporal.Instant | null;
+  /**
+   * When the seller was told that its new sales stop unless its payout account is ready; null: it was
+   * not told so, or Stripe checks the account now. The rule in force decides whether they do.
+   */
+  readonly payoutAccountDueAt: Temporal.Instant | null;
 }
 
 /** The admin's product-type setting of a seller (data design 3.9). */

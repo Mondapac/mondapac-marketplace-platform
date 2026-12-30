@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-payout-account-late-bounce-and-review",
+  "area": "seller",
+  "title": "Two rare cases of sellers without a payout account",
+  "desc": "One: the first mail is accepted and bounces later. The case keeps its stamp, the later mails are skipped and sales still stop, with only the panel notice. Reopen the case or alert an admin. Two: Stripe is checking in the minutes between the start of the review and its event, so no hold is placed, and Stripe then refuses. The admin card says that payouts are on hold while no hold exists. Place it when the check ends, or show the real hold.",
+  "src": "Second security review of PR 2704",
+  "date": "2026-12-30",
+  "trig": "Before the rule seller-payout-account is set to stop sales",
+  "prio": "متوسط",
+  "status": "موکول"
+}

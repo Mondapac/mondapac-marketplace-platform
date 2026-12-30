@@ -42,7 +42,7 @@ import {
   type HeadField,
   type Role,
 } from './add-model.ts';
-import { useFleetName } from './invoice-parts.tsx';
+import { useFleetName } from '../use-fleet-name.ts';
 import {
   API_FILE_COLUMNS,
   API_INVOICES,

@@ -2468,6 +2468,174 @@ C
 }
 `;
 
+exports[`order-ready-pickup:deadline in English is what the buyer got before, byte by byte 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "View your order, pickup code and address",
+        "note": "You will be asked to sign in.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "Good news: a seller has prepared part of your order and it is waiting for you.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "Order reference",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it.",
+      },
+      {
+        "kind": "notice",
+        "text": "Do not share the code with anyone else.",
+        "tone": "security",
+      },
+      {
+        "kind": "notice",
+        "text": "Please collect it by Sunday 3 January 2027 at 11:59 pm AEST. After that we cancel this part and refund you in full.",
+        "tone": "info",
+      },
+    ],
+    "body": "Your order is ready for pickup
+
+Good news: a seller has prepared part of your order and it is waiting for you.
+
+Order reference: MP-24F7-K9Q2
+
+Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.
+
+Please collect it by Sunday 3 January 2027 at 11:59 pm AEST. After that we cancel this part and refund you in full.
+
+View your order, pickup code and address (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "Your order is ready for pickup",
+    "marketingFooter": null,
+    "preheader": "A seller has prepared part of your order and it is waiting for you.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "624cb73a4f5af6b285ca87a47a6de0c48ac407b69f3441e15d93dcbe04047a50",
+  "subject": "Your order is ready for pickup",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your order is ready for pickup
+
+Good news: a seller has prepared part of your order and it is waiting for you.
+
+Order reference: MP-24F7-K9Q2
+
+Your pickup code and the pickup address are on your order page. Sign in, open the order and show the code to the seller when you collect it. Do not share the code with anyone else.
+
+Please collect it by Sunday 3 January 2027 at 11:59 pm AEST. After that we cancel this part and refund you in full.
+
+View your order, pickup code and address (you will be asked to sign in):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`order-ready-pickup:deadline in Persian is pinned, right to left and wholly from the translated parts 1`] = `
+{
+  "document": {
+    "actions": [
+      {
+        "label": "مشاهدهٔ سفارش و کد تحویل",
+        "note": "از شما خواسته می‌شود وارد شوید.",
+        "url": "https://www.mondapac.com.au/account/orders/1",
+      },
+    ],
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "text": "خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.",
+      },
+      {
+        "kind": "facts",
+        "rows": [
+          {
+            "label": "مرجع سفارش",
+            "value": "MP-24F7-K9Q2",
+          },
+        ],
+      },
+      {
+        "kind": "paragraph",
+        "text": "کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید.",
+      },
+      {
+        "kind": "notice",
+        "text": "این کد را با هیچ‌کس دیگری به اشتراک نگذارید.",
+        "tone": "security",
+      },
+      {
+        "kind": "notice",
+        "text": "لطفاً آن را تا Sunday 3 January 2027 at 11:59 pm AEST تحویل بگیرید. پس از آن این بخش را لغو می‌کنیم و همهٔ مبلغ را برمی‌گردانیم.",
+        "tone": "info",
+      },
+    ],
+    "body": "سفارش شما آمادهٔ تحویل حضوری است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید. این کد را با هیچ‌کس دیگری به اشتراک نگذارید.
+
+لطفاً آن را تا Sunday 3 January 2027 at 11:59 pm AEST تحویل بگیرید. پس از آن این بخش را لغو می‌کنیم و همهٔ مبلغ را برمی‌گردانیم.
+
+مشاهدهٔ سفارش و کد تحویل (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1",
+    "family": "order",
+    "footerLine": null,
+    "heading": "سفارش شما آمادهٔ تحویل حضوری است",
+    "marketingFooter": null,
+    "preheader": "یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.",
+    "smallPrint": [],
+  },
+  "htmlSha256": "6f55a924c16d99d3cb93a5272e2786b4b0349a8c6eb343f00f09b28b5e743e92",
+  "subject": "سفارش شما آمادهٔ تحویل حضوری است",
+  "text": "MONDAPAC
+--------------------------------------------
+
+سفارش شما آمادهٔ تحویل حضوری است
+
+خبر خوب: یک فروشنده بخشی از سفارش شما را آماده کرده و منتظر شماست.
+
+مرجع سفارش: MP-24F7-K9Q2
+
+کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید. این کد را با هیچ‌کس دیگری به اشتراک نگذارید.
+
+لطفاً آن را تا Sunday 3 January 2027 at 11:59 pm AEST تحویل بگیرید. پس از آن این بخش را لغو می‌کنیم و همهٔ مبلغ را برمی‌گردانیم.
+
+مشاهدهٔ سفارش و کد تحویل (از شما خواسته می‌شود وارد شوید):
+https://www.mondapac.com.au/account/orders/1
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`order-shipped in English is what the buyer got before, byte by byte 1`] = `
 {
   "document": {

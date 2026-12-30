@@ -424,6 +424,9 @@ export class FakeOrderingFacade implements OrderingFacade {
   refundNotice(): ReturnType<OrderingFacade['refundNotice']> {
     return Promise.resolve(err({ code: 'ordering.refund-not-found' }));
   }
+  firstPaidOrders(): ReturnType<OrderingFacade['firstPaidOrders']> {
+    return Promise.resolve(ok(new Map()));
+  }
   /** The PaymentIntent of each paid order, by order id. */
   readonly payments = new Map<string, string | null>();
   orderPaymentRef(

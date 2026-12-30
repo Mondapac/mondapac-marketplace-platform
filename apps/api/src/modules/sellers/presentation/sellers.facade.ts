@@ -20,6 +20,7 @@ import type { MayProposeCategories } from '../application/use-cases/may-propose-
 import type { AllowedProductTypesSystem } from '../application/use-cases/allowed-product-types-system.use-case';
 import type { AllowedProductTypes } from '../application/use-cases/allowed-product-types.use-case';
 import type { CarrierPickupRead } from '../application/use-cases/carrier-pickup.use-case';
+import type { PayoutAccountReviewOpen } from '../application/use-cases/payout-account-review-open.use-case';
 import type { InvoiceIdentityRead } from '../application/use-cases/invoice-identity.use-case';
 import type { BuyerPickupAddressRead } from '../application/use-cases/buyer-pickup-address.use-case';
 import type { RebookCarrierPickupRead } from '../application/use-cases/rebook-carrier-pickup.use-case';
@@ -142,6 +143,7 @@ export interface SellersFacadeUseCases {
   readonly publishedStoreRead: PublishedStoreRead;
   readonly carrierPickup: CarrierPickupRead;
   readonly invoiceIdentity: InvoiceIdentityRead;
+  readonly payoutAccountReviewOpen: PayoutAccountReviewOpen;
   readonly rebookCarrierPickup: RebookCarrierPickupRead;
   readonly buyerPickupAddress: BuyerPickupAddressRead;
   readonly pickupPostcodes: PickupPostcodes;
@@ -485,6 +487,13 @@ export class SellersFacadeImplementation implements SellersFacade {
       sellerId: request?.sellerId,
       sellerOrderId: request?.sellerOrderId,
     });
+  }
+
+  payoutAccountReviewOpen(
+    context: CallContext,
+    request: { readonly sellerId: string; readonly caseId: string },
+  ): Promise<Result<boolean, AccessDenied | SellersValidationFailed | SellersUnavailable>> {
+    return this.useCases.payoutAccountReviewOpen.execute(context, request);
   }
 
   invoiceIdentity(

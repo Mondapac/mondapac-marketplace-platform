@@ -5528,6 +5528,21 @@
       "title": "You don't have access to this page",
       "body": "Payout account needs the permission \"View payouts\". The store owner can add it."
     },
+    "notice": {
+      "asked": "Set up your payout account by {date}",
+      "asked-late": "Your payout account is not ready yet",
+      "asked-body": "You have paid orders, but we can't pay you until your payout account is ready.",
+      "asked-body-stops": "You have paid orders, but we can't pay you until your payout account is ready. If it is not ready by the end of that day, buyers can't buy from your store until it is.",
+      "stopped": "Buyers can't buy from your store: payout account not ready",
+      "stopped-body": "Your payout account was not ready in time. Your sales start again soon after it is ready.",
+      "review": "A person on our team is reviewing your case. Your payouts stay on hold until the review is finished, even if your account is ready before that.",
+      "still": "The orders you already have go on. We hold your money for you until we can pay it.",
+      "money": "We hold your money for you until we can pay it.",
+      "ready": "Your payout account is ready",
+      "ready-body": "Buyers can buy from your store again within about 15 minutes.",
+      "ask-owner": "Only the store owner can set up the payout account. Please ask them to sign in and do it.",
+      "open": "Open your payout account"
+    },
     "back": {
       "return": {
         "title": "Back from Stripe",

@@ -49,5 +49,5 @@ Mondapac opens a help page about pickup. Sara adds the link "Pickup" to the colu
 | What you see | Why | What to do |
 | --- | --- | --- |
 | "Another administrator changed the footer." | Two people edit it | Reload the page |
-| "Use a valid value: a site path starts with / and an outside link starts with https://." | The address is not complete | Correct the address |
+| "Use a valid value: a site path starts with / and an outside link starts with `https://`." | The address is not complete | Correct the address |
 | **Waiting for a platform administrator to publish.** | Your role may edit but not publish | Ask an admin who may publish |

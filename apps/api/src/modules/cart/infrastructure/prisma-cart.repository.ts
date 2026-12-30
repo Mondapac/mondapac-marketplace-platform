@@ -276,6 +276,13 @@ export class PrismaCartRepository implements CartRepository {
     }));
   }
 
+  async deleteAllOfAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number> {
+    const { count } = await this.prisma.tx(market).cartCart.deleteMany({
+      where: { marketId: market.marketId, accountId },
+    });
+    return count;
+  }
+
   async purgeInactive(
     market: MarketContext,
     guestBefore: Temporal.Instant,

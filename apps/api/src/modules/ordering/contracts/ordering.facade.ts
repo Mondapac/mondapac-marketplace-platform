@@ -72,6 +72,11 @@ export interface OrderNotice {
      * has still to answer, and after a seller accepted it itself.
      */
     readonly acceptedAtPayment: boolean;
+    /**
+     * Until when the buyer can collect a ready pickup; after it the platform cancels the part. Null for
+     * any other part, and when the platform would not cancel it or the deadline cannot be read.
+     */
+    readonly collectBy: Temporal.Instant | null;
     readonly lines: readonly {
       readonly offerId: Id<'Offer'>;
       readonly quantity: number;
@@ -758,6 +763,21 @@ export interface OrderingFacade {
     sellerId: Id<'Seller'>,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<Result<number, SellerOrdersPlacedInFailure>>;
+
+  /**
+   * When the first paid order of each of at most 100 sellers that was not cancelled was paid; a seller
+   * without one is absent. Rule `system`: the job of `sellers` counts the days without a payout account
+   * from it (lawyer's answer 8). Never inside a unit.
+   */
+  firstPaidOrders(
+    context: CallContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<
+    Result<
+      ReadonlyMap<string, Temporal.Instant>,
+      AccessDenied | { readonly code: 'validation.failed' }
+    >
+  >;
 }
 
 /** Nest token of the {@link OrderingFacade}, provided and exported by `OrderingModule`. */

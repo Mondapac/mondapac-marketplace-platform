@@ -50,8 +50,26 @@ const SHORT_FIRST_WORD_MAX = 30;
 const GRAPHEMES = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
 
 /**
- * The short form of a customer's display name that a seller sees on an order notice (john
- * 2026-10-17: "Maryam R."): the first word and the first letter of the last word with a dot; a
+ * The first name of a customer that a seller sees on an order notice: the first word of the display
+ * name, as on the order page (owner decision 2026-11-17), so no last initial. Null when there is no
+ * name. Still personal data, as the full name.
+ */
+export function firstDisplayName(displayName: string | null): string | null {
+  const word = displayName
+    ?.trim()
+    .split(/\s+/u)
+    .find((part) => part.length > 0);
+  return word === undefined ? null : firstGraphemes(word);
+}
+
+const firstGraphemes = (word: string): string =>
+  [...GRAPHEMES.segment(word)]
+    .slice(0, SHORT_FIRST_WORD_MAX)
+    .map((part) => part.segment)
+    .join('');
+
+/**
+ * The short form of a customer's display name that the public review list shows ("Maryam R."): the first word and the first letter of the last word with a dot; a
  * one-word name is that word. Null when there is no name. Still personal data, as the full name.
  */
 export function shortDisplayName(displayName: string | null): string | null {
@@ -61,10 +79,7 @@ export function shortDisplayName(displayName: string | null): string | null {
     .split(/\s+/u)
     .filter((word) => word.length > 0);
   if (words.length === 0) return null;
-  const first = [...GRAPHEMES.segment(words[0]!)]
-    .slice(0, SHORT_FIRST_WORD_MAX)
-    .map((part) => part.segment)
-    .join('');
+  const first = firstGraphemes(words[0]!);
   if (words.length === 1) return first;
   const initial = GRAPHEMES.segment(words.at(-1)!)[Symbol.iterator]().next().value!.segment;
   return `${first} ${initial.toUpperCase()}.`;

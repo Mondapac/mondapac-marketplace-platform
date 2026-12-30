@@ -1,4 +1,10 @@
 import { Inject, Module, type OnModuleInit } from '@nestjs/common';
+import {
+  ASSISTANT_PRIVACY_FACADE,
+  AssistantModule,
+  type AssistantPrivacyFacade,
+} from '../assistant';
+import { CART_PRIVACY_FACADE, CartModule, type CartPrivacyFacade } from '../cart';
 import { CATALOG_PRIVACY_FACADE, CatalogModule, type CatalogPrivacyFacade } from '../catalog';
 import { ENGAGEMENT_FACADE, EngagementModule, type EngagementFacade } from '../engagement';
 import { IDENTITY_FACADE, IdentityModule, type IdentityFacade } from '../identity';
@@ -36,7 +42,7 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
  * its own because `ordering` imports `customers`: `CustomersModule` provides the use cases, the
  * routes and the job with peers that refuse (fail closed) until this module binds the real
  * `ordering`, `wallet`, `identity`, `engagement`, `reviews` and the privacy facades of catalog,
- * memberships, promotions and loyalty at start, and this module (which imports them all) is registered beside them in
+ * memberships, promotions, loyalty, the assistant and the cart at start, and this module (which imports them all) is registered beside them in
  * `modules/index.ts`. It is not exported from the customers entry point, so no file cycle forms.
  */
 @Module({
@@ -51,6 +57,8 @@ import { emailChangeOnDeletionSubscriptions } from './presentation/subscribers/e
     MembershipsModule,
     PromotionsModule,
     LoyaltyModule,
+    AssistantModule,
+    CartModule,
   ],
   providers: [
     // A requested deletion cancels a pending sign-in email change in identity (Hassan R6, L2).
@@ -75,6 +83,8 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
     @Inject(MEMBERSHIPS_PRIVACY_FACADE) private readonly memberships: MembershipsPrivacyFacade,
     @Inject(PROMOTIONS_PRIVACY_FACADE) private readonly promotions: PromotionsPrivacyFacade,
     @Inject(LOYALTY_PRIVACY_FACADE) private readonly loyalty: LoyaltyPrivacyFacade,
+    @Inject(ASSISTANT_PRIVACY_FACADE) private readonly assistant: AssistantPrivacyFacade,
+    @Inject(CART_PRIVACY_FACADE) private readonly cart: CartPrivacyFacade,
   ) {}
 
   onModuleInit(): void {
@@ -91,6 +101,8 @@ export class CustomersAccountDeletionModule implements OnModuleInit {
       memberships: this.memberships,
       promotions: this.promotions,
       loyalty: this.loyalty,
+      assistant: this.assistant,
+      cart: this.cart,
     });
   }
 }

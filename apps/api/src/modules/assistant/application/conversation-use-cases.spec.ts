@@ -40,6 +40,7 @@ import {
   FixedQuickPrompts,
   noSellerAssistant,
 } from './testing/assistant-fakes';
+import { ForgetBuyerConversations } from './use-cases/forget-buyer-conversations.use-case';
 import { PurgeConversations } from './use-cases/purge-conversations.use-case';
 import { SendGuestMessage } from './use-cases/send-guest-message.use-case';
 import { SendMessage } from './use-cases/send-message.use-case';
@@ -1181,6 +1182,29 @@ describe.each(TEST_MARKET_IDS)('assistant conversation use cases in market %s', 
         ok: false,
         error: { code: 'access.denied' },
       });
+    });
+  });
+
+  describe('account erasure', () => {
+    const system = () => testCallContext(market, 'system', 'assistant-forget-abcd');
+    const forget = (context = system(), accountId = CUSTOMER) =>
+      new ForgetBuyerConversations(gate, deps).execute(context, { accountId });
+
+    it("deletes every conversation of the buyer whatever its retention, never a guest's, and runs twice", async () => {
+      await asCustomer('Hi');
+      settings.current = on({ retention: 'none' });
+      await asCustomer('Nothing kept', SECOND);
+      await asGuest('A guest', null, '0199aaaa-0000-7000-8000-000000000003');
+      expect(conversations.rows.size).toBe(3);
+      expect(await forget()).toEqual({ ok: true, value: { conversations: 2 } });
+      expect([...conversations.rows.values()].map((row) => row.owner.kind)).toEqual(['guest']);
+      expect(await forget()).toEqual({ ok: true, value: { conversations: 0 } });
+    });
+
+    it('is for the system actor only', async () => {
+      await asCustomer('Hi');
+      expect(await forget(customer())).toEqual({ ok: false, error: { code: 'access.denied' } });
+      expect(conversations.rows.size).toBe(1);
     });
   });
 

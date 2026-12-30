@@ -110,3 +110,8 @@ Two admin routes on one seller's account, both with `payments.connected-account.
   mail goes out: a seller who finishes in between can still get it (accepted).
 - **Limits per hour:** 60 checks an admin and 20 a seller; 30 reminders an admin and 20 a seller. Limits that cannot be read refuse.
 - **`PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE`** answers the state per seller for the Held money list, at most 100 ids a call.
+
+## Who has a payout account, for sellers (lawyer's answer 8, 2026-12-30)
+
+`PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE.accountStandings` answers the system actor, at most 100 ids a call: `present`, `checking` or `missing`
+(`domain/account-follow-up.ts`). Stored state only. Sellers follows up who has none: docs/modules/sellers/notes.md, "Sellers without a payout account".

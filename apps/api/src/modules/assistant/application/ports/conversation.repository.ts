@@ -85,7 +85,8 @@ export interface ConversationRepository {
   spent(market: MarketContext, id: string): Promise<boolean>;
   /**
    * Creates the conversation (and its key when text is kept); false if the id is taken, or is
-   * spent and the new one would keep text.
+   * spent and the new one would keep text, or its buyer account was erased (a turn that was
+   * running when the account went leaves nothing behind).
    */
   create(
     market: MarketContext,
@@ -150,6 +151,12 @@ export interface ConversationRepository {
    * one). False when no such conversation of that account exists.
    */
   deleteOwn(market: MarketContext, id: string, accountId: Id<'Account'>): Promise<boolean>;
+  /**
+   * Deletes up to `limit` conversations of one buyer account with their messages, whatever their
+   * retention, and destroys their keys (account erasure, after identity destroyed the account's
+   * key). A seller user's conversations are never matched. Answers how many.
+   */
+  eraseOfAccount(market: MarketContext, accountId: Id<'Account'>, limit: number): Promise<number>;
   /**
    * Deletes up to `limit` conversations whose last message is older than their retention, with
    * their messages, and destroys their keys. The retention is the shorter of the one stored with
