@@ -27,6 +27,7 @@ function useCommissionInvoiceLabels(): CommissionInvoiceLabels {
     to: t('to'),
     businessNumber: (scheme) => t('business-number', { scheme }),
     namesRemoved: t('names-removed'),
+    recipientWithheld: t('recipient-withheld'),
     item: t('item'),
     amount: t('amount'),
     commission: (rate) => t('commission', rated(rate)),
@@ -51,7 +52,7 @@ function useCommissionInvoiceLabels(): CommissionInvoiceLabels {
       number: t('note.number'),
       invoice: t('note.invoice'),
       order: t('note.order'),
-      explanation: (invoice, amount) => t('note.explanation', { invoice, amount }),
+      explanation: (amount) => t('note.explanation', { amount }),
       commission: t('note.commission'),
       tax: t('note.gst'),
       total: t('note.total'),
@@ -83,13 +84,13 @@ export function CommissionInvoiceView({ invoice }: { readonly invoice: Commissio
         <div className="flex flex-col gap-3 print:hidden">
           {back}
           <PageHeader title={t('with-notes-title')} actions={print} />
-          {noteCount > notes.length ? (
-            <p className="text-sm text-fg-muted">
-              {t('newest-notes', { shown: notes.length, count: noteCount })}
-            </p>
-          ) : null}
         </div>
       )}
+      {noteCount > notes.length ? (
+        <p className="text-sm text-fg-muted">
+          {t('newest-notes', { shown: notes.length, count: noteCount })}
+        </p>
+      ) : null}
       <CommissionInvoiceSheet
         invoice={invoice}
         payoutLabel={shortId(invoice.payoutId)}

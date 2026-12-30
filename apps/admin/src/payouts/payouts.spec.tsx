@@ -392,13 +392,7 @@ describe('approve dialog', () => {
 });
 
 describe('payout detail', () => {
-  const mount = (
-    view: PayoutDetail,
-    canApprove = true,
-    canOpen = true,
-    canSeeOrders = true,
-    hasInvoice = false,
-  ) =>
+  const mount = (view: PayoutDetail, canApprove = true, canOpen = true, canSeeOrders = true) =>
     render(
       wrap(
         <PayoutDetailView
@@ -410,7 +404,6 @@ describe('payout detail', () => {
           accountId={ME}
           marketId="AU"
           paging="pages"
-          hasInvoice={hasInvoice}
           csrfToken="csrf-1"
         />,
       ),
@@ -420,7 +413,7 @@ describe('payout detail', () => {
     mount(detail());
     expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
     cleanup();
-    mount(detail(), true, true, true, true);
+    mount(detail({ hasTaxInvoice: true }));
     expect(screen.getByRole('link', { name: 'Tax invoice' }).getAttribute('href')).toBe(
       `/payouts/${PAYOUT}/invoice`,
     );

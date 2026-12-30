@@ -44,7 +44,7 @@ import type { PayoutRepository } from './ports/payout.repository';
 export interface CommissionDocumentDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly payouts: Pick<PayoutRepository, 'findWithItems'>;
-  readonly cursors: Pick<PayoutCursorRepository, 'lock'>;
+  readonly cursors: Pick<PayoutCursorRepository, 'hold'>;
   readonly documents: CommissionDocumentRepository;
   readonly postings: CommissionPostingReader;
   readonly gate: CommissionDocumentGate;
@@ -122,6 +122,7 @@ export async function issueCommissionInvoices(
     deps,
     market,
     {
+      stillOpen: () => deps.gate.invoicesAreOpen(context),
       findDue: (now, limit) => deps.documents.findDueInvoices(market, now, limit),
       issueOne: (task) => issueInvoice(deps, context, terms, task),
       countRefusal: ({ payoutId }, next) =>
@@ -195,7 +196,7 @@ async function issueInvoice(
     async () => {
       // The seller's cursor first, as the payout run does: no payout is made and no other invoice of the
       // seller is written meanwhile, so what is read below is not on another document.
-      if ((await deps.cursors.lock(market, sellerId)) === null) {
+      if (!(await deps.cursors.hold(market, sellerId))) {
         return ok('commission-payouts.document.ledger-inconsistent');
       }
       if (!(await deps.documents.claimInvoice(market, payoutId))) return ok('already-closed');
@@ -310,6 +311,7 @@ export async function issueCommissionNotes(
     deps,
     market,
     {
+      stillOpen: () => deps.gate.notesAreOpen(context),
       findDue: (now, limit) =>
         deps.documents.findDueReturns(market, {
           ...{ now, limit },

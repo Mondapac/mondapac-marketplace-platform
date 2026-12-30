@@ -1,4 +1,4 @@
-import { BackLink, EmptyState, LoadError } from '@mondapac/ui';
+import { BackLink, EmptyState, LoadError, PageHeader } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import { CommissionInvoiceView } from '../../../../../../src/earnings/payout/commission-invoice.tsx';
@@ -23,7 +23,9 @@ export default async function CommissionInvoicePage({
   if (page.kind === 'ok') return <CommissionInvoiceView invoice={page.invoice} />;
   if (page.kind === 'unavailable') {
     return (
-      <div className="p-6">
+      <div className="flex flex-col gap-4 p-6">
+        <BackLink href={`/earnings/payouts/${payoutId}`} label={t('payouts.invoice.back')} />
+        <PageHeader title={t('payouts.invoice.title')} />
         <LoadError message={t('payouts.invoice.unavailable')} retryLabel={t('load.retry')} />
       </div>
     );

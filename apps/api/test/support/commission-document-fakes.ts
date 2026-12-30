@@ -13,14 +13,29 @@ import type {
 } from '../../src/modules/commission-payouts/application/ports/commission-documents';
 import {
   COMMISSION_TAX_KINDS,
-  isBilledOutside,
   type CommissionDocumentKind,
   type CommissionDocumentLine,
   type CommissionDocumentParties,
   type CommissionPosting,
 } from '../../src/modules/commission-payouts/domain/commission-document';
-import type { LedgerKind } from '../../src/modules/commission-payouts/domain/ledger';
+import { isCredit, type LedgerKind } from '../../src/modules/commission-payouts/domain/ledger';
 import type { Payout } from '../../src/modules/commission-payouts/domain/payout';
+
+/**
+ * What the statement `commission-payouts.commission-outside` asks: the order brings the seller no money
+ * while taxed commission is left on it.
+ */
+function isBilledOutside(sums: ReadonlyMap<LedgerKind, bigint>): boolean {
+  if (!COMMISSION_TAX_KINDS.some((kind) => sums.has(kind))) return false;
+  let net = 0n;
+  let left = 0n;
+  for (const [kind, amount] of sums) {
+    const signed = isCredit(kind) ? amount : -amount;
+    net += signed;
+    if (/^(refund-)?commission(-tax)?$/.test(kind)) left -= signed;
+  }
+  return net <= 0n && left > 0n;
+}
 
 /** What payouts and refunds owe, for the specs that are not about the documents. */
 export class RecordingDocumentTasks implements CommissionDocumentTasks {

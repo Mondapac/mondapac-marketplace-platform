@@ -28,7 +28,6 @@ import {
   type CommissionDocumentDependencies,
 } from './commission-document-flow';
 import { viewCommissionInvoice } from './commission-document-read-flow';
-import type { PayoutCursor } from './ports/payout-cursor.repository';
 
 // Mondapac's invoices for commission in memory (tax 3.5), on both Market fixtures.
 
@@ -150,9 +149,9 @@ describe.each([
       unitOfWork: new FakeUnitOfWork(),
       payouts: { findWithItems: (_m, payoutId) => Promise.resolve(payouts.get(payoutId) ?? null) },
       cursors: {
-        lock: () => {
+        hold: () => {
           locks += 1;
-          return Promise.resolve({ sellerId: SELLER } as PayoutCursor);
+          return Promise.resolve(true);
         },
       },
       documents,
@@ -374,6 +373,12 @@ describe.each([
   });
 
   describe('reading an invoice', () => {
+    let mayShow = true;
+    let asked: string[] = [];
+    beforeEach(() => {
+      mayShow = true;
+      asked = [];
+    });
     const as = (population: 'admin' | 'seller', sellerId: Id<'Seller'> | null = null) =>
       testCallContext(
         market,
@@ -388,6 +393,12 @@ describe.each([
         {
           ...{ unitOfWork: deps.unitOfWork, documents, cipher },
           payouts: { find: (_m, wanted) => Promise.resolve(payouts.get(wanted)?.payout ?? null) },
+          identity: {
+            mayShow: (_c, sellerId) => {
+              asked.push(sellerId);
+              return Promise.resolve(mayShow);
+            },
+          },
           orderLabels: {
             labelsOf: () =>
               Promise.resolve({
@@ -421,7 +432,24 @@ describe.each([
         }),
       );
       expect(await read(as('seller', SELLER), 'seller', payout.id)).toEqual(expected);
+      expect(asked).toEqual([]);
       expect(await read(as('admin'), 'admin', payout.id)).toEqual(expected);
+      expect(asked).toEqual([SELLER]);
+    });
+
+    it('withholds the name and number of the seller from an admin without the key for them', async () => {
+      sale(1, 10_000n);
+      const payout = await paidOut(1, [1]);
+      await invoices();
+      await refunded(1, 1, 1_000n);
+      await notes();
+      mayShow = false;
+      expect(await read(as('admin'), 'admin', payout.id)).toMatchObject({
+        value: {
+          parties: { issuer, recipient: null },
+          notes: [{ parties: { issuer, recipient: null } }],
+        },
+      });
     });
 
     it('answers another seller as if there were no such payout', async () => {

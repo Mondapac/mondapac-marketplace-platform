@@ -20,6 +20,8 @@ function documentJob(
   return {
     name,
     every: Temporal.Duration.from({ minutes: 1 }),
+    // The last task starts within 45 seconds and an invoice takes at most 30.
+    maxRunMs: 120_000,
     async run(context: JobContext): Promise<void> {
       const result = await issue.execute(context, {});
       if (!result.ok) throw new Error(`${name} refused: ${result.error.code}`);

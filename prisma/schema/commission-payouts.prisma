@@ -943,7 +943,6 @@ model CommissionPayoutsReturnTask {
   nextAttemptAt DateTime @map("next_attempt_at") @db.Timestamptz(6)
   createdAt     DateTime @map("created_at") @db.Timestamptz(6)
 
-  @@index([marketId, sellerOrderId], map: "commission_return_tasks_market_id_seller_order_id_idx")
   @@map("commission_return_tasks")
   @@schema("commission_payouts")
 }

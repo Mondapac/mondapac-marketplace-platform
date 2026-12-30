@@ -73,7 +73,6 @@ export default async function PayoutPage({
     <PayoutDetailView
       payout={page.payout}
       paging={page.paging}
-      hasInvoice={page.hasInvoice}
       accountId={page.session.accountId}
       marketId={marketId}
       csrfToken={page.session.csrfToken}

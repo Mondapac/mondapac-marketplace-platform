@@ -12,6 +12,7 @@ import {
   COMMISSION_DOCUMENTS,
   COMMISSION_POSTINGS,
   COMMISSION_RETURNED_RULE,
+  SELLER_IDENTITY_ACCESS,
 } from './application/ports/commission-documents';
 import { IssueCommissionInvoices } from './application/use-cases/issue-commission-invoices.use-case';
 import { IssueCommissionNotes } from './application/use-cases/issue-commission-notes.use-case';
@@ -611,6 +612,7 @@ const COMMISSION_DOCUMENT_READ_PORTS: readonly [
   ['payouts', PAYOUT_REPOSITORY],
   ['documents', COMMISSION_DOCUMENTS],
   ['cipher', COMMISSION_DOCUMENT_CIPHER],
+  ['identity', SELLER_IDENTITY_ACCESS],
   ['orderLabels', ORDER_LABELS],
 ];
 

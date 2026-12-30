@@ -1,4 +1,4 @@
-import { BackLink, EmptyState, LoadError, type CommissionInvoice } from '@mondapac/ui';
+import { BackLink, EmptyState, LoadError, PageHeader, type CommissionInvoice } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 import { SETTLEMENT_VIEW_PERMISSION } from '../../../../../src/commission/types.ts';
@@ -25,7 +25,9 @@ export default async function CommissionInvoicePage({
   const gate = await requireSession();
   const t = await getTranslations();
   const failed = (
-    <div className="p-6">
+    <div className="flex flex-col gap-4 p-6">
+      <BackLink href={`/payouts/${payoutId}`} label={t('payouts.invoice.back')} />
+      <PageHeader title={t('payouts.invoice.title')} />
       <LoadError message={t('payouts.invoice.unavailable')} retryLabel={t('load.retry')} />
     </div>
   );

@@ -43,9 +43,9 @@ A payout has 12 orders with goods of $2,200.00 before GST. Your commission is 15
 
 ## When a customer is refunded later
 
-You get back the commission on the refunded goods, and the GST on it. The invoice does not change. You find an **Adjustment note** for the refund on the same page, after the invoice. It says how much less the invoice is now. If a return is on your next invoice instead, that invoice has a row **Commission returned**.
+You get back the commission on the refunded goods, and the GST on it. The invoice does not change. You find an **Adjustment note** for the refund on the same page, after the invoice. It says how much less the invoice is now. If the refund is on your next invoice instead, that invoice has a row **Commission returned**.
 
-A payout with very many refunds shows the newest 50 notes.
+A payout with very many refunds shows the newest 50 notes. Contact Mondapac for the older ones.
 
 ## Print or save
 
@@ -55,7 +55,7 @@ Select **Print or save as PDF**. The invoice and every note start on a page of t
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| No **Tax invoice** button | No order in this payout has GST on the commission, or the payout is not paid yet | Nothing |
+| No **Tax invoice** button | No order in this payout has GST on the commission, or the payout was paid a moment ago | Wait a few minutes and reload the page. If there is still none, no invoice is needed |
 | "The tax invoice could not be loaded" | The page could not reach Mondapac | Select **Try again** |
 | Your legal name or ABN is wrong | The invoice shows what was on file on the day of issue | Contact Mondapac to correct your business details. New invoices have the new details |
 | "The names on this document were removed" | The time to keep them has passed | Nothing. The number and the amounts are still here |

@@ -28,15 +28,12 @@ import { PayoutOrders } from './payout-orders.tsx';
 export function PayoutDetailView({
   payout,
   paging,
-  hasInvoice,
   accountId,
   marketId,
   csrfToken,
 }: {
   readonly payout: OwnPayoutDetail;
   readonly paging: ListPaging;
-  /** Mondapac's tax invoice for the commission of this payout can be opened. */
-  readonly hasInvoice: boolean;
   readonly accountId: string;
   readonly marketId: string;
   readonly csrfToken: string;
@@ -74,7 +71,7 @@ export function PayoutDetailView({
         badges={badge}
         actions={
           <>
-            {hasInvoice ? (
+            {payout.hasTaxInvoice ? (
               <LinkButton variant="secondary" href={`/earnings/payouts/${id}/invoice`}>
                 {t('invoice.open')}
               </LinkButton>

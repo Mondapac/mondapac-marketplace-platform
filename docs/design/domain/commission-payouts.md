@@ -520,7 +520,7 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 - **A note** documents one refund of an invoiced order, with the invoice it lowers.
 - **Amounts** are sums of ledger rows, never worked out again. Lines are grouped by kind, reason and rate when read.
 - **Read.** Its own page to print, linked from the payout: an invoice with the newest 50 notes and their number. The seller sees both parties as they were on
-  the day of issue; after the retention only the amounts and numbers stay.
+  the day of issue; after the retention only the amounts and numbers stay. An admin sees the seller's name and number only with `sellers.business-details.view`.
 
 ## 5. Authorisation (ADR-0018, ID 5.2)
 

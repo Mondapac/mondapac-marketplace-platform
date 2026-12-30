@@ -21271,7 +21271,7 @@
     "invoice": {
       "open": "Tax invoice",
       "title": "Tax invoice",
-      "with-notes-title": "Tax invoice and adjustment notes",
+      "with-notes-title": "Invoice and adjustment notes",
       "back": "Back to payout",
       "print": "Print or save as PDF",
       "none-title": "No tax invoice",
@@ -21299,19 +21299,20 @@
       "total-without-gst": "Commission (excluding GST)",
       "total-gst": "GST",
       "total-with-gst": "Total (including GST)",
-      "settled": "This amount was taken from the seller's balance. There is nothing left to pay.",
-      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes.",
+      "settled": "This amount was already taken from the sales balance. There is nothing to pay.",
+      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes. Ask a developer for the older ones.",
       "note": {
         "title": "Adjustment note",
         "number": "Note number",
         "invoice": "For invoice",
         "order": "Refunded order",
-        "explanation": "Commission on refunded goods was given back. This note lowers the total of invoice {invoice} by {amount}.",
+        "explanation": "Commission on refunded goods was given back. This note lowers the total of that invoice by {amount}.",
         "commission": "Commission returned (excluding GST)",
         "gst": "GST",
         "total": "Total returned (including GST)",
-        "settled": "This amount was added back to the seller's balance."
-      }
+        "settled": "This amount was added back to the sales balance."
+      },
+      "recipient-withheld": "Your role can't see the business details of sellers."
     }
   },
   "held-money": {
@@ -29683,7 +29684,7 @@
       "commission-returned": {
         "name": "Commission returned after a refund",
         "about": "How Mondapac documents commission that a refund gives back once the seller has its commission invoice. Not used until commission invoices are switched on.",
-        "effect": "It counts for every return without a document at the start, also from earlier refunds. Documents already issued stay as they are.",
+        "effect": "From the start day it applies to every refund that has no document yet, including earlier ones. Issued documents do not change.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, because a document can't be taken back. A mistake can be cancelled in that time. The earliest it can start is {day}."
       },
       "was-price": {
@@ -29824,13 +29825,13 @@
         },
         "option-help": {
           "own-document": "Each refund gets a note, soon after it is made.",
-          "next-invoice": "The return is a line on the seller's next commission invoice."
+          "next-invoice": "The returned commission is a row on the seller's next commission invoice."
         }
       },
       "maxWaitDays": {
         "name": "Longest wait",
         "label": "Longest wait for the next invoice (days)",
-        "help": "Used only with \"Taken off the next invoice\". A return that waited this long gets its own note. The tax adviser has not confirmed this number yet."
+        "help": "Used only with \"Taken off the next invoice\". A refund that has waited this long gets its own note. The tax adviser has not confirmed this number yet."
       },
       "windowDays": {
         "name": "Days looked back",

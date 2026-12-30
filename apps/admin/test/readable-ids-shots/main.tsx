@@ -245,7 +245,6 @@ const body = () => {
             accountId={id(5)}
             marketId="AU"
             paging="pages"
-            hasInvoice={false}
             csrfToken="t"
           />
         </StepUpProvider>

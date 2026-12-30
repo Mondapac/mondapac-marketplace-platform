@@ -20,7 +20,6 @@ createRoot(document.getElementById('root')!).render(
         <PayoutDetailView
           payout={payout}
           paging="pages"
-          hasInvoice
           accountId="shots"
           marketId="AU"
           csrfToken="c"

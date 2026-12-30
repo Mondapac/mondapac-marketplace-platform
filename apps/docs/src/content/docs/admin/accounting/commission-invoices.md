@@ -22,7 +22,7 @@ sources:
 Mondapac keeps a commission of every sale. Once Mondapac is registered for GST, it adds GST to that commission and owes the seller a tax invoice for it. The platform issues one invoice per payout, about a minute after the payout is paid. Nobody has to do anything.
 
 - <i class="i-layout"></i> **Where:** open a payout and select **Tax invoice**. The button shows only when the payout has one.
-- <i class="i-users"></i> **Who can use it:** a role that can see payouts and the ledger of sellers. The seller sees the same document under **Earnings**.
+- <i class="i-users"></i> **Who can use it:** a role that can see payouts and the ledger of sellers. The seller's name and ABN show only to a role that can also see the business details of sellers, and each time they are shown is written to the audit log. The seller sees the same document under **Earnings**.
 
 ## What is on the invoice
 
@@ -54,7 +54,7 @@ An invoice is never changed or deleted. When a customer is refunded later, the c
 | **Its own adjustment note** (the starting value) | Each refund gets an **Adjustment note**, about a minute after the refund. You find it on the same page, after the invoice, with a number such as CMA-7KQ4M-000001 |
 | **Taken off the next invoice** | The next invoice of the seller has a row **Commission returned**. If no invoice comes in the days that the rule sets, the refund gets an adjustment note after all |
 
-The adviser has not said yet which one the law prefers. The page shows the newest 50 notes and says how many there are.
+The adviser has not said yet which one the law prefers. The page shows the newest 50 notes and says how many there are, also on paper.
 
 ## Print or save
 
@@ -64,8 +64,9 @@ Select **Print or save as PDF**. The invoice and every note start on a page of t
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| No **Tax invoice** button on a paid payout | None of its orders has GST on the commission | Nothing. No invoice is needed |
+| No **Tax invoice** button on a paid payout | None of its orders has GST on the commission, or your role can't see the ledger of sellers | Nothing, or ask for a role that can |
 | No button some minutes after a payout with GST on the commission | An answer is not confirmed under [Adviser answers](/admin/settings/adviser-answers/), or commission invoices are switched off | Confirm the answers. The payouts wait, and their invoices follow by themselves, also for payouts made while the switch was off |
 | No new invoice for any seller | Mondapac's legal name or ABN is missing under **Settings**, **General**, **Business details** | Fill them in. The invoices follow by themselves |
 | No invoice for one seller only | The seller's approved details have no legal name | Check the business details of the seller. The platform tries again by itself |
+| "Your role can't see the business details of sellers" | The name and ABN of the seller need their own permission | Ask a Platform Administrator, if you need them |
 | "The names on this document were removed" | The time to keep them has passed | Nothing. The number and the amounts are still here |

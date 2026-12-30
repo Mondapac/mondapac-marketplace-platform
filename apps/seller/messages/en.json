@@ -7369,7 +7369,7 @@
     "invoice": {
       "open": "Tax invoice",
       "title": "Tax invoice",
-      "with-notes-title": "Tax invoice and adjustment notes",
+      "with-notes-title": "Invoice and adjustment notes",
       "back": "Back to payout",
       "print": "Print or save as PDF",
       "none-title": "No tax invoice",
@@ -7397,18 +7397,18 @@
       "total-without-gst": "Commission (excluding GST)",
       "total-gst": "GST",
       "total-with-gst": "Total (including GST)",
-      "settled": "This amount was taken from the seller's balance. There is nothing left to pay.",
-      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes.",
+      "settled": "This amount was already taken from the sales balance. There is nothing to pay.",
+      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes. Contact Mondapac for the older ones.",
       "note": {
         "title": "Adjustment note",
         "number": "Note number",
         "invoice": "For invoice",
         "order": "Refunded order",
-        "explanation": "Commission on refunded goods was given back. This note lowers the total of invoice {invoice} by {amount}.",
+        "explanation": "Commission on refunded goods was given back. This note lowers the total of that invoice by {amount}.",
         "commission": "Commission returned (excluding GST)",
         "gst": "GST",
         "total": "Total returned (including GST)",
-        "settled": "This amount was added back to the seller's balance."
+        "settled": "This amount was added back to the sales balance."
       }
     }
   },

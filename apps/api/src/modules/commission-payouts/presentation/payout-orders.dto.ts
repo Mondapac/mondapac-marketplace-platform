@@ -145,9 +145,12 @@ export const payoutOrdersBody = (view: PayoutOrdersPage): PayoutOrdersBody => ({
 
 export class OwnPayoutDetailBody extends OwnPayoutBody {
   @ApiProperty({ description: 'The orders in the payout.' }) orderCount!: number;
+  @ApiProperty({ description: "The platform's tax invoice for the commission can be opened." })
+  hasTaxInvoice!: boolean;
 }
 
 export const ownPayoutDetailBody = (view: OwnPayoutDetailView): OwnPayoutDetailBody => ({
   ...ownPayoutBody(view),
   orderCount: view.orderCount,
+  hasTaxInvoice: view.hasTaxInvoice,
 });

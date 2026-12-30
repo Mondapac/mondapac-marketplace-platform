@@ -45,7 +45,7 @@ import type { Payout, PayoutItem } from '../domain/payout';
 import { isKnownZone } from '../domain/payout-schedule';
 import { decimalOf, STATE_LABELS } from './admin-payout-list-flow';
 import { STATUS_LABELS } from './own-payout-list-flow';
-import { SELLER_STATUS, ownDetailView, type OwnPayoutDetailView } from './payout-seller-flow';
+import { SELLER_STATUS, ownView, type OwnPayoutDetailView } from './payout-seller-flow';
 import type { OrderLabels, SellerOrderLabel } from './ports/order-labels';
 import type { SellerPayoutAccess } from './ports/payout-gateways';
 import type { PayoutOrderReader } from './ports/payout-order.reader';
@@ -69,7 +69,10 @@ import {
 
 export interface PayoutOrdersDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly payouts: Pick<PayoutRepository, 'find' | 'findWithItems' | 'countItems'>;
+  readonly payouts: Pick<
+    PayoutRepository,
+    'find' | 'findWithItems' | 'countItems' | 'hasCommissionInvoice'
+  >;
   readonly entries: PayoutOrderReader;
   readonly orderLabels: OrderLabels;
   readonly sellerNames: SellerNames;
@@ -382,7 +385,11 @@ export async function viewOwnPayout(
       const found = await findReadablePayout(deps, context, 'seller', input?.payoutId);
       if (!found.ok) return found;
       const payout = found.value;
-      return ok(ownDetailView(payout, await deps.payouts.countItems(context.market, payout.id)));
+      return ok({
+        ...ownView(payout),
+        orderCount: await deps.payouts.countItems(context.market, payout.id),
+        hasTaxInvoice: await deps.payouts.hasCommissionInvoice(context.market, payout.id),
+      });
     },
     { readOnly: true },
   );

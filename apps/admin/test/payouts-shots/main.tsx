@@ -40,7 +40,6 @@ createRoot(document.getElementById('root')!).render(
             accountId="shots"
             marketId="AU"
             paging="pages"
-            hasInvoice
             csrfToken="c"
           />
         ) : (

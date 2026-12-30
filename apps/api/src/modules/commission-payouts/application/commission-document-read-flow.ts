@@ -1,12 +1,17 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import type { CommissionAmounts, CommissionDocumentParties } from '../domain/commission-document';
+import type {
+  CommissionAmounts,
+  CommissionDocumentParties,
+  CommissionDocumentParty,
+} from '../domain/commission-document';
 import { findReadablePayout, type PayoutOrdersFailure, type Reader } from './payout-orders-flow';
 import type {
   CommissionDocumentCipher,
   CommissionDocumentRepository,
   CommissionLineGroup,
+  SellerIdentityAccess,
   StoredCommissionDocument,
   StoredCommissionNote,
 } from './ports/commission-documents';
@@ -21,6 +26,7 @@ export interface CommissionDocumentReadDependencies {
   readonly payouts: Pick<PayoutRepository, 'find'>;
   readonly documents: Pick<CommissionDocumentRepository, 'findOfPayout' | 'groupsOf' | 'notesOf'>;
   readonly cipher: Pick<CommissionDocumentCipher, 'open'>;
+  readonly identity: SellerIdentityAccess;
   readonly orderLabels: OrderLabels;
 }
 
@@ -28,6 +34,11 @@ export type CommissionInvoiceFailure =
   | PayoutOrdersFailure
   /** The reader may see the payout, and it has no invoice: none was needed, or it is not issued yet. */
   | { readonly code: 'commission-payouts.commission-invoice-not-found' };
+
+/** `recipient` null: this admin may not see the business details of sellers. */
+export type ShownParties = Omit<CommissionDocumentParties, 'recipient'> & {
+  readonly recipient: CommissionDocumentParty | null;
+};
 
 interface DocumentView {
   readonly documentId: Id<'CommissionDocument'>;
@@ -37,7 +48,7 @@ interface DocumentView {
   readonly charged: CommissionAmounts;
   readonly returned: CommissionAmounts;
   /** As they were on the day of issue. Null once the names were erased at the end of the retention. */
-  readonly parties: CommissionDocumentParties | null;
+  readonly parties: ShownParties | null;
 }
 
 export interface CommissionNoteView extends DocumentView {
@@ -59,7 +70,7 @@ export const MAX_NOTES = 50;
 
 const viewOf = (
   document: StoredCommissionDocument,
-  parties: CommissionDocumentParties | null,
+  parties: ShownParties | null,
 ): DocumentView => ({
   documentId: document.id,
   documentNumber: document.documentNumber,
@@ -115,16 +126,22 @@ export async function viewCommissionInvoice(
   );
   if (!read.ok) return read;
   const { invoice, parties, lines, notes, count } = read.value;
+  // The names are the seller's business data: an admin needs the key for them, and each read is audited.
+  const named = [parties, ...notes.map((note) => note.parties)].some((each) => each !== null);
+  const mayName =
+    audience === 'seller' || (named && (await deps.identity.mayShow(context, invoice.sellerId)));
+  const shown = (of: CommissionDocumentParties | null): ShownParties | null =>
+    of === null || mayName ? of : { ...of, recipient: null };
   const labels = await deps.orderLabels.labelsOf(context, {
     sellerOrderIds: notes.map(({ note }) => note.sellerOrderId),
   });
   return ok({
-    ...viewOf(invoice, parties),
+    ...viewOf(invoice, shown(parties)),
     payoutId: invoice.payoutId!,
     currency: invoice.currency,
     lines,
-    notes: notes.map(({ note, parties: named }) => ({
-      ...viewOf(note, named),
+    notes: notes.map(({ note, parties: of }) => ({
+      ...viewOf(note, shown(of)),
       orderReference: labels.sellerOrders.get(note.sellerOrderId)?.reference ?? null,
     })),
     noteCount: count,

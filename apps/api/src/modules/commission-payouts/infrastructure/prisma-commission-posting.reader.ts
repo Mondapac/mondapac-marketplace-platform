@@ -1,12 +1,9 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import { MAX_COMMISSION_OUTSIDE } from '../../../platform/persistence/named-statements';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { CommissionPostingReader } from '../application/ports/commission-documents';
-import {
-  COMMISSION_TAX_KINDS,
-  isBilledOutside,
-  type CommissionPosting,
-} from '../domain/commission-document';
-import { LEDGER_KINDS, type LedgerKind } from '../domain/ledger';
+import { COMMISSION_TAX_KINDS, type CommissionPosting } from '../domain/commission-document';
+import type { LedgerKind } from '../domain/ledger';
 import { PAYOUT_ORDER_CHUNK } from './prisma-payout-order.reader';
 
 function* chunksOf<T>(all: readonly T[]): Generator<T[]> {
@@ -74,22 +71,10 @@ export class PrismaCommissionPostingReader implements CommissionPostingReader {
   }
 
   async ordersOutsidePayouts(market: MarketContext, sellerId: Id<'Seller'>, currency: string) {
-    const groups = await this.prisma.tx(market).commissionPayoutsLedgerEntry.groupBy({
-      by: ['sellerOrderId', 'kind'],
-      where: { marketId: market.marketId, sellerId, currency },
-      _sum: { amount: true },
-      orderBy: { sellerOrderId: 'asc' },
+    const rows = await this.prisma.namedQuery(market, 'commission-payouts.commission-outside', {
+      ...{ sellerId, currency, limit: MAX_COMMISSION_OUTSIDE },
     });
-    const sums = new Map<Id<'SellerOrder'>, Map<LedgerKind, bigint>>();
-    for (const { sellerOrderId, kind, _sum } of groups) {
-      if (!(LEDGER_KINDS as readonly string[]).includes(kind)) continue;
-      const id = sellerOrderId as Id<'SellerOrder'>;
-      const known = sums.get(id) ?? new Map<LedgerKind, bigint>();
-      sums.set(id, known.set(kind as LedgerKind, _sum.amount ?? 0n));
-    }
-    const ids = [...sums].flatMap(([id, of]) => (isBilledOutside(of) ? [id] : []));
-    const held = await this.heldByPayouts(market, ids);
-    return ids.filter((id) => !held.has(id));
+    return rows.map((row) => row.sellerOrderId as Id<'SellerOrder'>);
   }
 
   async heldByPayouts(market: MarketContext, sellerOrderIds: readonly Id<'SellerOrder'>[]) {

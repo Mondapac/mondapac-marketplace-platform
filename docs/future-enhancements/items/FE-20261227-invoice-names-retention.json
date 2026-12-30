@@ -2,7 +2,7 @@
   "id": "FE-20261227-invoice-names-retention",
   "area": "orders",
   "title": "Destroy the names on invoices at the end of the legal retention",
-  "desc": "Each ordering.invoices row seals the seller's and the buyer's names under a key of its own (tax PR 3.1). Build the job that destroys the key once the sale is older than the records period (7 years, tax answer 12; a law rule, not a constant). The reads already answer 'names removed'. The adviser has not said from which day the years run.",
+  "desc": "Each ordering.invoices row seals the seller's and the buyer's names under a key of its own (tax PR 3.1), and so does each commission_payouts.commission_documents row, invoices and notes (tax PR 3.5). Build the job that destroys the keys of both once the sale is older than the records period (7 years, tax answer 12; a law rule, not a constant). The reads already answer 'names removed'. The adviser has not said from which day the years run.",
   "src": "tax PR 3.1",
   "date": "2026-12-27",
   "trig": "Before the first invoice is 5 years old, and once the start of the period is known",

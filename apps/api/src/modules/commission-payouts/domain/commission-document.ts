@@ -164,22 +164,6 @@ export function takeOrder(
       };
 }
 
-/**
- * Whether an order with these sums per kind brings the seller no money while taxed commission is left on
- * it: no payout ever takes it, and its commission is owed an invoice all the same.
- */
-export function isBilledOutside(sums: ReadonlyMap<LedgerKind, bigint>): boolean {
-  if (!COMMISSION_TAX_KINDS.some((kind) => sums.has(kind))) return false;
-  let net = 0n;
-  let left = 0n;
-  for (const [kind, amount] of sums) {
-    const signed = isCredit(kind) ? amount : -amount;
-    net += signed;
-    if (COMMISSION_KINDS.includes(kind) || COMMISSION_TAX_KINDS.includes(kind)) left -= signed;
-  }
-  return net <= 0n && left > 0n;
-}
-
 /** The rows the payout counted when it took `amount` for the order; by the clock when none add up. */
 export const countedBy = (
   amount: bigint,

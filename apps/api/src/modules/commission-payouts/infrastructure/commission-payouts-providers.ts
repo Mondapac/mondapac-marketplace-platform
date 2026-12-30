@@ -40,9 +40,12 @@ import {
   type CommissionDocumentRepository,
   type CommissionPostingReader,
   type CommissionReturnedRule,
+  SELLER_IDENTITY_ACCESS,
+  type SellerIdentityAccess,
 } from '../application/ports/commission-documents';
 import {
   FacadeCommissionDocumentPeople,
+  FacadeSellerIdentityAccess,
   SettingsCommissionReturnedRule,
 } from './facade-commission-document-facts';
 import { PrismaCommissionDocumentRepository } from './prisma-commission-document.repository';
@@ -250,6 +253,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [SETTINGS_FACADE, SELLERS_FACADE],
     useFactory: (settings: SettingsFacade, sellers: SellersFacade): CommissionDocumentPeople =>
       new FacadeCommissionDocumentPeople(settings, sellers),
+  },
+  {
+    provide: SELLER_IDENTITY_ACCESS,
+    inject: [SELLERS_FACADE],
+    useFactory: (sellers: SellersFacade): SellerIdentityAccess =>
+      new FacadeSellerIdentityAccess(sellers),
   },
   {
     provide: COMMISSION_DOCUMENT_CIPHER,

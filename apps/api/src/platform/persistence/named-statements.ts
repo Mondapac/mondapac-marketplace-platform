@@ -173,6 +173,16 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values.at(-1), MAX_BOOK_FAULTS)
       );
     }
+    if (sql === COMMISSION_OUTSIDE_TEXT) {
+      const [sellerId, currency, limit] = [values[2], values[3], values.at(-1)] as unknown[];
+      if (typeof sellerId !== 'string' || !UUID.test(sellerId) || !isCurrency(currency)) {
+        return false;
+      }
+      if (!withinLimit(limit, MAX_COMMISSION_OUTSIDE)) return false;
+      const params = { sellerId, currency, limit: limit as number };
+      const expected = commissionOutsideStatement(market, params).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
     if (sql === DUE_COMMISSION_RETURNS_TEXT) {
       const [now, createdBefore, limit] = [values[2], values[3], values[6]] as unknown[];
       if (!isUtcInstant(now) || !isUtcInstant(createdBefore)) return false;
@@ -417,6 +427,9 @@ export interface PayoutBookFault {
     readonly actual: bigint;
   } | null;
 }
+
+/** The most seller orders one `commission-payouts.commission-outside` call answers. */
+export const MAX_COMMISSION_OUTSIDE = 1000;
 
 /** The most tasks one `commission-payouts.due-commission-returns` call answers. */
 export const MAX_DUE_COMMISSION_RETURNS = 100;
@@ -819,6 +832,20 @@ export interface NamedStatements {
   readonly 'commission-payouts.reward-book-faults': {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: RewardBookFault;
+  };
+
+  /**
+   * Seller orders of one seller and currency that brought no money (net zero or below) while commission with
+   * its tax is left on them, that no payout holds and no commission invoice has (tax 3.5). The ledger of a
+   * seller only grows, so it is summed here and never sent to the client. Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.commission-outside': {
+    readonly params: {
+      readonly sellerId: string;
+      readonly currency: string;
+      readonly limit: number;
+    };
+    readonly row: { readonly sellerOrderId: string };
   };
 
   /**
@@ -2154,6 +2181,67 @@ const UTC_INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/;
 const isUtcInstant = (value: unknown): value is string =>
   typeof value === 'string' && UTC_INSTANT.test(value);
 
+/**
+ * The statement of `commission-payouts.commission-outside`. The kinds that take from the balance are those of
+ * `isCredit` in the module's ledger (a contract test compares them).
+ */
+export function commissionOutsideStatement(
+  market: MarketContext,
+  { sellerId, currency, limit }: NamedStatementParams<'commission-payouts.commission-outside'>,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    SELECT s.seller_order_id::text AS seller_order_id
+      FROM (
+        SELECT e.seller_order_id,
+               sum(CASE WHEN e.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
+                                        'cashback-seller', 'commission-tax', 'seller-points',
+                                        'seller-points-tax')
+                        THEN -e.amount ELSE e.amount END) AS net,
+               sum(CASE WHEN e.kind IN ('commission', 'commission-tax') THEN e.amount
+                        WHEN e.kind IN ('refund-commission', 'refund-commission-tax') THEN -e.amount
+                        ELSE 0 END) AS commission_left,
+               bool_or(e.kind IN ('commission-tax', 'refund-commission-tax')) AS taxed
+          FROM "commission_payouts"."ledger_entries" AS e
+         WHERE e.market_id = ${marketId} AND e.tenant_id = ${tenantId}
+           AND e.seller_id = ${sellerId}::uuid AND e.currency = ${currency}
+         GROUP BY e.seller_order_id) AS s
+     WHERE s.taxed AND s.net <= 0 AND s.commission_left > 0
+       AND NOT EXISTS (
+         SELECT 1 FROM "commission_payouts"."payout_items" AS i
+          WHERE i.market_id = ${marketId} AND i.tenant_id = ${tenantId}
+            AND i.seller_order_id = s.seller_order_id AND i.freed_at IS NULL)
+       AND NOT EXISTS (
+         SELECT 1 FROM "commission_payouts"."commission_document_lines" AS l
+          WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId}
+            AND l.seller_order_id = s.seller_order_id AND l.refund_id IS NULL)
+     ORDER BY s.seller_order_id
+     LIMIT ${limit}::int4`;
+}
+
+async function commissionOutside(
+  runner: RawRunner,
+  market: MarketContext,
+  params: NamedStatementParams<'commission-payouts.commission-outside'>,
+): Promise<{ sellerOrderId: string }[]> {
+  if (
+    !UUID.test(params.sellerId) ||
+    !isCurrency(params.currency) ||
+    !withinLimit(params.limit, MAX_COMMISSION_OUTSIDE)
+  ) {
+    throw new RangeError('commission-payouts.commission-outside: seller, currency or limit');
+  }
+  const rows = (await runner.query(commissionOutsideStatement(market, params))) as {
+    seller_order_id: string;
+  }[];
+  return rows.map((row) => ({ sellerOrderId: row.seller_order_id }));
+}
+
+const COMMISSION_OUTSIDE_TEXT = commissionOutsideStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  { sellerId: '', currency: '', limit: 1 },
+).sql;
+
 /** The statement of `commission-payouts.due-commission-returns`. */
 export function dueCommissionReturnsStatement(
   market: MarketContext,
@@ -2469,6 +2557,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'commission-payouts.payout-book-faults'>,
+      );
+    case 'commission-payouts.commission-outside':
+      return await commissionOutside(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.commission-outside'>,
       );
     case 'commission-payouts.due-commission-returns':
       return await dueCommissionReturns(

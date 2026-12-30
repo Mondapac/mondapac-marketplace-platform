@@ -20,8 +20,13 @@ class CommissionInvoicePartyBody {
 class CommissionInvoicePartiesBody {
   @ApiProperty({ type: CommissionInvoicePartyBody, description: 'The platform.' })
   issuer!: CommissionInvoicePartyBody;
-  @ApiProperty({ type: CommissionInvoicePartyBody, description: 'The seller (escape the name).' })
-  recipient!: CommissionInvoicePartyBody;
+  @ApiProperty({
+    type: CommissionInvoicePartyBody,
+    nullable: true,
+    description:
+      'The seller (escape the name). Null for an admin without sellers.business-details.view.',
+  })
+  recipient!: CommissionInvoicePartyBody | null;
 }
 
 class CommissionInvoiceAmountsBody {

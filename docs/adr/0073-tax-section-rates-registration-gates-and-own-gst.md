@@ -522,8 +522,9 @@ Mondapac's own tax invoice to a seller for the commission it kept, one per payou
    (ADR-0076), `commission-returned`: `own-document` (the start, the cautious one: a note for each refund, about a minute later) or
    `next-invoice` (taken off the seller's next invoice, and a note after `maxWaitDays`, 28, when no invoice came). An invoice never goes below zero: a
    return that does not fit waits for the next one or for its note.
-7. **No adviser's rate, no name and no reason in logs or audits.** The names and numbers of both parties are sealed under a key of the
-   document. No message to the seller is sent: its text needs the owner's approval.
+7. **No name, number or reason in logs or audits.** The names and numbers of both parties are sealed under a key of the document.
+   An admin sees those of the seller only with `sellers.business-details.view`, and each such read is in the audit log; without the key the amounts
+   show and the seller is withheld. No message to the seller is sent: its text needs the owner's approval.
 8. **Open for the adviser, before the switch:** own document or next invoice; the longest wait; and which document a shop gets for the
    GST on extra points it pays for (FE-20261230-seller-points-tax-document).
 9. **Open in the build:** an order that brought no money, of a seller who never has another payout, gets no invoice

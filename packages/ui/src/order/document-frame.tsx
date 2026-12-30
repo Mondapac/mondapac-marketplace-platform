@@ -1,4 +1,30 @@
-import { useId, type ReactNode } from 'react';
+'use client';
+
+import { useEffect, useId, type ReactNode } from 'react';
+
+/** Prints in the light theme: a browser leaves backgrounds out, and the dark theme's text is near white. */
+function useLightPrint() {
+  useEffect(() => {
+    const root = document.documentElement;
+    let wasDark = false;
+    const before = () => {
+      if (root.dataset['theme'] !== 'dark') return;
+      wasDark = true;
+      root.dataset['theme'] = 'light';
+    };
+    const after = () => {
+      if (wasDark) root.dataset['theme'] = 'dark';
+      wasDark = false;
+    };
+    window.addEventListener('beforeprint', before);
+    window.addEventListener('afterprint', after);
+    return () => {
+      window.removeEventListener('beforeprint', before);
+      window.removeEventListener('afterprint', after);
+      after();
+    };
+  }, []);
+}
 
 /** The frame of a numbered document that is laid out to print: its title, its number and its facts. */
 export function DocumentFrame({
@@ -17,6 +43,7 @@ export function DocumentFrame({
   readonly children: ReactNode;
 }) {
   const id = useId();
+  useLightPrint();
   return (
     <article
       aria-labelledby={`${id} ${id}-number`}
@@ -29,7 +56,9 @@ export function DocumentFrame({
         <dl className="grid grid-cols-[auto_auto] gap-x-3 gap-y-1 text-sm">
           <dt className="text-fg-muted">{number[0]}</dt>
           <dd className="font-medium tabular-nums">
-            <bdi id={`${id}-number`}>{number[1]}</bdi>
+            <bdi id={`${id}-number`} className="whitespace-nowrap">
+              {number[1]}
+            </bdi>
           </dd>
           {facts.map(([label, value]) => (
             <Fact key={label} label={label} value={value} />

@@ -616,7 +616,8 @@ apps/docs, "Payment disputes".
 
 - **Files.** `domain/commission-document.ts` (which rows go on which document), `application/commission-document-flow.ts` (issue),
   `commission-document-read-flow.ts` (read), `presentation/jobs/commission-document-jobs.ts` (two jobs, every minute).
-- **API.** `GET commission-payouts/admin/payouts/:payoutId/invoice` (`payout.view` and `settlement.view`) and the same under `seller`
+- **API.** `GET commission-payouts/admin/payouts/:payoutId/invoice` (`payout.view` and `settlement.view`; the seller's name and number only with
+  `sellers.business-details.view`, and each such read leaves the audit row of `sellers`) and the same under `seller`
   (`earnings.view`, own payouts). No invoice, another seller's and another Market's payout are one not-found.
 - **Tasks.** `commission_invoice_tasks` is written when a payout is paid or settled by netting, `commission_return_tasks` when a refund returns
   commission; both by the unit that posts, also while the switch is off. A payout without taxed commission drops its task.

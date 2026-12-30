@@ -102,18 +102,29 @@ it('shows the commission and its GST as two rows, takes returns off, and prints'
 it('shows each note on a sheet of its own, and says when there are more', () => {
   mount({ notes: [note], noteCount: 61 });
   expect(screen.getByRole('heading', { level: 1 }).textContent).toBe(
-    'Tax invoice and adjustment notes',
+    'Invoice and adjustment notes',
   );
-  expect(screen.getByText('This page shows the newest 1 of 61 adjustment notes.')).toBeTruthy();
+  expect(screen.getByText(/^This page shows the newest 1 of 61 adjustment notes\./)).toBeTruthy();
   const [, sheet] = screen.getAllByRole('article');
   expect(sheet!.textContent).toContain('Adjustment note');
   expect(sheet!.textContent).toContain('CMA-7KQ4M-000003');
   expect(sheet!.textContent).toContain('MP-7K3D-9QXA-1');
-  expect(sheet!.textContent).toContain('lowers the total of invoice COM-7KQ4M-000001 by $6.60');
+  expect(sheet!.textContent).toContain('lowers the total of that invoice by $6.60');
 });
 
 it('says so when the names were removed', () => {
   mount({ parties: null });
   expect(screen.getByText(/^The names on this document were removed/)).toBeTruthy();
   expect(screen.queryByText('Mondapac Pty Ltd')).toBeNull();
+});
+
+it('prints in the light theme and goes back to the dark one', () => {
+  const root = document.documentElement;
+  root.dataset['theme'] = 'dark';
+  mount({ notes: [note], noteCount: 1 });
+  fireEvent(window, new Event('beforeprint'));
+  expect(root.dataset['theme']).toBe('light');
+  fireEvent(window, new Event('afterprint'));
+  expect(root.dataset['theme']).toBe('dark');
+  delete root.dataset['theme'];
 });

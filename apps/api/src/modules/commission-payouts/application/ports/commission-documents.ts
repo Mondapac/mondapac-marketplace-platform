@@ -156,7 +156,8 @@ export interface CommissionPostingReader {
   ): AsyncIterable<ReadonlyMap<string, readonly CommissionPosting[]>>;
   /**
    * The seller orders that bring no money (net zero or below) while taxed commission is left on them,
-   * and that no payout holds.
+   * and that no payout and no invoice holds. At most a thousand; the next
+   * invoice takes the rest.
    */
   ordersOutsidePayouts(
     market: MarketContext,
@@ -199,6 +200,16 @@ export interface CommissionDocumentPeople {
   ): Promise<CommissionDocumentParty | null>;
 }
 export const COMMISSION_DOCUMENT_PEOPLE = Symbol('COMMISSION_PAYOUTS_DOCUMENT_PEOPLE');
+
+/** Who may see a seller's legal name and number on a document, beside the seller. */
+export interface SellerIdentityAccess {
+  /**
+   * Whether this admin may see the business details of the seller; a yes leaves the audit row of
+   * `sellers` for such a read. False also when it cannot be asked.
+   */
+  mayShow(context: CallContext, sellerId: Id<'Seller'>): Promise<boolean>;
+}
+export const SELLER_IDENTITY_ACCESS = Symbol('COMMISSION_PAYOUTS_SELLER_IDENTITY_ACCESS');
 
 export interface CommissionDocumentCipher {
   /** Makes the document's own key and seals under it. Inside the unit that writes the document. */

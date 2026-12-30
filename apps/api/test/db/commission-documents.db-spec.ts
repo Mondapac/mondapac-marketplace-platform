@@ -7,7 +7,11 @@ import {
   issueCommissionNotes,
   type CommissionDocumentDependencies,
 } from '../../src/modules/commission-payouts/application/commission-document-flow';
-import { isCredit, type LedgerKind } from '../../src/modules/commission-payouts/domain/ledger';
+import {
+  isCredit,
+  LEDGER_KINDS,
+  type LedgerKind,
+} from '../../src/modules/commission-payouts/domain/ledger';
 import { openPayout, type PayoutItem } from '../../src/modules/commission-payouts/domain/payout';
 import { PrismaCommissionDocumentRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-document.repository';
 import { PrismaCommissionPostingReader } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-posting.reader';
@@ -16,6 +20,7 @@ import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payou
 import { PrismaPayoutRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout.repository';
 import { SubjectKeyCommissionDocumentCipher } from '../../src/modules/commission-payouts/infrastructure/subject-key-commission-document-cipher';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
+import { commissionOutsideStatement } from '../../src/platform/persistence/named-statements';
 import { PrismaSubjectKeyStore } from '../../src/platform/persistence/prisma-subject-key-store';
 import { LocalKeyWrapper } from '../../src/platform/subject-keys/local-key-wrapper';
 import { NodeSubjectKeyService } from '../../src/platform/subject-keys/node-subject-key-service';
@@ -339,6 +344,47 @@ describe.each(TEST_MARKETS)('commission documents in market %s (database)', (cod
       [paid.sellerOrderId, 'payout'],
       [lost.sellerOrderId, 'outside'],
     ]);
+  });
+
+  it('names only orders that bring no money, carry the tax, and are in no payout and on no invoice', async () => {
+    const reader = new PrismaCommissionPostingReader(db.service);
+    const outside = (sellerId: Id<'Seller'>, target = market) =>
+      inUnit(target, () => reader.ordersOutsidePayouts(target, sellerId, currency));
+    const sellerId = await seller();
+    const lose = async (order: Order, amount: bigint) => {
+      await inUnit(market, () => post(order, [['dispute-debit', amount]], ids.next<'Dispute'>()));
+      return order;
+    };
+    // Every kind that takes from the balance counts as one: worth 1 more than nothing, it is not named.
+    const kept = await lose(await sale(sellerId, 10_000n), 8_349n);
+    const lost = await lose(await sale(sellerId, 10_000n), 10_000n);
+    await lose(await sale(sellerId, 10_000n, false), 10_000n);
+    const refunded = await sale(sellerId, 10_000n);
+    await refund(refunded, 10_000n);
+    await lose(await sale(await seller(), 10_000n), 10_000n);
+    expect(await outside(sellerId)).toEqual([lost.sellerOrderId]);
+    expect(await outside(sellerId, other)).toEqual([]);
+    // It goes on the invoice of the next payout, and is not named again.
+    await payOut([kept]);
+    expect(await outside(sellerId)).toEqual([lost.sellerOrderId]);
+    await invoices();
+    expect(await outside(sellerId)).toEqual([]);
+  });
+
+  it('takes from the balance in SQL exactly the kinds that the ledger does', () => {
+    const { sql } = commissionOutsideStatement(market, { sellerId: '', currency, limit: 1 });
+    const debits = /e\.kind IN \(([^)]*)\)\s+THEN -e\.amount/.exec(sql)![1]!.match(/[a-z-]+/g);
+    expect(new Set(debits)).toEqual(new Set(LEDGER_KINDS.filter((kind) => !isCredit(kind))));
+  });
+
+  it('leaves the version of the payout schedule alone, so a payout run in between goes on', async () => {
+    const sellerId = await seller();
+    const payout = await payOut([await sale(sellerId, 10_000n)]);
+    const before = await inUnit(market, () => cursors.find(market, sellerId));
+    await invoices();
+    expect(await inUnit(market, () => payouts.hasCommissionInvoice(market, payout.id))).toBe(true);
+    expect(await inUnit(market, () => cursors.find(market, sellerId))).toEqual(before);
+    expect(await inUnit(market, () => cursors.hold(market, ids.next<'Seller'>()))).toBe(false);
   });
 
   it('keeps the number when the document cannot be written, and tries again', async () => {

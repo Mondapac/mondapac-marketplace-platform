@@ -10,8 +10,8 @@ interface Party {
 interface Parties {
   /** The platform. */
   readonly issuer: Party;
-  /** The seller. */
-  readonly recipient: Party;
+  /** The seller; null when the reader may not see the business details of sellers. */
+  readonly recipient: Party | null;
 }
 /** Minor units as decimal strings, in the currency of the invoice. */
 interface Amounts {
@@ -74,6 +74,8 @@ export interface CommissionInvoiceLabels {
   readonly to: string;
   readonly businessNumber: (scheme: string) => string;
   readonly namesRemoved: string;
+  /** In place of the seller; only a panel that can withhold it needs it. */
+  readonly recipientWithheld?: string;
   readonly item: string;
   readonly amount: string;
   readonly commission: (rate: string | null) => string;
@@ -97,7 +99,7 @@ export interface CommissionInvoiceLabels {
     readonly number: string;
     readonly invoice: string;
     readonly order: string;
-    readonly explanation: (invoice: string, amount: string) => string;
+    readonly explanation: (amount: string) => string;
     readonly commission: string;
     readonly tax: string;
     readonly total: string;
@@ -156,20 +158,23 @@ export function CommissionInvoiceSheet({
             back && value !== '0' ? ltr(`−${money(value)}`, locale) : money(value);
           const taken = line.commissionRateBps === null ? null : rate(line.commissionRateBps);
           return (
-            <tbody key={index} className="border-t border-line-row align-top">
+            <tbody
+              key={index}
+              className="border-t border-line-row align-top print:break-inside-avoid"
+            >
               <tr>
-                <td className="pt-1 break-words">
+                <th scope="row" className="pt-1 text-start font-normal break-words">
                   {back ? labels.commissionReturned(taken) : labels.commission(taken)}
                   <span className="block text-fg-muted">
                     {labels.about({ ...line, goods: money(line.base) })}
                   </span>
-                </td>
+                </th>
                 <td className={`${END} pt-1 ps-3`}>{amount(line.commission)}</td>
               </tr>
               <tr>
-                <td className="py-1 break-words">
+                <th scope="row" className="py-1 text-start font-normal break-words">
                   {(back ? labels.taxReturned : labels.tax)(rate(line.taxRateBps))}
-                </td>
+                </th>
                 <td className={`${END} py-1 ps-3`}>{amount(line.tax)}</td>
               </tr>
             </tbody>
@@ -213,7 +218,7 @@ export function CommissionNoteSheet({
         [
           labels.note.invoice,
           <>
-            <bdi>{invoice.documentNumber}</bdi>
+            <bdi className="whitespace-nowrap">{invoice.documentNumber}</bdi>
             <span className="block text-fg-muted">{dayOf(invoice.issuedOn, locale)}</span>
           </>,
         ],
@@ -223,9 +228,7 @@ export function CommissionNoteSheet({
       ]}
     >
       <PartiesOf parties={note.parties} labels={labels} heading="h2" />
-      <p className="text-sm">
-        {labels.note.explanation(invoice.documentNumber, money(returned.total))}
-      </p>
+      <p className="text-sm">{labels.note.explanation(money(returned.total))}</p>
       <Totals
         rows={[
           [labels.note.commission, money(returned.commission)],
@@ -249,7 +252,7 @@ function Totals({
   readonly total: readonly [label: string, amount: string];
 }) {
   return (
-    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-2 text-sm">
+    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 border-t border-line pt-2 text-sm print:break-inside-avoid">
       {rows.map(([label, amount]) => (
         <Row key={label} label={label} amount={amount} />
       ))}
@@ -294,10 +297,14 @@ function PartiesOf({
       ).map(([title, party]) => (
         <section key={title} className="flex flex-col gap-1">
           <Title className="font-semibold">{title}</Title>
-          <p className="break-words">
-            <bdi>{party.legalName}</bdi>
-          </p>
-          {party.businessNumber === null ? null : (
+          {party === null ? (
+            <p className="text-fg-muted">{labels.recipientWithheld}</p>
+          ) : (
+            <p className="break-words">
+              <bdi>{party.legalName}</bdi>
+            </p>
+          )}
+          {party === null || party.businessNumber === null ? null : (
             <p>
               {labels.businessNumber(party.businessNumber.scheme)}{' '}
               <bdi>{party.businessNumber.number}</bdi>

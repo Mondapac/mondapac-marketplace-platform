@@ -25,14 +25,13 @@ const payout = (over: Partial<OwnPayoutDetail> = {}): OwnPayoutDetail => ({
   orderCount: 12,
   ...over,
 });
-const mount = (view: OwnPayoutDetail, hasInvoice = false) =>
+const mount = (view: OwnPayoutDetail) =>
   render(
     // The store's clock, not the Market's.
     <NextIntlClientProvider locale="en-AU" timeZone="Pacific/Auckland" messages={messages}>
       <PayoutDetailView
         payout={view}
         paging="pages"
-        hasInvoice={hasInvoice}
         accountId="0190a000-0000-7000-8000-0000000000f1"
         marketId="AU"
         csrfToken="csrf-1"
@@ -71,7 +70,7 @@ describe('own payout', () => {
     mount(payout());
     expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
     cleanup();
-    mount(payout(), true);
+    mount(payout({ hasTaxInvoice: true }));
     expect(screen.getByRole('link', { name: 'Tax invoice' }).getAttribute('href')).toBe(
       `/earnings/payouts/${PAYOUT}/invoice`,
     );

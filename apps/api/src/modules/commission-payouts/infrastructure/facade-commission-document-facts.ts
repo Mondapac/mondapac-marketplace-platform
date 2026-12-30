@@ -4,6 +4,7 @@ import type { SettingsFacade } from '../../settings';
 import type {
   CommissionDocumentPeople,
   CommissionReturnedRule,
+  SellerIdentityAccess,
 } from '../application/ports/commission-documents';
 
 /** {@link CommissionReturnedRule} on the law and tax rule `commission-returned` (ADR-0076). */
@@ -38,5 +39,18 @@ export class FacadeCommissionDocumentPeople implements CommissionDocumentPeople 
       throw new Error(`sellers.invoiceIdentity: ${read.error.code}`);
     }
     return { legalName: read.value.legalName, businessNumber: read.value.identifier };
+  }
+}
+
+/** {@link SellerIdentityAccess} by the read of `sellers` that asks its own key and writes the audit row. */
+export class FacadeSellerIdentityAccess implements SellerIdentityAccess {
+  constructor(private readonly sellers: Pick<SellersFacade, 'reviewerBusinessDetails'>) {}
+
+  async mayShow(context: CallContext, sellerId: Id<'Seller'>) {
+    try {
+      return (await this.sellers.reviewerBusinessDetails(context, sellerId)).ok;
+    } catch {
+      return false;
+    }
   }
 }

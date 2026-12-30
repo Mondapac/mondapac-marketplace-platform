@@ -102,9 +102,6 @@ CREATE TABLE "commission_payouts"."commission_document_lines" (
 CREATE UNIQUE INDEX "commission_invoice_tasks_payout_key" ON "commission_payouts"."commission_invoice_tasks"("market_id", "payout_id", "seller_id", "currency");
 
 -- CreateIndex
-CREATE INDEX "commission_return_tasks_market_id_seller_order_id_idx" ON "commission_payouts"."commission_return_tasks"("market_id", "seller_order_id");
-
--- CreateIndex
 CREATE UNIQUE INDEX "commission_document_sequences_market_id_series_code_key" ON "commission_payouts"."commission_document_sequences"("market_id", "series_code");
 
 -- CreateIndex

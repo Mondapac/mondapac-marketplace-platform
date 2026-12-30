@@ -49,16 +49,7 @@ describe('loadPayoutDetailPage', () => {
       kind: 'ok',
       payout: PAYOUT,
       paging: 'pages',
-      hasInvoice: false,
     });
-  });
-
-  it.each([
-    ['ok', true],
-    ['unavailable', false],
-  ])('offers the tax invoice when its read is %s: %s', async (kind, hasInvoice) => {
-    reads({ kind: 'ok', body: PAYOUT }, { kind: 'unavailable' }, { kind, body: INVOICE });
-    expect(await loadPayoutDetailPage(ID)).toMatchObject({ kind: 'ok', hasInvoice });
   });
 
   it('pages by previous and next when the setting cannot be read', async () => {
