@@ -6655,6 +6655,9 @@ const PAGE_SEGMENTS: Readonly<Record<string, (value: string) => boolean>> = {
   ':mail': (value) => value.length <= 100 && MAIL_ID.test(value),
   // A service area code (sellers, ADR-0060): lower-case letters, digits and hyphens.
   ':area': (value) => /^[a-z0-9][a-z0-9-]{0,63}$/.test(value),
+  // A calendar month and the number of a version of its package (reporting, accounting 3.2).
+  ':month': (value) => /^20[0-9]{2}-(0[1-9]|1[0-2])$/.test(value),
+  ':packageVersion': (value) => /^[1-9][0-9]{0,5}$/.test(value),
   // An event of Stripe (payments, accounting 1.5): its own id, not a UUID.
   ':stripeEvent': (value) => /^evt_[A-Za-z0-9_]{1,200}$/.test(value),
 };
@@ -6682,6 +6685,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
     'sellers/admin/service-areas/:area/archive-check',
     // One Stripe event, read again after it was run again (payments, accounting 1.5).
     'payments/admin/stripe-events/:stripeEvent',
+    // The files of one version of a month end package, a zip (reporting, accounting 3.2).
+    'reporting/admin/month-ends/:month/packages/:packageVersion/file',
   ],
   // The page's settings, replaced as a whole (a draft change; publishing is another route).
   PUT: [
@@ -6705,6 +6710,8 @@ const PAGE_ROUTES: Readonly<Record<string, readonly string[]>> = {
   // The terms of an occasion, with the version seen.
   PATCH: ['marketing/admin/occasions/:occasion'],
   POST: [
+    // Asks for the package of an ended month (reporting, accounting 3.2); the worker makes it.
+    'reporting/admin/month-ends/:month/packages',
     // Run a failed Stripe event again (payments, accounting 1.5), behind a two-step code.
     'payments/admin/stripe-events/:stripeEvent/rerun',
     // An email as its reader would get it, from the words on the screen; stores and sends nothing.

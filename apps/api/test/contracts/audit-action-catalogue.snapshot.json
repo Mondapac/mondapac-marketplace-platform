@@ -6197,6 +6197,27 @@
     }
   },
   {
+    "action": "reporting.month-end-package.downloaded",
+    "targetType": "reporting.month-end-package",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "monthStart": "instant",
+      "version": "integer"
+    }
+  },
+  {
+    "action": "reporting.month-end-package.requested",
+    "targetType": "reporting.month-end-package",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "monthStart": "instant"
+    }
+  },
+  {
     "action": "reporting.own-tax-report.exported",
     "targetType": "reporting.marketplace-report",
     "targetId": "enumOf(own-tax)",
@@ -6979,7 +7000,7 @@
     "after": {
       "decision": "enumOf(single-admin|second-admin)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
       "proposedBy": "id",
@@ -7001,7 +7022,7 @@
       "decision": "enumOf(single-admin|second-admin)",
       "noticeHours": "integer",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "startsAt": "instant",
       "startsNow": "boolean",
       "stepUpSessionId": "id",
@@ -7024,7 +7045,7 @@
       "effectiveAt": "instant",
       "held": "boolean",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
       "proposedBy": "id",
@@ -7040,7 +7061,7 @@
     "after": {
       "kind": "enumOf(schedule|cancel|release)",
       "reasonGiven": "boolean",
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)",
       "values": "listOf(integer, max 4)",
       "versionId": "optional(id)",
       "followsId": "optional(id)",
@@ -7056,7 +7077,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)"
+      "rule": "enumOf(invoice-limits|tax-year|tax-status-evidence|seller-applications|area-waiting-list|email-mark|sign-in-records|unverified-accounts|behaviour|diet-reports|accounting-packages|platform-discount-tax|commission-tax|commission-returned|own-tax-costs|was-price|marketing-mail|points-notice|plan-notice|seller-registration-warning|seller-terms-acceptance|buyer-terms-notice|buying-gate)"
     }
   },
   {

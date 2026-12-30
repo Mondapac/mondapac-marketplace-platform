@@ -144,10 +144,31 @@ export const SellerMonthlyGoalChanged = defineAuditAction({
   },
 });
 
+/** The audit target type of a month end package; the target id is the request it came from. */
+export const MONTH_END_TARGET = 'reporting.month-end-package';
+
+/** An admin asked for the package of a month (accounting 3.2), named by the instant it starts. */
+export const MonthEndPackageRequested = defineAuditAction({
+  action: 'reporting.month-end-package.requested',
+  targetType: MONTH_END_TARGET,
+  actors: ['authenticated'],
+  after: { monthStart: auditField.instant() },
+});
+
+/** An admin downloaded a version of the package of a month. Never a figure. */
+export const MonthEndPackageDownloaded = defineAuditAction({
+  action: 'reporting.month-end-package.downloaded',
+  targetType: MONTH_END_TARGET,
+  actors: ['authenticated'],
+  after: { monthStart: auditField.instant(), version: auditField.integer() },
+});
+
 export const REPORTING_AUDIT_ACTIONS = [
   DeliveriesExported,
   DeliveryReportExported,
   MarketplaceDailyExported,
+  MonthEndPackageDownloaded,
+  MonthEndPackageRequested,
   OwnTaxReportExported,
   SellerDailyExported,
   SellerMonthlyGoalChanged,

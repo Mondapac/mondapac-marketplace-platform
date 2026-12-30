@@ -368,7 +368,8 @@
       "refunds": "not-subtracted",
       "projectionDays": 90
     },
-    "adviserLetterRetentionDays": 1827
+    "adviserLetterRetentionDays": 1827,
+    "accountingPackageRetentionYears": 7
   },
   "notifications": {
     "supportEmail": "support@mondapac.com.au",

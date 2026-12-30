@@ -25,6 +25,8 @@ export interface RetentionValues {
   readonly behaviour: { readonly accountMonths: number; readonly guestDays: number };
   /** Buyers' reports of a wrong diet label. */
   readonly 'diet-reports': { readonly years: number };
+  /** The files of the month end packages, from the day each was made. */
+  readonly 'accounting-packages': { readonly years: number };
 }
 export type RetentionRule = keyof RetentionValues;
 

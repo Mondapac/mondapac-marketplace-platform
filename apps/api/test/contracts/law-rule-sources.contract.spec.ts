@@ -15,6 +15,7 @@ const STARTING_KEYS = new RegExp(
       'marketingMail',
       'sellerRegistrationWarning',
       'taxRegistrationGate',
+      'accountingPackageRetentionYears',
       'ownCostsTax',
     ],
   ].join(

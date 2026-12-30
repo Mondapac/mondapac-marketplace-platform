@@ -32,6 +32,7 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long accounts without a verified email are kept** | How many days an account waits for its email to be verified | Yes. After that the account is deleted |
 | **How long browsing history is kept** | How long we keep what a buyer looked at and searched: months for signed-in buyers, days for guests | Yes |
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
+| **How long month end packages are kept** | How many years we keep the files of each [month end package](/admin/accounting/month-end/), counted from the day it was made | Yes. Older files are deleted for good; the figures on the page stay |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 | **GST on commission** | Whether GST is added to the commission a seller pays, or is inside it | Off by default. It starts with the first order placed while Mondapac is registered for GST |
 | **Commission returned after a refund** | Whether commission that a refund gives back gets a document of its own, or is taken off the seller's next commission invoice | Off by default, like [the invoices themselves](/admin/accounting/commission-invoices/) |

@@ -461,6 +461,15 @@ export const adminNav: NavConfig = {
       anyOf: ['commission-payouts.settlement.view'],
     },
     {
+      // Accounting 3.2: the files of every ended month for the accountant. Last in the group.
+      id: 'month-end',
+      icon: 'file',
+      labelKey: 'nav.month-end',
+      href: '/month-end',
+      group: 'accounting',
+      anyOf: ['reporting.month-end.view'],
+    },
+    {
       id: 'membership-programs',
       icon: 'star',
       labelKey: 'nav.membership-programs',

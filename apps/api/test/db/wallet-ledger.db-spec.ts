@@ -41,6 +41,8 @@ import { PrismaMarketSettingRepository } from '../../src/modules/wallet/infrastr
 import { PointsCreditsByIdQuery } from '../../src/modules/wallet/application/use-cases/points-credits-by-id.use-case';
 import { PointsCreditsGivenQuery } from '../../src/modules/wallet/application/use-cases/points-credits-given.use-case';
 import { PrismaPointsCreditReader } from '../../src/modules/wallet/infrastructure/prisma-points-credit.reader';
+import { CreditMonthQuery } from '../../src/modules/wallet/application/use-cases/credit-month.use-case';
+import { PrismaCreditMonthReader } from '../../src/modules/wallet/infrastructure/prisma-credit-month.reader';
 import { PrismaWalletRepository } from '../../src/modules/wallet/infrastructure/prisma-wallet.repository';
 import { POINTS_CREDIT_REASON } from '../../src/modules/wallet/contracts';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -2937,5 +2939,57 @@ describe.each(TEST_MARKETS)('wallet ledger in market %s (database)', (code) => {
     const one = await page(null);
     expect(one).toEqual({ credits: [given], next: creditId });
     expect(await page(one.next)).toMatchObject({ credits: [{ amount: 200n }], next: null });
+  });
+
+  it('says what buyers are owed at the edges of a month, and what changed it (accounting 3.2)', async () => {
+    const zone = config.timezone;
+    const nextMonth = () =>
+      clock.now().toZonedDateTimeISO(zone).with({ day: 1 }).startOfDay().add({ months: 1 });
+    const first = nextMonth();
+    const second = first.add({ months: 1 });
+    const month = async (from: Temporal.ZonedDateTime) => {
+      const window = { from: from.toInstant(), to: from.add({ months: 1 }).toInstant(), zone };
+      const units = { unitOfWork: db.unitOfWork, reader: new PrismaCreditMonthReader(db.service) };
+      const read = await new CreditMonthQuery(gate, units).execute(system, window);
+      if (!read.ok) throw new Error(read.error.code);
+      const owed = (rows: readonly { currency: string; amount: bigint }[]) =>
+        rows.find((row) => row.currency === currency)?.amount ?? 0n;
+      const { opening, movements, closing } = read.value;
+      return { opening: owed(opening), movements, closing: owed(closing) };
+    };
+    const [buyer, order, freed] = [ids.next<'Account'>(), ids.next<'Order'>(), ids.next<'Order'>()];
+    clock.set(first.toInstant());
+    expect((await grant(buyer, 1000n)).ok).toBe(true);
+    // Kept for an order, and freed again: owed all the while.
+    clock.advance(Temporal.Duration.from({ hours: 30 }));
+    expect((await hold(buyer, freed, 100n)).ok).toBe(true);
+    expect((await settle('release', buyer, freed)).ok).toBe(true);
+    clock.set(second.subtract({ milliseconds: 1 }).toInstant());
+    expect((await grant(buyer, 50n)).ok).toBe(true);
+    expect((await hold(buyer, order, 400n)).ok).toBe(true);
+    clock.set(second.toInstant());
+    expect((await settle('capture', buyer, order)).ok).toBe(true);
+
+    const dayOf = (at: Temporal.ZonedDateTime) => at.toPlainDate().toString();
+    const one = await month(first);
+    expect(one.movements).toEqual([
+      { day: dayOf(first), kind: 'grant-promo', currency, entries: 1, amount: 1000n },
+      {
+        ...{ day: dayOf(second.subtract({ days: 1 })), kind: 'grant-promo', currency },
+        ...{ entries: 1, amount: 50n },
+      },
+    ]);
+    expect(one.closing).toBe(one.opening + 1050n);
+    const two = await month(second);
+    expect(two).toEqual({
+      opening: one.closing,
+      movements: [{ day: dayOf(second), kind: 'capture', currency, entries: 1, amount: -400n }],
+      closing: one.closing - 400n,
+    });
+    const refused = await new CreditMonthQuery(gate, {
+      unitOfWork: db.unitOfWork,
+      reader: new PrismaCreditMonthReader(db.service),
+    }).execute(adminCtx, { from: first.toInstant(), to: second.toInstant(), zone });
+    expect(refused).toMatchObject({ error: { code: 'access.denied' } });
   });
 });

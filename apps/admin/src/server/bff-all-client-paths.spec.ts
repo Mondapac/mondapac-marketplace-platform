@@ -50,8 +50,12 @@ function calls(): { method: string; target: string; file: string }[] {
         method: match[1]!,
         target: template.replace(
           /\$\{encodeURIComponent\([^}]*\)\}|\$\{[^}]*\}/g,
-          // An event of Stripe goes by its own id.
-          template.startsWith('payments/admin/stripe-events/') ? 'evt_1AbCdEf' : ID,
+          // An event of Stripe goes by its own id, a month end package by its month.
+          template.startsWith('payments/admin/stripe-events/')
+            ? 'evt_1AbCdEf'
+            : template.startsWith('reporting/admin/month-ends/')
+              ? '2026-11'
+              : ID,
         ),
         file: path.relative(src, file),
       });

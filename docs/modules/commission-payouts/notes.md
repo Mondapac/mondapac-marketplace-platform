@@ -650,3 +650,10 @@ Panel page `/accounting`, the first item under Accounting. Domain: docs/design/d
 - **The test of the total** (`test/db/commission-payouts-owed-to-sellers.db-spec.ts`) checks it seller by seller against the payout planner
   and Held money, for two Markets. A new ledger kind or payout state must keep it green.
 - **Release:** every API node, then the panel. Against an older API two parts say they could not be loaded.
+
+## Month end reads (accounting 3.2, 2026-12-30)
+
+`contracts/month-end.contract.ts` gives `reporting` two reads for its month end package: the sellers' books of a month (ledger sums by kind,
+payouts posted, balances at the start and the end) and the nightly money checks of the month with the sellers that have an open difference.
+Both are system use cases, read only, for one Market and a closed window. The sums over the whole ledger take about 6 s at 2.5 million rows;
+they run in the worker, a few times a month. The package itself: docs/modules/reporting/notes.md, "Month end package".

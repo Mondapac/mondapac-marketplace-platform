@@ -826,3 +826,9 @@ of the release before would show a take-back as a settlement, or fail to load th
 pending take-back** (`SELECT count(*) FROM wallet.credit_settlement_requests WHERE kind = 'take-back' AND status = 'pending'` must be 0).
 Wait too until `wallet.outbox` is drained: an older worker knows no subscriber for `wallet.admin-credit-taken-back.v1`, and Net revenue would keep the credit.
 `down.sql` refuses while a take-back exists.
+
+## Month end reads (accounting 3.2, 2026-12-30)
+
+`WalletFacade` gives `reporting` the store credit of one month: what is owed to buyers at the start and the end, and every change by day and
+kind. Journals are read in pages by id, once a month, so there is no index for it. No customer is in the answer. The package itself:
+docs/modules/reporting/notes.md, "Month end package".

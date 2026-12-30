@@ -25,7 +25,8 @@ export type RetentionRuleCode =
   | 'sign-in-records'
   | 'unverified-accounts'
   | 'behaviour'
-  | 'diet-reports';
+  | 'diet-reports'
+  | 'accounting-packages';
 export type LawRuleCode =
   | 'invoice-limits'
   | 'tax-year'

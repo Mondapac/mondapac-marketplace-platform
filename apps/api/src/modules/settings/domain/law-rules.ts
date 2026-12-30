@@ -18,6 +18,7 @@ export interface RetentionRuleValues {
   readonly 'unverified-accounts': { readonly days: number };
   readonly behaviour: { readonly accountMonths: number; readonly guestDays: number };
   readonly 'diet-reports': { readonly years: number };
+  readonly 'accounting-packages': { readonly years: number };
 }
 export type RetentionRuleName = keyof RetentionRuleValues;
 
@@ -278,6 +279,12 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     fields: [{ name: 'years', min: 1, max: 10 }],
     ...RETENTION_NOTICE,
   },
+  'accounting-packages': {
+    // Five years, the least a tax record is kept in Australia, to twenty. `reporting.month_end_packages`
+    // keeps the same least.
+    fields: [{ name: 'years', min: 5, max: 20 }],
+    ...RETENTION_NOTICE,
+  },
   'platform-discount-tax': {
     fields: [{ name: 'taxableAmount', options: ['does-not-reduce', 'reduces'] }],
     // Either way sellers owe another GST, and an order placed under a mistake keeps it.
@@ -437,6 +444,7 @@ export const LAW_RULE_NAMES = [
   'unverified-accounts',
   'behaviour',
   'diet-reports',
+  'accounting-packages',
   'platform-discount-tax',
   'commission-tax',
   'commission-returned',
@@ -460,6 +468,7 @@ export const RETENTION_RULE_NAMES = [
   'unverified-accounts',
   'behaviour',
   'diet-reports',
+  'accounting-packages',
 ] as const satisfies readonly RetentionRuleName[];
 
 export const isLawRule = (name: unknown): name is LawRule =>

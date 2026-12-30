@@ -1044,6 +1044,14 @@
     "whenSellerNotApproved": "allow"
   },
   {
+    "name": "commission-payouts.month-end-books",
+    "rule": "system"
+  },
+  {
+    "name": "commission-payouts.month-end-checks",
+    "rule": "system"
+  },
+  {
     "name": "commission-payouts.note-seller-reinstated",
     "rule": "system"
   },
@@ -3640,6 +3648,14 @@
     "rule": "system"
   },
   {
+    "name": "reporting.build-month-ends",
+    "rule": "system"
+  },
+  {
+    "name": "reporting.purge-month-ends",
+    "rule": "system"
+  },
+  {
     "name": "reporting.reconcile-delivery-costs",
     "rule": "system"
   },
@@ -5018,6 +5034,10 @@
   },
   {
     "name": "wallet.compare-books",
+    "rule": "system"
+  },
+  {
+    "name": "wallet.credit-month",
     "rule": "system"
   },
   {
