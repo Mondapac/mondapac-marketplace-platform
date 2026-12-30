@@ -55,6 +55,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Customers phase 2b, part 4: legal's outbox (consent changed).
   'languages.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON languages.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
+  // Languages: the list and the counts of the texts that need a human review.
+  'languages.translations_needs_human_review_idx':
+    'CREATE INDEX translations_needs_human_review_idx ON languages.translations USING btree (market_id, language, key) WHERE needs_human_review',
   // Legal: who agreed to marketing in a time (the welcome email).
   'legal.marketing_consents_granted_changed_at_idx':
     'CREATE INDEX marketing_consents_granted_changed_at_idx ON legal.marketing_consents USING btree (market_id, channel, changed_at) WHERE granted',
