@@ -6,7 +6,7 @@ import { LEDGER_KINDS, type LedgerKind } from '../../src/modules/commission-payo
 import {
   isBlocked,
   owedToSellers,
-  stillOwedBy,
+  signedBalance,
 } from '../../src/modules/commission-payouts/domain/owed-to-sellers';
 import type { PayoutState } from '../../src/modules/commission-payouts/domain/payout';
 import { planPayout } from '../../src/modules/commission-payouts/domain/payout-planner';
@@ -219,6 +219,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
           ...over,
         },
       });
+      if (items.length === 0) return id;
       await tx.commissionPayoutsPayoutItem.createMany({
         data: items.map(([sellerOrderId, amountMinor]) => ({
           ...scope(),
@@ -320,7 +321,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
         true,
       );
       if (row === undefined) {
-        expect(money).toEqual({ open: [], receivable: 0n });
+        expect(money).toEqual({ open: [], balance: 0n });
         return undefined;
       }
       const books = {
@@ -330,10 +331,17 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
       const owed = owedToSellers([books]);
       const open = money.open.reduce((sum, one) => sum + one.net, 0n);
       expect(row.heldOrders + row.dueNow + row.dueBySlot + row.later).toBe(open);
-      expect(stillOwedBy(row.balance, row.liveNetted)).toBe(money.receivable);
+      expect(
+        signedBalance({
+          owes: row.balance - row.liveNetted,
+          gains: row.underpaid,
+          heldGains: row.underpaidHeld,
+          givenBack: row.givenBack,
+        }),
+      ).toBe(money.balance);
       // Nothing is lost and nothing counted twice.
       expect(owed.ready + owed.waiting + owed.held + owed.blocked).toBe(
-        open - (money.receivable - owed.sellersOwe),
+        open - (money.balance - owed.sellersOwe),
       );
       const shown = (kind: 'held' | 'blocked') =>
         heldRows({
@@ -356,7 +364,8 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
             eligibleAt: one.eligibleAt,
           })),
           holds,
-          receivable: money.receivable,
+          receivable: money.balance,
+          credit: -money.balance,
           minimumMinor: 1n,
           now: books.nextSlotAt,
         });
@@ -490,7 +499,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
     expect(await s.parts()).toEqual({ ...nothing, ready: 320n });
   });
 
-  it('tells what no run pays: kept back too much, or a paid order worth more now', async () => {
+  it('counts as ready what was kept back too much, and what a paid order is worth more now', async () => {
     const s = new Seller();
     const paid = await s.order(500n);
     await s.payout('paid', [[paid, 500n]]);
@@ -498,9 +507,15 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
     await s.payout('paid', [[await s.order(400n), 400n]], 100n);
     expect(await s.row()).toBeUndefined();
     await s.entry(paid, 'dispute-reinstate', 100n);
-    expect(await s.parts()).toEqual({ ...nothing, notScheduled: 100n });
+    expect(await s.parts()).toEqual({ ...nothing, ready: 100n });
     await s.entry(paid, 'dispute-reinstate', 7n);
-    expect(await s.parts()).toEqual({ ...nothing, notScheduled: 107n });
+    expect(await s.parts()).toEqual({ ...nothing, ready: 107n });
+    // While a hold is on that order, only what it is worth more waits.
+    await s.hold(paid);
+    expect(await s.parts()).toEqual({ ...nothing, ready: 100n, notScheduled: 7n });
+    // A payout that gives it back settles it.
+    await s.payout('paid', [], -100n);
+    expect(await s.parts()).toEqual({ ...nothing, notScheduled: 7n });
   });
 
   it('counts a held order once, whatever holds are on it', async () => {

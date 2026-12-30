@@ -20,6 +20,7 @@ import { numberFormat } from '../../shared/intl.ts';
 import { STATUS_TONE, statusOf, usePayoutNote } from '../list/payouts-table.tsx';
 import type { ListPaging, OwnPayoutDetail, PayoutMoney } from '../payout-types.ts';
 import { PayoutOrders } from './payout-orders.tsx';
+import { isGivenBack, givenBack } from '../payout-types.ts';
 
 /**
  * One payout of the seller: its state, what was kept and what is transferred, what each order gave
@@ -59,7 +60,9 @@ export function PayoutDetailView({
     { label: t('detail.on'), value: shortInstant(payout.slotAt, locale, zone) },
     { label: t('detail.orders'), value: numberFormat(locale, {}).format(payout.orderCount) },
     { label: t('detail.earned'), value: money(payout.gross) },
-    { label: t('detail.kept'), value: kept(payout.netted) },
+    isGivenBack(payout.netted.amountMinor)
+      ? { label: t('detail.given-back'), value: money(givenBack(payout.netted)) }
+      : { label: t('detail.kept'), value: kept(payout.netted) },
     { label: t('detail.transfer'), value: money(payout.transfer) },
   ];
   const id = encodeURIComponent(payout.payoutId);

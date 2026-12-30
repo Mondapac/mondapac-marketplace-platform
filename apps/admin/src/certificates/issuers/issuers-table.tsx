@@ -37,7 +37,7 @@ export function IssuersTable({
         <caption className="sr-only">{t('title')}</caption>
         <thead className={CARD_TABLE.head}>
           <tr>
-            {['name', 'type', 'state', 'accreditation', 'changed'].map((col) => (
+            {['name', 'state', 'type', 'accreditation', 'changed'].map((col) => (
               <th key={col} scope="col" className="whitespace-nowrap px-4 py-3 font-medium">
                 {t(`col.${col}`)}
               </th>
