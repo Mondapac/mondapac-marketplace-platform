@@ -1919,5 +1919,7 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
 - **Only this type's name:** no other name a seller writes reaches a buyer (the cart, the offers and the coupons name the
   discount in their own words), so "Halal lamb week" stays a good name for a sale. `NAMED_TO_BUYERS` in
   `domain/promotion.ts` is the list to extend.
-- A gift saved before this check keeps its name until its next edit. Where seller promotions already ran without it,
-  read the names of the STORE_FOLLOWER promotions once.
+- A gift saved before this check keeps its name until its next edit, and an older code can never be edited. Where
+  seller promotions already ran without it, read the names of the STORE_FOLLOWER promotions and the sellers' codes
+  once, and pause what makes a claim.
+- Known gaps of the shared word list, also for words glued inside a code: FE-20261230-claim-words-split-by-signs.
