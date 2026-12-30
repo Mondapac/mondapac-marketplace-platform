@@ -67,6 +67,8 @@ describe('errorReportCsv', () => {
   it('quotes a cell that a spreadsheet would run as a formula', () => {
     const rows = [row(2, 'error', { slug: '=1+1', issues: [{ path: '@x', code: 'a,b' }] })];
     expect(errorReportCsv(rows)).toBe('﻿row,slug,column,code\r\n2,\'=1+1,\'@x,"a,b"\r\n');
+    const joiner = [row(2, 'error', { slug: '\u200C=1+1', issues: [{ path: '', code: 'x' }] })];
+    expect(errorReportCsv(joiner)).toContain("\r\n2,'\u200C=1+1,,x\r\n");
   });
 });
 

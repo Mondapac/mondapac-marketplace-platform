@@ -1,16 +1,10 @@
 // The export of the unanswered-questions list, built in the browser from the rows on show (the
-// route has no export: it already keeps at most 200 masked groups). CSV and XLSX, no dependency.
+// route has no export: it already keeps at most 200 masked groups). CSV and XLSX. A CSV cell goes
+// through the platform's formula guard: buyer text must never run in a spreadsheet.
+
+import { CSV_BOM, csvLine } from '@mondapac/platform-import';
 
 export type Cell = string | number;
-
-const BYTE_ORDER_MARK = String.fromCharCode(0xfeff);
-
-/**
- * A spreadsheet runs a cell that starts with one of these as a formula: buyer text must not. The
- * same test as the shared guard (packages/platform-import/src/formula-guard.ts): it looks past
- * leading spaces and knows the fullwidth signs.
- */
-const FORMULA_START = /^\s*[=+\-@\t\r＝＋－＠]/u;
 
 /** Whether XML 1.0 (and so XLSX) can hold the character: no control characters but tab, LF, CR. */
 function xmlValid(code: number): boolean {
@@ -29,20 +23,15 @@ export function xmlSafe(value: string): string {
     .join('');
 }
 
-export function safeText(value: string): string {
-  const clean = xmlSafe(value);
-  return FORMULA_START.test(clean) ? `'${clean}` : clean;
-}
-
-function csvCell(cell: Cell): string {
-  const text = typeof cell === 'number' ? String(cell) : safeText(cell);
-  return /[",\r\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
-}
-
-/** UTF-8 with a byte order mark (Excel needs it) and CRLF line ends. */
+/**
+ * UTF-8 with a byte order mark (Excel needs it) and CRLF line ends. The invisible page marks go
+ * first, so the guard sees the text the file will hold.
+ */
 export function toCsv(header: readonly string[], rows: readonly (readonly Cell[])[]): Uint8Array {
-  const lines = [header, ...rows].map((line) => line.map(csvCell).join(','));
-  return new TextEncoder().encode(`${BYTE_ORDER_MARK}${lines.join('\r\n')}\r\n`);
+  const lines = [header, ...rows].map((line) =>
+    csvLine(line.map((cell) => (typeof cell === 'number' ? cell : xmlSafe(cell)))),
+  );
+  return new TextEncoder().encode(`${CSV_BOM}${lines.join('')}`);
 }
 
 const encoder = new TextEncoder();
