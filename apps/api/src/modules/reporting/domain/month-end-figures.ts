@@ -1,4 +1,5 @@
-import type { MonthEndBooks, SellerBalance } from './month-end-books';
+import type { Id } from '@mondapac/shared-kernel';
+import type { MonthEndBooks, MonthEndCheck, SellerBalance } from './month-end-books';
 
 // The figures of a month end package (accounting 3.2): the lines of its summary, what changed since the
 // version before, and the fingerprint that says whether anything did.
@@ -13,6 +14,7 @@ export const MONTH_END_PARTS = [
   'courier-invoices',
   'store-credit',
   'seller-balances',
+  'money-checks',
 ] as const;
 export type MonthEndPart = (typeof MONTH_END_PARTS)[number];
 
@@ -29,10 +31,17 @@ export interface MonthEndFigures {
   readonly lines: readonly MonthEndLine[];
   /** The fingerprint of the rows of each part: two versions can differ in the days of one total. */
   readonly parts: Readonly<Record<MonthEndPart, string>>;
-  /** Of all of it. What is not money (names, checks, when it was made) is not in it. */
+  /** Of all of it, the money checks too. The names of stores and when it was made are not in it. */
   readonly digest: string;
   /** Something of the month is not known yet: a fee, a tax or the amount of an invoice. */
   readonly incomplete: boolean;
+}
+
+/** What the nightly money checks said of the month when the package was made. */
+export interface MonthEndChecks {
+  readonly rows: readonly MonthEndCheck[];
+  /** The sellers whose payouts have a difference that nobody closed yet. */
+  readonly openDifferences: ReadonlySet<Id<'Seller'>>;
 }
 
 interface LineBook {
@@ -71,6 +80,24 @@ const COMMISSION_LINES: Readonly<Record<string, string>> = {
   'refund-cashback-seller': 'seller-cashback-returned',
 };
 
+/** A sum of taxes by currency: null where some are not known and the rest say nothing. */
+function knownTaxes(
+  rows: readonly { readonly currency: string; readonly tax: bigint; readonly notKnown: number }[],
+): ReadonlyMap<string, bigint | null> {
+  const sums = new Map<string, { tax: bigint; notKnown: number }>();
+  for (const { currency, tax, notKnown } of rows) {
+    const sum = sums.get(currency) ?? { tax: 0n, notKnown: 0 };
+    sums.set(currency, { tax: sum.tax + tax, notKnown: sum.notKnown + notKnown });
+  }
+  return new Map(
+    [...sums].map(([currency, { tax, notKnown }]) => [currency, taxAsFarAsKnown(tax, notKnown)]),
+  );
+}
+
+/** A tax of 0 beside taxes that are not known says nothing: it is not known. */
+export const taxAsFarAsKnown = (tax: bigint, notKnown: number): bigint | null =>
+  notKnown > 0 && tax === 0n ? null : tax;
+
 /** The summary. The fixed lines are there at 0; a kind of the ledgers only when it happened. */
 export function monthEndLines(
   books: MonthEndBooks,
@@ -87,9 +114,15 @@ export function monthEndLines(
     book.money('sales.goods', row.currency, row.goods);
     book.money('sales.goods-tax', row.currency, row.goodsTax);
     book.money('sales.delivery', row.currency, row.delivery);
-    book.money('sales.delivery-tax', row.currency, row.deliveryTax);
     book.count('sales.store-orders', row.storeOrders);
     book.count('sales.delivery-tax-not-known', row.deliveryTaxNotKnown);
+  }
+  for (const [currency, tax] of knownTaxes(
+    books.sales.map((row) => ({
+      ...{ currency: row.currency, tax: row.deliveryTax, notKnown: row.deliveryTaxNotKnown },
+    })),
+  )) {
+    book.money('sales.delivery-tax', currency, tax);
   }
   for (const line of ['amount', 'tax', 'delivery', 'delivery-tax']) {
     book.money(`refunds.${line}`, own, 0n);
@@ -116,8 +149,12 @@ export function monthEndLines(
   book.count('payment-fees.without-tax', 0);
   for (const row of books.fees) {
     book.money(`payment-fees.${row.kind}`, row.currency, row.amount);
-    book.money('payment-fees.tax', row.currency, row.tax);
     book.count('payment-fees.without-tax', row.withoutTax);
+  }
+  for (const [currency, tax] of knownTaxes(
+    books.fees.map((row) => ({ ...row, notKnown: row.withoutTax })),
+  )) {
+    book.money('payment-fees.tax', currency, tax);
   }
   book.count('payment-fees.orders-not-known', books.ordersWithUnknownFees);
   for (const line of ['billed', 'tax']) book.money(`courier-invoices.${line}`, own, 0n);
@@ -169,6 +206,7 @@ const text = (value: unknown): string =>
 export function monthEndFigures(
   books: MonthEndBooks,
   balances: readonly SellerBalance[],
+  checks: MonthEndChecks,
   sha256: (value: string) => string,
 ): MonthEndFigures {
   // The same rows give the same fingerprint in whatever order they were read.
@@ -186,6 +224,13 @@ export function monthEndFigures(
       ...[...books.credit.opening].map((row) => ['opening', ...row]),
     ]),
     'seller-balances': fingerprint([...balances, ...books.sellers.ledger]),
+    'money-checks': fingerprint([
+      ...checks.rows,
+      // Only a seller of the package: the others are not in its files.
+      ...new Set(
+        balances.map(({ sellerId }) => sellerId).filter((of) => checks.openDifferences.has(of)),
+      ),
+    ]),
   };
   return {
     lines,

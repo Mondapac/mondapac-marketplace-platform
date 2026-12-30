@@ -12,6 +12,7 @@ import { REPORTING_MONTH_END_CREATE, REPORTING_MONTH_END_VIEW } from '../../cont
 import { MonthEndPackageRequested } from '../../domain/audit';
 import { marketDayOf } from '../../domain/facts';
 import { mayAskFor, type MonthEndMonth } from '../../domain/month-end';
+import { MONTH_END_REST_MINUTES } from '../../domain/month-end-package';
 import { monthStart, type MonthEndViewDependencies } from '../month-end-view';
 
 export interface CreateMonthEndDependencies extends MonthEndViewDependencies {
@@ -19,8 +20,12 @@ export interface CreateMonthEndDependencies extends MonthEndViewDependencies {
   readonly ids: IdGenerator;
 }
 
-/** `month-end.not-open`: the month has not ended yet, or is too long ago. */
-export type CreateMonthEndFailure = AccessDenied | { readonly code: 'month-end.not-open' };
+/**
+ * `month-end.not-open`: the month has not ended yet, or is too long ago. `month-end.just-made`: an admin got
+ * an answer for it a few minutes ago.
+ */
+export type CreateMonthEndFailure =
+  AccessDenied | { readonly code: 'month-end.not-open' | 'month-end.just-made' };
 
 /**
  * `reporting.create-month-end` (accounting 3.2): asks for the package of an ended month; the worker makes it.
@@ -62,6 +67,16 @@ export class CreateMonthEnd extends UseCase<
     return unitOfWork.run<{ readonly created: boolean }, CreateMonthEndFailure>(
       market,
       async () => {
+        const rested = now.subtract({ minutes: MONTH_END_REST_MINUTES }).epochMilliseconds;
+        const last = (await store.ofMonths(market, month, month)).at(-1);
+        if (
+          last !== undefined &&
+          last.requestedBy !== null &&
+          (last.state === 'ready' || last.state === 'unchanged') &&
+          (last.finishedAt?.epochMilliseconds ?? 0) > rested
+        ) {
+          return err({ code: 'month-end.just-made' });
+        }
         const { id, created } = await store.request(market, {
           id: ids.next<'MonthEndPackage'>(),
           month,

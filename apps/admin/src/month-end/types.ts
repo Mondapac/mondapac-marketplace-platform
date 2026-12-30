@@ -90,7 +90,7 @@ export interface MonthEndKeys {
   readonly download: boolean;
 }
 
-export type MonthEndStatus = 'waiting' | 'failed' | 'incomplete' | 'ready' | 'none';
+export type MonthEndStatus = 'waiting' | 'failed' | 'purged' | 'incomplete' | 'ready' | 'none';
 
 /** One word for a month: what happens now goes before what is there. */
 export function statusOf(
@@ -100,5 +100,6 @@ export function statusOf(
   if (lastRequest?.state === 'waiting') return 'waiting';
   if (lastRequest?.state === 'failed') return 'failed';
   if (latest === null) return 'none';
+  if (latest.purgedAt !== null) return 'purged';
   return latest.incomplete ? 'incomplete' : 'ready';
 }

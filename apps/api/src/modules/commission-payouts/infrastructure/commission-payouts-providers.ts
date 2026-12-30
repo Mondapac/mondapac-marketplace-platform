@@ -14,6 +14,11 @@ import {
   type MoneyToSellersReader,
 } from '../application/ports/money-to-sellers.reader';
 import { PrismaMoneyToSellersReader } from './prisma-money-to-sellers.reader';
+import {
+  OWED_TO_SELLERS_READER,
+  type OwedToSellersReader,
+} from '../application/ports/owed-to-sellers.reader';
+import { PrismaOwedToSellersReader } from './prisma-owed-to-sellers.reader';
 import { PrismaCommissionPayoutsWorkQueueCountReader } from './prisma-work-queue-count.reader';
 import {
   LEDGER_REPORT_READER,
@@ -277,6 +282,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): CommissionPayoutsWorkQueueCountReader =>
       new PrismaCommissionPayoutsWorkQueueCountReader(prisma),
+  },
+  {
+    provide: OWED_TO_SELLERS_READER,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): OwedToSellersReader =>
+      new PrismaOwedToSellersReader(prisma),
   },
   {
     provide: MONEY_TO_SELLERS_READER,

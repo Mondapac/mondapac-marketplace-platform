@@ -20,16 +20,13 @@ import {
   COMMISSION_PAYOUTS_MONTH_END_FACADE,
   type CommissionPayoutsMonthEndFacade,
 } from '../../commission-payouts';
+import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { WALLET_MONTH_END_FACADE, type WalletMonthEndFacade } from '../../wallet';
 import type { MonthEndDependencies } from '../application/month-end-build';
 import {
   BACKFILL_PROGRESS_STORE,
   type BackfillProgressStore,
 } from '../application/ports/backfill-progress-store';
-import {
-  DELIVERY_REPORT_LABELS,
-  type DeliveryReportLabels,
-} from '../application/ports/delivery-report-labels';
 import { MARKET_ZONE, type MarketZone } from '../application/ports/market-zone';
 import { MONTH_END_READER, type MonthEndReader } from '../application/ports/month-end-reader';
 import { MONTH_END_SOURCES, type MonthEndSources } from '../application/ports/month-end-sources';
@@ -63,12 +60,12 @@ export const monthEndProviders: readonly FactoryProvider[] = [
   },
   {
     provide: MONTH_END_SOURCES,
-    inject: [COMMISSION_PAYOUTS_MONTH_END_FACADE, WALLET_MONTH_END_FACADE, DELIVERY_REPORT_LABELS],
+    inject: [COMMISSION_PAYOUTS_MONTH_END_FACADE, WALLET_MONTH_END_FACADE, SELLERS_FACADE],
     useFactory: (
       payouts: CommissionPayoutsMonthEndFacade,
       wallet: WalletMonthEndFacade,
-      labels: DeliveryReportLabels,
-    ): MonthEndSources => new FacadeMonthEndSources(payouts, wallet, labels),
+      sellers: SellersFacade,
+    ): MonthEndSources => new FacadeMonthEndSources(payouts, wallet, sellers),
   },
   {
     provide: MONTH_END_DEPENDENCIES,

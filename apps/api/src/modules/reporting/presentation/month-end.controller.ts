@@ -73,6 +73,7 @@ type Failure = MonthEndViewFailure | CreateMonthEndFailure | DownloadMonthEndFai
 const STATUS = {
   'month-end.not-found': 404,
   'month-end.not-open': 409,
+  'month-end.just-made': 409,
   'month-end.purged': 410,
   'month-end.file-damaged': 409,
   'month-end.file-unavailable': 503,
@@ -189,7 +190,8 @@ export class MonthEndController {
   @ApiAcceptedResponse({ type: MonthEndCreatedBody })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'month-end.not-open: not ended yet, or more than 84 months ago',
+    description:
+      'month-end.not-open: not ended yet, or more than 84 months ago; month-end.just-made: an admin got an answer less than 5 minutes ago',
   })
   @ApiMonthEnd()
   async create(

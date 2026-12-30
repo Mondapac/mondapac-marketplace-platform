@@ -9,7 +9,9 @@ import {
   EmptyState,
   PageHeader,
 } from '@mondapac/ui';
+import Link from 'next/link';
 import { useLocale, useTranslations } from 'next-intl';
+import type { ReactNode } from 'react';
 import { known } from '../sellers/format.ts';
 import { shortInstantInZone } from '../shared/format.ts';
 import {
@@ -42,6 +44,15 @@ function byPart(lines: readonly MonthEndLine[]): readonly [string, readonly Mont
   }
   return [...parts];
 }
+
+/** Store credit: its end stands under what made it, as the lines read. The sellers' does already. */
+const closingLast = (rows: readonly MonthEndLine[]): readonly MonthEndLine[] =>
+  rows[0]?.line.startsWith('store-credit.') === true
+    ? [
+        ...rows.filter(({ line }) => !line.endsWith('.closing')),
+        ...rows.filter(({ line }) => line.endsWith('.closing')),
+      ]
+    : rows;
 
 /** One month: the figures of its newest version, what changed in it, and every version there is. */
 export function MonthEndDetailView({
@@ -85,8 +96,13 @@ export function MonthEndDetailView({
         badges={<StatusBadge status={status} />}
         actions={
           <>
-            {keys.create && status !== 'waiting' ? (
-              <CreateButton month={month} again={latest !== null} csrfToken={csrfToken} />
+            {keys.create ? (
+              <CreateButton
+                month={month}
+                again={latest !== null}
+                csrfToken={csrfToken}
+                waiting={status === 'waiting'}
+              />
             ) : null}
             {keys.download && latest !== null && latest.purgedAt === null ? (
               <DownloadButton month={month} version={latest.version} primary />
@@ -97,7 +113,16 @@ export function MonthEndDetailView({
       {status === 'waiting' ? <Banner tone="info">{t('waiting')}</Banner> : null}
       {status === 'failed' ? (
         <Banner tone="critical" title={t('failure.title')}>
-          {t(`failure.${known(lastRequest!.failure ?? '', FAILURES)}` as 'failure.unexpected')}
+          {t.rich(
+            `failure.${known(lastRequest!.failure ?? '', FAILURES)}` as 'failure.unexpected',
+            {
+              link: (chunks: ReactNode) => (
+                <Link href="/money-checks" className="underline">
+                  {chunks}
+                </Link>
+              ),
+            },
+          )}
         </Banner>
       ) : null}
       {lastRequest?.state === 'unchanged' && latest !== null ? (
@@ -110,7 +135,11 @@ export function MonthEndDetailView({
       ) : null}
       {latest === null ? (
         status === 'none' ? (
-          <EmptyState icon="file" title={t('none-title')} body={t('none')} />
+          <EmptyState
+            icon="file"
+            title={t('none-title')}
+            body={keys.create ? `${t('none')} ${t('none-create')}` : t('none')}
+          />
         ) : null
       ) : (
         <>
@@ -169,6 +198,9 @@ export function MonthEndDetailView({
                   ]}
                 />
               )}
+              {changes.lines.length === 0 && onlyRows.length === 0 ? (
+                <p className="px-4 py-3 text-sm text-fg-muted">{t('changes.same')}</p>
+              ) : null}
               {onlyRows.length === 0 ? null : (
                 <p className="px-4 py-3 text-sm text-fg-muted">
                   {t('changes.only-rows', {
@@ -185,9 +217,10 @@ export function MonthEndDetailView({
                   <DataList
                     variant="totals"
                     missing={t('not-known')}
-                    rows={rows.map((row) => ({
+                    rows={closingLast(rows).map((row) => ({
                       label: nameOf(row),
                       value: figure(row, row.value),
+                      emphasis: row.line.endsWith('.closing'),
                     }))}
                   />
                   {part === 'seller-balances' ? (

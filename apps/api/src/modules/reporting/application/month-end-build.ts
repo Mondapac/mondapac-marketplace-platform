@@ -13,7 +13,7 @@ import { monthEndWindow, type MonthEndMonth } from '../domain/month-end';
 import { creditTies, sellerBalances } from '../domain/month-end-books';
 import { monthEndChanges, monthEndFigures } from '../domain/month-end-figures';
 import { monthEndReadme, monthEndTables, type MonthEndTable } from './month-end-files';
-import type { MonthEndPackage } from '../domain/month-end-package';
+import { MONTH_END_MAX_ROWS, type MonthEndPackage } from '../domain/month-end-package';
 import type { BackfillProgressStore } from './ports/backfill-progress-store';
 import type { MarketZone } from './ports/market-zone';
 import type { MonthEndReader } from './ports/month-end-reader';
@@ -68,6 +68,21 @@ async function zipOf(
   ]);
 }
 
+/** Whether the file of a version is still the one that was saved. */
+async function fileOf(
+  objectStore: ObjectStore,
+  { file, purgedAt }: MonthEndPackage,
+): Promise<'good' | 'gone' | 'unavailable'> {
+  if (file === null || purgedAt !== null) return 'gone';
+  try {
+    const bytes = await objectStore.get(file.objectKey);
+    return bytes !== null && sha256(bytes) === file.sha256 ? 'good' : 'gone';
+  } catch (error) {
+    if (error instanceof ObjectStoreUnavailableError) return 'unavailable';
+    throw error;
+  }
+}
+
 /** Reads, checks and writes the package of the month. Throws when a read fails. */
 export async function buildMonthEnd(
   deps: MonthEndDependencies,
@@ -102,14 +117,16 @@ export async function buildMonthEnd(
   const balances = sellerBalances(sellers);
   if (balances === null || !creditTies(credit)) return { state: 'failed', failure: 'not-tied' };
   const books = { ...facts, month, currency: deps.zone.currencyOf(market), sellers, credit };
-  const figures = monthEndFigures(books, balances, sha256);
-  // Without its file an old version is no help: then the month is made again.
-  if (previous?.figures?.digest === figures.digest && previous.purgedAt === null) {
-    return { state: 'unchanged' };
+  const checks = await sources.checks(context, window);
+  const figures = monthEndFigures(books, balances, checks, sha256);
+  if (previous?.figures?.digest === figures.digest) {
+    // Without its file an old version is no help: then the month is made again.
+    const kept = await fileOf(deps.objectStore, previous);
+    if (kept === 'unavailable') return { state: 'failed', failure: 'storage-unavailable' };
+    if (kept === 'good') return { state: 'unchanged' };
   }
 
   const version = (previous?.version ?? 0) + 1;
-  const checks = await sources.checks(context, window);
   const tables = monthEndTables({
     books,
     balances,
@@ -122,6 +139,10 @@ export async function buildMonthEnd(
     version,
     changes: previous?.figures == null ? null : monthEndChanges(previous.figures, figures),
   });
+  // The workbook is made in memory: a month with more rows gets no package before it takes the worker down.
+  if (tables.reduce((sum, { rows }) => sum + rows.length, 0) > MONTH_END_MAX_ROWS) {
+    return { state: 'failed', failure: 'too-large' };
+  }
   const readme = monthEndReadme({
     ...window,
     ...{ marketId: market.marketId, zone, version, madeAt, incomplete: figures.incomplete },

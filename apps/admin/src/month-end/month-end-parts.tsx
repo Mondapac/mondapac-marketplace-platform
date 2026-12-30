@@ -11,6 +11,7 @@ import { monthEndFilePath, type MonthEndStatus } from './types.ts';
 const TONE: Readonly<Record<MonthEndStatus, BadgeTone>> = {
   waiting: 'info',
   failed: 'critical',
+  purged: 'neutral',
   incomplete: 'attention',
   ready: 'success',
   none: 'neutral',
@@ -78,16 +79,20 @@ export function CreateButton({
   month,
   again,
   csrfToken,
-  label,
+  waiting,
+  named = false,
 }: {
   readonly month: string;
   /** There is a version already. */
   readonly again: boolean;
   readonly csrfToken: string;
-  /** Its name for a screen reader, where several stand under one another. */
-  readonly label?: string;
+  /** One is being made: the button stays, so that the focus does, and does nothing. */
+  readonly waiting: boolean;
+  /** Says the month to a screen reader, where several stand under one another. */
+  readonly named?: boolean;
 }) {
   const t = useTranslations('month-end.create');
+  const locale = useLocale();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -116,11 +121,20 @@ export function CreateButton({
     }
     if (status === 403) toast.error(t('denied'));
     else if (code === 'month-end.not-open') toast.error(t('not-open'));
+    else if (code === 'month-end.just-made') toast.error(t('just-made'));
     else toast.error(t('failed'));
   }
 
   return (
-    <Button variant="secondary" loading={busy} aria-label={label} onClick={() => void create()}>
+    <Button
+      variant="secondary"
+      loading={busy}
+      softDisabled={waiting}
+      aria-label={
+        named ? t(again ? 'of-again' : 'of', { month: monthTitle(month, locale) }) : undefined
+      }
+      onClick={() => void create()}
+    >
       {t(again ? 'again' : 'button')}
     </Button>
   );
@@ -129,7 +143,7 @@ export function CreateButton({
 type FileProblem = 'denied' | 'purged' | 'damaged' | 'unavailable';
 
 function problemOf(status: number): FileProblem {
-  if (status === 401 || status === 403) return 'denied';
+  if (status === 403) return 'denied';
   if (status === 410) return 'purged';
   if (status === 409) return 'damaged';
   return 'unavailable';
@@ -163,6 +177,10 @@ export function DownloadButton({
         cache: 'no-store',
       });
       const type = response.headers.get('content-type')?.split(';')[0]?.trim();
+      if (response.status === 401) {
+        window.location.assign('/session-ended');
+        return;
+      }
       if (!response.ok) problem = problemOf(response.status);
       // An answer that is not the file (a proxy's error page) is never saved.
       else if (type !== 'application/zip') problem = 'unavailable';

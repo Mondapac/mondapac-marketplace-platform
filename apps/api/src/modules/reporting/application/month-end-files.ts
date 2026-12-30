@@ -1,6 +1,7 @@
 import type { Id, Temporal } from '@mondapac/shared-kernel';
 import type { FileCell, WorkbookSheet } from '../../../platform/list-export';
 import type { MonthEndBooks, MonthEndCheck, SellerBalance } from '../domain/month-end-books';
+import { taxAsFarAsKnown } from '../domain/month-end-figures';
 import type { MonthEndChanges, MonthEndFigures, MonthEndLine } from '../domain/month-end-figures';
 import type { MonthEndMonth } from '../domain/month-end';
 
@@ -32,7 +33,7 @@ const LINE_NAMES: Readonly<Record<string, string>> = {
   'sales.delivery-tax-not-known': 'Store orders without a saved tax on the delivery',
   'refunds.amount': 'Refunded to buyers, with tax',
   'refunds.tax': 'Tax in the refunds',
-  'refunds.delivery': 'Of it delivery, with tax',
+  'refunds.delivery': 'Part of this for delivery, with tax',
   'refunds.delivery-tax': 'Tax in the refunded delivery',
   'refunds.refunds': 'Refunds',
   'commission.charged': 'Commission charged to sellers',
@@ -69,16 +70,16 @@ const LINE_NAMES: Readonly<Record<string, string>> = {
   'seller-balances.refund-seller-points-tax': 'Tax on the extra points given back',
   'seller-balances.payouts': 'Payouts to sellers',
   'seller-balances.closing': 'Seller balances at the end of the month',
-  'seller-balances.owed-to-sellers': 'Of it balances in favour of sellers',
-  'seller-balances.owed-by-sellers': 'Of it balances sellers owe',
-  'seller-balances.on-its-way': 'On its way to sellers, already taken off',
+  'seller-balances.owed-to-sellers': 'Part of this we owe to sellers',
+  'seller-balances.owed-by-sellers': 'Part of this sellers owe us',
+  'seller-balances.on-its-way': 'Payouts on their way, already taken off the balance',
   'store-credit.opening': 'Store credit owed to buyers at the start of the month',
   'store-credit.closing': 'Store credit owed to buyers at the end of the month',
   'store-credit.grant-promo': 'Given by Mondapac',
   'store-credit.grant-refund': 'Given instead of money back',
   'store-credit.hold': 'Kept for orders in progress',
   'store-credit.capture': 'Spent on orders',
-  'store-credit.release': 'Freed again',
+  'store-credit.release': 'Released from orders that did not go on',
   'store-credit.expire': 'Expired',
   'store-credit.clawback': 'Taken back',
   'store-credit.return': 'Returned with refunds',
@@ -98,6 +99,7 @@ const PART_NAMES: Readonly<Record<string, string>> = {
   'courier-invoices': 'Courier invoices',
   'store-credit': 'Store credit',
   'seller-balances': 'Seller balances',
+  'money-checks': 'Money checks',
 };
 const partOf = (line: string) => line.slice(0, line.indexOf('.'));
 
@@ -179,7 +181,7 @@ export function monthEndTables(content: MonthEndPackageContent): readonly MonthE
           money(row.goods, row.currency),
           money(row.goodsTax, row.currency),
           money(row.delivery, row.currency),
-          money(row.deliveryTax, row.currency),
+          money(taxAsFarAsKnown(row.deliveryTax, row.deliveryTaxNotKnown), row.currency),
           row.deliveryTaxNotKnown,
         ]),
       ],
@@ -238,7 +240,7 @@ export function monthEndTables(content: MonthEndPackageContent): readonly MonthE
           row.currency,
           row.fees,
           money(row.amount, row.currency),
-          row.withoutTax === row.fees ? null : money(row.tax, row.currency),
+          money(taxAsFarAsKnown(row.tax, row.withoutTax), row.currency),
           row.withoutTax,
         ]),
       ],
@@ -369,6 +371,8 @@ export function monthEndReadme(facts: {
     '  below zero is owed by the seller. The end of one month is the start of the next.',
     '- The seller balances are not the "Owed to sellers" of the Overview page: that is what can be paid now, and a',
     '  seller who owes Mondapac does not make it smaller.',
+    '- An order whose card or dispute fee is not known yet counts in the month it was paid, also when the',
+    '  dispute came later.',
     '- A payout is taken off a balance when it is sent. What is not with the seller yet is "on its way".',
     '- Store credit: the start and every change of the month make the end.',
     '- "Open difference: yes" means that the money checks found something about a payout of this seller that',

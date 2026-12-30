@@ -134,6 +134,12 @@ import { LateBoundMoneyCheckSource } from './infrastructure/late-bound-money-che
 import { ReconcileInstructions } from './application/use-cases/reconcile-instructions.use-case';
 import { RunPayouts } from './application/use-cases/run-payouts.use-case';
 import { ViewNextPayout } from './application/use-cases/view-next-payout.use-case';
+import {
+  OWED_TO_SELLERS_READER,
+  type OwedToSellersReader,
+} from './application/ports/owed-to-sellers.reader';
+import { ViewOwedToSellers } from './application/use-cases/view-owed-to-sellers.use-case';
+import { AdminAccountingOverviewController } from './presentation/accounting-overview.controller';
 import { ViewPayoutFunding } from './application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from './application/use-cases/view-payout.use-case';
 import { ListPayoutOrders } from './application/use-cases/list-payout-orders.use-case';
@@ -244,7 +250,11 @@ import { generalRateFacade } from './infrastructure/general-rate-facade';
 import { ownRatesFacade } from './infrastructure/own-rates-facade';
 import { ListOwnRates } from './application/use-cases/list-own-rates.use-case';
 import { ViewGeneralCommissionRate } from './application/use-cases/view-general-commission-rate.use-case';
-import { COMMISSION_POLICY, type CommissionRewardTax } from './application/ports/commission-policy';
+import {
+  COMMISSION_POLICY,
+  type CommissionPolicy,
+  type CommissionRewardTax,
+} from './application/ports/commission-policy';
 import { ELIGIBILITY_ANCHOR_REPOSITORY } from './application/ports/eligibility-anchor.repository';
 import { PAYOUT_HOLD_REPOSITORY } from './application/ports/payout-hold.repository';
 import { SELLER_SETTING_REPOSITORY } from './application/ports/seller-setting.repository';
@@ -869,6 +879,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     AdminPayoutsController,
     AdminHeldMoneyController,
     AdminPayoutFundingController,
+    AdminAccountingOverviewController,
     SellerPayoutsController,
     AdminPayoutOrdersController,
     SellerPayoutOrdersController,
@@ -910,6 +921,25 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         access: SellerPayoutAccess,
       ) =>
         new CountSellerDisputesNeedingReply(gate, { unitOfWork, counts, marketCommission, access }),
+    },
+    {
+      provide: ViewOwedToSellers,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        OWED_TO_SELLERS_READER,
+        MONEY_TO_SELLERS_READER,
+        COMMISSION_POLICY,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        reader: OwedToSellersReader,
+        looks: MoneyToSellersReader,
+        policy: CommissionPolicy,
+        clock: Clock,
+      ) => new ViewOwedToSellers(gate, { unitOfWork, reader, looks, policy, clock }),
     },
     {
       provide: ViewMoneyToSellers,

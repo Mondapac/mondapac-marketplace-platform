@@ -113,9 +113,10 @@ describe('Inbox menu items', () => {
 });
 
 describe('Accounting menu items', () => {
-  it('give Payouts, Held money, Disputes, Money checks, Stripe events and Store credit a counter, and Seller accounts, Ledger and Month end none', () => {
+  it('give Payouts, Held money, Disputes, Money checks, Stripe events and Store credit a counter, and the Overview, Seller accounts, Ledger and Month end none', () => {
     const accounting = adminNav.items.filter((item) => item.group === 'accounting');
     expect(accounting.map((item) => [item.id, item.badgeSource])).toEqual([
+      ['accounting-overview', undefined],
       ['payouts', 'payouts'],
       ['held-money', 'held-money'],
       ['payout-accounts', undefined],

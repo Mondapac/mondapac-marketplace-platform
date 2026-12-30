@@ -204,6 +204,7 @@ describe.each([
   const download = (version: number, context: CallContext = admin) =>
     new DownloadMonthEnd(gate, deps).execute(context, { month: NOV, version });
   const again = async () => {
+    clock.advance(Temporal.Duration.from({ minutes: 6 }));
     await ask();
     return build();
   };
@@ -279,6 +280,54 @@ describe.each([
     expect(await csv(2, 'changes')).toContain('The totals are the same, single rows changed');
   });
 
+  it('is made by itself on the fourth day, also after an admin made one before it', async () => {
+    const on = (dayOfMonth: number) =>
+      clock.set(Temporal.ZonedDateTime.from(`2026-12-0${dayOfMonth}T00:05[${zone}]`).toInstant());
+    on(1);
+    await ask();
+    expect(await build()).toMatchObject({ asked: 0, ready: 1 });
+    on(3);
+    expect(await build()).toMatchObject({ asked: 0 });
+    on(4);
+    expect(await build()).toEqual({ asked: 1, ready: 0, unchanged: 1, failed: 0 });
+    expect(await build()).toMatchObject({ asked: 0 });
+  });
+
+  it('is made again when only the money checks changed, and names them', async () => {
+    await build();
+    checks = [{ ...checks[0]!, state: 'match', compared: 3, found: 0 }];
+    expect(await again()).toMatchObject({ ready: 1 });
+    expect(await csv(2, 'money-checks')).toContain('2026-11-01,payments,match,3,0');
+    expect(await csv(2, 'changes')).toContain('Money checks');
+  });
+
+  it('is made again when its file is gone or damaged, and waits for a storage that is down', async () => {
+    await build();
+    const good = deps.objectStore;
+    const reads = (get: ObjectStore['get']) => (deps = { ...deps, objectStore: { ...good, get } });
+    reads(() => Promise.reject(new ObjectStoreUnavailableError()));
+    expect(await again()).toMatchObject({ failed: 1 });
+    expect(store.rows.at(-1)!.failure).toBe('storage-unavailable');
+    reads(() => Promise.resolve(null));
+    expect(await again()).toMatchObject({ ready: 1 });
+    reads(() => Promise.resolve(Buffer.from('other')));
+    expect(await again()).toMatchObject({ ready: 1 });
+    deps = { ...deps, objectStore: good };
+    expect(await again()).toMatchObject({ unchanged: 1 });
+    expect(store.rows.at(-1)!.version).toBeNull();
+  });
+
+  it('rests a few minutes after an answer, and not after a failure', async () => {
+    await ask();
+    await build();
+    expect(await ask()).toMatchObject({ error: { code: 'month-end.just-made' } });
+    clock.advance(Temporal.Duration.from({ minutes: 6 }));
+    sellers = null;
+    await ask();
+    expect(await build()).toMatchObject({ failed: 1 });
+    expect(await value(ask())).toEqual({ created: true });
+  });
+
   it('is empty, with zeros, for a month in which nothing happened', async () => {
     facts = { ...facts, sales: [] };
     sellers = { ledger: [], payouts: [], paidBefore: [], closing: [] };
@@ -309,6 +358,9 @@ describe.each([
     const summary = await csv(1, 'summary');
     expect(summary).toContain('"Card fees, with tax",USD,2.50');
     expect(summary).toContain(`"Card fees, with tax",${currency},0`);
+    // No fee with a stated tax: not known in both places, never 0.
+    expect(summary).toContain('"Tax in the fees, as far as Stripe stated it",USD,not known');
+    expect(await csv(1, 'payment-fees')).toContain('USD,1,2.50,,1');
     expect(summary).toContain(`Tax in the courier invoices,${currency},not known`);
     expect((await value(viewMonthEnd(deps, admin, NOV))).latest!.figures!.incomplete).toBe(true);
     const { bytes } = await value(download(1));
@@ -339,9 +391,10 @@ describe.each([
     broken();
     expect(await build()).toMatchObject({ ready: 0, failed: 1 });
     expect(store.rows[0]).toMatchObject({ state: 'failed', failure, version: null, file: null });
-    // Not at once again, later up to three times in all, then only when somebody asks.
+    // Not at once again, later up to three times in all, or as long as it takes for what ends by itself.
+    const passing = ['history-not-ready', 'storage-unavailable'].includes(failure);
     expect((await build()).asked).toBe(0);
-    for (const asked of [1, 1, 0, 0]) {
+    for (const asked of passing ? [1, 1, 1, 1] : [1, 1, 0, 0]) {
       clock.advance(Temporal.Duration.from({ hours: 13 }));
       expect((await build()).asked).toBe(asked);
     }
@@ -360,6 +413,7 @@ describe.each([
     clock.advance(Temporal.Duration.from({ minutes: 16 }));
     expect(await build()).toMatchObject({ ready: 1 });
     expect(await store.finish(market, died, { state: 'unchanged' }, clock.now())).toBe(false);
+    clock.advance(Temporal.Duration.from({ minutes: 6 }));
     await ask();
     store.rows.at(-1)!.takes = 3;
     expect(await build()).toMatchObject({ ready: 0, failed: 1 });
@@ -409,14 +463,17 @@ describe.each([
       value(
         new PurgeMonthEnds(gate, {
           ...deps,
-          retention: { toDeleteBy: () => Promise.resolve(kept) } as never,
+          retention: {
+            toDeleteBy: () => Promise.resolve(kept as never),
+            mustKeep: () => Promise.resolve(kept === null),
+          },
         }).execute(system, {}),
       );
     clock.set(NOW.toZonedDateTimeISO('UTC').add({ years: 7, days: 1 }).toInstant());
-    // On hold: only the file no version names goes.
-    expect(await purge()).toEqual({ purged: 0, orphans: 1 });
-    kept = { years: 8 };
+    // On hold nothing goes, a file no version names neither: after a restore it may be the only copy.
     expect(await purge()).toEqual({ purged: 0, orphans: 0 });
+    kept = { years: 8 };
+    expect(await purge()).toEqual({ purged: 0, orphans: 1 });
     kept = { years: 7 };
     expect(await purge()).toEqual({ purged: 1, orphans: 0 });
     expect(await files.get(key)).toBeNull();
@@ -431,7 +488,10 @@ describe.each([
     deps = { ...deps, objectStore: { ...deps.objectStore, list: down } };
     const purge = new PurgeMonthEnds(gate, {
       ...deps,
-      retention: { toDeleteBy: () => Promise.resolve({ years: 7 }) } as never,
+      retention: {
+        toDeleteBy: () => Promise.resolve({ years: 7 } as never),
+        mustKeep: () => Promise.resolve(false),
+      },
     });
     expect(await value(purge.execute(system, {}))).toEqual({ purged: 0, orphans: 0 });
   });
@@ -455,7 +515,12 @@ describe.each([
       sellers: { ...sellers!, ledger: [...sellers!.ledger].reverse() },
     };
     const [one, two] = [books, turned].map((b) =>
-      monthEndFigures(b, sellerBalances(b.sellers)!, sha256),
+      monthEndFigures(
+        b,
+        sellerBalances(b.sellers)!,
+        { rows: [], openDifferences: new Set() },
+        sha256,
+      ),
     );
     expect(two!.digest).toBe(one!.digest);
     expect(monthEndChanges(one!, two!)).toEqual({ lines: [], parts: [] });

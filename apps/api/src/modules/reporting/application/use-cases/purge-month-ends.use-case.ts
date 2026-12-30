@@ -22,7 +22,7 @@ export interface PurgeMonthEndsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly store: MonthEndStore;
   readonly objectStore: ObjectStore;
-  readonly retention: Pick<RetentionPeriods, 'toDeleteBy'>;
+  readonly retention: Pick<RetentionPeriods, 'toDeleteBy' | 'mustKeep'>;
   readonly clock: Clock;
 }
 
@@ -35,7 +35,8 @@ export interface PurgedMonthEnds {
  * `reporting.purge-month-ends` (accounting 3.2), rule `system`: deletes the files that are older than the law
  * rule `accounting-packages` (ADR-0076), counted from the day each was made; the rule and its hold are read
  * again before each batch. The row stays, with its figures and the day its file went. Also deletes files no
- * version names, which a build that died leaves behind. The file goes first: when the row is then not
+ * version names, which a build that died leaves behind; not under a hold either, as after a restore of the
+ * database such a file may be the only copy. The file goes first: when the row is then not
  * written, the next run finds the file gone and writes it. Safe to run twice.
  */
 export class PurgeMonthEnds extends UseCase<Record<string, never>, PurgedMonthEnds, never> {
@@ -93,11 +94,13 @@ export class PurgeMonthEnds extends UseCase<Record<string, never>, PurgedMonthEn
     return purged;
   }
 
-  private async sweep({ market }: CallContext): Promise<number> {
-    const { unitOfWork, store, objectStore, clock } = this.deps;
+  private async sweep(context: CallContext): Promise<number> {
+    const { market } = context;
+    const { unitOfWork, store, objectStore, retention, clock } = this.deps;
     const youngest = clock.now().subtract({ hours: MONTH_END_ORPHAN_HOURS }).epochMilliseconds;
     let orphans = 0;
     for (let after: string | null = null; ;) {
+      if (await retention.mustKeep(context, 'accounting-packages')) return orphans;
       const page: Awaited<ReturnType<ObjectStore['list']>> = await objectStore.list(
         monthEndPrefix(market.marketId),
         { after, limit: LIST_PAGE },

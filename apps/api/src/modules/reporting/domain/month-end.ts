@@ -20,7 +20,7 @@ export const MONTH_END_AUTOMATIC_DAY = 4;
 export const MONTH_END_AUTOMATIC_TRIES = 3;
 export const MONTH_END_RETRY_HOURS = 12;
 
-const MONTH = /^\d{4}-(?:0[1-9]|1[0-2])$/;
+const MONTH = /^20\d{2}-(?:0[1-9]|1[0-2])$/;
 
 export function parseMonthEndMonth(text: unknown): MonthEndMonth | null {
   return typeof text === 'string' && MONTH.test(text) ? (text as MonthEndMonth) : null;
@@ -54,6 +54,12 @@ export function automaticMonths(
   return Array.from({ length: MONTH_END_AUTOMATIC_MONTHS }, (_, n) =>
     monthBefore(today, latest + MONTH_END_AUTOMATIC_MONTHS - 1 - n),
   ).filter((month) => month >= firstMonth);
+}
+
+/** The day from which the worker's own package of the month is due. */
+export function automaticDay(month: MonthEndMonth): MarketDay {
+  const next = yearMonth(month).add({ months: 1 });
+  return parseMarketDay(next.toPlainDate({ day: MONTH_END_AUTOMATIC_DAY }).toString());
 }
 
 export interface MonthEndWindow {

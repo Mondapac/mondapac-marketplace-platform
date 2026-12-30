@@ -31,6 +31,13 @@ export const DISPUTE_BUCKETS = [
 ] as const;
 export type DisputeBucket = (typeof DISPUTE_BUCKETS)[number];
 
+/** The buckets of a case that has not ended. */
+export const OPEN_DISPUTE_BUCKETS = [
+  'needs-response',
+  'decision-needed',
+  'under-review',
+] as const satisfies readonly DisputeBucket[];
+
 /** What the money of a case is doing now (the admin list's money column). */
 export type DisputeMoneyState = 'withdrawn' | 'inquiry' | 'reinstated' | 'none';
 

@@ -46,7 +46,19 @@ export interface MonthEndPackage extends MonthEndRequest {
   readonly purgedAt: Temporal.Instant | null;
 }
 
-/** Rows one part of a package holds; a month with more has none, never a cut one. */
+/** Failures that end by themselves, so the worker's tries are not counted for them. */
+export const MONTH_END_PASSING_FAILURES: readonly MonthEndFailure[] = [
+  'history-not-ready',
+  'storage-unavailable',
+];
+
+/** Minutes after an answer in which an admin does not get another build of the month. */
+export const MONTH_END_REST_MINUTES = 5;
+
+/**
+ * Rows a package holds, in all its tables together, and what one read of a part may give: the workbook is
+ * made in memory. A month with more has none, never a cut one.
+ */
 export const MONTH_END_MAX_ROWS = 50_000;
 /** A build that is older than this died with its process, and is taken again, this often at most. */
 export const MONTH_END_LEASE_MINUTES = 15;

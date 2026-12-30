@@ -551,6 +551,16 @@ action and the review kind, so the routes of one group never reach a version of 
 - **Read.** Its own page to print, linked from the payout: an invoice with the newest 50 notes and their number. The seller sees both parties as they were on
   the day of issue; after the retention only the amounts and numbers stay. An admin sees the seller's name and number only with `sellers.business-details.view`.
 
+### 4.20 The money owed to sellers in total (accounting 2.1, 2026-12-30)
+The accounting Overview shows what the platform owes all sellers of the Market now. Code: `domain/owed-to-sellers.ts`, `application/owed-to-sellers-flow.ts`; `GET commission-payouts/admin/owed-to-sellers`.
+
+- **Worked out from the books, never stored.** One statement adds up the ledger, the payout items and the holds per seller; the domain then sorts each seller's money into five parts that never count one amount twice: *ready* (goes out in the seller's next payout), *waiting* (not due by then, or not delivered), *in payouts* (made, not sent), *held* and *blocked* (the two views of Held money). The total is their sum.
+- **What a seller owes** is taken off that seller's own money only, from what goes out first, less what payouts not yet sent will keep back. The rest (`sellersOwe`) is shown apart and never lowers what others are owed. Held money now takes off the same amount, so both pages agree.
+- **`notScheduled`** is money sellers are owed that no run pays by itself: payouts kept back too much, or an order already paid is worth more now. It is in no part and not in the total (FE-20261230-owed-money-no-run-pays). A debt that is reversed while a payout not yet sent still keeps it back is in no part until the run voids that payout and plans it again.
+- **What the next run needs** (`nextRun`) is an estimate: the due money of every seller whose slot falls before the end of the day of the earliest slot, plus payouts not sent that wait for no approval. The run works everything out again.
+- **Shared for a minute.** The read is heavy (data 6.3), so one answer per Market and process is kept for 60 seconds, and requests that come together wait for one read. It has 20 seconds; after that the answer is `commission-payouts.unavailable`, never a part of the total.
+- **Open disputes** (`GET commission-payouts/admin/open-disputes`) counts the views needs-response, decision-needed and under-review of the Disputes list together.
+
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
 ### 5.1 Permission catalogue (`modules/commission-payouts/contracts/permissions.ts`, registered with `registerPermissions('commission-payouts', CATALOGUE)` in `commission-payouts.module.ts`)
@@ -580,6 +590,8 @@ Protected = admin second factor with recent confirmation (`identity.hasRecentCon
 | `view-earnings`, `view-seller-order-commission` (batch ≤ 100, BFF for ORD-02/03), `list-transactions`, `view-statement`, `view-own-payout-terms` | `permissions: [earnings.view]` | `sellerId` from `ActorContext` only; ids from input filtered by it; not-found byte-identical for another seller or Market (ID 5.2) |
 | `view-settlement`, `view-seller-ledger`, `list-payouts`, `list-holds`, `list-negative-balances`, `list-awaiting-approval` | `permissions: [settlement.view]` | Market from context; reads audited (`commission-payouts.financial-history.viewed`, ids only) |
 | `view-payout-funding` (accounting 1.1) | `permissions: [payout.view, settlement.view]` | Market from context; platform amounts only, no seller |
+| `view-owed-to-sellers` (accounting 2.1) | `permissions: [settlement.view]` | Market from context; totals over all sellers, no seller named |
+| `view-open-disputes` (accounting 2.1) | `permissions: [dispute.view]` | Market from context; a count and one amount per currency |
 | `set-market-rate`, `set-seller-rate`, `end-seller-rate` (as built: 4.14 and 4.18) | `permissions: [commission-rate.edit]` | Seller id looked up in the context's Market (`sellers.sellerSummaries`, anonymous pair); unknown → `seller-not-found` |
 | `set-market-payout-terms`, `set-seller-payout-terms`, `end-seller-payout-terms` | `permissions: [payout-terms.edit]` | As above |
 | `place-hold` / `release-hold` | `permissions: [payout-hold.place]` / `[payout-hold.release]` | Sub-order ids validated against C-P's own assessments of the context's Market |

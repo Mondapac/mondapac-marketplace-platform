@@ -58,18 +58,19 @@ export function MonthEndListView({
         <DownloadButton
           month={row.month}
           version={row.latest.version}
-          label={t('download.of', { month: name })}
+          label={t('download.of', { version: row.latest.version, month: name })}
         />
       ) : (
         '-'
       );
     }
-    return keys.create && status !== 'waiting' ? (
+    return keys.create ? (
       <CreateButton
         month={row.month}
         again={row.latest !== null}
         csrfToken={csrfToken}
-        label={t('create.of', { month: name })}
+        waiting={status === 'waiting'}
+        named
       />
     ) : (
       '-'

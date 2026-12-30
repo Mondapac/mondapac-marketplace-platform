@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { Id, MarketContext, Money, Temporal } from '@mondapac/shared-kernel';
 import type {
   ClosedCaseGroup,
   DisputeNoteKind,
@@ -75,6 +75,11 @@ export interface DisputeCaseWorkRepository {
     market: MarketContext,
     from: Temporal.Instant | null,
   ): Promise<readonly ClosedCaseGroup[]>;
+
+  /** The cases that have not ended, per currency. */
+  openTotals(
+    market: MarketContext,
+  ): Promise<readonly { readonly count: number; readonly amount: Money }[]>;
 }
 
 export const DISPUTE_CASE_WORK_REPOSITORY = Symbol('COMMISSION_PAYOUTS_DISPUTE_CASE_WORK');

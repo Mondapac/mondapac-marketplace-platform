@@ -1,6 +1,7 @@
 import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { OPEN_DISPUTE_BUCKETS } from '../domain/dispute';
 import type {
   DisputeCaseWorkRepository,
   StoredDisputeNote,
@@ -182,6 +183,20 @@ export class PrismaDisputeCaseWorkRepository implements DisputeCaseWorkRepositor
       fundsReinstated: group.fundsReinstated,
       amount: money(group._sum.amountMinor ?? 0n, group.currency),
       count: group._count._all,
+    }));
+  }
+
+  async openTotals(market: MarketContext) {
+    const groups = await this.prisma.tx(market).commissionPayoutsDisputeCase.groupBy({
+      by: ['currency'],
+      where: { marketId: market.marketId, bucket: { in: [...OPEN_DISPUTE_BUCKETS] } },
+      _count: { _all: true },
+      _sum: { amountMinor: true },
+      orderBy: { currency: 'asc' },
+    });
+    return groups.map((group) => ({
+      count: group._count._all,
+      amount: money(group._sum.amountMinor ?? 0n, group.currency),
     }));
   }
 }

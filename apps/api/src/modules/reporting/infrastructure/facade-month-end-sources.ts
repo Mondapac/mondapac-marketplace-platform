@@ -1,7 +1,7 @@
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { CommissionPayoutsMonthEndFacade } from '../../commission-payouts';
+import { readAdminStoreNames, type SellersFacade } from '../../sellers';
 import type { WalletMonthEndFacade } from '../../wallet';
-import type { DeliveryReportLabels } from '../application/ports/delivery-report-labels';
 import type { MonthEndSources } from '../application/ports/month-end-sources';
 import { marketDayOf, parseMarketDay } from '../domain/facts';
 import { daysOf, type MonthEndWindow } from '../domain/month-end';
@@ -17,7 +17,7 @@ export class FacadeMonthEndSources implements MonthEndSources {
   constructor(
     private readonly payouts: CommissionPayoutsMonthEndFacade,
     private readonly wallet: WalletMonthEndFacade,
-    private readonly labels: Pick<DeliveryReportLabels, 'storeNames'>,
+    private readonly sellers: Pick<SellersFacade, 'adminSellerNames' | 'sellerSummaries'>,
   ) {}
 
   async sellerBooks(context: CallContext, { from, to }: MonthEndWindow, zone: string) {
@@ -67,7 +67,10 @@ export class FacadeMonthEndSources implements MonthEndSources {
     };
   }
 
-  storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
-    return this.labels.storeNames(context, sellerIds);
+  async storeNames(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
+    const names = await readAdminStoreNames(this.sellers, context, sellerIds);
+    // Names are not in the digest: a package without them would never be made again.
+    if (names === 'unavailable') throw new Error('month end: sellers did not answer');
+    return new Map([...names].flatMap(([id, name]) => (name === null ? [] : [[id, name]])));
   }
 }

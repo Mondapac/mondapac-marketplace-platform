@@ -3,15 +3,18 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import {
+  automaticDay,
   automaticMonths,
   MONTH_END_AUTOMATIC_TRIES,
   MONTH_END_RETRY_HOURS,
   monthOfDay,
+  type MonthEndMonth,
 } from '../../domain/month-end';
 import { marketDayOf } from '../../domain/facts';
 import {
   MONTH_END_LEASE_MINUTES,
   MONTH_END_MAX_TAKES,
+  MONTH_END_PASSING_FAILURES,
   type MonthEndPackage,
 } from '../../domain/month-end-package';
 import { buildMonthEnd, type MonthEndDependencies } from '../month-end-build';
@@ -88,7 +91,8 @@ export class BuildMonthEnds extends UseCase<Record<string, never>, BuiltMonthEnd
   private async askForRecentMonths({ market }: CallContext): Promise<number> {
     const { unitOfWork, store, reader, zone, clock, ids } = this.deps;
     const now = clock.now();
-    const today = marketDayOf(now, zone.zoneOf(market));
+    const timeZone = zone.zoneOf(market);
+    const today = marketDayOf(now, timeZone);
     const due = await unitOfWork.run(
       market,
       async () => {
@@ -101,7 +105,9 @@ export class BuildMonthEnds extends UseCase<Record<string, never>, BuiltMonthEnd
         return ok(
           months.filter((month) =>
             mayTry(
+              month,
               requests.filter((one) => one.month === month),
+              timeZone,
               wait.epochMilliseconds,
             ),
           ),
@@ -124,12 +130,34 @@ export class BuildMonthEnds extends UseCase<Record<string, never>, BuiltMonthEnd
   }
 }
 
-/** A month the worker asks for: it has no answer, and the worker did not fail too often or just now. */
-function mayTry(requests: readonly MonthEndPackage[], waitUntil: number): boolean {
-  if (requests.some(({ state }) => state !== 'failed')) return false;
-  const own = requests.filter(({ requestedBy }) => requestedBy === null);
+/**
+ * A month the worker asks for: nobody asked for it since its own day came, and the worker did not fail too
+ * often or just now. A package made before that day does not count: the last days were not checked yet.
+ */
+function mayTry(
+  month: MonthEndMonth,
+  requests: readonly MonthEndPackage[],
+  zone: string,
+  waitUntil: number,
+): boolean {
+  const due = automaticDay(month);
+  if (
+    requests.some(
+      ({ state, requestedAt }) =>
+        state === 'waiting' || (state !== 'failed' && marketDayOf(requestedAt, zone) >= due),
+    )
+  ) {
+    return false;
+  }
+  const failures = requests.filter(
+    ({ requestedBy, failure }) =>
+      requestedBy === null && failure !== null && !MONTH_END_PASSING_FAILURES.includes(failure),
+  );
   return (
-    own.length < MONTH_END_AUTOMATIC_TRIES &&
-    requests.every(({ finishedAt }) => (finishedAt?.epochMilliseconds ?? 0) <= waitUntil)
+    failures.length < MONTH_END_AUTOMATIC_TRIES &&
+    requests.every(
+      ({ state, finishedAt }) =>
+        state !== 'failed' || (finishedAt?.epochMilliseconds ?? 0) <= waitUntil,
+    )
   );
 }

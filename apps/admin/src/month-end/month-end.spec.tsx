@@ -111,10 +111,10 @@ describe('Month end: the months of a year', () => {
     expect(first.getByText('$1,234.50')).toBeTruthy();
     expect(first.getByText(/^[-−]\$50\.00$/)).toBeTruthy();
     expect(first.getByText('Version 1')).toBeTruthy();
-    expect(button('Download the package of November 2026')).toBeTruthy();
+    expect(button('Download version 1 of November 2026')).toBeTruthy();
     const second = within(screen.getByRole('link', { name: 'October 2026' }).closest('tr')!);
     expect(second.getByText('No package')).toBeTruthy();
-    expect(second.getByRole('button', { name: 'Create the package of October 2026' })).toBeTruthy();
+    expect(second.getByRole('button', { name: 'Create package: October 2026' })).toBeTruthy();
     // One year only: nothing to choose.
     expect(screen.queryByRole('combobox')).toBeNull();
   });
@@ -125,7 +125,11 @@ describe('Month end: the months of a year', () => {
     cleanup();
     showList([row({ latest: null, lastRequest: request('waiting') })]);
     expect(screen.getByText('Being made')).toBeTruthy();
-    expect(button(/^Create/)).toBeNull();
+    // It stays, so that the focus is not lost, and does nothing.
+    const create = button('Create package: November 2026')!;
+    expect(create.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.click(create);
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('opens another year, and says when there is no month yet', () => {
@@ -160,6 +164,7 @@ describe('Month end: creating a package', () => {
   it.each([
     [403, 'auth.forbidden', 'Your role cannot create month end packages.'],
     [409, 'month-end.not-open', /^This month cannot have a package/],
+    [409, 'month-end.just-made', /Try again in 5 minutes/],
     [503, 'access.unavailable', 'The package could not be requested. Try again.'],
   ])('says why it did not work (%s)', async (status, code, text) => {
     call.mockResolvedValue({
@@ -175,7 +180,7 @@ describe('Month end: creating a package', () => {
   it('looks again while a package is being made, and gives up after five minutes', () => {
     vi.useFakeTimers();
     showDetail({ lastRequest: request('waiting') });
-    expect(button('Create again')).toBeNull();
+    expect(button('Create again')!.getAttribute('aria-disabled')).toBe('true');
     act(() => {
       vi.advanceTimersByTime(20_000);
     });
@@ -227,12 +232,11 @@ describe('Month end: one month', () => {
     expect(within(table).getAllByText('$10.00').length).toBeGreaterThan(0);
     expect(within(table).queryByText('Not known')).toBeNull();
     expect(
-      screen.getByText('The totals are the same, but single rows changed in: Payouts.'),
+      screen.getByText('In these parts the totals are the same, but single rows changed: Payouts.'),
     ).toBeTruthy();
   });
 
   it.each([
-    [request('failed', 'not-tied'), /^Two of our books do not agree/],
     [request('failed', 'later-reason'), /^Something went wrong/],
     [request('unchanged'), /^We looked again on .*since version 1/],
   ])('says how the last request ended', (lastRequest, text) => {
@@ -240,9 +244,25 @@ describe('Month end: one month', () => {
     expect(screen.getByText(text)).toBeTruthy();
   });
 
+  it('links to the money checks when two books do not agree', () => {
+    showDetail({ lastRequest: request('failed', 'not-tied') });
+    expect(screen.getByText(/^Two of our books do not agree/)).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Money checks' }).getAttribute('href')).toBe(
+      '/money-checks',
+    );
+  });
+
+  it('says so when a version was made only because the older file was lost', () => {
+    showDetail({
+      versions: [version({ version: 2 }), version()],
+      changes: { lines: [], parts: [] },
+    });
+    expect(screen.getByText(/^No figure changed\./)).toBeTruthy();
+  });
+
   it('says when a month is not complete, and offers no file that was deleted', () => {
     showDetail({ versions: [version({ incomplete: true, purgedAt: '2033-12-04T02:00:00.000Z' })] });
-    expect(screen.getByText('Ready, not complete')).toBeTruthy();
+    expect(screen.getByText('Files deleted')).toBeTruthy();
     expect(screen.getByText(/^This month is not complete yet/)).toBeTruthy();
     expect(screen.getByText(/^Deleted /)).toBeTruthy();
     expect(button(/^Download/)).toBeNull();

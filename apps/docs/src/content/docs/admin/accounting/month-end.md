@@ -29,7 +29,7 @@ Every download is written down in the audit log.
 
 ## When the package is made
 
-We make it by itself on the fourth day after the month ends. You do not have to wait: when the month is over, select **Create package**. It takes a minute or two, and the page shows it when it is ready.
+We make it by itself on the fourth day after the month ends, when the last days were checked. If you need it sooner, select **Create package** when the month is over. On the fourth day we look again, and make a new version if something changed. It takes a minute or two, and the page shows it when it is ready.
 
 | Status | What it means |
 | --- | --- |
@@ -37,14 +37,15 @@ We make it by itself on the fourth day after the month ends. You do not have to 
 | **Being made** | We are working on it |
 | **Ready** | You can download it |
 | **Ready, not complete** | You can download it, but a fee, a tax or a courier invoice of the month is not known yet. Create it again later |
+| **Files deleted** | The time to keep the files is over. The figures are still on the page |
 | **Failed** | The last try did not work. Open the month to see why. An older version stays there |
 
 ## A month is not locked
 
 A refund, a late fee or a courier invoice can still change an old month. We do not look for this by ourselves yet. To get the newest figures, open the month and select **Create again**.
 
-- If something changed, you get a new version. **Changed since version 1** shows each line before and after, and the file `changes` in the package holds the same.
-- If nothing changed, no new version is made, and the page says so.
+- If something changed, you get a new version. **Changed since version 1** shows each line before and after, and names the parts where only single rows changed, and the file `changes` in the package holds the same.
+- If nothing changed, no new version is made, and the page says so. After an answer, wait 5 minutes before you ask for the same month again.
 - Older versions stay as they were. You can still download them under **Versions**.
 
 ## What is in the package
@@ -82,7 +83,7 @@ We keep the files of each version for 7 years, counted from the day it was made.
 | **We are still reading older orders into the reports** | Try again later. This happens after a new release or a new market |
 | **Two of our books do not agree for this month** | There is no package, because its figures could be wrong. Look at [Money checks](/admin/accounting/money-checks/), and tell support if nothing is open there |
 | **The place where we keep the files does not answer** | Try again later |
-| **This file is not the one we saved** | We did not give it to you. Tell support |
+| **This file is not the one we saved** | We did not give it to you. Select **Create again** to get a new file, and tell support |
 | There is no **Download** button | Your role cannot download packages, or the files were deleted because their time is over |
 
 The package is not a tax return, and it is not in the format of an accounting program such as Xero or MYOB. Your accountant can import the CSV files by hand.
