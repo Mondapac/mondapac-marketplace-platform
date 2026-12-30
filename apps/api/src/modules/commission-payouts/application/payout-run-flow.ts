@@ -522,7 +522,7 @@ async function evaluateSeller(
   }
   const plan = looked.value.plan!.plan;
   if (plan.sellerHeld) return holdOpen('payouts-paused');
-  if (plan.eligible === 0n) return advance(null);
+  if (plan.eligible === 0n && plan.transfer === 0n) return advance(null);
 
   let needsGate = false;
   const limit = transferLimit(deps, market, settings.currency);
@@ -639,7 +639,7 @@ interface FencedAnswer {
  * shows up after the quarantine must not be paid again. Until it is posted as money the seller owes,
  * nothing may be planned or sent for the seller. One that failed after all sent nothing.
  */
-async function askAboutFenced(
+export async function askAboutFenced(
   deps: PayoutDependencies,
   context: CallContext,
   sellerId: Id<'Seller'>,
@@ -650,7 +650,7 @@ async function askAboutFenced(
     { readOnly: true },
   );
   if (!read.ok) return 'unavailable';
-  const open = read.value.filter(({ posted }) => !posted);
+  const open = read.value.filter(({ postedAt }) => postedAt === null);
   const lookups =
     open.length === 0
       ? []
@@ -660,12 +660,14 @@ async function askAboutFenced(
         );
   if (lookups === 'unavailable') return 'unavailable';
   const states = new Map(lookups.map((lookup) => [lookup.instructionKey, lookup.state]));
-  const notClear = read.value.filter(({ id, posted }) => {
+  const notClear = read.value.filter(({ id, postedAt }) => {
     const state = states.get(id);
-    return posted || (state !== 'abandoned' && state !== 'refused' && state !== 'none');
+    return postedAt !== null || (state !== 'abandoned' && state !== 'refused' && state !== 'none');
   });
   // The newest first, so the last one has been in doubt the longest.
-  const doubtful = notClear.filter(({ id, posted }) => !posted && states.get(id) !== 'failed');
+  const doubtful = notClear.filter(
+    ({ id, postedAt }) => postedAt === null && states.get(id) !== 'failed',
+  );
   return { notClear, inDoubtSince: doubtful.at(-1)?.endedAt ?? null };
 }
 
@@ -1012,8 +1014,14 @@ async function whyVoid(
     );
     const gross = payouts.reduce((sum, part) => sum + part.gross, 0n);
     const approved = payouts.reduce((sum, part) => sum + part.transfer, 0n);
-    const netted = gross < fresh.receivable ? gross : fresh.receivable;
-    if (gross - netted !== approved) return 'voided.amount-changed';
+    const givenBack = approved - gross;
+    if (givenBack > 0n) {
+      // More that is owed meanwhile waits for the next payout; less, and this one pays too much.
+      if (givenBack > fresh.credit) return 'voided.amount-changed';
+    } else {
+      const netted = gross < fresh.receivable ? gross : fresh.receivable;
+      if (gross - netted !== approved) return 'voided.amount-changed';
+    }
   }
   if (payout.state === 'approved' && gate.kind === 'blocked') {
     switch (gate.reason) {

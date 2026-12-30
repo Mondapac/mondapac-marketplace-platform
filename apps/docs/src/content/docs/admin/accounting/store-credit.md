@@ -1,7 +1,7 @@
 ---
 title: Give store credit and approve requests
 description: Put store credit in a customer's wallet, take back a wrong credit, approve or reject requests, and settle what is left before an account is deleted.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/store-credit
   - admin:/store-credit/settlements

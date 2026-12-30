@@ -203,6 +203,7 @@ export class PrismaProductRepository implements ProductRepository {
         retiredAt: state.retiredAt === null ? null : toDate(state.retiredAt),
         pausedAt: state.pausedAt === null ? null : toDate(state.pausedAt),
         pausedByAccountId: state.pausedByAccountId,
+        ownBrand: state.ownBrand,
         lastChangedAt: toDate(state.lastChangedAt),
         version: state.version,
         publishedRevisionId: state.publishedRevisionId,

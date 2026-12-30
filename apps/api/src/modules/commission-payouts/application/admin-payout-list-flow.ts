@@ -541,7 +541,7 @@ const EXPORT_KEYS = new Set([
 const HEADERS: Readonly<Record<PayoutExportColumn | 'base', readonly string[]>> = {
   base: ['Payout ID', 'Store', 'Status', 'Transfer', 'Currency', 'Created'],
   gross: ['Gross'],
-  netted: ['Netted'],
+  netted: ['Netted (minus: given back)'],
   'approval-mode': ['Approval'],
   'approval-reason': ['Approval reason'],
   slot: ['Schedule slot'],

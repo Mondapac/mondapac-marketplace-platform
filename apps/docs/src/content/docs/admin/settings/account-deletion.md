@@ -24,7 +24,7 @@ Enter a reason with each change. Buyers see the change within a minute.
 
 ## Set the waiting period
 
-The waiting period protects a buyer who changes their mind, or whose account somebody else used. The buyer can cancel during this time. Signing in again also cancels the request. A new period counts for new requests only.
+The waiting period protects a buyer who changes their mind, or whose account somebody else used. The buyer can cancel during this time. Signing in again does not cancel it: the buyer opens **Delete account** and selects **Cancel deletion**. A new period counts for new requests only.
 
 **After the waiting period the account is erased. Nobody can bring it back.**
 
@@ -32,4 +32,4 @@ The waiting period protects a buyer who changes their mind, or whose account som
 
 ## Example
 
-The period is 14 days. Aisha asks for the deletion on 1 March and signs in again on 9 March, because she wants to order something. That cancels the request, and her account stays.
+The period is 14 days. Aisha asks for the deletion on 1 March and signs in again on 9 March, because she wants to order something. She opens **Delete account** and selects **Cancel deletion**, so her account stays.

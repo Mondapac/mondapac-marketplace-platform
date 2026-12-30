@@ -10,6 +10,15 @@ export interface PayoutMoney {
   readonly currency: string;
 }
 
+/** A payout's `netted` below zero: money the platform owed the seller, added to the transfer. */
+export const isGivenBack = (nettedMinor: string): boolean => nettedMinor.startsWith('-');
+
+/** What such a payout adds, as an amount above zero. */
+export const givenBack = ({ amountMinor, currency }: PayoutMoney): PayoutMoney => ({
+  amountMinor: amountMinor.replace(/^-/u, ''),
+  currency,
+});
+
 export const BLOCK_REASONS = [
   'below-minimum',
   'awaiting-approval',

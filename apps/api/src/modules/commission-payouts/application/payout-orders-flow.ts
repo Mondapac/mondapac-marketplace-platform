@@ -682,7 +682,11 @@ export async function payoutStatement(
         money(totals.net),
       ],
       [
-        forSeller ? 'Kept against what you owed' : 'Kept against what the seller owes',
+        payout.netted < 0n
+          ? `Added: ${forSeller ? 'we owed you this from earlier payouts' : 'owed to the seller from earlier payouts'}`
+          : forSeller
+            ? 'Kept against what you owed'
+            : 'Kept against what the seller owes',
         ...blank(7),
         money(-payout.netted),
       ],

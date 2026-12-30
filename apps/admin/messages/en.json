@@ -21126,6 +21126,7 @@
       "state": "State",
       "gross": "Net of all orders",
       "netted": "Kept against what the seller owes",
+      "given-back": "Given back: we owed the seller this",
       "transfer": "Transfer",
       "part": "Part",
       "approval": "Approval",
@@ -21217,6 +21218,7 @@
       "bank-changed-unknown": "Not available. You may not have access to seller accounts.",
       "gross": "Seller orders taken",
       "netted": "Kept against what the seller owes",
+      "given-back": "Given back: we owed the seller this",
       "transfer": "Transfer",
       "total": "Total to approve",
       "total-value": "{total} in {count, plural, one {# transfer} other {# transfers}}",
@@ -21522,6 +21524,7 @@
         "actions": "Actions"
       },
       "no-outcome": "None",
+      "given-back": "{amount} added: we owed the seller this",
       "one-transfer": "One transfer",
       "row-name": "payout {id} of {store}",
       "search": {
@@ -21646,7 +21649,7 @@
       "account-changed-returned": "The seller's payout account changed after we asked for this transfer, so all payouts to this seller are still on hold. Check the account change before you release the hold.",
       "returned": "Stripe took back {amount} of it. We do not take that part off the seller's payouts.",
       "returned-all": "Stripe took all of it back, so the seller owes nothing for it.",
-      "owed": "We owe this seller {amount} in total, not only for this payout, because payouts kept back too much. Do not pay it by hand: it is set against anything the seller owes later.",
+      "owed": "We owe this seller {amount} in total, not only for this payout. Do not pay it by hand: the seller's next payout gives it back, unless a hold stops it.",
       "outcome": "Stopped as not sent, but the transfer went out after all."
     },
     "parts": {
@@ -21783,6 +21786,7 @@
         "title": "Totals of the whole payout",
         "net": "Net of all orders",
         "netted": "Kept against what the seller owes",
+        "given-back": "Given back: we owed the seller this",
         "transfer": "Transfer",
         "without-parts": "{count, plural, one {# order shows only its net amount: its sales and charges are not in the sums above.} other {# orders show only their net amounts: their sales and charges are not in the sums above.}}"
       }
@@ -21901,7 +21905,7 @@
       "failed": "Money owed to sellers could not be loaded.",
       "counted": "Counted {time}",
       "sellers-owe": "Some sellers still owe us {amount} after we take it off their own money. The total is not lowered by it.",
-      "not-scheduled": "We also owe sellers {amount} that no payout run will pay. It is not in the total."
+      "not-scheduled": "We also owe sellers {amount} on orders that are already paid out but on hold. It is not in the total and goes out in the first payout after the hold is released."
     },
     "next-run": {
       "title": "Next payout run",
@@ -24279,7 +24283,11 @@
       "street-address": "Street address",
       "markup": "HTML or script",
       "repeated-text": "Repeated text",
-      "has-photo": "Has a photo"
+      "has-photo": "Has a photo",
+      "delivered-too-fast": "Delivered very soon after payment",
+      "burst-of-new-reviewers": "Many first-time reviewers for this seller in one day",
+      "same-address-as-seller": "Same address as the seller",
+      "same-payment-fingerprint": "Same payment method as the seller"
     },
     "report-reason": {
       "personal-information": "Personal information",
