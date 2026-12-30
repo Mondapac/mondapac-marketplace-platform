@@ -41,6 +41,7 @@ const SECTIONS: Readonly<Record<Panel, readonly string[]>> = {
     'identity.reset-password',
     'identity.sign-in',
     'identity.sign-up',
+    'identity.stop-reminders',
     'identity.two-step',
     'panel',
     'route',
