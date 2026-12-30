@@ -27,6 +27,8 @@ import { ListOwnPayouts } from '../src/modules/commission-payouts/application/us
 import { ListPayouts } from '../src/modules/commission-payouts/application/use-cases/list-payouts.use-case';
 import { ExportPayouts } from '../src/modules/commission-payouts/application/use-cases/export-payouts.use-case';
 import { ViewNextPayout } from '../src/modules/commission-payouts/application/use-cases/view-next-payout.use-case';
+import { ViewOpenDisputes } from '../src/modules/commission-payouts/application/use-cases/view-open-disputes.use-case';
+import { ViewOwedToSellers } from '../src/modules/commission-payouts/application/use-cases/view-owed-to-sellers.use-case';
 import { ViewPayoutFunding } from '../src/modules/commission-payouts/application/use-cases/view-payout-funding.use-case';
 import { ViewPayout } from '../src/modules/commission-payouts/application/use-cases/view-payout.use-case';
 import { PlacePayoutHold } from '../src/modules/commission-payouts/application/use-cases/place-payout-hold.use-case';
@@ -363,6 +365,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-seller-holds'))
           .overrideProvider(ViewPayoutFunding)
           .useValue(stub('payout-funding'))
+          .overrideProvider(ViewOwedToSellers)
+          .useValue(stub('owed-to-sellers'))
+          .overrideProvider(ViewOpenDisputes)
+          .useValue(stub('open-disputes'))
           .overrideProvider(ViewMarketCommission)
           .useValue(stub('view-market-commission'))
           .overrideProvider(PreviewMarketCommission)
@@ -1790,6 +1796,65 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       // The seller's cookie on the admin panel: the use case sees no one (its gate then refuses).
       await call('get', 'admin', FUNDING, seller());
       expect(actors.at(-1)).toBe('anonymous');
+    });
+
+    it('serves the totals of the accounting Overview to an admin, each amount with its currency', async () => {
+      await boot();
+      const session = admin();
+      const OWED = '/commission-payouts/admin/owed-to-sellers';
+      const DISPUTES = '/commission-payouts/admin/open-disputes';
+      const part = (amount: string) => ({ amountMinor: amount, currency });
+      const day = Temporal.PlainDate.from('2026-10-15');
+      const totals = {
+        countedAt: START,
+        currency,
+        total: 1500n,
+        ready: 500n,
+        waiting: 400n,
+        inPayouts: 300n,
+        held: 200n,
+        blocked: 100n,
+        sellersOwe: 70n,
+        notScheduled: 0n,
+      };
+      const body = {
+        countedAt: START.toString(),
+        total: part('1500'),
+        ready: part('500'),
+        waiting: part('400'),
+        inPayouts: part('300'),
+        held: part('200'),
+        blocked: part('100'),
+        sellersOwe: part('70'),
+        notScheduled: part('0'),
+      };
+      next = ok({ ...totals, nextRun: null });
+      const first = await call('get', 'admin', OWED, session);
+      expect([first.status, first.body]).toEqual([200, { ...body, nextRun: null }]);
+      expect(first.headers['cache-control']).toBe('no-store');
+      next = ok({ ...totals, nextRun: { at: START, day, needed: 600n } });
+      expect((await call('get', 'admin', OWED, session)).body).toEqual({
+        ...body,
+        nextRun: { at: START.toString(), day: '2026-10-15', needed: part('600') },
+      });
+      next = ok({ count: 2, amounts: [{ amount: 900n, currency }] });
+      const disputes = await call('get', 'admin', DISPUTES, session);
+      expect([disputes.status, disputes.body]).toEqual([200, { count: 2, amounts: [part('900')] }]);
+      expect(disputes.headers['cache-control']).toBe('no-store');
+      expect(calls.map((c) => c.name)).toEqual([
+        'owed-to-sellers',
+        'owed-to-sellers',
+        'open-disputes',
+      ]);
+      for (const path of [OWED, DISPUTES]) {
+        next = err({ code: 'access.denied' });
+        expect((await call('get', 'admin', path, session)).status).toBe(403);
+        next = err({ code: 'commission-payouts.unavailable' });
+        expect((await call('get', 'admin', path, session)).status).toBe(503);
+        // The seller's cookie on the admin panel: the use case sees no one (its gate then refuses).
+        await call('get', 'admin', path, seller());
+        expect(actors.at(-1)).toBe('anonymous');
+      }
     });
 
     it('passes the super list query through, with page numbers as numbers and a bad number refused', async () => {

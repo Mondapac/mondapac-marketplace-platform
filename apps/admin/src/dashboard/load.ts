@@ -26,7 +26,7 @@ import type { AdminDashboardSources, Widget } from './types.ts';
  * when the API still says forbidden, an in-place error for any other failure. A rejected session
  * sends the whole page to sign-in.
  */
-function widget<T>(
+export function startWidget<T>(
   allowed: boolean,
   read: () => Promise<ServerGet<T>>,
   shown: (value: T) => boolean = () => true,
@@ -54,7 +54,7 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
   return {
     // No key of its own: asked when the session holds a key of one queue, and absent when the API
     // shows the admin no queue the panel knows.
-    workQueue: widget<WorkQueueAnswer>(
+    workQueue: startWidget<WorkQueueAnswer>(
       mayHaveWorkQueue(session.permissionKeys),
       () => serverGet<WorkQueueAnswer>(WORK_QUEUE_PATH),
       (answer) =>
@@ -65,7 +65,7 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
     // One line of the highlights' Sellers tile, which needs the orders key.
     sellerCounts: keys.has(KPI_ORDERS_PERMISSION) ? startSellerCounts(session) : null,
     // Each answers two cards; asked for with a key that opens one of them.
-    now: widget<DashboardNow>(
+    now: startWidget<DashboardNow>(
       added.today || added.inProgress,
       () => serverGet<DashboardNow>(NOW_PATH),
       (answer) =>
@@ -73,7 +73,7 @@ export function startAdminDashboard(session: AdminSession): AdminDashboardSource
         answer.todayOrders !== null ||
         answer.ordersInProgress !== null,
     ),
-    ahead: widget<DashboardAhead>(
+    ahead: startWidget<DashboardAhead>(
       added.money || added.nextDays,
       () => serverGet<DashboardAhead>(AHEAD_PATH),
       (answer) => answer.moneyToSellers !== null || answer.nextDays !== null,
@@ -90,7 +90,7 @@ export function startSellerCounts(
   session: AdminSession,
 ): Promise<Widget<SellerCounts> | null> | null {
   const keys = new Set(session.permissionKeys);
-  return widget<SellerCounts>(
+  return startWidget<SellerCounts>(
     keys.has(SELLERS_VIEW) && keys.has(SELLER_ACCESS_PERMISSION),
     async () => {
       const answer = await serverGet<SellerListPage>('sellers/admin/list', {
