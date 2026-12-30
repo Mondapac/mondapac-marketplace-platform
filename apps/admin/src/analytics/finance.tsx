@@ -19,7 +19,6 @@ import {
   type AdminKpis,
   type KpiAllowed,
   type KpiAnswer,
-  type KpiMoney,
   type KpiSectionName,
   type MarketHealth,
   type NetRevenueCoverage,
