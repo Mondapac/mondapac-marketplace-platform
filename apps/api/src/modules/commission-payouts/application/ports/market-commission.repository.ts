@@ -80,9 +80,6 @@ export interface CommissionPreviewReader {
       readonly ownRate: readonly Id<'Seller'>[];
     },
   ): Promise<readonly CommissionedSales[]>;
-
-  /** The sellers with a rate of their own. */
-  ownRateSellers(market: MarketContext): Promise<readonly Id<'Seller'>[]>;
 }
 
 export const MARKET_COMMISSION_REPOSITORY = Symbol('MARKET_COMMISSION_REPOSITORY');

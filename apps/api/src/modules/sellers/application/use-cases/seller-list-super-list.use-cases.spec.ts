@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -114,6 +114,14 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
     const access = new FakeAccess();
     const directory = new FakeDirectory(access);
     const gate = createUseCaseGate(markets, strict);
+    const own = {
+      rates: new Map<Id<'Seller'>, number>(),
+      fails: null as 'denied' | 'unavailable' | null,
+      answer: (sellerIds: readonly Id<'Seller'>[] | null) =>
+        own.fails === null
+          ? ok(new Map([...own.rates].filter(([id]) => sellerIds?.includes(id) ?? true)))
+          : err(own.fails),
+    };
     const checks = new Map<Id<'Seller'>, OpenTaxCheck>();
     const taxChecks = {
       openChecks: (
@@ -136,6 +144,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       clock,
       areaNames: noEditedNames,
       statusProbe: new SellerStatusViewProbe(gate),
+      ownRates: { of: (_context, sellerIds) => Promise.resolve(own.answer(sellerIds)) },
       sheetWriter: new ExceljsSheetWriter(),
       taxCheckProbe: new TaxCheckViewProbe(gate),
       taxChecks,
@@ -217,8 +226,94 @@ describe.each(TEST_MARKET_IDS)('the Sellers super list in market %s', (code) => 
       pending,
       ask,
       idsOf,
+      own,
     };
   }
+
+  describe('the own commission rate', () => {
+    it('is in the row of a seller that has one, and filters the list with its other filters', async () => {
+      const t = setUp();
+      const lower = t.add({ storeName: 'Zed' });
+      const general = t.add({ storeName: 'Zed two' });
+      const higher = t.add({ storeName: 'Abe', draftComplete: false });
+      t.own.rates.set(lower, 1250).set(higher, 2000);
+
+      const page = await t.ask({});
+      expect(page.ownRates).toBe('shown');
+      expect(page.items.map((row) => [row.sellerId, row.ownRateBps])).toEqual([
+        [higher, 2000],
+        [general, null],
+        [lower, 1250],
+      ]);
+      const filtered = await t.ask({ ownRate: true });
+      expect(filtered.items.map((row) => row.sellerId)).toEqual([higher, lower]);
+      expect(filtered.total).toBe(2);
+      expect(await t.idsOf({ ownRate: 'true', q: 'zed' })).toEqual([lower]);
+      expect(await t.idsOf({ ownRate: true, view: 'incomplete' })).toEqual([higher]);
+      expect(await t.idsOf({ ownRate: false })).toHaveLength(3);
+      t.own.rates.clear();
+      expect(await t.ask({ ownRate: true })).toMatchObject({ items: [], total: 0 });
+    });
+
+    it('leaves the list open to an admin who may not see it, and refuses the filter and the column', async () => {
+      const t = setUp();
+      t.own.rates.set(t.add(), 1250);
+      t.own.fails = 'denied';
+      expect(await t.ask({})).toMatchObject({ ownRates: 'hidden', items: [{ ownRateBps: null }] });
+      const denied = { ok: false, error: { code: 'access.denied' } };
+      expect(await t.query.execute(t.admin(), { ownRate: true })).toEqual(denied);
+      expect(await t.exporter.execute(t.admin(), { ownRate: true })).toEqual(denied);
+      expect(await t.exporter.execute(t.admin(), { columns: 'commission-rate' })).toEqual(denied);
+    });
+
+    it('says when the rates could not be read, and never lists without the filter', async () => {
+      const t = setUp();
+      t.add();
+      t.own.fails = 'unavailable';
+      expect(await t.ask({})).toMatchObject({ ownRates: 'unavailable' });
+      expect(await t.query.execute(t.admin(), { ownRate: true })).toEqual({
+        ok: false,
+        error: { code: 'sellers.unavailable' },
+      });
+    });
+
+    it('refuses the filter on a state tab, beside ids and with another value', async () => {
+      const t = setUp();
+      const seller = t.add();
+      for (const input of [
+        { ownRate: true, view: 'approved' },
+        { ownRate: true, ids: seller },
+        { ownRate: 'yes' },
+      ]) {
+        expect(await t.query.execute(t.admin(), input)).toMatchObject({
+          ok: false,
+          error: { code: 'validation.failed', fields: [{ path: 'ownRate' }] },
+        });
+      }
+    });
+
+    it('answers too broad past the rows a list shows, never a cut', async () => {
+      const t = setUp();
+      for (let n = 0; n <= 10_000; n += 1) t.own.rates.set(`seller-${n}` as Id<'Seller'>, 1000);
+      expect(await t.query.execute(t.admin(), { ownRate: true })).toEqual({
+        ok: false,
+        error: { code: 'search.too-broad' },
+      });
+    });
+
+    it('is an optional column of the file, in percent', async () => {
+      const t = setUp();
+      const seller = t.add();
+      t.add();
+      t.own.rates.set(seller, 1250);
+      const file = await t.exporter.execute(t.admin(), { columns: 'commission-rate' });
+      if (!file.ok) throw new Error(file.error.code);
+      const [head, general, own] = await lines(file.value);
+      expect(head).toMatch(/,Own commission rate \(%\)$/);
+      expect(general).toMatch(/,$/);
+      expect(own).toMatch(/,12\.5$/);
+    });
+  });
 
   describe('file tabs', () => {
     it('lists all newest first, with the total, the counts, the areas, the state counts and Open', async () => {

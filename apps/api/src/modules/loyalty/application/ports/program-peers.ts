@@ -31,6 +31,8 @@ export interface ProgramPeers {
     context: CallContext,
     accountIds: readonly Id<'Account'>[],
   ): Promise<ReadonlyMap<string, string>>;
+  /** The admins who count as one of two for a change of a limit; null when they cannot be read. */
+  settledAdmins(context: CallContext): Promise<readonly Id<'Account'>[] | null>;
 }
 
 export const PROGRAM_PEERS = Symbol('PROGRAM_PEERS');

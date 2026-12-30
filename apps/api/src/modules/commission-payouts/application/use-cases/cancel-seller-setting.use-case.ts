@@ -8,6 +8,7 @@ import {
   type SellerSettingCancelInput,
   type SellerSettingCancelledRef,
 } from '../seller-setting-flow';
+import { PAYOUT_TERMS_SCOPE } from '../seller-setting-scope';
 
 /** `commission-payouts.cancel-seller-setting`: an admin cancels a change before its start (protected key, bound code). */
 export class CancelSellerSetting extends UseCase<
@@ -28,6 +29,6 @@ export class CancelSellerSetting extends UseCase<
   }
 
   protected handle(context: CallContext, input: SellerSettingCancelInput) {
-    return cancelSellerSetting(this.deps, context, input);
+    return cancelSellerSetting(this.deps, context, PAYOUT_TERMS_SCOPE, input);
   }
 }

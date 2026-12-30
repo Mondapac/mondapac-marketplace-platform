@@ -108,6 +108,7 @@ describe('the sellers saved-filter lists', () => {
       ['incomplete', { outsideArea: true, areaCode: 'akl-1' }, 'queue', 'desc'],
       ['all', { areaCode: 'greater-brisbane' }, 'name', 'desc'],
       ['all', { activityId: 'none' }, 'queue', 'desc'],
+      ['all', { ownRate: true }, undefined, undefined],
       ['all', { taxCheck: 'open' }, 'tax-due', 'asc'],
       ['all', { taxCheck: 'differs', areaCode: 'akl-1' }, 'name', undefined],
       ['incomplete', { activityId: '01990000-0000-7000-8000-000000000a01' }, 'queue', 'desc'],
@@ -208,6 +209,11 @@ describe('the sellers saved-filter lists', () => {
       [
         { v: 1, view: 'approved', filters: { areaCode: 'bne' } },
         'payload.filters.areaCode',
+        'outside-view',
+      ],
+      [
+        { v: 1, view: 'approved', filters: { ownRate: true } },
+        'payload.filters.ownRate',
         'outside-view',
       ],
       [{ v: 1, view: 'suspended', sort: 'name' }, 'payload.sort', 'outside-view'],

@@ -31,6 +31,7 @@ import {
   type CONNECTION_ACTION_CODES,
   type CONNECTION_SERVICE_CODES,
   ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_RATE_CHANGE,
   ADMIN_SELLER_SETTING_CHANGE,
   type PAYOUT_SETTING_CODES,
   type COMMISSION_DECISION_CODES,
@@ -164,6 +165,11 @@ export type AdminReviewItem =
       readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
     }
   | {
+      readonly kind: typeof ADMIN_SELLER_RATE_CHANGE;
+      readonly sellerId: string;
+      readonly decision: (typeof COMMISSION_DECISION_CODES)[number];
+    }
+  | {
       readonly kind: typeof ADMIN_WALLET_BOOKS_MISMATCH;
       readonly mismatches: number;
     }
@@ -260,6 +266,8 @@ function paramsOf(item: AdminReviewItem): Readonly<Record<string, string | numbe
       return { setting: item.setting, decision: item.decision };
     case ADMIN_SELLER_SETTING_CHANGE:
       return { sellerId: item.sellerId, setting: item.setting, decision: item.decision };
+    case ADMIN_SELLER_RATE_CHANGE:
+      return { sellerId: item.sellerId, decision: item.decision };
     case ADMIN_WALLET_BOOKS_MISMATCH:
       return { mismatches: item.mismatches };
     case ADMIN_WALLET_LIMIT_CHANGED:

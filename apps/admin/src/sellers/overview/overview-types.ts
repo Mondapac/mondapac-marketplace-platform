@@ -41,7 +41,7 @@ export interface OverviewData {
   } | null;
   readonly terms: PayoutTerms | null;
   readonly activeHolds: number | null;
-  readonly rate: CommissionRate | null;
+  readonly rate: Pick<CommissionRate, 'sellerId' | 'rateBps' | 'source' | 'marketRateBps'> | null;
   readonly rating: SellerRatingSummary | null;
   readonly ordersTotal: number | null;
   readonly plan: string | null;

@@ -30,6 +30,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only
+  'commission-payouts.commission-rate.edit', // scheduleSellerRate and cancelSellerRate: every one, for that seller's change only
   'commission-payouts.payout-terms.edit', // scheduleSellerSetting and cancelSellerSetting: every one, for that seller's change only
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
@@ -42,6 +43,9 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'promotions.platform-funding.approve', // the create, edit and budget use cases spend a code only above the Market step-up amount
   'promotions.coupon.approve', // approveApology and approveGiftCoupon: every approval, for that coupon and its amount only
   'promotions.free-delivery.change', // setFreeDelivery: switching on, a mode change, or any lower amount, for the version seen
+  'loyalty.points-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
+  'loyalty.points-limit.approve', // approveLimit: every one, for that change only
+  'loyalty.points-limit.cancel', // cancelLimit: every one, for that change only
   'loyalty.points.correct', // correctMemberPoints, in the unit that corrects or files the request
   'loyalty.member.export', // exportMembers, in the unit that picks the rows
   'loyalty.program.publish', // publishProgram, cancelProgramChange, and switchRedemption to on: every one that saves something

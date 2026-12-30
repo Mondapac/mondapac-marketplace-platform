@@ -4,7 +4,7 @@ import type { AccessDenied, StepUpProofConsumer } from '../../../platform/authz'
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { FieldIssue } from '../domain/rewards';
 import type { ActivityRepository } from './ports/activity.repository';
-import type { ProgramPolicy } from './ports/loyalty-policy';
+import type { ProgramLimitsPolicy } from './ports/loyalty-policy';
 import type { NoticePeriod } from './ports/notice-period';
 import type { ProgramPeers } from './ports/program-peers';
 import type { ProgramRepository } from './ports/program.repository';
@@ -17,7 +17,7 @@ export interface ProgramDependencies {
   readonly redemptions: RedemptionRepository;
   readonly activities: Pick<ActivityRepository, 'givenIn'>;
   readonly peers: ProgramPeers;
-  readonly policy: ProgramPolicy;
+  readonly policy: ProgramLimitsPolicy;
   readonly notice: NoticePeriod;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;

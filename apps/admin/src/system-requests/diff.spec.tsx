@@ -165,3 +165,33 @@ describe('one payout term of a seller', () => {
     expect(text).toContain('Hold days carrier');
   });
 });
+
+describe('the commission rate of a seller', () => {
+  const shown = (before: Values, after: Values) => {
+    const { container } = render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ChangeDiff
+          kind="commission-payouts.commission-rate"
+          before={before}
+          after={after}
+          history={false}
+        />
+      </NextIntlClientProvider>,
+    );
+    return (container.textContent ?? '').replace(/[\u2066-\u2069\u200e]/g, '');
+  };
+
+  it('says the rates and the start, and not the id of the change', () => {
+    const text = shown(
+      { rateBps: null },
+      { rateBps: 1250, startsAt: '2027-03-01T00:00:00Z', id: 'v1' },
+    );
+    expect(text).toContain('12.5%');
+    expect(text).toMatch(/Starts.*2027/);
+    expect(text).not.toMatch(/1250|v1/);
+  });
+
+  it('shows a request from before the dated rates', () => {
+    expect(shown({ rateBps: 1500 }, { rateBps: 1200 })).toMatch(/12%.*15%|15%.*12%/);
+  });
+});

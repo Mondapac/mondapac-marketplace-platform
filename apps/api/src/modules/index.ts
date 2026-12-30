@@ -13,6 +13,7 @@ import { SellerDraftWorkModule } from './sellers/seller-draft-work.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
 import { SellerTaxTopicsModule } from './sellers/seller-tax-topics.module';
+import { SellerOwnRatesModule } from './sellers/seller-own-rates.module';
 import { SellerStoreStatusModule } from './sellers/seller-store-status.module';
 import { LanguagesGateBindingModule } from './languages/languages-gate-binding.module';
 import { SellerStoreProfileModule } from './sellers/store-profile.module';
@@ -110,7 +111,8 @@ export const CORE_MODULES = [
  * `CustomersReadModelsModule` keeps the customers read models from identity's and ordering's events.
  * `CustomersSectionsModule` binds the customer page's sections to the modules that own their data.
  * `SellerHealthModule` binds the three health feeds (ordering, reviews, commission-payouts) to the
- * sellers nightly run. `SellerStoreStatusModule` binds the open orders a store confirms before it
+ * sellers nightly run. `SellerOwnRatesModule` binds the own commission rates of the admin's Sellers
+ * list to commission-payouts. `SellerStoreStatusModule` binds the open orders a store confirms before it
  * closes for days to ordering, and what it offers for a later order to shipping.
  * `CommissionPayoutsDisputesModule` binds the dispute consumer of commission-payouts to payments
  * and ordering, which reach commission-payouts. `DisputeEvidenceModule` binds the work on a
@@ -137,6 +139,7 @@ export const BINDING_MODULES = [
   SellerHealthModule,
   SellerTaxRegistrationModule,
   SellerTaxTopicsModule,
+  SellerOwnRatesModule,
   SellerStoreStatusModule,
   CustomersAccountDeletionModule,
   CustomersReadModelsModule,

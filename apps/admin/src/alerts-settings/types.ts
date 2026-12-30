@@ -130,6 +130,7 @@ export const ALERT_KINDS = [
   'mail-text-changed',
   'commission-change',
   'seller-setting-change',
+  'seller-rate-change',
   'law-rule-risk',
   'wallet-limit-changed',
   'connection-changed',

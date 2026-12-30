@@ -12,12 +12,13 @@ import { useRoleNames } from './role-names.ts';
 type Values = Readonly<Record<string, unknown>>;
 
 const PAYOUT_TERMS = 'commission-payouts.payout-terms';
+const SELLER_RATE = 'commission-payouts.commission-rate';
 
 /** How the panel words one field of one kind; a field the registry lacks is shown by its value. */
 type FieldKind = 'percent-bps' | 'text' | 'role-ref';
 
 /** A field title the registry words instead of the field's own name (`field.<title>`). */
-type FieldTitle = 'role' | 'setting' | 'value' | 'start';
+type FieldTitle = 'role' | 'setting' | 'value' | 'start' | 'rate';
 
 /**
  * The per-kind renderer registry: which fields hold something that needs more than its raw value
@@ -39,8 +40,9 @@ const REGISTRY: Readonly<
     >
   >
 > = {
-  'commission-payouts.commission-rate': {
-    rateBps: { kind: 'percent-bps', empty: 'market-default' },
+  [SELLER_RATE]: {
+    rateBps: { kind: 'percent-bps', empty: 'market-default', title: 'rate' },
+    startsAt: { title: 'start' },
   },
   [PAYOUT_TERMS]: {
     setting: { title: 'setting' },
@@ -201,7 +203,7 @@ function Value({
   return <code className="break-all text-xs">{JSON.stringify(value)}</code>;
 }
 
-/** One payout term of a seller in words; any other request, and an older one, as it is. */
+/** One payout term or the commission rate of a seller in words; any other request, and an older one, as it is. */
 function useWorded(kind: string, currency: string): (values: Values) => Values {
   const t = useTranslations('commission-settings.setting');
   const terms = useTranslations('payouts.seller.terms');
@@ -209,6 +211,12 @@ function useWorded(kind: string, currency: string): (values: Values) => Values {
   const words = usePayoutWords(currency);
   return (values) => {
     const { setting, number, startsAt } = values;
+    const start = typeof startsAt === 'string' ? { startsAt: formatInstant(startsAt, locale) } : {};
+    if (kind === SELLER_RATE) {
+      const hidden = ['id', 'startsAt', 'keptValue'];
+      const rest = Object.entries(values).filter(([key]) => !hidden.includes(key));
+      return { ...Object.fromEntries(rest), ...start };
+    }
     if (kind !== PAYOUT_TERMS || typeof setting !== 'string' || !isPayoutSetting(setting)) {
       return values;
     }
@@ -218,7 +226,7 @@ function useWorded(kind: string, currency: string): (values: Values) => Values {
     return {
       setting: t(`${setting}.name`),
       value: number === null ? terms('general') : words(setting, number),
-      ...(typeof startsAt === 'string' ? { startsAt: formatInstant(startsAt, locale) } : {}),
+      ...start,
     };
   };
 }

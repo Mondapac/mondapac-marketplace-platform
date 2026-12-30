@@ -69,8 +69,6 @@ export const NO_QUESTION = {
     'the X of a spelling chip, a word in a form with a Save bar',
   'apps/admin/src/categories/category-allergen-preset.tsx':
     'the X of a chosen allergen: one click chooses it again',
-  'apps/admin/src/commission/rate-card.tsx':
-    'Reset to Market rate: asks in a dialog of its own, with a review note',
   'apps/admin/src/content/pages/swap-module.ts': 'part of Convert, which asks in its own dialog',
   'apps/admin/src/nav.ts': 'the icon of a menu entry',
   'apps/admin/src/server/bff.ts': 'the server side of the calls',

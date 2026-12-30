@@ -7,6 +7,12 @@ import { SeedRoles } from '../src/modules/identity/application/use-cases/seed-ro
 import type { AccountState } from '../src/modules/identity/domain/account';
 import { openSession } from '../src/modules/identity/domain/session';
 import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sessions/random-session-tokens';
+import { ApprovePointsLimit } from '../src/modules/loyalty/application/use-cases/approve-points-limit.use-case';
+import { CancelPointsLimit } from '../src/modules/loyalty/application/use-cases/cancel-points-limit.use-case';
+import { ChangePointsLimit } from '../src/modules/loyalty/application/use-cases/change-points-limit.use-case';
+import { ViewPointsLimitHistory } from '../src/modules/loyalty/application/use-cases/view-points-limit-history.use-case';
+import { ViewPointsLimits } from '../src/modules/loyalty/application/use-cases/view-points-limits.use-case';
+import { POINTS_LIMITS } from '../src/modules/loyalty/domain/points-limits';
 import { ApprovePromotionLimit } from '../src/modules/promotions/application/use-cases/approve-promotion-limit.use-case';
 import { CancelPromotionLimit } from '../src/modules/promotions/application/use-cases/cancel-promotion-limit.use-case';
 import { ChangePromotionLimit } from '../src/modules/promotions/application/use-cases/change-promotion-limit.use-case';
@@ -60,6 +66,7 @@ const LAST_CHANGED_BODY = {
   byKind: 'member',
 };
 const PROMOTION_LIMITS_URL = '/promotions/admin/limits';
+const POINTS_LIMITS_URL = '/loyalty/admin/limits';
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 
@@ -121,7 +128,17 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
           .overrideProvider(CancelPromotionLimit)
           .useValue(stub('cancel-promotion-limit'))
           .overrideProvider(ViewPromotionLimitHistory)
-          .useValue(stub('promotion-limit-history')),
+          .useValue(stub('promotion-limit-history'))
+          .overrideProvider(ViewPointsLimits)
+          .useValue(stub('points-limits'))
+          .overrideProvider(ChangePointsLimit)
+          .useValue(stub('change-points-limit'))
+          .overrideProvider(ApprovePointsLimit)
+          .useValue(stub('approve-points-limit'))
+          .overrideProvider(CancelPointsLimit)
+          .useValue(stub('cancel-points-limit'))
+          .overrideProvider(ViewPointsLimitHistory)
+          .useValue(stub('points-limit-history')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'dset-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -453,6 +470,14 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
       'cancel-promotion-limit',
       'promotion-limit-history',
     ],
+    [
+      POINTS_LIMITS_URL,
+      POINTS_LIMITS[0]!,
+      'points-limits',
+      'change-points-limit',
+      'cancel-points-limit',
+      'points-limit-history',
+    ],
   ])('the dated limits of %s', (url, definition, viewed, changed, cancelled, history) => {
     const change = {
       setting: definition.setting,
@@ -576,26 +601,32 @@ describe.each(TEST_MARKETS)('delivery settings over HTTP in market %s', (code) =
     });
   });
 
-  it('approves a change by its id with a closed body, and passes a refusal on', async () => {
-    await boot();
-    const session = admin();
-    const url = `${PROMOTION_LIMITS_URL}/${id(0xe2)}/approve`;
-    next = ok({ id: id(0xe2), startsAt: Temporal.Instant.from('2026-10-17T10:00:00Z') });
+  it.each([
+    [PROMOTION_LIMITS_URL, 'approve-promotion-limit'],
+    [POINTS_LIMITS_URL, 'approve-points-limit'],
+  ])(
+    'approves a change of %s by its id with a closed body, and passes a refusal on',
+    async (of, name) => {
+      await boot();
+      const session = admin();
+      const url = `${of}/${id(0xe2)}/approve`;
+      next = ok({ id: id(0xe2), startsAt: Temporal.Instant.from('2026-10-17T10:00:00Z') });
 
-    const approved = await call('post', 'admin', url, session, {});
+      const approved = await call('post', 'admin', url, session, {});
 
-    expect(approved.status).toBe(200);
-    expect(approved.body).toEqual({ id: id(0xe2), startsAt: '2026-10-17T10:00:00Z' });
-    expect(calls).toEqual([{ name: 'approve-promotion-limit', input: { id: id(0xe2) } }]);
+      expect(approved.status).toBe(200);
+      expect(approved.body).toEqual({ id: id(0xe2), startsAt: '2026-10-17T10:00:00Z' });
+      expect(calls).toEqual([{ name, input: { id: id(0xe2) } }]);
 
-    calls = [];
-    expect((await call('post', 'admin', url, session, { amount: '1' })).status).toBe(400);
-    expect((await call('post', 'admin', url, { cookie: session.cookie }, {})).status).toBe(403);
-    expect(calls).toEqual([]);
+      calls = [];
+      expect((await call('post', 'admin', url, session, { amount: '1' })).status).toBe(400);
+      expect((await call('post', 'admin', url, { cookie: session.cookie }, {})).status).toBe(403);
+      expect(calls).toEqual([]);
 
-    next = err({ code: 'limit.second-admin-required' });
-    const own = await call('post', 'admin', url, session, {});
-    expect(own.status).toBe(409);
-    expect(own.body).toMatchObject({ code: 'limit.second-admin-required' });
-  });
+      next = err({ code: 'limit.second-admin-required' });
+      const own = await call('post', 'admin', url, session, {});
+      expect(own.status).toBe(409);
+      expect(own.body).toMatchObject({ code: 'limit.second-admin-required' });
+    },
+  );
 });

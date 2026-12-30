@@ -59,6 +59,7 @@ import {
 } from './seller-list-query.ts';
 import { useActivityNames } from './use-activity-names.ts';
 import { useMapFilters } from './use-map-filters.ts';
+import { percentOf } from '../tax/rates.ts';
 import { LIST_KEY, payloadOf, queryOf, type SavedPayload } from './seller-list-saved.ts';
 import { SellersBulk } from './sellers-bulk.tsx';
 import { DueCell, HealthCell, StatusCell, TaxCheckCell } from './sellers-cells.tsx';
@@ -134,6 +135,7 @@ export function SellersList({
   initialTab = 'all',
   initialFilters,
   canUseMap = false,
+  canSeeRates = false,
   canSeeTaxChecks = false,
 }: {
   readonly csrfToken: string;
@@ -149,6 +151,8 @@ export function SellersList({
   readonly initialFilters?: Filters;
   /** The admin holds the keys of the seller map, whose filters the list then offers on All. */
   readonly canUseMap?: boolean;
+  /** The admin may see the commission rates of sellers: the column and the filter are offered. */
+  readonly canSeeRates?: boolean;
   /** The admin may see the tax details of sellers: the tax check column and filter are offered. */
   readonly canSeeTaxChecks?: boolean;
 }) {
@@ -207,7 +211,9 @@ export function SellersList({
   const words = useMapWords();
   const [loading, setLoading] = useState(true);
   const [failure, setFailure] = useState<Failure | null>(null);
-  const [columns, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
+  const [picked, setColumns] = useState<readonly OptionalColumn[]>(DEFAULT_COLUMNS);
+  // A choice kept in this browser from when the admin still might see the rates.
+  const columns = picked.filter((id) => canSeeRates || id !== 'commission-rate');
   const latest = useRef(0);
   const storageKey = prefsKey('admin', marketId, accountId, 'sellers-columns');
   // After a page change the focus moves to the top of the list, so a keyboard or screen reader
@@ -243,7 +249,7 @@ export function SellersList({
           code === 'search.too-broad'
             ? 'too-broad'
             : status === 403 || code === 'seller-map.not-available'
-              ? byMap
+              ? byMap || asked.filters.ownRate !== undefined
                 ? 'map-denied'
                 : 'denied'
               : code === 'validation.failed'
@@ -352,6 +358,7 @@ export function SellersList({
   const valueLabel = (field: FilterField, value: string): string => {
     if (field === 'kind') return t(`kind.${value === 'identity-change' ? value : 'onboarding'}`);
     if (field === 'outsideArea') return t('filter.outside-area-yes');
+    if (field === 'ownRate') return t('filter.own-rate-yes');
     if (field === 'mapStatus') {
       return asksWhoSells(value)
         ? t('filter.map-status-period', {
@@ -425,6 +432,7 @@ export function SellersList({
     saved !== null && savedId === null && chips.some((chip) => chip.key !== 'postcode');
 
   const healthDown = answer?.healthUnavailable === true;
+  const ratesDown = answer?.ownRates === 'unavailable' && columns.includes('commission-rate');
   const optionalColumn = (id: OptionalColumn): SuperColumn<SellerSuperRow> => {
     switch (id) {
       case 'owner':
@@ -516,6 +524,19 @@ export function SellersList({
           id,
           header: t('col.changed'),
           cell: (row) => <When iso={row.lastChangedAt} missing={t('not-given')} zone={zone} />,
+        };
+      case 'commission-rate':
+        return {
+          id,
+          header: t('col.commission-rate'),
+          cell: (row) =>
+            typeof row.ownRateBps === 'number' ? (
+              percentOf(row.ownRateBps, locale)
+            ) : (
+              <span className="text-fg-muted">
+                {answer?.ownRates === 'shown' ? t('general-rate') : '—'}
+              </span>
+            ),
         };
       case 'seller-id':
         return {
@@ -719,8 +740,11 @@ export function SellersList({
         ),
       }}
       notice={
-        healthDown && failure === null ? (
-          <Banner tone="info">{t('health-unavailable')}</Banner>
+        (healthDown || ratesDown) && failure === null ? (
+          <div className="flex flex-col gap-2">
+            {healthDown ? <Banner tone="info">{t('health-unavailable')}</Banner> : null}
+            {ratesDown ? <Banner tone="info">{t('rates-unavailable')}</Banner> : null}
+          </div>
         ) : beforeFirstOrder ? (
           <Banner tone="info">{t('before-first-order')}</Banner>
         ) : undefined
@@ -781,6 +805,7 @@ export function SellersList({
                   areas={areas}
                   activities={activities}
                   map={map}
+                  canSeeRates={canSeeRates}
                   canSeeTaxChecks={canSeeTaxChecks}
                   onApply={setFilters}
                   close={close}
@@ -806,6 +831,7 @@ export function SellersList({
         panel: (close) => (
           <SellersColumnsPanel
             columns={columns}
+            canSeeRates={canSeeRates}
             canSeeTaxChecks={canSeeTaxChecks}
             onSave={saveColumns}
             close={close}
