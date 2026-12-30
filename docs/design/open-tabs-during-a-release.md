@@ -16,7 +16,13 @@ build no longer has. Rules for the panels and the buyer site:
 - **A part loaded later must not take the page down.** A `lazy` component inside a page with a form
   needs a substitute for a failed load, else the error page replaces the form and what was typed.
   Example: `apps/web/src/delivery/delivery-map.tsx` falls back to the drawn map.
+- **A refresh nobody asked for must not lose typed text.** Next.js turns `router.refresh()` into a full page
+  load when the server runs another build or does not answer. `SafeRefresh`
+  (`packages/ui/src/release/safe-refresh.tsx`), around every signed-in panel page and the whole buyer site,
+  asks `/api/build` first when a form has unsaved changes or a changed field is still on the page. On another
+  build the page stays and a notice offers Reload page. Code goes on calling `router.refresh()` as always.
+- **Try again reads the server again.** An `error.tsx` hands Next's `retry` to `retryRoute`, not `reset`, which
+  only draws the same failed answer again.
 
-Still open: Next.js loads the whole page again when a link is followed or `router.refresh()` runs in a
-tab of an older build. A form with `useUnsavedChangesGuard` makes the browser ask first; other typed text
-on the page is lost (`FE-20261230-refresh-reloads-old-tabs`).
+Not covered: a link or a `router.push` in an old tab loads the new page in full. That is the reader's own
+move, and `useUnsavedChangesGuard` asks first. The agent portal has no `SafeRefresh`.

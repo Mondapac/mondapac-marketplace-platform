@@ -5651,6 +5651,11 @@
     "loading": "Loading the page",
     "loading-page": "Loading {page}",
     "slow": "Still loading…",
+    "out-of-date": {
+      "title": "This page is out of date",
+      "message": "What you typed is still here. Save or copy it, then reload the page.",
+      "reload": "Reload page"
+    },
     "stalled": {
       "title": "This page is taking too long to load",
       "message": "Check your connection and try again. Nothing you saved was lost."

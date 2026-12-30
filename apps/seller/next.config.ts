@@ -36,7 +36,12 @@ export const MISSING_FILES = [
   { source: '/favicon.ico', destination: '/missing-file' },
 ];
 
+// One id per build: Next's own, and what an open tab compares with the server's (app/api/build).
+const buildId = process.env.GIT_SHA ?? process.env.SOURCE_VERSION ?? Date.now().toString(36);
+
 const config: NextConfig = {
+  generateBuildId: () => buildId,
+  env: { NEXT_PUBLIC_BUILD_ID: buildId },
   transpilePackages: [
     '@mondapac/ui',
     '@mondapac/panel-server',

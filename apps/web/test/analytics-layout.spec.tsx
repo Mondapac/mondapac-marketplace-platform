@@ -40,6 +40,9 @@ vi.mock('next/headers', () => ({
       }),
     ),
 }));
+vi.mock('../src/errors/safe-refresh.tsx', () => ({
+  SafeRefresh: ({ children }: { children: unknown }) => children,
+}));
 vi.mock('../src/shell/store-shell.tsx', () => ({
   StoreShell: (props: { children: unknown; analyticsAvailable?: boolean }) => {
     request.shell = props;
