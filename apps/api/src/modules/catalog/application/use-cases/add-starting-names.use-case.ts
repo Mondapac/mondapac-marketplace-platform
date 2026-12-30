@@ -39,6 +39,7 @@ import type {
 } from '../ports/attribute-admin.reader';
 import type { AttributeDefinitionStore } from '../ports/attribute-definition.store';
 import type { AttributeRelaxationStore } from '../ports/attribute-relaxation.store';
+import type { CertificateWords } from '../ports/certificate-words';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
 import type { CategoryEditStore } from '../ports/category-edit.store';
 import {
@@ -56,7 +57,7 @@ export interface AddStartingNamesOutput {
   readonly attributes: number;
   /** Names the claim-text check found a certificate's word in: they are not written. */
   readonly refused: number;
-  /** An admin saved one of them during the run, or a second admin still decides about it: a later run does it. */
+  /** An admin saved one of them during the run, or a second admin still decides about it, or the words of the certificates are not there: a later run does it. */
   readonly waiting: number;
 }
 
@@ -68,6 +69,7 @@ export type AddStartingNamesFailure =
 export interface AddStartingNamesDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly startingNames: StartingNamesSource;
+  readonly certificateWords: CertificateWords;
   readonly namesOnceGiven: NamesOnceGiven;
   readonly store: CategoryEditStore;
   readonly attributeStore: AttributeDefinitionStore;
@@ -103,8 +105,8 @@ interface Catalogue {
  * and an entry gets one only when its English is still the English the name was written for, the
  * Market has the language, and the entry never had a name in it: what a person wrote, changed or
  * took away stays. Each name passes the claim-text check as the system, which cannot answer for a
- * language before every certificate type has its words in it; then nothing is written and the next
- * run tries again. A name with a certificate's word in it is left out. An entry gets all its
+ * language before every certificate type has its words in it: this asks certification to write them
+ * first, and a language that still lacks some waits for a later run. A name with a certificate's word in it is left out. An entry gets all its
  * languages in one revision, whose author is the seed. Safe to run again and beside another worker.
  */
 export class AddStartingNames extends UseCase<
@@ -147,7 +149,14 @@ export class AddStartingNames extends UseCase<
     const found = await this.#gaps(market, names, locales.default);
     if (!found.ok) return found;
     if (found.value.length === 0) return ok(nothing);
-    const clean = await this.#clean(context, found.value);
+    // The certificates get their words first: without them no text of the language can be checked.
+    const checkable = new Set<string>();
+    for (const language of new Set(found.value.map(({ entry }) => entry.language))) {
+      if (await this.deps.certificateWords.ready(context, language)) checkable.add(language);
+    }
+    const gaps = found.value.filter(({ entry }) => checkable.has(entry.language));
+    if (gaps.length === 0) return err({ code: 'seed.claim-text-unavailable' });
+    const clean = await this.#clean(context, gaps);
     if (!clean.ok) return clean;
     const words = new Map(clean.value.map((gap) => [namedEntryKey(gap.entry), gap.text]));
     const languages = names.map(({ language }) => language);
@@ -156,8 +165,8 @@ export class AddStartingNames extends UseCase<
     return ok({
       categories: categories.written,
       attributes: attributes.written,
-      refused: found.value.length - clean.value.length,
-      waiting: categories.waiting + attributes.waiting,
+      refused: gaps.length - clean.value.length,
+      waiting: categories.waiting + attributes.waiting + found.value.length - gaps.length,
     });
   }
 

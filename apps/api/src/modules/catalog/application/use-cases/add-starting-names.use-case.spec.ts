@@ -75,6 +75,8 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
       readonly onceGiven?: readonly string[];
       /** Refs with an open System request. */
       readonly underReview?: readonly string[];
+      /** Languages whose certificates lack a word. */
+      readonly withoutWords?: readonly string[];
       readonly rice?: readonly CategoryText[];
       readonly sizeName?: string;
     } = {},
@@ -174,6 +176,10 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
         run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
       } as unknown as UnitOfWork,
       startingNames: { forMarket: () => [named('fa'), named('zh')] },
+      certificateWords: {
+        ready: (_context: unknown, language: string) =>
+          Promise.resolve(options.withoutWords?.includes(language) !== true),
+      },
       namesOnceGiven: { read: () => Promise.resolve(new Set(options.onceGiven ?? [])) },
       store,
       attributeStore,
@@ -282,6 +288,21 @@ describe.each(TEST_MARKETS)('AddStartingNames in market %s', (code) => {
     expect(await run(built)).toEqual({ categories: 0, attributes: 0, refused: 0, waiting: 0 });
     expect(built.checked).toHaveLength(asked);
     expect(built.store.revisions).toHaveLength(2);
+  });
+
+  it('waits with a language whose certificates have no words yet, and writes the others', async () => {
+    const built = build({ withoutWords: ['fa'] });
+    const first = await run(built);
+    expect(first).toMatchObject({ categories: 2, attributes: 1, refused: 0 });
+    expect(first.waiting).toBeGreaterThan(0);
+    expect(built.attribute().names).toEqual({ [base]: 'Size', zh: 'size zh' });
+    expect(built.checked.every(({ locale }) => locale === 'zh')).toBe(true);
+    const none = build({ withoutWords: ['fa', 'zh'] });
+    expect(await none.useCase.execute(system(), {})).toMatchObject({
+      ok: false,
+      error: { code: 'seed.claim-text-unavailable' },
+    });
+    expect(none.store.revisions).toEqual([]);
   });
 
   it('writes only the languages the Market has', async () => {

@@ -77,12 +77,14 @@ import {
   CertificationSellerCertificateTypes,
   SellersMemberCultures,
 } from './culture-visibility-sources';
+import { CERTIFICATE_WORDS, type CertificateWords } from '../application/ports/certificate-words';
 import { CLAIM_TERM_LOCALES, type ClaimTermLocales } from '../application/ports/claim-term-locales';
 import {
   ATTRIBUTE_DEFINITION_STORE,
   type AttributeDefinitionStore,
 } from '../application/ports/attribute-definition.store';
 import { FEATURE_SET_STORE, type FeatureSetStore } from '../application/ports/feature-set.store';
+import { CertificationCertificateWords } from './certification-certificate-words';
 import { CertificationClaimTermLocales } from './certification-claim-term-locales';
 import { CertificationCategoryRetirement } from './certification-category-retirement';
 import {
@@ -994,6 +996,12 @@ export const catalogProviders: readonly Provider[] = [
     inject: [CERTIFICATION_FACADE],
     useFactory: (certification: CertificationFacade): ClaimTermLocales =>
       new CertificationClaimTermLocales(certification),
+  },
+  {
+    provide: CERTIFICATE_WORDS,
+    inject: [CERTIFICATION_FACADE],
+    useFactory: (certification: CertificationFacade): CertificateWords =>
+      new CertificationCertificateWords(certification),
   },
   {
     provide: ATTRIBUTE_DEFINITION_STORE,

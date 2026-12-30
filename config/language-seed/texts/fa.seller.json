@@ -5895,7 +5895,7 @@
 "679c02dcd2ba":"فیجی",
 "69d0a7b84cd1":"بنین",
 "6b615adb1300":"کلمبیا",
-"6ca461daa607":"{moment, select, scheduled {از {day}، <strong>کمیسیون</strong> شما برای {count, plural, one {# محصول} other {# محصول}} که اکنون در {category} است از {from} به {to} تغییر می‌کند} cancelled {تغییر <strong>کمیسیون</strong> برای {count, plural, one {# محصول} other {# محصول}} در {day} لغو شد. همان {from} می‌ماند} other {<strong>کمیسیون</strong> شما برای بعضی محصولات تغییر کرد}}",
+"6ca461daa607":"{moment, select, scheduled {از {day}، <strong>کمیسیون</strong> شما برای {count, plural, one {# محصول} other {# محصول}} که اکنون در {category} است از {from} به {to} تغییر می‌کند} cancelled {تغییر <strong>کمیسیون</strong> برای {count, plural, one {# محصول} other {# محصول}} که قرار بود در {day} انجام شود لغو شد. همان {from} می‌ماند} other {<strong>کمیسیون</strong> شما برای بعضی محصولات تغییر کرد}}",
 "6e1b50953971":"{value} واحد درصد",
 "6e49e65081b2":"تایلند",
 "6f189bf077b6":"قرقیزستان",

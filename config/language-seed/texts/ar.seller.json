@@ -5910,7 +5910,7 @@
 "679c02dcd2ba":"فيجي",
 "69d0a7b84cd1":"بنين",
 "6b615adb1300":"كولومبيا",
-"6ca461daa607":"{moment, select, scheduled {اعتبارًا من {day}، تتغير <strong>عمولتك</strong> على {count, plural, zero {# منتج} one {منتج واحد} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}} ضمن {category} الآن من {from} إلى {to}} cancelled {أُلغي تغيير <strong>العمولة</strong> على {count, plural, zero {# منتج} one {منتج واحد} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}} في {day}. تبقى {from}} other {تغيّرت <strong>عمولتك</strong> على بعض المنتجات}}",
+"6ca461daa607":"{moment, select, scheduled {اعتبارًا من {day}، تتغير <strong>عمولتك</strong> على {count, plural, zero {# منتج أصبح} one {منتج واحد أصبح} two {منتجين أصبحا} few {# منتجات أصبحت} many {# منتجًا أصبح} other {# منتج أصبح}} ضمن {category} من {from} إلى {to}} cancelled {أُلغي تغيير <strong>العمولة</strong> على {count, plural, zero {# منتج} one {منتج واحد} two {منتجين} few {# منتجات} many {# منتجًا} other {# منتج}} في {day}. تبقى {from}} other {تغيّرت <strong>عمولتك</strong> على بعض المنتجات}}",
 "6e1b50953971":"{value} نقطة مئوية",
 "6e49e65081b2":"تايلاند",
 "6f189bf077b6":"قيرغيزستان",

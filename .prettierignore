@@ -16,6 +16,9 @@ config/service-area-boundaries/
 config/postal-areas/*/
 config/council-areas/*/
 config/market-map/
+# Written by scripts/translation, one text a line
+config/language-seed/texts/
+config/catalog-seed/names/
 test/fixtures/market-map/
 apps/admin/public/market-map/
 Dockerfile

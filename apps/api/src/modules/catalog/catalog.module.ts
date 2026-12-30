@@ -131,6 +131,7 @@ import {
 } from './application/ports/attribute.repository';
 import { ATTRIBUTE_SEED } from './application/ports/attribute-seed';
 import { NAMES_ONCE_GIVEN, STARTING_NAMES_SOURCE } from './application/ports/starting-names';
+import { CERTIFICATE_WORDS } from './application/ports/certificate-words';
 import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
@@ -1030,6 +1031,7 @@ const PORT = {
   attributes: ATTRIBUTE_REPOSITORY,
   attributeSeed: ATTRIBUTE_SEED,
   startingNames: STARTING_NAMES_SOURCE,
+  certificateWords: CERTIFICATE_WORDS,
   namesOnceGiven: NAMES_ONCE_GIVEN,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
@@ -4819,6 +4821,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     useCaseProvider(AddStartingNames, {
       unitOfWork: true,
       startingNames: true,
+      certificateWords: true,
       namesOnceGiven: true,
       store: true,
       attributeStore: true,
