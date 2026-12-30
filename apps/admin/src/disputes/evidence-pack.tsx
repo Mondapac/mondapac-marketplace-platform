@@ -1,8 +1,9 @@
 'use client';
 
-import { BackLink, LoadError, PageHeader, countryName } from '@mondapac/ui';
+import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCountries } from '../shared/code-words.ts';
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
 import { DocumentActions } from '../orders/document-actions.tsx';
@@ -144,6 +145,7 @@ function Pack({
   const t = useTranslations('disputes.pack');
   const td = useTranslations('disputes');
   const to = useTranslations('orders');
+  const countries = useCountries();
   const reasonText = useReasonText();
   const locale = useLocale();
   const { dispute, receipt, buyer, deliveries, emails, sellerAnswers } = pack;
@@ -327,7 +329,7 @@ function Pack({
                       address.line1,
                       address.line2,
                       [address.suburb, address.region, address.postcode].filter(Boolean).join(' '),
-                      countryName(address.countryCode),
+                      countries.nameOf(address.countryCode),
                     ]
                       .filter(Boolean)
                       .map((line, index) => (

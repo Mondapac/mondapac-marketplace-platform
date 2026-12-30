@@ -14,6 +14,8 @@ import sharp from 'sharp';
 import request from 'supertest';
 import { PurgeSellerDrafts } from '../../src/modules/catalog/application/use-cases/purge-seller-drafts.use-case';
 import { PurgeSellerCertificates } from '../../src/modules/certification/application/use-cases/purge-seller-certificates.use-case';
+import { AllowSellerReapply } from '../../src/modules/identity/application/use-cases/allow-seller-reapply.use-case';
+import { InviteSeller } from '../../src/modules/identity/application/use-cases/invite-seller.use-case';
 import { SeedRoles } from '../../src/modules/identity/application/use-cases/seed-roles.use-case';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
 import { LEGAL_PAGE_VERSIONS } from '../../src/modules/legal';
@@ -1602,6 +1604,19 @@ describe.each(TEST_MARKETS)('purge of abandoned applications in market %s (datab
     expect(await purge()).toMatchObject({ rejected: 0 });
     pass(2);
     expect(await purge()).toMatchObject({ rejected: 1, failed: 0 });
+    // Its access is not erased yet, and identity gives it nothing more all the same.
+    const unknown = { ok: false, error: { code: 'seller.unknown' } };
+    expect(
+      await app.get(AllowSellerReapply).execute(admin(), { sellerId, reason: 'Late' }),
+    ).toEqual(unknown);
+    expect(
+      await app.get(InviteSeller).execute(admin(), {
+        email: 'late@example.com',
+        displayName: 'Late Owner',
+        sellerId,
+        origin: 'test',
+      }),
+    ).toEqual(unknown);
     await settle();
     const left = await rowsOf(sellerId);
     expect(Object.keys(left).filter((name) => !name.startsWith('identity.'))).toEqual([

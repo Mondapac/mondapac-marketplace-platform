@@ -53,6 +53,17 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   (`a · b`, a path with ` › `, a saved filter in words) and `languageLabel` for the name of a language. `partsText` keeps
   each part and the whole in order; never `join(' · ')` when a part can be a name, a number or a date.
 
+### Words for codes (admin panel)
+
+- What the API names by a code (a field of a history or a request, an action in a seller's Activity, a permission,
+  an allergen, a courier's status, a condition) gets its word from `code-words` in `messages/en.json`, through the
+  hooks of `apps/admin/src/shared/code-words.ts` (permissions: `roles/role-name.ts`). A code without a word is
+  spelled out in English; a courier's unknown status is shown as it was sent, and the raw one is always the hint.
+- `code-words.spec.tsx` reads the lists from the API's code: a new permission, Activity action or field, kind of
+  system request, allergen or courier status fails there until it has a word.
+- Countries: `useCountries()` gives the names (`countries` in `messages/en.json`) and the options in their order.
+  The English ones stay in `packages/ui/src/data/countries.ts`. Never `Intl.DisplayNames`.
+
 ### Words of the kit
 
 - The few words a kit component shows by itself (On, Off, Loading…, the labels of a `SearchSelect`) come
@@ -68,7 +79,9 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   itself: `withPanelMessages(config, cwd, { isolateValues: true })` (`icu-messages-isolated.ts`; both
   panels use it). English and other left-to-right texts do not change. The result can hold invisible
   marks: never save it or compare it.
-  A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island.
+  A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island, also without values
+  ("7 days" would read "days 7", and a full stop would jump to the front) and with markup in it (`t.rich`). A text
+  without values that starts and ends with a letter ("Dashboard") needs no marks and gets none.
 - A message of values and signs alone (`{from} – {to}`) is one island in the direction of the page, so that it can stand in
   another sentence.
 - Use an inline `<bdi>` for a path, a code or a name in a table, not a block with `dir="ltr"`: the block moves the text to the

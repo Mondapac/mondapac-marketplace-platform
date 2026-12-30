@@ -133,10 +133,12 @@ export function BusinessForm({
     if (attend === null) return;
     const find = (selector: string) => formRef.current?.querySelector<HTMLElement>(selector);
     const target = {
-      question: () => questionRef.current,
+      // Without a question the page stays for "We couldn't match this number", which the number's field says.
+      question: () => questionRef.current ?? find('input[name="identifier"]'),
       'question-or-name': () => questionRef.current ?? find('input[name="businessName"]'),
       filled: () => filledRef.current,
-      problem: () => find('[data-form-problem]'),
+      // A refusal of values has no message at the top: the first field it stands on, as after a save.
+      problem: () => find('[data-form-problem]') ?? find('[aria-invalid="true"]'),
     }[attend.to]();
     target?.focus();
   }, [attend]);

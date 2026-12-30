@@ -1,11 +1,11 @@
 {
   "id": "FE-20261226-admin-panel-english-leftovers",
   "area": "admin",
-  "title": "Fixed English that is left in the admin panel",
-  "desc": "In a panel in another language these stay in English: the names of countries (packages/ui/src/data/countries.ts; Intl.DisplayNames has them), the status codes a courier sends, words made from a code (seller Activity, fields of a change request, allergen codes, certificate types in offer review), and the bare 404. The summary of a saved filter joined the sort field and its order with a fixed comma; parts 1 and 3 use listText now, the lists of catalogue, certificates and sellers belong to translation plan 1.5. A long word in the title of a narrow dashboard card still breaks inside the word: a wider first width would move the English cards.",
+  "title": "Small English texts that are left in the admin panel",
+  "desc": "Country names, permissions, fields and actions of a history, a request or a seller's Activity, allergens, courier statuses and the bare 404 have words in the panel's language since 30 December 2026 (apps/admin/src/shared/code-words.ts). Left: the area and place of a text on the Translations page are made from its key; a certificate type that an admin adds reads as its code in offer review, because that API sends no name (the four seeded types have texts, which people write); the name of a system page in a mega menu while its title is not read; the keys of changed parts in a certificate type or claim policy request. An untranslated English text of only short words around a Persian value, such as \"{name} is on\", still turns round, and a text of only a brand or a unit and a Persian value reads from left to right. A long word in the title of a narrow dashboard card still breaks inside the word: a wider first width would move the English cards.",
   "src": "Translation plan 1.4 and 1.6",
   "date": "2026-12-26",
-  "trig": "before the first admin panel language is published",
+  "trig": "when one of these is seen in a translated panel",
   "prio": "پایین",
   "status": "موکول"
 }

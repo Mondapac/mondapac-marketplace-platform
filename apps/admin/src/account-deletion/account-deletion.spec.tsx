@@ -300,7 +300,11 @@ describe('AccountDeletionSettingsPanel', () => {
     fireEvent.change(daysSelect(), { target: { value: '60' } });
     fireEvent.click(save());
     const dialog = dialogNamed('Change the waiting period to 60 days?');
-    expect(within(dialog).getByText('Applies to new requests only.')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'Applies to new requests only. You will be asked for a two-step code.',
+      ),
+    ).toBeTruthy();
     expect(within(dialog).getByRole('button', { name: 'Save' })).toBeTruthy();
   });
 
