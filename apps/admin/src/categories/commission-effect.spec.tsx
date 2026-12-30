@@ -6,7 +6,7 @@ import messages from '../../messages/en.json';
 
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
-import { callApi, type ApiResult } from '../api/client.ts';
+import { callApi } from '../api/client.ts';
 import { CommissionEffect, CommissionEffects } from './commission-effect.tsx';
 
 // What a move does to the commission, before the admin confirms it (ADR-0077).
@@ -33,7 +33,7 @@ const show = (from: string, to: string | null, over: { mayView?: boolean; keepsO
 
 beforeEach(() => {
   call.mockReset();
-  call.mockResolvedValue({ ok: true, status: 200, body: page } as ApiResult<unknown>);
+  call.mockResolvedValue({ ok: true, status: 200, body: page });
 });
 afterEach(cleanup);
 

@@ -1,6 +1,6 @@
 import { useLocale, useTranslations } from 'next-intl';
 import { percentInput, percentOf } from '../tax/rates.ts';
-import type { CategoriesPage, Difference } from './category-types.ts';
+import type { Difference } from './category-types.ts';
 import { typedValue } from './values.ts';
 
 /** How a category's commission compares with the general rate; `none`: it follows the category above. */
