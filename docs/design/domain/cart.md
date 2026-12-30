@@ -207,7 +207,7 @@ When a line is priced and `unitPrice ≠ priceAtAdd` (amount or currency), the l
 
 ## 7. Boundary
 
-`cart` imports only `contracts/` of `catalog`, `sellers`, `pricing`, `inventory` and `identity` (the gate and `ActorContext`; its erasure event), plus the kernel and `platform/`. Nothing imports cart except `ordering` (7.2); cart imports no `ordering` contract, so there is no cycle (A-1). No other module reads cart's tables, and cart reads no other module's tables (ADR-0008 decision 5).
+`cart` imports only `contracts/` of `catalog`, `sellers`, `pricing`, `inventory` and `identity` (the gate and `ActorContext`), plus the kernel and `platform/`. Nothing imports cart except `ordering` (7.2) and, for the account erasure, `customers` (6.7); cart imports no `ordering` contract, so there is no cycle (A-1). No other module reads cart's tables, and cart reads no other module's tables (ADR-0008 decision 5).
 
 ### 7.1 What cart needs from others
 
@@ -238,7 +238,7 @@ Named boundary rule: only `modules/ordering` imports `cart.facade` (the pattern 
 ### 7.3 Events
 
 - **Published:** none at launch (brief s6). No `cart.outbox` table until a consumer appears.
-- **Consumed:** `identity`'s customer-account erasure event (6.7). No `ordering` event (A-1 option A).
+- **Consumed:** none for an erased account (a facade call, 6.7). No `ordering` event (A-1 option A).
 
 ## 8. Market, tenant and time
 
@@ -358,7 +358,7 @@ Unique `(market_id, cart_id, offer_id, variant_id)`. The unique `(market_id, car
 
 - **catalog G2 (merged, PR #54):** CC1–CC3 accepted as ruled (CAT 9.7, 18), so Ali's A4 condition is met, as for inventory and pricing. A later change to them means a mini-review.
 - **sellers G2 (merged, PR #46) and mini-review (merged, PR #47):** SC1, SC2 and SC3 accepted (7.1); sellers slice 20 before cart slice 4.
-- **identity:** the erasure event (with CUS-03); the checked-in list of non-permission rules gains cart's entries.
+- **identity:** the checked-in list of non-permission rules gains cart's entries.
 - **platform:** `maxLineQuantity` in `MarketConfig` (the shared-file PR announced on the board); rate limiter with PostgreSQL counters (HMAC keys, fixed windows) and the trust-proxy setting, before slice 3 (Hassan); scheduler; inbox.
 - **ordering G2:** mini-review re-confirming `getCheckoutLines`, `clearPurchasedLines` and slice 5 (A-1 decided: option A); `order_clearances` retention ≥ ordering's maximum redelivery window (open); re-applying ceiling and minimum; showing `inventory.insufficient` (`not-enough`, `over-limit`) at checkout, since cart cannot see a quantity above the threshold or the per-customer cap (INV 5.1, 5.4).
 
