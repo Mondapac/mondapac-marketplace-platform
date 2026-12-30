@@ -7,7 +7,6 @@ import { ISO_COUNTRIES, ORIGIN_ATTRIBUTE } from '../../domain/iso-countries';
 import { CatalogSeedFileError, loadFileCatalogSeeds } from './file-catalog-seed';
 import { FileStartingNamesSource } from './file-starting-names';
 
-const HELD = ['food-diet', 'food-contains', 'food-may-contain', 'food-allergen-statement-complete'];
 const AU = { marketId: 'AU' as MarketId };
 
 describe('the checked-in names of the Australian catalog seed', () => {
@@ -16,14 +15,6 @@ describe('the checked-in names of the Australian catalog seed', () => {
 
   it('come in the four starting languages', () => {
     expect(names.map(({ language }) => language)).toEqual(['ar', 'fa', 'hi', 'zh']);
-  });
-
-  it('leave what a buyer with an allergy or a diet reads in English, for now', () => {
-    for (const of of names) {
-      for (const code of HELD) {
-        expect([of.attributes.has(code), of.values.has(code)]).toEqual([false, false]);
-      }
-    }
   });
 
   // A change of the seed's English must come with its names: else the language cannot be published.
@@ -42,7 +33,6 @@ describe('the checked-in names of the Australian catalog seed', () => {
         expect(name!.description?.english).toBe(own.shortDescription);
       }
       for (const { code, names: own, options } of seed.attributes['AU']!.definitions) {
-        if (HELD.includes(code)) continue;
         want(of.attributes.get(code), own['en']);
         for (const option of options) {
           want(of.values.get(code)?.get(option.code), option.labels['en']);
@@ -81,7 +71,6 @@ describe('a names file with a mistake', () => {
     categories: {},
     attributes: {},
     values: {},
-    held: [],
     review: [],
   };
 

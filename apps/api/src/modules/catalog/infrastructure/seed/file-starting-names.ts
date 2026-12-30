@@ -25,11 +25,6 @@ const file = z.strictObject({
     z.string(),
     z.record(z.string(), z.strictObject({ english: text.optional(), label: text })),
   ),
-  /**
-   * Attributes whose name and values stay in English for now: what a buyer with an allergy or a diet reads
-   * waits until the English word stands beside a translation that no person has checked.
-   */
-  held: z.array(z.string()),
   /** What a specialist human translator should look at later. */
   review: z.array(z.string()),
 });
@@ -53,9 +48,7 @@ export class FileStartingNamesSource implements StartingNamesSource {
       if (!parsed.success || `${parsed.data.market}.${parsed.data.language}.json` !== fileName) {
         throw new CatalogSeedFileError(`Names file ${fileName} is invalid or has another name`);
       }
-      const { market, language, categories, attributes, values, held } = parsed.data;
-      const given = <T>(entries: Readonly<Record<string, T>>) =>
-        Object.entries(entries).filter(([code]) => !held.includes(code));
+      const { market, language, categories, attributes, values } = parsed.data;
       const names: StartingNames = {
         language,
         categories: new Map(
@@ -72,13 +65,13 @@ export class FileStartingNamesSource implements StartingNamesSource {
           ]),
         ),
         attributes: new Map(
-          given(attributes).map(([code, entry]) => [
+          Object.entries(attributes).map(([code, entry]) => [
             code,
             { english: entry.english, text: entry.name },
           ]),
         ),
         values: new Map(
-          given(values).map(([code, labels]) => [
+          Object.entries(values).map(([code, labels]) => [
             code,
             new Map(
               Object.entries(labels).map(([value, entry]) => [

@@ -2483,7 +2483,6 @@
    }
   }
  },
- "held": ["food-diet", "food-contains", "food-may-contain", "food-allergen-statement-complete"],
  "review": [
   "category:seafood",
   "category:fish",
