@@ -24,6 +24,7 @@ const seller = (over: Partial<SellerBooks> = {}): SellerBooks => ({
   later: 0n,
   balance: 0n,
   underpaid: 0n,
+  underpaidHeld: 0n,
   liveNetted: 0n,
   unsent: 0n,
   toSend: 0n,
@@ -62,10 +63,24 @@ describe('the money owed to sellers', () => {
     expect(totalOwed(owed)).toBe(100n);
   });
 
-  it('tells what no run pays apart, outside the total', () => {
-    const owed = owedToSellers([seller({ balance: -5n, underpaid: 3n, unsent: 10n })]);
-    expect(owed).toMatchObject({ notScheduled: 8n, inPayouts: 10n, sellersOwe: 0n });
-    expect(totalOwed(owed)).toBe(10n);
+  it('adds what the platform owes beside the orders to the next payout', () => {
+    const back = { balance: -5n, underpaid: 3n, dueNow: 1n, unsent: 10n };
+    const parts = (over: Partial<SellerBooks> = {}) =>
+      owedToSellers([seller({ ...back, ...over })]);
+    expect(parts()).toEqual({ ...NOTHING_OWED, ready: 9n, inPayouts: 10n });
+    expect(parts({ sellerHeld: true })).toMatchObject({ ready: 0n, held: 9n });
+    expect(parts({ blockReason: 'zone-missing' })).toMatchObject({ ready: 0n, blocked: 9n });
+    // A payout that waits gives 6 of it back already.
+    expect(parts({ liveNetted: -6n })).toMatchObject({ ready: 3n, inPayouts: 10n });
+    // Set off against a debt first.
+    expect(parts({ balance: 4n })).toMatchObject({ ready: 0n, sellersOwe: 0n });
+    expect(neededBefore([seller(back)], NOW.add({ hours: 1 }))).toBe(9n);
+  });
+
+  it('tells apart, outside the total, what waits for a hold on a paid order', () => {
+    const owed = owedToSellers([seller({ balance: -5n, underpaid: 3n, underpaidHeld: 2n })]);
+    expect(owed).toEqual({ ...NOTHING_OWED, ready: 6n, notScheduled: 2n });
+    expect(totalOwed(owed)).toBe(6n);
   });
 
   it('needs for a run what its sellers are due and the payouts that wait for no approval', () => {

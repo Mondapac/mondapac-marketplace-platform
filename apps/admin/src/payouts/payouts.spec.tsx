@@ -276,6 +276,15 @@ describe('approve dialog', () => {
     expect(within(dialog).getByRole('button', { name: 'Approve $310.00' })).toBeTruthy();
   });
 
+  it('says what the payout gives back, never as a negative amount kept back', async () => {
+    const dialog = await open(
+      detail({ gross: aud('0'), netted: aud('-31000'), transfer: aud('31000') }),
+    );
+    const label = within(dialog).getByText('Given back: we owed the seller this');
+    expect(label.parentElement!.textContent).toContain('$310.00');
+    expect(dialog.textContent).not.toMatch(/[-−]\$310/);
+  });
+
   it('approves all parts together for their total', async () => {
     const dialog = await open(splitDetail(false, { netted: aud('15000') }));
     expect(within(dialog).getByText('$150.00')).toBeTruthy();

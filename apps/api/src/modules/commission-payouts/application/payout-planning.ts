@@ -1,5 +1,6 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import { planPayout, type PlannerItem, type PlannerResult } from '../domain/payout-planner';
+import { creditOf } from '../domain/owed-to-sellers';
 import type { BlockReason, PayoutItem } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
 import type { SellerOrderNet } from './ports/ledger.repository';
@@ -22,27 +23,62 @@ export interface SellerPlan {
   readonly hasPaid: boolean;
   /** What the seller owes the platform now, minor units. */
   readonly receivable: bigint;
+  /** What the platform owes the seller now and no hold stops, minor units. */
+  readonly credit: bigint;
 }
 
 /**
- * Who owes whom, beside the seller orders still to be paid: `receivable` is what the seller owes the
- * platform (seller orders paid for more than they are worth now, and late transfers) less what
- * payouts have already kept back; `credit` is what they kept back too much, which the platform owes
- * the seller. At most one of the two is above zero.
+ * Who owes whom beside the seller orders still to be paid, as one signed figure over all payouts. The
+ * seller owes for seller orders paid for more than they are worth now and for late transfers; the
+ * platform owes for paid ones that are worth more now. What payouts kept back so far comes off; what
+ * they gave back (a payout's `netted` below zero) comes on.
  */
+export interface Settlement {
+  /** What the seller owes; below zero, what the platform owes the seller. */
+  readonly balance: bigint;
+  /** The part the platform may owe for paid seller orders with a hold: it waits for the release. */
+  readonly onHold: bigint;
+  readonly receivable: bigint;
+  /** What the next payout gives back. At most one of the two is above zero. */
+  readonly credit: bigint;
+}
+
 export function settlementOf(
   nets: readonly SellerOrderNet[],
   position: Pick<SellerPayoutPosition, 'takenAmounts' | 'nettedTotal' | 'lateTransfers'>,
   currency: string,
-): { readonly receivable: bigint; readonly credit: bigint } {
-  let owed = position.lateTransfers.get(currency) ?? 0n;
-  for (const { sellerOrderId, net } of nets) {
-    const shortfall = (position.takenAmounts.get(sellerOrderId) ?? 0n) - net;
-    if (shortfall > 0n) owed += shortfall;
+  heldOrders: ReadonlySet<string>,
+): Settlement {
+  let balance = (position.lateTransfers.get(currency) ?? 0n) - position.nettedTotal;
+  let onHold = 0n;
+  const known = new Set(nets.map(({ sellerOrderId }) => sellerOrderId));
+  // A paid seller order the ledger does not know is worth nothing: money is given back only for what
+  // the ledger shows.
+  for (const [sellerOrderId, amount] of position.takenAmounts) {
+    if (!known.has(sellerOrderId)) balance += amount;
   }
-  const open = owed - position.nettedTotal;
-  return open > 0n ? { receivable: open, credit: 0n } : { receivable: 0n, credit: -open };
+  for (const { sellerOrderId, net } of nets) {
+    const taken = position.takenAmounts.get(sellerOrderId);
+    const over = (taken ?? 0n) - net;
+    if (over > 0n) balance += over;
+    else if (taken !== undefined) {
+      balance += over;
+      if (heldOrders.has(sellerOrderId)) onHold -= over;
+    }
+  }
+  return {
+    balance,
+    onHold,
+    receivable: balance > 0n ? balance : 0n,
+    credit: creditOf(balance, onHold),
+  };
 }
+
+/** The seller orders with an active hold of their own. */
+const heldOrdersOf = (
+  holds: readonly { readonly sellerOrderId: string | null }[],
+): ReadonlySet<string> =>
+  new Set(holds.flatMap(({ sellerOrderId }) => (sellerOrderId === null ? [] : [sellerOrderId])));
 
 /**
  * Plans the seller's payout as of `at`. Reads only; call it inside a unit (a read-only one for a
@@ -58,8 +94,6 @@ export async function planSeller(
 ): Promise<SellerPlan> {
   const nets = await deps.ledger.netBySellerOrder(market, sellerId, currency);
   const position = await deps.payouts.position(market, sellerId);
-
-  const { receivable } = settlementOf(nets, position, currency);
 
   const candidates = nets.filter(
     ({ sellerOrderId, net }) => net > 0n && !position.itemAmounts.has(sellerOrderId),
@@ -79,10 +113,12 @@ export async function planSeller(
     activeOnly: true,
     limit: HOLDS_READ_LIMIT,
   });
+  const { receivable, credit } = settlementOf(nets, position, currency, heldOrdersOf(holds));
   const plan = planPayout({
     items,
     holds: holds.map((hold) => ({ sellerOrderId: hold.sellerOrderId })),
     receivable,
+    credit,
     minimumMinor,
     now: at,
   });
@@ -100,6 +136,7 @@ export async function planSeller(
       .map(({ sellerOrderId, net }) => ({ sellerOrderId, amount: net })),
     hasPaid: position.hasPaid,
     receivable,
+    credit,
   };
 }
 

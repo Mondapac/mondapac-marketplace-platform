@@ -50,13 +50,16 @@ class PayoutSplitBody {
   total!: MoneyBody;
 }
 
+const NETTED =
+  'Kept against what the seller owes. Below zero: added, because the platform owed the seller.';
+
 class PayoutRowBody {
   @ApiProperty({ format: 'uuid' }) payoutId!: string;
   @ApiProperty({ format: 'uuid' }) sellerId!: string;
   @ApiProperty({ nullable: true, type: String }) storeName!: string | null;
   @ApiProperty({ enum: PAYOUT_STATES }) state!: string;
   @ApiProperty({ type: MoneyBody, description: 'The seller orders taken.' }) gross!: MoneyBody;
-  @ApiProperty({ type: MoneyBody, description: 'Kept against what the seller owes.' })
+  @ApiProperty({ type: MoneyBody, description: NETTED })
   netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody, description: 'What is transferred: gross less netted.' })
   transfer!: MoneyBody;
@@ -194,8 +197,8 @@ export class LateTransferBody {
   @ApiProperty({
     type: MoneyBody,
     description:
-      'What the platform owes this seller in total because payouts kept back too much; one figure ' +
-      'for the seller, not for this transfer.',
+      'What the platform owes this seller in total, beside orders not paid yet; the next payout ' +
+      'gives it back. One figure for the seller, not for this transfer.',
   })
   sellerCredit!: MoneyBody;
   @ApiProperty({
@@ -420,7 +423,7 @@ export class OwnPayoutBody {
   })
   status!: string;
   @ApiProperty({ type: MoneyBody }) gross!: MoneyBody;
-  @ApiProperty({ type: MoneyBody, description: 'Kept against what the seller owed.' })
+  @ApiProperty({ type: MoneyBody, description: NETTED })
   netted!: MoneyBody;
   @ApiProperty({ type: MoneyBody }) transfer!: MoneyBody;
   @ApiProperty({

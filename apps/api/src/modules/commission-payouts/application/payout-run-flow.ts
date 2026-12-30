@@ -522,7 +522,7 @@ async function evaluateSeller(
   }
   const plan = looked.value.plan!.plan;
   if (plan.sellerHeld) return holdOpen('payouts-paused');
-  if (plan.eligible === 0n) return advance(null);
+  if (plan.eligible === 0n && plan.transfer === 0n) return advance(null);
 
   let needsGate = false;
   const limit = transferLimit(deps, market, settings.currency);
@@ -639,7 +639,7 @@ interface FencedAnswer {
  * shows up after the quarantine must not be paid again. Until it is posted as money the seller owes,
  * nothing may be planned or sent for the seller. One that failed after all sent nothing.
  */
-async function askAboutFenced(
+export async function askAboutFenced(
   deps: PayoutDependencies,
   context: CallContext,
   sellerId: Id<'Seller'>,
@@ -1012,8 +1012,14 @@ async function whyVoid(
     );
     const gross = payouts.reduce((sum, part) => sum + part.gross, 0n);
     const approved = payouts.reduce((sum, part) => sum + part.transfer, 0n);
-    const netted = gross < fresh.receivable ? gross : fresh.receivable;
-    if (gross - netted !== approved) return 'voided.amount-changed';
+    const givenBack = approved - gross;
+    if (givenBack > 0n) {
+      // More that is owed meanwhile waits for the next payout; less, and this one pays too much.
+      if (givenBack > fresh.credit) return 'voided.amount-changed';
+    } else {
+      const netted = gross < fresh.receivable ? gross : fresh.receivable;
+      if (gross - netted !== approved) return 'voided.amount-changed';
+    }
   }
   if (payout.state === 'approved' && gate.kind === 'blocked') {
     switch (gate.reason) {

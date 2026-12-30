@@ -26,6 +26,15 @@ export interface PayoutMoney {
   readonly currency: string;
 }
 
+/** A payout's `netted` below zero: money the platform owed the seller, added to the transfer. */
+export const isGivenBack = (nettedMinor: string): boolean => nettedMinor.startsWith('-');
+
+/** What such a payout adds, as an amount above zero. */
+export const givenBack = ({ amountMinor, currency }: PayoutMoney): PayoutMoney => ({
+  amountMinor: amountMinor.replace(/^-/u, ''),
+  currency,
+});
+
 /** The platform's Stripe balance as the last payout run found it. */
 export interface PayoutFunding {
   readonly check: {
@@ -102,7 +111,7 @@ export interface LateTransfer {
   readonly postedAt: string;
   /** What Stripe took back of it. */
   readonly returned: PayoutMoney;
-  /** What the platform owes this seller in total because payouts kept back too much. */
+  /** What the platform owes this seller in total, beside orders not paid yet. */
   readonly sellerCredit: PayoutMoney;
   /** The payout account changed after the transfer was sent for, and the hold for that is active. */
   readonly accountUnderReview: boolean;

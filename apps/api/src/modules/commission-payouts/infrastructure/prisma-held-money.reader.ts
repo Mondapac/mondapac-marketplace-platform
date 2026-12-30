@@ -10,7 +10,7 @@ import {
   type SellerMoney,
 } from '../domain/held-money';
 import { isCredit, LEDGER_KINDS, type LedgerKind } from '../domain/ledger';
-import { stillOwedBy } from '../domain/owed-to-sellers';
+import { balanceLeft } from '../domain/owed-to-sellers';
 import { COUNTED_STATES, UNSENT_NETTING_STATES } from '../domain/payout';
 import { toRecord } from './prisma-payout-hold.repository';
 import { LATE_KINDS } from './prisma-payout.repository';
@@ -84,7 +84,7 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
       // As in `position`: the counted payouts as a list of their own, after the items.
       const items = await tx.commissionPayoutsPayoutItem.findMany({
         where: { marketId, sellerId, freedAt: null },
-        select: { sellerOrderId: true, amountMinor: true, payoutId: true },
+        select: { sellerId: true, sellerOrderId: true, amountMinor: true, payoutId: true },
       });
       // One read, so a payout that is just being sent is in one of the two lists, never in neither.
       const payouts = await tx.commissionPayoutsPayout.findMany({
@@ -106,6 +106,11 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
         where: { marketId, sellerId, currency, kind: { in: [...LATE_KINDS] } },
         _sum: { receivableMinor: true },
       });
+      const holds = await tx.commissionPayoutsPayoutHold.findMany({
+        where: { marketId, sellerId, releasedAt: null, sellerOrderId: { not: null } },
+        select: { sellerOrderId: true },
+      });
+      const heldOrders = new Set(holds.map((hold) => hold.sellerOrderId!));
       // What these keep back when they are sent is not taken off the seller's other money too.
       const liveNetted = nettedBy(payouts.filter(({ state }) => unsentStates.has(state)));
       const lateBySeller = new Map(late.map((row) => [row.sellerId, row._sum.receivableMinor]));
@@ -118,11 +123,11 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
       );
       const countedIds = new Set(counted.map((payout) => payout.id));
       const inPayout = new Set(items.map((item) => item.sellerOrderId));
-      const taken = new Map(
-        items
-          .filter((item) => countedIds.has(item.payoutId))
-          .map((item) => [item.sellerOrderId as OrderId, item.amountMinor]),
-      );
+      const taken = new Map<string, Map<OrderId, bigint>>(chunk.map((id) => [id, new Map()]));
+      for (const item of items) {
+        if (!countedIds.has(item.payoutId)) continue;
+        taken.get(item.sellerId)!.set(item.sellerOrderId as OrderId, item.amountMinor);
+      }
       const netted = nettedBy(counted);
 
       const isOpen = ([id, net]: [OrderId, bigint]) => net > 0n && !inPayout.has(id);
@@ -144,24 +149,23 @@ export class PrismaHeldMoneyReader implements HeldMoneyReader {
       }
       for (const id of chunk) {
         const own = [...nets.get(id)!];
+        const { balance, onHold } = settlementOf(
+          own.map(([sellerOrderId, net]) => ({ sellerOrderId, net })),
+          {
+            takenAmounts: taken.get(id)!,
+            nettedTotal: netted.get(id) ?? 0n,
+            lateTransfers: new Map([[currency, lateBySeller.get(id) ?? 0n]]),
+          },
+          currency,
+          heldOrders,
+        );
         answer.set(id, {
           open: own.filter(isOpen).map(([sellerOrderId, net]): OpenMoney => ({
             sellerOrderId,
             net,
             eligibleAt: eligibleAt.get(sellerOrderId) ?? null,
           })),
-          receivable: stillOwedBy(
-            settlementOf(
-              own.map(([sellerOrderId, net]) => ({ sellerOrderId, net })),
-              {
-                takenAmounts: taken,
-                nettedTotal: netted.get(id) ?? 0n,
-                lateTransfers: new Map([[currency, lateBySeller.get(id) ?? 0n]]),
-              },
-              currency,
-            ).receivable,
-            liveNetted.get(id) ?? 0n,
-          ),
+          balance: balanceLeft(balance, liveNetted.get(id) ?? 0n, onHold),
         });
       }
     }

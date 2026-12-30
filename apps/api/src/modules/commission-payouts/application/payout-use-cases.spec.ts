@@ -402,6 +402,108 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(next).toMatchObject({ netted: 10000n, transfer: 10000n });
     });
 
+    describe('money the platform owes beside the orders', () => {
+      const rows = () => [...payouts.rows.values()].filter((row) => row.id !== id<'Payout'>(0x900));
+      const nextWeek = () => clock.advance(Temporal.Duration.from({ hours: 192 }));
+
+      it('is added to the next payout, once, when a paid order is worth more now', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await addOrder(ORDER_1, 20000n);
+        await run();
+        expect(only()).toMatchObject({ gross: 20000n, netted: -6000n, transfer: 26000n });
+        expect(payments.instructed.map((call) => call.amountMinor)).toEqual([26000n]);
+        nextWeek();
+        await run();
+        expect(rows()).toHaveLength(1);
+        // Worth less again: now the seller owes what was added and the rest.
+        ledger.set(SELLER_A, PRIOR_ORDER, 9000n);
+        await addOrder(ORDER_2, 20000n);
+        nextWeek();
+        await run();
+        expect(rows()[1]).toMatchObject({ gross: 20000n, netted: 7000n, transfer: 13000n });
+      });
+
+      it('goes out alone when no order is due, without an invoice for a commission', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await run();
+        const payout = only();
+        expect(payout).toMatchObject({ gross: 0n, netted: -6000n, transfer: 6000n });
+        payments.transfers.set(payout.id, {
+          instructionKey: payout.id,
+          state: 'executed',
+          transferExecutionId: TRANSFER,
+          amountMinor: 6000n,
+          currency: fixture.currency,
+        });
+        await reconcile();
+        expect(only().state).toBe('paid');
+        expect(documents.invoices).toEqual([]);
+      });
+
+      it('waits below the minimum, and passes every check of a payout', async () => {
+        await addSeller();
+        await makeAuto(10000n, 10000n + fixture.minimum - 1n);
+        await run();
+        expect((await cursor()).blockReason).toBe('below-minimum');
+        ledger.set(SELLER_A, PRIOR_ORDER, 16000n);
+        nextWeek();
+        payments.ready.delete(SELLER_A);
+        await run();
+        expect((await cursor()).blockReason).toBe('account-not-ready');
+        payments.ready.add(SELLER_A);
+        await hold('seller-suspended', null);
+        nextWeek();
+        await run();
+        expect(rows()).toEqual([]);
+      });
+
+      it('stays back while the paid order it is owed for has a hold, and is no debt either', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await addOrder(ORDER_1, 20000n);
+        await hold('dispute', PRIOR_ORDER);
+        await run();
+        expect(only()).toMatchObject({ netted: 0n, transfer: 20000n });
+      });
+
+      it('is set off against what the seller owes for another order', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        // Never paid, and refunded beyond its worth.
+        ledger.set(SELLER_A, ORDER_2, -8000n);
+        await addOrder(ORDER_1, 20000n);
+        await run();
+        expect(only()).toMatchObject({ netted: 2000n, transfer: 18000n });
+      });
+
+      it('voids an approved payout that would give back more than is owed now, not one that gives less', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        stores.sellerSettings.put(market, SELLER_A, { 'payout-approval': 1 }, T0);
+        await run();
+        const approve = (payout: Payout) =>
+          new ApprovePayout(gate, deps).execute(admin, {
+            payoutId: payout.id,
+            amountMinor: payout.transfer.toString(),
+          });
+        must(await approve(only()));
+        ledger.set(SELLER_A, PRIOR_ORDER, 15000n);
+        clock.advance(Temporal.Duration.from({ minutes: 15 }));
+        await run();
+        expect(rows()).toMatchObject([
+          { state: 'voided', outcomeCode: 'voided.amount-changed' },
+          { state: 'awaiting-approval', transfer: 5000n },
+        ]);
+        must(await approve(rows()[1]!));
+        ledger.set(SELLER_A, PRIOR_ORDER, 17000n);
+        clock.advance(Temporal.Duration.from({ minutes: 15 }));
+        await run();
+        expect(rows()[1]).toMatchObject({ state: 'instructed', transfer: 5000n });
+      });
+    });
+
     it('moves the cursor but keeps the money when it is below the minimum', async () => {
       await addSeller();
       await makeAuto(10000n);
@@ -1323,6 +1425,45 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(summary).toMatchObject({ asked: 1, instructed: 1 });
       expect(payments.instructed.map((call) => call.instructionKey)).toEqual([payout.id]);
       expect(only().state).toBe('instructed');
+    });
+
+    it('makes no first call while an earlier given-up transfer is in doubt, or cannot be asked about', async () => {
+      const payout = await instructing();
+      payments.instructed.length = 0;
+      const items = [{ sellerOrderId: ORDER_2, amount: 9000n }];
+      const lost: Payout = {
+        ...openPayout({
+          id: id<'Payout'>(0x8ff),
+          sellerId: SELLER_A,
+          currency: fixture.currency,
+          items,
+          netted: 0n,
+          approvalMode: 'AUTO',
+          firstPayout: false,
+          minimum: fixture.minimum,
+          slotAt: T0,
+          now: T0,
+        }),
+        state: 'not-sent',
+        outcomeCode: 'payout-unwound',
+      };
+      await payouts.insert(market, lost, items);
+      lookupIs(lost, 'executed', PRIOR_TRANSFER);
+      expect(await reconcile()).toMatchObject({ waiting: 1, instructed: 0 });
+      expect(payments.instructed).toEqual([]);
+      const lookup = payments.lookup.bind(payments);
+      const asked = jest
+        .spyOn(payments, 'lookup')
+        .mockImplementation((context, keys) =>
+          keys.includes(lost.id) ? Promise.resolve('unavailable') : lookup(context, keys),
+        );
+      expect(await reconcile()).toMatchObject({ waiting: 1, instructed: 0 });
+      asked.mockRestore();
+      expect(payments.instructed).toEqual([]);
+      // It sent nothing after all: the call is made.
+      lookupIs(lost, 'abandoned');
+      expect(await reconcile()).toMatchObject({ instructed: 1 });
+      expect(payments.instructed.map((call) => call.instructionKey)).toEqual([payout.id]);
     });
 
     it('re-checks the seller before it makes the first call itself, and unwinds if it fails', async () => {

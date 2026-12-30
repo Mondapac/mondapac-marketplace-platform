@@ -163,6 +163,8 @@ export class PrismaPayoutRepository implements PayoutRepository {
         limitMinor: payout.split?.limit ?? null,
       },
     });
+    // A payout that only gives back what the seller is owed has no seller orders.
+    if (items.length === 0) return;
     await tx.commissionPayoutsPayoutItem.createMany({
       data: items.map((item) => ({
         marketId: market.marketId,

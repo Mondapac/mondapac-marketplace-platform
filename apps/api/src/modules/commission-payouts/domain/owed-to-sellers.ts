@@ -19,11 +19,16 @@ export interface SellerBooks {
   readonly dueNow: bigint;
   readonly dueBySlot: bigint;
   readonly later: bigint;
-  /** What the seller owes less what payouts kept back. Below zero: they kept back too much. */
+  /**
+   * What the seller owes less what payouts kept back, before `underpaid`. Below zero: they kept back
+   * too much.
+   */
   readonly balance: bigint;
   /** What paid seller orders are worth more now than was paid for them. */
   readonly underpaid: bigint;
-  /** What payouts that are not sent yet will keep back. */
+  /** The part of `underpaid` on seller orders with a hold of their own. */
+  readonly underpaidHeld: bigint;
+  /** What payouts that are not sent yet will keep back; what they give back counts below zero. */
   readonly liveNetted: bigint;
   /** The transfers of the payouts not sent yet, and of those that wait for no approval. */
   readonly unsent: bigint;
@@ -44,8 +49,8 @@ export interface OwedToSellers {
   /** What sellers owe the platform beyond their own money here. Never taken off the others. */
   readonly sellersOwe: bigint;
   /**
-   * Owed to sellers, but in no part above, as no run pays it: payouts kept back too much, or a paid
-   * order is worth more now.
+   * Owed to sellers, but in no part above: a paid order is worth more now and has a hold. It goes out
+   * in the first payout after the release.
    */
   readonly notScheduled: bigint;
 }
@@ -65,15 +70,26 @@ const atLeastZero = (amount: bigint): bigint => (amount > 0n ? amount : 0n);
 export const isBlocked = (reason: string | null): boolean =>
   (BLOCKED_REASONS as readonly (string | null)[]).includes(reason);
 
+/** What the next payout gives back of a balance below zero: all but what waits for a hold. */
+export const creditOf = (balance: bigint, onHold: bigint): bigint => atLeastZero(-balance - onHold);
+
 /**
- * What the seller still owes: the payouts not sent yet keep a part of it back, so that part is not
- * taken off the seller's other money too.
+ * The balance the payouts not sent yet leave: what they keep back is not taken off the seller's
+ * other money too, and what they give back is not owed twice. Below zero without what waits for a
+ * hold.
  */
-export const stillOwedBy = (balance: bigint, liveNetted: bigint): bigint =>
-  atLeastZero(balance - liveNetted);
+export const balanceLeft = (balance: bigint, liveNetted: bigint, onHold: bigint): bigint => {
+  const left = balance - liveNetted;
+  return left > 0n ? left : -creditOf(left, onHold);
+};
+
+const balanceOf = (seller: SellerBooks): bigint =>
+  balanceLeft(seller.balance - seller.underpaid, seller.liveNetted, seller.underpaidHeld);
 
 function owedToSeller(seller: SellerBooks): OwedToSellers {
-  let owes = stillOwedBy(seller.balance, seller.liveNetted);
+  const balance = balanceOf(seller);
+  const credit = atLeastZero(-balance);
+  let owes = atLeastZero(balance);
   const less = (amount: bigint): bigint => {
     const left = atLeastZero(amount - owes);
     owes = atLeastZero(owes - amount);
@@ -82,19 +98,19 @@ function owedToSeller(seller: SellerBooks): OwedToSellers {
   const { dueNow, dueBySlot, later } = seller;
   const parts = { ready: 0n, waiting: 0n, held: seller.heldOrders, blocked: 0n };
   if (seller.sellerHeld) {
-    parts.held += less(dueNow + dueBySlot + later);
+    parts.held += less(dueNow + dueBySlot + later) + credit;
   } else if (isBlocked(seller.blockReason)) {
-    parts.blocked = less(dueNow);
+    parts.blocked = less(dueNow) + credit;
     parts.waiting = less(dueBySlot + later);
   } else {
-    parts.ready = less(dueNow + dueBySlot);
+    parts.ready = less(dueNow + dueBySlot) + credit;
     parts.waiting = less(later);
   }
   return {
     ...parts,
     inPayouts: seller.unsent,
     sellersOwe: owes,
-    notScheduled: atLeastZero(-seller.balance) + seller.underpaid,
+    notScheduled: atLeastZero(seller.underpaid + seller.liveNetted - seller.balance) - credit,
   };
 }
 
@@ -128,9 +144,7 @@ export function neededBefore(sellers: readonly SellerBooks[], before: Temporal.I
     ) {
       continue;
     }
-    needed += atLeastZero(
-      seller.dueNow + seller.dueBySlot - stillOwedBy(seller.balance, seller.liveNetted),
-    );
+    needed += atLeastZero(seller.dueNow + seller.dueBySlot - balanceOf(seller));
   }
   return needed;
 }
