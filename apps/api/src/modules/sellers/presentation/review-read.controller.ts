@@ -194,6 +194,14 @@ export class ReviewReadController {
     return {
       ...view,
       steps: view.steps.map((step) => ({ ...step })),
+      reminders:
+        view.reminders === null
+          ? null
+          : {
+              sentCount: view.reminders.sentCount,
+              lastSentAt: view.reminders.lastSentAt.toString(),
+              stopped: view.reminders.stoppedAt !== null,
+            },
       createdAt: view.createdAt.toString(),
       lastChangedAt: view.lastChangedAt.toString(),
     };

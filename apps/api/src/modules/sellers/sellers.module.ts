@@ -530,6 +530,21 @@ import { PurgeAreaWaiting } from './application/use-cases/purge-area-waiting.use
 import { RequestAreaWaiting } from './application/use-cases/request-area-waiting.use-case';
 import { SendAreaWaitingConfirmation } from './application/use-cases/send-area-waiting-confirmation.use-case';
 import { AreaWaitingController } from './presentation/area-waiting.controller';
+import {
+  APPLICATION_REMINDER_POLICY,
+  APPLICATION_REMINDER_STORE,
+  REMINDER_STOP_TOKENS,
+} from './application/ports/application-reminders';
+import { RemindUnfinishedApplications } from './application/use-cases/remind-unfinished-applications.use-case';
+import { SendApplicationReminder } from './application/use-cases/send-application-reminder.use-case';
+import { SendApplicationReminderMail } from './application/use-cases/send-application-reminder-mail.use-case';
+import { StopApplicationReminders } from './application/use-cases/stop-application-reminders.use-case';
+import {
+  AdminApplicationReminderController,
+  StopApplicationRemindersController,
+} from './presentation/application-reminder.controller';
+import { remindUnfinishedApplicationsJob } from './presentation/jobs/remind-unfinished-applications.job';
+import { applicationReminderMailSubscriptions } from './presentation/subscribers/application-reminder-mail.subscriptions';
 import { areaWaitingJobs } from './presentation/jobs/area-waiting.jobs';
 import { areaWaitingConfirmationSubscriptions } from './presentation/subscribers/area-waiting-confirmation.subscriptions';
 import { OnboardingAreaController } from './presentation/onboarding-area.controller';
@@ -621,6 +636,9 @@ const PORT = {
   waiting: AREA_WAITING_STORE,
   waitingSecrets: AREA_WAITING_SECRETS,
   waitingPolicy: AREA_WAITING_POLICY,
+  reminders: APPLICATION_REMINDER_STORE,
+  reminderPolicy: APPLICATION_REMINDER_POLICY,
+  stopTokens: REMINDER_STOP_TOKENS,
   draftWork: SELLER_DRAFT_WORK,
   accessEraser: SELLER_ACCESS_ERASER,
   listEraser: SELLER_LIST_ERASER,
@@ -738,6 +756,15 @@ function useCaseProvider<D, U>(
       new type(gate, Object.fromEntries(names.map((name, index) => [name, values[index]])) as D),
   };
 }
+
+/** What the reminders of an unfinished application read (seller sign-up journey PR 4.1). */
+const REMINDER_READ_PORTS = {
+  unitOfWork: true,
+  files: true,
+  reminders: true,
+  policy: true,
+  onboardingAreas: true,
+} as const;
 
 /** The ports of the three area saves (ADR-0060 phase 3). */
 const SERVICE_AREA_EDITOR_PORTS = {
@@ -972,6 +999,8 @@ const REVIEW_DECISION_PORTS = {
     PublicStoreController,
     OnboardingAreaController,
     AreaWaitingController,
+    AdminApplicationReminderController,
+    StopApplicationRemindersController,
     PublicStoreImageController,
     StoreProfileController,
   ],
@@ -1508,6 +1537,7 @@ const REVIEW_DECISION_PORTS = {
     }),
     // The admin seller page of a seller with no submission yet: no business detail opened.
     useCaseProvider(DraftProgressRead, {
+      reminders: true,
       unitOfWork: true,
       files: true,
       revisions: true,
@@ -2116,6 +2146,48 @@ const REVIEW_DECISION_PORTS = {
       'sellers',
       [SendAreaWaitingConfirmation],
       (mail: SendAreaWaitingConfirmation) => areaWaitingConfirmationSubscriptions(mail),
+    ),
+    // The reminders of unfinished applications (seller sign-up journey PR 4.1).
+    useCaseProvider(RemindUnfinishedApplications, {
+      ...REMINDER_READ_PORTS,
+      reminderPolicy: true,
+      accessReader: true,
+      outbox: true,
+      clock: true,
+    }),
+    useCaseProvider(SendApplicationReminderMail, {
+      ...REMINDER_READ_PORTS,
+      reminderPolicy: true,
+      accessReader: true,
+      stopTokens: true,
+      contacts: true,
+      transport: true,
+      mailTexts: true,
+      mailPolicy: true,
+    }),
+    useCaseProvider(SendApplicationReminder, {
+      ...REMINDER_READ_PORTS,
+      reminderPolicy: true,
+      accessReader: true,
+      outbox: true,
+      audit: true,
+      clock: true,
+    }),
+    useCaseProvider(StopApplicationReminders, {
+      unitOfWork: true,
+      reminders: true,
+      stopTokens: true,
+      clock: true,
+    }),
+    registerJobsFrom(
+      'sellers',
+      [RemindUnfinishedApplications],
+      (remind: RemindUnfinishedApplications) => [remindUnfinishedApplicationsJob(remind)],
+    ),
+    registerSubscriptionsFrom(
+      'sellers',
+      [SendApplicationReminderMail],
+      (mail: SendApplicationReminderMail) => applicationReminderMailSubscriptions(mail),
     ),
     useCaseProvider(FormDescriptorsRead, {
       addressFormats: true,

@@ -656,6 +656,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['changed_at', 'closed_reason', 'version'],
     },
     // Requests to accept the Seller terms (lawyer's answer 10): what the seller was told never changes.
+    // Seller sign-up PR 4.1; a trigger lets only the purge delete a row.
+    'sellers.application_reminders': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: ['last_sent_at', 'sent_count', 'stopped_at'],
+    },
     'sellers.terms_requests': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

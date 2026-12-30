@@ -69,6 +69,7 @@ import {
   COURIER_SWITCH_CODES,
   MAIL_SENDING_CODE,
   SELLER_REGISTER_LOOKUP_CODE,
+  SELLER_REMINDERS_CODE,
   SELLER_SIGN_UP_CODE,
   SETTING_DEFINITIONS,
   TAX_CONTROL_CODES,
@@ -837,6 +838,8 @@ export async function revertSetting(
   if (definition.code === SELLER_SIGN_UP_CODE && restore === 'on') return 'not-permitted';
   // An outside service is asked only after its page's key and a fresh two-step code; off goes ahead.
   if (definition.code === SELLER_REGISTER_LOOKUP_CODE && restore === 'on') return 'not-permitted';
+  // Mail to sellers starts only on its page; stopping it goes ahead.
+  if (definition.code === SELLER_REMINDERS_CODE && restore === 'on') return 'not-permitted';
   // The same for a courier, whose deliveries cost money.
   if (COURIER_SWITCH_CODES.includes(definition.code) && restore === 'on') return 'not-permitted';
   // Sending through an outside service starts only on its own page, with the check that it is ready.

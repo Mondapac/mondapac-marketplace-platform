@@ -166,6 +166,7 @@ model SellersSellerFile {
   taxProfile                     SellersSellerTaxProfile?
   storeProfile                   SellersStoreProfile?
   registerChecks                 SellersRegisterCheck[]
+  reminders                      SellersApplicationReminders?
   registerCheckLog               SellersRegisterCheckLog[]
   identifierClaim                SellersIdentifierClaim?
   adminFlags                     SellersAdminFlag[]
@@ -1456,5 +1457,24 @@ model SellersTermsRequest {
   @@index([marketId, sellerId, askedAt])
   /// Unique, partial (hand-written): (market_id, seller_id) WHERE accepted_at IS NULL AND closed_at IS NULL.
   @@map("terms_requests")
+  @@schema("sellers")
+}
+
+/// The reminders of an unfinished application (seller sign-up journey PR 4.1; data design 3.17): one row
+/// from the first reminder on. The CHECKs, the grants and the trigger that lets only the purge delete a
+/// row are hand-written in the migration.
+model SellersApplicationReminders {
+  sellerId   String            @id @map("seller_id") @db.Uuid
+  marketId   String            @map("market_id") @db.VarChar(8)
+  tenantId   String            @map("tenant_id")
+  /// 1 to 3, the ones an admin sent included.
+  sentCount  Int               @map("sent_count") @db.SmallInt
+  lastSentAt DateTime          @map("last_sent_at") @db.Timestamptz(6)
+  /// When the seller asked for no more; never cleared.
+  stoppedAt  DateTime?         @map("stopped_at") @db.Timestamptz(6)
+  file       SellersSellerFile @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@unique([marketId, sellerId])
+  @@map("application_reminders")
   @@schema("sellers")
 }

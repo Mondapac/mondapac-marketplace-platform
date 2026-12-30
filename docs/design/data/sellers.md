@@ -648,6 +648,27 @@ People who asked for one email when Mondapac takes sellers at their postcode. No
 - Grants: SELECT, INSERT, DELETE, and UPDATE of `confirmed_at`, `mail_attempts` and `next_mail_at` only.
 - Every delete destroys the key of the row (`platform.subject_keys` keeps the destroyed key's row, as for every subject: at most 183,000 a year in a Market).
 
+### 3.17 `sellers.application_reminders` (seller sign-up journey PR 4.1)
+
+How many reminders of an unfinished application went out, and whether the seller wants no more. Migration
+`20261225194500`. Behaviour in `docs/modules/sellers/notes.md`, "Reminders of an unfinished application".
+
+| Column | Type | Null | Notes |
+|---|---|---|---|
+| `seller_id` | `uuid` | no | PK; FK `(market_id, seller_id)` to `seller_files`, RESTRICT |
+| `market_id`, `tenant_id` | | no | |
+| `sent_count` | `smallint` | no | CHECK 1 to 3: what the mail promises |
+| `last_sent_at` | `timestamptz(6)` | no | |
+| `stopped_at` | `timestamptz(6)` | yes | The seller used "Stop these reminders". Never cleared |
+
+- No row: nothing went out yet. The first reminder inserts it (`ON CONFLICT DO NOTHING`), the next ones update it from the count they
+  read, so two runs at once count one.
+- The job reads the files left between 1 and 30 days ago by the partial index of A4, `(market_id, last_changed_at, seller_id)` where never
+  approved, 100 a page.
+- Grants: SELECT, INSERT, DELETE, and UPDATE of `sent_count`, `last_sent_at` and `stopped_at`. The purge deletes the row before its file;
+  a trigger refuses every other delete, which would start the count again.
+- One row a seller at most; the outbox holds one event for each reminder.
+
 ## 4. Encryption at rest and the keyed index
 
 ### 4.1 What is clear, what is encrypted (D 8.1, T2 option B)
@@ -856,6 +877,7 @@ its `DELETE` works only for a purged seller (10.2). It also covers `register_che
 | `store_profile_revisions` | `SELECT, INSERT` | 18 | Insert-only (3.8) |
 | `contact_detail_history` | `SELECT, INSERT` | With the purge, when built (slice 10) | V4 append-only |
 | `seller_order_alerts` | `SELECT, INSERT`, `UPDATE (tone, volume, repeat_until_answered, phone_notifications, version, updated_at, updated_by_account_id)` | 18 | A save changes only the choices |
+| `application_reminders` | `SELECT, INSERT`, `UPDATE (sent_count, last_sent_at, stopped_at)` | 18 | Deleted only by the purge (3.17) |
 | `store_hours` | `SELECT, INSERT`, `UPDATE (version, hours_version, updated_at, updated_by_account_id)` | 18 | The lock row of a store; deleted only by the purge |
 | `store_hours_periods`, `store_special_days`, `store_special_day_periods` | `SELECT, INSERT, DELETE` | none | A save replaces the week, and the special days from the store's yesterday on; no row is updated |
 | `store_status_periods` | `SELECT, INSERT`, `UPDATE (ended_at, ended_by_account_id)` | 18 | History of the status; deleted only by the purge |

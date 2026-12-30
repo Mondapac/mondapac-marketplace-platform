@@ -246,6 +246,17 @@ export const AreaWaitingRequested = defineEvent({
 });
 
 /**
+ * One more reminder of an unfinished application was counted (seller sign-up journey PR 4.1). The seller
+ * id only: the handler reads the application again before it mails. The aggregate id is derived from the
+ * seller id and its version is the number of the reminder. Consumer: sellers (the mail).
+ */
+export const ApplicationReminderDue = defineEvent({
+  type: 'sellers.application-reminder-due.v1',
+  aggregateType: 'seller-application-reminders',
+  payload: { sellerId: eventField.id() },
+});
+
+/**
  * Every event sellers publishes, declared with `defineEvent` and registered with the event
  * catalogue by `SellersModule`. Each new type changes the catalogue snapshot
  * (`apps/api/test/contracts/event-catalogue.snapshot.json`).
@@ -269,4 +280,5 @@ export const SELLERS_EVENTS: readonly EventDefinition[] = [
   TaxRegistrationDiffers,
   SellerFilePurged,
   AreaWaitingRequested,
+  ApplicationReminderDue,
 ];

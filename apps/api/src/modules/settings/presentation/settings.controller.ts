@@ -1854,7 +1854,8 @@ export class AdminSettingsController {
       'people can create a seller account themselves. seller-application-answer-days (1 to 10): ' +
       'within how many business days an application is answered. seller-register-lookup (on or ' +
       'off): whether the business register is asked; left out in a Market without one, and ' +
-      'without effect while its key is missing. Each with its version (0 while ' +
+      'without effect while its key is missing. seller-application-reminders (on or off; off by ' +
+      'default): whether unfinished applications are reminded by email. Each with its version (0 while ' +
       'the Market starts from its configuration).',
   })
   @ApiOkResponse({ type: SettingsListBody })

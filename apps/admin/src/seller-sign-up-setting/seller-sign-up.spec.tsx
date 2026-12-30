@@ -72,6 +72,7 @@ describe('sellerSignUpAnswerOf', () => {
       version: 2,
       answerDays: null,
       register: null,
+      reminders: null,
       reviewed: false,
     });
     for (const bad of [null, {}, { settings: [] }, body('yes', 1)]) {
@@ -86,6 +87,7 @@ describe('sellerSignUpAnswerOf', () => {
       version: 2,
       answerDays: { value: '5', version: 1 },
       register: null,
+      reminders: null,
       reviewed: false,
     });
     expect(sellerSignUpAnswerOf(body('off', 3), before)).toMatchObject({
@@ -236,6 +238,42 @@ describe('Business days to answer an application', () => {
     }
     expect(screen.getAllByText(/Enter a whole number from 1 to 10\./).length).toBeGreaterThan(0);
     expect(guarded).not.toHaveBeenCalled();
+  });
+
+  it('switches the reminders on by itself, with the version seen; an older API shows no switch', async () => {
+    const row = (value: string, version: number) => ({
+      code: 'seller-application-reminders',
+      value,
+      version,
+      updatedAt: null,
+      review: { reviewed: false, risk: 'standard' },
+    });
+    const all = (value: string, version: number) => ({
+      settings: [...withDays('on', 3, '2', 1).settings, row(value, version)],
+    });
+    guarded.mockResolvedValueOnce({ ok: true, status: 200, body: { settings: [row('on', 1)] } });
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: all('on', 1) } as never);
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <SellerSignUpPanel
+          initial={sellerSignUpAnswerOf(all('off', 0))!}
+          canManage
+          csrfToken="csrf"
+        />
+      </NextIntlClientProvider>,
+    );
+    const reminders = () => screen.getByRole('switch', { name: 'Remind sellers automatically' });
+    expect(reminders().getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(reminders());
+    save();
+    await waitFor(() => expect(guarded).toHaveBeenCalled());
+    expect(guarded.mock.calls[0]![2]).toEqual({
+      changes: [{ code: 'seller-application-reminders', value: 'on', expectedVersion: 0 }],
+    });
+    await waitFor(() => expect(reminders().getAttribute('aria-checked')).toBe('true'));
+    cleanup();
+    mountDays();
+    expect(screen.queryByRole('switch', { name: 'Remind sellers automatically' })).toBeNull();
   });
 
   describe('checking ABNs automatically', () => {

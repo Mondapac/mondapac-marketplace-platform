@@ -591,6 +591,7 @@ booleans and instants from the closed vocabulary (PP 5.3); no actor (ADR-0018 de
 | `sellers.seller-file-created.v1` | seller-file | `sellerId` | (later: `inventory`, SEL-10, if it prefers this to `identity`'s event) |
 | `sellers.business-file-submitted.v1` | seller-file | `sellerId`, `revisionId`, `kind` (`onboarding`, `identity-change`), `authorKind` (`seller`, `admin`), `resubmission` | `sellers`' own handler (7.5) |
 | `sellers.business-file-changes-requested.v1` | seller-file | `sellerId`, `revisionId`: never which parts or why | `sellers`' mail handler |
+| `sellers.application-reminder-due.v1` | seller-application-reminders (an id derived from the seller's; version = number of the reminder) | `sellerId` | `sellers`' mail handler (seller sign-up PR 4.1) |
 | `sellers.business-file-withdrawn.v1` | seller-file | `sellerId`, `revisionId`, `cause` (`edited`, `cancelled`, `reapply-refused`), `byKind` (`seller`, `admin`) | — |
 | `sellers.business-identity-change-approved.v1`, `-rejected.v1` | seller-file | `sellerId`, `revisionId` | `sellers`' mail handler; later the storefront |
 | `sellers.business-identity-edited.v1` | seller-file | `sellerId` (an admin edit, applied at once) | `sellers`' mail handler |

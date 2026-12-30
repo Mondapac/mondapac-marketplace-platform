@@ -615,6 +615,11 @@
     "reason": "The sell page's waiting list for a visitor with no account (POST sellers/area-waiting-list, seller sign-up journey PR 1.4): stores a sealed address, a postcode and the version of the text agreed to, unconfirmed, and asks for one mail that confirms the address. The answer and the work never tell whether an address is known; capped per origin, per address and per Market; neither the address nor the postcode is logged."
   },
   {
+    "name": "sellers.stop-application-reminders",
+    "rule": "anonymous",
+    "reason": "The seller stops the reminders of their unfinished application with the token of the mail (POST sellers/application-reminders/stop, seller sign-up journey PR 4.1). The token, a MAC over the Market and the seller under a key of the sellers secret, is the proof and can do nothing else. A wrong token gets the same answer and changes nothing."
+  },
+  {
     "name": "sellers.store-openings",
     "rule": "anonymous",
     "reason": "The buyer site's store hours and status for a visitor with no session (store page, cart, checkout, order page): 1 to 20 seller ids, only stores that may sell; whether each is open, when that changes, its week and special days, and the store's own message once its closed days have begun. No reason, member or audit data; nothing is read while the Market's store hours switch is off; no-store."
