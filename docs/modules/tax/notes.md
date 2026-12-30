@@ -124,8 +124,8 @@ sale and refund".
 ## Buying closes until a seller's registration is settled (tax section PR 0.6, 26 Dec 2026)
 
 - `sellers` decides it and `tax` knows nothing of it: docs/modules/sellers/notes.md, "Closed for buying until the GST status is
-  settled". The Market files of AU and ZZ say
-  `sellers.taxRegistrationGate.enforced: false`; a Market file without the line has the rule ON.
+  settled". It is the law and tax rule
+  `buying-gate`, off at the start in AU and ZZ; the topic `unregistered-sellers` counts as in use while it is on.
 - No event is sent when the adviser topic `unregistered-sellers` changes: the sweep sees it within 5 minutes.
 - **For PR 1.2:** the monthly check writes the standing; nothing has to tell the gate.
 

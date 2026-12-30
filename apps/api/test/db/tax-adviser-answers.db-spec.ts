@@ -141,7 +141,9 @@ describe.each(TEST_MARKETS)('answers of the tax adviser in market %s (database)'
         configured: true,
         scan: () => Promise.resolve({ status: 'clean' } as const),
       }),
-      adviserPolicy: new ConfigAdviserPolicy(markets),
+      adviserPolicy: new ConfigAdviserPolicy(markets, {
+        lawRule: () => Promise.resolve(ok(null)),
+      }),
       policy: new ConfigTaxPolicy(markets),
       adminNames: { namesOf: () => Promise.resolve(new Map()) },
       secondAdmin: { rule: () => Promise.resolve(rule) },

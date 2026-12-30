@@ -1482,7 +1482,8 @@ const sellersSchema = z
     areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
-     * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
+     * decision 3.4): the starting value of the law and tax rule `buying-gate` (ADR-0076), which an
+     * admin changes. LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
      * Tax settings counts them). `difference` says what a later difference with the register does to
      * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.

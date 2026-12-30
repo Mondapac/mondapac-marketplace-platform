@@ -87,6 +87,14 @@ const numberIn = (body: unknown, key: string): number => {
 const counted = (open: number, total: number): Counted =>
   Number.isNaN(open) || Number.isNaN(total) ? null : { open, total };
 
+export const SELLER_READINESS_PATH = 'sellers/admin/tax/readiness';
+
+/** The approved sellers the buying gate closes for each answer to what an overdue difference does. */
+export function closedWhenOf(body: unknown, difference: 'warn' | 'close'): Counted {
+  const closedWhen = (body as { readonly closedWhen?: unknown } | null)?.closedWhen;
+  return counted(numberIn(closedWhen, difference), numberIn(body, 'approved'));
+}
+
 /** The checks whose part of the tax section is built. A later part adds its own row. */
 export const READINESS_CHECKS: readonly ReadinessCheck[] = [
   {
@@ -119,7 +127,7 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
   },
   {
     id: 'sellers',
-    path: 'sellers/admin/tax/readiness',
+    path: SELLER_READINESS_PATH,
     href: '/sellers',
     permission: 'sellers.tax-registration.view',
     countOf: (body) =>
@@ -127,7 +135,7 @@ export const READINESS_CHECKS: readonly ReadinessCheck[] = [
   },
   {
     id: 'buying',
-    path: 'sellers/admin/tax/readiness',
+    path: SELLER_READINESS_PATH,
     href: '/sellers',
     permission: 'sellers.tax-registration.view',
     countOf: (body) => {

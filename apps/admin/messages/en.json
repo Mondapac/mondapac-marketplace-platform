@@ -18484,7 +18484,7 @@
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
       "seller-rate-change": "{decision, select, cancelled {A change of <strong>one seller’s commission rate</strong> was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s commission rate</strong> is scheduled}}. Check that it is right",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> was scheduled or started}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} buying_gate {when buying from a seller stops over GST} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -29669,7 +29669,7 @@
     "reload-failed": "The page could not be read again. Reload it to see how it is now.",
     "read-only": "You can see the rules. Changing them needs the permission to manage law and tax rules.",
     "unreadable": "Not readable",
-    "unreadable-banner": "A rule in force cannot be read, so nothing uses it now. Schedule a change of that rule to correct it.",
+    "unreadable-banner": "A rule in force cannot be read. Until it is corrected, the platform is extra careful with anything that depends on it. Schedule a change of that rule to correct it.",
     "none": "No rule",
     "starting": "Starting value",
     "no-next": "None",
@@ -29845,6 +29845,12 @@
         "effect-not-told": "Buyers get no email about a new version. Which version a buyer accepted is still recorded.",
         "effect-email": "A new version published in the last 30 days is announced by email to registered buyers, 24 hours after it was published at the earliest.",
         "too-early": "Switching the email on, or fewer days, needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be cancelled before buyers are told. The earliest it can start is {day}."
+      },
+      "buying-gate": {
+        "name": "Sellers closed for buying over GST",
+        "about": "Whether buyers can buy from a seller whose GST status is not settled.",
+        "effect": "From the start, checkout follows it at once, and the lists on the site within a few minutes. Orders already placed and payouts are not affected.",
+        "too-early": "This change can close stores for buying, so it needs {days, plural, one {# day} other {# days}} of notice. Tell the sellers in that time. The earliest it can start is {day}."
       }
     },
     "field": {
@@ -30034,6 +30040,32 @@
         "name": "Days of notice",
         "label": "Days of notice",
         "help": "The email names the day the new version applies from. It is at least this many full days after the email."
+      },
+      "gate": {
+        "name": "When a GST status is not settled",
+        "label": "When a GST status is not settled",
+        "help": "A status is settled when the business register shows the same answer, or when an admin confirmed it with evidence.",
+        "option": {
+          "off": "Buyers can buy",
+          "on": "Buyers can't buy"
+        },
+        "option-help": {
+          "off": "The tax on those orders may be wrong.",
+          "on": "Buyers can't buy from a seller until the GST status is settled. This also covers sellers who are not registered for GST, until the tax adviser's answer about them is recorded. The next step shows how many sellers this closes."
+        }
+      },
+      "difference": {
+        "name": "When the register shows something else later",
+        "label": "When the register shows something else later",
+        "help": "For a status that was settled before. The seller gets a warning and a date to settle it. This has no effect while \"Buyers can buy\" is chosen above.",
+        "option": {
+          "warn": "Only warn the seller",
+          "close": "Stop buying after the date"
+        },
+        "option-help": {
+          "warn": "Buying goes on, also after the date. The lawyer advised this.",
+          "close": "Change the Seller terms before you choose this. They now promise that sales stay open."
+        }
       }
     },
     "messages": "{count, plural, one {{number} message} other {{number} messages}}",
@@ -30161,7 +30193,14 @@
       "too-late": "It is too late to approve this. Withdraw it and make it again with a later day.",
       "hold-end": "Ending this hold waits for approval. The clean-up deletes nothing."
     },
-    "current": "Current rules"
+    "current": "Current rules",
+    "gate-impact": {
+      "loading": "Counting the sellers it closes…",
+      "none": "With this choice, the rule closes no seller.",
+      "count": "{total, plural, =0 {There are no approved sellers yet.} other {{open, plural, =0 {If it started today, buyers could still buy from all approved sellers.} one {If it started today, buyers couldn't buy from {number} of {all} approved sellers.} other {If it started today, buyers couldn't buy from {number} of {all} approved sellers.}}}}",
+      "unknown": "The number of sellers this closes could not be read. To try again, go back and open this check again.",
+      "no-access": "You cannot see how many sellers it closes. That needs the permission \"{permission}\". Ask an admin who manages roles."
+    }
   },
   "serviceAreas": {
     "title": "Service areas",

@@ -242,7 +242,7 @@ export async function listAdviserAnswers(
     recorded: step(record.recordedAt, record.recordedBy, record.recordReason),
     ended: step(record.endedAt, record.endedBy, record.withdrawReason),
   });
-  const switchedOn = deps.adviserPolicy.switchedOn(market);
+  const switchedOn = await deps.adviserPolicy.switchedOn(context);
   return ok({
     today: deps.clock.now().toZonedDateTimeISO(settings.timeZone).toPlainDate(),
     timeZone: settings.timeZone,

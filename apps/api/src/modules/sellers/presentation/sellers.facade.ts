@@ -248,6 +248,7 @@ export class SellersFacadeImplementation implements SellersFacade {
   sellingEligibility(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
+    only?: 'approved',
   ): Promise<
     Result<SellingEligibilityMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   > {
@@ -255,7 +256,7 @@ export class SellersFacadeImplementation implements SellersFacade {
       context.actor.kind === 'system'
         ? this.useCases.sellingEligibilitySystem
         : this.useCases.sellingEligibility;
-    return useCase.execute(context, { sellerIds });
+    return useCase.execute(context, { sellerIds, ...(only && { only }) });
   }
 
   async draftingEligibility(context: CallContext): Promise<DraftingEligibility> {
