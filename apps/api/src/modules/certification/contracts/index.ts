@@ -20,6 +20,7 @@ export {
   type RetiredCategoriesFlagged,
   type SellerCertificateOverviewRow,
   type SellerValidCertificateTypesRow,
+  type TypeLanguageAdded,
 } from './certification.facade';
 export {
   CERTIFICATION_OWN_CERTIFICATE_VIEW,

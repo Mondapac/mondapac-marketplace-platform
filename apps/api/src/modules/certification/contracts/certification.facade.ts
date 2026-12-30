@@ -240,6 +240,29 @@ export interface CertificationFacade {
     afterSellerId: string | null,
     limit: number,
   ): Promise<Result<readonly Id<'Seller'>[], Failure>>;
+
+  /**
+   * Writes the checked-in words of a language (name, description, claim terms) on every live type of
+   * the Market that has no claim terms in it (ADR-0068 decision 5); a second call changes nothing.
+   * `claimTermLocales` names the language once `waiting` and `withoutWords` are both empty: only then
+   * can a text in it be saved. Rule `system` (a job that loads a language). A language without a file, or one that the Market has not added, is
+   * `validation.failed`; a fault, or a type that changed meanwhile, is `certification.unavailable`.
+   */
+  addTypeLanguage(
+    context: CallContext,
+    language: string,
+  ): Promise<Result<TypeLanguageAdded, Failure>>;
+}
+
+/** What `addTypeLanguage` did, as type codes. */
+export interface TypeLanguageAdded {
+  readonly added: readonly string[];
+  /** Had claim terms in the language already. */
+  readonly unchanged: readonly string[];
+  /** A change of the type waits for a second admin: call again after the decision. */
+  readonly waiting: readonly string[];
+  /** We have no words for the type: an admin writes them on its page. */
+  readonly withoutWords: readonly string[];
 }
 
 /** What `sellerValidCertificateTypes` answers per seller: type codes only. */

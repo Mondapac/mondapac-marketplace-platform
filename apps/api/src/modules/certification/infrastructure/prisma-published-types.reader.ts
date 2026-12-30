@@ -40,6 +40,7 @@ export class PrismaPublishedTypesReader implements PublishedTypesReader {
         typeCode: row.code as CertificationTypeCode,
         terms: sortedUnique(terms),
         termLocales: sortedUnique(termLocales),
+        names: sortedUnique(row.revision.texts.map((text) => text.name)),
       };
     });
   }

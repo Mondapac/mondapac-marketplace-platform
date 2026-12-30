@@ -12,6 +12,7 @@ import type { CertifiedCategories } from '../application/use-cases/certified-cat
 import type { SellerCertificateOverview } from '../application/use-cases/seller-certificate-overview.use-case';
 import type { SellerValidCertificateTypes } from '../application/use-cases/seller-valid-certificate-types.use-case';
 import type { SellerValidCertificateTypesSystem } from '../application/use-cases/seller-valid-certificate-types-system.use-case';
+import type { AddTypeLanguageSystem } from '../application/use-cases/add-type-language-system.use-case';
 import type { SellersOfIssuerSystem } from '../application/use-cases/sellers-of-issuer-system.use-case';
 import type { ClaimTermList } from '../application/use-cases/claim-term-list.use-case';
 import type { ClaimTermLocales } from '../application/use-cases/claim-term-locales.use-case';
@@ -31,6 +32,7 @@ import type {
   RetiredCategoriesFlagged,
   SellerCertificateOverviewRow,
   SellerValidCertificateTypesRow,
+  TypeLanguageAdded,
 } from '../contracts/certification.facade';
 import type { ClaimTermMatch } from '../domain/claim-text-matcher';
 import type { ClaimDecision, ClaimQuery } from '../domain/claim-types';
@@ -52,6 +54,7 @@ export interface CertificationFacadeUseCases {
   readonly sellerValidCertificateTypes: SellerValidCertificateTypes;
   readonly sellerValidCertificateTypesSystem: SellerValidCertificateTypesSystem;
   readonly sellersOfIssuerSystem: SellersOfIssuerSystem;
+  readonly addTypeLanguageSystem: AddTypeLanguageSystem;
   readonly certifiedCategories: CertifiedCategories;
   readonly assertCategoriesRetirable: AssertCategoriesRetirable;
   readonly assertCategoriesRetirableSystem: AssertCategoriesRetirableSystem;
@@ -201,6 +204,23 @@ export class CertificationFacadeImplementation implements CertificationFacade {
     if (result.ok) return result;
     const { error } = result;
     if (error.code === 'access.denied' || error.code === 'validation.failed') return err(error);
+    return err({ code: 'certification.unavailable' });
+  }
+
+  async addTypeLanguage(
+    context: CallContext,
+    language: string,
+  ): Promise<Result<TypeLanguageAdded, Failure>> {
+    const result = await this.useCases.addTypeLanguageSystem.execute(context, { language });
+    if (result.ok) return result;
+    const { error } = result;
+    if (error.code === 'access.denied') return err(error);
+    if (error.code === 'type.language-unknown') {
+      return err({
+        code: 'validation.failed',
+        fields: [{ path: 'language', code: 'unknown' }],
+      });
+    }
     return err({ code: 'certification.unavailable' });
   }
 }

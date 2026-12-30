@@ -1,6 +1,6 @@
 import { loadBadgeArtworkKeys } from '../../src/modules/certification/infrastructure/badge-artwork-keys';
 import { Temporal, uuidV7 } from '@mondapac/shared-kernel';
-import type { Id } from '@mondapac/shared-kernel';
+import type { Id, PendingEvent } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import { CertificationTypes } from '../../src/modules/certification/application/use-cases/certification-types.use-case';
@@ -9,6 +9,9 @@ import {
   SEED_AUTHOR_ACCOUNT_ID,
   SeedCertificationTypes,
 } from '../../src/modules/certification/application/use-cases/seed-certification-types.use-case';
+import { AddTypeLanguageSystem } from '../../src/modules/certification/application/use-cases/add-type-language-system.use-case';
+import { ClaimTermLocales } from '../../src/modules/certification/application/use-cases/claim-term-locales.use-case';
+import { PrismaCertificationRegistryRepository } from '../../src/modules/certification/infrastructure/prisma-certification-registry.repository';
 import {
   SeedCertificationIssuers,
   seededIssuerId,
@@ -343,5 +346,74 @@ describe.each(TEST_MARKETS)('certification type seed in market %s (database)', (
   it('is refused for every caller but the system', async () => {
     const result = await useCase.execute(anonymous(), {});
     expect(result.ok).toBe(false);
+  });
+
+  it('writes the words of a language on every type, and a text in it can then be checked', async () => {
+    const gate = createUseCaseGate(markets, null);
+    const catalogue = new AuditActionCatalogue();
+    catalogue.register('certification', CERTIFICATION_AUDIT_ACTIONS);
+    catalogue.onApplicationBootstrap();
+    const clock = new FixedClock(Temporal.Instant.from(T0));
+    const ids = {
+      next: <T extends string>() =>
+        uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(10))) as Id<T>,
+    };
+    const events: PendingEvent[] = [];
+    const add = new AddTypeLanguageSystem(gate, {
+      unitOfWork: persistence.unitOfWork,
+      registry: new PrismaCertificationRegistryRepository(persistence.service),
+      audit: createAuditWriter('certification', {
+        catalogue,
+        ids,
+        clock,
+        permissionKeys: NO_PERMISSION_KEYS,
+      }),
+      outbox: { append: (_context, added) => Promise.resolve(void events.push(...added)) },
+      clock,
+      ids,
+      supportedLocales: (m) => markets.get(m.marketId).supportedLocales,
+      writableLocales: () => ['hi'],
+      badgeArtworkKeys: loadBadgeArtworkKeys(),
+      words: {
+        words: () =>
+          new Map(
+            expected.map((type) => [
+              type.code,
+              { name: 'نام', customerDescription: 'شرح', claimTerms: [`گواهی ${type.code}`] },
+            ]),
+          ),
+      },
+    });
+    const locales = new ClaimTermLocales(
+      gate,
+      new UnitPublishedTypesReader(
+        persistence.unitOfWork,
+        new PrismaPublishedTypesReader(persistence.service),
+      ),
+    );
+    const covered = async () => {
+      const answer = await locales.execute(anonymous(), {});
+      if (!answer.ok) throw new Error(answer.error.code);
+      return answer.value.includes('hi');
+    };
+    const codes = expected.map((type) => type.code).sort();
+
+    expect(await covered()).toBe(false);
+    expect(await add.execute(system(), { language: 'hi' })).toMatchObject({
+      ok: true,
+      value: { added: codes },
+    });
+    expect(await covered()).toBe(true);
+    expect(events).toHaveLength(codes.length);
+    const audited = await sql.query(
+      `SELECT count(*)::int AS n FROM platform.audit_log
+        WHERE market_id = $1 AND action = 'certification.type.language-added'`,
+      [market.marketId],
+    );
+    expect(audited.rows[0]).toEqual({ n: codes.length });
+    expect(await add.execute(system(), { language: 'hi' })).toMatchObject({
+      ok: true,
+      value: { added: [], unchanged: codes },
+    });
   });
 });

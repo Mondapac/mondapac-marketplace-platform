@@ -301,6 +301,52 @@ describe('classifyTypeRevision', () => {
     expect(classifyTypeRevision(zz(), zzFewer).relaxations).toEqual(['claim-term-removed']);
   });
 
+  it('takes a new name for a removed term where the claim check looks for the name', () => {
+    const named = (name: string, claimTerms: readonly string[] = ['گواهی وگن']) =>
+      base({ locales: { ...base().locales, fa: { ...base().locales.en!, name, claimTerms } } });
+    expect(classifyTypeRevision(named('وگن'), named('گیاهی'))).toEqual({
+      relaxations: ['claim-term-removed'],
+      claimTermsChanged: true,
+    });
+    expect(
+      typeRevisionDiff(named('وگن'), named('گیاهی')).find((entry) => entry.path === 'names.fa'),
+    ).toMatchObject({ relaxes: true });
+    // The old name stays a claim term: it is still found, and the new one is found too.
+    const kept = named('گیاهی', ['گواهی وگن', 'وگن']);
+    expect(classifyTypeRevision(named('وگن'), kept)).toEqual({
+      relaxations: [],
+      claimTermsChanged: true,
+    });
+    expect(
+      typeRevisionDiff(named('وگن'), kept).find((entry) => entry.path === 'names.fa'),
+    ).toMatchObject({ relaxes: false });
+    // A vowel sign makes another word in Hindi. A Latin name is no claim word by itself.
+    expect(classifyTypeRevision(named('वीगन'), named('वेगन')).relaxations).toEqual([
+      'claim-term-removed',
+    ]);
+    expect(classifyTypeRevision(named('Vegan'), named('Plant')).relaxations).toEqual([]);
+    // A term in Chinese signs is read less widely than the name was (有機 is found by the name only).
+    expect(
+      classifyTypeRevision(named('有机'), named('Organic', ['گواهی وگن', '有机'])).relaxations,
+    ).toEqual(['claim-term-removed']);
+    // A dropped language whose name was looked for: the texts are read again.
+    expect(classifyTypeRevision(named('وگن', []), base()).claimTermsChanged).toBe(true);
+  });
+
+  it('refuses a name that every shop text holds, where the claim check looks for the name', () => {
+    const fa = base({
+      locales: { ...base().locales, fa: { ...base().locales.en!, name: 'محصول تازه' } },
+    });
+    const all = Object.keys(fa.locales);
+    // Persian as a Published language, and as a Draft one.
+    for (const supported of [all, all.filter((locale) => locale !== 'fa')]) {
+      expect(validateTypeRevision(fa, supported, null, [fa.badgeIconKey], all)).toMatchObject({
+        ok: false,
+        error: [{ code: 'type.claim-term-too-common', locale: 'fa' }],
+      });
+    }
+  });
+
   it('treats a case or width only edit of a term as no removal', () => {
     const next = base({
       locales: {
@@ -378,13 +424,15 @@ describe('classifyTypeRevision, further cases (Sajad)', () => {
     expect(classifyTypeRevision(zz(), cy)).toEqual({ relaxations: [], claimTermsChanged: false });
   });
 
-  it('reports a dropped locale: with terms is a change, without terms is not', () => {
+  it('reports a dropped locale: a term or a matched name in it is a change, else it is not', () => {
     const noAr = base({ locales: { en: base().locales.en! } });
     expect(classifyTypeRevision(base(), noAr).claimTermsChanged).toBe(true);
-    const emptyAr = base({
-      locales: { en: base().locales.en!, ar: { ...base().locales.ar!, claimTerms: [] } },
-    });
-    const c = classifyTypeRevision(emptyAr, noAr);
+    const emptyAr = (name: string) =>
+      base({
+        locales: { en: base().locales.en!, ar: { ...base().locales.ar!, name, claimTerms: [] } },
+      });
+    expect(classifyTypeRevision(emptyAr('حلال'), noAr).claimTermsChanged).toBe(true);
+    const c = classifyTypeRevision(emptyAr('Halal'), noAr);
     expect(c.relaxations).toEqual(['locale-dropped']);
     expect(c.claimTermsChanged).toBe(false);
     const zzTwo = zz({ locales: { ...zz().locales, aa: zz().locales.zz! } });

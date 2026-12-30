@@ -147,10 +147,25 @@ for (const phase of ['happy', 'faults'] as const) {
             rows.filter((row) => !(row.typeCode ?? row.code ?? '').startsWith('elsewhere-'));
           const vocabulary = mine(await read(() => reader.claimVocabulary(market)));
           expect(vocabulary).toEqual([
-            { typeCode: 'aa-first', terms: ['alpha', 'bravo'], termLocales: ['en'] },
-            { typeCode: 'mm-middle', terms: ['mike', 'mikel'], termLocales: ['en', 'fr'] },
-            { typeCode: own, terms: [own], termLocales: ['en'] },
-            { typeCode: 'zz-last', terms: ['zed', 'zeta', 'زد'], termLocales: ['ar', 'en'] },
+            {
+              typeCode: 'aa-first',
+              terms: ['alpha', 'bravo'],
+              termLocales: ['en'],
+              names: ['Name aa-first en'],
+            },
+            {
+              typeCode: 'mm-middle',
+              terms: ['mike', 'mikel'],
+              termLocales: ['en', 'fr'],
+              names: ['Name mm-middle en', 'Name mm-middle fr'],
+            },
+            { typeCode: own, terms: [own], termLocales: ['en'], names: [`Name ${own} en`] },
+            {
+              typeCode: 'zz-last',
+              terms: ['zed', 'zeta', 'زد'],
+              termLocales: ['ar', 'en'],
+              names: ['Name zz-last ar', 'Name zz-last en'],
+            },
           ]);
 
           const all = mine(await read(() => reader.types(market, {})));
@@ -240,6 +255,7 @@ for (const phase of ['happy', 'faults'] as const) {
             typeCode: wrapped,
             terms: [wrapped],
             termLocales: ['en'],
+            names: [`Name ${wrapped} en`],
           });
           const types = await viaUnit.types(market, { status: 'active' });
           expect(types.map((t) => t.code)).toContain(wrapped);

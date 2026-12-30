@@ -19,6 +19,7 @@ import {
   type RequirementRelaxation,
   type TypeRequirement,
 } from './type-requirement';
+import { isMatchedName, isUnspacedName } from './claim-name-matcher';
 import { hasForbiddenTypeWord, multilineTextOk, textOk, wordForms } from './type-text';
 import { CLAIM_TERM_STOP_LIST } from './type-wording-data';
 
@@ -259,6 +260,17 @@ export function validateTypeRevision(
       }
     }
   }
+  // The claim check reads the names of Draft languages too.
+  for (const [locale, l] of Object.entries(content.locales)) {
+    if (
+      typeof l?.name === 'string' &&
+      isMatchedName(l.name) &&
+      isTooCommonClaimTerm(l.name) &&
+      !problems.some((p) => p.code === 'type.claim-term-too-common' && p.locale === locale)
+    ) {
+      problems.push({ code: 'type.claim-term-too-common', locale });
+    }
+  }
   // The seller guide is optional in every language the revision carries, Draft ones too.
   for (const [locale, l] of Object.entries(content.locales)) {
     const guide = l?.sellerGuide ?? null;
@@ -305,11 +317,28 @@ export interface TypeRevisionClassification {
 
 const termKey = (t: string): string => normaliseClaimText(t);
 
+/** Names keep their vowel signs, which `normaliseClaimText` drops: any other name is another word. */
+const nameKey = (name: string): string => name.normalize('NFKC').trim().toLowerCase();
+
+/**
+ * The words that `next` finds as widely as a name is found: its matched names, and its claim terms, in every
+ * locale. A term in Chinese or Japanese signs does not stand in for a name: traditional signs are folded for names only.
+ */
+function foundNames(next: TypeRevisionContent): ReadonlySet<string> {
+  return new Set(
+    Object.values(next.locales).flatMap((l) => [
+      ...(isMatchedName(l.name) ? [nameKey(l.name)] : []),
+      ...l.claimTerms.filter((term) => !isUnspacedName(term)).map(nameKey),
+    ]),
+  );
+}
+
 /**
  * Compares a new revision with the published one. A revision that relaxes a setting, removes a
  * claim term in any locale, drops a locale, eases a requirement ({@link classifyRequirements}) or a
  * limit ({@link classifyLimits}) waits for a second admin (design 3.6; Hassan C2).
- * Terms compare after normalisation, so a case-only edit is no removal.
+ * Terms compare after normalisation, so a case-only edit is no removal. A name that the claim check
+ * looks for (`isMatchedName`) counts as a term: a new name takes the old word out of the check.
  */
 export function classifyTypeRevision(
   previous: TypeRevisionContent | null,
@@ -334,19 +363,24 @@ export function classifyTypeRevision(
   let changed = false;
   let removed = false;
   let dropped = false;
+  const found = foundNames(next);
   for (const locale of Object.keys(previous.locales)) {
     const before = new Set(previous.locales[locale]!.claimTerms.map(termKey));
     const nextLocale = Object.hasOwn(next.locales, locale) ? next.locales[locale] : undefined;
     const after = new Set((nextLocale?.claimTerms ?? []).map(termKey));
     if (nextLocale === undefined) {
       dropped = true;
-      if (before.size > 0) changed = true;
+      if (before.size > 0 || isMatchedName(previous.locales[locale]!.name)) changed = true;
       continue;
     }
     for (const t of before) if (!after.has(t)) removed = true;
     for (const t of after) if (!before.has(t)) changed = true;
+    const { name } = previous.locales[locale]!;
+    if (isMatchedName(name) && !found.has(nameKey(name))) removed = true;
     if (removed) changed = true;
   }
+  const foundBefore = foundNames(previous);
+  if ([...found].some((word) => !foundBefore.has(word))) changed = true;
   for (const locale of Object.keys(next.locales)) {
     if (!Object.hasOwn(previous.locales, locale) && next.locales[locale]!.claimTerms.length > 0) {
       changed = true;
@@ -414,6 +448,7 @@ export function typeRevisionDiff(
   after: TypeRevisionContent,
 ): readonly TypeRevisionDiffEntry[] {
   const entries: TypeRevisionDiffEntry[] = [];
+  const found = foundNames(after);
   for (const key of SETTING_KEYS) {
     if (before[key] !== after[key]) {
       entries.push({
@@ -446,7 +481,8 @@ export function typeRevisionDiff(
         path: `names.${locale}`,
         before: previous?.name ?? null,
         after: next.name,
-        relaxes: false,
+        relaxes:
+          previous !== null && isMatchedName(previous.name) && !found.has(nameKey(previous.name)),
       });
     }
     if (previous?.customerDescription !== next.customerDescription) {
