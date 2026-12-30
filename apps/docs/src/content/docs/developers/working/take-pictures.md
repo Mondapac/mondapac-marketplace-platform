@@ -100,6 +100,16 @@ To stop the apps, run `bash apps/docs/pictures/stack.sh down`. To start them aga
 
 The sample stores may stand in a real street. No picture shows its name: in the local database, change the first line of the address of Kedron's stock location to 1 Example Street.
 
+## Samples for the Buyer guide
+
+`stack.sh up` does not make these either. Run this once after it, before you take the pictures of the buyer site:
+
+```bash
+node apps/docs/pictures/buyer-samples.mjs
+```
+
+It switches on account deletion, points, the buyer club and Invite friends, makes two offers, and gives the sample buyer Alex points and store credit. It also approves the halal labels that wait for a review, publishes the help page, and empties the benefits of the club, because none of them works yet. It records three made-up answers of a tax adviser, because the platform refuses rewards without them. A second run changes nothing.
+
 ## What stays off
 
 - **Paying with store credit at checkout.** The API refuses to start with it until it has been tried in full. Explain it without a picture of the checkout.

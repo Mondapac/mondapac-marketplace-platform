@@ -28,6 +28,8 @@ SUPERUSER=postgresql://postgres:postgres@localhost:5432/mondapac
 export STRIPE_SECRET_KEY=sk_test_LOCALSTANDIN0000 STRIPE_PAYMENT_METHOD_CONFIGURATION=pmc_LOCALSTANDIN0000
 export STRIPE_WEBHOOK_SECRET=whsec_LOCALSTANDINLOCALSTANDINLOCALSTANDIN00
 export FAKE_TEST_FLEET_WEBHOOK_SECRET=fake_LOCALSTANDINLOCALSTANDIN
+# Worthless too: without it no buyer has a code to invite friends with.
+export PROMOTIONS_CODE_PEPPER=local-pictures-only-local-pictures-only
 STAND_IN="--import=file://$PWD/scripts/stripe-test/stand-in/redirect.mjs"
 
 start() { # name command...

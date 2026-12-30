@@ -247,19 +247,20 @@ header.header > div:first-child {
   .sl-markdown-content .mp-table-wide td:first-child {
     font-weight: 600;
   }
+  /* The label floats, so a label of two lines makes the row higher than its short value. */
   .sl-markdown-content .mp-table-wide td[role]:not(:first-child) {
-    position: relative;
-    min-height: 1.75em;
+    display: flow-root;
     padding-inline-start: 7.5rem;
   }
   .sl-markdown-content .mp-table-wide td:not(:first-child)::before {
-    position: absolute;
-    inset-inline-start: 0;
+    float: inline-start;
     width: 7rem;
+    margin-inline-start: -7.5rem;
     color: var(--sl-color-gray-3);
     content: attr(data-label);
     content: attr(data-label) / '';
   }
+  .sl-markdown-content .mp-table-wide td[role]:not(:first-child):empty,
   .sl-markdown-content .mp-table-wide td:empty {
     display: none;
   }
