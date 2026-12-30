@@ -33,7 +33,7 @@ import {
   useSentForReview,
 } from '../shared/review-note.tsx';
 import { useSettingsChrome } from '../settings/settings-chrome.ts';
-import { groupByResource, humanise } from './role-name.ts';
+import { groupByResource, permissionGroup, permissionLabel } from './role-name.ts';
 import type { RoleCatalogue, RoleRecord } from './types.ts';
 
 const MAX_NAME = 80;
@@ -329,9 +329,7 @@ export function RoleEditor({
   }
 
   function labelOf(key: string): string {
-    return root.has(`permission.${key}.label`)
-      ? root(`permission.${key}.label`)
-      : humanise(key.split('.').slice(2).join(' '));
+    return permissionLabel(root, key);
   }
   // Text only (no markup from the saved role's name): what differs between the saved role and the draft.
   const onlySaved = conflict?.keys.filter((key) => !selected.has(key)) ?? [];
@@ -447,14 +445,7 @@ export function RoleEditor({
           {t('selected', { selected: selected.size, total: catalogue.keys.length })}
         </p>
         {groups.map(([resource, keys]) => (
-          <SettingsSection
-            key={resource}
-            title={
-              root.has(`permission.resource.${resource}`)
-                ? root(`permission.resource.${resource}`)
-                : humanise(resource.split('.')[1] ?? resource)
-            }
-          >
+          <SettingsSection key={resource} title={permissionGroup(root, resource)}>
             {keys.map((key) => {
               const info = keyInfo.get(key);
               const locked = info === undefined || !info.grantable;

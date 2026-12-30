@@ -19,6 +19,7 @@ import {
   type CourierStep,
 } from './delivery-view.ts';
 import type { OrderDelivery, PartDelivery, PartFleetCost, SellerPart } from './types.ts';
+import { useCourierStatus } from '../shared/code-words.ts';
 
 const TONE: Readonly<Record<CourierProgress, BadgeTone>> = {
   booked: 'info',
@@ -159,6 +160,7 @@ const stepDot = (step: CourierStep): string =>
   }`;
 
 function CourierCard({ detail }: { readonly detail: PartDelivery }) {
+  const statusOf = useCourierStatus();
   const instant = useInstant();
   const t = useTranslations('orders.delivery');
   const tracking = safeTrackingUrl(detail.trackingUrl);
@@ -168,7 +170,13 @@ function CourierCard({ detail }: { readonly detail: PartDelivery }) {
       label: t('courier.reference'),
       value: <span className="break-all">{detail.carrierReference}</span>,
     },
-    { label: t('courier.status'), value: detail.carrierStatus },
+    {
+      label: t('courier.status'),
+      value:
+        detail.carrierStatus === null ? null : (
+          <span title={detail.carrierStatus}>{statusOf(detail.carrierStatus)}</span>
+        ),
+    },
     { label: t('courier.updated'), value: instant(detail.updatedAt) },
     ...(detail.lastPolledAt === null
       ? []
