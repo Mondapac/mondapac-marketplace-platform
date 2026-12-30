@@ -29953,8 +29953,8 @@
       "points": "Percentage points",
       "points-help": "With 2 points, a rate of 15% becomes 17% or 13%.",
       "points-make": "With the general rate of {general} now, that makes {rate}.",
-      "points-over": "{general} plus {points} points is above the limit. Sellers pay {rate}, the highest rate.",
-      "points-under": "{general} minus {points} points is below zero. Sellers pay {rate}.",
+      "points-over": "{general} plus {points} {count, plural, one {point} other {points}} is above the limit. Sellers pay {rate}, the highest rate.",
+      "points-under": "{general} minus {points} {count, plural, one {point} other {points}} is below zero. Sellers pay {rate}.",
       "points-invalid": "Enter points from 0.01 to {max}, with at most two decimals.",
       "who": "It applies to orders placed from the start. Orders placed before it keep their rate.",
       "notice": "A higher commission can start 30 days from now at the earliest, a lower one 3 days from now.",
@@ -29963,9 +29963,10 @@
       "pays-same": "{rate}, as before",
       "sellers": "This reaches {touched} of {all, plural, one {# seller} other {# sellers}}: the ones without their own rate, when they sell in this category.",
       "below": "{count, plural, one {# category inside it changes too.} other {# categories inside it change too.}}",
+      "reaches-none": "No product counts in this category, so no seller's commission changes.",
       "told-now": "Sellers without their own rate are told by email and in their panel when you schedule it.",
       "told-later": "Sellers without their own rate are told in their panel on the day it starts.",
-      "cancel-body": "The change to “{value}” is set to start on {at}. If you cancel, it will not start. The category stays as it is now: {now}.",
+      "cancel-body": "The change to “{value}” is set to start on {at}. If you cancel, it will not start. The category stays as it is now: “{now}”.",
       "history-title": "History of the categories",
       "history-empty": "No category had a difference until now."
     }

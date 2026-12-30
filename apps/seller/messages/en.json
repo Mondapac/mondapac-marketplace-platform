@@ -8136,7 +8136,7 @@
         "title": "Special commission rate",
         "loading": "Loading commission…",
         "rule": "Your commission on exclusive customers is {rate}% instead of {standard}% for {n, plural, one {# month} other {# months}} from each customer's sign-up.",
-        "rule-categories": "Your commission on exclusive customers is {rate}% instead of {standard}% for {n, plural, one {# month} other {# months}} from each customer's sign-up. Some categories have another commission; it is lower there too.",
+        "rule-categories": "Your commission on exclusive customers is {rate}% instead of {standard}% for {n, plural, one {# month} other {# months}} from each customer's sign-up. Some categories have a different commission; it is lower there too.",
         "rule-gst": "{how, select, included {These rates include GST.} other {GST of {rate}% is added to the commission.}}",
         "this-month": "Savings this month",
         "last-12": "Savings in the last 12 months",

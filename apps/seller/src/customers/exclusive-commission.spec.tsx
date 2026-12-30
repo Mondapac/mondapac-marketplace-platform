@@ -120,7 +120,7 @@ describe('special commission card', () => {
   it('says that some categories have another commission', async () => {
     servePerks(call, { commission: [ok(body({ rule: { ...RULE, categoriesDiffer: true } }))] });
     mount();
-    expect(await screen.findByText(/Some categories have another commission/)).toBeTruthy();
+    expect(await screen.findByText(/Some categories have a different commission/)).toBeTruthy();
   });
 
   it('shows a JPY Market without decimals', async () => {

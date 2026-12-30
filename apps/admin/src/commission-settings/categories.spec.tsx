@@ -193,6 +193,8 @@ describe('commission by category', () => {
     expect(sent(PREVIEWS)[0]![2]).toEqual({
       ...{ categoryId: 'toys', differenceBps: null, startsOn: null, followsId: 't1' },
     });
+    await waitFor(() => expect(said()).toContain('No product counts in this category'));
+    expect(said()).not.toContain('200 sellers');
   });
 
   it('says so when the points go past the lowest or highest rate', async () => {

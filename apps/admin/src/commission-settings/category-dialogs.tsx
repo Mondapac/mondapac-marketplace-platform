@@ -137,6 +137,7 @@ export function CategoryChangeDialog({
     return t(key, {
       general: percent(page.generalRateBps),
       points: percentInput(Math.abs(points)),
+      count: Math.abs(points) / 100,
       rate: percent(rate),
     });
   };
@@ -305,7 +306,7 @@ export function CategoryChangeDialog({
           ) : null}
           <StartField {...{ start, now, timeZone, tried }} onChange={setStart} />
           <p className="m-0 text-sm text-fg-muted">
-            {t('who')} {t('notice')}
+            {t('who')} {row?.inUse === false ? null : t('notice')}
           </p>
         </div>
       </Dialog>
@@ -386,9 +387,11 @@ export function CategoryChangeDialog({
           )}
         </dl>
         <p className="m-0 text-sm">
-          {sellers === null
-            ? shared('sales.sellers-unknown')
-            : t('sellers', { touched: sellers.touched, all: sellers.all })}
+          {row?.inUse === false
+            ? t('reaches-none')
+            : sellers === null
+              ? shared('sales.sellers-unknown')
+              : t('sellers', { touched: sellers.touched, all: sellers.all })}
           {preview.categoriesBelow === 0
             ? null
             : ` ${t('below', { count: preview.categoriesBelow })}`}
