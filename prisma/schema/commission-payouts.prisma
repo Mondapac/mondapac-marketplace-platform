@@ -187,6 +187,60 @@ model CommissionPayoutsCategoryDifferenceStart {
   @@schema("commission_payouts")
 }
 
+/// What an Offer pays its commission by (ADR-0077): the categories it counted in when its seller was last told
+/// of anything, nearest first, so a move to a category with a higher commission waits. Kept by one job, only
+/// while a category has a difference; a changed row is written again. The ids are catalog's (no foreign key).
+model CommissionPayoutsOfferCategory {
+  marketId  String   @map("market_id") @db.VarChar(8)
+  offerId   String   @map("offer_id") @db.Uuid
+  tenantId  String   @map("tenant_id")
+  sellerId  String   @map("seller_id") @db.Uuid
+  path      String[] @db.Uuid
+  /// The name of each category of `path` as it was read then, for the mail about a move out of it.
+  names     String[]
+  /// The product's revision that brought it into its category, as last seen; an id of `catalog`.
+  categorySince String? @map("category_since") @db.Uuid
+  /// The change its seller was told of; from its start on `moved_path` holds instead of `path`.
+  moveId    String?  @map("move_id") @db.Uuid
+  /// Empty without a change.
+  movedPath String[] @map("moved_path") @db.Uuid
+
+  move CommissionPayoutsCategoryMove? @relation(fields: [marketId, moveId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, offerId])
+  @@index([marketId, moveId])
+  @@map("offer_categories")
+  @@schema("commission_payouts")
+}
+
+/// A seller is told that some of its products were moved to a category with a higher commission, and when
+/// that starts: at least 30 days later. Only ever cancelled, before its start.
+model CommissionPayoutsCategoryMove {
+  id            String    @id @db.Uuid
+  marketId      String    @map("market_id") @db.VarChar(8)
+  tenantId      String    @map("tenant_id")
+  sellerId      String    @map("seller_id") @db.Uuid
+  /// "Pantry > Dates": where the products were, and where they are now.
+  fromCategory  String    @map("from_category")
+  toCategory    String    @map("to_category")
+  /// The points before and after, as they are planned for the start.
+  beforeBps     Int       @map("before_bps")
+  afterBps      Int       @map("after_bps")
+  products      Int
+  createdAt     DateTime  @map("created_at") @db.Timestamptz(6)
+  startsAt      DateTime  @map("starts_at") @db.Timestamptz(6)
+  cancelledAt   DateTime? @map("cancelled_at") @db.Timestamptz(6)
+  /// False: another change took its place, so "it stays as it is" would be wrong.
+  cancelledTold Boolean?  @map("cancelled_told")
+
+  offers CommissionPayoutsOfferCategory[]
+
+  @@unique([marketId, id])
+  @@index([marketId, startsAt])
+  @@map("category_moves")
+  @@schema("commission_payouts")
+}
+
 /// The seller ledger: one row per money fact of a seller. `sale` and `shipping` are credits and
 /// `commission` a debit; their reversals after a refund are the opposite: `refund-sale` and
 /// `refund-shipping` are debits, `refund-commission` a credit. `dispute-debit` is a debit and

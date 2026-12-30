@@ -90,6 +90,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'promotions.promotion-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
   'promotions.promotion-limit.approve', // approveLimit: every one, for that change only
   'promotions.promotion-limit.cancel', // cancelLimit: every one, for that change only
+  'promotions.referral.reopen', // reopenReferral: every one, for that referral only
   'shipping.delivery-limit.change', // changeLimit: every one, for that setting, amount and predecessor only
   'shipping.delivery-limit.cancel', // cancelLimit: every one, for that change only
   'sellers.minimum-order-limit.change', // changeLimit, as for shipping

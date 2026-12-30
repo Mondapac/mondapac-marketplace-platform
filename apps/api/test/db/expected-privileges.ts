@@ -993,6 +993,15 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [],
     },
+    // What an Offer pays by is taken out and written again; what a seller was told is only cancelled.
+    'commission_payouts.offer_categories': {
+      table: ['DELETE', 'INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'commission_payouts.category_moves': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['cancelled_at', 'cancelled_told'],
+    },
     'commission_payouts.eligibility_anchors': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_holds': {
       table: ['INSERT', 'SELECT'],
@@ -1554,6 +1563,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'reject_reason',
         'release_requested_at',
         'release_requested_by_account_id',
+        'reopen_reason',
+        'reopen_ticket_ref',
+        'reopened_at',
+        'reopened_by_account_id',
+        'reopened_from',
         'status',
       ],
     },

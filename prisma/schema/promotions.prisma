@@ -734,7 +734,8 @@ model PromotionsReferral {
   /// (market_id, held_at, id), both where the column is not null.
   costMinor                   BigInt?                    @map("cost_minor")
   /// When the referral was held for a person, and why: codes of what is shared or could not be
-  /// compared (CHECK). Kept after the decision; empty when it was never held.
+  /// compared (CHECK). Kept after the decision; empty when it was never held. A refused referral that
+  /// is opened again is held anew: another time, and REOPENED beside the reasons it had.
   heldAt                      DateTime?                  @map("held_at") @db.Timestamptz(6)
   holdReasons                 String[]                   @default([]) @map("hold_reasons")
   /// An admin wants the held referral released; the worker looks at it again, then pays or clears this.
@@ -747,6 +748,13 @@ model PromotionsReferral {
   /// (CHECK: set exactly while WAITING). Hand-written partial index referrals_due_idx on
   /// (market_id, due_at, id) WHERE status = 'WAITING', for the job that decides them.
   dueAt                       DateTime?                  @map("due_at") @db.Timestamptz(6)
+  /// An admin opened the refused referral again, once (CHECK: all five or none): the reason it was
+  /// refused for, the admin's own reason and the support ticket.
+  reopenedAt                  DateTime?                  @map("reopened_at") @db.Timestamptz(6)
+  reopenedByAccountId         String?                    @map("reopened_by_account_id") @db.Uuid
+  reopenedFrom                String?                    @map("reopened_from")
+  reopenReason                String?                    @map("reopen_reason")
+  reopenTicketRef             String?                    @map("reopen_ticket_ref")
   /// The delivered seller order that qualified the referral, or that it waits or was held for (ids only).
   /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.

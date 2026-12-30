@@ -100,6 +100,11 @@ export const SELLER_COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
  * after, and the day it starts. Only to sellers without a rate of their own.
  */
 export const SELLER_CATEGORY_COMMISSION_CHANGED = 'seller.category-commission-changed';
+/**
+ * Products of the seller were moved to a category with a higher commission (ADR-0077): how many, the names of
+ * the new category, the rates before and after, and the day the new one starts.
+ */
+export const SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED = 'seller.moved-products-commission-changed';
 /** The most characters of a category's names a notice keeps: the end says which one it is. */
 export const MAX_NOTICE_CATEGORY = 160;
 /** The lower commission for sellers' exclusive customers changes (ADR-0077): the day it starts. */
@@ -206,6 +211,7 @@ export type SellerNoticeKind =
   | typeof SELLER_PAYOUT_TERMS_CHANGED
   | typeof SELLER_COMMISSION_RATE_CHANGED
   | typeof SELLER_CATEGORY_COMMISSION_CHANGED
+  | typeof SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED
   | typeof SELLER_EXCLUSIVE_COMMISSION_CHANGED
   | typeof SELLER_PAYOUT_SETTING_CHANGED
   | typeof SELLER_DISPUTE_DEADLINE_CHANGED
@@ -239,6 +245,7 @@ export const SELLER_NOTICE_KINDS: readonly SellerNoticeKind[] = [
   SELLER_PAYOUT_TERMS_CHANGED,
   SELLER_COMMISSION_RATE_CHANGED,
   SELLER_CATEGORY_COMMISSION_CHANGED,
+  SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED,
   SELLER_EXCLUSIVE_COMMISSION_CHANGED,
   SELLER_PAYOUT_SETTING_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
@@ -863,6 +870,12 @@ const PARAM_SHAPES: Readonly<
     ids: [],
     enums: { moment: COMMISSION_CHANGE_MOMENTS },
     counts: ['fromBps', 'toBps', 'startsOn'],
+  },
+  [SELLER_MOVED_PRODUCTS_COMMISSION_CHANGED]: {
+    ids: [],
+    enums: { moment: COMMISSION_CHANGE_MOMENTS },
+    counts: ['fromBps', 'toBps', 'startsOn', 'products'],
+    texts: { category: MAX_NOTICE_CATEGORY },
   },
   [SELLER_CATEGORY_COMMISSION_CHANGED]: {
     ids: [],

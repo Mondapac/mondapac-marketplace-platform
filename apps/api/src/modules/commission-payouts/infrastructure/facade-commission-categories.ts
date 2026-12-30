@@ -23,4 +23,10 @@ export class FacadeCommissionCategories implements CommissionCategories {
     if (!answer.ok) throw new Error(`commission-payouts.categories: ${answer.error.code}`);
     return answer.value;
   }
+
+  async offersAfter(context: CallContext, after: Id<'Offer'> | null) {
+    const answer = await this.catalog.commissionOffers(context, after);
+    if (!answer.ok) throw new Error(`commission-payouts.categories: ${answer.error.code}`);
+    return answer.value;
+  }
 }

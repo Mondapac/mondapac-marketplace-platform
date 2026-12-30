@@ -100,17 +100,17 @@ export type CategoryDifferenceFailure =
 const HISTORY_LIMIT = 200;
 
 /** The words for a category that buyers cannot see: catalog gives it no name. */
-const HIDDEN = 'Hidden category';
+export const HIDDEN_CATEGORY = 'Hidden category';
 
 /** The names from the root to the category, as "Pantry > Dates". */
 function labelsOf(nodes: readonly CommissionCategoryNode[]): ReadonlyMap<CategoryId, string> {
-  const names = new Map(nodes.map(({ id, name }) => [id, name ?? HIDDEN] as const));
+  const names = new Map(nodes.map(({ id, name }) => [id, name ?? HIDDEN_CATEGORY] as const));
   return new Map(
     nodes.map(({ id, path }) => [
       id,
       [...path]
         .reverse()
-        .map((step) => names.get(step) ?? HIDDEN)
+        .map((step) => names.get(step) ?? HIDDEN_CATEGORY)
         .join(' > '),
     ]),
   );
@@ -235,7 +235,7 @@ export async function viewCategoryDifferences(
     const place = (id: CategoryId) => (labels.has(id) ? inOrder.indexOf(id) : inOrder.length);
     const differences = differencesOf(live);
     const pathAtDecision = (id: CategoryId) =>
-      history.find(({ categoryId }) => categoryId === id)?.decided?.categoryPath ?? HIDDEN;
+      history.find(({ categoryId }) => categoryId === id)?.decided?.categoryPath ?? HIDDEN_CATEGORY;
     const nextGeneral = nextStartAfter(commission.generalRate, now);
     const views = [...differences.keys()]
       .sort((a, b) => place(a) - place(b))
@@ -406,7 +406,7 @@ async function prepareDifference(
     if (chainOf(live, id, now).next !== null) {
       return err({
         code: 'commission-payouts.category-change-pending',
-        category: { id, path: labels.get(id) ?? HIDDEN },
+        category: { id, path: labels.get(id) ?? HIDDEN_CATEGORY },
       });
     }
   }
@@ -452,7 +452,7 @@ async function prepareDifference(
       startsAt,
       current,
     },
-    categoryPath: labels.get(categoryId) ?? current?.decided?.categoryPath ?? HIDDEN,
+    categoryPath: labels.get(categoryId) ?? current?.decided?.categoryPath ?? HIDDEN_CATEGORY,
     rateBefore: withDifference(general, beforeBps),
     rateAfter: withDifference(general, afterBps),
     categoriesBelow: below.filter(follows).length,

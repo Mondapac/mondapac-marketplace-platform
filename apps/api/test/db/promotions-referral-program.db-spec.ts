@@ -16,6 +16,7 @@ import { ListReferrals } from '../../src/modules/promotions/application/use-case
 import { PublishReferralProgram } from '../../src/modules/promotions/application/use-cases/publish-referral-program.use-case';
 import { QualifyReferralOnDelivery } from '../../src/modules/promotions/application/use-cases/qualify-referral-on-delivery.use-case';
 import { RefuseReferral } from '../../src/modules/promotions/application/use-cases/refuse-referral.use-case';
+import { ReopenReferral } from '../../src/modules/promotions/application/use-cases/reopen-referral.use-case';
 import { ReleaseReferral } from '../../src/modules/promotions/application/use-cases/release-referral.use-case';
 import { SetPromotionsStatus } from '../../src/modules/promotions/application/use-cases/set-promotions-status.use-case';
 import { TurnOffReferralProgram } from '../../src/modules/promotions/application/use-cases/turn-off-referral-program.use-case';
@@ -693,6 +694,75 @@ describe.each(TEST_MARKETS)('the referral program in market %s (database)', (cod
       make(RefuseReferral).execute(as('admin'), { referralId: one.id, reason: 'ORDER_RETURNED' }),
     );
     expect(await update("status = 'HELD', reject_reason = NULL, decided_at = NULL")).toBe(RESTRICT);
+  });
+
+  it('opens a refused referral again once, whoever is first, and pays it only when released', async () => {
+    const one = await friend();
+    facts.referralSignals.matches = { ...CLEAR, card: 'same' };
+    expect(await deliver(one)).toBe('rejected');
+    expect(await referral(one.id)).toMatchObject({
+      reject_reason: 'SAME_PAYMENT',
+      qualifying_order_id: one.order.orderId,
+      held_at: null,
+    });
+    const update = (set: string) =>
+      state(owner.query(`UPDATE promotions.referrals SET ${set} WHERE id = $1`, [one.id]));
+    const person = `'${ids.next<'Account'>()}'`;
+    const back = `status = 'HELD', reject_reason = NULL, decided_at = NULL, held_at = now(), reopened_at = now(), reopened_by_account_id = ${person}, reopen_ticket_ref = 'SUP-1', hold_reasons = ARRAY['REOPENED']`;
+    // Never with another history than the row has.
+    expect(
+      await update(`${back}, reopen_reason = 'NEW_FACTS', reopened_from = 'NOT_GENUINE'`),
+    ).toBe(RESTRICT);
+    expect(await update(`${back}, reopen_reason = 'MAGIC', reopened_from = 'SAME_PAYMENT'`)).toBe(
+      CHECK,
+    );
+    expect(await update("reopened_at = now(), hold_reasons = ARRAY['REOPENED']")).toBe(RESTRICT);
+
+    const input = { referralId: one.id, reason: 'SHARED_CARD', ticketRef: 'SUP-1042' };
+    const by = [ids.next<'Account'>(), ids.next<'Account'>()] as const;
+    const answers = await Promise.all(
+      by.map((admin) => make(ReopenReferral).execute(as('admin', admin), input)),
+    );
+    expect(answers.filter((answer) => answer.ok)).toHaveLength(1);
+    expect(answers.find((answer) => !answer.ok)).toEqual({
+      ok: false,
+      error: { code: 'promotions.referral-not-reopenable' },
+    });
+    expect(await referral(one.id)).toMatchObject({
+      status: 'HELD',
+      reject_reason: null,
+      decided_at: null,
+      hold_reasons: ['REOPENED'],
+      check_reasons: ['SAME_CARD'],
+      reopened_by_account_id: by[answers[0]!.ok ? 0 : 1],
+      reopened_from: 'SAME_PAYMENT',
+      reopen_reason: 'SHARED_CARD',
+      reopen_ticket_ref: 'SUP-1042',
+    });
+    const work = async () =>
+      (
+        await valueOf(
+          make(CheckHeldReferral).execute(system, { delivery: delivery(), referralId: one.id }),
+        )
+      ).outcome;
+    clock.advance(Temporal.Duration.from({ minutes: 2 }));
+    expect(await work()).toBe('held');
+    const { items } = await valueOf(
+      make(ListReferrals).execute(as('admin'), { query: { q: one.id, reason: 'REOPENED' } }),
+    );
+    expect(items).toMatchObject([{ reopened: { from: 'SAME_PAYMENT', ticketRef: 'SUP-1042' } }]);
+    await valueOf(
+      make(ReleaseReferral).execute(as('admin'), {
+        referralId: one.id,
+        seenCheckAt: items[0]!.lastCheck!.at.toString(),
+      }),
+    );
+    expect(await work()).toBe('issued');
+    facts.referralSignals.matches = CLEAR;
+    expect(await referral(one.id)).toMatchObject({
+      status: 'QUALIFIED',
+      reopened_from: 'SAME_PAYMENT',
+    });
   });
 
   it('takes a decision by a person only for a referral that was held', async () => {

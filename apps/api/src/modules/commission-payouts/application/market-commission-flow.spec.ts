@@ -12,6 +12,7 @@ import {
   AllowingStepUp,
   MemoryCursors,
   MemorySellerSettings,
+  MemoryOfferCategories,
 } from '../../../../test/support/commission-payouts-fakes';
 import { RecordingCpOutbox } from '../../../../test/support/commission-payouts-dispute-fakes';
 import {
@@ -135,6 +136,7 @@ describe.each(TEST_MARKETS)('the commission of market %s as a setting', (code) =
       unitOfWork: new FakeUnitOfWork(),
       versions,
       differences: new MemoryCategoryDifferences(versions),
+      offerCategories: new MemoryOfferCategories(),
       marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       preview,

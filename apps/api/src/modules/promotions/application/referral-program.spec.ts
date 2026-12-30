@@ -49,6 +49,7 @@ import {
   checkHeldReferral,
   compareReferralAgain,
   refuseReferral,
+  reopenReferral,
   requestReferralRelease,
 } from './referral-check-flow';
 import { decideDueReferrals } from './referral-due-flow';
@@ -1771,6 +1772,171 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
       setting.row = { status: 'active' } as MemoryPromotionsSetting['row'];
       expect(await work(referralId)).toBe('nothing');
       expect(wallet()).toEqual([]);
+    });
+
+    describe('opened again after a refusal', () => {
+      /** Refused by the system at the delivery: one card paid for both. */
+      const refusedByCard = async () => {
+        await publish();
+        await joined(FRIEND);
+        p3.referralSignals.matches = { ...CLEAR, card: 'same' };
+        expect(await deliver(FRIEND)).toBe('rejected');
+        entries.length = 0;
+        p3.outbox.events.length = 0;
+        return referralOf(FRIEND).id;
+      };
+      const reopen = (referralId: Id<'Referral'>, extra: object = {}) =>
+        reopenReferral(deps, admin, {
+          referralId,
+          reason: 'SHARED_CARD',
+          ticketRef: 'SUP-1042',
+          ...extra,
+        });
+
+      it('waits for a person with what it was refused for, and pays only after a release', async () => {
+        const referralId = await refusedByCard();
+        const refusedAt = referralOf(FRIEND).decidedAt!;
+        clock.advance(Temporal.Duration.from({ hours: 1 }));
+        expect(await reopen(referralId)).toEqual({
+          ok: false,
+          error: {
+            code: 'second-factor.required',
+            actionKey: 'promotions.referral.reopen',
+            subject: referralId,
+          },
+        });
+        expect(referralOf(FRIEND).status).toBe('REJECTED');
+
+        stepUp.fresh = true;
+        expect(await reopen(referralId)).toEqual({ ok: true, value: { referralId } });
+        expect(stepUp.subjects.at(-1)).toBe(referralId);
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'HELD',
+          rejectReason: null,
+          decidedAt: null,
+          holdReasons: ['REOPENED'],
+          lastCheck: { at: refusedAt, findings: ['SAME_CARD'] },
+          reopened: {
+            by: ADMIN,
+            from: 'SAME_PAYMENT',
+            reason: 'SHARED_CARD',
+            ticketRef: 'SUP-1042',
+          },
+        });
+        expect(entries).toMatchObject([
+          {
+            action: 'promotions.referral.reopened',
+            after: { refusedFor: 'same-payment', reason: 'shared-card' },
+          },
+        ]);
+        expect(asked()).toHaveLength(1);
+        // The look nobody released pays nothing.
+        expect(await work(referralId)).toBe('held');
+        expect(wallet()).toEqual([]);
+
+        await release(referralId);
+        expect(await work(referralId)).toBe('issued');
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'QUALIFIED',
+          decidedBy: ADMIN,
+          lastCheck: { findings: ['SAME_CARD'] },
+        });
+        expect(wallet()).toEqual([[REFERRER, 700n]]);
+      });
+
+      it('overrules only the card: every other block still stops the release', async () => {
+        const referralId = await refusedByCard();
+        stepUp.fresh = true;
+        await reopen(referralId);
+        const { qualifyingSellerOrderId } = referralOf(FRIEND);
+        p3.payoutAnchors.disputesLost.add(qualifyingSellerOrderId!);
+        await release(referralId);
+        expect(await work(referralId)).toBe('held');
+        await release(referralId);
+        expect(await work(referralId)).toBe('held');
+        expect(wallet()).toEqual([]);
+      });
+
+      it('shows every other doubt beside the card, and pays over none that was not seen', async () => {
+        await publish();
+        await joined(FRIEND_2);
+        await deliver(FRIEND_2);
+        await joined(FRIEND);
+        p3.referralSignals.matches = { address: 'same', phone: 'same', card: 'same' };
+        p3.referralSignals.friends.set(FRIEND_2, { card: 'same' });
+        expect(await deliver(FRIEND)).toBe('rejected');
+        const paid = wallet().length;
+        const { id: referralId } = referralOf(FRIEND);
+        stepUp.fresh = true;
+        await reopen(referralId);
+        // Released on the card alone, before the worker's first look.
+        await release(referralId);
+        expect(await work(referralId)).toBe('held');
+        expect(wallet()).toHaveLength(paid);
+        expect(referralOf(FRIEND).lastCheck!.findings).toEqual(
+          expect.arrayContaining(['SAME_CARD', 'SAME_ADDRESS', 'SAME_PHONE', 'FRIENDS_SAME_CARD']),
+        );
+        await release(referralId);
+        expect(await work(referralId)).toBe('issued');
+        const released = entries.find((one) => one.action === 'promotions.referral.released')!;
+        expect(released).toMatchObject({ after: { reopenedBy: ADMIN, requestedBy: ADMIN } });
+        expect((released.after as { findings: string[] }).findings).toContain('same-card');
+      });
+
+      it('forgets a release that was wanted before the refusal', async () => {
+        const referralId = await held();
+        await release(referralId);
+        await refuseReferral(deps, admin, { referralId, reason: 'NOT_GENUINE' });
+        stepUp.fresh = true;
+        await reopen(referralId, { reason: 'WRONG_DECISION' });
+        expect(referralOf(FRIEND)).toMatchObject({
+          status: 'HELD',
+          releaseRequest: null,
+          holdReasons: ['SAME_ADDRESS', 'REOPENED'],
+          reopened: { from: 'NOT_GENUINE' },
+        });
+        expect(await work(referralId)).toBe('held');
+        expect(wallet()).toEqual([]);
+      });
+
+      it('happens once, and only for a refused one', async () => {
+        const once = { ok: false, error: { code: 'promotions.referral-not-reopenable' } };
+        const referralId = await refusedByCard();
+        stepUp.fresh = true;
+        await reopen(referralId);
+        stepUp.fresh = true;
+        expect(await reopen(referralId)).toEqual(once);
+        await refuseReferral(deps, admin, { referralId, reason: 'SAME_PAYMENT' });
+        expect(await reopen(referralId)).toEqual(once);
+        expect(stepUp.fresh).toBe(true);
+      });
+
+      it('wants a reason and a ticket, promotions that are on, and an admin who is neither buyer', async () => {
+        const referralId = await refusedByCard();
+        stepUp.fresh = true;
+        for (const [extra, path, code] of [
+          [{ reason: 'NOT_GENUINE' }, 'reason', 'value'],
+          [{ ticketRef: '' }, 'ticketRef', 'format'],
+          [{ ticketRef: 'mina@example.com' }, 'ticketRef', 'format'],
+          [{ ticketRef: '4111-1111-1111-1111' }, 'ticketRef', 'format'],
+        ] as const) {
+          expect(await reopen(referralId, extra)).toMatchObject({
+            error: { fields: [{ path, code }] },
+          });
+        }
+        p3.customerAccounts.own = 'own';
+        expect(await reopen(referralId)).toMatchObject({
+          error: { code: 'promotions.own-account' },
+        });
+        p3.customerAccounts.own = 'other';
+        expect(await reopenReferral(deps, as('customer', FRIEND), { referralId })).toMatchObject({
+          error: { code: 'access.denied' },
+        });
+        setting.row = { status: 'off' } as MemoryPromotionsSetting['row'];
+        expect(await reopen(referralId)).toMatchObject({ error: { code: 'promotions.disabled' } });
+        expect(referralOf(FRIEND).status).toBe('REJECTED');
+        expect(stepUp.fresh).toBe(true);
+      });
     });
 
     it('is not for one of the two people, a customer, or a referral that is not held', async () => {

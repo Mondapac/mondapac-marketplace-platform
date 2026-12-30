@@ -2759,6 +2759,25 @@ export class MemoryReferrals implements ReferralRepository {
         : { rejectReason: decision.reason }),
     });
   }
+  reopenRefused(
+    ...[, { id }, reopening, lastCheck]: Parameters<ReferralRepository['reopenRefused']>
+  ) {
+    const row = this.rows.get(id);
+    if (row === undefined || row.reopened !== null || row.qualifyingOrderId === null) {
+      return Promise.resolve(false);
+    }
+    return this.change(id, 'REJECTED', {
+      status: 'HELD',
+      rejectReason: null,
+      decidedAt: null,
+      decidedBy: null,
+      heldAt: reopening.at,
+      holdReasons: [...(row.holdReasons ?? []), 'REOPENED'],
+      releaseRequest: null,
+      lastCheck,
+      reopened: reopening,
+    });
+  }
   costSince(_market: MarketContext, promotionId: Id<'Promotion'>, from: Temporal.Instant) {
     return Promise.resolve(
       [...this.rows.values()]

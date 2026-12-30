@@ -10,6 +10,7 @@ import {
   REFERRAL_HOLD_REASONS,
   REFERRAL_REFUSAL_REASONS,
   REFERRAL_REJECT_REASONS,
+  REFERRAL_REOPEN_REASONS,
   REFERRAL_STATUSES,
 } from '../domain/credit';
 import { ReferralRewardBody, referralRewardBody } from './admin-referral-program.dto';
@@ -38,6 +39,14 @@ export class ReferralRowTermsBody {
   @ApiProperty({ description: 'Minor units, digits only.' }) minFirstOrderMinor!: string;
   @ApiProperty({ type: ReferralRewardBody }) referrer!: ReferralRewardBody;
   @ApiProperty({ type: ReferralRewardBody }) referee!: ReferralRewardBody;
+}
+
+export class ReferralReopenedBody {
+  @ApiProperty({ format: 'date-time' }) at!: string;
+  @ApiProperty({ enum: REFERRAL_REJECT_REASONS, description: 'What it was refused for.' })
+  from!: string;
+  @ApiProperty({ enum: REFERRAL_REOPEN_REASONS }) reason!: string;
+  @ApiProperty() ticketRef!: string;
 }
 
 export class ReferralRowBody {
@@ -82,6 +91,12 @@ export class ReferralRowBody {
   @ApiProperty({ description: 'An admin decided it, not the system.' }) decidedByPerson!: boolean;
   @ApiProperty({
     nullable: true,
+    type: ReferralReopenedBody,
+    description: 'An admin opened it again after it was refused; possible once.',
+  })
+  reopened!: ReferralReopenedBody | null;
+  @ApiProperty({
+    nullable: true,
     type: String,
     description: 'What its rewards can cost at most, minor units.',
   })
@@ -113,6 +128,15 @@ export class ReferralCountsBody {
 
 export class RefuseReferralRequest {
   @ApiProperty({ enum: REFERRAL_REFUSAL_REASONS }) reason!: string;
+}
+
+export class ReopenReferralRequest {
+  @ApiProperty({ enum: REFERRAL_REOPEN_REASONS }) reason!: string;
+  @ApiProperty({
+    maxLength: 64,
+    description: 'The support ticket in which the buyer asked. Not a name or an email.',
+  })
+  ticketRef!: string;
 }
 
 export class ReleaseReferralRequest {
@@ -147,6 +171,15 @@ const rowBody = (row: ReferralListRow): ReferralRowBody => ({
   rejectReason: row.rejectReason,
   decidedAt: row.decidedAt?.toString() ?? null,
   decidedByPerson: row.decidedByPerson,
+  reopened:
+    row.reopened === null
+      ? null
+      : {
+          at: row.reopened.at.toString(),
+          from: row.reopened.from,
+          reason: row.reopened.reason,
+          ticketRef: row.reopened.ticketRef,
+        },
   costMinor: row.costMinor === null ? null : String(row.costMinor),
   terms:
     row.terms === null

@@ -141,7 +141,8 @@ export async function clawBackOnRefund(
   let kept = keptPart(credit.earnedOn, goods.amount);
   if (kept > credit.amountMinor) kept = credit.amountMinor;
   // An admin's take-back whose event is not handled yet has no row here: the wallet knows it, so the
-  // result does not depend on which of the two events comes first.
+  // result does not depend on which of the two events comes first. A take-back committed right after
+  // this read can still make both take the same share; the wallet never takes more than the credit has.
   const byAdmins = await deps.walletCredit.takenBackOfGrant(context, credit.walletJournalId);
   if (!byAdmins.known) return tryAgain();
   const sumOf = (rows: readonly ClawbackRecord[]) =>

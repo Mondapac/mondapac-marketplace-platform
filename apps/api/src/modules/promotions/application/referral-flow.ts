@@ -639,6 +639,7 @@ async function applyCode(
       releaseRequest: null,
       lastCheck: null,
       dueAt: null,
+      reopened: null,
       qualifyingOrderId: null,
       qualifyingSellerOrderId: null,
     };

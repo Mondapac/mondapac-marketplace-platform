@@ -855,7 +855,9 @@ describe.each(TEST_MARKETS)('promotions phase 3 types in market %s (database)', 
       expect(await find(first)).toMatchObject({ status: 'QUALIFIED', dueAt: null });
 
       const refused = await waiting();
-      expect(await decide(refused, { status: 'REJECTED', reason: 'ORDER_RETURNED' })).toBe(true);
+      expect(
+        await decide(refused, { status: 'REJECTED', reason: 'ORDER_RETURNED', ...order }),
+      ).toBe(true);
       expect(await find(refused)).toMatchObject({ qualifyingOrderId: order.orderId });
       const expired = await waiting();
       expect(await decide(expired, { status: 'EXPIRED' })).toBe(true);

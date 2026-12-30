@@ -36,6 +36,7 @@ import {
   REFERRAL_LIST_VIEWS,
 } from '../application/use-cases/list-referrals.use-case';
 import { RefuseReferral } from '../application/use-cases/refuse-referral.use-case';
+import { ReopenReferral } from '../application/use-cases/reopen-referral.use-case';
 import { ReleaseReferral } from '../application/use-cases/release-referral.use-case';
 import { REFERRAL_HOLD_REASONS, REFERRAL_REJECT_REASONS } from '../domain/credit';
 import {
@@ -44,6 +45,7 @@ import {
   ReferralCountsBody,
   ReferralPageBody,
   ReleaseReferralRequest,
+  ReopenReferralRequest,
   referralCountsBody,
   referralPageBody,
 } from './admin-referral-list.dto';
@@ -112,6 +114,7 @@ export class AdminReferralListController {
     private readonly compareAgain: CompareReferralAgain,
     private readonly release: ReleaseReferral,
     private readonly refuse: RefuseReferral,
+    private readonly reopen: ReopenReferral,
   ) {}
 
   @Get()
@@ -333,6 +336,51 @@ export class AdminReferralListController {
       referralId: id,
     });
     return { id: this.settle('promotions.referral-refuse-route', context, result).referralId };
+  }
+
+  @Post(':id/reopen')
+  @HttpCode(202)
+  @ApiOperation({
+    summary: 'Open a refused referral again, once (admin)',
+    description:
+      'Needs promotions.referral.decide and a fresh two-step code for this referral ' +
+      '(promotions.referral.reopen, subject = its id); refused in an acting-as session and to ' +
+      'either of the two people. It waits for a person again, and the worker looks at it; one card ' +
+      'for both is then a doubt a person may overrule. Pays nothing. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam({ name: 'id', format: 'uuid' })
+  @ApiBody({ type: ReopenReferralRequest })
+  @ApiAcceptedResponse({ type: ReferralAskedBody })
+  @ApiBadRequestResponse(INVALID)
+  @ApiUnauthorizedResponse(UNAUTHENTICATED)
+  @ApiForbiddenResponse({
+    ...ERROR,
+    description: `${WRITE_DENIED.description}, or second-factor.required`,
+  })
+  @ApiNotFoundResponse(NOT_FOUND)
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'promotions.referral-not-reopenable (not refused, no order, or opened again before) or ' +
+      'promotions.own-account',
+  })
+  @ApiServiceUnavailableResponse(UNAVAILABLE)
+  async reopenRefused(
+    @Call() context: CallContext,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Param('id') id: string,
+    @Body() requestBody: unknown,
+  ): Promise<ReferralAskedBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const malformed = closedBody(request, requestBody, ['reason', 'ticketRef']);
+    if (malformed !== null) throw malformed;
+    const result = await this.reopen.execute(context, {
+      ...(requestBody as { readonly reason?: unknown; readonly ticketRef?: unknown }),
+      referralId: id,
+    });
+    return { id: this.settle('promotions.referral-reopen-route', context, result).referralId };
   }
 
   private settle<T>(

@@ -26,6 +26,8 @@ export const BRAND_PROPOSAL_REOPENED = 'seller.brand-proposal-reopened';
 export const COMMISSION_RATE_CHANGED = 'seller.commission-rate-changed';
 /** The commission of one category (`category`: its names from the root): its rate before and after. */
 export const CATEGORY_COMMISSION_CHANGED = 'seller.category-commission-changed';
+/** Products (`products`) that were moved to `category`, with a higher commission from a day on. */
+export const MOVED_PRODUCTS_COMMISSION_CHANGED = 'seller.moved-products-commission-changed';
 export const EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed';
 /** One of the payout terms, of all sellers or of this one: the setting, its numbers and the day. */
 export const PAYOUT_SETTING_CHANGED = 'seller.payout-setting-changed';
@@ -134,6 +136,8 @@ export interface NoticeParams {
   readonly startsOn?: number;
   /** seller.category-commission-changed: "Pantry > Dates". */
   readonly category?: string;
+  /** seller.moved-products-commission-changed: how many. */
+  readonly products?: number;
   /** seller.payout-setting-changed: the setting and its numbers, as the API counts them. */
   readonly setting?: string;
   readonly from?: number;

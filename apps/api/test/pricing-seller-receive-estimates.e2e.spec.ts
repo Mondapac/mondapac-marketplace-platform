@@ -15,6 +15,7 @@ import {
 } from '../src/modules/commission-payouts';
 import { MARKET_COMMISSION_REPOSITORY } from '../src/modules/commission-payouts/application/ports/market-commission.repository';
 import { COMMISSION_TAX_RULES } from '../src/modules/commission-payouts/application/ports/commission-tax';
+import { OFFER_CATEGORY_REPOSITORY } from '../src/modules/commission-payouts/application/ports/offer-category.repository';
 import { SELLER_SETTING_REPOSITORY } from '../src/modules/commission-payouts/application/ports/seller-setting.repository';
 import { OWN_COMMISSION_SOURCE } from '../src/modules/pricing/application/ports/own-commission';
 import { FacadeOwnCommission } from '../src/modules/pricing/infrastructure/facade-own-commission';
@@ -107,6 +108,8 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
           .useValue(series)
           .overrideProvider(SELLER_SETTING_REPOSITORY)
           .useValue({ ratesOf: () => Promise.resolve(new Map()) })
+          .overrideProvider(OFFER_CATEGORY_REPOSITORY)
+          .useValue({ of: () => Promise.resolve(new Map()) })
           .overrideProvider(MARKET_COMMISSION_REPOSITORY)
           .useValue({
             versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }),
