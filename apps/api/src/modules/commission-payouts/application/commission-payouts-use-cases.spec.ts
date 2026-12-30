@@ -78,7 +78,6 @@ const id = <T extends string>(n: number): Id<T> => {
 };
 const SELLER_A = id<'Seller'>(0x51);
 const SELLER_B = id<'Seller'>(0x52);
-const GHOST = id<'Seller'>(0x5f);
 const ADMIN = id<'Account'>(0xad);
 const ORDER = id<'Order'>(0x101);
 const SELLER_ORDER = id<'SellerOrder'>(0x201);
@@ -822,7 +821,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       { method: 'on-top' as const, commission: 150n, commissionTax: 15n, sellerReceives: 835n },
       { method: 'included' as const, commission: 136n, commissionTax: 14n, sellerReceives: 850n },
     ])('takes off the tax on the commission in force now, $method', async ({ method, ...line }) => {
-      await setRate(SELLER_A, 1500);
+      setRate(SELLER_A, 1500);
       commissionTax.terms = { rateBps: 1000, method };
       expect(await own({ amount: 1000n, taxInclusive: false, taxRateBps: 0 })).toMatchObject(
         ok({

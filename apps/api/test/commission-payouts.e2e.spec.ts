@@ -583,7 +583,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
     expect(read.status).toBe(200);
     expect(read.headers['cache-control']).toBe('no-store');
     const at = START.toString();
-    const { currency: _money, ...shown } = rate;
+    const shown: Partial<typeof rate> = { ...rate };
+    delete shown.currency;
     expect(read.body).toEqual({
       ...shown,
       now: at,

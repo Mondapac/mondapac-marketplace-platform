@@ -1,21 +1,7 @@
-import {
-  Body,
-  Controller,
-  Delete,
-  Get,
-  HttpCode,
-  Logger,
-  Param,
-  Put,
-  Query,
-  Req,
-  Res,
-} from '@nestjs/common';
+import { Controller, Get, Logger, Param, Query, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBody,
   ApiForbiddenResponse,
-  ApiHeader,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -27,14 +13,12 @@ import {
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
 import type { CallContext } from '@mondapac/shared-kernel';
-import type { Request, Response } from 'express';
+import type { Response } from 'express';
 import { Call } from '../../../platform/call-context/call-context.decorator';
-import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
-import { RequiresStepUp } from '../../../platform/authz';
 import { ViewOwnLedger } from '../application/use-cases/view-own-ledger.use-case';
 import { ExportMarketLedger } from '../application/use-cases/export-market-ledger.use-case';
 import { ViewMarketLedger } from '../application/use-cases/view-market-ledger.use-case';
@@ -51,9 +35,8 @@ import {
   sellerLedgerListBody,
   ledgerBody,
 } from './commission-payouts.dto';
-import { closedBody, parseLimit, refusal } from './http-answers';
+import { parseLimit, refusal } from './http-answers';
 
-const CSRF = { name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' };
 const ERROR = { type: Object };
 const CURSOR = {
   name: 'cursor',

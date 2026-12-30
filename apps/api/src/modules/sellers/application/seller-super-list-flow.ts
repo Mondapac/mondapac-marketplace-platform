@@ -617,7 +617,7 @@ function withActions(
   return rows.map((row) => ({
     ...row,
     taxCheck: taxChecks.get(row.sellerId) ?? null,
-    ownRateBps: rates.get(row.sellerId as Id<'Seller'>) ?? null,
+    ownRateBps: rates.get(row.sellerId) ?? null,
     actions: rowActions(row, ROW_RULES, new Set<string>()) as SellerListRowAction[],
   }));
 }

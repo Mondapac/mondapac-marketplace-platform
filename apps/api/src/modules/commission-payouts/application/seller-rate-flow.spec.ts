@@ -293,7 +293,7 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
       new SellerSettingReverter(COMMISSION_RATE_SCOPE, ScheduleSellerRate.access, deps);
     const request = (over: object = {}): RevertRequest => {
       const { subjectRef, before, after } = review.opened.at(-1)!;
-      return { requestId: REQUEST, subjectRef, before, after, ...over } as RevertRequest;
+      return { requestId: REQUEST, subjectRef, before, after, ...over };
     };
 
     it('is cancelled before its start, once', async () => {

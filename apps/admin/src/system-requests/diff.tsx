@@ -213,8 +213,9 @@ function useWorded(kind: string, currency: string): (values: Values) => Values {
     const { setting, number, startsAt } = values;
     const start = typeof startsAt === 'string' ? { startsAt: formatInstant(startsAt, locale) } : {};
     if (kind === SELLER_RATE) {
-      const { id: _id, startsAt: _startsAt, keptValue: _kept, ...rest } = values;
-      return { ...rest, ...start };
+      const hidden = ['id', 'startsAt', 'keptValue'];
+      const rest = Object.entries(values).filter(([key]) => !hidden.includes(key));
+      return { ...Object.fromEntries(rest), ...start };
     }
     if (kind !== PAYOUT_TERMS || typeof setting !== 'string' || !isPayoutSetting(setting)) {
       return values;
