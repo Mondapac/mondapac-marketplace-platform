@@ -119,6 +119,8 @@ export interface PayoutStep {
 }
 
 export interface PayoutDetail extends PayoutRow {
+  /** Mondapac's tax invoice for its commission can be opened (tax 3.5). */
+  readonly hasTaxInvoice?: boolean;
   readonly approval: {
     readonly approvedBy: string;
     readonly approvedByName: string | null;

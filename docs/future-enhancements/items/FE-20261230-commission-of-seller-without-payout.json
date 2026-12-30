@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-commission-of-seller-without-payout",
+  "area": "orders",
+  "title": "A commission invoice for a seller who has no further payout",
+  "desc": "An order that brought the seller no money is in no payout. Its commission goes on the invoice of the next payout (tax PR 3.5). A seller who never has another payout gets no invoice for it. Count such orders that are older than 35 days, and issue an invoice of its own, not tied to a payout.",
+  "src": "tax PR 3.5",
+  "date": "2026-12-30",
+  "trig": "Before commission invoices are switched on, if the count is above zero; at the latest with the first quarter that Mondapac reports",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -18486,7 +18486,7 @@
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
       "seller-rate-change": "{decision, select, cancelled {A change of <strong>one seller’s commission rate</strong> was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s commission rate</strong> is scheduled}}. Check that it is right",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> was scheduled or started}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} buying_gate {when buying from a seller stops over GST} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> was scheduled or started}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} commission_returned {commission returned after a refund} was_price {when an earlier price may be shown} buying_gate {when buying from a seller stops over GST} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -21598,6 +21598,52 @@
       "done": "Statement downloaded",
       "denied": "You don't have access to this statement.",
       "failed": "The statement could not be made. Try again in a moment."
+    },
+    "invoice": {
+      "open": "Tax invoice",
+      "title": "Tax invoice",
+      "with-notes-title": "Invoice and adjustment notes",
+      "back": "Back to payout",
+      "print": "Print or save as PDF",
+      "none-title": "No tax invoice",
+      "none": "There is no tax invoice for the commission of this payout.",
+      "unavailable": "The tax invoice could not be loaded. Try again.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "payout": "Payout",
+      "from": "From",
+      "to": "To",
+      "business-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "item": "Item",
+      "amount": "Amount",
+      "commission": "{known, select, yes {Commission ({rate})} other {Commission (several rates)}}",
+      "commission-returned": "{known, select, yes {Commission returned ({rate})} other {Commission returned (several rates)}}",
+      "gst": "GST on commission ({rate})",
+      "gst-returned": "GST on commission returned ({rate})",
+      "about": {
+        "payout": "{count, plural, one {# order} other {# orders}} in this payout, {goods} of goods",
+        "outside": "{count, plural, one {# order} other {# orders}} that brought no payout, {goods} of goods",
+        "returned": "{count, plural, one {# refund} other {# refunds}}, {goods} of goods",
+        "returned-earlier": "{count, plural, one {# refund} other {# refunds}} of orders on earlier invoices, {goods} of goods"
+      },
+      "total-without-gst": "Commission (excluding GST)",
+      "total-gst": "GST",
+      "total-with-gst": "Total (including GST)",
+      "settled": "This amount was already taken from the sales balance. There is nothing to pay.",
+      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes. Ask a developer for the older ones.",
+      "note": {
+        "title": "Adjustment note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "order": "Refunded order",
+        "explanation": "Commission on refunded goods was given back. This note lowers the total of that invoice by {amount}.",
+        "commission": "Commission returned (excluding GST)",
+        "gst": "GST",
+        "total": "Total returned (including GST)",
+        "settled": "This amount was added back to the sales balance."
+      },
+      "recipient-withheld": "The seller's details can't be shown. Your role needs the permission to see business details."
     }
   },
   "held-money": {
@@ -29977,6 +30023,12 @@
         "effect": "Orders placed after it starts use the new choice. Earlier orders keep theirs, also when they are refunded.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
       },
+      "commission-returned": {
+        "name": "Commission returned after a refund",
+        "about": "How Mondapac documents commission that a refund gives back once the seller has its commission invoice. Not used until commission invoices are switched on.",
+        "effect": "From the start day it applies to every refund that has no document yet, including earlier ones. Issued documents do not change.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, because a document can't be taken back. A mistake can be cancelled in that time. The earliest it can start is {day}."
+      },
       "was-price": {
         "name": "Earlier prices of discounts",
         "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
@@ -30110,6 +30162,24 @@
           "on-top": "On a commission of 15.00 with 10% GST, the seller pays 16.50.",
           "included": "On a commission of 15.00, the seller pays 15.00, and Mondapac pays the GST out of it."
         }
+      },
+      "returnedCommission": {
+        "name": "Document for the seller",
+        "label": "Document for the seller",
+        "help": "The tax adviser has not confirmed this choice yet.",
+        "option": {
+          "own-document": "Its own adjustment note",
+          "next-invoice": "Taken off the next invoice"
+        },
+        "option-help": {
+          "own-document": "Each refund gets a note, soon after it is made.",
+          "next-invoice": "The returned commission is a row on the seller's next commission invoice."
+        }
+      },
+      "maxWaitDays": {
+        "name": "Longest wait",
+        "label": "Longest wait for the next invoice (days)",
+        "help": "Used only with \"Taken off the next invoice\". A refund that has waited this long gets its own note. The tax adviser has not confirmed this number yet."
       },
       "windowDays": {
         "name": "Days looked back",
@@ -35868,6 +35938,21 @@
           {
             "label": "Disputes",
             "href": "/disputes"
+          }
+        ]
+      },
+      "payouts-payoutId-invoice": {
+        "title": "Tax invoice",
+        "about": "Mondapac's tax invoice to the seller for the commission it kept from this payout, and every adjustment note after it.",
+        "good": [
+          "The invoice is ready about a minute after the payout is paid. Nobody can change it afterwards.",
+          "A later refund gives commission back: on an adjustment note below the invoice, or on the next invoice.",
+          "The seller's details show only when your role can see business details."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
           }
         ]
       },

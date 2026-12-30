@@ -66,6 +66,16 @@ describe('own payout', () => {
     expect(screen.getByRole('link', { name: 'Earnings' }).getAttribute('href')).toBe('/earnings');
   });
 
+  it('links to the tax invoice only when there is one', () => {
+    mount(payout());
+    expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
+    cleanup();
+    mount(payout({ hasTaxInvoice: true }));
+    expect(screen.getByRole('link', { name: 'Tax invoice' }).getAttribute('href')).toBe(
+      `/earnings/payouts/${PAYOUT}/invoice`,
+    );
+  });
+
   it('asks which file before it makes the statement', async () => {
     mount(payout());
     fireEvent.click(screen.getByRole('button', { name: 'Download statement' }));

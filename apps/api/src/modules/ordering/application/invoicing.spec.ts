@@ -26,7 +26,7 @@ import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
 import { issueAdjustmentNotes, planAdjustmentNotes } from './adjustment-note-flow';
 import { anyInvoices, ownInvoices, ownSellerInvoices } from './invoice-read-flow';
 import { issueInvoices, planInvoices, type InvoicingDependencies } from './invoicing-flow';
-import { DOCUMENT_STUCK_ATTEMPTS } from './document-tasks';
+import { DOCUMENT_STUCK_ATTEMPTS } from '../../../platform/issued-documents/document-tasks';
 import { orderUnitKey } from './ports/order-labels';
 
 // Invoices of paid orders (tax 3.1) in memory, on both Market fixtures: AU prices hold the tax, ZZ

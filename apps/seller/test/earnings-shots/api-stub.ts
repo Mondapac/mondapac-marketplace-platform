@@ -127,6 +127,7 @@ export const payout = {
   updatedAt: '2026-11-28T05:00:00Z',
   reason: null,
   orderCount: 143,
+  hasTaxInvoice: true,
 };
 
 export function callApi(_method: string, path: string) {

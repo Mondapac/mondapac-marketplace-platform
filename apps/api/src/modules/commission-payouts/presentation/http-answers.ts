@@ -28,6 +28,7 @@ export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Objec
   'commission-payouts.unavailable': 503,
   'commission-payouts.held-money-row-not-found': 404,
   'commission-payouts.payout-not-found': 404,
+  'commission-payouts.commission-invoice-not-found': 404,
   'commission-payouts.payout-order-not-found': 404,
   'commission-payouts.payout.not-awaiting-approval': 409,
   'commission-payouts.payout.amount-changed': 409,

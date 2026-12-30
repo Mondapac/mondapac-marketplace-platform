@@ -1,4 +1,5 @@
 import 'server-only';
+import type { CommissionInvoice } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import type { ListPaging, OwnPayoutDetail } from '../earnings/payout-types.ts';
 import { EARNINGS_VIEW_PERMISSION } from '../earnings/types.ts';
@@ -42,4 +43,24 @@ export async function loadPayoutDetailPage(payoutId: string): Promise<PayoutDeta
     payout: payout.body,
     paging: setting.kind === 'ok' && setting.body.listPaging === 'pages' ? 'pages' : 'prev-next',
   };
+}
+
+export type CommissionInvoicePage =
+  | { readonly kind: 'ok'; readonly invoice: CommissionInvoice }
+  | { readonly kind: 'no-access' | 'none' | 'unavailable' };
+
+/** The commission invoice of one of the seller's own payouts; another store's payout answers `none`. */
+export async function loadCommissionInvoicePage(payoutId: string): Promise<CommissionInvoicePage> {
+  const gate = await requireSession();
+  if (gate.kind === 'unavailable') return { kind: 'unavailable' };
+  const { session } = gate;
+  if (session.sellerAccessState !== 'approved') redirect(SETUP_ROOT);
+  if (!session.permissionKeys.includes(EARNINGS_VIEW_PERMISSION)) return { kind: 'no-access' };
+  const read = await serverGet<CommissionInvoice>(
+    `commission-payouts/seller/payouts/${payoutId}/invoice`,
+  );
+  if (read.kind === 'signed-out') redirect('/session-ended');
+  if (read.kind === 'forbidden') return { kind: 'no-access' };
+  if (read.kind === 'not-found') return { kind: 'none' };
+  return read.kind === 'ok' ? { kind: 'ok', invoice: read.body } : { kind: 'unavailable' };
 }

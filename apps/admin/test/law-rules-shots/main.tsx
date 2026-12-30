@@ -233,6 +233,16 @@ const page: LawRules = {
       hold: null,
     },
     {
+      rule: 'commission-returned',
+      fields: [
+        { name: 'returnedCommission', options: ['own-document', 'next-invoice'] },
+        { name: 'maxWaitDays', min: 7, max: 90 },
+      ],
+      inForce: { ...starting, values: { returnedCommission: 'own-document', maxWaitDays: 28 } },
+      lastId: null,
+      hold: null,
+    },
+    {
       rule: 'seller-registration-warning',
       fields: [
         { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },

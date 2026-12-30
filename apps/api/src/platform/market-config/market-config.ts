@@ -2827,6 +2827,9 @@ const marketSchema = z
      * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
+     * `commissionInvoice.enabled`: a seller gets Mondapac's own tax invoice for the commission of each
+     * payout (tax 3.5), once the adviser's topics are open too. Off (false or absent) none is issued, and
+     * the payouts made meanwhile wait: they get theirs when it is switched on.
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
@@ -2861,6 +2864,7 @@ const marketSchema = z
               .optional(),
           })
           .optional(),
+        commissionInvoice: z.strictObject({ enabled: z.boolean() }).optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),

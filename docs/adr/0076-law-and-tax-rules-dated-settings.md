@@ -19,7 +19,7 @@ in Market configuration).
 
 ### 1. One registry, one table
 1. A **rule** is a named set of values, declared in `settings/domain/law-rules.ts` with the limits of each value. The
-   first are `invoice-limits`, `tax-year` and `tax-status-evidence`; `platform-discount-tax` and `commission-tax`
+   first are `invoice-limits`, `tax-year` and `tax-status-evidence`; `platform-discount-tax`, `commission-tax` and `commission-returned`
    followed (ADR-0073, addendum of 2026-12-26 and note on PR 3.4), then `seller-registration-warning` and `buying-gate` (its addenda of 2026-12-27). A value is a whole number or one of a few named options, each built in code.
 2. `settings.law_rule_versions` holds one row per change: the whole rule, from a start on. "In force" is worked out,
    never stored. One CHECK per rule holds the names and limits of the registry; a database test compares the two.

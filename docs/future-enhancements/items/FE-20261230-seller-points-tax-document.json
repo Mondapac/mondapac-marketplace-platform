@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-seller-points-tax-document",
+  "area": "orders",
+  "title": "A tax document for the GST on extra points that a shop pays for",
+  "desc": "A shop pays Mondapac for extra points, with GST on them once Mondapac is registered. The commission invoice (tax PR 3.5) holds the commission only, so this GST is on no document. Ask the tax adviser which document it needs; then a line on the same invoice, or a document of its own.",
+  "src": "tax PR 3.5",
+  "date": "2026-12-30",
+  "trig": "Before the topic for extra points that shops pay for is opened",
+  "prio": "متوسط",
+  "status": "موکول"
+}

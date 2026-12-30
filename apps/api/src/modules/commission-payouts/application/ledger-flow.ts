@@ -736,6 +736,11 @@ export async function recordRefund(
       const inserted = await deps.ledger.append(context.market, entries);
       if (inserted > 0) {
         await rewards.giveBack(refund.refundId, refund.lines, common.recordedAt);
+        if (entries.some(({ kind }) => kind === 'refund-commission-tax')) {
+          const { refundId, sellerId, sellerOrderId } = refund;
+          const owed = { refundId, sellerId, sellerOrderId };
+          await deps.documents.oweReturn(context.market, owed, common.recordedAt);
+        }
         await publishPosting(deps, context, {
           sellerOrderId: refund.sellerOrderId,
           sellerId: refund.sellerId,

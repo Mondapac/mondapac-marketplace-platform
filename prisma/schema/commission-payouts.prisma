@@ -674,6 +674,9 @@ model CommissionPayoutsPayout {
   postings CommissionPayoutsPayoutPosting[]
   history  CommissionPayoutsPayoutStateHistory[]
 
+  invoiceTask        CommissionPayoutsInvoiceTask?
+  commissionDocument CommissionPayoutsDocument?
+
   @@unique([marketId, id, sellerId, currency], map: "payouts_market_id_id_seller_id_currency_key")
   @@index([marketId, state, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_state_created_at_id_idx")
   @@index([marketId, sellerId, createdAt(sort: Desc), id(sort: Desc)], map: "payouts_market_id_seller_id_created_at_id_idx")
@@ -899,5 +902,145 @@ model CommissionPayoutsMoneyCheckDifference {
   /// index of the live rows are hand-written in the migration.
   @@index([marketId, foundAt(sort: Desc), id(sort: Desc)], map: "money_check_differences_market_id_found_at_id_idx")
   @@map("money_check_differences")
+  @@schema("commission_payouts")
+}
+
+/// The invoice Mondapac owes for the commission a payout took (tax 3.5, ADR-0073): one row per payout
+/// that became final, written in the same unit. The worker issues from it while the Market's switch and
+/// the tax adviser's topics are open; until then it waits. Guards and grants are hand-written.
+model CommissionPayoutsInvoiceTask {
+  payoutId      String                  @id @map("payout_id") @db.Uuid
+  marketId      String                  @map("market_id") @db.VarChar(8)
+  tenantId      String                  @map("tenant_id")
+  sellerId      String                  @map("seller_id") @db.Uuid
+  currency      String                  @db.Char(3)
+  /// pending, issued or not-needed: no commission with tax was in it (CHECK). Both ends are final (trigger).
+  state         String
+  /// How many times issuing was refused; only grows (trigger).
+  attempts      Int                     @default(0)
+  nextAttemptAt DateTime                @map("next_attempt_at") @db.Timestamptz(6)
+  createdAt     DateTime                @map("created_at") @db.Timestamptz(6)
+  payout        CommissionPayoutsPayout @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: Restrict, onUpdate: Restrict, map: "commission_invoice_tasks_payout_fkey")
+
+  /// The key of the one-to-one relation (the id alone is already unique).
+  @@unique([marketId, payoutId, sellerId, currency], map: "commission_invoice_tasks_payout_key")
+  @@map("commission_invoice_tasks")
+  @@schema("commission_payouts")
+}
+
+/// A refund gave commission with tax back (tax 3.5): one row per refund, written with its ledger rows.
+/// It is due once the commission of its seller order is on an invoice, and ends when a document holds it.
+model CommissionPayoutsReturnTask {
+  refundId      String   @id @map("refund_id") @db.Uuid
+  marketId      String   @map("market_id") @db.VarChar(8)
+  tenantId      String   @map("tenant_id")
+  sellerId      String   @map("seller_id") @db.Uuid
+  sellerOrderId String   @map("seller_order_id") @db.Uuid
+  /// pending, documented or not-needed: the whole commission was given back before any invoice, or
+  /// nothing was (CHECK). Both ends are final (trigger).
+  state         String
+  attempts      Int      @default(0)
+  nextAttemptAt DateTime @map("next_attempt_at") @db.Timestamptz(6)
+  createdAt     DateTime @map("created_at") @db.Timestamptz(6)
+
+  @@map("commission_return_tasks")
+  @@schema("commission_payouts")
+}
+
+/// The number series of Mondapac's documents to one seller: a series per seller, with a code of its own,
+/// so a number tells nobody how many invoices Mondapac wrote. Numbers have no gaps (triggers).
+model CommissionPayoutsDocumentSequence {
+  marketId   String @map("market_id") @db.VarChar(8)
+  tenantId   String @map("tenant_id")
+  sellerId   String @map("seller_id") @db.Uuid
+  /// invoice or adjustment (CHECK).
+  series     String
+  /// Five random characters, unique in the Market: part of every number of the series.
+  seriesCode String @map("series_code") @db.Char(5)
+  lastNumber BigInt @map("last_number")
+
+  @@id([marketId, sellerId, series])
+  @@unique([marketId, seriesCode], map: "commission_document_sequences_market_id_series_code_key")
+  @@map("commission_document_sequences")
+  @@schema("commission_payouts")
+}
+
+/// A document Mondapac wrote to a seller about its commission (tax 3.5): the tax invoice of one payout,
+/// or the adjustment note of one refund. Never changed or removed (triggers); its sums are those of its
+/// lines, and each line is what the ledger says (deferred triggers).
+model CommissionPayoutsDocument {
+  id                 String                          @id @db.Uuid
+  marketId           String                          @map("market_id") @db.VarChar(8)
+  tenantId           String                          @map("tenant_id")
+  sellerId           String                          @map("seller_id") @db.Uuid
+  currency           String                          @db.Char(3)
+  /// invoice or adjustment; also its series (CHECK).
+  kind               String
+  /// The payout of an invoice; null on a note.
+  payoutId           String?                         @map("payout_id") @db.Uuid
+  /// The refund of a note and the invoice it lowers; null on an invoice.
+  refundId           String?                         @map("refund_id") @db.Uuid
+  invoiceId          String?                         @map("invoice_id") @db.Uuid
+  /// The version of the rule `commission-returned` it was written under; null: the starting value.
+  ruleVersionId      String?                         @map("rule_version_id") @db.Uuid
+  sequenceNumber     BigInt                          @map("sequence_number")
+  documentNumber     String                          @map("document_number")
+  issuedAt           DateTime                        @map("issued_at") @db.Timestamptz(6)
+  /// The day on the document, in `issue_zone`: the seller's own zone (ADR-0005).
+  issuedOn           DateTime                        @map("issued_on") @db.Date
+  issueZone          String                          @map("issue_zone")
+  /// Commission without its tax, and the tax, each rounded per ledger row.
+  chargedCommission  BigInt                          @map("charged_commission")
+  chargedTax         BigInt                          @map("charged_tax")
+  returnedCommission BigInt                          @map("returned_commission")
+  returnedTax        BigInt                          @map("returned_tax")
+  lineCount          Int                             @map("line_count")
+  /// PERSONAL DATA, sealed under the key of this id: who issued it and to whom, name and number.
+  partiesSealed      String                          @map("parties_sealed")
+  payout             CommissionPayoutsPayout?        @relation(fields: [marketId, payoutId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: Restrict, onUpdate: Restrict, map: "commission_documents_payout_fkey")
+  invoice            CommissionPayoutsDocument?      @relation("CommissionInvoiceNotes", fields: [marketId, invoiceId, sellerId, currency], references: [marketId, id, sellerId, currency], onDelete: Restrict, onUpdate: Restrict, map: "commission_documents_invoice_fkey")
+  notes              CommissionPayoutsDocument[]     @relation("CommissionInvoiceNotes")
+  lines              CommissionPayoutsDocumentLine[]
+
+  @@unique([marketId, payoutId, sellerId, currency], map: "commission_documents_payout_key")
+  @@unique([marketId, refundId], map: "commission_documents_market_id_refund_id_key")
+  @@unique([marketId, id, sellerId, currency], map: "commission_documents_market_id_id_seller_id_currency_key")
+  @@unique([marketId, id, lineCount], map: "commission_documents_market_id_id_line_count_key")
+  @@unique([marketId, documentNumber], map: "commission_documents_market_id_document_number_key")
+  @@unique([marketId, sellerId, kind, sequenceNumber], map: "commission_documents_market_id_seller_id_kind_number_key")
+  @@index([marketId, invoiceId, sequenceNumber], map: "commission_documents_market_id_invoice_id_idx")
+  @@map("commission_documents")
+  @@schema("commission_payouts")
+}
+
+/// One posting of the ledger on a document: the commission of a seller order, or what one refund gave
+/// back of it. A posting is on one document only (a unique index NULLS NOT DISTINCT).
+model CommissionPayoutsDocumentLine {
+  marketId          String                    @map("market_id") @db.VarChar(8)
+  tenantId          String                    @map("tenant_id")
+  documentId        String                    @map("document_id") @db.Uuid
+  position          Int
+  /// The document's own count: no line can be added later (FK, CHECK).
+  lineCount         Int                       @map("line_count")
+  sellerOrderId     String                    @map("seller_order_id") @db.Uuid
+  orderId           String                    @map("order_id") @db.Uuid
+  /// Null: the commission itself. Set: what this refund gave back of it.
+  refundId          String?                   @map("refund_id") @db.Uuid
+  /// payout: the payout took the order. outside: the order brings no money, so no payout takes it (a lost
+  /// dispute). earlier: a refund of an order that an earlier invoice holds (CHECK).
+  basis             String
+  /// The goods the commission is worked out on; the commission, less a reward; and its tax.
+  baseAmount        BigInt                    @map("base_amount")
+  commissionAmount  BigInt                    @map("commission_amount")
+  taxAmount         BigInt                    @map("tax_amount")
+  /// The rate of the order's lines; null when they differ.
+  commissionRateBps Int?                      @map("commission_rate_bps")
+  taxRateBps        Int                       @map("tax_rate_bps")
+  document          CommissionPayoutsDocument @relation(fields: [marketId, documentId, lineCount], references: [marketId, id, lineCount], onDelete: Restrict, onUpdate: Restrict, map: "commission_document_lines_document_fkey")
+
+  @@id([marketId, documentId, position])
+  /// One document per posting; the migration creates it NULLS NOT DISTINCT.
+  @@unique([marketId, sellerOrderId, refundId], map: "commission_document_lines_posting_key")
+  @@map("commission_document_lines")
   @@schema("commission_payouts")
 }

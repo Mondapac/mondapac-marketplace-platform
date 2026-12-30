@@ -621,3 +621,18 @@ apps/docs, "Payment disputes".
 - **Release:** migration, then every worker, then the API, then the panels. An older worker would drop the new reminder event, so the seller
   would hear nothing and the 24-hour wait would block a second one. The older panel ignores the new fields; the new panel shows
   "could not be loaded" on the new cards against an older API.
+
+## Tax invoices for the commission (tax section PR 3.5, 2026-12-30; ADR-0073, note of that day; design 4.19, data 3.21)
+
+- **Files.** `domain/commission-document.ts` (which rows go on which document), `application/commission-document-flow.ts` (issue),
+  `commission-document-read-flow.ts` (read), `presentation/jobs/commission-document-jobs.ts` (two jobs, every minute).
+- **API.** `GET commission-payouts/admin/payouts/:payoutId/invoice` (`payout.view` and `settlement.view`; the seller's name and number only with
+  `sellers.business-details.view`, and each such read leaves the audit row of `sellers`) and the same under `seller`
+  (`earnings.view`, own payouts). No invoice, another seller's and another Market's payout are one not-found.
+- **Tasks.** `commission_invoice_tasks` is written when a payout is paid or settled by netting, `commission_return_tasks` when a refund returns
+  commission; both by the unit that posts, also while the switch is off. A payout without taxed commission drops its task.
+- **Watch** (log codes): `commission-payouts.issue-commission-invoices.issuer-missing` (Business details lack Mondapac's legal name or number: nothing is issued),
+  `.failed` (one refusal, tried again after a longer wait) and `.stuck` (after five; once). The same for `issue-commission-notes`.
+- **Release order:** migrations, every API and worker node, then the panels. Record Mondapac's registration only after every
+  node runs this version: a node of the release before pays without writing a task, and that payout gets no invoice.
+- **Going back:** the `down.sql` refuses once a task or a document exists.
