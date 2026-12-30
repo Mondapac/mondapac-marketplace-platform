@@ -662,6 +662,18 @@ export class OwnPickupCodeBody extends PickupStatusBody {
   code!: string;
 }
 
+/** Until when the customer can collect one ready pickup part. */
+export class OwnPickupDeadlineBody {
+  @ApiProperty({ format: 'uuid', description: 'The seller whose part is collected.' })
+  sellerId!: string;
+  @ApiProperty({
+    format: 'date-time',
+    description:
+      'The last instant to collect it; after it the platform cancels the part and refunds it in full.',
+  })
+  collectBy!: string;
+}
+
 export class PickupConfirmRequest {
   @ApiProperty({
     description: "The buyer's 4-digit pickup code, exactly 4 digits.",
@@ -721,6 +733,14 @@ export class OwnOrderBody extends OrderBody {
       'receives a code.',
   })
   pickupCodes!: OwnPickupCodeBody[];
+
+  @ApiProperty({
+    type: [OwnPickupDeadlineBody],
+    description:
+      'Until when each ready pickup part can be collected. A part that the platform does not ' +
+      'cancel by itself, or whose deadline cannot be read now, has no entry.',
+  })
+  pickupDeadlines!: OwnPickupDeadlineBody[];
 
   @ApiProperty({
     type: [OwnTrackingLinkBody],
@@ -1446,6 +1466,10 @@ export const ownOrderBody = (order: LabelledOwnOrderView): OwnOrderBody => ({
   shipTo: shipToBody(order.shipTo),
   sellerNotes: { ...(order.shipTo?.sellerNotes ?? {}) },
   pickupCodes: order.pickupCodes.map(ownPickupCodeBody),
+  pickupDeadlines: order.pickupDeadlines.map(({ sellerId, collectBy }) => ({
+    sellerId,
+    collectBy: collectBy.toString(),
+  })),
   trackingLinks: order.trackingLinks.map((link) => ({
     sellerOrderId: link.sellerOrderId,
     sellerId: link.sellerId,

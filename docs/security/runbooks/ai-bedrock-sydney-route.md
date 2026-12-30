@@ -144,7 +144,7 @@ route, the variable is ignored. Never paste it in a chat, a ticket or a log.
 ## Switching it off (any time, no release)
 
 - One Market: AI Gateway page, Emergency stop (no step-up needed to turn off).
-- Every Market: `AI_KILL_SWITCH=true` and restart.
+- Every Market: `AI_KILL_SWITCH=true` and create the containers again (`up -d`; `restart` keeps the old value).
 - The key itself: `aws iam update-service-specific-credential --status Inactive` for its id (also
   the first step if the key may have leaked; mark it as leaked in Settings > Connections too, then follow [leaked-secret.md](leaked-secret.md)).
 - If E1 is ever found not `none`: stop AI in AU at once, treat data sent since then as kept by AWS

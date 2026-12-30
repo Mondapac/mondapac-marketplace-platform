@@ -115,7 +115,8 @@ export interface SettingsFacade {
    * The Market's Allergen data entry settings (diet and allergen plan, DA1): the two entry method
    * switches, whether the label reading can work now (`labelReadReady`), the computed label thresholds and the "free from" coverage, for any caller including
    * the system actor. Never an error: an unreadable store, a refusal or a throw answers every safe
-   * value (both methods off, no "low" label on a guess, "free from" only at 100 %).
+   * value (both methods off, no "low" label on a guess, "free from" only at 100 %) with
+   * `readable` false.
    */
   foodDataSettings(context: CallContext): Promise<FoodDataSettings>;
 
@@ -179,6 +180,12 @@ export interface SettingsFacade {
    * the Market has none: `sellers` then promises no time.
    */
   sellerAnswerDays(context: CallContext): Promise<number | null>;
+
+  /**
+   * Whether sellers who left their application unfinished are reminded by mail (seller sign-up journey PR
+   * 4.1), for the system actor only. False when it is off, refused or cannot be read.
+   */
+  sellerApplicationReminders(context: CallContext): Promise<boolean>;
 
   /**
    * The Market's Order alerts (panel sound phase 1), for a signed-in seller user: how the seller

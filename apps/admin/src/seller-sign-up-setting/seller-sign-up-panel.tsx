@@ -33,6 +33,7 @@ import {
   ANSWER_DAYS_CODE,
   answerDaysOf,
   REGISTER_CODE,
+  REMINDERS_CODE,
   SELLER_SIGN_UP_CODE,
   SELLER_SIGN_UP_PATH,
   sellerSignUpAnswerOf,
@@ -44,6 +45,7 @@ interface Draft {
   /** As typed. */
   readonly days: string;
   readonly register: boolean;
+  readonly reminders: boolean;
 }
 
 const DAYS_ID = 'setting-answer-days';
@@ -51,16 +53,23 @@ const toDraft = (answer: SellerSignUpAnswer): Draft => ({
   open: answer.open,
   days: answer.answerDays?.value ?? '',
   register: answer.register?.on ?? false,
+  reminders: answer.reminders?.on ?? false,
 });
 /** Moves with either setting; each is saved from its own version. */
 const versionOf = (answer: SellerSignUpAnswer) =>
-  answer.version + (answer.answerDays?.version ?? 0) + (answer.register?.version ?? 0);
+  answer.version +
+  (answer.answerDays?.version ?? 0) +
+  (answer.register?.version ?? 0) +
+  (answer.reminders?.version ?? 0);
 const daysMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
   saved.answerDays !== null &&
   (answerDaysOf(draft.days) ?? draft.days.trim()) !== saved.answerDays.value;
 
 const registerMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
   saved.register !== null && draft.register !== saved.register.on;
+
+const remindersMoved = (saved: SellerSignUpAnswer, draft: Draft) =>
+  saved.reminders !== null && draft.reminders !== saved.reminders.on;
 
 async function read(): Promise<SellerSignUpAnswer | null> {
   const fresh = await callApi<unknown>('GET', SELLER_SIGN_UP_PATH);
@@ -75,6 +84,7 @@ const rebased = (before: SellerSignUpAnswer, draft: Draft, now: SellerSignUpAnsw
   open: draft.open === before.open ? now.open : draft.open,
   days: daysMoved(before, draft) ? draft.days : toDraft(now).days,
   register: registerMoved(before, draft) ? draft.register : toDraft(now).register,
+  reminders: remindersMoved(before, draft) ? draft.reminders : toDraft(now).reminders,
 });
 
 /**
@@ -143,6 +153,16 @@ export function SellerSignUpPanel({
               label: t(`${P}.register.label`),
               saved: onOff(saved.register!.on),
               yours: onOff(draft.register),
+            },
+          ]
+        : []),
+      ...(remindersMoved(saved, draft)
+        ? [
+            {
+              key: REMINDERS_CODE,
+              label: t(`${P}.reminders.label`),
+              saved: onOff(saved.reminders!.on),
+              yours: onOff(draft.reminders),
             },
           ]
         : []),
@@ -218,6 +238,15 @@ export function SellerSignUpPanel({
                   },
                 ]
               : []),
+            ...(remindersMoved(latest, form.draft)
+              ? [
+                  {
+                    code: REMINDERS_CODE,
+                    value: form.draft.reminders ? 'on' : 'off',
+                    expectedVersion: latest.reminders!.version,
+                  },
+                ]
+              : []),
           ],
           ...(sent === null ? {} : { note: sent }),
         },
@@ -226,7 +255,10 @@ export function SellerSignUpPanel({
       if (answer.ok) {
         for (const row of answer.body.settings ?? []) sentForReview({ request: row.request });
         // The answer names only what was sent; someone may have changed another setting meanwhile.
-        const all = 1 + (latest.answerDays === null ? 0 : 1) + (latest.register === null ? 0 : 1);
+        const all =
+          1 +
+          [latest.answerDays, latest.register, latest.reminders].filter((row) => row !== null)
+            .length;
         const partly = answer.body.settings?.length !== all;
         return {
           status: 'saved',
@@ -352,6 +384,28 @@ export function SellerSignUpPanel({
                 form.setDraft((draft) => ({ ...draft, days }));
               }}
               onBlur={() => live.touch(ANSWER_DAYS_CODE)}
+            />
+          </SettingRow>
+        </SettingsSection>
+      )}
+      {latest.reminders === null ? null : (
+        <SettingsSection
+          title={t(`${P}.reminders.section`)}
+          description={t(`${P}.reminders.intro`)}
+        >
+          <SettingRow
+            settingId={REMINDERS_CODE}
+            label={t(`${P}.reminders.label`)}
+            help={t(`${P}.reminders.help`)}
+            changed={remindersMoved(form.saved, form.draft)}
+            disabled={!canManage}
+          >
+            <SettingSwitch
+              name="applicationReminders"
+              onText={onOff(true)}
+              offText={onOff(false)}
+              checked={form.draft.reminders}
+              onCheckedChange={(reminders) => form.setDraft((draft) => ({ ...draft, reminders }))}
             />
           </SettingRow>
         </SettingsSection>

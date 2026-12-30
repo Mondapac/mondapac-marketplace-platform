@@ -29,7 +29,7 @@ After a buyer has paid, the seller has to say yes to the order. Here you set how
 - **Target to accept:** a shorter time. A seller who is slower than this gets a late acceptance in the health score, which says how well a shop serves its buyers, but the order goes on.
 - **Reminder before the deadline:** one more sound before the time runs out. 0 turns it off.
 - **Business hours:** the days and hours that count, in the time zone of each seller.
-- **Orders not ready:** an accepted order that is still not ready long after its time is cancelled and refunded. So is a pickup order that nobody collects.
+- **Orders not ready:** an accepted order that is still not ready long after its time is cancelled and refunded. So is a pickup order that nobody collects. The buyer reads the last time to collect it on the page of the order and in the email.
 
 ## Stores' own opening hours
 

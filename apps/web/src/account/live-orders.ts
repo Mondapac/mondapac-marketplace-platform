@@ -205,6 +205,15 @@ export function accountOrderOf(
     const url = trackingUrlOf(entry.url);
     if (url !== null) tracking.set(entry.sellerId.toLowerCase(), url);
   }
+  // Until when each ready pickup part can be collected (`pickupDeadlines[]`), by seller id.
+  const deadlines = new Map<string, string>();
+  for (const entry of Array.isArray(body.pickupDeadlines) ? body.pickupDeadlines : []) {
+    if (!isRecord(entry) || typeof entry.sellerId !== 'string') continue;
+    const collectBy = instantOf(entry.collectBy);
+    if (collectBy !== undefined && !Number.isNaN(Date.parse(collectBy))) {
+      deadlines.set(entry.sellerId.toLowerCase(), collectBy);
+    }
+  }
   const parts: OrderPart[] = [];
   for (const seller of body.sellerOrders) {
     if (!isRecord(seller) || !Array.isArray(seller.lines)) return null;
@@ -243,10 +252,9 @@ export function accountOrderOf(
     const deliveredAt = status === 'delivered' ? instantOf(seller.deliveredAt) : undefined;
     const note = text(notes[sellerId], 200);
     // A code opens only a ready pickup part that is not collected or cancelled.
-    const pickup =
-      deliveryMethod === 'pickup' && status === 'confirmed'
-        ? codes.get(sellerId.toLowerCase())
-        : undefined;
+    const waiting = deliveryMethod === 'pickup' && status === 'confirmed';
+    const pickup = waiting ? codes.get(sellerId.toLowerCase()) : undefined;
+    const collectBy = waiting ? deadlines.get(sellerId.toLowerCase()) : undefined;
     const trackingUrl = tracking.get(sellerId.toLowerCase());
     parts.push({
       sellerId,
@@ -263,6 +271,7 @@ export function accountOrderOf(
       ...(deliveryDiscount === undefined ? {} : { deliveryDiscount }),
       ...(note === null ? {} : { note }),
       ...(pickup === undefined ? {} : { pickup }),
+      ...(collectBy === undefined ? {} : { collectBy }),
       ...(trackingUrl === undefined ? {} : { trackingUrl }),
       lines: lines as OrderLine[],
     });

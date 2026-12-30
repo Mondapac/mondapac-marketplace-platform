@@ -98,7 +98,7 @@ The nine mails of `certification` (PR 2.4) are composed in `certification/applic
 - `{submitWhen}` of `expiry.warning` is an English phrase ("by 2026-12-17", or "now" once that day has come). `{type}` is the code of the type.
 - The reason is the Market's label of the reason code. An approval and an added issuer have no line for one.
 
-The eight mails of `sellers` (PR 2.4; `area-waiting-confirm` and `area-open` of seller sign-up PR 1.4; `tax-difference` from tax section PR 1.2) are composed in `sellers/application/seller-mails.ts`:
+The nine mails of `sellers` (PR 2.4; `area-waiting-confirm` and `area-open` of seller sign-up PR 1.4; `application-reminder` of PR 4.1; `tax-difference` from tax section PR 1.2) are composed in `sellers/application/seller-mails.ts`:
 
 - `application-receipt` has two states, `first` and `again`, each edited on its own.
 - Locked (`condition`): the subject, the heading and the decision of `changes-requested` and `activity-request.*`, what we have and will do, what a change does while the seller waits, what stays saved, what the
@@ -107,6 +107,8 @@ The eight mails of `sellers` (PR 2.4; `area-waiting-confirm` and `area-open` of 
 - `application-receipt` and `changes-requested` have `paragraphs: 'fixed'`: an added one could give a reason or promise an answer time.
   The promise itself is the locked optional part `answer-by`: code fills in the day, and it is left out without a due time.
 - `changes-requested` has no slot but its link: it never says which part needs a change or why (ADR-0071 decision 1.7).
+- `application-reminder` has two states, `unfinished` and `ready`. It is the one mail with two links: the way to go on, and "Stop these reminders",
+  which the owner approved with the text (30 Dec 2026). The step is filled in by code.
 - `area-waiting-confirm` and `area-open` go to a person without an account. Both have `paragraphs: 'fixed'`, and what we do with
   the address (one email, then it is deleted; 48 hours) is locked (`condition`): it is what the person agreed to.
 - `tax-difference` (the business register gives another GST answer) has three states: `warns`, `may-close` where the difference closes the store
@@ -447,7 +449,8 @@ history are the next section.
   key sync, translate and approve these before a language goes live.
 - New keys without a carried translation (prefix `notifications.`): `part-cancelled-by-customer`, `part-expired`,
   `part-not-collected`, `part-not-ready` and `part-rejected` with `.refund-note` and `.other-sellers`;
-  `order-ready-pickup.how-to-collect` and `.safety`; `order-shipped.tracking-number` and `.tracking-link`;
+  `order-ready-pickup.how-to-collect`, `.safety` and `.collect-by` (until when to collect it, only where the platform
+  cancels an uncollected part); `order-shipped.tracking-number` and `.tracking-link`;
   `welcome-offer.opening` and `.how-it-works`.
 - **Account mails (1.2) are not carried over.** Texts that stayed whole kept their key. Eight bodies were cut inside a line,
   where no rule can tell which words of a translation belong to which part, so their 18 new keys start as Missing and the

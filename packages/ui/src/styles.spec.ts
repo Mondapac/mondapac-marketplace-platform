@@ -19,4 +19,10 @@ describe('the shared CSS', () => {
     }
     expect(css).toMatch(/\.mp-chart \{\s*direction: ltr;/);
   });
+
+  it('keeps what the sidebar list holds inside the list, so no second scrollbar appears', () => {
+    // Measured in a real browser by packages/storefront-e2e/panel-menu-scroll.e2e.ts.
+    const css = readFileSync(new URL('./styles.css', import.meta.url), 'utf8');
+    expect(css).toMatch(/\.mp-scroll-fade \{[^}]*position: relative;/);
+  });
 });

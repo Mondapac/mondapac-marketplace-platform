@@ -9,6 +9,21 @@ class DraftProgressOwnerBody {
   email!: string;
 }
 
+/** How often the seller of an unfinished application was reminded by email. */
+export class ApplicationRemindersBody {
+  @ApiProperty({ description: 'How many went out, 1 to 3, by hand or by themselves.' })
+  sentCount!: number;
+  @ApiProperty({ description: 'ISO instant.' }) lastSentAt!: string;
+  @ApiProperty({ description: 'The seller asked for no more.' }) stopped!: boolean;
+}
+
+/** The answer of `POST sellers/admin/{sellerId}/reminder`. */
+export class ApplicationReminderSentBody {
+  @ApiProperty({ description: 'How many went out for this application now, 1 to 3.' })
+  sentCount!: number;
+  @ApiProperty({ description: 'ISO instant.' }) lastSentAt!: string;
+}
+
 /** Where a seller with no submission stands (admin seller page). No business detail in clear. */
 export class DraftProgressBody {
   @ApiProperty({ description: 'The seller id (UUID).' }) sellerId!: string;
@@ -44,6 +59,13 @@ export class DraftProgressBody {
 
   @ApiProperty({ description: 'A submission is waiting: read the review page instead.' })
   submitted!: boolean;
+
+  @ApiProperty({
+    type: ApplicationRemindersBody,
+    nullable: true,
+    description: 'The reminders of the unfinished application; null while none went out.',
+  })
+  reminders!: ApplicationRemindersBody | null;
 
   @ApiProperty({ description: 'ISO instant.' }) createdAt!: string;
   @ApiProperty({ description: 'ISO instant.' }) lastChangedAt!: string;

@@ -1,5 +1,6 @@
 import type { CallContext } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { FoodProfilePurpose } from '../../domain/food-preferences';
 import {
   ownFoodPreferences,
   type FoodPreferencesDependencies,
@@ -9,7 +10,7 @@ import {
 
 /** `customers.read-own-food-preferences`: Another module reads the signed-in customer's own food preferences; a customer session only (rule `own-resources`). */
 export class ReadOwnFoodPreferences extends UseCase<
-  Record<string, never>,
+  { readonly purpose: FoodProfilePurpose },
   OwnFoodPreferences,
   OwnFoodPreferencesRefusal
 > {
@@ -26,7 +27,7 @@ export class ReadOwnFoodPreferences extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext) {
-    return ownFoodPreferences(this.deps, context);
+  protected handle(context: CallContext, input: { readonly purpose: FoodProfilePurpose }) {
+    return ownFoodPreferences(this.deps, context, input.purpose);
   }
 }

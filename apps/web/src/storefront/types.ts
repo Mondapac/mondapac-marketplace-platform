@@ -1568,6 +1568,8 @@ export interface OrderPart {
   readonly note?: string;
   /** Set for a pickup part that is ready and not collected yet. */
   readonly pickup?: PickupCode;
+  /** ISO instant: until when a ready pickup part can be collected; then it is cancelled and refunded. */
+  readonly collectBy?: string;
   /**
    * Where a pickup part is collected, as display lines, from payment until it is collected; null
    * when the address cannot be read now, absent when the API shows none for the part. Personal data

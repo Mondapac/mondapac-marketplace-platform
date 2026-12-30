@@ -652,7 +652,9 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       return { headers, orderId: order.id, pickupCode: issued.value.code };
     };
 
-    it("shows the code on the buyer's own order only", async () => {
+    it("shows the code and until when to collect on the buyer's own order only", async () => {
+      const refundsOn = jest.spyOn(ConfigOrderingPolicy.prototype, 'refundsEnabled');
+      refundsOn.mockReturnValue(true);
       const { headers, orderId, pickupCode } = await readyPickup();
 
       const own = await http()
@@ -662,12 +664,14 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
       expect(own.status).toBe(200);
       expect(own.body).toMatchObject({
         pickupCodes: [{ sellerId: SELLER, code: pickupCode, attemptsLeft: 4, locked: false }],
+        pickupDeadlines: [{ sellerId: SELLER, collectBy: START.add({ hours: 24 }).toString() }],
       });
       const foreign = await http()
         .get(`/orders/${orderId}`)
         .set({ 'x-market-id': code, ...customer(OTHER_CUSTOMER, 2) });
       expect(foreign.status).toBe(404);
       expect(JSON.stringify(foreign.body)).not.toContain(pickupCode);
+      refundsOn.mockRestore();
     });
 
     it("answers the pickup address to the order's own buyer only, never stored or logged", async () => {

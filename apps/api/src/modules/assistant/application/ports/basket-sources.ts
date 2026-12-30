@@ -3,6 +3,10 @@ import type { SellUnit } from '../../domain/basket-units';
 import type { BasketCandidate, CartMode } from '../../domain/plan-basket';
 import type { DietFacts, SavedFoodProfile } from '../../domain/diet-constraint';
 
+export interface FoodProfileFailure {
+  readonly code: 'unavailable' | 'consent-outdated';
+}
+
 /**
  * What the basket planner reads from the other modules, through their facades and with the
  * buyer's own `CallContext` (ADR-0019 R3). A read that fails is an error, never "nothing found":
@@ -36,13 +40,16 @@ export interface BasketSources {
   /**
    * The signed-in buyer's own saved food preferences (DA5, kept with consent); null when none are
    * saved. An error when they cannot be read: the plan then fails (it cannot check, never "none").
-   * Only for an authenticated buyer; a guest has none.
+   * `consent-outdated`: some are saved, but the buyer agreed to a text that does not name a basket;
+   * the plan fails and the buyer is asked to agree again. Only for an authenticated buyer; a guest
+   * has none.
    */
-  foodProfile(
-    context: CallContext,
-  ): Promise<Result<SavedFoodProfile | null, { readonly code: 'unavailable' }>>;
-  /** Whether the Market shows food facts to buyers (`food-buyer-display`); off on any doubt. */
-  foodDisplay(context: CallContext): Promise<boolean>;
+  foodProfile(context: CallContext): Promise<Result<SavedFoodProfile | null, FoodProfileFailure>>;
+  /**
+   * Whether the Market shows food facts to buyers (`food-buyer-display`); `unknown` when it cannot
+   * be read: a signed-in buyer's plan then fails, because a saved allergy may be left out of it.
+   */
+  foodDisplay(context: CallContext): Promise<boolean | 'unknown'>;
 }
 
 export const BASKET_SOURCES = Symbol('BASKET_SOURCES');

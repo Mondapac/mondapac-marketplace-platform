@@ -28,6 +28,7 @@ import {
   activityRequestMail,
   aiAccessEnabledMail,
   applicationReceiptMail,
+  applicationReminderMail,
   areaOpenMail,
   areaWaitingConfirmMail,
   changesRequestedMail,
@@ -324,6 +325,22 @@ function certificateAndStoreMails(): Readonly<Record<string, SellerMail>> {
     ),
     'store.changes-requested': changesRequestedMail({ signInPage: `${PANEL}/sign-in` }, NONE),
     'store.changes-requested:no-page': changesRequestedMail({ signInPage: null }, NONE),
+    'store.application-reminder:unfinished': applicationReminderMail(
+      {
+        standing: { kind: 'step', step: 3 },
+        signInPage: `${PANEL}/sign-in`,
+        stopPage: `${PANEL}/stop-reminders#r1.x`,
+      },
+      NONE,
+    ),
+    'store.application-reminder:ready': applicationReminderMail(
+      {
+        standing: { kind: 'ready' },
+        signInPage: `${PANEL}/sign-in`,
+        stopPage: `${PANEL}/stop-reminders#r1.x`,
+      },
+      NONE,
+    ),
     'store.area-waiting-confirm': areaWaitingConfirmMail(
       { postcode: '4119', link: 'https://storefront.au.mondapac.test/sell/waiting-list#w1.x' },
       NONE,

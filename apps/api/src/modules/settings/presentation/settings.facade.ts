@@ -38,6 +38,7 @@ import type { ReadTaxReportPeriod } from '../application/use-cases/read-tax-repo
 import type { ReadTaxSecondAdmin } from '../application/use-cases/read-tax-second-admin.use-case';
 import type { ReadStoreHoursLimits } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { ReadInvoiceIssuer } from '../application/use-cases/read-invoice-issuer.use-case';
+import type { ReadSellerRemindersSystem } from '../application/use-cases/read-seller-reminders-system.use-case';
 import type { ReadLawRule } from '../application/use-cases/read-law-rule.use-case';
 import type { ReadLawRuleSystem } from '../application/use-cases/read-law-rule-system.use-case';
 import type { ReadLawRuleTimeline } from '../application/use-cases/read-law-rule-timeline.use-case';
@@ -85,6 +86,7 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       readonly lawRuleSystem: ReadLawRuleSystem;
       readonly invoiceIssuer: ReadInvoiceIssuer;
       readonly lawRuleTimeline: ReadLawRuleTimeline;
+      readonly sellerReminders: ReadSellerRemindersSystem;
     },
   ) {}
 
@@ -174,6 +176,16 @@ export class SettingsFacadeImplementation implements SettingsFacade {
       // Null below.
     }
     return null;
+  }
+
+  async sellerApplicationReminders(context: CallContext) {
+    try {
+      const answer = await this.readTax?.sellerReminders.execute(context, {});
+      if (answer?.ok) return answer.value;
+    } catch {
+      // Off below: nobody is mailed on a guess.
+    }
+    return false;
   }
 
   async signInMethods(context: CallContext) {

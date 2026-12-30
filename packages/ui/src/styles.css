@@ -451,6 +451,10 @@ body {
 }
 
 .mp-scroll-fade {
+  /* The scroller must be the containing block of what it holds. Menu texts for screen readers
+   * (`sr-only`) are absolutely placed: without this they belong to the wrap, are not cut by the
+   * scroller, and stretch the sidebar panel into a second scrollbar beside this one. */
+  position: relative;
   /* Keyboard focus scrolls an item clear of the fade, not into it. */
   scroll-padding-block: 3rem;
 }

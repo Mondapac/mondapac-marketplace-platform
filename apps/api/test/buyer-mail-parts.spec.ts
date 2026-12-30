@@ -224,7 +224,8 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     }),
     'order-accepted': orderAcceptedMail(order),
     'order-ready': orderReadyMail(order),
-    'order-ready-pickup': orderReadyPickupMail(order),
+    'order-ready-pickup': orderReadyPickupMail({ ...order, collectBy: null }),
+    'order-ready-pickup:deadline': orderReadyPickupMail({ ...order, collectBy: endsAt }),
     'order-shipped': orderShippedMail(shipped),
     'order-shipped:number': orderShippedMail({ ...shipped, trackingRef: 'AP1' }),
     'order-shipped:link': orderShippedMail({ ...shipped, trackingUrl: 'https://t.example/x' }),
@@ -380,7 +381,7 @@ it('covers every translated mail of notifications with typed parts', () => {
   );
 });
 
-describe.each(ENGLISH)('%s in English', (_name, mail) => {
+describe.each(ENGLISH)('%s in English', (name, mail) => {
   it('is what the buyer got before, byte by byte', async () => {
     expect(await pinned(messageFor(mail))).toMatchSnapshot();
   });
@@ -397,11 +398,21 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     if (document!.actions.some(({ tracking }) => tracking)) {
       expect(typed.html).toContain('href="https://t.example/x"');
       expect(read.html).not.toContain('href="https://t.example/x"');
-    } else if (/^notifications\.credit-(settled|taken-back)$/.test(mail.mail)) {
-      // Made after the parts: a read text takes its last notice for a side fact, not for a warning.
+    } else if (
+      /^notifications\.credit-(settled|taken-back)$/.test(mail.mail) ||
+      name === 'order-ready-pickup:deadline'
+    ) {
+      // Made after the parts: a read text takes the last notice of the credit mails for a side fact,
+      // not for a warning, and the pickup deadline of the other for a plain paragraph.
       const last = (found: typeof document) => found!.blocks.at(-1);
-      expect(last(document)).toMatchObject({ kind: 'notice', tone: 'security' });
-      expect(last(readMailText(text, family, subject))).toMatchObject({ tone: 'info' });
+      const deadline = name === 'order-ready-pickup:deadline';
+      expect(last(document)).toMatchObject({
+        kind: 'notice',
+        tone: deadline ? 'info' : 'security',
+      });
+      expect(last(readMailText(text, family, subject))).toMatchObject(
+        deadline ? { kind: 'paragraph' } : { tone: 'info' },
+      );
     } else {
       expect(typed.html).toBe(read.html);
     }

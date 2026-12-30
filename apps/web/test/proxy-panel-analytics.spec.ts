@@ -21,8 +21,8 @@ vi.mock('../src/seo/seo-settings.ts', async (importOriginal) => {
 
 const { proxy } = await import('../proxy.ts');
 
-const policy = async (host: string) =>
-  (await proxy(new NextRequest(`http://${host}/`, { headers: { host } }))).headers.get(
+const policy = async (host: string, path = '/') =>
+  (await proxy(new NextRequest(`http://${host}${path}`, { headers: { host } }))).headers.get(
     'Content-Security-Policy',
   );
 
@@ -40,6 +40,20 @@ describe('proxy policy with the panel analytics id', () => {
     vi.stubEnv('STOREFRONT_GA4_IDS', '');
     expect(await policy('storefront.localhost:3003')).toContain('https://www.googletagmanager.com');
     expect(await policy('nz.localhost:3003')).not.toMatch(/google/);
+  });
+
+  it.each([
+    '/checkout',
+    '/checkout/',
+    '/checkout/confirmation',
+    '/CHECKOUT',
+    '/%63heckout',
+    '//checkout',
+  ])('adds none at %s, which holds the card fields', async (path) => {
+    vi.stubEnv('STOREFRONT_HOSTS', 'http://storefront.localhost:3003=AU');
+    vi.stubEnv('STOREFRONT_GA4_IDS', 'AU=G-ABC123XYZ9');
+    expect(await policy('storefront.localhost:3003', path)).not.toMatch(/google/);
+    expect(await policy('storefront.localhost:3003', '/checkout-tips')).toMatch(/google/);
   });
 
   it('adds none once the panel id is removed and the env has none', async () => {

@@ -2,6 +2,11 @@
 title: Photo studio
 description: Set how product photos look, process old photos again, and check whether a photo is ours.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Photo studio
+  where: Settings, Photo studio. The cutout engine on the same page has a switch of its own
+  before:
+    - The look was checked in the preview
 covers:
   - admin:/settings/photo-studio
 sources:

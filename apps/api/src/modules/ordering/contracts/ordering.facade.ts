@@ -72,6 +72,11 @@ export interface OrderNotice {
      * has still to answer, and after a seller accepted it itself.
      */
     readonly acceptedAtPayment: boolean;
+    /**
+     * Until when the buyer can collect a ready pickup; after it the platform cancels the part. Null for
+     * any other part, and when the platform would not cancel it or the deadline cannot be read.
+     */
+    readonly collectBy: Temporal.Instant | null;
     readonly lines: readonly {
       readonly offerId: Id<'Offer'>;
       readonly quantity: number;

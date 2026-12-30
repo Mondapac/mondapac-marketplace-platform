@@ -2,6 +2,15 @@
 title: Account deletion
 description: Let buyers delete their own account and set how long a request waits.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Allow buyers to delete their account
+  where: Settings, Account deletion
+  before:
+    - The owner has decided to open it to buyers
+    - The emails about the request and its end are sent
+    - The buyer confirms the request with a code
+    - Logging in or choosing a new password cancels an open request, or the owner accepts that it does not
+    - Saved items, carts, notifications and assistant chats are deleted too, or this page and the Privacy policy say that they stay
 covers:
   - admin:/settings/account-deletion
 sources:
@@ -24,7 +33,7 @@ Enter a reason with each change. Buyers see the change within a minute.
 
 ## Set the waiting period
 
-The waiting period protects a buyer who changes their mind, or whose account somebody else used. The buyer can cancel during this time. Signing in again also cancels the request. A new period counts for new requests only.
+The waiting period protects a buyer who changes their mind, or whose account somebody else used. The buyer can cancel during this time. Signing in again does not cancel it: the buyer opens **Delete account** and selects **Cancel deletion**. A new period counts for new requests only.
 
 **After the waiting period the account is erased. Nobody can bring it back.**
 
@@ -32,4 +41,4 @@ The waiting period protects a buyer who changes their mind, or whose account som
 
 ## Example
 
-The period is 14 days. Aisha asks for the deletion on 1 March and signs in again on 9 March, because she wants to order something. That cancels the request, and her account stays.
+The period is 14 days. Aisha asks for the deletion on 1 March and signs in again on 9 March, because she wants to order something. She opens **Delete account** and selects **Cancel deletion**, so her account stays.

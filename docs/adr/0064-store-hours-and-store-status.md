@@ -91,7 +91,9 @@ Market settings do not move it. Otherwise closing the store would be a way out o
   (decision 7) finds none, today's rule alone is worked out and stored.
 - Today the last two are worked out at each read. They become two nullable columns of `ordering`'s
   seller order, so build PR 1.3 has a migration. An empty column means only an older order, or one
-  whose clock started while the switch was off; it keeps today's calculation.
+  whose clock started while the switch was off; it keeps today's calculation. Amended 30 December
+  2026: the collect deadline is stored at every ready mark, also while the switch is off (ready plus the
+  Market grace), because the buyer's order page and email promise it.
 - The preparation promise itself stays as today. Counting it in open minutes belongs to SEL-29.
 - The repeating sound is not a deadline: it asks at each poll whether the store is open now.
 

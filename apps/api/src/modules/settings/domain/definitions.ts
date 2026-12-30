@@ -1224,6 +1224,11 @@ export const SELLER_ANSWER_DAYS_CODE = 'seller-application-answer-days';
  */
 export const SELLER_REGISTER_LOOKUP_CODE = 'seller-register-lookup';
 /**
+ * Whether sellers who left their application unfinished are reminded by mail (seller sign-up journey PR
+ * 4.1). Off everywhere until an admin turns it on. `sellers`' hourly job reads it.
+ */
+export const SELLER_REMINDERS_CODE = 'seller-application-reminders';
+/**
  * Whether a courier takes new orders (Settings › Delivery fleets, Connections PR 6b), one switch each. A
  * Market without a row uses the `enabled` of its own config. It has no effect without the courier's
  * keys. `shipping` reads it through the platform's `LiveCourierSwitches`.
@@ -1247,6 +1252,7 @@ export const SELLER_SIGN_UP_CODES: readonly string[] = [
   SELLER_SIGN_UP_CODE,
   SELLER_ANSWER_DAYS_CODE,
   SELLER_REGISTER_LOOKUP_CODE,
+  SELLER_REMINDERS_CODE,
 ];
 
 /**
@@ -2560,6 +2566,13 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
   {
     code: SELLER_REGISTER_LOOKUP_CODE,
     label: 'Check business numbers with the register',
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  },
+  {
+    code: SELLER_REMINDERS_CODE,
+    label: 'Remind sellers of an unfinished application',
     values: SELLER_SIGN_UP_VALUES,
     defaultValue: 'off',
     safeValue: 'off',

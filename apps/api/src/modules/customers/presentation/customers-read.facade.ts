@@ -11,6 +11,7 @@ import type { ReadCustomerSellerLastOrders } from '../application/use-cases/read
 import type { ReadOwnSellerLastOrders } from '../application/use-cases/read-own-seller-last-orders.use-case';
 import type { SellerOrderCustomers } from '../application/use-cases/seller-order-customers.use-case';
 import type { CustomersReadFacade } from '../contracts';
+import type { FoodProfilePurpose } from '../domain/food-preferences';
 
 /** Passes the caller's `CallContext` unchanged to one use case each, so the gate runs. */
 export class CustomersReadFacadeImplementation implements CustomersReadFacade {
@@ -27,10 +28,10 @@ export class CustomersReadFacadeImplementation implements CustomersReadFacade {
     private readonly addressSaved?: CheckDeliveryAddressSaved,
   ) {}
 
-  async ownFoodPreferences(context: CallContext) {
+  async ownFoodPreferences(context: CallContext, purpose: FoodProfilePurpose) {
     if (this.ownFood === undefined) return err({ code: 'access.unavailable' } as const);
     try {
-      return await this.ownFood.execute(context, {});
+      return await this.ownFood.execute(context, { purpose });
     } catch {
       // Never a rejected promise a caller could miss: it cannot check, and says so.
       return err({ code: 'customers.unavailable' } as const);

@@ -2,6 +2,13 @@
 title: Customer wallet settings
 description: Switch store credit on or off for a Market, and change its limits and times.
 reviewed: 2026-12-30
+offByDefault:
+  switch: The customer wallet, and paying with store credit
+  where: Settings, Customer wallet. Paying with it also needs wallet.spendAtCheckout.enabled in config/markets/AU.json
+  before:
+    - Paying with store credit was tried from start to end
+    - The confirmation code for store credit is on (identity.creditConfirmation.enabled in the Market file)
+    - The email to a buyer about credit that is taken back exists
 covers:
   - admin:/settings/wallet
 sources:

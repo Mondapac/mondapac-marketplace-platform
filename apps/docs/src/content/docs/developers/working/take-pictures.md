@@ -106,6 +106,8 @@ The sample stores may stand in a real street. No picture shows its name: in the 
 
 `admin-queues.mjs` and `courier-day.mjs` make the samples of the Admin guide, daily work. `stack.sh up` runs both. Run one again by hand when a queue is empty, because somebody decided on its items: it adds only what is missing.
 
+Every script that makes samples stops before the first one, unless the API uses a database with the mark of the sample data. A new script calls `adminOnMarkedDatabase` (`apps/docs/pictures/marked-database.mjs`) first.
+
 - Run one script at a time. Each one signs in with the two-step code of the sample admin, and a code works once. After too many wrong codes the platform stops the sign-in of that admin for a day.
 - The list of issuers holds the names of real organisations. Take the picture of the sample issuer, not of the list.
 
@@ -119,6 +121,16 @@ The pictures of the Admin guide, from Analytics to Settings, need promotions, a 
 4. Make the samples: `node apps/docs/pictures/admin-samples.mjs`. A second run changes nothing. Run it only on the picture stack of this machine, never through a tunnel.
 
 `shoot.mjs` and `admin-samples.mjs` sign in as the same admin, and a two-step code works once. Wait half a minute between them.
+
+## Samples for the Buyer guide
+
+`stack.sh up` does not make these either. Run this once after it, before you take the pictures of the buyer site:
+
+```bash
+node apps/docs/pictures/buyer-samples.mjs
+```
+
+It switches on account deletion, points, the buyer club and Invite friends, makes two offers, and gives the sample buyer Alex points and store credit. It also approves the halal labels that wait for a review, publishes the help page, and empties the benefits of the club, because none of them works yet. It records three made-up answers of a tax adviser, because the platform refuses rewards without them. A second run changes nothing. It empties the queue of label reviews, so take the pictures of the Admin guide first.
 
 ## What stays off
 

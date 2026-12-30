@@ -26,7 +26,13 @@ const SHARED = [
 
 export const PANEL_SIGN_IN_PREFIXES: Readonly<Record<Panel, readonly string[]>> = {
   admin: [...SHARED, 'identity.enrol.'],
-  seller: [...SHARED, 'identity.confirm-email.', 'identity.confirm-reset.', 'identity.sign-up.'],
+  seller: [
+    ...SHARED,
+    'identity.confirm-email.',
+    'identity.confirm-reset.',
+    'identity.sign-up.',
+    'identity.stop-reminders.',
+  ],
 };
 
 /** The same list as the catalogue names the keys. */
