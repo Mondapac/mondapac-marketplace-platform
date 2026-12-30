@@ -83,7 +83,11 @@ export class PayoutOrdersBody {
     description: 'Over every order of the payout, whatever the filter.',
   })
   totals!: PayoutOrderTotalsBody;
-  @ApiProperty({ description: 'Kept against what the seller owed.' }) netted!: string;
+  @ApiProperty({
+    description:
+      'Kept against what the seller owed. Below zero: added, because the platform owed the seller.',
+  })
+  netted!: string;
   @ApiProperty({ description: 'What is transferred: totals.net less netted.' }) transfer!: string;
   @ApiProperty({
     type: PayoutOrderCountsBody,

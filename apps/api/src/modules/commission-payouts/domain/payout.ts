@@ -52,9 +52,11 @@ export const UNSENT_NETTING_STATES: readonly PayoutState[] = [
 /** A payout that ended here did not pay: its seller orders are proposed again. */
 export const FREEING_STATES: readonly PayoutState[] = ['voided', 'not-sent', 'failed'];
 
-/** A payout that ended here did: Mondapac owes the invoice for its commission (tax 3.5). */
+/** A payout that ended here did. */
 const SETTLED_STATES: readonly PayoutState[] = ['paid', 'settled-by-netting'];
-export const isSettled = (state: PayoutState): boolean => SETTLED_STATES.includes(state);
+/** Mondapac owes the invoice for the commission of its orders (tax 3.5); without orders there is none. */
+export const owesInvoice = ({ state, gross }: Pick<Payout, 'state' | 'gross'>): boolean =>
+  SETTLED_STATES.includes(state) && gross > 0n;
 
 const TRANSITIONS: Readonly<Record<PayoutState, readonly PayoutState[]>> = {
   pending: ['instructing', 'voided'],
@@ -175,8 +177,14 @@ export interface Payout {
   readonly id: Id<'Payout'>;
   readonly sellerId: Id<'Seller'>;
   readonly currency: string;
+  /** The sum of the items; zero for a payout that only gives money back. */
   readonly gross: bigint;
+  /**
+   * Kept back of what the seller owes. Below zero: given back on top of the items, because the
+   * platform owed the seller (earlier payouts kept back too much, or a paid order is worth more now).
+   */
   readonly netted: bigint;
+  /** Gross less netted. */
   readonly transfer: bigint;
   readonly approvalMode: ApprovalMode;
   readonly approvalReason: ApprovalReason | null;
@@ -220,7 +228,8 @@ export interface NewPayout {
 export function openPayout(input: NewPayout): Payout {
   const gross = input.items.reduce((sum, item) => sum + item.amount, 0n);
   const transfer = gross - input.netted;
-  if (gross < 1n || input.netted < 0n || transfer < 0n || input.items.some((i) => i.amount < 1n)) {
+  const isEmpty = gross === 0n && input.netted === 0n;
+  if (isEmpty || transfer < 0n || input.items.some((i) => i.amount < 1n)) {
     throw new RangeError('openPayout: the amounts do not add up');
   }
   const settled = transfer === 0n;
@@ -277,7 +286,8 @@ export interface SplitPart {
 
 /**
  * The parts of a payout above the limit, from its items in the order they are paid (oldest first).
- * What the seller owes is taken from the first part. A part takes the next seller order while its
+ * What the seller owes is taken from the first part. What the platform gives back goes out first and
+ * is cut at the limit, as it is no order. A part takes the next seller order while its
  * transfer stays within the limit; a seller order is never cut, so one worth more than the limit is
  * a part of its own, above it.
  */
@@ -290,6 +300,11 @@ export function splitItems(
   let current: PayoutItem[] = [];
   let owed = netted;
   let transfer = -netted;
+  while (transfer > limit) {
+    parts.push({ items: [], netted: -limit });
+    owed += limit;
+    transfer -= limit;
+  }
   for (const item of items) {
     // A part that transfers nothing yet takes the next one whatever it is worth.
     if (transfer > 0n && transfer + item.amount > limit) {

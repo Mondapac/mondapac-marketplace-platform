@@ -24,6 +24,9 @@ import {
   approvalAmountOf,
   type Approved,
   type PayoutDetail,
+  type PayoutMoney,
+  isGivenBack,
+  givenBack,
 } from './types.ts';
 
 type Load = { readonly kind: 'loading' } | { readonly kind: 'failed' } | { readonly kind: 'ok' };
@@ -149,6 +152,16 @@ export function ApproveDialog({
     if (STALE_PROBLEMS.includes(key)) onStale();
   }
 
+  const keptOrGivenBack = (netted: PayoutMoney) =>
+    isGivenBack(netted.amountMinor)
+      ? { label: t('given-back'), value: money(givenBack(netted)) }
+      : { label: t('netted'), value: money(netted) };
+  const nettedOfParts: PayoutMoney = {
+    amountMinor: (detail?.parts ?? [])
+      .reduce((sum, { netted }) => sum + BigInt(netted.amountMinor), 0n)
+      .toString(),
+    currency: detail?.transfer.currency ?? '',
+  };
   const rows =
     detail === null
       ? []
@@ -172,14 +185,12 @@ export function ApproveDialog({
           ...(detail.split === null
             ? [
                 { label: t('gross'), value: money(detail.gross) },
-                { label: t('netted'), value: money(detail.netted) },
+                keptOrGivenBack(detail.netted),
                 { label: t('transfer'), value: money(detail.transfer) },
               ]
             : [
-                // What the seller owes is kept from part 1, the part that is approved.
-                ...(BigInt(detail.netted.amountMinor) > 0n
-                  ? [{ label: t('netted'), value: money(detail.netted) }]
-                  : []),
+                // What is kept back is in part 1; what is given back can take several parts.
+                ...(nettedOfParts.amountMinor === '0' ? [] : [keptOrGivenBack(nettedOfParts)]),
                 {
                   label: t('total'),
                   value: t('total-value', {
