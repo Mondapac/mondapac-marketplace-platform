@@ -288,6 +288,9 @@ export interface PromotionDraft extends GoodsTargets {
  */
 export const CODE_WARNING_BPS = 1000;
 
+/** Zero-width non-joiner and joiner: part of the spelling of Persian and Hindi words. */
+const JOINERS = /[\u200C\u200D]/gu;
+
 /** Words that promise a discount on everything the marketplace sells, in the launch languages. */
 const WHOLE_SITE_WORDS: readonly RegExp[] = [
   /(?<![a-z])(?:site|store|shop|market(?:place)?|platform)[\s_-]*wide/u,
@@ -302,7 +305,9 @@ const WHOLE_SITE_WORDS: readonly RegExp[] = [
 /** Whether a name or a code says that the discount is on the whole marketplace. */
 export function promisesWholeSite(text: string): boolean {
   const plain = text.normalize('NFKC').toLowerCase();
-  return WHOLE_SITE_WORDS.some((word) => word.test(plain));
+  // A joiner inside a word is not seen, so the words are looked for without them as well.
+  const joined = plain.replace(JOINERS, '');
+  return WHOLE_SITE_WORDS.some((word) => word.test(plain) || word.test(joined));
 }
 
 /** What the platform keeps a promotion of its own for: the coupons buyers make from their points. */
@@ -478,8 +483,8 @@ const isIn = <T extends string>(list: readonly T[], value: unknown): value is T 
 function plainName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  // The two joiners are part of the spelling of Persian and Hindi words; alone they are no name.
-  const seen = text.replace(/[\u200C\u200D]/gu, '').trim();
+  // Joiners are allowed in a name; alone they are none.
+  const seen = text.replace(JOINERS, '').trim();
   if (seen.length === 0 || /\p{C}/u.test(seen)) return null;
   return text;
 }

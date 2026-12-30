@@ -151,7 +151,11 @@ export async function turnOnHere(publicKey: string, csrfToken: string): Promise<
     return { kind: 'problem', problem: 'browser' };
   }
   const answer = await register(subscription, csrfToken);
-  if (answer.kind === 'ok') return { kind: 'on', device: answer.device };
+  if (answer.kind === 'ok') {
+    // A worker this browser had already may speak the language of the member before.
+    void renewWorkerHere();
+    return { kind: 'on', device: answer.device };
+  }
   // The API does not know this browser: a subscription of its own would be of no use.
   await forgetHere();
   return { kind: 'problem', problem: problemOf(answer.failure) };
@@ -206,8 +210,8 @@ export async function confirmHere(csrfToken: string): Promise<void> {
     await forgetHere();
     return;
   }
-  // The browser may have asked for the worker before the member signed in.
-  await renewWorkerHere();
+  // The browser may have asked for the worker before the member signed in. Nothing waits for it.
+  void renewWorkerHere();
   if (hasKey(subscription, view.publicKey)) {
     await register(subscription, csrfToken);
     return;
