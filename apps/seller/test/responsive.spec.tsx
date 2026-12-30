@@ -468,7 +468,7 @@ describe('route states', () => {
       expect(loading, app).toContain('<RouteLoading');
       const error = readFileSync(join(__dirname, `../../${app}/app/error.tsx`), 'utf8');
       expect(error, app).toContain('<RouteError');
-      expect(error, app).toContain('onRetry={reset}');
+      expect(error, app).toContain('onRetry={() => retryRoute(error, reset)}');
     }
   });
 });

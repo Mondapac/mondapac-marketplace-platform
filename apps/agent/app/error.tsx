@@ -1,6 +1,6 @@
 'use client';
 
-import { RouteError } from '@mondapac/ui';
+import { retryRoute, RouteError } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 
 /** A page that failed to render. The error itself stays in the server log; the digest finds it. */
@@ -17,7 +17,7 @@ export default function RouteErrorPage({
       title={t('title')}
       message={t('message')}
       retryLabel={t('retry')}
-      onRetry={reset}
+      onRetry={() => retryRoute(error, reset)}
       homeLabel={t('home')}
       homeHref="/"
       reference={error.digest}

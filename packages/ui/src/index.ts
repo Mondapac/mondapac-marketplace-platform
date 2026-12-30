@@ -24,6 +24,7 @@ export { Tabs, tabIdOf, type TabItem, type TabsProps } from './shell/tabs.tsx';
 export { BackLink } from './shell/back-link.tsx';
 export { ShortcutGrid, type Shortcut } from './shell/shortcut-grid.tsx';
 export { RouteError, RouteLoading, type RouteErrorProps } from './shell/route-states.tsx';
+export { retryRoute } from './shell/retry-route.ts';
 export {
   NavigationProgress,
   PROGRESS_DELAY_MS,
