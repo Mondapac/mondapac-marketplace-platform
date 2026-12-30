@@ -1,7 +1,7 @@
 ---
 title: Sellers closed for buying
 description: See which sellers buyers cannot buy from because their GST status is not settled, and open them again.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 sources:
   - apps/admin/messages/en.json#sellers.tax
   - apps/admin/messages/en.json#tax-settings.readiness
