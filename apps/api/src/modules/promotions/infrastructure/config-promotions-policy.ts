@@ -1,5 +1,6 @@
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import type { MarketRegistry } from '../../../platform/market-config/market-registry';
+import { POINTS_REWARD_HARD_MAX_MINOR } from '../../loyalty';
 import type { AdviserTopicsFacade } from '../../tax/contracts/adviser-topics.contract';
 import type {
   FirstOrderSettings,
@@ -96,8 +97,9 @@ export class ConfigPromotionsPolicy implements PromotionsPolicy {
               // One month for all an admin gives.
               monthlyPerStaffMinor: BigInt(promotions.apologyCoupons.monthlyPerStaffMinor),
             },
-      pointsRewardMaxMinor:
-        config.loyalty === undefined ? null : BigInt(config.loyalty.maxRewardMinor),
+      // Loyalty checks a reward against the limit an admin sets there when it is published; this one is
+      // the last guard, so it is the hard maximum and never stops a reward that buyers were promised.
+      pointsRewardMaxMinor: config.loyalty === undefined ? null : POINTS_REWARD_HARD_MAX_MINOR,
       firstOrderDefaults: defaults,
       timeZone: config.timezone,
       referralOrderMargin:

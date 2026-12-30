@@ -141,6 +141,6 @@ Before Ramadan the support team needs more room for apology coupons. Sara select
 | --- | --- | --- |
 | "Buyers do not get this discount yet" | It waits for the tax adviser's answer | Prepare the settings. It starts by itself after the answer |
 | "You asked for this change, so another Platform Administrator has to approve it." | Nobody approves their own request | Ask another Platform Administrator |
-| "The lowest value must stay below the highest value" | The lowest cashback rate would pass the highest one, or the discount without approval would reach the highest discount of a seller | Choose another value, or cancel the waiting change |
+| "This clashes with another limit here" | The lowest cashback rate would pass the highest one, or the discount without approval would reach the highest discount of a seller | Choose another value, or cancel the waiting change |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "The limits and times could not be loaded." | The values could not be read. The page never shows a guess | Select **Load again** |

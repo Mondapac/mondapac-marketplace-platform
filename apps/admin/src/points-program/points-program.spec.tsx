@@ -14,7 +14,14 @@ vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
 import { PointsView } from './points-view.tsx';
-import type { PointsProgram, PointsTab, ProgramPreview, ProgramVersion } from './types.ts';
+import type { Limit } from '../limits/types.ts';
+import {
+  POINTS_LIMITS_PATH,
+  type PointsProgram,
+  type PointsTab,
+  type ProgramPreview,
+  type ProgramVersion,
+} from './types.ts';
 
 const call = vi.mocked(callApi);
 const GOLD = '0190a000-0000-7000-8000-000000000001';
@@ -91,6 +98,7 @@ const reply = {
   preview: BETTER,
   program: PROGRAM,
   command: (() => ok(VERSION)) as (path: string) => Answer,
+  limits: [] as readonly Limit[],
 };
 const commands = () =>
   call.mock.calls
@@ -128,20 +136,74 @@ beforeEach(() => {
     this.removeAttribute('open');
   };
   call.mockReset();
-  Object.assign(reply, { preview: BETTER, program: PROGRAM, command: () => ok(VERSION) });
+  Object.assign(reply, {
+    preview: BETTER,
+    program: PROGRAM,
+    command: () => ok(VERSION),
+    limits: [],
+  });
   call.mockImplementation((method, path) =>
     Promise.resolve(
       path.endsWith('/preview')
         ? ok(reply.preview)
         : method !== 'GET'
           ? reply.command(path)
-          : path.includes('/versions')
-            ? ok({ items: [{ ...VERSION, publishedByName: null }], next: null })
-            : ok(reply.program),
+          : path === POINTS_LIMITS_PATH
+            ? ok({ currency: 'AUD', limits: reply.limits })
+            : path.includes('/versions')
+              ? ok({ items: [{ ...VERSION, publishedByName: null }], next: null })
+              : ok(reply.program),
     ),
   );
 });
 afterEach(cleanup);
+
+describe('the limits of the points program', () => {
+  const limit = (setting: string, unit: Limit['unit'], amount: string): Limit => ({
+    setting,
+    unit,
+    amount,
+    min: '1',
+    max: '100000',
+    waits: 'raise',
+    secondAdmin: setting.startsWith('correction'),
+    since: null,
+    followsId: null,
+    pending: null,
+  });
+  const LIMITS = [
+    limit('max-reward', 'money', '2000'),
+    limit('max-return', 'bps', '1000'),
+    limit('min-delivery-points', 'points', '300'),
+    limit('min-plan-month-points', 'points', '300'),
+    limit('correction-buyer-month', 'points', '2000'),
+    limit('correction-staff-month', 'points', '20000'),
+    limit('correction-max', 'points', '50000'),
+  ];
+  const section = () => screen.findByRole('region', { name: 'Limits of the points program' });
+
+  it('shows every limit with its own words, in two groups, and lets a publisher change one', async () => {
+    reply.limits = LIMITS;
+    page();
+    const limits = within(await section());
+    expect(await limits.findByText('$20.00')).toBeTruthy();
+    expect(limits.getByText('10%')).toBeTruthy();
+    const words = messages['points-program'].limits;
+    for (const { name } of Object.values(words.setting))
+      expect(limits.getByText(name)).toBeTruthy();
+    for (const group of Object.values(words.group)) expect(limits.getByText(group)).toBeTruthy();
+    fireEvent.click(limits.getByRole('button', { name: 'Change: Most points in one correction' }));
+    expect(dialog().getByLabelText(/^New/)).toBeTruthy();
+  });
+
+  it('gives an admin who may only see the program no button', async () => {
+    reply.limits = LIMITS;
+    page({}, false);
+    const limits = within(await section());
+    expect(await limits.findByText('$20.00')).toBeTruthy();
+    expect(limits.queryAllByRole('button', { name: /^Change/ })).toEqual([]);
+  });
+});
 
 describe('the points program', () => {
   it('starts a new range with the rates of the last one, and puts ranges in order', async () => {
