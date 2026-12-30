@@ -140,7 +140,15 @@ export async function clawBackOnRefund(
   // (Hassan H-2).
   let kept = keptPart(credit.earnedOn, goods.amount);
   if (kept > credit.amountMinor) kept = credit.amountMinor;
-  const asked = clawbacks.reduce((sum, clawback) => sum + clawback.amountMinor, 0n);
+  // An admin's take-back whose event is not handled yet has no row here: the wallet knows it, so the
+  // result does not depend on which of the two events comes first.
+  const byAdmins = await deps.walletCredit.takenBackOfGrant(context, credit.walletJournalId);
+  if (!byAdmins.known) return tryAgain();
+  const sumOf = (rows: readonly ClawbackRecord[]) =>
+    rows.reduce((sum, clawback) => sum + clawback.amountMinor, 0n);
+  const noted = sumOf(clawbacks.filter((clawback) => clawback.takeBackId !== null));
+  const unnoted = byAdmins.value > noted ? byAdmins.value - noted : 0n;
+  const asked = sumOf(clawbacks) + unnoted;
   const share = credit.amountMinor - kept - asked;
   if (share <= 0n) return nothing();
 

@@ -74,7 +74,7 @@ The credit leaves the wallet at once. Nothing is deleted: the record of the cred
 
 - **What you cannot take back:** credit the customer spent, credit on hold for an order, and credit that ended. Cashback and invite rewards have [their own steps](#take-back-cashback-or-an-invite-reward). Store credit from the points program cannot be taken back yet.
 - **Above your limit:** the button says **Ask to take back**, and a second admin must approve. Until then the customer can still spend the credit. The limits are the two for [giving credit](/admin/settings/customer-wallet/). Several parts of one credit count together, so splitting it does not avoid the second admin. Your settlements of the day count too.
-- **What the customer sees:** the line **Store credit taken back** with the amount in their wallet activity. They also get an email with the amount and what is left, and how to ask a person to look again. They do not see the reason, the ticket or your name.
+- **What the customer sees:** the line **Store credit taken back** with the amount in their wallet activity. They also get an email with the amount and what is left, and how to ask a person to look again. A customer without a working email address, for example because the account is disabled, gets none. They do not see the reason, the ticket or your name.
 
 Do not use this to empty a wallet before an account is deleted. For that, [settle the credit](#settle-credit-before-an-account-is-deleted) with the customer's agreement.
 
@@ -83,8 +83,8 @@ Do not use this to empty a wallet before an account is deleted. For that, [settl
 Use this when a customer got cashback or an invite reward by misuse, for example with false accounts. A refund already takes back its own part of the cashback; you do not have to do that.
 
 1. Open the customer's page and select the tab **Money**.
-2. Find the credit under **Promotion credits**. **In the wallet** means that the customer has it. A small line under the amount says how much was taken back before.
-3. Open its **Actions** menu and select **Take back credit…**. The item shows only for a credit that is in the wallet and is not all taken back.
+2. Find the credit under **Promotion credits**. **Added to wallet** means that the customer got it; they may have spent it since. **Test only** is a note of a promotion in test mode: no money was given. A small line under the amount says how much was taken back before.
+3. Open its **Actions** menu and select **Take back credit…**. The item shows only for a credit that was added to the wallet and is not all taken back.
 4. Write the **Amount**. The window shows what is **Left** of this one credit. What the customer spent cannot be taken back.
 5. Choose the **Reason**: **Misuse**, **Not justified** or **Given twice**. Then select **Take back** and enter your two-step code.
 
@@ -131,7 +131,7 @@ For a settlement:
 3. To approve, open the **Actions** menu, select **Approve…**, type the settlement ID the window shows, select **Approve settlement** and enter your two-step code. The credit is removed at once, and the customer gets the email.
 4. To reject, select **Reject…**, choose a reason, select **Reject settlement** and enter your code. The credit stays in the wallet. If the money was already paid back, the customer now has it twice, so tell the admin who asked.
 
-For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. For cashback or an invite reward the window shows a **Wallet entry ID** instead: open the customer's page and check their promotion credits and orders. Then type the ID the window asks for, select **Approve take-back** and enter your code. To say no, use **Reject…**.
+For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. For cashback or an invite reward the window shows a **Wallet entry ID** instead: select **Open the customer's page**, find that ID under **Promotion credits** and check the orders. Then type the ID the window asks for, select **Approve take-back** and enter your code. To say no, use **Reject…**.
 
 You cannot decide a request you made yourself. One that nobody decides in time expires, and the credit stays.
 

@@ -103,6 +103,7 @@ import { LastSettledAt } from './application/use-cases/last-settled-at.use-case'
 import { ListWaitingSettlements } from './application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from './application/use-cases/reject-settlement.use-case';
 import { TakenBackCreditOf } from './application/use-cases/taken-back-credit-of.use-case';
+import { TakenBackOfGrant } from './application/use-cases/taken-back-of-grant.use-case';
 import { SettledCreditOf } from './application/use-cases/settled-credit-of.use-case';
 import type { WaitingSettlementsDependencies } from './application/waiting-settlements-flow';
 import { IssueAdminCredit } from './application/use-cases/issue-admin-credit.use-case';
@@ -415,10 +416,23 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ) => new TakenBackCreditOf(gate, { unitOfWork, settlements, wallet }),
     },
     {
+      provide: TakenBackOfGrant,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, CREDIT_SETTLEMENT_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        settlements: CreditSettlementRepository,
+      ) => new TakenBackOfGrant(gate, { unitOfWork, settlements }),
+    },
+    {
       provide: WALLET_SETTLEMENT_FACADE,
-      inject: [SettledCreditOf, LastSettledAt, TakenBackCreditOf],
-      useFactory: (settled: SettledCreditOf, last: LastSettledAt, takenBack: TakenBackCreditOf) =>
-        new WalletSettlementFacadeImplementation(settled, last, takenBack),
+      inject: [SettledCreditOf, LastSettledAt, TakenBackCreditOf, TakenBackOfGrant],
+      useFactory: (
+        settled: SettledCreditOf,
+        last: LastSettledAt,
+        takenBack: TakenBackCreditOf,
+        ofGrant: TakenBackOfGrant,
+      ) => new WalletSettlementFacadeImplementation(settled, last, takenBack, ofGrant),
     },
     {
       provide: ViewCreditSummary,

@@ -129,6 +129,13 @@ Object.assign(steps, {
     await page.getByLabel(/^Amount/).fill('25');
     await page.getByLabel('Reason').selectOption('misuse');
   },
+  'customer-waits': async (page) => {
+    await steps['customer-take-back'](page);
+    await page.getByLabel(/^Amount/).fill('120');
+    await page.getByRole('button', { name: /^Ask to take back/ }).click();
+    await page.getByText('Sent for approval').waitFor();
+    await page.getByRole('button', { name: 'Close' }).click();
+  },
   queue: async () => {},
   'queue-approve': (page) => queueAsk(page, 'Approve…'),
   'queue-reject': (page) => queueAsk(page, 'Reject…'),

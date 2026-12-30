@@ -1740,6 +1740,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
             grantJournalId: grant,
           },
         });
+        expect(await settlements.takenBackOfGrant(asSystem(), grant)).toEqual(ok(20n));
         expect(await takeCashback(context, grant, 11n)).toMatchObject({
           error: { code: 'wallet.balance-changed' },
         });

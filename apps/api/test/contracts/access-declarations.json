@@ -5148,6 +5148,10 @@
     "rule": "system"
   },
   {
+    "name": "wallet.taken-back-of-grant",
+    "rule": "system"
+  },
+  {
     "name": "wallet.view-my-history",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"

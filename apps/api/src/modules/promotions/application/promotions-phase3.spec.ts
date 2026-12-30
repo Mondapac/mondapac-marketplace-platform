@@ -2234,6 +2234,19 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
               expect(clawbacks().map((c) => c.amountMinor)).toEqual([300n, 100n]);
             });
 
+            it('ends the same when the refund is handled before it', async () => {
+              const facts = await credited();
+              takenBack(300n, credits()[0]!.walletJournalId);
+              p3.orderFacts.add({ ...facts, goodsPaid: money(0n, currency) });
+              p3.walletCredit.takeBacksKnown = false;
+              expect((await refund(facts, REFUND_1)).ok).toBe(false);
+              p3.walletCredit.takeBacksKnown = true;
+              expect((await refund(facts, REFUND_1)).ok).toBe(true);
+              expect(clawbacks().map((c) => c.amountMinor)).toEqual([100n]);
+              expect(await record()).toEqual({ ok: true, value: { outcome: 'clawed-back' } });
+              expect(clawbacks().map((c) => c.amountMinor)).toEqual([100n, 300n]);
+            });
+
             it('tries again while the wallet or the credit cannot be read', async () => {
               const again = { ok: false, error: { code: 'promotions.try-again' } };
               await credited();

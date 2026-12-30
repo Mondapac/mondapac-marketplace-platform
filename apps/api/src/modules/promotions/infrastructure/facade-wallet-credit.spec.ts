@@ -91,5 +91,13 @@ describe.each(TEST_MARKETS)('the wallet credit adapter in market %s', (code) => 
     });
     expect(await read(ok(null))).toEqual({ known: true, value: null });
     expect(await read(err({ code: 'access.unavailable' }))).toEqual({ known: false });
+    const ofGrant = (answer: unknown, grant: string = id(3)) =>
+      new FacadeWalletCredit(
+        {} as WalletFacade,
+        { takenBackOfGrant: () => Promise.resolve(answer) } as unknown as WalletSettlementFacade,
+      ).takenBackOfGrant(context(code), grant);
+    expect(await ofGrant(ok(500n))).toEqual({ known: true, value: 500n });
+    expect(await ofGrant(err({ code: 'access.unavailable' }))).toEqual({ known: false });
+    expect(await ofGrant(ok(500n), 'x')).toEqual({ known: false });
   });
 });

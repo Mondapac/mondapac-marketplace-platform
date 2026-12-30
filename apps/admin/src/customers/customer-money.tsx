@@ -15,6 +15,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatMinor, isMore } from '../wallet/money.ts';
+import { WaitingRequestsLink } from '../wallet/request-waits.tsx';
 import { TakeBackDialog } from '../wallet/take-back-dialog.tsx';
 import { CustomerPromotionUsages } from './customer-money-usages.tsx';
 import { dayOf } from './format.ts';
@@ -202,6 +203,20 @@ export function CustomerMoney({
 
   type CreditRow = PromotionCredits['items'][number];
   const [taking, setTaking] = useState<CreditRow | null>(null);
+  // A take-back was asked for here and waits for a second admin: the rows do not show it.
+  const [askedFor, setAskedFor] = useState(false);
+  // The rows are read again after a take-back, so the menu that opened the dialog is gone: the focus
+  // goes to the section, one task after the dialog gives it back to its opener.
+  const creditsBox = useRef<HTMLDivElement>(null);
+  const focusCredits = useRef(false);
+  useEffect(() => {
+    if (taking !== null || !focusCredits.current) return;
+    const timer = setTimeout(() => {
+      focusCredits.current = false;
+      creditsBox.current?.focus();
+    }, 0);
+    return () => clearTimeout(timer);
+  }, [taking]);
   const takenBackOf = (row: CreditRow) => row.takenBackMinor ?? '0';
   // Only credit that is in the wallet and is not all taken back. The API decides again.
   const canTakeBack = (row: CreditRow) =>
@@ -224,7 +239,19 @@ export function CustomerMoney({
     {
       id: 'kind',
       header: t('credits.col.kind'),
-      cell: (row) => creditWord('kind', row.kind),
+      cell: (row) => (
+        <span className="flex flex-col">
+          <span>{creditWord('kind', row.kind)}</span>
+          {/* What the second admin's window names. */}
+          {row.walletGrantId ? (
+            <span className="text-sm wrap-anywhere text-fg-muted">
+              {t.rich('credits.wallet-entry', {
+                id: () => <bdi>{row.walletGrantId}</bdi>,
+              })}
+            </span>
+          ) : null}
+        </span>
+      ),
     },
     {
       id: 'status',
@@ -350,51 +377,68 @@ export function CustomerMoney({
         </Section>
       ) : null}
       {keys.has(PROMOTIONS_VIEW) ? (
-        <Section title={t('credits.title')} load={credits.load} retry={() => void credits.retry()}>
-          {() =>
-            credits.load.state !== 'ready' ? null : (
-              <div className="flex flex-col gap-3">
-                <SuperTable
-                  caption={t('credits.title')}
-                  rows={credits.load.body.items}
-                  rowId={(row) => row.id}
-                  rowName={(row) =>
-                    t('credits.row-name', {
-                      kind: creditWord('kind', row.kind),
-                      amount: formatMinor(row.amountMinor, row.currency, locale),
-                      day: dayOf(row.createdAt, locale, zone),
-                    })
-                  }
-                  columns={creditColumns}
-                  {...(credits.load.body.items.some(canTakeBack)
-                    ? {
-                        actions: {
-                          header: t('credits.actions'),
-                          label: (name: string) => t('credits.actions-for', { name }),
-                          items: (row: CreditRow) =>
-                            canTakeBack(row)
-                              ? [
-                                  {
-                                    id: 'take-back',
-                                    label: t('credits.take-back'),
-                                    onSelect: () => setTaking(row),
-                                  },
-                                ]
-                              : [],
-                        },
-                      }
-                    : {})}
-                  empty={<EmptyState size="compact" icon="tag" title={t('credits.empty')} />}
-                />
-                {credits.load.body.nextCursor === null ? null : (
-                  <p className="text-sm text-fg-muted">
-                    {t('credits.capped', { max: CREDITS_PAGE })}
-                  </p>
-                )}
-              </div>
-            )
-          }
-        </Section>
+        <div
+          ref={creditsBox}
+          tabIndex={-1}
+          role="group"
+          aria-label={t('credits.title')}
+          className="outline-none"
+        >
+          <Section
+            title={t('credits.title')}
+            load={credits.load}
+            retry={() => void credits.retry()}
+          >
+            {() =>
+              credits.load.state !== 'ready' ? null : (
+                <div className="flex flex-col gap-3">
+                  {askedFor ? (
+                    <Banner tone="info">
+                      {t('credits.waits')} <WaitingRequestsLink />
+                    </Banner>
+                  ) : null}
+                  <SuperTable
+                    caption={t('credits.title')}
+                    rows={credits.load.body.items}
+                    rowId={(row) => row.id}
+                    rowName={(row) =>
+                      t('credits.row-name', {
+                        kind: creditWord('kind', row.kind),
+                        amount: formatMinor(row.amountMinor, row.currency, locale),
+                        day: dayOf(row.createdAt, locale, zone),
+                      })
+                    }
+                    columns={creditColumns}
+                    {...(credits.load.body.items.some(canTakeBack)
+                      ? {
+                          actions: {
+                            header: t('credits.actions'),
+                            label: (name: string) => t('credits.actions-for', { name }),
+                            items: (row: CreditRow) =>
+                              canTakeBack(row)
+                                ? [
+                                    {
+                                      id: 'take-back',
+                                      label: t('credits.take-back'),
+                                      onSelect: () => setTaking(row),
+                                    },
+                                  ]
+                                : [],
+                          },
+                        }
+                      : {})}
+                    empty={<EmptyState size="compact" icon="tag" title={t('credits.empty')} />}
+                  />
+                  {credits.load.body.nextCursor === null ? null : (
+                    <p className="text-sm text-fg-muted">
+                      {t('credits.capped', { max: CREDITS_PAGE })}
+                    </p>
+                  )}
+                </div>
+              )
+            }
+          </Section>
+        </div>
       ) : null}
       {keys.has(PROMOTIONS_VIEW) ? (
         <CustomerPromotionUsages accountId={customer.accountId} zone={zone} />
@@ -411,10 +455,15 @@ export function CustomerMoney({
           }}
           csrfToken={csrfToken}
           zone={zone}
-          onClose={() => setTaking(null)}
-          onTaken={(amount) => {
+          onClose={(asked) => {
+            focusCredits.current = asked;
+            if (asked) setAskedFor(true);
             setTaking(null);
-            toast.success(t('credits.taken-back', { amount }));
+          }}
+          onTaken={(amount) => {
+            focusCredits.current = true;
+            setTaking(null);
+            toast.success(t('credits.taken-back-notice', { amount }));
             void wallet.retry();
             void credits.retry();
             onCreditTaken();

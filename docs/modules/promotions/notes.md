@@ -1913,9 +1913,10 @@ An admin takes such a credit back in the wallet (docs/modules/wallet/notes.md, "
   already: this use case asks nothing of it, and settles the row with the wallet's journal.
 - Cashback that a seller paid for: the amount goes back to that seller through the same `recordReturn` as after a refund. While the seller ledger
   does not answer, the row stays `PENDING` and the event is tried again.
-- A refund later counts it: only what the credit still holds above its new due is asked for.
+- A refund counts it: only what the credit still holds above its new due is asked for. The refund asks the wallet too (`takenBackOfGrant`), so a take-back
+  whose event is not handled yet counts as well, and the order of the two events does not matter.
 - `referral/me` earned totals and the credit report subtract what was taken back, by a refund or by an admin.
 - A take-back of a credit that promotions did not give is `nothing`. A credit not found yet is tried again.
 - The credits of a customer (`promotions/admin/customers/:id/credits`) say `takenBackMinor` and `walletGrantId`; the panel's action uses the latter.
 
-Migration `20261225194710`; its `down.sql` refuses while such a row exists. Release with the wallet part.
+Migration `20261225194710`; its `down.sql` refuses while such a row exists. Release with the wallet part, whose notes say when going back is not possible.

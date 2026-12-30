@@ -86,4 +86,13 @@ export class FacadeWalletCredit implements WalletCredit {
       value: { accountId: customerAccountId, grantJournalId, amount, journalId },
     };
   }
+
+  async takenBackOfGrant(
+    ...[context, grantJournalId]: Parameters<WalletCredit['takenBackOfGrant']>
+  ): ReturnType<WalletCredit['takenBackOfGrant']> {
+    const journal = parseId<'WalletJournal'>(grantJournalId);
+    if (!journal.ok) return { known: false };
+    const read = await this.settlements.takenBackOfGrant(context, journal.value);
+    return read.ok ? { known: true, value: read.value } : { known: false };
+  }
 }

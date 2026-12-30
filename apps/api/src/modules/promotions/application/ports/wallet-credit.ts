@@ -47,6 +47,12 @@ export interface WalletCredit {
   ): Promise<
     { readonly known: true; readonly value: WalletTakeBack | null } | { readonly known: false }
   >;
+
+  /** What admins took back so far of the credit of one grant; `known: false` as above. */
+  takenBackOfGrant(
+    context: CallContext,
+    grantJournalId: string,
+  ): Promise<{ readonly known: true; readonly value: bigint } | { readonly known: false }>;
 }
 
 /** A take-back by an admin that the wallet carried out. */

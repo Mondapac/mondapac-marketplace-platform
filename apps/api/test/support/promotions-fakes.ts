@@ -2327,6 +2327,17 @@ export class FakeWalletCredit implements WalletCredit {
         : { known: false },
     );
   }
+  takenBackOfGrant(
+    _context: CallContext,
+    grantJournalId: string,
+  ): ReturnType<WalletCredit['takenBackOfGrant']> {
+    const of = [...this.takeBacks.values()].filter((t) => t.grantJournalId === grantJournalId);
+    return Promise.resolve(
+      this.takeBacksKnown
+        ? { known: true, value: of.reduce((sum, taken) => sum + taken.amount.amount, 0n) }
+        : { known: false },
+    );
+  }
 }
 
 /**

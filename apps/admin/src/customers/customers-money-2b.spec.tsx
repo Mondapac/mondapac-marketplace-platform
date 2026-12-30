@@ -274,6 +274,11 @@ describe('the Money tab sections of phase 2b', () => {
     });
     const PATH = 'wallet/admin/promotion-credits/g-1/take-back';
     const onCreditTaken = vi.fn();
+    let answer = 'settled';
+    beforeEach(() => {
+      answer = 'settled';
+      onCreditTaken.mockClear();
+    });
     const mount = (keys: ReadonlySet<string>) => {
       const items = [
         credit({}),
@@ -299,7 +304,7 @@ describe('the Money tab sections of phase 2b', () => {
                     alone: '700',
                     requestWaits: false,
                   }
-                : { status: 'settled' },
+                : { status: answer, expiresAt: '2026-11-24T01:00:00Z' },
             ) as ApiResult<never>,
           );
         }
@@ -313,7 +318,7 @@ describe('the Money tab sections of phase 2b', () => {
     it('takes a part of one that is in the wallet, and reads the credits and the balance again', async () => {
       mount(new Set([...ALL, WALLET_SETTLE]));
       const table = await screen.findByRole('table', { name: 'Promotion credits' });
-      for (const word of ['Invite reward', "Invited friend's reward", 'Recorded only']) {
+      for (const word of ['Invite reward', 'Reward for joining by invite', 'Test only']) {
         expect(within(table).getByText(word)).toBeTruthy();
       }
       expect(within(table).getByText('$10.00 taken back')).toBeTruthy();
@@ -340,7 +345,10 @@ describe('the Money tab sections of phase 2b', () => {
       fireEvent.change(reason, { target: { value: 'misuse' } });
       const before = creditReads();
       fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $7.00' }));
-      expect(await screen.findByText('$7.00 taken back')).toBeTruthy();
+      expect(await screen.findByText('$7.00 taken back.')).toBeTruthy();
+      // The rows were read again, so the menu that opened the dialog is gone.
+      const section = screen.getByRole('group', { name: 'Promotion credits' });
+      await waitFor(() => expect(document.activeElement).toBe(section));
       expect(bodiesTo(PATH)).toEqual([
         {
           amount: '700',
@@ -351,6 +359,26 @@ describe('the Money tab sections of phase 2b', () => {
       ]);
       expect(creditReads()).toBe(before + 1);
       expect(onCreditTaken).toHaveBeenCalledTimes(1);
+    });
+
+    it('says above the rows that a take-back waits for a second admin', async () => {
+      answer = 'pending';
+      mount(new Set([...ALL, WALLET_SETTLE]));
+      fireEvent.click(await screen.findByRole('button', { name: /^Actions for Cashback/ }));
+      fireEvent.click(await screen.findByRole('menuitem', { name: 'Take back credit…' }));
+      const dialog = await screen.findByRole('dialog');
+      fireEvent.change(await within(dialog).findByLabelText('Amount (AUD)'), {
+        target: { value: '7' },
+      });
+      fireEvent.change(within(dialog).getByLabelText('Reason'), { target: { value: 'misuse' } });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Take back $7.00' }));
+      await within(dialog).findByText('Sent for approval');
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+      expect(await screen.findByText(/^A take-back waits for a second admin/)).toBeTruthy();
+      expect(screen.getByRole('link', { name: 'See requests' }).getAttribute('href')).toBe(
+        '/store-credit/settlements',
+      );
+      expect(onCreditTaken).not.toHaveBeenCalled();
     });
 
     it('has no action without the permission', async () => {

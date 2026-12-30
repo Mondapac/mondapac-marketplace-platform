@@ -255,6 +255,7 @@ export function WaitingSettlementsList({
         <DecideDialog
           key={`${ask.kind}-${ask.row.id}`}
           ask={ask}
+          canOpenCustomers={canOpenCustomers}
           csrfToken={csrfToken}
           onClose={() => setAsk(null)}
           onDone={() => {
@@ -285,12 +286,14 @@ export function WaitingSettlementsList({
  * of a payment made outside the platform.
  */
 function DecideDialog({
+  canOpenCustomers,
   ask: { kind, row },
   csrfToken,
   onClose,
   onDone,
   onFailed,
 }: {
+  readonly canOpenCustomers: boolean;
   readonly ask: Ask;
   readonly csrfToken: string;
   readonly onClose: () => void;
@@ -473,6 +476,16 @@ function DecideDialog({
               { amount: money(row.refund) },
             )}
           </p>
+          {ofPromotion && canOpenCustomers ? (
+            <p>
+              <a
+                className="font-medium text-link underline"
+                href={`/customers/${encodeURIComponent(row.customerAccountId)}?tab=money`}
+              >
+                {ts('take-back.open-customer')}
+              </a>
+            </p>
+          ) : null}
         </div>
       }
       rowName={reference}

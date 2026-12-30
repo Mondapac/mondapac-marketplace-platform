@@ -16469,12 +16469,12 @@
           "kind": {
             "cashback": "Cashback",
             "referrer-reward": "Invite reward",
-            "referee-reward": "Invited friend's reward"
+            "referee-reward": "Reward for joining by invite"
           },
           "status": {
             "pending": "Pending",
-            "granted": "In the wallet",
-            "recorded": "Recorded only",
+            "granted": "Added to wallet",
+            "recorded": "Test only",
             "failed": "Failed"
           },
           "capped": "The newest {max} promotion credits are shown.",
@@ -16482,7 +16482,10 @@
           "actions": "Actions",
           "actions-for": "Actions for {name}",
           "take-back": "Take back credit…",
-          "row-name": "{kind} of {amount}, {day}"
+          "row-name": "{kind} of {amount}, {day}",
+          "taken-back-notice": "{amount} taken back.",
+          "waits": "A take-back waits for a second admin. Nothing is taken back until they approve it.",
+          "wallet-entry": "Wallet entry ID <id></id>"
         },
         "list": {
           "filter": {
@@ -19710,7 +19713,7 @@
           "check": "Before you approve, find this credit in Store credit by its request ID and check that the reason is right.",
           "type-to-confirm": "Type the request ID {id} to confirm",
           "confirm": "Approve take-back",
-          "check-promotion": "This is cashback or an invite reward. Before you approve, open the customer's page and check their promotion credits and orders, and that the reason is right."
+          "check-promotion": "This is cashback or an invite reward. Before you approve, open the customer's page and find this wallet entry ID under Promotion credits. Check their orders, and check that the reason is right."
         },
         "reject": {
           "title": "Reject taking back {amount} from {customer}?",
@@ -19724,7 +19727,8 @@
           "approve": "Take-back approved. {amount} was removed.",
           "reject": "Take-back rejected. The credit stays in the wallet."
         },
-        "promotion-credit-id": "Wallet entry ID"
+        "promotion-credit-id": "Wallet entry ID",
+        "open-customer": "Open the customer's page"
       }
     },
     "tiles": {

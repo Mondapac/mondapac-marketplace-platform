@@ -16,7 +16,7 @@ export interface TakenBackCreditView {
   readonly customerAccountId: Id<'Account'>;
   /** What was taken back. */
   readonly amount: Money;
-  /** What the customer can spend now, of all their credit. */
+  /** The customer's balance now, as their wallet page shows it. */
   readonly available: Money;
   /** The grant of a promotion it was taken from; null when an admin had given the credit. */
   readonly grantJournalId: Id<'WalletJournal'> | null;
@@ -40,6 +40,11 @@ export interface WalletSettlementFacade {
     context: CallContext,
     takeBackId: Id<'WalletCreditSettlement'>,
   ): Promise<Result<TakenBackCreditView | null, AccessDenied>>;
+  /** What admins took back so far of the credit one grant gave, in minor units; zero for none. */
+  takenBackOfGrant(
+    context: CallContext,
+    grantJournalId: Id<'WalletJournal'>,
+  ): Promise<Result<bigint, AccessDenied>>;
   /** When the customer's credit was last settled; null when it never was. */
   lastSettledAt(
     context: CallContext,
