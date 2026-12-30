@@ -11,9 +11,14 @@ dist
 coverage
 **/coverage
 *.tsbuildinfo
-.env
-.env.*
-!.env.example
+**/.env
+**/.env.*
+!**/.env.example
+# Database dumps: the images copy the whole folder
+**/*.dump
+**/*.dump.*
+**/*.pgdump
+**/*.sql.gz
 .object-store
 .local
 apps/api/src/generated
