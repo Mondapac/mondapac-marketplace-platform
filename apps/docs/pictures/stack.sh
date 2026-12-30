@@ -28,6 +28,8 @@ SUPERUSER=postgresql://postgres:postgres@localhost:5432/mondapac
 export STRIPE_SECRET_KEY=sk_test_LOCALSTANDIN0000 STRIPE_PAYMENT_METHOD_CONFIGURATION=pmc_LOCALSTANDIN0000
 export STRIPE_WEBHOOK_SECRET=whsec_LOCALSTANDINLOCALSTANDINLOCALSTANDIN00
 export FAKE_TEST_FLEET_WEBHOOK_SECRET=fake_LOCALSTANDINLOCALSTANDIN
+# Worthless too: without it no buyer has a code to invite friends with.
+export PROMOTIONS_CODE_PEPPER=local-pictures-only-local-pictures-only
 STAND_IN="--import=file://$PWD/scripts/stripe-test/stand-in/redirect.mjs"
 
 start() { # name command...
@@ -101,8 +103,10 @@ case "${1:-}" in
     # Without the languages pack: the guides show the English panels and site.
     MIGRATION_DATABASE_URL=$MIGRATION NODE_OPTIONS="$STAND_IN" node scripts/ops-data/index.mjs \
       --only admin,catalog,sellers,products,content,orders,reviews
-    MIGRATION_DATABASE_URL=$MIGRATION NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/busy-store.mjs
+    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/busy-store.mjs
+    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/courier-day.mjs
     MIGRATION_DATABASE_URL=$MIGRATION node apps/docs/pictures/switches.mjs settings
+    NODE_OPTIONS="$STAND_IN" node apps/docs/pictures/admin-queues.mjs
     front_ends
     echo "Ready. Take the pictures with: node apps/docs/pictures/shoot.mjs"
     ;;

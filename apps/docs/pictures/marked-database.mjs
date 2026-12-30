@@ -1,24 +1,38 @@
 // Refuses to go on unless the API of the pictures writes to a database that carries the operational
-// test marker, so that no other stack on this machine gets sample orders. It asks both: the
-// database itself for its marker, and the database again for the sign-in the API has just stored.
+// test marker, so that no other stack on this machine gets samples. It asks twice: the database for
+// its marker, and then for the sign-in that the API has just stored in it.
 import { connect } from '../../../scripts/ops-data/db.mjs';
 import { assertDatabaseMarker, assertLocalDevelopment } from '../../../scripts/ops-data/guard.mjs';
+import { API, adminSignIn } from '../../../scripts/ops-data/lib.mjs';
+import { PASSWORD } from './sample.mjs';
+
+/** The database of `stack.sh` and of `docker compose`. */
+const LOCAL = 'postgresql://mondapac_migrator:mondapac_migrator@localhost:5432/mondapac';
 
 /**
- * `signIn` signs the admin with this `email` in through the API and returns the session. It is the
- * only thing the API does before the check is over.
+ * Signs the sample admin of `state` in through the API, the only thing the API does before the check
+ * is over, and returns the session. Call it before the first sample is made, inside the run's lock.
  */
-export async function signInOnMarkedDatabase({ url, email, signIn, open = connect }) {
-  assertLocalDevelopment({ urls: { MIGRATION_DATABASE_URL: url } });
+export async function adminOnMarkedDatabase(
+  state,
+  market,
+  {
+    url = process.env.MIGRATION_DATABASE_URL || LOCAL,
+    open = connect,
+    signIn = ({ email, secret }) => adminSignIn(email, PASSWORD, secret, market),
+  } = {},
+) {
+  assertLocalDevelopment({ urls: { API, MIGRATION_DATABASE_URL: url } });
+  if (!state.admin?.accepted) throw new Error('Run stack.sh up first: no sample admin yet');
   const db = await open(url);
   try {
     await assertDatabaseMarker(db);
     const { rows } = await db.query('SELECT clock_timestamp() AS at');
-    const session = await signIn();
+    const session = await signIn(state.admin);
     const stored = await db.query(
       `SELECT 1 FROM identity.sessions s JOIN identity.accounts a ON a.id = s.account_id
         WHERE a.population = 'admin' AND a.email_normalized = $1 AND s.created_at >= $2 LIMIT 1`,
-      [email.toLowerCase(), rows[0].at],
+      [state.admin.email.toLowerCase(), rows[0].at],
     );
     if (stored.rowCount === 0) throw new Error('The API uses another database: nothing was made');
     return session;

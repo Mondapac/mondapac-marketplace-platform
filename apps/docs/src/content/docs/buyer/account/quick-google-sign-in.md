@@ -1,7 +1,7 @@
 ---
 title: Quick sign-in with Google
 description: Log in, or make an account, with one press in a small Google window while you shop.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 offByDefault:
   switch: Quick sign-in with Google (Google One Tap)
   where: the topic Quick sign-in with Google in Settings, Adviser answers
@@ -26,13 +26,13 @@ If you are logged in to Google in your browser, a small Google window can offer 
 
 ## Turn it on or off
 
-1. Open **Cookie settings**, at `/cookies`.
+1. Select **Cookies** at the bottom of a page.
 2. Turn **Quick sign-in with Google** on or off.
 3. Select **Save my choice**.
 
 **Accept all** in the cookie bar turns it on too. It is off until you agree, because Google learns that you visit Mondapac as soon as its script loads, even if no window shows or you do not use it. When you turn it off, the page loads again without Google, and the cookie of Google's window is deleted.
 
-If your browser sends the Global Privacy Control signal, the window never shows and we do not ask about it.
+If your browser is set to tell sites not to share your data (Global Privacy Control), the window never shows and we do not ask about it.
 
 ## Log in with the window
 

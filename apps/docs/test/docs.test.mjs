@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { contentPatterns, readAudience } from '../audience.mjs';
-import { signInOnMarkedDatabase } from '../pictures/marked-database.mjs';
+import { adminOnMarkedDatabase } from '../pictures/marked-database.mjs';
 import { withSwitchesOn } from '../pictures/switches.mjs';
 import { problemsOf, sourceProblem, unknownPending } from '../scripts/check-docs.mjs';
 import { apiPages, typeOf } from '../scripts/lib/api-pages.mjs';
@@ -344,24 +344,27 @@ test('a new page is in the menu of its folder without a line in a shared file', 
   }
 });
 
-test('the sample orders stop unless the API uses the marked database', async () => {
+test('the samples stop unless the API uses the marked database', async () => {
   const run = async ({ marker = 'ops-test', stored = 1, url = 'postgresql://localhost/x' }) => {
     const done = [];
     const db = {
-      query: (sql) => {
+      query: (sql, values) => {
         if (sql.includes('pg_db_role_setting')) {
           return Promise.resolve({
             rows: marker === null ? [] : [{ setconfig: [`mondapac.env=${marker}`] }],
           });
         }
-        if (sql.includes('identity.sessions')) return Promise.resolve({ rowCount: stored });
+        if (sql.includes('identity.sessions')) {
+          assert.equal(values[0], 'admin@example.com');
+          return Promise.resolve({ rowCount: stored });
+        }
         return Promise.resolve({ rows: [{ at: new Date(0) }] });
       },
       end: () => Promise.resolve(done.push('closed')),
     };
-    const answer = signInOnMarkedDatabase({
+    const state = { admin: { email: 'Admin@example.com', secret: 'x', accepted: true } };
+    const answer = adminOnMarkedDatabase(state, 'AU', {
       url,
-      email: 'Admin@example.com',
       signIn: () => Promise.resolve(done.push('signed in') && 'session'),
       open: () => Promise.resolve(done.push('opened') && db),
     });
@@ -376,6 +379,12 @@ test('the sample orders stop unless the API uses the marked database', async () 
   const elsewhere = await run({ stored: 0 });
   assert.match(elsewhere.answer.message, /another database/);
   const remote = await run({ url: 'postgresql://db.example.com/x' });
-  assert.ok(remote.answer instanceof Error);
+  assert.match(remote.answer.message, /not at this machine/);
   assert.deepEqual(remote.done, []);
+  // Every script that makes samples through the API asks first.
+  const makers = ['admin-queues', 'admin-samples', 'busy-store', 'buyer-samples', 'courier-day'];
+  for (const name of makers) {
+    const script = readFileSync(join(REPO, `apps/docs/pictures/${name}.mjs`), 'utf8');
+    assert.match(script, /await adminOnMarkedDatabase\(/, name);
+  }
 });

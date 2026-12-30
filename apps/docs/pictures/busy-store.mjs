@@ -2,10 +2,8 @@
 // Gives the store of the pictures a full day of orders, so its lists and its board show every stage.
 // The sample data spreads its orders over 18 stores, which leaves each page almost empty. The orders
 // take the same steps as the loader's (scripts/ops-data/packs/orders.mjs). A second run adds nothing.
-// It needs MIGRATION_DATABASE_URL, and stops before its first order unless the API uses that database
-// and the database carries the operational test marker.
-import { assertLocalDevelopment, assertStripeTestKey } from '../../../scripts/ops-data/guard.mjs';
-import { API, adminSignIn } from '../../../scripts/ops-data/lib.mjs';
+// It stops before its first order unless the API uses a database with the operational test marker.
+import { assertStripeTestKey } from '../../../scripts/ops-data/guard.mjs';
 import { acquireRun } from '../../../scripts/ops-data/lock.mjs';
 import { adminPack } from '../../../scripts/ops-data/packs/admin.mjs';
 import {
@@ -18,7 +16,7 @@ import {
 import { sellerSignIn } from '../../../scripts/ops-data/packs/sellers.mjs';
 import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import { STATE_DIR, readState, writeState } from '../../../scripts/ops-data/state.mjs';
-import { signInOnMarkedDatabase } from './marked-database.mjs';
+import { adminOnMarkedDatabase } from './marked-database.mjs';
 import { PASSWORD, STORE } from './sample.mjs';
 
 /** How far each order goes. */
@@ -50,21 +48,12 @@ export function linesOf(store, shelf, start) {
   return lines;
 }
 
-assertLocalDevelopment({ urls: { API } });
 assertStripeTestKey(process.env.STRIPE_SECRET_KEY);
 const market = SCENARIO.market;
 const state = readState(market);
-if (!process.env.MIGRATION_DATABASE_URL) throw new Error('MIGRATION_DATABASE_URL is not set');
-if (!state.admin?.accepted)
-  throw new Error('Run the loader first: the sample admin does not exist');
 const release = acquireRun(STATE_DIR, 'docs-pictures');
 try {
-  const { email, secret } = state.admin;
-  await signInOnMarkedDatabase({
-    url: process.env.MIGRATION_DATABASE_URL,
-    email,
-    signIn: () => adminSignIn(email, PASSWORD, secret, market),
-  });
+  await adminOnMarkedDatabase(state, market);
   const save = () => writeState(market, state);
   const log = (message) => console.log(message);
   const shared = { state, save, log };
