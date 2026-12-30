@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-german-bio-claim-words",
+  "area": "admin",
+  "title": "German: find Bio before every food",
+  "desc": "The certificate check of seller texts knows Bio only with the foods that a claim term lists. Bioobst passes, because its term also matched 'crab; lobster'. Find it as a whole word only.",
+  "src": "docs/modules/languages/claim-words.md; security review of 2026-12-30",
+  "date": "2026-12-30",
+  "trig": "Before German is published on the site",
+  "prio": "بالا",
+  "status": "موکول"
+}

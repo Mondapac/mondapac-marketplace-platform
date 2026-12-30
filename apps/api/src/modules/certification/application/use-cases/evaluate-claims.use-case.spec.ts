@@ -181,6 +181,7 @@ describe.each(['AU', 'ZZ'] as const)('evaluateClaims, Market %s', (marketCode) =
     sellerValidCertificateTypes: undefined as never,
     sellerValidCertificateTypesSystem: undefined as never,
     sellersOfIssuerSystem: undefined as never,
+    addTypeLanguageSystem: undefined as never,
   });
 
   const query = (over: Partial<ClaimQuery> = {}): ClaimQuery => ({

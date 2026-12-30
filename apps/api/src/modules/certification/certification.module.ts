@@ -81,6 +81,7 @@ import { CERTIFICATION_EVENTS } from './domain/events';
 import { SellerCertificateOverview } from './application/use-cases/seller-certificate-overview.use-case';
 import { SellerValidCertificateTypes } from './application/use-cases/seller-valid-certificate-types.use-case';
 import { SellerValidCertificateTypesSystem } from './application/use-cases/seller-valid-certificate-types-system.use-case';
+import { AddTypeLanguageSystem } from './application/use-cases/add-type-language-system.use-case';
 import { SellersOfIssuerSystem } from './application/use-cases/sellers-of-issuer-system.use-case';
 import {
   CERTIFICATION_REGISTRY_REPOSITORY,
@@ -422,6 +423,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         SellerValidCertificateTypes,
         SellerValidCertificateTypesSystem,
         SellersOfIssuerSystem,
+        AddTypeLanguageSystem,
         CertifiedCategories,
         AssertCategoriesRetirable,
         AssertCategoriesRetirableSystem,
@@ -443,6 +445,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
         sellerValidCertificateTypes: SellerValidCertificateTypes,
         sellerValidCertificateTypesSystem: SellerValidCertificateTypesSystem,
         sellersOfIssuerSystem: SellersOfIssuerSystem,
+        addTypeLanguageSystem: AddTypeLanguageSystem,
         certifiedCategories: CertifiedCategories,
         assertCategoriesRetirable: AssertCategoriesRetirable,
         assertCategoriesRetirableSystem: AssertCategoriesRetirableSystem,
@@ -464,6 +467,7 @@ const validTypesUseCases = [SellerValidCertificateTypes, SellerValidCertificateT
           sellerValidCertificateTypes,
           sellerValidCertificateTypesSystem,
           sellersOfIssuerSystem,
+          addTypeLanguageSystem,
           certifiedCategories,
           assertCategoriesRetirable,
           assertCategoriesRetirableSystem,

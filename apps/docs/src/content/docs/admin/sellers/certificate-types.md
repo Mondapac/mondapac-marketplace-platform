@@ -56,7 +56,7 @@ An active issuer cannot be renamed. Check the spelling before you activate it.
    - **Seller's own declaration:** the seller only declares it. An admin still reviews it, unless **Approve without a person** is on.
 3. Say who can apply, what the seller must send, how long a certificate can run, and what the reviewer has to check.
 4. Write the **Name** and the **Description for customers**. Say what was checked, not that the product is good or allowed.
-5. Under **Claim terms**, list the words people use for this claim, such as "fair trade".
+5. Under **Claim terms**, list the words people use for this claim, such as "fair trade". In a language that is not written in Latin letters, such as Persian or Chinese, the name itself also counts as a claim term, so changing it later needs a second admin.
 6. Use **Preview as seller** to read it with a seller's eyes.
 7. Select **Review**, then **Send for approval**.
 
