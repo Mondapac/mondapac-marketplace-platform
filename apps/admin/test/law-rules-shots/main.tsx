@@ -178,6 +178,15 @@ const page: LawRules = {
       ...{ lastId: null, hold: null },
     },
     {
+      rule: 'buying-gate',
+      fields: [
+        { name: 'gate', options: ['off', 'on'] },
+        { name: 'difference', options: ['warn', 'close'] },
+      ],
+      inForce: { ...starting, values: { gate: 'off', difference: 'warn' } },
+      ...{ lastId: null, hold: null },
+    },
+    {
       rule: 'was-price',
       fields: [
         { name: 'windowDays', min: 30, max: 365 },
@@ -220,6 +229,16 @@ const page: LawRules = {
       rule: 'commission-tax',
       fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
       inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'commission-returned',
+      fields: [
+        { name: 'returnedCommission', options: ['own-document', 'next-invoice'] },
+        { name: 'maxWaitDays', min: 7, max: 90 },
+      ],
+      inForce: { ...starting, values: { returnedCommission: 'own-document', maxWaitDays: 28 } },
       lastId: null,
       hold: null,
     },
@@ -290,18 +309,30 @@ const preview: LawRulePreview = {
   subject: 'invoice-limits:abc',
 };
 
+const gate: LawRulePreview = {
+  ...discount,
+  ...{ rule: 'buying-gate', subject: 'buying-gate:abc' },
+  ...{ before: { gate: 'off', difference: 'warn' }, after: { gate: 'on', difference: 'close' } },
+};
+
 window.fetch = (url, init) =>
   Promise.resolve(
-    String(url instanceof Request ? url.url : url).includes('/preview')
-      ? new Response(
-          JSON.stringify(
-            typeof init?.body === 'string' && init.body.includes('taxableAmount')
-              ? discount
-              : preview,
-          ),
-          { status: 200 },
-        )
-      : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),
+    String(url instanceof Request ? url.url : url).includes('/readiness')
+      ? new Response(JSON.stringify({ approved: 214, closedWhen: { warn: 5, close: 12 } }))
+      : String(url instanceof Request ? url.url : url).includes('/preview')
+        ? new Response(
+            JSON.stringify(
+              typeof init?.body !== 'string'
+                ? preview
+                : init.body.includes('taxableAmount')
+                  ? discount
+                  : init.body.includes('buying-gate')
+                    ? gate
+                    : preview,
+            ),
+            { status: 200 },
+          )
+        : new Response(JSON.stringify({ code: 'settings.conflict' }), { status: 409 }),
   );
 
 createRoot(document.getElementById('root')!).render(

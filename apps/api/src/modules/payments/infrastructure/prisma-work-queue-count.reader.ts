@@ -6,6 +6,7 @@ import {
   FAILED_WEBHOOK_WINDOW_HOURS,
   type PaymentsWorkQueueCountReader,
 } from '../application/ports/work-queue-count.reader';
+import { attentionWhere } from './prisma-stripe-event-list.store';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
@@ -16,7 +17,7 @@ const toInstant = (date: Date | null, count: number): Temporal.Instant | null =>
  * times only (no amount, no account detail).
  * - Failed webhooks: the events still not applied since before the age limit (stuck or retrying;
  *   on `stripe_events_market_id_processed_at_next_attempt_at_idx`), and the events given up
- *   (`outcome = 'failed'`) received within the window (on the partial index of the failed ones).
+ *   (`outcome = 'failed'`) within the window (on the partial index of the failed ones or by when they were processed).
  *   `rejected` events (a bad signature or an object of no interest) are not counted.
  * - Restricted accounts: the connected accounts in `restricted`, since their last update (the
  *   table holds one row per seller).
@@ -34,13 +35,11 @@ export class PrismaPaymentsWorkQueueCountReader implements PaymentsWorkQueueCoun
     const events = this.prisma.tx(market).paymentsStripeEvent;
     const where = {
       marketId: market.marketId,
-      OR: [
-        { processedAt: null, receivedAt: { lt: toDate(staleBefore) } },
-        {
-          outcome: 'failed',
-          receivedAt: { gte: toDate(now.subtract({ hours: FAILED_WEBHOOK_WINDOW_HOURS })) },
-        },
-      ],
+      // The view Needs attention of the page Stripe events lists the very same events.
+      ...attentionWhere({
+        staleBefore,
+        failedSince: now.subtract({ hours: FAILED_WEBHOOK_WINDOW_HOURS }),
+      }),
     };
     const [all, overdue] = await Promise.all([
       events.aggregate({ where, _count: { _all: true }, _min: { receivedAt: true } }),

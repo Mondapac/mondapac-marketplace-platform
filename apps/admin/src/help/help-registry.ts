@@ -51,6 +51,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/money-checks', slug: 'money-checks' },
     { route: '/money-checks/[differenceId]', slug: 'money-checks-differenceId' },
     { route: '/disputes/[disputeId]/evidence', slug: 'disputes-disputeId-evidence' },
+    { route: '/stripe-events', slug: 'stripe-events' },
+    { route: '/stripe-events/[eventId]', slug: 'stripe-events-eventId' },
     { route: '/memberships/programs', slug: 'memberships-programs' },
     { route: '/memberships/programs/[programId]', slug: 'memberships-programs-programId' },
     {
@@ -64,6 +66,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/delivery-costs/invoices/[invoiceId]', slug: 'delivery-costs-invoices-invoiceId' },
     { route: '/payouts', slug: 'payouts' },
     { route: '/payouts/[payoutId]', slug: 'payouts-payoutId' },
+    { route: '/payouts/[payoutId]/invoice', slug: 'payouts-payoutId-invoice' },
     { route: '/held-money', slug: 'held-money' },
     { route: '/payout-accounts', slug: 'payout-accounts' },
     { route: '/payout-accounts/[sellerId]', slug: 'payout-accounts-sellerId' },

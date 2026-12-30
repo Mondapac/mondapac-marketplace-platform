@@ -12,7 +12,7 @@ export class SellersSellerStanding implements SellerStanding {
     if (!summaries.value.some((row) => row.sellerId === sellerId && row.exists)) {
       return 'unknown' as const;
     }
-    const eligibility = await this.sellers.sellingEligibility(context, [sellerId]);
+    const eligibility = await this.sellers.sellingEligibility(context, [sellerId], 'approved');
     if (!eligibility.ok) return 'unavailable' as const;
     return eligibility.value.get(sellerId)?.approved === true
       ? ('active' as const)

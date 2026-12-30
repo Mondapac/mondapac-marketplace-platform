@@ -1046,6 +1046,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // The journal of payout money (accounting 1.2): added to and read only.
     'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Mondapac's commission invoices (tax 3.5): a document and its lines are added and read only; of a
+    // task only its outcome moves, of a number series only the last number.
+    'commission_payouts.commission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.commission_document_lines': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'commission_payouts.commission_document_sequences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['last_number'],
+    },
+    'commission_payouts.commission_invoice_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
+    'commission_payouts.commission_return_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
     // What a payout went through (accounting 1.6): triggers write it, the application reads it.
     'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
     // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it
@@ -3204,8 +3223,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'payments.transfer_permits': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.stripe_events': {
       table: ['INSERT', 'SELECT'],
-      columnUpdate: ['attempts', 'next_attempt_at', 'outcome', 'processed_at'],
+      columnUpdate: ['attempts', 'attempts_base', 'next_attempt_at', 'outcome', 'processed_at'],
     },
+    // Accounting 1.5: who ran a failed event again; insert-only (a trigger too).
+    'payments.stripe_event_reruns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md section 7 (slice 1): the outbox is immutable to the application
     // but for the relay's mark; no DELETE on products or variants, ever (Q-K2: a discard is a
     // status and a retired variant). The identity columns of a product and a variant never change;

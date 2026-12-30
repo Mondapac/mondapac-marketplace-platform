@@ -17,6 +17,8 @@ import { ExportOwnPayouts } from '../src/modules/commission-payouts/application/
 import { ListPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-payout-orders.use-case';
 import { ExportPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-payout-orders.use-case';
 import { ExportPayoutStatement } from '../src/modules/commission-payouts/application/use-cases/export-payout-statement.use-case';
+import { ViewCommissionInvoice } from '../src/modules/commission-payouts/application/use-cases/view-commission-invoice.use-case';
+import { ViewOwnCommissionInvoice } from '../src/modules/commission-payouts/application/use-cases/view-own-commission-invoice.use-case';
 import { ViewOwnPayout } from '../src/modules/commission-payouts/application/use-cases/view-own-payout.use-case';
 import { ListOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/list-own-payout-orders.use-case';
 import { ExportOwnPayoutOrders } from '../src/modules/commission-payouts/application/use-cases/export-own-payout-orders.use-case';
@@ -141,6 +143,7 @@ it('maps every refusal code of the commission-payouts routes to its exact status
   expect(COMMISSION_PAYOUTS_STATUS).toEqual({
     'validation.failed': 400,
     'commission-payouts.seller-not-found': 404,
+    'commission-payouts.commission-invoice-not-found': 404,
     'commission-payouts.rate-unavailable': 503,
     'commission-payouts.seller-changes-pending': 409,
     'commission-payouts.category-not-found': 404,
@@ -398,6 +401,10 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(stub('export-payout-orders'))
           .overrideProvider(ExportPayoutStatement)
           .useValue(stub('payout-statement'))
+          .overrideProvider(ViewCommissionInvoice)
+          .useValue(stub('commission-invoice'))
+          .overrideProvider(ViewOwnCommissionInvoice)
+          .useValue(stub('own-commission-invoice'))
           .overrideProvider(ViewOwnPayout)
           .useValue(stub('own-payout'))
           .overrideProvider(ListOwnPayoutOrders)
@@ -1057,6 +1064,57 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       'export-own-payouts',
       'own-payout',
     ]);
+  });
+
+  it('answers the commission invoice of a payout, never cached, and one not-found', async () => {
+    await boot();
+    const NOTE = id<'CommissionDocument'>(0xc0d1);
+    const issuer = { legalName: 'Mondapac Pty Ltd', businessNumber: null };
+    const amounts = { commission: 1500n, tax: 150n };
+    const document = {
+      ...{ documentId: NOTE, issuedAt: START, issuedOn: Temporal.PlainDate.from('2026-12-30') },
+      ...{ charged: amounts, returned: { commission: 0n, tax: 0n } },
+      parties: { issuer, recipient: null },
+    };
+    for (const [panel, session, name] of [
+      ['admin', admin(), 'commission-invoice'],
+      ['seller', seller(), 'own-commission-invoice'],
+    ] as const) {
+      const path = `/commission-payouts/${panel}/payouts/${PAYOUT}/invoice`;
+      calls.length = 0;
+      next = ok({
+        ...document,
+        ...{ payoutId: PAYOUT, documentNumber: 'COM-7KQ4M-000001', currency, lines: [] },
+        notes: [
+          {
+            ...document,
+            documentNumber: 'CMA-7KQ4M-000001',
+            orderReference: null,
+            ...{ charged: { commission: 0n, tax: 0n }, returned: amounts },
+          },
+        ],
+        noteCount: 1,
+      });
+      const read = await call('get', panel, path, session);
+      expect(read.status).toBe(200);
+      expect(read.headers['cache-control']).toBe('no-store');
+      expect(read.body).toMatchObject({
+        ...{ documentNumber: 'COM-7KQ4M-000001', issuedOn: '2026-12-30', noteCount: 1 },
+        parties: { issuer, recipient: null },
+        total: { commission: '1500', tax: '150', total: '1650' },
+        notes: [{ noteId: NOTE, returned: { total: '1650' } }],
+      });
+      for (const [code, status] of [
+        ['commission-payouts.payout-not-found', 404],
+        ['commission-payouts.commission-invoice-not-found', 404],
+        ['access.denied', 403],
+      ] as const) {
+        next = err({ code });
+        const refused = await call('get', panel, path, session);
+        expect([refused.status, refused.headers['cache-control']]).toEqual([status, 'no-store']);
+      }
+      expect(calls[0]).toEqual({ name, input: { payoutId: PAYOUT } });
+    }
   });
 
   it('answers the held money list and its export', async () => {

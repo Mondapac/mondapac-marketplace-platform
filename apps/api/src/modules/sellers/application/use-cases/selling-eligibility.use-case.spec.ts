@@ -437,6 +437,7 @@ describe.each([
 
     beforeEach(() => {
       buyingGate.on = true;
+      buyingGate.fresh = true;
     });
 
     it('keeps an unsettled seller approved and closes it for buying, for every caller', async () => {
@@ -514,6 +515,42 @@ describe.each([
         ok: false,
         error: { code: 'sellers.unavailable' },
       });
+    });
+
+    it.each([true, false])(
+      'answers by the last good rule (on: %s) while it cannot be read; the system retries',
+      async (on) => {
+        const seller = approvedSeller();
+        buyingGate.set(market(), seller, facts({ standing: null }));
+        buyingGate.on = on;
+        buyingGate.fresh = false;
+        expect(await both(request, [seller])).toEqual(
+          ok(new Map([[seller, { eligible: !on, approved: true }]])),
+        );
+        expect(await both(jobs, [seller])).toEqual({
+          ok: false,
+          error: { code: 'sellers.unavailable' },
+        });
+        buyingGate.fresh = true;
+        expect((await both(jobs, [seller])).ok).toBe(true);
+      },
+    );
+
+    it('answers who is approved without the gate, however broken it is (payouts, product work)', async () => {
+      const seller = approvedSeller();
+      const suspended = approvedSeller({}, 'suspended');
+      buyingGate.fresh = false;
+      buyingGate.fail = true;
+      const input = { sellerIds: [seller, suspended], only: 'approved' } as const;
+      const expected = ok(
+        new Map([
+          [seller, { eligible: false, approved: true }],
+          [suspended, { eligible: false, approved: false }],
+        ]),
+      );
+      expect(await jobs.execute(system(), input)).toEqual(expected);
+      expect(await request.execute(anonymous(), input)).toEqual(expected);
+      expect(buyingGate.reads).toEqual([]);
     });
 
     it('reads nothing while the Market`s switch is off', async () => {

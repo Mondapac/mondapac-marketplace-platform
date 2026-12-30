@@ -101,6 +101,7 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       ledger: {} as never,
+      documents: {} as never,
       commissionTax: new FakeCommissionTax(),
       marketCommission: new MarketCommissionReader(policy, stores.marketNumbers),
       versions: new MemoryCommissionVersions(),

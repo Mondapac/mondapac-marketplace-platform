@@ -20,7 +20,7 @@ import type { WorkQueueCountDependencies } from '../../../platform/work-queue/co
 import type { WorkQueueCountQuery } from '../../../platform/work-queue/work-queue-count';
 import {
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
-  PAYMENTS_CUSTOMER_PAYMENT_VIEW,
+  PAYMENTS_STRIPE_EVENT_VIEW,
 } from '../contracts/permissions';
 import type { PaymentsWorkQueueCountReader } from './ports/work-queue-count.reader';
 import { CountFailedWebhooks } from './use-cases/count-failed-webhooks.use-case';
@@ -73,7 +73,7 @@ const USE_CASES = [
   {
     method: 'failedWebhooks',
     make: (deps: Deps) => new CountFailedWebhooks(gate, deps),
-    key: PAYMENTS_CUSTOMER_PAYMENT_VIEW.key,
+    key: PAYMENTS_STRIPE_EVENT_VIEW.key,
     times: [NOW, STALE],
   },
   {

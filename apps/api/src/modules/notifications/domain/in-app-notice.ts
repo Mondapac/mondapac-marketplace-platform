@@ -380,6 +380,7 @@ export const LAW_RULE_CODES = [
   'diet-reports',
   'platform-discount-tax',
   'commission-tax',
+  'commission-returned',
   'was-price',
   'marketing-mail',
   'points-notice',
@@ -387,6 +388,7 @@ export const LAW_RULE_CODES = [
   'seller-registration-warning',
   'seller-terms-acceptance',
   'buyer-terms-notice',
+  'buying-gate',
 ] as const;
 /** languages' registry codes; in-app-notice-use-cases.spec checks they match languages' event. */
 export const LANGUAGE_CODES = [

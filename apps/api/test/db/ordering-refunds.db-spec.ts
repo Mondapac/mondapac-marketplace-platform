@@ -1,4 +1,5 @@
 import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
+import { PrismaCommissionDocumentRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-document.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { FakeOrderProducts, FakePromotions } from '../support/ordering-promotions-fakes';
 import {
@@ -4024,6 +4025,7 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const ledgerDeps: CommissionPayoutsDependencies = {
         unitOfWork: db.unitOfWork,
         ledger,
+        documents: new PrismaCommissionDocumentRepository(db.service),
         rewards: new PrismaCommissionRewardRepository(db.service),
         policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),
         commissionTax: new FakeCommissionTax(),

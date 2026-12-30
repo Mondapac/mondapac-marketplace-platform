@@ -60,7 +60,12 @@ export class InMemoryTaxRegistrations implements TaxRegistrationStore, Snapshott
 
   /** Counted by the real store only (test/db/sellers-tax-registration.db-spec.ts). */
   readiness() {
-    return Promise.resolve({ approved: 0, differs: 0, notChecked: 0, closed: 0 });
+    return Promise.resolve({
+      approved: 0,
+      differs: 0,
+      notChecked: 0,
+      closedWhen: { warn: 0, close: 0 },
+    });
   }
 
   addDraft(market: MarketContext, draft: TaxRegistrationDraft) {

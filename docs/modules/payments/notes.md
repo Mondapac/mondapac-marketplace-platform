@@ -41,9 +41,8 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
   `orderDisputeFacts.ofOrderPayment` is false when the dispute is of another PaymentIntent.
 - **Not recorded:** Connect fees, and Stripe's fee for countering a dispute, which is not on the
   dispute's balance transactions (register item FE-20261224-stripe-fees-outside-charge-and-dispute).
-- **Known gap.** A dispute event that Stripe cannot be read for ends `failed` after 12 tries, with an
-  error log but without the security event `payments.dispute.unmatched` that a `rejected` one raises.
-  Net revenue then misses that dispute (register item FE-20261224-failed-dispute-event-alert).
+- A dispute event that Stripe cannot be read for ends `failed` after 12 tries and raises the alert of an
+  event not applied. Net revenue misses that dispute until an admin runs the event again.
 
 ## Whether two shops share a bank account (marketing plan PR 3.5, 2026-12-25)
 
@@ -66,6 +65,21 @@ above `maxTransferAmount`, and compares the live bank account with the one in th
 `PAYMENTS_TRANSFER_PERMIT_FACADE` also answers when a seller last changed the payout account
 (`payments.last-payout-account-change`, permission `payments.connected-account.view`). Only
 commission-payouts imports it (`test/payments-transfer-permit-importers.spec.ts`).
+
+## The page Stripe events (accounting 1.5, 2026-12-27)
+
+Rules: docs/design/domain/payments.md 4.14. Tables: `payments.stripe_events` (`attempts_base`) and the append-only
+`payments.stripe_event_reruns` (one row per failed round run again).
+
+- Routes (`payments/admin/stripe-events`): the list (super list), `export`, `:eventId` and `POST :eventId/rerun`
+  (protected key, two-step code, audited).
+- **Release: the API and every worker before the panel.** A worker from before this release gives an event that was run
+  again up at once. That costs a round and changes no money.
+- **Release:** neither key is in a role. Give `payments.stripe-event.view` to the people who watch the money, also because
+  the dashboard's queue of Stripe events now needs it (it was `payments.customer-payment.view`), and `.rerun` to the few
+  who correct payments.
+- **A paid order that cannot be finished** ends `failed` on every run. Give all of the money back in the Stripe
+  Dashboard, then run the event again: the order is cancelled. A part given back, or a dispute, keeps it waiting.
 
 ## Where the Stripe keys come from (Connections PR 7, 2026-12-27)
 

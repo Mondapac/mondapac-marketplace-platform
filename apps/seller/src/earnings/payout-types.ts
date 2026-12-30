@@ -65,6 +65,8 @@ export interface OwnPayoutRow extends OwnPayout {
 /** One payout on its own page: GET commission-payouts/seller/payouts/:id. */
 export interface OwnPayoutDetail extends OwnPayout {
   readonly orderCount: number;
+  /** Mondapac's tax invoice for its commission can be opened (tax 3.5). */
+  readonly hasTaxInvoice?: boolean;
 }
 
 /** The page of one payout. */

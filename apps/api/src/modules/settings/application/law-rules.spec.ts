@@ -399,6 +399,25 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('reduces');
   });
 
+  it('tells the other admins of every change of the buying rule, also of one without notice', async () => {
+    const change = (gate: string, startsOn: string | null, followsId: string | null) => ({
+      ...{ rule: 'buying-gate', values: { gate, difference: 'warn' }, followsId },
+      ...(startsOn === null ? { startsNow: true } : { startsNow: false, startsOn }),
+    });
+    const decided = (decision: string) => [{ payload: { rule: 'buying-gate', decision } }];
+    const before = starting['buying-gate']?.gate;
+    let last: string | null = null;
+    if (before !== 'on') last = await scheduled(change('on', day(10), null));
+    outbox.appended.length = 0;
+    // Opening needs no notice. Cancelling it leaves stores closed, so it is told as well.
+    const off = await scheduled(change('off', day(12), last));
+    expect(outbox.appended).toMatchObject(decided('scheduled'));
+    outbox.appended.length = 0;
+    codes = [`settings.law-rule.cancel ${off}`];
+    expect(await cancel(off)).toEqual(ok({ id: off }));
+    expect(outbox.appended).toMatchObject(decided('cancelled'));
+  });
+
   it('changes how the tax on the commission is worked out, from its day on', async () => {
     const system = testCallContext(market, 'system', 'law-rules-job-0003');
     const read = async () => {
@@ -418,6 +437,25 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('on-top');
     clock.set(rules.rows.at(-1)!.startsAt);
     expect(await read()).toBe('included');
+  });
+
+  it('starts with a document of its own for returned commission, and changes from its day on', async () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0004');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'commission-returned');
+      return answer.ok ? answer.value?.values : answer.error.code;
+    };
+    expect(await read()).toEqual({ returnedCommission: 'own-document', maxWaitDays: 28 });
+    const values = { returnedCommission: 'next-invoice', maxWaitDays: 35 } as const;
+    await scheduled({
+      ...{ rule: 'commission-returned', values, followsId: null },
+      ...{ startsNow: false, startsOn: day(10) },
+    });
+    expect(entries.at(-1)).toMatchObject({
+      after: { rule: 'commission-returned', values: [35], choices: ['next-invoice'] },
+    });
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toEqual(values);
   });
 
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {

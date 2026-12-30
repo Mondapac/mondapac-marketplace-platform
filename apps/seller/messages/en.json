@@ -7367,6 +7367,51 @@
       "orders": "Orders",
       "details": "Details",
       "summary": "Summary"
+    },
+    "invoice": {
+      "open": "Tax invoice",
+      "title": "Tax invoice",
+      "with-notes-title": "Invoice and adjustment notes",
+      "back": "Back to payout",
+      "print": "Print or save as PDF",
+      "none-title": "No tax invoice",
+      "none": "There is no tax invoice for the commission of this payout.",
+      "unavailable": "The tax invoice could not be loaded. Try again.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "payout": "Payout",
+      "from": "From",
+      "to": "To",
+      "business-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "item": "Item",
+      "amount": "Amount",
+      "commission": "{known, select, yes {Commission ({rate})} other {Commission (several rates)}}",
+      "commission-returned": "{known, select, yes {Commission returned ({rate})} other {Commission returned (several rates)}}",
+      "gst": "GST on commission ({rate})",
+      "gst-returned": "GST on commission returned ({rate})",
+      "about": {
+        "payout": "{count, plural, one {# order} other {# orders}} in this payout, {goods} of goods",
+        "outside": "{count, plural, one {# order} other {# orders}} that brought no payout, {goods} of goods",
+        "returned": "{count, plural, one {# refund} other {# refunds}}, {goods} of goods",
+        "returned-earlier": "{count, plural, one {# refund} other {# refunds}} of orders on earlier invoices, {goods} of goods"
+      },
+      "total-without-gst": "Commission (excluding GST)",
+      "total-gst": "GST",
+      "total-with-gst": "Total (including GST)",
+      "settled": "This amount was already taken from the sales balance. There is nothing to pay.",
+      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes. Contact Mondapac for the older ones.",
+      "note": {
+        "title": "Adjustment note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "order": "Refunded order",
+        "explanation": "Commission on refunded goods was given back. This note lowers the total of that invoice by {amount}.",
+        "commission": "Commission returned (excluding GST)",
+        "gst": "GST",
+        "total": "Total returned (including GST)",
+        "settled": "This amount was added back to the sales balance."
+      }
     }
   },
   "settings": {
@@ -8584,6 +8629,21 @@
           {
             "label": "Payout account",
             "href": "/accounting/payout-account"
+          }
+        ]
+      },
+      "earnings-payouts-payoutId-invoice": {
+        "title": "Tax invoice",
+        "about": "Mondapac's tax invoice for the commission it kept from this payout, and every adjustment note after it.",
+        "good": [
+          "The invoice is ready about a minute after the payout is paid. It does not change afterwards.",
+          "A later refund gives commission back: on an adjustment note below the invoice, or on the next invoice.",
+          "Print or save as PDF puts the invoice and every note on a page of their own."
+        ],
+        "related": [
+          {
+            "label": "Earnings",
+            "href": "/earnings"
           }
         ]
       },

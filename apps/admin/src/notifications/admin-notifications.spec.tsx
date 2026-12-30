@@ -1120,7 +1120,7 @@ describe('AdminNotifications risky rule change', () => {
       '/settings/tax/rules',
       '/settings/tax/rules',
     ]);
-    expect(links[0]!.textContent).toMatch(/needs notice is scheduled: how long GST evidence/);
+    expect(links[0]!.textContent).toMatch(/was scheduled or started: how long GST evidence/);
     expect(links[1]!.textContent).toMatch(/was cancelled before it started: a law or tax rule/);
     expect(links[2]!.textContent).toMatch(/ends in 30 days: how long sign-in records are kept/);
     expect(showsNoticeBell(['settings.law-rules.manage'])).toBe(true);

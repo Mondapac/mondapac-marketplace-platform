@@ -7,6 +7,7 @@ import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { MarketCommissionReader } from './market-commission-reader';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
 import type { CommissionCategories } from './ports/commission-categories';
+import type { CommissionDocumentTasks } from './ports/commission-documents';
 import type { CommissionPolicy, CommissionRewardTax } from './ports/commission-policy';
 import type { CommissionTaxRules } from './ports/commission-tax';
 import type { CommissionRewardRepository } from './ports/commission-reward.repository';
@@ -23,6 +24,8 @@ import type { SellerDirectory } from './ports/seller-directory';
 export interface CommissionPayoutsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly ledger: LedgerRepository;
+  /** The document owed for commission a refund gives back (tax 3.5). */
+  readonly documents: CommissionDocumentTasks;
   /** What sellers do not have to pay of their commission (marketing plan PR 3.6). */
   readonly rewards: CommissionRewardRepository;
   /** The tax on the commission (ADR-0073 decision 7). */

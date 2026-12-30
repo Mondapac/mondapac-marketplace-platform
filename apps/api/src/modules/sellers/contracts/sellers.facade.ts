@@ -297,10 +297,13 @@ export interface SellersFacade {
    * event handler or job can retry (a request caller still gets "no").
    * At most 100 ids; a larger or malformed call is refused whole. Two use cases behind this
    * method, as for `sellerSummaries`. Not exposed over HTTP.
+   * `only: 'approved'` is for a caller that needs no more than that field: neither the buying gate nor the Seller
+   * terms are read, so they cannot fail the answer, and `eligible` is false for everyone.
    */
   sellingEligibility(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
+    only?: 'approved',
   ): Promise<
     Result<SellingEligibilityMap, AccessDenied | SellersValidationFailed | SellersUnavailable>
   >;

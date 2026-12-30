@@ -28,6 +28,7 @@ import {
   type LawRules,
   type LawRuleVersion,
 } from './law-rules-types.ts';
+import { waitsForCount } from './buying-gate-impact.tsx';
 import { LawRuleReview, useDayText } from './law-rule-review.tsx';
 import { firstStartDay, placeOf, reasonProblem, startInMarket } from './rates.ts';
 import { REASON_MAX, REASON_MIN } from './types.ts';
@@ -110,6 +111,7 @@ export function LawRuleChangeDialog({
   const [day, setDay] = useState('');
   const [reason, setReason] = useState('');
   const [preview, setPreview] = useState<LawRulePreview | null>(null);
+  const [counted, setCounted] = useState<string | null>(null);
   const [tries, setTries] = useState(0);
   const [confirms, setConfirms] = useState(0);
   const form = useFirstProblem(preview === null ? tries : confirms);
@@ -318,6 +320,7 @@ export function LawRuleChangeDialog({
   const { startsAt, tooEarly, earliestDay } = preview;
   const back = () => {
     setPreview(null);
+    setCounted(null);
     setTries(0);
     clear();
   };
@@ -339,7 +342,11 @@ export function LawRuleChangeDialog({
               {t('review.use-earliest', { day: dayText(earliestDay) })}
             </Button>
           ) : (
-            <Button loading={pending} onClick={() => void confirm(preview)}>
+            <Button
+              loading={pending}
+              disabled={waitsForCount(preview, counted)}
+              onClick={() => void confirm(preview)}
+            >
               {t(
                 propose
                   ? 'waiting.send'
@@ -362,6 +369,7 @@ export function LawRuleChangeDialog({
           rule={rule}
           preview={preview}
           by={propose ? 'proposer' : 'admin'}
+          onCounted={setCounted}
         />
         {tooEarly ? null : (
           <>

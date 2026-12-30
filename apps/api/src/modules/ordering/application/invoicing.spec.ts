@@ -26,7 +26,7 @@ import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
 import { issueAdjustmentNotes, planAdjustmentNotes } from './adjustment-note-flow';
 import { anyInvoices, ownInvoices, ownSellerInvoices } from './invoice-read-flow';
 import { issueInvoices, planInvoices, type InvoicingDependencies } from './invoicing-flow';
-import { DOCUMENT_STUCK_ATTEMPTS } from './document-tasks';
+import { DOCUMENT_STUCK_ATTEMPTS } from '../../../platform/issued-documents/document-tasks';
 import { orderUnitKey } from './ports/order-labels';
 
 // Invoices of paid orders (tax 3.1) in memory, on both Market fixtures: AU prices hold the tax, ZZ
@@ -70,6 +70,8 @@ describe.each([
     sellers: Map<string, InvoiceParties['seller'] | null>;
     buyer: string | null;
     sellerReads: number;
+    detailsAllowed: boolean;
+    asked: string[];
   };
   let deps: InvoicingDependencies;
 
@@ -175,6 +177,8 @@ describe.each([
       ]),
       buyer: 'Maryam Rahimi',
       sellerReads: 0,
+      detailsAllowed: true,
+      asked: [],
     };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
@@ -197,6 +201,10 @@ describe.each([
           return Promise.resolve(people.sellers.get(sellerId) ?? null);
         },
         buyerNameOf: () => Promise.resolve(people.buyer),
+        maySeeSeller: (_context, sellerId) => {
+          people.asked.push(sellerId);
+          return Promise.resolve(people.detailsAllowed);
+        },
       },
       cipher: new FakeInvoicePartiesCipher(),
       labels,
@@ -405,6 +413,46 @@ describe.each([
         JSON.stringify(shop, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v)),
       ).not.toContain('Maryam');
     });
+  });
+
+  it('shows the legal name and number of the seller only to an admin with the key for them', async () => {
+    const order = await paid();
+    await issue();
+    const input = { orderId: order.id };
+    people.detailsAllowed = false;
+    const hidden = await anyInvoices(deps, as('admin'), input);
+    expect(hidden).toMatchObject({
+      value: [
+        {
+          documentNumber: 'INV-000001',
+          seller: { legalName: null, storeName: 'Al Noor', taxNumber: null },
+        },
+      ],
+    });
+    expect(
+      JSON.stringify(hidden, (_k, v: unknown) => (typeof v === 'bigint' ? `${v}` : v)),
+    ).not.toMatch(/Pty Ltd|51 824/u);
+    expect(people.asked).toEqual([SELLER_A]);
+
+    // The buyer and the shop itself always see who sold, and no admin's key is asked.
+    const named = { value: [{ seller: { legalName: 'Al Noor Pty Ltd' } }] };
+    expect(await ownInvoices(deps, as('customer'), BUYER, input)).toMatchObject(named);
+    const sellerOrderId = order.sellerOrders[0]!.id;
+    expect(await ownSellerInvoices(deps, as('seller', SELLER_A), { sellerOrderId })).toMatchObject(
+      named,
+    );
+    expect(people.asked).toHaveLength(1);
+
+    people.detailsAllowed = true;
+    expect(await anyInvoices(deps, as('admin'), input)).toMatchObject(named);
+
+    // Nothing is left to show after the retention, so no read is asked and audited.
+    people.asked = [];
+    invoices.rows.splice(0, 1, { ...invoices.rows[0]!, partiesSealed: '' });
+    expect(await anyInvoices(deps, as('admin'), input)).toMatchObject({
+      value: [{ seller: null }],
+    });
+    expect(people.asked).toEqual([]);
   });
 
   it('answers nothing of another customer’s order or another shop’s seller order', async () => {

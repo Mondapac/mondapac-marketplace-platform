@@ -286,6 +286,7 @@
   ],
   "(shell)/price-holds": ["pricing"],
   "(shell)/money-checks": ["money-checks", "orders.reference"],
+  "(shell)/stripe-events": ["orders.reference", "stripe-events"],
   "(shell)/catalog/tags": ["bulk-decide", "confirm-remove", "tags"],
   "(shell)/certificates": [
     "certificates.file-download",

@@ -5155,6 +5155,50 @@ describe('relay of the wallet and step-up routes', () => {
     }
   });
 
+  it('passes the Stripe events query, its export and one event by its Stripe id only', async () => {
+    const base = 'payments/admin/stripe-events';
+    const list = await run(
+      'GET',
+      `${base}?view=failed&kind=dispute&q=dp_1AbCdEf&sort=received&direction=asc&page=2&pageSize=50&x=1`,
+      readHeaders,
+    );
+    expect(list.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?view=failed&kind=dispute&q=dp_1AbCdEf&sort=received&direction=asc&page=2&pageSize=50`,
+    );
+    const dropped = await run(
+      'GET',
+      `${base}?view=all&kind=refund&q=evt&sort=type&cursor=1`,
+      readHeaders,
+    );
+    expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    const next = await run('GET', `${base}?cursor=1766700000000.evt_1AbC&limit=25`, readHeaders);
+    expect(next.upstream.mock.calls[0]?.[0]).toBe(
+      `http://api.test/${base}?cursor=1766700000000.evt_1AbC&limit=25`,
+    );
+    const ids = Array.from({ length: 200 }, (_, n) => `evt_1AbCdEfGhIjKlMnOpQrStU${100 + n}`);
+    const file = await run('GET', `${base}/export?format=csv&ids=${ids.join(',')}`, readHeaders);
+    expect(file.upstream.mock.calls[0]?.[0]).toContain(`ids=${encodeURIComponent(ids.join(','))}`);
+    // A malformed value refuses the file instead of widening it.
+    for (const query of [
+      'kind=nope',
+      'q=nope',
+      `ids=${ids.join(',')},evt_1`,
+      'ids=x',
+      'view=all',
+    ]) {
+      const wide = await run('GET', `${base}/export?format=csv&${query}`, readHeaders);
+      expect([query, wide.response.status]).toEqual([query, 400]);
+      expect(wide.upstream).not.toHaveBeenCalled();
+    }
+    const one = await run('GET', `${base}/evt_1AbCdEf`, readHeaders);
+    expect(one.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}/evt_1AbCdEf`);
+    for (const wrong of [id, 'pi_1AbCdEf', 'evt_', 'evt_1-2', 'evt_1/rerun']) {
+      const refused = await run('GET', `${base}/${wrong}`, readHeaders);
+      expect([wrong, refused.response.status]).toEqual([wrong, 404]);
+      expect(refused.upstream).not.toHaveBeenCalled();
+    }
+  });
+
   it('passes the Disputes super list query and its export in shape, dropping the rest', async () => {
     const list = await run(
       'GET',

@@ -35,7 +35,7 @@ export class SellersSellerPayoutAccess implements SellerPayoutAccess {
   }
 
   async eligible(context: CallContext, sellerIds: readonly Id<'Seller'>[]) {
-    const result = await this.sellers.sellingEligibility(context, sellerIds);
+    const result = await this.sellers.sellingEligibility(context, sellerIds, 'approved');
     if (!result.ok) return 'unavailable' as const;
     return new Map(
       sellerIds.map((sellerId): [Id<'Seller'>, boolean] => [

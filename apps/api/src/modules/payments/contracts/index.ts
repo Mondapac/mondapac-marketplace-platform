@@ -38,6 +38,7 @@ export type {
   MoneySubjectType,
 } from '../domain/money-check';
 export {
+  FAILED_WEBHOOK_STALE_MINUTES,
   PAYMENTS_WORK_QUEUE_FACADE,
   type PaymentsWorkQueueFacade,
 } from './payments-work-queue.facade';
@@ -80,5 +81,6 @@ export {
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_PERMISSIONS,
+  PAYMENTS_STRIPE_EVENT_VIEW,
   PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT,
 } from './permissions';

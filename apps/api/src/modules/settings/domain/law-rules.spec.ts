@@ -75,6 +75,19 @@ describe('the law and tax rules', () => {
     for (const commissionTax of ['on-top', 'included'] as const) {
       expect(lawRuleValues('commission-tax', { commissionTax })).toEqual({ commissionTax });
     }
+    for (const returnedCommission of ['own-document', 'next-invoice'] as const) {
+      const returned = { returnedCommission, maxWaitDays: 28 };
+      expect(lawRuleValues('commission-returned', returned)).toEqual(returned);
+    }
+    for (const [values, path] of [
+      [{ returnedCommission: 'on-top', maxWaitDays: 28 }, 'returnedCommission'],
+      [{ returnedCommission: 'own-document', maxWaitDays: 6 }, 'maxWaitDays'],
+      [{ returnedCommission: 'own-document', maxWaitDays: 91 }, 'maxWaitDays'],
+    ] as const) {
+      expect(lawRuleIssues('commission-returned', values)).toMatchObject([
+        { path: `values.${path}` },
+      ]);
+    }
     // An option of another rule is none of this one's.
     expect(lawRuleValues('commission-tax', { commissionTax: 'reduces' })).toBeNull();
   });
@@ -109,6 +122,27 @@ describe('the law and tax rules', () => {
     expect(commission({ commissionTax: 'on-top' }, 'included')).toBe(RISKY_NOTICE_HOURS);
     expect(commission({ commissionTax: 'included' }, 'on-top')).toBe(RISKY_NOTICE_HOURS);
     expect(commission(null, 'on-top')).toBe(RISKY_NOTICE_HOURS);
+    const returned = { returnedCommission: 'own-document', maxWaitDays: 28 } as const;
+    expect(
+      LAW_RULES['commission-returned'].noticeHours(returned, { ...returned, maxWaitDays: 35 }),
+    ).toBe(RISKY_NOTICE_HOURS);
+  });
+
+  it('waits only for a change that can close more sellers for buying', () => {
+    const closes = (before: string, after: string) => {
+      const of = (text: string) => {
+        const [gate, difference] = text.split(' ') as LawRuleOption[];
+        return { gate: gate!, difference: difference! };
+      };
+      return LAW_RULES['buying-gate'].noticeHours(of(before), of(after)) > 0;
+    };
+    expect(closes('off warn', 'on warn')).toBe(true);
+    expect(closes('off close', 'on close')).toBe(true);
+    expect(closes('on warn', 'on close')).toBe(true);
+    // Off, the difference closes nobody: it waits together with the gate.
+    expect(closes('off warn', 'off close')).toBe(false);
+    expect(closes('on close', 'on warn')).toBe(false);
+    expect(closes('on close', 'off close')).toBe(false);
   });
 
   it('takes the limits of consumers only when they fit together', () => {

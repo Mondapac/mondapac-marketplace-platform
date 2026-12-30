@@ -440,7 +440,7 @@ What each seller order gave a payout, for an admin and for the seller, on the pa
   the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
   number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
   another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
-- **One seller's own rate:** 4.18. **A difference per category:** 4.19.
+- **One seller's own rate:** 4.18. **A difference per category:** 4.20.
 
 ### 4.15 The platform's balance before a run (accounting 1.1, 2026-12-27)
 Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
@@ -538,7 +538,20 @@ action and the review kind, so the routes of one group never reach a version of 
   its port to `COMMISSION_PAYOUTS_OWN_RATES_FACADE`, which asks `settlement.view` of the caller. Without the key the list
   opens without the column, and the filter is refused. More than 10,000 such sellers is `search.too-broad`, never a cut.
 
-### 4.19 A commission difference per category (commission settings PR 8, ADR-0077)
+### 4.19 Tax invoices for the commission (tax PR 3.5; ADR-0073, note of 30 December 2026)
+**As built, off by default** (`tax.commissionInvoice.enabled`). Replaces the tax document that 4.12 planned; the statement stays "not a tax invoice".
+
+- **When a payout is final** (`paid`, or settled by netting), its unit writes one invoice task. A refund that returns commission writes one return
+  task. Both are written whatever the locks say.
+- **An invoice** (job, one unit under the seller's cursor lock) holds: the taxed orders of the payout, as they counted when the payout took them; the
+  taxed orders of the seller that brought no money; and, under `next-invoice`, the returns of earlier invoices that fit, so the
+  total is never below zero. An order whose whole commission was given back before any invoice needs none. No line, no invoice and no number.
+- **A note** documents one refund of an invoiced order, with the invoice it lowers.
+- **Amounts** are sums of ledger rows, never worked out again. Lines are grouped by kind, reason and rate when read.
+- **Read.** Its own page to print, linked from the payout: an invoice with the newest 50 notes and their number. The seller sees both parties as they were on
+  the day of issue; after the retention only the amounts and numbers stay. An admin sees the seller's name and number only with `sellers.business-details.view`.
+
+### 4.20 A commission difference per category (commission settings PR 8, ADR-0077)
 **As built.** Admin panel, Settings, Commission and payouts, Commission by category (`/settings/commission-payouts/categories`):
 `commission-payouts/admin/category-differences` (read, `preview`, `versions`, `versions/:id/cancel`), with the keys, two-step actions,
 waits and dated versions of 4.14.

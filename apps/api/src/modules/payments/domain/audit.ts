@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { CHANGE_KINDS } from './payout-change';
+import { STRIPE_EVENT_KINDS } from './stripe-event-list';
 import { TRANSFER_PERMIT_REASONS } from './transfer-permit';
 
 // The audited actions of payments' payout-account safety (Phase 5 package 3 leftovers),
@@ -127,6 +128,23 @@ export const TransferPermitGranted = defineAuditAction({
   },
 });
 
+/**
+ * The audit target type of a Stripe event run again; the target id is the rerun's own id, whose row
+ * (`payments.stripe_event_reruns`) names the event: a Stripe id is not an id of ours.
+ */
+export const STRIPE_EVENT_RERUN_TARGET = 'payments.stripe-event-rerun';
+
+/** An admin put a failed Stripe event back in the queue (accounting 1.5). */
+export const StripeEventRerunRequested = defineAuditAction({
+  action: 'payments.stripe-event.rerun',
+  targetType: STRIPE_EVENT_RERUN_TARGET,
+  actors: ['authenticated'],
+  after: {
+    kind: auditField.enumOf(STRIPE_EVENT_KINDS),
+    attemptsBefore: auditField.integer(),
+  },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'payments.customer-account';
 
@@ -165,6 +183,7 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   TransferReversalRecorded,
   TransferAbandoned,
   TransferPermitGranted,
+  StripeEventRerunRequested,
   CustomerPaymentsExported,
   CustomerDisputesExported,
 ] as const;

@@ -3,7 +3,7 @@
   "area": "seller",
   "title": "Plan calculator: count the commission of a category",
   "desc": "The public calculator of the membership plans works with one rate for all sales. Let the visitor choose a category, or say that some categories cost more or less.",
-  "src": "docs/design/domain/commission-payouts.md 4.19 (commission settings PR 8)",
+  "src": "docs/design/domain/commission-payouts.md 4.20 (commission settings PR 8)",
   "date": "2026-12-30",
   "trig": "The first difference on a real Market, before the calculator is public",
   "prio": "متوسط",

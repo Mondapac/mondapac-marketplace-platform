@@ -29,6 +29,7 @@ import { MarketCommissionReader } from '../../src/modules/commission-payouts/app
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import type { CommissionTaxTerms } from '../../src/modules/commission-payouts/domain/commission';
+import { PrismaCommissionDocumentRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-document.repository';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaMoneyBooksReader } from '../../src/modules/commission-payouts/infrastructure/prisma-money-books.reader';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
@@ -108,6 +109,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
       sellerSettings: new PrismaSellerSettingRepository(db.service),
       rewards,
       ledger,
+      documents: new PrismaCommissionDocumentRepository(db.service),
       policy: {
         settings: (at: MarketContext) => policy.settings(at),
         rewardsOpen: () => Promise.resolve(rewardsAllowed),

@@ -2,7 +2,10 @@ import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { adjustmentNoteAmounts, adjustmentNumberOf } from '../domain/adjustment-note';
 import { ADJUSTMENT_SERIES } from '../domain/invoice';
-import { issueDueDocuments, type IssueOutcome } from './document-tasks';
+import {
+  issueDueDocuments,
+  type IssueOutcome,
+} from '../../../platform/issued-documents/document-tasks';
 import { parseSellerOrderId, type FulfilmentFailure } from './fulfilment-flow';
 import type { InvoicingDependencies } from './invoicing-flow';
 import type { AdjustmentNoteTask } from './ports/adjustment-notes';

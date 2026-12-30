@@ -4,6 +4,7 @@ import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import type { SecurityEvents } from '../../../platform/security-events/security-events';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import type { PayoutTermsResolver } from './payout-terms-resolver';
+import type { CommissionDocumentTasks } from './ports/commission-documents';
 import type { CommissionPolicy } from './ports/commission-policy';
 import type { EligibilityAnchorRepository } from './ports/eligibility-anchor.repository';
 import type { LedgerRepository } from './ports/ledger.repository';
@@ -28,6 +29,8 @@ import type { SellerNames } from './ports/seller-names';
 export interface PayoutDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly payouts: PayoutRepository;
+  /** Mondapac's invoice for the commission is owed from the moment a payout is final (tax 3.5). */
+  readonly documents: CommissionDocumentTasks;
   readonly cursors: PayoutCursorRepository;
   /** What the last run found about the platform's Stripe balance. */
   readonly funding: PayoutFundingRepository;

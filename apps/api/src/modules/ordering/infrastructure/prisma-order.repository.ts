@@ -670,6 +670,25 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map(toOrder);
   }
 
+  async findPaidTwin(market: MarketContext, order: OrderState) {
+    // An index of the account's orders or of the recently confirmed ones, then the lines by order.
+    const row = await this.prisma.tx(market).orderingOrder.findFirst({
+      where: {
+        marketId: market.marketId,
+        accountId: order.accountId,
+        status: 'confirmed',
+        id: { not: order.id },
+        confirmedAt: { gt: toDate(order.createdAt) },
+        lines: {
+          some: { OR: order.lines.map(({ offerId, variantId }) => ({ offerId, variantId })) },
+        },
+      },
+      include: INCLUDE,
+      orderBy: { createdAt: 'asc' },
+    });
+    return row === null ? null : toOrder(row);
+  }
+
   async sellerTotalsOf(market: MarketContext, accountId: Id<'Account'>) {
     const tx = this.prisma.tx(market);
     // The account's confirmed orders (index market, account, created_at), then their seller orders

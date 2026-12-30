@@ -65,6 +65,7 @@ export const seller = [
     items: pages('accounting', [
       'performance',
       'earnings',
+      'commission-invoices',
       'payout-account',
       'gst-status',
       'gst-registration-limit',

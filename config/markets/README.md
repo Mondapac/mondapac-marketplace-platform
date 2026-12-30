@@ -201,7 +201,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   list open, `listPage` (`/sell/waiting-list`) and `signUpPage` (`/sell`), whole URLs of the Market's storefront
   origin. Left out, the Market has no waiting list and its routes answer 503. How long an address is kept is the
   law rule `area-waiting-list` (ADR-0076), 12 months to start with.
-- `taxRegistrationGate` (optional; ADR-0073 decision 3): `enforced` says whether a seller whose GST status is not settled is
+- `taxRegistrationGate` (optional; ADR-0073 decision 3). A starting value only (ADR-0076): an admin changes the rule on
+  Settings > Rules, and then this line is not read: `enforced` says whether a seller whose GST status is not settled is
   closed for buying. **Left out, it is ON.** AU and ZZ say `false`. What must be true first:
   docs/modules/sellers/notes.md, "Closed for buying until the GST status is settled".
   `difference` says what a later difference with the register does to a settled seller after its deadline (decision 3.8):

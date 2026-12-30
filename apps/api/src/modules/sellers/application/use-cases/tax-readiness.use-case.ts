@@ -10,8 +10,11 @@ import { adminOnly } from '../service-areas/area-editor';
 import type { TaxReadiness, TaxRegistrationStore } from '../ports/tax-registration.store';
 import { logOutcome, taxUnavailable } from '../tax-registration/tax-change-flow';
 
-/** The counts, and whether the Market closes the last one for buying (ADR-0073 decision 3.4). */
-export type TaxReadinessView = TaxReadiness & { readonly enforced: boolean };
+/** The counts, with those the rule in force closes, or would close where it is off (decision 3.4). */
+export type TaxReadinessView = TaxReadiness & {
+  readonly closed: number;
+  readonly enforced: boolean;
+};
 
 export type TaxReadinessFailure = { readonly code: 'access.denied' } | SellersUnavailable;
 
@@ -52,15 +55,19 @@ export class TaxReadinessRead extends UseCase<
     const { unitOfWork, taxRecords, buyingGatePolicy, clock } = this.deps;
     let result: Result<TaxReadinessView, TaxReadinessFailure>;
     try {
-      const enforced = buyingGatePolicy.enforced(market);
-      const rules = await buyingGateRulesOf(this.deps, context);
+      const rule = await buyingGatePolicy.read(context);
+      const { unregisteredMaySell } = await buyingGateRulesOf(this.deps, context, rule);
       result = await unitOfWork.run<TaxReadinessView, TaxReadinessFailure>(
         market,
-        async () =>
-          ok({
-            ...(await taxRecords.readiness(market, clock.now(), rules)),
-            enforced,
-          }),
+        async () => {
+          const counts = await taxRecords.readiness(market, clock.now(), unregisteredMaySell);
+          const { warn, close } = counts.closedWhen;
+          return ok({
+            ...counts,
+            closed: rule.differenceCloses ? close : warn,
+            enforced: rule.enforced,
+          });
+        },
         { readOnly: true },
       );
     } catch (error) {

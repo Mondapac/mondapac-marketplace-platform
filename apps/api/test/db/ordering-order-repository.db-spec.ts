@@ -490,6 +490,50 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     );
   });
 
+  it('finds the paid order of the same units past any number of later ones', async () => {
+    const account = ids.next<'Account'>();
+    const paidAt = (order: OrderState, minutes: number): OrderState => ({
+      ...order,
+      status: 'confirmed',
+      paymentState: 'captured',
+      stripePaymentIntentId: `pi_test_${order.id}`,
+      confirmedAt: order.createdAt.add({ minutes }),
+    });
+    const place = async (order: OrderState, minutes: number | null) => {
+      await value(market, () => repository.insert(market, order));
+      if (minutes !== null) {
+        const saved = await value(market, () => repository.save(market, paidAt(order, minutes)));
+        expect(saved).toBe('saved');
+      }
+      return order;
+    };
+    const waiting = await place({ ...newOrder(), accountId: account }, null);
+    const twin = newOrder();
+    const sameUnits = twin.lines.map((line, index) => {
+      const unit = waiting.lines[index]!;
+      return { ...line, offerId: unit.offerId, variantId: unit.variantId };
+    });
+    const find = (target = market) => value(target, () => repository.findPaidTwin(target, waiting));
+    const others = Array.from({ length: 21 }, () => ({
+      ...newOrder(),
+      accountId: account,
+      createdAt: waiting.createdAt.add({ hours: 1 }),
+    }));
+    for (const order of others) await place(order, 1);
+    // An earlier purchase of the same units, paid before this order was placed, is another purchase.
+    const early = newOrder();
+    const createdAt = waiting.createdAt.subtract({ hours: 48 });
+    const earlyLines = early.lines.map((line, index) => {
+      const { offerId, variantId } = waiting.lines[index]!;
+      return { ...line, offerId, variantId };
+    });
+    await place({ ...early, accountId: account, createdAt, lines: earlyLines }, 1);
+    expect(await find()).toBeNull();
+    await place({ ...twin, accountId: account, lines: sameUnits }, 1);
+    expect((await find())?.id).toBe(twin.id);
+    expect(await find(other)).toBeNull();
+  });
+
   it("never shows another Market's order", async () => {
     const order = newOrder();
     await value(market, () => repository.insert(market, order));

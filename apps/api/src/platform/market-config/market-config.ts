@@ -1482,7 +1482,8 @@ const sellersSchema = z
     areaWaitingList: z.strictObject({ listPage: pageUrl, signUpPage: pageUrl }).optional(),
     /**
      * Whether an approved seller without a settled tax registration is closed for buying (ADR-0073
-     * decision 3.4). LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
+     * decision 3.4): the starting value of the law and tax rule `buying-gate` (ADR-0076), which an
+     * admin changes. LEFT OUT MEANS ON: only an explicit `enforced: false` lets such a seller sell.
      * Before it is switched on, an admin settles the missing and the unsettled answers (Settings >
      * Tax settings counts them). `difference` says what a later difference with the register does to
      * a settled seller after its deadline (decision 3.8): `warn`, also when left out, or `close`.
@@ -2826,6 +2827,9 @@ const marketSchema = z
      * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
+     * `commissionInvoice.enabled`: a seller gets Mondapac's own tax invoice for the commission of each
+     * payout (tax 3.5), once the adviser's topics are open too. Off (false or absent) none is issued, and
+     * the payouts made meanwhile wait: they get theirs when it is switched on.
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
@@ -2860,6 +2864,7 @@ const marketSchema = z
               .optional(),
           })
           .optional(),
+        commissionInvoice: z.strictObject({ enabled: z.boolean() }).optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),

@@ -216,9 +216,10 @@ export class TaxRegistrationRead extends UseCase<
     const { sellerId } = who.value;
     const { market } = context;
     try {
+      const rule = await this.deps.buyingGatePolicy.read(context);
       const gate = {
-        enforced: this.deps.buyingGatePolicy.enforced(market),
-        rules: await buyingGateRulesOf(this.deps, context),
+        enforced: rule.enforced,
+        rules: await buyingGateRulesOf(this.deps, context, rule),
       };
       const loaded = await this.deps.unitOfWork.run(
         market,

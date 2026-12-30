@@ -7,7 +7,8 @@ confirms sensitive changes with a two-step code and a reason; Mondapac's GST and
 reported apart. Every rule marked **assumption** waits for the registered tax adviser's written answer.
 This is architecture, not tax advice. Reviewed by Ali, Mohammad and Hassan.
 **Superseded in part by:** ADR-0076 (2026-12-26; decision 6.2: the invoice limits are a law and tax rule an admin
-changes, the Market file holds their starting value).
+changes, the Market file holds their starting value; decisions 3.4 and 3.8: so is the switch of the buying gate, see the
+addendum of 27 December 2026).
 **Amends:** ADR-0007 decisions 5, 6 and 7; ADR-0022 decision 6; ADR-0039 decisions 2, 3, 4 and 6; ADR-0067
 decision 7; ADR-0071 decision 4 (a difference holds the approval; a later change needs the register or an admin).
 **Amended:** 2026-12-26, on the lawyer's answer that the project owner confirmed as final (question 26: "We only
@@ -437,6 +438,8 @@ Built from the adviser's final answers 6, 7, 9 to 13, 14 to 16, 18 and 21. Nothi
    limit no name is kept; if the limit is lowered while an order waits and the account is erased meanwhile, its invoice needs a hand. Destroying that key at the end of
    the seven years is not built (FE-20261227-invoice-names-retention).
 9. **A shop never sees the buyer's name** on its copy; an admin sees it only with the key for customers, also after the account was erased.
+   The seller's legal name and number, on an invoice and on its notes, show to an admin only with `sellers.business-details.view`, and each
+   such read is in the audit log (added 30 December 2026).
 
 ## Note of 27 December 2026 (PR 3.2, adjustment and refund notes)
 Built from the adviser's final answers 13, 14, 16 and 21. Nothing is switched on.
@@ -514,3 +517,46 @@ Tax section PR 2.3.
    is in no total. Whether it is owed stays a question for the adviser.
 4. **The dashboard shows the same figure** through `ReportingKpiFacade.marketplaceOwnTax`, under the page's own protected key. A
    contract test names its one caller.
+## Addendum of 27 December 2026: the buying gate is a rule an admin changes (ADR-0076)
+This changes where decisions 3.4 and 3.8 are read, not what they say. Decision 6.2 is unchanged for the rest.
+1. Whether the gate is on, and whether a later difference warns or closes, are the two values of the law and tax
+   rule `buying-gate`. `sellers.taxRegistrationGate` of the Market file is its starting value; missing still means on
+   and `warn`.
+2. A change that can close more sellers (switching on, or `close` while on) waits 72 hours, so that sellers can be told and
+   a mistake stopped. Before it is confirmed the admin sees how many approved sellers would close today. A change that
+   opens sellers can start at once: it ends a wrong closing. Only what replaces a version that cannot be read
+   waits 72 hours whatever it does (ADR-0076 point 3.3). The other admins get a bell notice of every change.
+3. When the rule cannot be read, `sellers` keeps the last good answer, so nobody closes because of the fault. The one
+   exception is a process that never read it: it takes on and `warn`, so sellers without a settled answer are closed for
+   its requests until the rule can be read. In a Market without a register lookup that can be most sellers. Jobs and events never act
+   on either guess: they get `sellers.unavailable` and try again, and the job that tells `search` waits.
+4. `close` still needs new Seller terms first (point 3.8); the page says so next to the choice, and the platform cannot check it.
+5. The gate being on is not the approval of real payments (decision 4.5), and nothing is switched on by this change.
+
+## Note of 30 December 2026 (PR 3.5, tax invoices for the commission)
+
+Mondapac's own tax invoice to a seller for the commission it kept, one per payout. Nothing is switched on.
+
+1. **The documents belong to `commission-payouts`**, in tables of its own: the ledger there holds the commission and its tax. The
+   buyer's invoices stay in `ordering`. Both use one loop, `platform/issued-documents`.
+2. **Every commission is documented exactly once.** An invoice takes the orders of its payout, and the orders of the same seller that
+   brought no money and so are in no payout. One posting stands on at most one document, held by a unique key.
+   Only commission that carries a tax row counts: an order placed before Mondapac's registration is never on an invoice.
+3. **Three locks:** the Market's switch `tax.commissionInvoice.enabled`, and the topics `own-registration` and `commission`. A note also needs
+   `adjustment-document`. "Mondapac is registered now" is **not** a lock: orders placed while it was stay owed a document when
+   the registration ends.
+4. **Nothing is lost while a lock is closed.** The unit that makes a payout final, or that posts a refund, writes a task whatever the locks
+   say. The tasks wait. This differs from the buyers' invoices, where the switch decides at the payment (note on PR 3.1, point 1).
+5. **Numbers.** Each seller has two series, invoices `COM-7KQ4M-000001` and notes `CMA-7KQ4M-000001`, without a gap, held by triggers. The
+   five characters are random, so two sellers who compare numbers do not learn how many sellers or payouts there are.
+6. **Commission a refund gives back after the invoice** is an open question to the adviser, so it is a law and tax rule
+   (ADR-0076), `commission-returned`: `own-document` (the start, the cautious one: a note for each refund, about a minute later) or
+   `next-invoice` (taken off the seller's next invoice, and a note after `maxWaitDays`, 28, when no invoice came). An invoice never goes below zero: a
+   return that does not fit waits for the next one or for its note.
+7. **No name, number or reason in logs or audits.** The names and numbers of both parties are sealed under a key of the document.
+   An admin sees those of the seller only with `sellers.business-details.view`, and each such read is in the audit log; without the key the amounts
+   show and the seller is withheld. No message to the seller is sent: its text needs the owner's approval.
+8. **Open for the adviser, before the switch:** own document or next invoice; the longest wait; and which document a shop gets for the
+   GST on extra points it pays for (FE-20261230-seller-points-tax-document).
+9. **Open in the build:** an order that brought no money, of a seller who never has another payout, gets no invoice
+   (FE-20261230-commission-of-seller-without-payout).

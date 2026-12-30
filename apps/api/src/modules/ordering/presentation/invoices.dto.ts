@@ -11,7 +11,14 @@ class InvoiceTaxNumberBody {
 }
 
 class InvoiceSellerBody {
-  @ApiProperty() legalName!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'As approved when the invoice was issued (escape it). Null, with `taxNumber`, for an admin ' +
+      'without sellers.business-details.view.',
+  })
+  legalName!: string | null;
   @ApiProperty() storeName!: string;
   @ApiProperty({ type: InvoiceTaxNumberBody, nullable: true })
   taxNumber!: InvoiceTaxNumberBody | null;

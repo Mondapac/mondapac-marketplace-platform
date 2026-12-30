@@ -15,6 +15,14 @@ import { parseOrderId, type ReadFailure } from './read-flow';
 
 export type InvoiceReadFailure = ReadFailure;
 
+/** What a reader may see of the people on an invoice. */
+interface Reader {
+  readonly seesBuyer: boolean;
+  /** Asked per invoice that still holds its names: an admin's yes is an audited read. */
+  readonly seesSeller: (sellerId: Id<'Seller'>) => Promise<boolean>;
+}
+const always = () => Promise.resolve(true);
+
 /** The invoices of the customer's own order; an order without any answers an empty list. */
 export async function ownInvoices(
   deps: InvoicingDependencies,
@@ -22,14 +30,15 @@ export async function ownInvoices(
   accountId: Id<'Account'>,
   input: { readonly orderId: unknown },
 ): Promise<Result<readonly InvoiceView[], InvoiceReadFailure>> {
-  return invoicesOf(deps, context, input, true, (orderId) =>
+  return invoicesOf(deps, context, input, { seesBuyer: true, seesSeller: always }, (orderId) =>
     deps.orders.findOwn(context.market, orderId, accountId),
   );
 }
 
 /**
  * The invoices of any order of the Market, for an admin. The buyer's name only for an admin who may
- * see customers, also after the buyer erased the account: the invoice is the seller's tax record.
+ * see customers, also after the buyer erased the account: the invoice is the seller's tax record. The
+ * seller's legal name and number only for an admin who may see the business details of sellers.
  */
 export async function anyInvoices(
   deps: InvoicingDependencies,
@@ -45,11 +54,15 @@ export async function anyInvoices(
   );
   if (!order.ok || order.value === null) return err({ code: 'ordering.order-not-found' });
   const { accountId } = order.value;
-  const mayName = await deps.labels
+  const seesBuyer = await deps.labels
     .maySeeCustomer(context, accountId)
     // Fail closed: the invoice then says that the name is withheld.
     .catch(() => false);
-  return invoicesOf(deps, context, input, mayName, () => Promise.resolve(order.value));
+  const reader: Reader = {
+    seesBuyer,
+    seesSeller: (sellerId) => deps.people.maySeeSeller(context, sellerId),
+  };
+  return invoicesOf(deps, context, input, reader, () => Promise.resolve(order.value));
 }
 
 /**
@@ -82,14 +95,15 @@ export async function ownSellerInvoices(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  return ok(read.value === null ? [] : await viewsOf(deps, context, read.value, false));
+  if (read.value === null) return ok([]);
+  return ok(await viewsOf(deps, context, read.value, { seesBuyer: false, seesSeller: always }));
 }
 
 async function invoicesOf(
   deps: InvoicingDependencies,
   context: CallContext,
   input: { readonly orderId: unknown },
-  mayName: boolean,
+  reader: Reader,
   find: (orderId: Id<'Order'>) => Promise<OrderState | null>,
 ): Promise<Result<readonly InvoiceView[], InvoiceReadFailure>> {
   const orderId = parseOrderId(input?.orderId);
@@ -106,7 +120,7 @@ async function invoicesOf(
     { readOnly: true },
   );
   if (!read.ok) return read;
-  return ok(await viewsOf(deps, context, read.value, mayName));
+  return ok(await viewsOf(deps, context, read.value, reader));
 }
 
 interface Found {
@@ -119,11 +133,11 @@ const viewsOf = (
   deps: InvoicingDependencies,
   context: CallContext,
   { order, invoices, notes }: Found,
-  mayName: boolean,
+  reader: Reader,
 ): Promise<readonly InvoiceView[]> =>
   Promise.all(
     invoices.map(async (invoice) => ({
-      ...(await viewOf(deps, context, order, invoice, mayName)),
+      ...(await viewOf(deps, context, order, invoice, reader)),
       notes: notes
         .filter((note) => note.invoiceId === invoice.id)
         .map((note) => noteViewOf(invoice, note)),
@@ -135,7 +149,7 @@ async function viewOf(
   context: CallContext,
   order: OrderState,
   invoice: Invoice,
-  mayName: boolean,
+  reader: Reader,
 ): Promise<Omit<InvoiceView, 'notes'>> {
   const parties = await deps.cipher.open(context.market, invoice.id, invoice.partiesSealed);
   const of = (amount: bigint) => money(amount, invoice.currency);
@@ -152,8 +166,8 @@ async function viewOf(
     reference: formatSellerOrderReference(order.reference, seller.position),
     issuedAt: invoice.issuedAt,
     issuedOn: invoice.issuedOn,
-    seller: parties?.seller ?? null,
-    buyer: buyerOf(invoice, parties, mayName),
+    seller: parties === null ? null : await sellerShown(invoice, parties, reader),
+    buyer: buyerOf(invoice, parties, reader.seesBuyer),
     lines: invoice.lines.map((line) => ({
       position: line.position,
       productName: line.productName,
@@ -205,13 +219,23 @@ function noteViewOf(invoice: Invoice, note: AdjustmentNote): AdjustmentNoteView 
   };
 }
 
+/** The store's name is public; the legal name and the number are the seller's business data. */
+async function sellerShown(
+  invoice: Invoice,
+  { seller }: InvoiceParties,
+  reader: Reader,
+): Promise<InvoiceView['seller']> {
+  if (await reader.seesSeller(invoice.sellerId)) return seller;
+  return { legalName: null, storeName: seller.storeName, taxNumber: null };
+}
+
 function buyerOf(
   invoice: Invoice,
   parties: InvoiceParties | null,
-  mayName: boolean,
+  seesBuyer: boolean,
 ): InvoiceView['buyer'] {
   if (!buyerIsNamed(invoice)) return { state: 'not-needed', name: null };
-  if (!mayName) return { state: 'withheld', name: null };
+  if (!seesBuyer) return { state: 'withheld', name: null };
   const name = parties?.buyerName ?? null;
   return name === null ? { state: 'removed', name: null } : { state: 'named', name };
 }

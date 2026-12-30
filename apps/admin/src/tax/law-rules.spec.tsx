@@ -85,6 +85,15 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       ...{ lastId: null, hold: null },
     },
     {
+      rule: 'buying-gate',
+      fields: [
+        { name: 'gate', options: ['off', 'on'] },
+        { name: 'difference', options: ['warn', 'close'] },
+      ],
+      inForce: { ...starting, values: { gate: 'off', difference: 'warn' } },
+      ...{ lastId: null, hold: null },
+    },
+    {
       rule: 'was-price',
       fields: [
         { name: 'windowDays', min: 30, max: 365 },
@@ -113,6 +122,16 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       rule: 'commission-tax',
       fields: [{ name: 'commissionTax', options: ['on-top', 'included'] }],
       inForce: { ...starting, values: { commissionTax: 'on-top' } },
+      lastId: null,
+      hold: null,
+    },
+    {
+      rule: 'commission-returned',
+      fields: [
+        { name: 'returnedCommission', options: ['own-document', 'next-invoice'] },
+        { name: 'maxWaitDays', min: 7, max: 90 },
+      ],
+      inForce: { ...starting, values: { returnedCommission: 'own-document', maxWaitDays: 28 } },
       lastId: null,
       hold: null,
     },
@@ -252,7 +271,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
     expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
     expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(11);
+    expect(screen.getAllByText('Starting value')).toHaveLength(13);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -279,8 +298,8 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(11);
-    expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
+    expect(screen.getAllByText('Not readable')).toHaveLength(13);
+    expect(screen.getByText(/cannot be read. Until it is corrected/)).toBeTruthy();
   });
 
   it('names days that records are kept for, and days of notice, in their own words', () => {
@@ -397,6 +416,81 @@ describe('the Rules page', () => {
     ).toBeTruthy();
     expect(screen.getByText(/Earlier orders keep their GST/)).toBeTruthy();
     expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { taxableAmount: 'reduces' } });
+  });
+
+  it.each([
+    ['warn', ok({ approved: 40, closedWhen: { warn: 3, close: 5 } }), /from 3 of 40 approved/],
+    ['close', ok({ approved: 40, closedWhen: { warn: 3, close: 5 } }), /from 5 of 40 approved/],
+    ['warn', ok({ approved: 4, closedWhen: { warn: 0, close: 0 } }), /still buy from all/],
+    ['warn', ok({ approved: 0, closedWhen: { warn: 0, close: 0 } }), /no approved sellers yet/],
+    ['warn', ok({}), /could not be read/],
+    ['warn', fail(503, 'sellers.unavailable'), /could not be read/],
+    ['warn', fail(403, 'access.denied'), /needs the permission "Sellers' GST details: view"/],
+  ])('says how many sellers the buying rule closes (%s)', async (difference, answer, words) => {
+    mount();
+    press('Change Sellers closed for buying over GST');
+    fireEvent.click(screen.getByRole('radio', { name: /^Buyers can't buy/ }));
+    if (difference === 'close')
+      fireEvent.click(screen.getByRole('radio', { name: /^Stop buying/ }));
+    type('Start day', '2027-03-01');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'buying-gate', noticeHours: 72 },
+          ...{ before: { gate: 'off', difference: 'warn' }, after: { gate: 'on', difference } },
+        }),
+      ),
+    );
+    let answered: (value: typeof answer) => void = () => undefined;
+    call.mockReturnValueOnce(new Promise((resolve) => (answered = resolve)));
+    press('Check change');
+    // Nobody confirms it before the number is known, or known to be unreadable.
+    expect(await screen.findByText('Counting the sellers it closes…')).toBeTruthy();
+    const confirm = screen.getByRole<HTMLButtonElement>('button', { name: 'Schedule' });
+    expect(confirm.disabled).toBe(true);
+    answered(answer);
+    expect(await screen.findByText(words)).toBeTruthy();
+    expect(confirm.disabled).toBe(false);
+    expect(sentTo(PREVIEW)[0]?.[2]).toMatchObject({ values: { gate: 'on', difference } });
+  });
+
+  it('says that switching the buying rule off closes nobody, without counting', async () => {
+    const page = pageOf();
+    const on = { gate: 'on', difference: 'warn' } as const;
+    mount({
+      ...page,
+      rules: page.rules.map((row) =>
+        row.rule === 'buying-gate' ? { ...row, inForce: { ...row.inForce, values: on } } : row,
+      ),
+    });
+    press('Change Sellers closed for buying over GST');
+    fireEvent.click(screen.getByRole('radio', { name: /^Buyers can buy/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'As soon as I confirm it' }));
+    const after = { gate: 'off', difference: 'warn' } as const;
+    call.mockResolvedValueOnce(
+      ok(preview({ rule: 'buying-gate', noticeHours: 0, startsAt: null, before: on, after })),
+    );
+    press('Check change');
+    expect(await screen.findByText('With this choice, the rule closes no seller.')).toBeTruthy();
+    expect(screen.getByRole<HTMLButtonElement>('button', { name: 'Change now' }).disabled).toBe(
+      false,
+    );
+    expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for a choice where the Market has no rule yet', () => {
+    const page = pageOf();
+    mount({
+      ...page,
+      rules: page.rules.map((row) => ({ ...row, inForce: { ...row.inForce, values: null } })),
+    });
+    press('Change GST when Mondapac pays a discount');
+    press('Check change');
+    const [first, ...others] = screen.getAllByRole<HTMLInputElement>('radio', { name: /Mondapac/ });
+    expect([first!, ...others].some(({ checked }) => checked)).toBe(false);
+    expect(first!.getAttribute('aria-invalid')).toBe('true');
+    expect(screen.getByText('Choose one of these.')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
   });
 
   it('changes how GST is worked out on the commission', async () => {
@@ -846,6 +940,22 @@ describe('the Rules page', () => {
           ...{ actionKey: 'settings.law-rule.approve', code: '123456', subject: 'p1' },
         }),
       );
+    });
+
+    it('approves a change of the buying rule only after its sellers are counted', async () => {
+      const values = { gate: 'on', difference: 'warn' } as const;
+      mount(waits({ rule: 'buying-gate', values }));
+      const before = { gate: 'off', difference: 'warn' } as const;
+      call.mockResolvedValueOnce(ok(preview({ rule: 'buying-gate', before, after: values })));
+      let answered: (value: ReturnType<typeof ok>) => void = () => undefined;
+      call.mockReturnValueOnce(new Promise((resolve) => (answered = resolve)));
+      press(/^Approve: /);
+      expect(await screen.findByText('Counting the sellers it closes…')).toBeTruthy();
+      const approve = screen.getByRole<HTMLButtonElement>('button', { name: 'Approve' });
+      expect(approve.disabled).toBe(true);
+      answered(ok({ approved: 40, closedWhen: { warn: 3, close: 5 } }));
+      expect(await screen.findByText(/from 3 of 40 approved/)).toBeTruthy();
+      expect(approve.disabled).toBe(false);
     });
 
     it('does not offer the approval of a change that would start too early', async () => {

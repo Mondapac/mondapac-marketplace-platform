@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -34,6 +34,8 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 | **GST on commission** | Whether GST is added to the commission a seller pays, or is inside it | Off by default. It starts with the first order placed while Mondapac is registered for GST |
+| **Commission returned after a refund** | Whether commission that a refund gives back gets a document of its own, or is taken off the seller's next commission invoice | Off by default, like [the invoices themselves](/admin/accounting/commission-invoices/) |
+| **Sellers closed for buying over GST** | Whether buyers can buy from a seller whose GST status is not settled, and what a later difference with the business register does | Yes. It starts as "Buyers can buy". See [Sellers closed for buying](/admin/sellers/gst-status-and-buying/) |
 | **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
 | **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
@@ -78,6 +80,17 @@ GST on commission is off by default. An order gets it only when all three are tr
 
 The rate is **Tax on Mondapac's commission** on the page **Tax rates**. An order placed without GST on its commission never gets it later. A refund gives back the GST together with the commission.
 
+## Commission returned after a refund
+
+A seller has the tax invoice for its commission, and then a customer is refunded. The commission on that sale goes back to the seller. This rule decides which document says so.
+
+| Value | Starting value | What it does |
+| --- | --- | --- |
+| **Its own adjustment note** or **Taken off the next invoice** | **Its own adjustment note** | A note for each refund about a minute later, or a row on the seller's next invoice |
+| **Longest wait** | 28 days | Only for the second choice: a refund that is on no invoice after these days gets its own note. From 7 to 90 days |
+
+The adviser has not answered yet which one the law prefers, or how long a seller may wait. The starting values are the careful ones. A change needs 72 hours of notice and counts for every refund that has no document yet. Notes and invoices already issued stay as they are.
+
 ## Warning near the GST registration limit
 
 A business usually has to register for GST when its sales in 12 months, without GST, are $75,000 or more. A seller who is not registered, or whose GST status we do not know, sees a notice on the **Dashboard** before that. This rule has four values:
@@ -113,6 +126,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
 | Changes how GST on commission is worked out | 3 days after you decide it |
+| Can close more stores for buying over GST | 3 days after you decide it |
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |
 | Gives fewer days of notice for points or plans | 3 days after you decide it |

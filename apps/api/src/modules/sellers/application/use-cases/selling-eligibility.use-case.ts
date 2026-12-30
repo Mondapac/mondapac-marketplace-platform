@@ -17,6 +17,11 @@ import { parseSellerIds, type SellerIdsRefused } from '../summaries/read-seller-
 
 export interface SellingEligibilityInput {
   readonly sellerIds: readonly string[];
+  /**
+   * `approved`: only that field is asked for, so the buying gate is not read and cannot fail the answer;
+   * `eligible` is then false for everyone. For payouts and product work (ADR-0073 decision 3.2).
+   */
+  readonly only?: 'approved';
 }
 
 /** One answer per requested seller. No reason code leaves the facade (sellers design 7.2 row 6). */
@@ -34,6 +39,11 @@ export type SellingEligibilityFailure = SellerIdsRefused;
 
 /** The system pair's answer when a read fails: a retried delivery, never a false "no". */
 export type SellingEligibilityUnavailable = { readonly code: 'sellers.unavailable' };
+
+interface SellingEligibilityOptions {
+  readonly faults?: 'unavailable';
+  readonly only?: 'approved' | undefined;
+}
 
 export interface SellingEligibilityDependencies extends BuyingGateDependencies {
   readonly sellingFacts: SellingFactsRepository;
@@ -108,7 +118,8 @@ const topicOrClosed = (
  * in a Market that enforces it: read last, in a unit of its own, for approved sellers only. When that
  * read fails a request actor gets `eligible: false` and keeps `approved`. When only the adviser's
  * topic cannot be read, a request actor gets "not open", so registered sellers go on selling (decision
- * 4.3). Both are logged: they would otherwise look like shops that closed.
+ * 4.3). Both are logged: they would otherwise look like shops that closed. When the rule itself cannot be
+ * read, a request actor gets the last good answer (the policy logs it).
  *
  * Whether or not that gate is enforced, a seller that did not accept a new version of the Seller terms
  * in time is not `eligible` while the rule `seller-terms-acceptance` stops sales. When that rule cannot
@@ -118,12 +129,13 @@ export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
   context: CallContext,
   sellerIds: readonly string[],
+  options?: Omit<SellingEligibilityOptions, 'faults'>,
 ): Promise<Result<SellingEligibilityAnswer, SellingEligibilityFailure>>;
 export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
   context: CallContext,
   sellerIds: readonly string[],
-  options: { readonly faults: 'unavailable' },
+  options: SellingEligibilityOptions & { readonly faults: 'unavailable' },
 ): Promise<
   Result<SellingEligibilityAnswer, SellingEligibilityFailure | SellingEligibilityUnavailable>
 >;
@@ -131,7 +143,7 @@ export async function sellingEligibilityFor(
   deps: SellingEligibilityDependencies,
   context: CallContext,
   sellerIds: readonly string[],
-  options?: { readonly faults: 'unavailable' },
+  options?: SellingEligibilityOptions,
 ): Promise<
   Result<SellingEligibilityAnswer, SellingEligibilityFailure | SellingEligibilityUnavailable>
 > {
@@ -153,8 +165,9 @@ export async function sellingEligibilityFor(
     );
   if (distinct.length === 0) return ok(answer(new Set()));
   const { market } = context;
+  const retries = options?.faults === 'unavailable';
   const fault = () =>
-    options === undefined ? ok(answer(new Set())) : err({ code: 'sellers.unavailable' as const });
+    !retries ? ok(answer(new Set())) : err({ code: 'sellers.unavailable' as const });
 
   let identifierRequired: boolean | null = null;
   try {
@@ -190,29 +203,34 @@ export async function sellingEligibilityFor(
   const approved = candidates.filter((sellerId) =>
     mayAnswerYes(access.get(sellerId), facts.get(sellerId), identifierRequired),
   );
+  if (options?.only === 'approved') return ok(answer(new Set(approved), new Set()));
   let stopped: ReadonlySet<Id<'Seller'>> = new Set();
   try {
     const termsOf = new Map(approved.map((sellerId) => [sellerId, facts.get(sellerId)!]));
     stopped = await stoppedByTerms(deps.termsPolicy, context, termsOf, deps.clock.now());
   } catch (error) {
     logGateFault(context, 'terms-rule-failed', error);
-    if (options !== undefined) return err({ code: 'sellers.unavailable' });
+    if (retries) return err({ code: 'sellers.unavailable' });
   }
   const accepted = approved.filter((sellerId) => !stopped.has(sellerId));
   try {
-    if (!deps.buyingGatePolicy.enforced(market)) {
+    const rule = await deps.buyingGatePolicy.read(context);
+    // A guess is good enough for one request, not for an answer a job acts on.
+    if (retries && !rule.fresh) return fault();
+    if (!rule.enforced) {
       return ok(answer(new Set(approved), new Set(accepted)));
     }
     const gate = await readBuyingGate(
-      options === undefined ? { ...deps, unregisteredTopic: topicOrClosed(deps) } : deps,
+      !retries ? { ...deps, unregisteredTopic: topicOrClosed(deps) } : deps,
       context,
       accepted,
+      rule,
     );
     const open = accepted.filter((sellerId) => gate.get(sellerId)?.reason === null);
     return ok(answer(new Set(approved), new Set(open)));
   } catch (error) {
     logGateFault(context, 'read-failed', error);
-    return options === undefined
+    return !retries
       ? ok(answer(new Set(approved), new Set()))
       : err({ code: 'sellers.unavailable' });
   }
@@ -240,6 +258,6 @@ export class SellingEligibility extends UseCase<
     context: CallContext,
     input: SellingEligibilityInput,
   ): Promise<Result<SellingEligibilityAnswer, SellingEligibilityFailure>> {
-    return sellingEligibilityFor(this.deps, context, input.sellerIds);
+    return sellingEligibilityFor(this.deps, context, input.sellerIds, { only: input.only });
   }
 }

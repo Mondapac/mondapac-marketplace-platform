@@ -64,7 +64,7 @@ const PAYOUT_PREREQUISITE_READERS = [
 const TAX_TOPICS_CONTRACT_FILE = '^src/modules/tax/contracts/adviser-topics\\.contract\\.ts$';
 const TAX_TOPICS_READERS = [
   '^src/modules/commission-payouts/commission-payouts\\.module\\.ts$',
-  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|config-commission-policy)\\.ts$',
+  '^src/modules/commission-payouts/infrastructure/(commission-payouts-providers|config-commission-policy|topics-commission-document-gate)\\.ts$',
   '^src/modules/loyalty/loyalty\\.module\\.ts$',
   '^src/modules/loyalty/infrastructure/(loyalty-providers|config-loyalty-policy)\\.ts$',
   '^src/modules/marketing/marketing\\.module\\.ts$',

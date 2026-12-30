@@ -692,11 +692,9 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
 - **What closes a seller.** `domain/buying-gate.ts`: no period in force (`no-answer`), an answer that the register never
   matched and no admin confirmed (`not-settled`), or a settled "not registered" while the adviser's topic is closed
   (`not-registered`).
-- **What a later difference does** (decision 3.8) is `sellers.taxRegistrationGate.difference` of the Market file: `warn` (AU, ZZ
-  and when left out: the lawyer's answer of 26 Dec 2026) or `close` (`difference-overdue` once the stored deadline has
-  passed, where the switch is on). It is read only through `BuyingGatePolicy.differenceCloses`, asynchronous and outside any
-  unit, so an admin setting can replace the adapter alone (it answers its last good value or `warn` on a fault, never throws: a fault
-  must not close approved sellers); the days are already the setting `tax-difference-days`. With `warn`,
+- **What a later difference does** (decision 3.8) is the value `difference` of the law and tax rule `buying-gate` (ADR-0076): `warn` (the starting
+  value of AU and ZZ: the lawyer's answer of 26 Dec 2026) or `close` (`difference-overdue` once the stored deadline has
+  passed, where the switch is on). The days are the setting `tax-difference-days`. With `warn`,
   `GET sellers/own-buying-status` answers `warning` with `settleBy` and `overdue`, whether or not the switch is on, and
   Home shows it. With `close` the same answer says `closes`, and both panels name the closing. While the switch is off, a never-settled
   answer that differs is warned about too; a closed seller sees the reason of the closing instead. An answer that was never
@@ -705,13 +703,20 @@ the first time and was first approved. Only for reporting's sign-up funnel: ids 
   conditions). Read `eligible`. Only payouts and catalog's product preparation read `approved`:
   `test/contracts/seller-approved-readers.contract.spec.ts` lists every caller. Approval is not touched: a seller
   who is not registered is approved like everybody else (john, 25 Dec 2026).
-- **The switch.** `sellers.taxRegistrationGate.enforced` in the Market file. Missing means ON; AU and ZZ say off. While it
+- **The switch** is the value `gate` of the same rule; an admin changes both in Settings > Rules with a reason and a two-step
+  code. What can close more sellers waits 72 hours, and the check of the change counts them (`closedWhen` of
+  `GET sellers/admin/tax/readiness`). `sellers.taxRegistrationGate` of the Market file is only the starting value: missing
+  means ON; AU and ZZ say off. Both values are read together through `BuyingGatePolicy.read`, outside any unit. It never throws: a fault
+  answers the last good value of the process, else on and `warn`, with `fresh: false`, and then the sweep stores and tells nothing. While the switch
   is off nothing closes, the seller sees only the warning about a difference, and the admin's GST card and Tax settings say what the rule would do.
 - **The topic.** `UNREGISTERED_SELLERS_TOPIC` is a port of `sellers`, bound at start by `SellerTaxTopicsModule` to the tax adviser's topic
   `unregistered-sellers` (tax section PR 1.7, docs/modules/tax/notes.md). Closed until an admin records the answer.
 - **Faults.** A failed read of the gate gives a request `eligible: false` and keeps `approved`; a failed read of the topic alone
   counts as "not open", so registered sellers go on. Both write an error log (`sellers.buying-gate.*`). The system twin gets
   `sellers.unavailable` and retries.
+- **Who needs only the approval** (payouts, product work) asks `sellingEligibility(context, ids, 'approved')`: the gate and its
+  rule are not read, so a fault there never holds a payout. Jobs that need `eligible` get `sellers.unavailable` while
+  the rule cannot be read.
 - **The lists follow.** Job `sellers.sweep-buying-gate`, every 5 minutes per Market, compares each approved seller with
   `sellers.buying_gate_states` and sends `sellers.buying-gate-changed.v1` when it closed or opened; `search` then syncs its
   Offers. The table decides nothing: cart, checkout and the public reads ask live. The event names only the seller.

@@ -18,6 +18,7 @@ function useInvoiceLabels(): InvoiceSheetLabels {
     seller: t('seller'),
     buyer: t('buyer'),
     buyerWithheld: t('buyer-withheld'),
+    sellerWithheld: t('seller-withheld'),
     namesRemoved: t('names-removed'),
     taxNumber: (scheme) => t('tax-number', { scheme }),
     item: t('item'),
