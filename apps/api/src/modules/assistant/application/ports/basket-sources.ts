@@ -45,8 +45,11 @@ export interface BasketSources {
    * has none.
    */
   foodProfile(context: CallContext): Promise<Result<SavedFoodProfile | null, FoodProfileFailure>>;
-  /** Whether the Market shows food facts to buyers (`food-buyer-display`); off on any doubt. */
-  foodDisplay(context: CallContext): Promise<boolean>;
+  /**
+   * Whether the Market shows food facts to buyers (`food-buyer-display`); `unknown` when it cannot
+   * be read: a signed-in buyer's plan then fails, because a saved allergy may be left out of it.
+   */
+  foodDisplay(context: CallContext): Promise<boolean | 'unknown'>;
 }
 
 export const BASKET_SOURCES = Symbol('BASKET_SOURCES');

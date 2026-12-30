@@ -102,11 +102,11 @@ export class FacadeBasketSources implements BasketSources {
     }
   }
 
-  async foodDisplay(context: CallContext): Promise<boolean> {
+  async foodDisplay(context: CallContext): Promise<boolean | 'unknown'> {
     try {
       return (await this.food.display(context)) === true;
     } catch {
-      return false;
+      return 'unknown';
     }
   }
 

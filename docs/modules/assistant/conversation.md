@@ -407,7 +407,8 @@ nothing below runs and `plan_basket` plans as in stage 1.
   has not been run yet: before `dietBasket` is switched on, run the whole set again on AU and ZZ, also
   when an older pass of the same prompt version is recorded. The consent text promises that saved
   foods are left out of a planned basket, so where buyers can save food preferences switch
-  `dietBasket` on together with "Basket proposals from a list", never after it. Before an API
+  `dietBasket` on together with "Basket proposals from a list", never after it, and keep
+  `food-buyer-display` on. A failed read of that display switch fails the plan of a signed-in buyer. Before an API
   release is rolled back, switch `dietBasket` off: the older API does not look at the consent version. A diet asked while the Market shows no food facts answers "not available"
   without a card.
 - **Card**: `basket-proposal` gains `diet` (only when a filter applied): `allergens [{ code, level,

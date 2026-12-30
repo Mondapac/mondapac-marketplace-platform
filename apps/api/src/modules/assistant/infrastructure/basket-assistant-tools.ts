@@ -208,7 +208,12 @@ export class BasketAssistantTools implements AssistantTools {
     dietBasket: boolean,
   ): Promise<PlanDiet | null | 'failed' | 'unavailable' | 'consent'> {
     if (!dietBasket) return null;
-    if (!(await this.sources.foodDisplay(context))) return request === null ? null : 'unavailable';
+    const display = await this.sources.foodDisplay(context);
+    if (display === 'unknown') {
+      // A guest who asks for no diet has nothing to lose; anyone else gets no plan.
+      return request === null && context.actor.kind !== 'authenticated' ? null : 'failed';
+    }
+    if (!display) return request === null ? null : 'unavailable';
     let saved = null;
     let profile: BasketDietSummary['profile'] = 'guest';
     if (context.actor.kind === 'authenticated') {

@@ -468,7 +468,7 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     freeFrom: ['peanut', 'milk', 'sesame'],
     diets: ['vegetarian'],
   };
-  let display = true;
+  let display: boolean | 'unknown' = true;
   let profile: Result<SavedFoodProfile | null, FoodProfileFailure> = ok(null);
   let facts: Result<ReadonlyMap<string, DietFacts>, { code: 'unavailable' }> = ok(new Map());
   const factReads: string[][] = [];
@@ -585,6 +585,21 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     expect(outcome.cards).toEqual([]);
     expect(searches).toEqual([]);
     expect(factReads).toEqual([]);
+  });
+
+  it('plans nothing for a buyer when it cannot read whether food facts are shown', async () => {
+    display = 'unknown';
+    const tools = new BasketAssistantTools(inner, sources);
+    for (const outcome of [
+      await tools.run(buyer, request(null)),
+      await tools.run(guest, request(peanut)),
+    ]) {
+      expect(outcome).toMatchObject({ isError: true, cards: [], notices: ['tool-failed'] });
+    }
+    expect(searches).toEqual([]);
+    // A guest who asks for no diet has nothing saved that a plan could ignore.
+    const plain = await tools.run(guest, request(null));
+    expect(plain.cards[0]).not.toHaveProperty('diet');
   });
 
   it('plans no diet while the Market shows no food facts or the switch is off', async () => {
