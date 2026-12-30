@@ -76,13 +76,15 @@ export class PrismaCatalogFixedLists implements FixedListCoverageSource {
       ref: string,
       name: string | null,
       english: string | null,
+      flagKey = ref,
     ): void => {
-      if (name !== null) out.push({ list, ref, name, original: english });
+      if (name !== null) out.push({ list, ref, flagKey, name, original: english });
     };
     const categories = await db.catalogPlatformCategory.findMany({
       where,
       orderBy: { slug: 'asc' },
       select: {
+        id: true,
         slug: true,
         publishedRevision: {
           select: {
@@ -91,10 +93,10 @@ export class PrismaCatalogFixedLists implements FixedListCoverageSource {
         },
       },
     });
-    for (const { slug, publishedRevision } of categories) {
+    for (const { id, slug, publishedRevision } of categories) {
       const nameIn = (locale: string) =>
         publishedRevision?.names.find((row) => row.locale === locale)?.name ?? null;
-      add('categories', `category:${slug}`, nameIn(language), nameIn(original));
+      add('categories', `category:${slug}`, nameIn(language), nameIn(original), `category:${id}`);
     }
     const definitions = await db.catalogAttributeDefinition.findMany({
       where,
@@ -128,6 +130,7 @@ export class PrismaCatalogFixedLists implements FixedListCoverageSource {
       where,
       orderBy: { slug: 'asc' },
       select: {
+        id: true,
         slug: true,
         terms: {
           where: { locale: { in: locales }, position: 0 },
@@ -135,9 +138,9 @@ export class PrismaCatalogFixedLists implements FixedListCoverageSource {
         },
       },
     });
-    for (const { slug, terms } of tags) {
+    for (const { id, slug, terms } of tags) {
       const termIn = (locale: string) => terms.find((row) => row.locale === locale)?.term ?? null;
-      add('tags', `tag:${slug}`, termIn(language), termIn(original));
+      add('tags', `tag:${slug}`, termIn(language), termIn(original), `tag:${id}`);
     }
     return out;
   }

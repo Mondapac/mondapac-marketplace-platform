@@ -1,5 +1,4 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
-import { FIXED_LISTS } from '../../../platform/languages/fixed-list-coverage';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from './market-language';
 import { LEGAL_PAGES } from './publish-gate';
 import { AUTHOR_KINDS, KEY_KINDS, TRANSLATION_STATUSES } from './translation';
@@ -256,6 +255,15 @@ export const NativeReviewSigned = defineAuditAction({
   after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES) },
 });
 
+/** The fixed lists, as `FIXED_LISTS` of the platform names them; a new one does not compile until it is here. */
+const FIXED_LIST_NAMES = [
+  'categories',
+  'attributes',
+  'attribute-values',
+  'tags',
+  'certificates',
+] as const;
+
 /**
  * Names of the fixed lists (categories, attributes, values, tags, certificate types) got the flag "Needs
  * human review" in a language: by an admin for one list, or by a load of AI drafts (ADR-0068 decision 5).
@@ -267,6 +275,8 @@ export const FixedTextsFlagged = defineAuditAction({
   actors: ['authenticated', 'system'],
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    /** None for a load, which can span lists. */
+    list: auditField.optional(auditField.enumOf(FIXED_LIST_NAMES)),
     count: auditField.integer(),
   },
 });
@@ -279,7 +289,7 @@ export const FixedTextsHumanReviewed = defineAuditAction({
   actors: ['authenticated'],
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
-    list: auditField.enumOf(FIXED_LISTS),
+    list: auditField.enumOf(FIXED_LIST_NAMES),
     count: auditField.integer(),
   },
 });

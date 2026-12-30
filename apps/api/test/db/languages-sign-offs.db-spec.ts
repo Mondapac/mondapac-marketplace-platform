@@ -180,7 +180,109 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
     }
   });
 
+  /** One published entry of every list, in English and Persian; answers the refs that the owners give. */
+  const seedLists = async (): Promise<{ readonly refs: string[]; readonly categoryId: string }> => {
+    const at = T0.toString();
+    const scope = [market.marketId, market.tenantId];
+    const [category, categoryRevision, attribute, attributeRevision, tag, type, typeRevision] =
+      Array.from({ length: 7 }, () => ids.next<'Account'>() as string);
+    const code = `n${category!.slice(-12)}`;
+    await sql.query(
+      `INSERT INTO catalog.platform_categories (id, market_id, tenant_id, vertical_root_code, slug,
+         status, created_by_kind, version, created_at, position)
+       VALUES ($1, $2, $3, $4, $4, 'active', 'seed', 1, $5, 9000)`,
+      [category, ...scope, code, at],
+    );
+    await sql.query(
+      `INSERT INTO catalog.platform_category_revisions (id, market_id, tenant_id, category_id,
+         revision_no, change_kind, author_kind, created_at)
+       VALUES ($1, $2, $3, $4, 1, 'created', 'seed', $5)`,
+      [categoryRevision, ...scope, category, at],
+    );
+    await sql.query(
+      `INSERT INTO catalog.platform_category_revision_names (market_id, tenant_id, revision_id, locale, name)
+       VALUES ($1, $2, $3, 'en', 'Fish'), ($1, $2, $3, 'fa', 'ماهی')`,
+      [...scope, categoryRevision],
+    );
+    await sql.query(
+      `UPDATE catalog.platform_categories SET published_revision_id = $2 WHERE id = $1`,
+      [category, categoryRevision],
+    );
+    await sql.query(
+      `INSERT INTO catalog.attribute_definitions (id, market_id, tenant_id, code, data_type,
+         localizable, status, created_by_kind, version, created_at)
+       VALUES ($1, $2, $3, $4, 'select', false, 'active', 'seed', 1, $5)`,
+      [attribute, ...scope, code, at],
+    );
+    await sql.query(
+      `INSERT INTO catalog.attribute_definition_revisions (id, market_id, tenant_id, definition_id,
+         revision_no, material, is_variant_option, bounds, names, author_kind, created_at)
+       VALUES ($1, $2, $3, $4, 1, false, false, '{}', '{"en":"Colour","fa":"رنگ"}', 'seed', $5)`,
+      [attributeRevision, ...scope, attribute, at],
+    );
+    await sql.query(
+      `INSERT INTO catalog.attribute_definition_revision_options (market_id, tenant_id, revision_id,
+         option_code, labels, active, position)
+       VALUES ($1, $2, $3, 'red', '{"en":"Red","fa":"قرمز"}', true, 0),
+              ($1, $2, $3, 'old', '{"en":"Old","fa":"قدیمی"}', false, 1)`,
+      [...scope, attributeRevision],
+    );
+    await sql.query(
+      `UPDATE catalog.attribute_definitions SET published_revision_id = $2 WHERE id = $1`,
+      [attribute, attributeRevision],
+    );
+    await sql.query(
+      `INSERT INTO catalog.topics (id, market_id, tenant_id, slug, topic_group, status, created_by,
+         created_at, updated_at, version)
+       VALUES ($1, $2, $3, $4, 'use', 'active', $1, $5, $5, 1)`,
+      [tag, ...scope, code, at],
+    );
+    await sql.query(
+      `INSERT INTO catalog.topic_terms (market_id, tenant_id, topic_id, locale, kind, term, term_key, position)
+       VALUES ($1, $2, $3, 'en', 'name', $4, $4, 0), ($1, $2, $3, 'fa', 'name', $5, $5, 0)`,
+      [...scope, tag, `${code} en`, `${code} fa`],
+    );
+    // The words of a revision are written in its own transaction.
+    await sql.query('BEGIN');
+    await sql.query(
+      `INSERT INTO certification.certification_types (id, market_id, tenant_id, code,
+         verification_mode, status, version, created_at)
+       VALUES ($1, $2, $3, $4, 'THIRD_PARTY_DOCUMENT', 'active', 1, $5)`,
+      [type, ...scope, code, at],
+    );
+    await sql.query(
+      `INSERT INTO certification.certification_type_revisions (id, market_id, tenant_id, type_id,
+         revision_no, verification_mode, requires_issuer_registry, requires_document, requires_expiry,
+         default_basis, auto_approve_self_declaration, badge_icon_key, author_account_id, created_at)
+       VALUES ($1, $2, $3, $4, 1, 'THIRD_PARTY_DOCUMENT', true, true, true, 'SELLER_REQUIRED', false,
+         'leaf', $4, $5)`,
+      [typeRevision, ...scope, type, at],
+    );
+    await sql.query(
+      `INSERT INTO certification.type_revision_texts (market_id, tenant_id, type_revision_id,
+         locale, name, customer_description)
+       VALUES ($1, $2, $3, 'en', 'Test', 'Test.'), ($1, $2, $3, 'fa', 'آزمون', 'آزمون.')`,
+      [...scope, typeRevision],
+    );
+    await sql.query(
+      `UPDATE certification.certification_types SET published_revision_id = $2 WHERE id = $1`,
+      [type, typeRevision],
+    );
+    await sql.query('COMMIT');
+    return {
+      refs: [
+        `category:${code}`,
+        `attribute:${code}`,
+        `value:${code}/red`,
+        `tag:${code}`,
+        `certificate:${code}`,
+      ],
+      categoryId: category!,
+    };
+  };
+
   it('names what it counts, with the word of the default language beside it', async () => {
+    const { refs, categoryId } = await seedLists();
     const sources = [
       new PrismaCatalogFixedLists(db.service, db.unitOfWork),
       new PrismaCertificationFixedLists(db.service, db.unitOfWork),
@@ -199,15 +301,23 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
         ]);
       }
       expect(new Set(names.map((name) => name.ref)).size).toBe(names.length);
+      expect(new Set(names.map((name) => name.flagKey)).size).toBe(names.length);
+      expect(names.map((name) => name.ref)).toEqual(expect.arrayContaining(refs));
+      expect(names.find((name) => name.ref === refs[0])).toEqual({
+        list: 'categories',
+        ref: refs[0],
+        flagKey: `category:${categoryId}`,
+        name: language === 'en' ? 'Fish' : 'ماهی',
+        original: 'Fish',
+      });
       if (language === 'en') {
-        expect(names.length).toBeGreaterThan(0);
         for (const { name, original } of names) expect(original).toBe(name);
       }
       // Every ref the owners make fits the CHECK of the flags' table.
       const flags = new PrismaFixedTextFlagRepository(db.service);
       value(
         await inUnit(market, async () => {
-          const rows = names.map(({ ref }) => ({ ref, textHash: 'abcdef012345' }));
+          const rows = names.map(({ flagKey }) => ({ ref: flagKey, textHash: 'abcdef012345' }));
           await flags.put(market, 'zz', rows, T0);
           await flags.remove(
             market,
@@ -250,6 +360,8 @@ describe.each(TEST_MARKETS)('publish gate sign-offs in market %s (database)', (c
     await expect(
       sql.query(`UPDATE languages.fixed_text_flags SET ref = 'category:x'`),
     ).rejects.toMatchObject({ code: DENIED });
+    value(await inUnit(market, () => flags.remove(market, 'qa', ['category:fish'])));
+    expect(await list(market, 'qa')).toEqual([]);
   });
 
   it('counts the active customer accounts that keep a language, in this Market only', async () => {

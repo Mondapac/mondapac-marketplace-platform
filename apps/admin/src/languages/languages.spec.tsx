@@ -893,7 +893,7 @@ describe('Names that need human review', () => {
     show(flags);
     expect(screen.getByText('1 to review')).toBeTruthy();
     expect(button('Mark as reviewed: Attribute values').disabled).toBe(true);
-    expect(button('Mark all to review: Tags').disabled).toBe(true);
+    expect(button('Mark all as not reviewed: Tags').disabled).toBe(true);
 
     fireEvent.click(button('Mark as reviewed: Categories'));
     const dialog = screen.getByRole('dialog');
@@ -901,6 +901,10 @@ describe('Names that need human review', () => {
     expect(within(dialog).getByText('ماهی').getAttribute('lang')).toBe('fa');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
     await waitFor(() => expect(screen.queryByText('1 to review')).toBeNull());
+    // The button that opened the window is off now.
+    await waitFor(() =>
+      expect(document.activeElement?.textContent).toBe('Names that need human review'),
+    );
     expect(call).toHaveBeenNthCalledWith(
       1,
       'POST',
@@ -915,10 +919,10 @@ describe('Names that need human review', () => {
     call.mockResolvedValueOnce({ ok: true, status: 200, body: { flagged: 5 } });
     call.mockResolvedValueOnce({ ok: true, status: 200, body: flags });
     show(flags);
-    fireEvent.click(button('Mark all to review: Attribute values'));
+    fireEvent.click(button('Mark all as not reviewed: Attribute values'));
     const dialog = screen.getByRole('dialog');
     expect(within(dialog).getByText(/All 5 translated names of this list/)).toBeTruthy();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark all to review' }));
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark all as not reviewed' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(call).toHaveBeenNthCalledWith(
       1,
@@ -948,6 +952,37 @@ describe('Names that need human review', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
     expect(await within(dialog).findByText('ماهی تازه')).toBeTruthy();
     expect(within(dialog).getByText(/names have changed since you opened/)).toBeTruthy();
+  });
+
+  it('offers only Close when another admin took the last mark off meanwhile', async () => {
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: { status: 409, code: 'languages.fixed-texts-changed' },
+    });
+    call.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      body: { lists: flags.lists.map((e) => ({ ...e, flagged: 0, digest: null })), texts: [] },
+    });
+    show(flags);
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    const dialog = screen.getByRole('dialog', { name: 'Mark 1 name as reviewed: Categories' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+    expect(await within(dialog).findByText(/Nothing in this list needs a review/)).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Mark as reviewed' })).toBeNull();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('says that the newest names could not be read after a mark', async () => {
+    call.mockResolvedValueOnce({ ok: true, status: 200, body: { marked: 1 } });
+    call.mockResolvedValueOnce({ ok: false, failure: { status: 503, code: 'x' } });
+    show(flags);
+    fireEvent.click(button('Mark as reviewed: Categories'));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Mark as reviewed' }),
+    );
+    expect(await screen.findByText(/could not load the newest names/)).toBeTruthy();
   });
 
   it('has no write for a person who cannot approve, and no section for the default language', () => {

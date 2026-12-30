@@ -574,7 +574,13 @@ describe('fixed lists registry', () => {
         ]),
       names: (_market, language, original) =>
         Promise.resolve([
-          { list: 'tags', ref: 'tag:eid', name: `Eid-${language}`, original: `Eid-${original}` },
+          {
+            list: 'tags',
+            ref: 'tag:eid',
+            flagKey: 'tag:1',
+            name: `Eid-${language}`,
+            original: `Eid-${original}`,
+          },
         ]),
     });
     expect(await registry.names(market, 'fa', 'en')).toBeNull();
@@ -590,7 +596,7 @@ describe('fixed lists registry', () => {
     });
     expect(await registry.count(market, 'fa')).toHaveLength(5);
     expect(await registry.names(market, 'fa', 'en')).toEqual([
-      { list: 'tags', ref: 'tag:eid', name: 'Eid-fa', original: 'Eid-en' },
+      { list: 'tags', ref: 'tag:eid', flagKey: 'tag:1', name: 'Eid-fa', original: 'Eid-en' },
     ]);
     fail = true;
     expect(await registry.count(market, 'fa')).toBeNull();

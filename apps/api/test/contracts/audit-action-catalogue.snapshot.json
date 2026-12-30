@@ -3560,7 +3560,8 @@
     "before": null,
     "after": {
       "count": "integer",
-      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)"
+      "language": "enumOf(en|fa|ar|zh|hi|ru|it|fil|ms|de|el|ko|ja)",
+      "list": "optional(enumOf(categories|attributes|attribute-values|tags|certificates))"
     }
   },
   {

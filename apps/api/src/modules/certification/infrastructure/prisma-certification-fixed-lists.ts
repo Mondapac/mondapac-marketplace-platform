@@ -78,6 +78,7 @@ export class PrismaCertificationFixedLists implements FixedListCoverageSource {
             {
               list: 'certificates' as const,
               ref: `certificate:${code}`,
+              flagKey: `certificate:${code}`,
               name,
               original: nameIn(original),
             },

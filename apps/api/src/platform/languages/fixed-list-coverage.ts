@@ -29,6 +29,11 @@ export interface FixedListText {
    * `value:<attribute>/<value>`, `tag:<slug>` or `certificate:<code>`.
    */
   readonly ref: string;
+  /**
+   * What the flag is kept on: never changes for an entry. The `ref`, or `category:<id>` and `tag:<id>`, as
+   * an admin can change those slugs.
+   */
+  readonly flagKey: string;
   readonly name: string;
   /** The name in the language asked as `original`; null when the owner has none. */
   readonly original: string | null;

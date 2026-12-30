@@ -2,7 +2,7 @@ import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 
 /** The flag "Needs human review" on one name of a fixed list, for the words it had then. */
 export interface FixedTextFlag {
-  /** As the owners of the lists name it (`category:<slug>`, `value:<attribute>/<value>`). */
+  /** The `flagKey` that the owner of the list gives the entry (`category:<id>`, `value:<attribute>/<value>`). */
   readonly ref: string;
   /** Of the words that were flagged: other words have no flag. */
   readonly textHash: string;

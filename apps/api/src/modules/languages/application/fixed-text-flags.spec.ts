@@ -75,6 +75,7 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
 
   let names: FixedListText[] | null;
   let allowed: boolean;
+  let held: boolean;
   let audited: AuditEntry[];
   let deps: FixedTextFlagsDependencies;
   const gate = createUseCaseGate(markets, {
@@ -87,6 +88,7 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
   const text = (list: FixedListText['list'], ref: string, name: string): FixedListText => ({
     list,
     ref,
+    flagKey: `${ref}#id`,
     name,
     original: `${ref} original`,
   });
@@ -121,12 +123,14 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
       text('attribute-values', 'value:food-contains/peanut', 'بادام‌زمینی'),
     ];
     allowed = true;
+    held = true;
     audited = [];
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       languages: {
         find: (_market: MarketContext, language: string) =>
-          Promise.resolve(language === 'fa' ? { id: ROW, language } : null),
+          Promise.resolve(language === 'fa' ? { id: ROW, language, version: 1 } : null),
+        hold: () => Promise.resolve(held),
       } as unknown as MarketLanguageRepository,
       flags: new InMemoryFlags(),
       fixedLists: {
@@ -142,7 +146,7 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
       audit: {
         record: (_context, entry) => {
           const definition = LANGUAGES_AUDIT_ACTIONS.find((d) => d.action === entry.action);
-          const encoded = encodeAuditFields(definition!.after!, entry.after, {
+          const encoded = encodeAuditFields(definition!.after, entry.after, {
             isKnownPermissionKey: () => false,
           });
           if (!encoded.ok) throw new Error(JSON.stringify(encoded.error));
@@ -167,14 +171,38 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
       ['certificates', 0, 0],
     ]);
     expect(lists[2]!.digest).toBeNull();
-    expect(texts[0]).toEqual(names![0]);
-    expect(audited.map((entry) => entry.action)).toEqual(['languages.fixed-texts.flagged']);
+    expect(texts[0]).toEqual({
+      list: 'categories',
+      ref: 'category:fish',
+      name: 'ماهی',
+      original: 'category:fish original',
+    });
+    expect(audited).toMatchObject([
+      { action: 'languages.fixed-texts.flagged', after: { list: 'categories', count: 2 } },
+    ]);
   });
 
   it('flags what a load wrote, and answers the refs it does not know', async () => {
     const refs = ['value:food-contains/peanut', 'category:none', 'category:fish'];
     expect(value(await load(refs))).toEqual({ flagged: 2, unknown: ['category:none'] });
     expect(await flagged()).toEqual(['category:fish', 'value:food-contains/peanut']);
+    expect(audited[0]!.after).toEqual({ language: 'fa', list: null, count: 2 });
+  });
+
+  it('keeps the flag of an entry whose slug changes', async () => {
+    value(await load(['category:fish']));
+    names = [{ ...names![0]!, ref: 'category:seafood' }, ...names!.slice(1)];
+    expect(await flagged()).toEqual(['category:seafood']);
+  });
+
+  it('writes nothing while the language itself is changing', async () => {
+    value(await flag());
+    const read = await digest('categories');
+    held = false;
+    const conflict = { error: { code: 'languages.conflict' } };
+    expect(await flag()).toMatchObject(conflict);
+    expect(await mark({ digest: read })).toMatchObject(conflict);
+    expect(await flagged()).toHaveLength(2);
   });
 
   it('has no flag on a name whose words changed, and the flag again when they come back', async () => {
@@ -237,6 +265,13 @@ describe.each([['AU'], ['ZZ']] as const)('fixed-list names that need review in %
       ...deps,
       translators: {
         accessOf: () => Promise.resolve({ languages: ['ar'], kinds: ['site', 'email'] }),
+      } as unknown as FixedTextFlagsDependencies['translators'],
+    };
+    expect(await flag()).toMatchObject(denied);
+    deps = {
+      ...deps,
+      translators: {
+        accessOf: () => Promise.resolve({ languages: ['fa'], kinds: ['email'] }),
       } as unknown as FixedTextFlagsDependencies['translators'],
     };
     expect(await flag()).toMatchObject(denied);

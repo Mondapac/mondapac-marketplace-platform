@@ -44,6 +44,8 @@ export type FixedTextFlagsFailure =
   | { readonly code: 'validation.failed'; readonly fields: readonly FieldIssue[] }
   /** The Market has not added the language (the default language has no translations). */
   | { readonly code: 'languages.not-found' }
+  /** The language changed state at the same moment: try again. */
+  | { readonly code: 'languages.conflict' }
   /** An owner of the lists is not bound or could not be read. */
   | { readonly code: 'languages.fixed-lists-unavailable' }
   /** The flagged names of the list are not the ones the person read: they look again. */
@@ -59,7 +61,7 @@ export interface FixedTextFlagsView {
     readonly digest: string | null;
   }[];
   /** The flagged names, list by list. */
-  readonly texts: readonly FixedListText[];
+  readonly texts: readonly Omit<FixedListText, 'flagKey'>[];
 }
 
 const hashOf = (text: FixedListText): string => fingerprintOf(text.name);
@@ -85,7 +87,7 @@ async function flaggedOf(
   const flags = new Map(
     (await deps.flags.list(market, language)).map((flag) => [flag.ref, flag.textHash] as const),
   );
-  return names.filter((text) => flags.get(text.ref) === hashOf(text));
+  return names.filter((text) => flags.get(text.flagKey) === hashOf(text));
 }
 
 const invalid = (path: string, code: string): FixedTextFlagsFailure => ({
@@ -144,7 +146,11 @@ export async function viewFixedTextFlags(
             digest: digestOf(own),
           };
         }),
-        texts: FIXED_LISTS.flatMap((list) => flagged.filter((text) => text.list === list)),
+        texts: FIXED_LISTS.flatMap((list) =>
+          flagged
+            .filter((text) => text.list === list)
+            .map(({ ref, name, original }) => ({ list, ref, name, original })),
+        ),
       });
     },
     { readOnly: true },
@@ -182,7 +188,7 @@ export async function flagFixedTexts(
   const read = await namesIn(deps, context, input.language);
   if (!read.ok) return read;
   const names = read.value.names.filter((text) => text.list === list);
-  return writeFlags(deps, context, read.value.language, names);
+  return writeFlags(deps, context, read.value.language, names, list);
 }
 
 /**
@@ -201,7 +207,7 @@ export async function flagFixedTextRefs(
   if (!read.ok) return read;
   const wanted = new Set(input.refs);
   const names = read.value.names.filter((text) => wanted.has(text.ref));
-  const written = await writeFlags(deps, context, read.value.language, names);
+  const written = await writeFlags(deps, context, read.value.language, names, null);
   if (!written.ok) return written;
   const known = new Set(names.map((text) => text.ref));
   return ok({
@@ -215,6 +221,8 @@ async function writeFlags(
   context: CallContext,
   language: string,
   names: readonly FixedListText[],
+  /** Null when the names are of several lists. */
+  list: FixedListName | null,
 ): Promise<Result<{ readonly flagged: number }, FixedTextFlagsFailure>> {
   const { market } = context;
   const result = await deps.unitOfWork.run<{ readonly flagged: number }, FixedTextFlagsFailure>(
@@ -222,17 +230,25 @@ async function writeFlags(
     async () => {
       const row = await deps.languages.find(market, language);
       if (row === null) return err({ code: 'languages.not-found' });
+      // Held first: a flag of newer words, written beside this, is seen here or waits.
+      if (!(await deps.languages.hold(market, row.id, row.version))) {
+        return err({ code: 'languages.conflict' });
+      }
       if (names.length === 0) return ok({ flagged: 0 });
       await deps.flags.put(
         market,
         language,
-        names.map((text) => ({ ref: text.ref, textHash: hashOf(text) })),
+        names.map((text) => ({ ref: text.flagKey, textHash: hashOf(text) })),
         deps.clock.now(),
       );
       await deps.audit.record(
         context,
         FixedTextsFlagged.entry(row.id, {
-          after: { language: language as SupportedLanguageCode, count: names.length },
+          after: {
+            language: language as SupportedLanguageCode,
+            list,
+            count: names.length,
+          },
         }),
       );
       return ok({ flagged: names.length });
@@ -270,12 +286,16 @@ export async function markFixedTextsReviewed(
     async () => {
       const row = await deps.languages.find(market, language);
       if (row === null) return err({ code: 'languages.not-found' });
+      // Held first: a flag of newer words, written beside this, is seen here or waits.
+      if (!(await deps.languages.hold(market, row.id, row.version))) {
+        return err({ code: 'languages.conflict' });
+      }
       const flagged = await flaggedOf(deps, market, language, names);
       if (digestOf(flagged) !== digest) return err({ code: 'languages.fixed-texts-changed' });
       await deps.flags.remove(
         market,
         language,
-        flagged.map((text) => text.ref),
+        flagged.map((text) => text.flagKey),
       );
       await deps.audit.record(
         context,

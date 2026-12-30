@@ -52,7 +52,7 @@ When every other check is done, select **Publish** and enter your two-step code.
 
 This list stands under the checks of a language that you added. It counts the names of categories, attributes, attribute values, tags and certificates that AI wrote and that nobody who knows the language has read yet. The site uses these names already, and the mark never stops you from publishing.
 
-- **Mark all to review** marks every translated name of a list. Use it after you import a file with names that AI wrote.
+- **Mark all as not reviewed** marks every translated name of a list. Use it after you import a file with names that AI wrote.
 - **Download names to review** gives an Excel file with the English beside each name, for the person who reads them.
 - **Mark as reviewed** shows the marked names of a list and takes the marks off. The names stay as they are.
 - To correct a name, change it on its own page, for example under **Categories**. Its mark then goes away.

@@ -41,12 +41,22 @@ export function FixedTextsSection({
   const [problem, setProblem] = useState<string | null>(null);
   const inFlight = useRef(false);
   const cancel = useRef<HTMLButtonElement>(null);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const [stale, setStale] = useState(false);
   const number = (value: number) => formatNumber(value, locale);
 
   async function refresh() {
     const result = await callApi<FixedTextFlags>('GET', fixedTextsPath(language));
     if (result.ok) setData(result.body);
     else if (result.failure.status === 401) window.location.assign('/session-ended');
+    setStale(!result.ok);
+    // The button that was used can be gone or off now: the heading takes the focus.
+    setTimeout(() => {
+      const active = document.activeElement;
+      if (active === null || active === document.body || active.matches(':disabled')) {
+        heading.current?.focus();
+      }
+    });
     return result.ok;
   }
 
@@ -58,6 +68,8 @@ export function FixedTextsSection({
 
   const asked = data?.lists.find((entry) => entry.list === asking?.list);
   const askedTexts = data?.texts.filter((text) => text.list === asking?.list) ?? [];
+
+  const nothing = asking?.kind === 'reviewed' && askedTexts.length === 0;
 
   async function run() {
     if (inFlight.current || asking === null) return;
@@ -118,7 +130,7 @@ export function FixedTextsSection({
 
   if (data === null) {
     return (
-      <SettingsSection title={t('title')}>
+      <SettingsSection title={t('title')} headingRef={heading}>
         <div className="flex flex-col items-start gap-3 p-5">
           <Banner tone="attention">{t('unavailable')}</Banner>
           <Button variant="secondary" loading={pending} onClick={() => void retry()}>
@@ -130,10 +142,11 @@ export function FixedTextsSection({
   }
 
   return (
-    <SettingsSection title={t('title')}>
-      <div className="flex flex-col items-start gap-4 p-5">
-        <p className="text-sm text-fg-secondary">{t('body')}</p>
-        <ul className="w-full divide-y divide-line-row rounded-lg border border-line text-sm">
+    <SettingsSection title={t('title')} headingRef={heading}>
+      <div className="flex flex-col items-start gap-4 p-5 text-sm">
+        {stale ? <Banner tone="critical">{t('stale')}</Banner> : null}
+        <p className="text-fg-secondary">{t('body')}</p>
+        <ul className="w-full divide-y divide-line-row rounded-lg border border-line">
           {data.lists.map(({ list, translated, flagged }) => (
             <li key={list} className="flex flex-wrap items-center gap-x-4 gap-y-2 px-3 py-3">
               <span className="min-w-40 grow text-fg">
@@ -183,6 +196,7 @@ export function FixedTextsSection({
           open
           title={t(asking.kind === 'flag' ? 'flag-title' : 'reviewed-title', {
             list: t(`list.${asking.list}`),
+            count: askedTexts.length,
           })}
           onClose={pending ? () => undefined : () => setAsking(null)}
           initialFocus={cancel}
@@ -194,16 +208,20 @@ export function FixedTextsSection({
                 onClick={() => setAsking(null)}
                 disabled={pending}
               >
-                {t('cancel')}
+                {t(nothing ? 'close' : 'cancel')}
               </Button>
-              <Button onClick={() => void run()} loading={pending}>
-                {t(asking.kind)}
-              </Button>
+              {nothing ? null : (
+                <Button onClick={() => void run()} loading={pending}>
+                  {t(asking.kind)}
+                </Button>
+              )}
             </>
           }
         >
           {asking.kind === 'flag' ? (
             <p>{t('flag-body', { count: asked?.translated ?? 0 })}</p>
+          ) : nothing ? (
+            <p>{t('nothing')}</p>
           ) : (
             <>
               <p>{t('reviewed-body')}</p>
@@ -214,7 +232,7 @@ export function FixedTextsSection({
               >
                 {askedTexts.map((text) => (
                   <li key={text.ref} className="wrap-anywhere">
-                    <span dir="auto" className="block">
+                    <span dir="auto" lang="en" className="block">
                       {text.original ?? text.ref}
                     </span>
                     <span dir="auto" lang={language} className="block">
@@ -225,7 +243,7 @@ export function FixedTextsSection({
               </ul>
             </>
           )}
-          {problem === null ? null : (
+          {problem === null || nothing ? null : (
             <div className="mt-3">
               <Banner tone="critical">{problem}</Banner>
             </div>
