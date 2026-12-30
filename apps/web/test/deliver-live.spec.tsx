@@ -355,9 +355,24 @@ describe('Deliver to modal with the live lookup', () => {
       screen.getAllByText(/We could not check delivery to this area just now/).length,
     ).toBeGreaterThan(0);
     expect(screen.queryByText(/We do not deliver/)).toBeNull();
-    expect(
-      screen.getByRole('button', { name: 'Confirm location' }).getAttribute('aria-disabled'),
-    ).toBe('true');
+    // Confirm does not take the place; it asks again.
+    const confirm = screen.getByRole('button', { name: 'Confirm location' });
+    expect(confirm.getAttribute('aria-disabled')).toBe('false');
+    const asked = deliveryAreaFor.mock.calls.length;
+    const press = () =>
+      act(async () => {
+        fireEvent.click(confirm);
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    await press();
+    expect(deliveryAreaFor.mock.calls.length).toBe(asked + 1);
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(document.cookie).not.toContain('sf-deliver-to=Kedron');
+    deliveryAreaFor.mockResolvedValue({ kind: 'in', region: 'QLD' });
+    await press();
+    expect(screen.getByText('We deliver to this area')).toBeTruthy();
+    await press();
+    expect(document.cookie).toContain('sf-deliver-to=Kedron|4031');
   });
 
   it('names no area in a "no" when the open areas are not known', async () => {

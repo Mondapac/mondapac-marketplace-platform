@@ -196,6 +196,8 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
   const unconfirmed = asksArea && answered === null;
   /** Not a "no": the check did not answer and nothing says the place is inside. */
   const unchecked = !inside && unconfirmed;
+  /** Confirm asks the API once more instead of confirming. */
+  const askAgain = unchecked && !pick.pending;
   const ready = inside && pick.place !== null && !pick.pending && !checking;
   const area = areaName ?? t('our-area');
   const outside = unchecked
@@ -290,15 +292,19 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     });
   };
   const postcodeMissing = typed.postcode.trim().length < AREA_CHECK_MIN;
-  // With a whole postcode it is the suburb that is empty, or not a name.
-  const suburbMissing = !typed.suburb.trim() || !postcodeMissing;
+  // Whole, but not something the header's cookie can hold (checked beside a name that is right).
+  const postcodeWrong =
+    !postcodeMissing &&
+    !deliverToOf(deliverToValue({ suburb: 'A', postcode: typed.postcode.trim() }));
+  // With a right postcode it is the suburb that is empty, or not a name.
+  const suburbMissing = !typed.suburb.trim() || !(postcodeMissing || postcodeWrong);
   const confirm = () => {
     if (byHand && !pick.place) {
       setTried(true);
       dialog.current?.querySelectorAll<HTMLElement>('.lmb input')[suburbMissing ? 0 : 1]?.focus();
       return;
     }
-    if (byHand && unchecked) {
+    if (askAgain) {
       setAreaAnswer(null);
       setAsks((n) => n + 1);
       return;
@@ -403,7 +409,9 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                     value={typed.postcode}
                     onText={(postcode) => typePlace({ ...typed, postcode })}
                     error={
-                      tried && !pick.place && postcodeMissing ? t('missing-postcode') : undefined
+                      tried && !pick.place && (postcodeMissing || postcodeWrong)
+                        ? t(postcodeWrong ? 'postcode-wrong' : 'missing-postcode')
+                        : undefined
                     }
                     required
                   />
@@ -540,7 +548,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
               </button>
               <button
                 className="btn"
-                aria-disabled={!ready && !(byHand && (unchecked || !pick.place))}
+                aria-disabled={!ready && !askAgain && !(byHand && !pick.place)}
                 aria-describedby={checking ? `${ids}-checking` : undefined}
                 {...(byHand
                   ? { type: 'submit', form: `${ids}-typed` }

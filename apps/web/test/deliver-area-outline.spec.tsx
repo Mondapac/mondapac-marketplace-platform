@@ -317,8 +317,14 @@ describe('the Deliver to modal with the API on and no address search', () => {
     fireEvent.click(confirm());
     expect(screen.getByText('Check the suburb name.')).toBeTruthy();
     expect(document.activeElement).toBe(box('Suburb'));
-    areaFor.mockResolvedValueOnce({ kind: 'failed' });
     await type('Suburb', 'Kedron');
+    await type('Postcode', '4031.');
+    expect(screen.getByText('Check the postcode.')).toBeTruthy();
+    expect(screen.queryByText('Check the suburb name.')).toBeNull();
+    fireEvent.click(confirm());
+    expect(document.activeElement).toBe(box('Postcode'));
+    areaFor.mockResolvedValueOnce({ kind: 'failed' });
+    await type('Postcode', '4031');
     expect(
       (await screen.findAllByText(/We could not check delivery to this area/)).length,
     ).toBeGreaterThan(0);
