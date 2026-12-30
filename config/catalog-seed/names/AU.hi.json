@@ -1,0 +1,2575 @@
+{
+ "market": "AU",
+ "language": "hi",
+ "model": "claude-opus-5-6",
+ "run": "fixed-lists-2026-12-30-v2",
+ "categories": {
+  "meat": {
+   "english": "Meat and poultry",
+   "name": "मांस और पोल्ट्री",
+   "englishDescription": "Fresh beef, lamb, goat and poultry from local butchers, by animal and cut.",
+   "description": "स्थानीय कसाइयों से ताज़ा बीफ़, लैंब, बकरे का मांस और पोल्ट्री, पशु और कट के अनुसार।"
+  },
+  "beef": {
+   "english": "Beef and veal",
+   "name": "बीफ़ और वील"
+  },
+  "beef-steaks": {
+   "english": "Beef steaks",
+   "name": "बीफ़ स्टेक"
+  },
+  "beef-roasts": {
+   "english": "Beef roasts",
+   "name": "बीफ़ रोस्ट"
+  },
+  "beef-mince-and-burgers": {
+   "english": "Beef mince and burgers",
+   "name": "बीफ़ कीमा और बर्गर"
+  },
+  "beef-diced-and-stir-fry": {
+   "english": "Diced beef and stir-fry",
+   "name": "बीफ़ के टुकड़े और स्टर-फ्राई"
+  },
+  "beef-ribs-and-bones": {
+   "english": "Beef ribs and bones",
+   "name": "बीफ़ की पसलियाँ और हड्डियाँ"
+  },
+  "beef-sausages": {
+   "english": "Beef sausages",
+   "name": "बीफ़ सॉसेज"
+  },
+  "lamb": {
+   "english": "Lamb and mutton",
+   "name": "लैंब और भेड़ का मांस"
+  },
+  "lamb-chops-and-cutlets": {
+   "english": "Lamb chops and cutlets",
+   "name": "लैंब चॉप और रिब कटलेट"
+  },
+  "lamb-leg-and-shoulder": {
+   "english": "Lamb leg and shoulder",
+   "name": "लैंब की टाँग और कंधा"
+  },
+  "minced-lamb": {
+   "english": "Minced lamb",
+   "name": "लैंब कीमा"
+  },
+  "diced-lamb": {
+   "english": "Diced lamb",
+   "name": "लैंब के टुकड़े"
+  },
+  "lamb-shanks-and-neck": {
+   "english": "Lamb shanks and neck",
+   "name": "लैंब शैंक और गर्दन"
+  },
+  "lamb-sausages": {
+   "english": "Lamb sausages",
+   "name": "लैंब सॉसेज"
+  },
+  "goat": {
+   "english": "Goat",
+   "name": "बकरे का मांस"
+  },
+  "goat-cuts": {
+   "english": "Goat cuts",
+   "name": "बकरे के मांस के टुकड़े"
+  },
+  "goat-mince": {
+   "english": "Goat mince",
+   "name": "बकरे का कीमा"
+  },
+  "chicken-and-poultry": {
+   "english": "Chicken and poultry",
+   "name": "चिकन और पोल्ट्री"
+  },
+  "whole-chickens-and-birds": {
+   "english": "Whole chickens and birds",
+   "name": "साबुत चिकन और पक्षी"
+  },
+  "chicken-breast-and-fillets": {
+   "english": "Chicken breast and fillets",
+   "name": "चिकन ब्रेस्ट और फ़िले"
+  },
+  "chicken-thighs": {
+   "english": "Chicken thighs",
+   "name": "चिकन थाई"
+  },
+  "chicken-wings-and-drumsticks": {
+   "english": "Chicken wings and drumsticks",
+   "name": "चिकन विंग और ड्रमस्टिक"
+  },
+  "chicken-mince": {
+   "english": "Chicken mince",
+   "name": "चिकन कीमा"
+  },
+  "duck-quail-and-turkey": {
+   "english": "Duck, quail and turkey",
+   "name": "बत्तख, बटेर और टर्की"
+  },
+  "offal": {
+   "english": "Offal",
+   "name": "अंदरूनी अंगों का मांस"
+  },
+  "liver": {
+   "english": "Liver",
+   "name": "कलेजी"
+  },
+  "heart-and-kidney": {
+   "english": "Heart and kidney",
+   "name": "दिल और गुर्दा"
+  },
+  "tongue-tripe-and-trotters": {
+   "english": "Tongue, tripe and trotters",
+   "name": "ज़बान, ओझड़ी और पाए"
+  },
+  "brain-and-other-offal": {
+   "english": "Brain and other offal",
+   "name": "भेजा और अन्य अंदरूनी अंग"
+  },
+  "bbq": {
+   "english": "Kebab, BBQ and marinated",
+   "name": "कबाब, बारबेक्यू और मैरिनेट किया हुआ"
+  },
+  "kebab-mince": {
+   "english": "Kebab mince",
+   "name": "कबाब का कीमा"
+  },
+  "skewers": {
+   "english": "Skewers",
+   "name": "सीख पर लगा मांस"
+  },
+  "marinated-meats": {
+   "english": "Marinated meats",
+   "name": "मैरिनेट किया हुआ मांस"
+  },
+  "bbq-packs": {
+   "english": "BBQ packs and meat boxes",
+   "name": "बारबेक्यू पैक और मांस के बॉक्स"
+  },
+  "seafood": {
+   "english": "Fish and seafood",
+   "name": "मछली और सीफ़ूड",
+   "englishDescription": "Fish, prawns and shellfish, fresh or frozen.",
+   "description": "मछली, झींगे और शेलफ़िश, ताज़ा या फ़्रोज़न।"
+  },
+  "fish": {
+   "english": "Fish",
+   "name": "मछली"
+  },
+  "fish-fillets": {
+   "english": "Fish fillets and portions",
+   "name": "मछली के फ़िले और टुकड़े"
+  },
+  "whole-fish": {
+   "english": "Whole fish",
+   "name": "साबुत मछली"
+  },
+  "smoked-and-cured-fish": {
+   "english": "Smoked and cured fish",
+   "name": "स्मोक्ड और नमक लगी मछली"
+  },
+  "prawns-and-shellfish": {
+   "english": "Prawns and shellfish",
+   "name": "झींगे और शेलफ़िश"
+  },
+  "prawns": {
+   "english": "Prawns",
+   "name": "झींगे"
+  },
+  "crab-and-lobster": {
+   "english": "Crab and lobster",
+   "name": "केकड़ा और लॉब्स्टर"
+  },
+  "mussels-clams-and-oysters": {
+   "english": "Mussels, clams and oysters",
+   "name": "मसल्स, क्लैम और ऑयस्टर"
+  },
+  "squid-and-octopus": {
+   "english": "Squid and octopus",
+   "name": "स्क्विड और ऑक्टोपस"
+  },
+  "seafood-mixes-and-prepared": {
+   "english": "Seafood mixes and prepared",
+   "name": "मिक्स सीफ़ूड और पकाने के लिए तैयार सीफ़ूड"
+  },
+  "marinara-mix": {
+   "english": "Marinara mix",
+   "name": "मरिनारा मिक्स (मिला-जुला सीफ़ूड)"
+  },
+  "crumbed-and-prepared-seafood": {
+   "english": "Crumbed and prepared seafood",
+   "name": "ब्रेडक्रंब लगा और पकाने के लिए तैयार सीफ़ूड"
+  },
+  "dairy": {
+   "english": "Dairy, eggs and fridge",
+   "name": "डेयरी, अंडे और फ़्रिज का सामान",
+   "englishDescription": "Milk, yoghurt, cheese, eggs and chilled foods.",
+   "description": "दूध, दही, चीज़, अंडे और ठंडे खाद्य पदार्थ।"
+  },
+  "milk": {
+   "english": "Milk and cream",
+   "name": "दूध और क्रीम"
+  },
+  "fresh-milk": {
+   "english": "Fresh milk",
+   "name": "ताज़ा दूध"
+  },
+  "cream": {
+   "english": "Cream",
+   "name": "क्रीम"
+  },
+  "dairy-drinks-and-doogh": {
+   "english": "Dairy drinks and doogh",
+   "name": "डेयरी पेय और दूग़"
+  },
+  "plant-based-milk": {
+   "english": "Plant-based milk",
+   "name": "पौधों से बना दूध"
+  },
+  "yoghurt": {
+   "english": "Yoghurt",
+   "name": "दही"
+  },
+  "plain-yoghurt": {
+   "english": "Plain yoghurt",
+   "name": "सादा दही"
+  },
+  "labneh": {
+   "english": "Labneh and strained yoghurt",
+   "name": "लबनेह और छना हुआ दही"
+  },
+  "flavoured-yoghurt": {
+   "english": "Flavoured yoghurt",
+   "name": "फ़्लेवर वाला दही"
+  },
+  "cheese": {
+   "english": "Cheese",
+   "name": "चीज़"
+  },
+  "white-cheese": {
+   "english": "White and brined cheese",
+   "name": "सफ़ेद और नमकीन पानी वाला चीज़"
+  },
+  "hard-cheese": {
+   "english": "Hard cheese",
+   "name": "हार्ड चीज़"
+  },
+  "soft-and-cream-cheese": {
+   "english": "Soft and cream cheese",
+   "name": "सॉफ़्ट और क्रीम चीज़"
+  },
+  "butter-ghee-and-spreads": {
+   "english": "Butter, ghee and spreads",
+   "name": "मक्खन, घी और स्प्रेड"
+  },
+  "butter": {
+   "english": "Butter",
+   "name": "मक्खन"
+  },
+  "ghee": {
+   "english": "Ghee",
+   "name": "घी"
+  },
+  "margarine": {
+   "english": "Margarine",
+   "name": "मार्जरीन"
+  },
+  "eggs": {
+   "english": "Eggs",
+   "name": "अंडे"
+  },
+  "chicken-eggs": {
+   "english": "Chicken eggs",
+   "name": "मुर्गी के अंडे"
+  },
+  "other-eggs": {
+   "english": "Other eggs",
+   "name": "अन्य अंडे"
+  },
+  "deli-and-chilled": {
+   "english": "Deli and chilled",
+   "name": "डेली और ठंडे खाद्य पदार्थ"
+  },
+  "deli-meats-and-smallgoods": {
+   "english": "Deli meats and smallgoods",
+   "name": "डेली मीट और तैयार मांस"
+  },
+  "dips-and-spreads": {
+   "english": "Dips and spreads",
+   "name": "डिप और स्प्रेड"
+  },
+  "chilled-ready-meals": {
+   "english": "Chilled ready meals",
+   "name": "ठंडा तैयार भोजन"
+  },
+  "chilled-soups": {
+   "english": "Chilled soups",
+   "name": "ठंडे रखे सूप"
+  },
+  "falafel-and-mezze": {
+   "english": "Falafel and mezze",
+   "name": "फ़लाफ़ल और मेज़े"
+  },
+  "tofu-and-plant-protein": {
+   "english": "Tofu and plant protein",
+   "name": "टोफ़ू और प्लांट प्रोटीन"
+  },
+  "produce": {
+   "english": "Fruit and vegetables",
+   "name": "फल और सब्ज़ियाँ",
+   "englishDescription": "Fresh fruit, vegetables and herbs, sold each, by the bunch or by weight.",
+   "description": "ताज़े फल, सब्ज़ियाँ और हर्ब, प्रति नग, गुच्छे या वज़न के हिसाब से।"
+  },
+  "fruit": {
+   "english": "Fruit",
+   "name": "फल"
+  },
+  "apples-and-pears": {
+   "english": "Apples and pears",
+   "name": "सेब और नाशपाती"
+  },
+  "citrus": {
+   "english": "Citrus",
+   "name": "खट्टे फल"
+  },
+  "stone-fruit": {
+   "english": "Stone fruit",
+   "name": "गुठली वाले फल"
+  },
+  "berries-and-grapes": {
+   "english": "Berries and grapes",
+   "name": "बेरी और अंगूर"
+  },
+  "tropical-fruit": {
+   "english": "Tropical fruit",
+   "name": "उष्णकटिबंधीय फल"
+  },
+  "melons": {
+   "english": "Melons",
+   "name": "खरबूज़ा और तरबूज़"
+  },
+  "vegetables": {
+   "english": "Vegetables",
+   "name": "सब्ज़ियाँ"
+  },
+  "leafy-greens-and-salad": {
+   "english": "Leafy greens and salad",
+   "name": "पत्तेदार सब्ज़ियाँ और सलाद"
+  },
+  "root-vegetables": {
+   "english": "Root vegetables",
+   "name": "जड़ वाली सब्ज़ियाँ"
+  },
+  "onions-and-garlic": {
+   "english": "Onions and garlic",
+   "name": "प्याज़ और लहसुन"
+  },
+  "tomatoes-cucumbers-and-capsicum": {
+   "english": "Tomatoes, cucumbers and capsicum",
+   "name": "टमाटर, खीरा और शिमला मिर्च"
+  },
+  "mushrooms": {
+   "english": "Mushrooms",
+   "name": "मशरूम"
+  },
+  "other-vegetables": {
+   "english": "Other vegetables",
+   "name": "अन्य सब्ज़ियाँ"
+  },
+  "herbs": {
+   "english": "Fresh herbs",
+   "name": "ताज़े हर्ब"
+  },
+  "fresh-herbs": {
+   "english": "Herb bunches",
+   "name": "हर्ब के गुच्छे"
+  },
+  "mixed-herbs-sabzi": {
+   "english": "Mixed herbs (sabzi)",
+   "name": "मिले-जुले हर्ब (ईरानी सब्ज़ी)"
+  },
+  "prepared-produce": {
+   "english": "Prepared produce",
+   "name": "तैयार फल और सब्ज़ियाँ"
+  },
+  "pre-cut-and-salad-kits": {
+   "english": "Pre-cut and salad kits",
+   "name": "कटी सब्ज़ियाँ और सलाद किट"
+  },
+  "bakery": {
+   "english": "Bakery",
+   "name": "बेकरी",
+   "englishDescription": "Bread, flatbread, cakes and pastries.",
+   "description": "ब्रेड, फ़्लैटब्रेड, केक और पेस्ट्री।"
+  },
+  "bread": {
+   "english": "Bread",
+   "name": "ब्रेड"
+  },
+  "loaves": {
+   "english": "Loaves and sliced bread",
+   "name": "साबुत और कटी हुई ब्रेड"
+  },
+  "turkish-and-pide": {
+   "english": "Turkish bread and pide",
+   "name": "तुर्की ब्रेड और पीदे"
+  },
+  "rolls-and-buns": {
+   "english": "Rolls and buns",
+   "name": "रोल और बन"
+  },
+  "wraps-and-flatbread": {
+   "english": "Wraps and flatbread",
+   "name": "रैप और फ़्लैटब्रेड"
+  },
+  "flatbread": {
+   "english": "Flatbread",
+   "name": "फ़्लैटब्रेड"
+  },
+  "wraps": {
+   "english": "Wraps",
+   "name": "रैप"
+  },
+  "pastries": {
+   "english": "Pastries",
+   "name": "पेस्ट्री"
+  },
+  "croissants": {
+   "english": "Croissants",
+   "name": "क्रोसाँ"
+  },
+  "savoury-pastries": {
+   "english": "Savoury pastries",
+   "name": "नमकीन पेस्ट्री"
+  },
+  "sweet-pastries": {
+   "english": "Sweet pastries",
+   "name": "मीठी पेस्ट्री"
+  },
+  "cakes-and-slices": {
+   "english": "Cakes and slices",
+   "name": "केक और स्लाइस मिठाई"
+  },
+  "cakes": {
+   "english": "Cakes",
+   "name": "केक"
+  },
+  "cookies-and-slices": {
+   "english": "Cookies and slices",
+   "name": "कुकी और स्लाइस मिठाई"
+  },
+  "pantry": {
+   "english": "Pantry",
+   "name": "राशन",
+   "englishDescription": "Rice, grains, legumes, spices, sauces and other shelf-stable foods.",
+   "description": "चावल, अनाज, दालें, मसाले, सॉस और लंबे समय तक चलने वाले अन्य खाद्य पदार्थ।"
+  },
+  "rice-and-grains": {
+   "english": "Rice and grains",
+   "name": "चावल और अनाज"
+  },
+  "rice": {
+   "english": "Rice",
+   "name": "चावल"
+  },
+  "basmati-rice": {
+   "english": "Basmati rice",
+   "name": "बासमती चावल"
+  },
+  "sella-rice": {
+   "english": "Sella rice",
+   "name": "सेला चावल"
+  },
+  "jasmine-rice": {
+   "english": "Jasmine rice",
+   "name": "जैस्मिन चावल"
+  },
+  "other-rice": {
+   "english": "Other rice",
+   "name": "अन्य चावल"
+  },
+  "couscous-and-grains": {
+   "english": "Couscous and grains",
+   "name": "कुसकुस और अनाज"
+  },
+  "legumes-and-pulses": {
+   "english": "Legumes and pulses",
+   "name": "दालें और फलियाँ"
+  },
+  "lentils": {
+   "english": "Lentils",
+   "name": "मसूर"
+  },
+  "chickpeas": {
+   "english": "Chickpeas",
+   "name": "काबुली चना"
+  },
+  "dried-beans": {
+   "english": "Dried beans",
+   "name": "सूखी फलियाँ"
+  },
+  "split-peas": {
+   "english": "Split peas",
+   "name": "दली हुई मटर"
+  },
+  "pasta-and-noodles": {
+   "english": "Pasta and noodles",
+   "name": "पास्ता और नूडल्स"
+  },
+  "pasta": {
+   "english": "Pasta",
+   "name": "पास्ता"
+  },
+  "noodles": {
+   "english": "Noodles",
+   "name": "नूडल्स"
+  },
+  "flour-and-baking": {
+   "english": "Flour and baking",
+   "name": "आटा और बेकिंग"
+  },
+  "flour-and-semolina": {
+   "english": "Flour and semolina",
+   "name": "आटा और सूजी"
+  },
+  "sugar-and-sweeteners": {
+   "english": "Sugar and sweeteners",
+   "name": "चीनी और स्वीटनर"
+  },
+  "baking-ingredients": {
+   "english": "Baking ingredients and flower waters",
+   "name": "बेकिंग सामग्री और फूलों का अर्क"
+  },
+  "oils-and-vinegars": {
+   "english": "Oils and vinegars",
+   "name": "तेल और सिरका"
+  },
+  "oils": {
+   "english": "Cooking oils",
+   "name": "खाना पकाने के तेल"
+  },
+  "olive-oil": {
+   "english": "Olive oil",
+   "name": "जैतून का तेल"
+  },
+  "vinegar": {
+   "english": "Vinegar",
+   "name": "सिरका"
+  },
+  "spices-and-seasonings": {
+   "english": "Herbs, spices and seasonings",
+   "name": "हर्ब, मसाले और सीज़निंग"
+  },
+  "single-spices": {
+   "english": "Spices",
+   "name": "मसाले"
+  },
+  "dried-herbs": {
+   "english": "Dried herbs",
+   "name": "सूखे हर्ब"
+  },
+  "saffron-threads-and-powder": {
+   "english": "Saffron",
+   "name": "केसर"
+  },
+  "spice-mixes": {
+   "english": "Spice blends",
+   "name": "मसाला मिश्रण"
+  },
+  "sauces-pastes-and-pickles": {
+   "english": "Sauces, pastes and pickles",
+   "name": "सॉस, पेस्ट और अचार"
+  },
+  "tomato-paste": {
+   "english": "Tomato paste",
+   "name": "टमाटर पेस्ट"
+  },
+  "sauces-and-condiments": {
+   "english": "Sauces, molasses and condiments",
+   "name": "सॉस, शीरा और चटनी"
+  },
+  "pickles-and-olives": {
+   "english": "Pickles and olives",
+   "name": "अचार और जैतून"
+  },
+  "canned-goods": {
+   "english": "Canned goods",
+   "name": "डिब्बाबंद खाद्य पदार्थ"
+  },
+  "canned-beans": {
+   "english": "Canned beans",
+   "name": "डिब्बाबंद बीन्स"
+  },
+  "canned-tomatoes": {
+   "english": "Canned tomatoes",
+   "name": "डिब्बाबंद टमाटर"
+  },
+  "coconut-milk": {
+   "english": "Coconut milk and cream",
+   "name": "नारियल का दूध और क्रीम"
+  },
+  "canned-fish-and-meat": {
+   "english": "Canned fish and meat",
+   "name": "डिब्बाबंद मछली और मांस"
+  },
+  "other-canned-food": {
+   "english": "Other canned food",
+   "name": "अन्य डिब्बाबंद खाद्य पदार्थ"
+  },
+  "honey-and-spreads": {
+   "english": "Honey and spreads",
+   "name": "शहद और स्प्रेड"
+  },
+  "honey": {
+   "english": "Honey",
+   "name": "शहद"
+  },
+  "jams-and-syrups": {
+   "english": "Jams and syrups",
+   "name": "जैम और सिरप"
+  },
+  "tahini-and-halva": {
+   "english": "Tahini and halva",
+   "name": "ताहिनी और हलवा"
+  },
+  "nuts-and-dried-fruit": {
+   "english": "Nuts and dried fruit",
+   "name": "नट्स और सूखे फल"
+  },
+  "nuts": {
+   "english": "Nuts",
+   "name": "नट्स"
+  },
+  "seeds": {
+   "english": "Seeds",
+   "name": "बीज"
+  },
+  "dates": {
+   "english": "Dates",
+   "name": "खजूर"
+  },
+  "dried-fruit": {
+   "english": "Dried fruit",
+   "name": "सूखे फल"
+  },
+  "drinks": {
+   "english": "Drinks",
+   "name": "पेय",
+   "englishDescription": "Tea, coffee, juice and soft drinks.",
+   "description": "चाय, कॉफ़ी, जूस और सॉफ़्ट ड्रिंक।"
+  },
+  "tea-and-coffee": {
+   "english": "Tea and coffee",
+   "name": "चाय और कॉफ़ी"
+  },
+  "tea": {
+   "english": "Tea",
+   "name": "चाय"
+  },
+  "herbal-tea": {
+   "english": "Herbal tea",
+   "name": "हर्बल चाय"
+  },
+  "coffee": {
+   "english": "Coffee",
+   "name": "कॉफ़ी"
+  },
+  "juice": {
+   "english": "Juice",
+   "name": "जूस"
+  },
+  "fresh-juice": {
+   "english": "Fresh juice",
+   "name": "ताज़ा जूस"
+  },
+  "nectars": {
+   "english": "Nectars and long-life juice",
+   "name": "नेक्टर और लंबे समय तक चलने वाला जूस"
+  },
+  "soft-drinks": {
+   "english": "Soft drinks and cordials",
+   "name": "सॉफ़्ट ड्रिंक और शरबत"
+  },
+  "sodas": {
+   "english": "Sodas",
+   "name": "सोडा ड्रिंक"
+  },
+  "cordials-and-syrups": {
+   "english": "Cordials and syrups",
+   "name": "शरबत और सिरप"
+  },
+  "water": {
+   "english": "Water",
+   "name": "पानी"
+  },
+  "still-water": {
+   "english": "Still water",
+   "name": "सादा पानी"
+  },
+  "sparkling-water": {
+   "english": "Sparkling water",
+   "name": "स्पार्कलिंग पानी"
+  },
+  "freezer": {
+   "english": "Freezer",
+   "name": "फ़्रोज़न",
+   "englishDescription": "Frozen meals, frozen vegetables, pastry and ice cream. Frozen meat and seafood stay in their own categories.",
+   "description": "फ़्रोज़न भोजन, फ़्रोज़न सब्ज़ियाँ, पेस्ट्री का आटा और आइसक्रीम। फ़्रोज़न मांस और सीफ़ूड अपनी-अपनी श्रेणियों में ही रहते हैं।"
+  },
+  "frozen-meals-and-pastry": {
+   "english": "Frozen meals and pastry",
+   "name": "फ़्रोज़न भोजन और पेस्ट्री"
+  },
+  "frozen-ready-meals": {
+   "english": "Frozen meals",
+   "name": "फ़्रोज़न भोजन"
+  },
+  "frozen-pastry-and-bread": {
+   "english": "Frozen pastry and bread",
+   "name": "फ़्रोज़न पेस्ट्री और ब्रेड"
+  },
+  "frozen-produce-and-desserts": {
+   "english": "Frozen produce and desserts",
+   "name": "फ़्रोज़न फल-सब्ज़ियाँ और डेज़र्ट"
+  },
+  "frozen-vegetables": {
+   "english": "Frozen vegetables",
+   "name": "फ़्रोज़न सब्ज़ियाँ"
+  },
+  "frozen-fruit": {
+   "english": "Frozen fruit",
+   "name": "फ़्रोज़न फल"
+  },
+  "ice-cream-and-desserts": {
+   "english": "Ice cream and desserts",
+   "name": "आइसक्रीम और डेज़र्ट"
+  },
+  "sweets-and-snacks": {
+   "english": "Snacks and sweets",
+   "name": "स्नैक्स और मिठाइयाँ",
+   "englishDescription": "Chips, crackers, biscuits, chocolate and traditional sweets.",
+   "description": "चिप्स, क्रैकर, बिस्कुट, चॉकलेट और पारंपरिक मिठाइयाँ।"
+  },
+  "traditional-sweets": {
+   "english": "Traditional sweets",
+   "name": "पारंपरिक मिठाइयाँ"
+  },
+  "packaged-baklava-and-pastry-sweets": {
+   "english": "Baklava and pastry sweets",
+   "name": "बकलावा और पेस्ट्री मिठाइयाँ"
+  },
+  "nougat-and-turkish-delight": {
+   "english": "Nougat and Turkish delight",
+   "name": "नूगा और टर्किश डिलाइट"
+  },
+  "chocolate": {
+   "english": "Chocolate and confectionery",
+   "name": "चॉकलेट और टॉफ़ी"
+  },
+  "chocolate-blocks": {
+   "english": "Chocolate blocks and bars",
+   "name": "चॉकलेट ब्लॉक और बार"
+  },
+  "lollies-and-confectionery": {
+   "english": "Lollies and confectionery",
+   "name": "टॉफ़ी और कैंडी"
+  },
+  "biscuits": {
+   "english": "Biscuits",
+   "name": "बिस्कुट"
+  },
+  "sweet-biscuits": {
+   "english": "Sweet biscuits",
+   "name": "मीठे बिस्कुट"
+  },
+  "savoury-biscuits": {
+   "english": "Savoury biscuits",
+   "name": "नमकीन बिस्कुट"
+  },
+  "chips-and-crackers": {
+   "english": "Chips and crackers",
+   "name": "चिप्स और क्रैकर"
+  },
+  "chips": {
+   "english": "Chips",
+   "name": "चिप्स"
+  },
+  "crackers-and-puffs": {
+   "english": "Crackers and puffs",
+   "name": "क्रैकर और पफ़"
+  },
+  "household": {
+   "english": "Household",
+   "name": "घरेलू सामान",
+   "englishDescription": "Cleaning products, kitchenware and household essentials.",
+   "description": "सफ़ाई के उत्पाद, रसोई का सामान और घर की ज़रूरी चीज़ें।"
+  },
+  "cleaning": {
+   "english": "Cleaning",
+   "name": "सफ़ाई"
+  },
+  "dishwashing": {
+   "english": "Dishwashing",
+   "name": "बर्तन धोना"
+  },
+  "laundry": {
+   "english": "Laundry",
+   "name": "कपड़े धोना"
+  },
+  "surface-cleaners": {
+   "english": "Surface cleaners",
+   "name": "सतह साफ़ करने वाले क्लीनर"
+  },
+  "kitchenware": {
+   "english": "Kitchenware",
+   "name": "रसोई का सामान"
+  },
+  "glassware": {
+   "english": "Glassware and tea glasses",
+   "name": "काँच के बर्तन और चाय के गिलास"
+  },
+  "cookware": {
+   "english": "Cookware",
+   "name": "खाना पकाने के बर्तन"
+  },
+  "food-storage-and-wraps": {
+   "english": "Food storage and wraps",
+   "name": "खाना रखने के डिब्बे और रैप"
+  },
+  "paper-and-disposables": {
+   "english": "Paper and disposables",
+   "name": "काग़ज़ और डिस्पोज़ेबल"
+  },
+  "paper-towels-and-tissues": {
+   "english": "Paper towels and tissues",
+   "name": "पेपर टॉवल और टिशू"
+  },
+  "disposable-tableware": {
+   "english": "Disposable tableware",
+   "name": "डिस्पोज़ेबल बर्तन"
+  }
+ },
+ "attributes": {
+  "brand": {
+   "english": "Brand",
+   "name": "ब्रांड"
+  },
+  "country-of-origin": {
+   "english": "Country of origin",
+   "name": "मूल देश"
+  },
+  "manufacturer": {
+   "english": "Manufacturer or responsible party",
+   "name": "निर्माता या ज़िम्मेदार पक्ष"
+  },
+  "pack-size": {
+   "english": "Pack size",
+   "name": "पैक का आकार"
+  },
+  "food-diet": {
+   "english": "Diet (declared by the seller)",
+   "name": "आहार (विक्रेता की घोषणा के अनुसार)"
+  },
+  "food-contains": {
+   "english": "Contains",
+   "name": "इसमें है"
+  },
+  "food-may-contain": {
+   "english": "May contain",
+   "name": "इसमें हो सकता है"
+  },
+  "food-allergen-statement-complete": {
+   "english": "Allergen statement complete",
+   "name": "एलर्जेन की जानकारी पूरी है"
+  },
+  "food-ingredients": {
+   "english": "Ingredients (as printed on the pack)",
+   "name": "सामग्री (जैसी पैक पर छपी है)"
+  },
+  "food-nutrition-basis": {
+   "english": "Nutrition basis",
+   "name": "पोषण का आधार"
+  },
+  "food-energy": {
+   "english": "Energy (kJ per 100 g or 100 mL)",
+   "name": "ऊर्जा (kJ प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-protein": {
+   "english": "Protein (g per 100 g or 100 mL)",
+   "name": "प्रोटीन (ग्राम प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-fat-total": {
+   "english": "Fat, total (g per 100 g or 100 mL)",
+   "name": "कुल वसा (ग्राम प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-fat-saturated": {
+   "english": "Fat, saturated (g per 100 g or 100 mL)",
+   "name": "संतृप्त वसा (ग्राम प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-carbohydrate": {
+   "english": "Carbohydrate (g per 100 g or 100 mL)",
+   "name": "कार्बोहाइड्रेट (ग्राम प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-sugars": {
+   "english": "Sugars (g per 100 g or 100 mL)",
+   "name": "शर्करा (ग्राम प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-sodium": {
+   "english": "Sodium (mg per 100 g or 100 mL)",
+   "name": "सोडियम (मिग्रा प्रति 100 ग्राम या 100 मिली)"
+  },
+  "food-serving-size": {
+   "english": "Serving size (g or mL, as the basis)",
+   "name": "सर्विंग का आकार (ग्राम या मिली, आधार के अनुसार)"
+  },
+  "food-shelf-life-days": {
+   "english": "Shelf life (days, as stored at the temperature on the pack)",
+   "name": "शेल्फ़ लाइफ़ (दिन, पैक पर लिखे तापमान पर रखने पर)"
+  },
+  "volume": {
+   "english": "Volume",
+   "name": "मात्रा (आयतन)"
+  },
+  "storage": {
+   "english": "Storage",
+   "name": "भंडारण"
+  },
+  "flavour": {
+   "english": "Flavour",
+   "name": "फ़्लेवर"
+  },
+  "australian-ingredients-percent": {
+   "english": "Australian ingredients (%)",
+   "name": "ऑस्ट्रेलियाई सामग्री (%)"
+  },
+  "previously-frozen": {
+   "english": "Previously frozen",
+   "name": "पहले फ़्रोज़न किया गया"
+  },
+  "species": {
+   "english": "Meat type",
+   "name": "मांस का प्रकार"
+  },
+  "cut": {
+   "english": "Cut",
+   "name": "कट"
+  },
+  "bone": {
+   "english": "Bone",
+   "name": "हड्डी"
+  },
+  "fat-trim": {
+   "english": "Fat trim",
+   "name": "चर्बी की छँटाई"
+  },
+  "preparation": {
+   "english": "Preparation",
+   "name": "तैयारी"
+  },
+  "seafood-species": {
+   "english": "Species",
+   "name": "प्रजाति"
+  },
+  "wild-or-farmed": {
+   "english": "Wild caught or farmed",
+   "name": "प्राकृतिक रूप से पकड़ा गया या पाला गया"
+  },
+  "catch-area": {
+   "english": "Catch or farm area",
+   "name": "पकड़ने या पालने का क्षेत्र"
+  },
+  "seafood-preparation": {
+   "english": "Preparation",
+   "name": "तैयारी"
+  },
+  "farming-system": {
+   "english": "Farming system",
+   "name": "पालन का तरीका"
+  },
+  "stocking-density": {
+   "english": "Outdoor stocking density (hens per hectare)",
+   "name": "बाहरी क्षेत्र में घनत्व (मुर्गियाँ प्रति हेक्टेयर)"
+  },
+  "egg-size": {
+   "english": "Egg size",
+   "name": "अंडे का आकार"
+  },
+  "eggs-per-pack": {
+   "english": "Eggs per pack",
+   "name": "प्रति पैक अंडे"
+  },
+  "milk-source": {
+   "english": "Milk source",
+   "name": "दूध का स्रोत"
+  },
+  "fat-content": {
+   "english": "Fat content",
+   "name": "वसा की मात्रा"
+  },
+  "rennet-type": {
+   "english": "Rennet type",
+   "name": "रेनेट का प्रकार"
+  },
+  "variety": {
+   "english": "Variety",
+   "name": "किस्म"
+  },
+  "grade": {
+   "english": "Grade",
+   "name": "ग्रेड"
+  },
+  "sold-unit": {
+   "english": "Sold by",
+   "name": "बिक्री की इकाई"
+  },
+  "baked-daily": {
+   "english": "Baked daily",
+   "name": "रोज़ बेक किया जाता है"
+  },
+  "slicing": {
+   "english": "Slicing",
+   "name": "स्लाइस करना"
+  },
+  "material": {
+   "english": "Material",
+   "name": "सामग्री (किससे बना है)"
+  }
+ },
+ "values": {
+  "country-of-origin": {
+   "ad": {
+    "label": "एंडोरा"
+   },
+   "ae": {
+    "label": "संयुक्त अरब अमीरात"
+   },
+   "af": {
+    "label": "अफ़गानिस्तान"
+   },
+   "ag": {
+    "label": "एंटिगुआ और बरबुडा"
+   },
+   "ai": {
+    "label": "एंग्विला"
+   },
+   "al": {
+    "label": "अल्बानिया"
+   },
+   "am": {
+    "label": "आर्मेनिया"
+   },
+   "ao": {
+    "label": "अंगोला"
+   },
+   "aq": {
+    "label": "अंटार्कटिका"
+   },
+   "ar": {
+    "label": "अर्जेंटीना"
+   },
+   "as": {
+    "label": "अमेरिकी समोआ"
+   },
+   "at": {
+    "label": "ऑस्ट्रिया"
+   },
+   "au": {
+    "label": "ऑस्ट्रेलिया"
+   },
+   "aw": {
+    "label": "अरूबा"
+   },
+   "ax": {
+    "label": "एलैंड द्वीपसमूह"
+   },
+   "az": {
+    "label": "अज़रबैजान"
+   },
+   "ba": {
+    "label": "बोस्निया और हर्ज़ेगोविना"
+   },
+   "bb": {
+    "label": "बारबाडोस"
+   },
+   "bd": {
+    "label": "बांग्लादेश"
+   },
+   "be": {
+    "label": "बेल्जियम"
+   },
+   "bf": {
+    "label": "बुर्किना फ़ासो"
+   },
+   "bg": {
+    "label": "बुल्गारिया"
+   },
+   "bh": {
+    "label": "बहरीन"
+   },
+   "bi": {
+    "label": "बुरुंडी"
+   },
+   "bj": {
+    "label": "बेनिन"
+   },
+   "bl": {
+    "label": "सेंट बार्थेलेमी"
+   },
+   "bm": {
+    "label": "बरमूडा"
+   },
+   "bn": {
+    "label": "ब्रूनेई"
+   },
+   "bo": {
+    "label": "बोलीविया"
+   },
+   "bq": {
+    "label": "कैरिबियन नीदरलैंड"
+   },
+   "br": {
+    "label": "ब्राज़ील"
+   },
+   "bs": {
+    "label": "बहामास"
+   },
+   "bt": {
+    "label": "भूटान"
+   },
+   "bv": {
+    "label": "बोवेत द्वीप"
+   },
+   "bw": {
+    "label": "बोत्स्वाना"
+   },
+   "by": {
+    "label": "बेलारूस"
+   },
+   "bz": {
+    "label": "बेलीज़"
+   },
+   "ca": {
+    "label": "कनाडा"
+   },
+   "cc": {
+    "label": "कोकोस (कीलिंग) द्वीपसमूह"
+   },
+   "cd": {
+    "label": "कांगो - किंशासा"
+   },
+   "cf": {
+    "label": "मध्य अफ़्रीकी गणराज्य"
+   },
+   "cg": {
+    "label": "कांगो – ब्राज़ाविल"
+   },
+   "ch": {
+    "label": "स्विट्ज़रलैंड"
+   },
+   "ci": {
+    "label": "कोत दिवुआर"
+   },
+   "ck": {
+    "label": "कुक द्वीपसमूह"
+   },
+   "cl": {
+    "label": "चिली"
+   },
+   "cm": {
+    "label": "कैमरून"
+   },
+   "cn": {
+    "label": "चीन"
+   },
+   "co": {
+    "label": "कोलंबिया"
+   },
+   "cr": {
+    "label": "कोस्टारिका"
+   },
+   "cu": {
+    "label": "क्यूबा"
+   },
+   "cv": {
+    "label": "केप वर्ड"
+   },
+   "cw": {
+    "label": "कुरासाओ"
+   },
+   "cx": {
+    "label": "क्रिसमस द्वीप"
+   },
+   "cy": {
+    "label": "साइप्रस"
+   },
+   "cz": {
+    "label": "चेकिया"
+   },
+   "de": {
+    "label": "जर्मनी"
+   },
+   "dj": {
+    "label": "जिबूती"
+   },
+   "dk": {
+    "label": "डेनमार्क"
+   },
+   "dm": {
+    "label": "डोमिनिका"
+   },
+   "do": {
+    "label": "डोमिनिकन गणराज्य"
+   },
+   "dz": {
+    "label": "अल्जीरिया"
+   },
+   "ec": {
+    "label": "इक्वाडोर"
+   },
+   "ee": {
+    "label": "एस्टोनिया"
+   },
+   "eg": {
+    "label": "मिस्र"
+   },
+   "eh": {
+    "label": "पश्चिमी सहारा"
+   },
+   "er": {
+    "label": "इरिट्रिया"
+   },
+   "es": {
+    "label": "स्पेन"
+   },
+   "et": {
+    "label": "इथियोपिया"
+   },
+   "fi": {
+    "label": "फ़िनलैंड"
+   },
+   "fj": {
+    "label": "फ़िजी"
+   },
+   "fk": {
+    "label": "फ़ॉकलैंड द्वीपसमूह"
+   },
+   "fm": {
+    "label": "माइक्रोनेशिया"
+   },
+   "fo": {
+    "label": "फ़ेरो द्वीपसमूह"
+   },
+   "fr": {
+    "label": "फ़्रांस"
+   },
+   "ga": {
+    "label": "गैबॉन"
+   },
+   "gb": {
+    "label": "यूनाइटेड किंगडम"
+   },
+   "gd": {
+    "label": "ग्रेनाडा"
+   },
+   "ge": {
+    "label": "जॉर्जिया"
+   },
+   "gf": {
+    "label": "फ़्रेंच गुयाना"
+   },
+   "gg": {
+    "label": "गर्नसी"
+   },
+   "gh": {
+    "label": "घाना"
+   },
+   "gi": {
+    "label": "जिब्राल्टर"
+   },
+   "gl": {
+    "label": "ग्रीनलैंड"
+   },
+   "gm": {
+    "label": "गाम्बिया"
+   },
+   "gn": {
+    "label": "गिनी"
+   },
+   "gp": {
+    "label": "ग्वाडेलूप"
+   },
+   "gq": {
+    "label": "इक्वेटोरियल गिनी"
+   },
+   "gr": {
+    "label": "यूनान"
+   },
+   "gs": {
+    "label": "दक्षिण जॉर्जिया और दक्षिण सैंडविच द्वीपसमूह"
+   },
+   "gt": {
+    "label": "ग्वाटेमाला"
+   },
+   "gu": {
+    "label": "गुआम"
+   },
+   "gw": {
+    "label": "गिनी-बिसाउ"
+   },
+   "gy": {
+    "label": "गुयाना"
+   },
+   "hk": {
+    "label": "हाँग काँग (चीन विशेष प्रशासनिक क्षेत्र)"
+   },
+   "hm": {
+    "label": "हर्ड द्वीप और मैकडोनॉल्ड द्वीपसमूह"
+   },
+   "hn": {
+    "label": "होंडूरास"
+   },
+   "hr": {
+    "label": "क्रोएशिया"
+   },
+   "ht": {
+    "label": "हैती"
+   },
+   "hu": {
+    "label": "हंगरी"
+   },
+   "id": {
+    "label": "इंडोनेशिया"
+   },
+   "ie": {
+    "label": "आयरलैंड"
+   },
+   "il": {
+    "label": "इज़राइल"
+   },
+   "im": {
+    "label": "आइल ऑफ़ मैन"
+   },
+   "in": {
+    "label": "भारत"
+   },
+   "io": {
+    "label": "ब्रिटिश हिंद महासागरीय क्षेत्र"
+   },
+   "iq": {
+    "label": "इराक"
+   },
+   "ir": {
+    "label": "ईरान"
+   },
+   "is": {
+    "label": "आइसलैंड"
+   },
+   "it": {
+    "label": "इटली"
+   },
+   "je": {
+    "label": "जर्सी"
+   },
+   "jm": {
+    "label": "जमैका"
+   },
+   "jo": {
+    "label": "जॉर्डन"
+   },
+   "jp": {
+    "label": "जापान"
+   },
+   "ke": {
+    "label": "केन्या"
+   },
+   "kg": {
+    "label": "किर्गिज़स्तान"
+   },
+   "kh": {
+    "label": "कंबोडिया"
+   },
+   "ki": {
+    "label": "किरिबाती"
+   },
+   "km": {
+    "label": "कोमोरोस"
+   },
+   "kn": {
+    "label": "सेंट किट्स और नेविस"
+   },
+   "kp": {
+    "label": "उत्तर कोरिया"
+   },
+   "kr": {
+    "label": "दक्षिण कोरिया"
+   },
+   "kw": {
+    "label": "कुवैत"
+   },
+   "ky": {
+    "label": "कैमेन द्वीपसमूह"
+   },
+   "kz": {
+    "label": "कज़ाखस्तान"
+   },
+   "la": {
+    "label": "लाओस"
+   },
+   "lb": {
+    "label": "लेबनान"
+   },
+   "lc": {
+    "label": "सेंट लूसिया"
+   },
+   "li": {
+    "label": "लिचेंस्टीन"
+   },
+   "lk": {
+    "label": "श्रीलंका"
+   },
+   "lr": {
+    "label": "लाइबेरिया"
+   },
+   "ls": {
+    "label": "लेसोथो"
+   },
+   "lt": {
+    "label": "लिथुआनिया"
+   },
+   "lu": {
+    "label": "लग्ज़मबर्ग"
+   },
+   "lv": {
+    "label": "लातविया"
+   },
+   "ly": {
+    "label": "लीबिया"
+   },
+   "ma": {
+    "label": "मोरक्को"
+   },
+   "mc": {
+    "label": "मोनाको"
+   },
+   "md": {
+    "label": "मॉल्डोवा"
+   },
+   "me": {
+    "label": "मोंटेनेग्रो"
+   },
+   "mf": {
+    "label": "सेंट मार्टिन"
+   },
+   "mg": {
+    "label": "मेडागास्कर"
+   },
+   "mh": {
+    "label": "मार्शल द्वीपसमूह"
+   },
+   "mk": {
+    "label": "उत्तरी मकदूनिया"
+   },
+   "ml": {
+    "label": "माली"
+   },
+   "mm": {
+    "label": "म्यांमार (बर्मा)"
+   },
+   "mn": {
+    "label": "मंगोलिया"
+   },
+   "mo": {
+    "label": "मकाऊ (विशेष प्रशासनिक क्षेत्र चीन)"
+   },
+   "mp": {
+    "label": "उत्तरी मारियाना द्वीपसमूह"
+   },
+   "mq": {
+    "label": "मार्टीनिक"
+   },
+   "mr": {
+    "label": "मॉरिटानिया"
+   },
+   "ms": {
+    "label": "मोंटसेरात"
+   },
+   "mt": {
+    "label": "माल्टा"
+   },
+   "mu": {
+    "label": "मॉरीशस"
+   },
+   "mv": {
+    "label": "मालदीव"
+   },
+   "mw": {
+    "label": "मलावी"
+   },
+   "mx": {
+    "label": "मैक्सिको"
+   },
+   "my": {
+    "label": "मलेशिया"
+   },
+   "mz": {
+    "label": "मोज़ांबिक"
+   },
+   "na": {
+    "label": "नामीबिया"
+   },
+   "nc": {
+    "label": "न्यू कैलेडोनिया"
+   },
+   "ne": {
+    "label": "नाइजर"
+   },
+   "nf": {
+    "label": "नॉरफ़ॉक द्वीप"
+   },
+   "ng": {
+    "label": "नाइजीरिया"
+   },
+   "ni": {
+    "label": "निकारागुआ"
+   },
+   "nl": {
+    "label": "नीदरलैंड"
+   },
+   "no": {
+    "label": "नॉर्वे"
+   },
+   "np": {
+    "label": "नेपाल"
+   },
+   "nr": {
+    "label": "नाउरु"
+   },
+   "nu": {
+    "label": "नीयू"
+   },
+   "nz": {
+    "label": "न्यूज़ीलैंड"
+   },
+   "om": {
+    "label": "ओमान"
+   },
+   "pa": {
+    "label": "पनामा"
+   },
+   "pe": {
+    "label": "पेरू"
+   },
+   "pf": {
+    "label": "फ़्रेंच पोलिनेशिया"
+   },
+   "pg": {
+    "label": "पापुआ न्यू गिनी"
+   },
+   "ph": {
+    "label": "फ़िलिपींस"
+   },
+   "pk": {
+    "label": "पाकिस्तान"
+   },
+   "pl": {
+    "label": "पोलैंड"
+   },
+   "pm": {
+    "label": "सेंट पिएरे और मिक्वेलान"
+   },
+   "pn": {
+    "label": "पिटकैर्न द्वीपसमूह"
+   },
+   "pr": {
+    "label": "पोर्टो रिको"
+   },
+   "ps": {
+    "label": "फ़िलिस्तीनी क्षेत्र"
+   },
+   "pt": {
+    "label": "पुर्तगाल"
+   },
+   "pw": {
+    "label": "पलाऊ"
+   },
+   "py": {
+    "label": "पराग्वे"
+   },
+   "qa": {
+    "label": "क़तर"
+   },
+   "re": {
+    "label": "रियूनियन"
+   },
+   "ro": {
+    "label": "रोमानिया"
+   },
+   "rs": {
+    "label": "सर्बिया"
+   },
+   "ru": {
+    "label": "रूस"
+   },
+   "rw": {
+    "label": "रवांडा"
+   },
+   "sa": {
+    "label": "सऊदी अरब"
+   },
+   "sb": {
+    "label": "सोलोमन द्वीपसमूह"
+   },
+   "sc": {
+    "label": "सेशेल्स"
+   },
+   "sd": {
+    "label": "सूडान"
+   },
+   "se": {
+    "label": "स्वीडन"
+   },
+   "sg": {
+    "label": "सिंगापुर"
+   },
+   "sh": {
+    "label": "सेंट हेलेना"
+   },
+   "si": {
+    "label": "स्लोवेनिया"
+   },
+   "sj": {
+    "label": "स्वालबार्ड और जान मायेन"
+   },
+   "sk": {
+    "label": "स्लोवाकिया"
+   },
+   "sl": {
+    "label": "सिएरा लियोन"
+   },
+   "sm": {
+    "label": "सैन मेरीनो"
+   },
+   "sn": {
+    "label": "सेनेगल"
+   },
+   "so": {
+    "label": "सोमालिया"
+   },
+   "sr": {
+    "label": "सूरीनाम"
+   },
+   "ss": {
+    "label": "दक्षिण सूडान"
+   },
+   "st": {
+    "label": "साओ टोम और प्रिंसिपे"
+   },
+   "sv": {
+    "label": "अल सल्वाडोर"
+   },
+   "sx": {
+    "label": "सिंट मार्टिन"
+   },
+   "sy": {
+    "label": "सीरिया"
+   },
+   "sz": {
+    "label": "एस्वाटिनी"
+   },
+   "tc": {
+    "label": "तुर्क और कैकोज़ द्वीपसमूह"
+   },
+   "td": {
+    "label": "चाड"
+   },
+   "tf": {
+    "label": "फ़्रांसीसी दक्षिणी क्षेत्र"
+   },
+   "tg": {
+    "label": "टोगो"
+   },
+   "th": {
+    "label": "थाईलैंड"
+   },
+   "tj": {
+    "label": "ताजिकिस्तान"
+   },
+   "tk": {
+    "label": "तोकेलाउ"
+   },
+   "tl": {
+    "label": "तिमोर-लेस्त"
+   },
+   "tm": {
+    "label": "तुर्कमेनिस्तान"
+   },
+   "tn": {
+    "label": "ट्यूनीशिया"
+   },
+   "to": {
+    "label": "टोंगा"
+   },
+   "tr": {
+    "label": "तुर्किये"
+   },
+   "tt": {
+    "label": "त्रिनिदाद और टोबैगो"
+   },
+   "tv": {
+    "label": "तुवालू"
+   },
+   "tw": {
+    "label": "ताइवान"
+   },
+   "tz": {
+    "label": "तंज़ानिया"
+   },
+   "ua": {
+    "label": "यूक्रेन"
+   },
+   "ug": {
+    "label": "युगांडा"
+   },
+   "um": {
+    "label": "यू॰एस॰ आउटलाइंग द्वीपसमूह"
+   },
+   "us": {
+    "label": "संयुक्त राज्य"
+   },
+   "uy": {
+    "label": "उरूग्वे"
+   },
+   "uz": {
+    "label": "उज़्बेकिस्तान"
+   },
+   "va": {
+    "label": "वेटिकन सिटी"
+   },
+   "vc": {
+    "label": "सेंट विंसेंट और ग्रेनाडाइंस"
+   },
+   "ve": {
+    "label": "वेनेज़ुएला"
+   },
+   "vg": {
+    "label": "ब्रिटिश वर्जिन द्वीपसमूह"
+   },
+   "vi": {
+    "label": "यू॰एस॰ वर्जिन द्वीपसमूह"
+   },
+   "vn": {
+    "label": "वियतनाम"
+   },
+   "vu": {
+    "label": "वनुआतू"
+   },
+   "wf": {
+    "label": "वालिस और फ़्यूचूना"
+   },
+   "ws": {
+    "label": "समोआ"
+   },
+   "ye": {
+    "label": "यमन"
+   },
+   "yt": {
+    "label": "मायोते"
+   },
+   "za": {
+    "label": "दक्षिण अफ़्रीका"
+   },
+   "zm": {
+    "label": "ज़ाम्बिया"
+   },
+   "zw": {
+    "label": "ज़िम्बाब्वे"
+   },
+   "multiple": {
+    "label": "कई देश"
+   }
+  },
+  "pack-size": {
+   "g100": {
+    "english": "100 g",
+    "label": "100 ग्राम"
+   },
+   "g200": {
+    "english": "200 g",
+    "label": "200 ग्राम"
+   },
+   "g250": {
+    "english": "250 g",
+    "label": "250 ग्राम"
+   },
+   "g400": {
+    "english": "400 g",
+    "label": "400 ग्राम"
+   },
+   "g500": {
+    "english": "500 g",
+    "label": "500 ग्राम"
+   },
+   "g750": {
+    "english": "750 g",
+    "label": "750 ग्राम"
+   },
+   "kg1": {
+    "english": "1 kg",
+    "label": "1 किग्रा"
+   },
+   "kg2": {
+    "english": "2 kg",
+    "label": "2 किग्रा"
+   },
+   "kg5": {
+    "english": "5 kg",
+    "label": "5 किग्रा"
+   },
+   "kg10": {
+    "english": "10 kg",
+    "label": "10 किग्रा"
+   },
+   "pack2": {
+    "english": "2 pack",
+    "label": "2 का पैक"
+   },
+   "pack4": {
+    "english": "4 pack",
+    "label": "4 का पैक"
+   },
+   "pack6": {
+    "english": "6 pack",
+    "label": "6 का पैक"
+   },
+   "pack10": {
+    "english": "10 pack",
+    "label": "10 का पैक"
+   },
+   "pack12": {
+    "english": "12 pack",
+    "label": "12 का पैक"
+   },
+   "pack24": {
+    "english": "24 pack",
+    "label": "24 का पैक"
+   }
+  },
+  "food-diet": {
+   "vegetarian": {
+    "english": "Vegetarian",
+    "label": "शाकाहारी (दूध या अंडा हो सकता है)"
+   },
+   "no-animal-ingredients": {
+    "english": "No animal ingredients",
+    "label": "पशुओं से मिली कोई सामग्री नहीं"
+   },
+   "gluten-free": {
+    "english": "Gluten free",
+    "label": "ग्लूटेन-मुक्त"
+   },
+   "lactose-free": {
+    "english": "Lactose free",
+    "label": "लैक्टोज़-मुक्त"
+   }
+  },
+  "food-contains": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "मूँगफली"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "बादाम"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "ब्राज़ील नट"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "काजू"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "हेज़लनट"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "मैकाडामिया"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "पेकान"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "चिलगोज़ा (पाइन नट)"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "पिस्ता"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "अखरोट"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "दूध"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "अंडा"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "तिल"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "सोयाबीन"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "मछली"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "क्रस्टेशियन (जैसे झींगा, केकड़ा)"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "मोलस्क (जैसे सीप, स्क्विड)"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "ल्यूपिन"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "गेहूँ"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "ग्लूटेन (जौ, जई और राई अनाज यानी rye; सरसों वाली राई नहीं)"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "सल्फ़ाइट (10 mg/kg या ज़्यादा)"
+   }
+  },
+  "food-may-contain": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "मूँगफली"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "बादाम"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "ब्राज़ील नट"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "काजू"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "हेज़लनट"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "मैकाडामिया"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "पेकान"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "चिलगोज़ा (पाइन नट)"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "पिस्ता"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "अखरोट"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "दूध"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "अंडा"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "तिल"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "सोयाबीन"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "मछली"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "क्रस्टेशियन (जैसे झींगा, केकड़ा)"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "मोलस्क (जैसे सीप, स्क्विड)"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "ल्यूपिन"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "गेहूँ"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "ग्लूटेन (जौ, जई और राई अनाज यानी rye; सरसों वाली राई नहीं)"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "सल्फ़ाइट (10 mg/kg या ज़्यादा)"
+   }
+  },
+  "food-nutrition-basis": {
+   "per-100g": {
+    "english": "Per 100 g",
+    "label": "प्रति 100 ग्राम"
+   },
+   "per-100ml": {
+    "english": "Per 100 mL",
+    "label": "प्रति 100 मिली"
+   }
+  },
+  "volume": {
+   "ml250": {
+    "english": "250 mL",
+    "label": "250 मिली"
+   },
+   "ml330": {
+    "english": "330 mL",
+    "label": "330 मिली"
+   },
+   "ml375": {
+    "english": "375 mL",
+    "label": "375 मिली"
+   },
+   "ml500": {
+    "english": "500 mL",
+    "label": "500 मिली"
+   },
+   "ml750": {
+    "english": "750 mL",
+    "label": "750 मिली"
+   },
+   "l1": {
+    "english": "1 L",
+    "label": "1 लीटर"
+   },
+   "l1-25": {
+    "english": "1.25 L",
+    "label": "1.25 लीटर"
+   },
+   "l1-5": {
+    "english": "1.5 L",
+    "label": "1.5 लीटर"
+   },
+   "l2": {
+    "english": "2 L",
+    "label": "2 लीटर"
+   },
+   "l3": {
+    "english": "3 L",
+    "label": "3 लीटर"
+   },
+   "l4": {
+    "english": "4 L",
+    "label": "4 लीटर"
+   }
+  },
+  "storage": {
+   "pantry": {
+    "english": "Cupboard",
+    "label": "अलमारी"
+   },
+   "chilled": {
+    "english": "Fridge",
+    "label": "फ़्रिज"
+   },
+   "frozen": {
+    "english": "Freezer",
+    "label": "फ़्रीज़र"
+   }
+  },
+  "species": {
+   "beef": {
+    "english": "Beef",
+    "label": "बीफ़"
+   },
+   "veal": {
+    "english": "Veal",
+    "label": "वील"
+   },
+   "lamb": {
+    "english": "Lamb",
+    "label": "लैंब"
+   },
+   "mutton": {
+    "english": "Mutton",
+    "label": "मटन (भेड़)"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "बकरे का मांस"
+   },
+   "chicken": {
+    "english": "Chicken",
+    "label": "चिकन"
+   },
+   "duck": {
+    "english": "Duck",
+    "label": "बत्तख"
+   },
+   "quail": {
+    "english": "Quail",
+    "label": "बटेर"
+   },
+   "turkey": {
+    "english": "Turkey",
+    "label": "टर्की"
+   },
+   "mixed": {
+    "english": "Mixed or other",
+    "label": "मिला-जुला या अन्य"
+   }
+  },
+  "cut": {
+   "whole-bird": {
+    "english": "Whole bird",
+    "label": "पूरा पक्षी"
+   },
+   "breast": {
+    "english": "Breast",
+    "label": "ब्रेस्ट"
+   },
+   "thigh": {
+    "english": "Thigh",
+    "label": "थाई"
+   },
+   "drumstick": {
+    "english": "Drumstick",
+    "label": "ड्रमस्टिक"
+   },
+   "wing": {
+    "english": "Wing",
+    "label": "विंग"
+   },
+   "leg": {
+    "english": "Leg",
+    "label": "टाँग"
+   },
+   "shoulder": {
+    "english": "Shoulder",
+    "label": "कंधा"
+   },
+   "chop": {
+    "english": "Chop",
+    "label": "चॉप"
+   },
+   "cutlet": {
+    "english": "Cutlet",
+    "label": "रिब कटलेट"
+   },
+   "rack": {
+    "english": "Rack",
+    "label": "रैक"
+   },
+   "shank": {
+    "english": "Shank",
+    "label": "शैंक"
+   },
+   "neck": {
+    "english": "Neck",
+    "label": "गर्दन"
+   },
+   "rib": {
+    "english": "Rib",
+    "label": "पसली"
+   },
+   "brisket": {
+    "english": "Brisket",
+    "label": "ब्रिस्केट"
+   },
+   "chuck": {
+    "english": "Chuck",
+    "label": "चक"
+   },
+   "rump": {
+    "english": "Rump",
+    "label": "रंप"
+   },
+   "sirloin": {
+    "english": "Sirloin",
+    "label": "सरलॉइन"
+   },
+   "scotch-fillet": {
+    "english": "Scotch fillet",
+    "label": "स्कॉच फ़िले (रिब आई)"
+   },
+   "eye-fillet": {
+    "english": "Eye fillet",
+    "label": "आई फ़िले (टेंडरलॉइन)"
+   },
+   "bone": {
+    "english": "Bones",
+    "label": "हड्डियाँ"
+   },
+   "offal": {
+    "english": "Offal",
+    "label": "अंदरूनी अंगों का मांस"
+   }
+  },
+  "bone": {
+   "bone-in": {
+    "english": "Bone in",
+    "label": "हड्डी सहित"
+   },
+   "boneless": {
+    "english": "Boneless",
+    "label": "बिना हड्डी"
+   }
+  },
+  "fat-trim": {
+   "untrimmed": {
+    "english": "Untrimmed",
+    "label": "चर्बी सहित"
+   },
+   "trimmed": {
+    "english": "Trimmed",
+    "label": "चर्बी छाँटी गई"
+   },
+   "extra-lean": {
+    "english": "Extra lean",
+    "label": "बहुत कम चर्बी"
+   }
+  },
+  "preparation": {
+   "whole-piece": {
+    "english": "Whole piece",
+    "label": "पूरा टुकड़ा"
+   },
+   "diced": {
+    "english": "Diced",
+    "label": "क्यूब में कटा"
+   },
+   "minced": {
+    "english": "Minced",
+    "label": "कीमा"
+   },
+   "sliced": {
+    "english": "Sliced",
+    "label": "स्लाइस"
+   },
+   "marinated": {
+    "english": "Marinated",
+    "label": "मैरिनेट किया हुआ"
+   }
+  },
+  "wild-or-farmed": {
+   "wild": {
+    "english": "Wild caught",
+    "label": "प्राकृतिक रूप से पकड़ा गया"
+   },
+   "farmed": {
+    "english": "Farmed",
+    "label": "पाला गया"
+   }
+  },
+  "seafood-preparation": {
+   "whole": {
+    "english": "Whole",
+    "label": "साबुत"
+   },
+   "gutted": {
+    "english": "Cleaned and gutted",
+    "label": "साफ़ किया और आँतें निकाली हुई"
+   },
+   "fillet-skin-on": {
+    "english": "Fillet, skin on",
+    "label": "फ़िले, त्वचा सहित"
+   },
+   "fillet-skin-off": {
+    "english": "Fillet, skin off",
+    "label": "फ़िले, बिना त्वचा"
+   },
+   "peeled": {
+    "english": "Peeled",
+    "label": "छिला हुआ"
+   },
+   "shell-on": {
+    "english": "Shell on",
+    "label": "खोल सहित"
+   }
+  },
+  "farming-system": {
+   "cage": {
+    "english": "Cage",
+    "label": "पिंजरा"
+   },
+   "barn": {
+    "english": "Barn laid",
+    "label": "शेड में खुला पालन"
+   },
+   "free-range": {
+    "english": "Free range",
+    "label": "खुले में पालन"
+   }
+  },
+  "egg-size": {
+   "large": {
+    "english": "Large",
+    "label": "बड़ा"
+   },
+   "extra-large": {
+    "english": "Extra large",
+    "label": "बहुत बड़ा"
+   },
+   "jumbo": {
+    "english": "Jumbo",
+    "label": "जंबो"
+   },
+   "mixed": {
+    "english": "Mixed sizes",
+    "label": "मिले-जुले आकार"
+   }
+  },
+  "eggs-per-pack": {
+   "eggs6": {
+    "english": "6 eggs",
+    "label": "6 अंडे"
+   },
+   "eggs10": {
+    "english": "10 eggs",
+    "label": "10 अंडे"
+   },
+   "eggs12": {
+    "english": "12 eggs",
+    "label": "12 अंडे"
+   },
+   "eggs18": {
+    "english": "18 eggs",
+    "label": "18 अंडे"
+   },
+   "eggs30": {
+    "english": "30 eggs",
+    "label": "30 अंडे"
+   }
+  },
+  "milk-source": {
+   "cow": {
+    "english": "Cow",
+    "label": "गाय"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "बकरी"
+   },
+   "sheep": {
+    "english": "Sheep",
+    "label": "भेड़"
+   },
+   "buffalo": {
+    "english": "Buffalo",
+    "label": "भैंस"
+   },
+   "mixed": {
+    "english": "Mixed",
+    "label": "मिला-जुला"
+   },
+   "plant": {
+    "english": "Plant based",
+    "label": "पौधों से बना"
+   }
+  },
+  "fat-content": {
+   "full-fat": {
+    "english": "Full fat",
+    "label": "फ़ुल फ़ैट"
+   },
+   "reduced-fat": {
+    "english": "Reduced fat",
+    "label": "घटाई हुई वसा"
+   },
+   "low-fat": {
+    "english": "Low fat",
+    "label": "कम वसा"
+   },
+   "skim": {
+    "english": "Skim",
+    "label": "स्किम"
+   }
+  },
+  "rennet-type": {
+   "animal": {
+    "english": "Animal rennet",
+    "label": "पशु रेनेट"
+   },
+   "microbial": {
+    "english": "Microbial rennet",
+    "label": "माइक्रोबियल रेनेट"
+   },
+   "none": {
+    "english": "No rennet",
+    "label": "रेनेट नहीं"
+   }
+  },
+  "grade": {
+   "premium": {
+    "english": "Premium",
+    "label": "प्रीमियम"
+   },
+   "first": {
+    "english": "First grade",
+    "label": "पहला ग्रेड"
+   },
+   "second": {
+    "english": "Second grade",
+    "label": "दूसरा ग्रेड"
+   }
+  },
+  "sold-unit": {
+   "each": {
+    "english": "Each",
+    "label": "प्रति नग"
+   },
+   "bunch": {
+    "english": "Bunch",
+    "label": "गुच्छा"
+   },
+   "kilogram": {
+    "english": "Kilogram",
+    "label": "किलोग्राम"
+   },
+   "punnet": {
+    "english": "Punnet",
+    "label": "छोटी टोकरी"
+   },
+   "bag": {
+    "english": "Bag",
+    "label": "बैग"
+   }
+  },
+  "slicing": {
+   "sliced": {
+    "english": "Sliced",
+    "label": "स्लाइस किया हुआ"
+   },
+   "unsliced": {
+    "english": "Unsliced",
+    "label": "बिना कटा"
+   }
+  }
+ },
+ "review": [
+  "category:seafood",
+  "category:fish",
+  "category:fish-fillets",
+  "category:whole-fish",
+  "category:smoked-and-cured-fish",
+  "category:prawns-and-shellfish",
+  "category:prawns",
+  "category:crab-and-lobster",
+  "category:mussels-clams-and-oysters",
+  "category:squid-and-octopus",
+  "category:seafood-mixes-and-prepared",
+  "category:marinara-mix",
+  "category:crumbed-and-prepared-seafood",
+  "category:dairy",
+  "category:milk",
+  "category:fresh-milk",
+  "category:dairy-drinks-and-doogh",
+  "category:plant-based-milk",
+  "category:eggs",
+  "category:chicken-eggs",
+  "category:other-eggs",
+  "category:tofu-and-plant-protein",
+  "category:coconut-milk",
+  "category:canned-fish-and-meat",
+  "category:tahini-and-halva",
+  "category:nuts-and-dried-fruit",
+  "category:nuts",
+  "category:freezer",
+  "attribute:food-diet",
+  "value:food-diet/vegetarian",
+  "value:food-diet/no-animal-ingredients",
+  "value:food-diet/gluten-free",
+  "value:food-diet/lactose-free",
+  "attribute:food-contains",
+  "value:food-contains/peanut",
+  "value:food-contains/almond",
+  "value:food-contains/brazil-nut",
+  "value:food-contains/cashew",
+  "value:food-contains/hazelnut",
+  "value:food-contains/macadamia",
+  "value:food-contains/pecan",
+  "value:food-contains/pine-nut",
+  "value:food-contains/pistachio",
+  "value:food-contains/walnut",
+  "value:food-contains/milk",
+  "value:food-contains/egg",
+  "value:food-contains/sesame",
+  "value:food-contains/soy",
+  "value:food-contains/fish",
+  "value:food-contains/crustacean",
+  "value:food-contains/mollusc",
+  "value:food-contains/lupin",
+  "value:food-contains/wheat",
+  "value:food-contains/gluten",
+  "value:food-contains/sulphites",
+  "attribute:food-may-contain",
+  "value:food-may-contain/peanut",
+  "value:food-may-contain/almond",
+  "value:food-may-contain/brazil-nut",
+  "value:food-may-contain/cashew",
+  "value:food-may-contain/hazelnut",
+  "value:food-may-contain/macadamia",
+  "value:food-may-contain/pecan",
+  "value:food-may-contain/pine-nut",
+  "value:food-may-contain/pistachio",
+  "value:food-may-contain/walnut",
+  "value:food-may-contain/milk",
+  "value:food-may-contain/egg",
+  "value:food-may-contain/sesame",
+  "value:food-may-contain/soy",
+  "value:food-may-contain/fish",
+  "value:food-may-contain/crustacean",
+  "value:food-may-contain/mollusc",
+  "value:food-may-contain/lupin",
+  "value:food-may-contain/wheat",
+  "value:food-may-contain/gluten",
+  "value:food-may-contain/sulphites",
+  "attribute:food-allergen-statement-complete",
+  "attribute:egg-size",
+  "attribute:eggs-per-pack",
+  "value:eggs-per-pack/eggs6",
+  "value:eggs-per-pack/eggs10",
+  "value:eggs-per-pack/eggs12",
+  "value:eggs-per-pack/eggs18",
+  "value:eggs-per-pack/eggs30",
+  "attribute:milk-source",
+  "value:milk-source/plant"
+ ]
+}

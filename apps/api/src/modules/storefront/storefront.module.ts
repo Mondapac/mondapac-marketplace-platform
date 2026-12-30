@@ -93,6 +93,7 @@ import { ViewPublicStorefrontFooter } from './application/use-cases/view-public-
 import { ViewStorefrontFooter } from './application/use-cases/view-footer.use-case';
 import { AdminFooterController } from './presentation/admin-footer.controller';
 import { PublicFooterController } from './presentation/public-footer.controller';
+import { syncFooterTextsJob } from './presentation/jobs/sync-footer-texts.job';
 import { footerTextsSubscriptions } from './presentation/subscribers/footer-texts.subscriptions';
 import { MEGA_MENU_SETTINGS_STORE } from './application/ports/mega-menu-settings.store';
 import { SITE_MENUS_OPEN, SITE_MENU_STORE } from './application/ports/site-menu.store';
@@ -1077,6 +1078,11 @@ const exportShowcasesProvider: FactoryProvider<ExportStorefrontShowcases> = {
       'storefront',
       [SyncStorefrontFooterTexts],
       (sync: SyncStorefrontFooterTexts) => footerTextsSubscriptions(sync),
+    ),
+    registerJobsFrom(
+      'storefront',
+      [SyncStorefrontFooterTexts],
+      (sync: SyncStorefrontFooterTexts) => [syncFooterTextsJob(sync)],
     ),
     ...[
       ListStorefrontSiteMenus,

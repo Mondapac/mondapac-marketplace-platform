@@ -4783,6 +4783,11 @@ html[data-tile-bg] .tile .photo {
 
 /* Product page (approved design v8): gallery, buy box (sticky right column from 1000px), seller
    card, certificates, details, other sellers, similar products and the phone and tablet buy bar. */
+/* The heading takes the direction of its words; it stays on the reading side of the page. */
+.pc .nm {
+  text-align: match-parent;
+  text-align: -webkit-match-parent;
+}
 .pc .nm a {
   color: inherit;
   text-decoration: none;

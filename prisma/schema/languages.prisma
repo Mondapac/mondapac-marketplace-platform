@@ -21,9 +21,12 @@ model LanguagesMarketLanguage {
   /// removed, only turned off.
   firstPublishedAt   DateTime? @map("first_published_at") @db.Timestamptz(6)
   addedAt            DateTime  @map("added_at") @db.Timestamptz(6)
-  addedByAccountId   String    @map("added_by_account_id") @db.Uuid
+  /// Null when the owner's order added it (then `added_by_order` names the order; CHECK).
+  addedByAccountId   String?   @map("added_by_account_id") @db.Uuid
+  addedByOrder       String?   @map("added_by_order") @db.VarChar(40)
   updatedAt          DateTime  @map("updated_at") @db.Timestamptz(6)
-  updatedByAccountId String    @map("updated_by_account_id") @db.Uuid
+  updatedByAccountId String?   @map("updated_by_account_id") @db.Uuid
+  updatedByOrder     String?   @map("updated_by_order") @db.VarChar(40)
 
   panels LanguagesPanelLanguage[]
 
@@ -36,25 +39,29 @@ model LanguagesMarketLanguage {
 /// state of the site; a panel without a row is a Draft nobody has looked at (version 0).
 model LanguagesPanelLanguage {
   /// UUIDv7; the aggregate id of the panel language's events.
-  id                   String    @id @db.Uuid
-  marketId             String    @map("market_id") @db.VarChar(8)
-  tenantId             String    @map("tenant_id")
-  language             String    @db.VarChar(3)
+  id                    String    @id @db.Uuid
+  marketId              String    @map("market_id") @db.VarChar(8)
+  tenantId              String    @map("tenant_id")
+  language              String    @db.VarChar(3)
   /// `seller-panel` or `admin-panel` (CHECK).
-  surface              String    @db.VarChar(16)
+  surface               String    @db.VarChar(16)
   /// `draft`, `published` or `turned-off` (CHECK).
-  state                String    @db.VarChar(16)
+  state                 String    @db.VarChar(16)
   /// 1 when first written, +1 for each later change. A stale change is refused.
-  version              Int
+  version               Int
   /// Set on the first publish and never cleared (trigger).
-  firstPublishedAt     DateTime? @map("first_published_at") @db.Timestamptz(6)
+  firstPublishedAt      DateTime? @map("first_published_at") @db.Timestamptz(6)
   /// A person looked at the panel's pages in the language; cleared by a turn-off.
-  pagesSeenAt          DateTime? @map("pages_seen_at") @db.Timestamptz(6)
-  pagesSeenByAccountId String?   @map("pages_seen_by_account_id") @db.Uuid
-  addedAt              DateTime  @map("added_at") @db.Timestamptz(6)
-  addedByAccountId     String    @map("added_by_account_id") @db.Uuid
-  updatedAt            DateTime  @map("updated_at") @db.Timestamptz(6)
-  updatedByAccountId   String    @map("updated_by_account_id") @db.Uuid
+  pagesSeenAt           DateTime? @map("pages_seen_at") @db.Timestamptz(6)
+  pagesSeenByAccountId  String?   @map("pages_seen_by_account_id") @db.Uuid
+  /// The check of the release that looked at the pages instead of an admin (`config/language-seed`).
+  pagesSeenReleaseCheck String?   @map("pages_seen_release_check") @db.VarChar(40)
+  addedAt               DateTime  @map("added_at") @db.Timestamptz(6)
+  addedByAccountId      String?   @map("added_by_account_id") @db.Uuid
+  addedByOrder          String?   @map("added_by_order") @db.VarChar(40)
+  updatedAt             DateTime  @map("updated_at") @db.Timestamptz(6)
+  updatedByAccountId    String?   @map("updated_by_account_id") @db.Uuid
+  updatedByOrder        String?   @map("updated_by_order") @db.VarChar(40)
 
   marketLanguage LanguagesMarketLanguage @relation(fields: [marketId, language], references: [marketId, language], onDelete: Restrict, onUpdate: Restrict, map: "panel_languages_market_language_fkey")
 
@@ -106,7 +113,9 @@ model LanguagesMarketLanguageHistory {
   /// The admin's reason, 1 to 500 trimmed characters; required for a turn-off (CHECK).
   reason             String?
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  changedByAccountId String   @map("changed_by_account_id") @db.Uuid
+  /// Who, or which order of the owner (`changed_by_order`): exactly one (CHECK).
+  changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
+  changedByOrder     String?  @map("changed_by_order") @db.VarChar(40)
 
   @@unique([marketId, languageId, version])
   @@index([marketId, language, changedAt(sort: Desc)])
@@ -240,6 +249,8 @@ model LanguagesTranslation {
   /// The doubts in words, for the person who approves.
   aiNote              String?  @map("ai_note") @db.VarChar(500)
   approvedByAccountId String?  @map("approved_by_account_id") @db.Uuid
+  /// The order of the owner that made an AI text of the release live, when no person approved it.
+  approvedByOrder     String?  @map("approved_by_order") @db.VarChar(40)
   /// A specialist human translator still has to look at the text (ADR-0068 decision 5). It stops nothing.
   needsHumanReview    Boolean  @default(false) @map("needs_human_review")
   createdAt           DateTime @map("created_at") @db.Timestamptz(6)
@@ -271,9 +282,11 @@ model LanguagesTranslationRevision {
   status             String   @db.VarChar(16)
   englishFingerprint String   @map("english_fingerprint") @db.VarChar(12)
   changedAt          DateTime @map("changed_at") @db.Timestamptz(6)
-  /// `person` or `ai`, as on the translation; `system` for a `rejudge` and a `follow` (CHECK).
+  /// `person` or `ai`, as on the translation; `system` for a `rejudge` and a `follow`; `order` for an
+  /// `approve` by the owner's order (CHECK).
   changedByKind      String   @default("person") @map("changed_by_kind") @db.VarChar(8)
   changedByAccountId String?  @map("changed_by_account_id") @db.Uuid
+  changedByOrder     String?  @map("changed_by_order") @db.VarChar(40)
   aiModel            String?  @map("ai_model") @db.VarChar(64)
   aiRun              String?  @map("ai_run") @db.VarChar(64)
 

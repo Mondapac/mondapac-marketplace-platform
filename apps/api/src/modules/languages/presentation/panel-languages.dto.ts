@@ -44,7 +44,18 @@ export class LanguageSurfacesBody {
 
 export class PagesSeenBody {
   @ApiProperty({ format: 'date-time' }) at!: string;
-  @ApiProperty() byAccountId!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null when a check of the release did it',
+  })
+  byAccountId!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'The check of the release that looked at the pages, instead of an admin',
+  })
+  byReleaseCheck!: string | null;
 }
 
 export class PanelLanguageBody {
@@ -141,7 +152,12 @@ export const panelLanguageBody = (view: PanelLanguageView): PanelLanguageBody =>
   pagesSeen:
     view.pagesSeen === null
       ? null
-      : { at: view.pagesSeen.at.toString(), byAccountId: view.pagesSeen.by },
+      : {
+          at: view.pagesSeen.at.toString(),
+          byAccountId: typeof view.pagesSeen.by === 'string' ? view.pagesSeen.by : null,
+          byReleaseCheck:
+            typeof view.pagesSeen.by === 'object' ? view.pagesSeen.by.releaseCheck : null,
+        },
 });
 
 export const panelLanguageGateBody = (view: PanelLanguageGateView): PanelLanguageGateBody => ({

@@ -18,8 +18,9 @@ database that is not on this computer.
 | Categories      | The approved tree of 206 categories                                                 |
 | Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department   |
 | Company details | Business details of MONDA PAC PTY LTD                                               |
+| Languages       | English, with Persian, Arabic, Chinese and Hindi from the release (`config/language-seed`) |
 | Storefront      | Home page, menu and Home top: one welcome slide with no end date                    |
-| Left out        | Buyers, orders, reviews, promotions, blog posts, languages, sample sellers and files |
+| Left out        | Buyers, orders, reviews, promotions, blog posts, sample sellers and files |
 
 The admin list also shows a disabled account, "Set-up reviewer". It approved the set-up as the second
 person, cannot sign in, and stays because the platform never deletes an account.

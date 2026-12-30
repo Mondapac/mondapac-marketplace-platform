@@ -8,6 +8,7 @@ import type {
   MarketLanguageRepository,
 } from '../application/ports/market-language.repository';
 import type { LanguageHistoryState, LanguageState } from '../domain/market-language';
+import { decidedByOf, decidedColumns, type DecidedBy } from '../domain/owner-order';
 import type { LanguageSurface } from '../domain/surfaces';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
@@ -85,10 +86,11 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
   async add(
     market: MarketContext,
     record: MarketLanguageRecord,
-    by: Id<'Account'>,
+    by: DecidedBy,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean> {
     const db = this.prisma.tx(market);
+    const { accountId, order } = decidedColumns(by);
     // ON CONFLICT DO NOTHING: an admin who added the same language first wins, with no error that
     // would abort the unit.
     const inserted = await db.languagesMarketLanguage.createMany({
@@ -102,9 +104,11 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
           version: record.version,
           firstPublishedAt: null,
           addedAt: toDate(record.addedAt),
-          addedByAccountId: by,
+          addedByAccountId: accountId,
+          addedByOrder: order,
           updatedAt: toDate(record.updatedAt),
-          updatedByAccountId: by,
+          updatedByAccountId: accountId,
+          updatedByOrder: order,
         },
       ],
       skipDuplicates: true,
@@ -119,6 +123,7 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
     change: MarketLanguageChange,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean> {
+    const { accountId, order } = decidedColumns(change.by);
     const updated = await this.prisma.tx(market).languagesMarketLanguage.updateMany({
       where: { marketId: market.marketId, id: change.id, version: change.expectedVersion },
       data: {
@@ -126,12 +131,21 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
         version: change.expectedVersion + 1,
         firstPublishedAt: change.firstPublishedAt === null ? null : toDate(change.firstPublishedAt),
         updatedAt: toDate(change.at),
-        updatedByAccountId: change.by,
+        updatedByAccountId: accountId,
+        updatedByOrder: order,
       },
     });
     if (updated.count !== 1) return false;
     await appendLanguageHistory(this.prisma, market, history);
     return true;
+  }
+
+  async everRemoved(market: MarketContext, language: string): Promise<boolean> {
+    const row = await this.prisma.tx(market).languagesMarketLanguageHistory.findFirst({
+      where: { marketId: market.marketId, language, surface: 'site', toState: 'removed' },
+      select: { id: true },
+    });
+    return row !== null;
   }
 
   async remove(
@@ -175,7 +189,7 @@ export class PrismaMarketLanguageRepository implements MarketLanguageRepository 
       toState: row.toState as LanguageHistoryState,
       reason: row.reason,
       changedAt: toInstant(row.changedAt),
-      changedBy: row.changedByAccountId as Id<'Account'>,
+      changedBy: decidedByOf(row.changedByAccountId, row.changedByOrder),
     }));
   }
 
@@ -204,6 +218,7 @@ export async function appendLanguageHistory(
   market: MarketContext,
   entry: MarketLanguageHistoryEntry,
 ): Promise<void> {
+  const { accountId, order } = decidedColumns(entry.changedBy);
   await prisma.tx(market).languagesMarketLanguageHistory.create({
     data: {
       id: entry.id,
@@ -217,7 +232,8 @@ export async function appendLanguageHistory(
       toState: entry.toState,
       reason: entry.reason,
       changedAt: toDate(entry.changedAt),
-      changedByAccountId: entry.changedBy,
+      changedByAccountId: accountId,
+      changedByOrder: order,
     },
   });
 }

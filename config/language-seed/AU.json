@@ -1,0 +1,46 @@
+{
+  "$comment": "The languages that an Australian installation starts with beside English, and the surfaces each is published on (ADR-0068 decision 5, amended 30 Dec 2026). A worker loads the texts of `texts/` and publishes each language once, through its publish gate. What an admin wrote, turned off or removed stays.",
+  "market": "AU",
+  "order": {
+    "name": "owner-order-2026-12-30",
+    "givenAt": "2026-12-30T13:16:26Z",
+    "words": [
+      "تمام ترجمه ها رو خودت انجام بده و منتظر مترجمه انسانی نباش. مواردی که نیاز به بازبینی داره رو فقط یک فلگ بزن که در فازهای آینده پلتفرم توسط مترجم تخصصی انسانی بازنگری بشه",
+      "در تنظیمات اولیه پلتفرم سه زبان انگلیسی، عربی و فارسی و چینی رو انتشار بده",
+      "هندی رو هم جزو منتشر شده ها بذار"
+    ],
+    "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only.",
+    "beforeLegalPages": "On 2026-12-30T14:22:52Z the owner chose the option «همین حالا منتشر شود» on a card that asked whether the site's languages go live before the legal pages. The words are the option's label, he did not type them. The legal pages stay in English and unsigned."
+  },
+  "releaseCheck": {
+    "name": "release-check-2026-12-30",
+    "at": "2026-12-30T15:31:52Z",
+    "how": "No person opened these pages. The AI that built this opened the main pages in a build container with trial data and these texts: 15 pages of the seller panel in Persian, Arabic, Chinese and Hindi, and 16 pages of the admin panel in Persian and Arabic, in desktop width, and a few of them in phone width. An AI reviewer in the UI/UX role looked at the pictures and found nothing that stops the release. Words with a wrong meaning that the pictures showed were corrected in all four languages after that, and only some of the corrected pages were pictured again. The few texts that other changes brought after that were not pictured. What was left is in the register as FE-20261230-starting-languages-panel-looks and FE-20261230-starting-languages-release-check.",
+    "panels": [
+      { "language": "fa", "surface": "seller-panel" },
+      { "language": "ar", "surface": "seller-panel" },
+      { "language": "zh", "surface": "seller-panel" },
+      { "language": "hi", "surface": "seller-panel" },
+      { "language": "fa", "surface": "admin-panel" },
+      { "language": "ar", "surface": "admin-panel" }
+    ]
+  },
+  "languages": [
+    {
+      "language": "fa",
+      "surfaces": ["site", "seller-panel", "admin-panel"]
+    },
+    {
+      "language": "ar",
+      "surfaces": ["site", "seller-panel", "admin-panel"]
+    },
+    {
+      "language": "zh",
+      "surfaces": ["site", "seller-panel"]
+    },
+    {
+      "language": "hi",
+      "surfaces": ["site", "seller-panel"]
+    }
+  ]
+}

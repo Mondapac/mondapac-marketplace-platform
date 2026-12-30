@@ -1,5 +1,6 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LanguageHistoryState, LanguageState } from '../../domain/market-language';
+import type { DecidedBy } from '../../domain/owner-order';
 import type { LanguageSurface } from '../../domain/surfaces';
 
 /** One language a Market has added (the default language has no row). */
@@ -26,7 +27,8 @@ export interface MarketLanguageHistoryEntry {
   readonly toState: LanguageHistoryState;
   readonly reason: string | null;
   readonly changedAt: Temporal.Instant;
-  readonly changedBy: Id<'Account'>;
+  /** The admin, or the owner's order for a language that came with the release. */
+  readonly changedBy: DecidedBy;
 }
 
 /** A state change of a row, applied only while its version is still `expectedVersion`. */
@@ -36,7 +38,7 @@ export interface MarketLanguageChange {
   readonly state: LanguageState;
   readonly firstPublishedAt: Temporal.Instant | null;
   readonly at: Temporal.Instant;
-  readonly by: Id<'Account'>;
+  readonly by: DecidedBy;
 }
 
 /**
@@ -56,7 +58,7 @@ export interface MarketLanguageRepository {
   add(
     market: MarketContext,
     record: MarketLanguageRecord,
-    by: Id<'Account'>,
+    by: DecidedBy,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean>;
   /** Changes the state; false when the row is gone or its version moved (nothing written). */
@@ -65,6 +67,8 @@ export interface MarketLanguageRepository {
     change: MarketLanguageChange,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean>;
+  /** Whether an admin ever removed the language, also when it was added again since. */
+  everRemoved(market: MarketContext, language: string): Promise<boolean>;
   /** Deletes a Draft row at `expectedVersion`; false when it is gone or its version moved. */
   remove(
     market: MarketContext,

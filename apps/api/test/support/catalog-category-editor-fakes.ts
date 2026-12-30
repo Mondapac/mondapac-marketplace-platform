@@ -138,7 +138,7 @@ export class MemoryCategoryEditStore implements CategoryEditStore {
       categoryId: current.id,
       kind: change.kind,
       revisionNo: next.revisionNo,
-      author: change.authorAccountId,
+      author: change.authorAccountId ?? 'seed',
     });
     if (patch.mergedIntoId !== undefined) this.mergedInto.set(current.id, patch.mergedIntoId);
     if (change.reason !== undefined)

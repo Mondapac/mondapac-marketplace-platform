@@ -136,9 +136,22 @@ export class PrismaAttributeDefinitionStore implements AttributeDefinitionStore 
     authorAccountId: Id<'Account'>,
     relaxationRequestId?: Id<'AttributeRelaxationRequest'>,
   ): Promise<void> {
+    await this.#revise(market, definition, authorAccountId, relaxationRequestId ?? null);
+  }
+
+  async saveSystemRevision(market: MarketContext, definition: AttributeDefinition): Promise<void> {
+    await this.#revise(market, definition, null, null);
+  }
+
+  async #revise(
+    market: MarketContext,
+    definition: AttributeDefinition,
+    authorAccountId: Id<'Account'> | null,
+    relaxationRequestId: Id<'AttributeRelaxationRequest'> | null,
+  ): Promise<void> {
     const state = definition.state;
     this.#sameMarket(market, state);
-    await this.#insertRevision(market, state, authorAccountId, relaxationRequestId ?? null);
+    await this.#insertRevision(market, state, authorAccountId, relaxationRequestId);
     const { count } = await this.prisma.tx(market).catalogAttributeDefinition.updateMany({
       where: { marketId: market.marketId, id: state.id, version: state.version - 1 },
       data: { publishedRevisionId: state.revisionId, version: state.version },

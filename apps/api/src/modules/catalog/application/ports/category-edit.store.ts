@@ -50,7 +50,8 @@ export interface CategoryChange {
   /** The full texts of the new revision (a copy of the current ones when only the state moved). */
   readonly texts: readonly CategoryText[];
   readonly patch: CategoryPatch;
-  readonly authorAccountId: Id<'Account'>;
+  /** Null: the release itself wrote it (author kind `seed`), as it creates the seeded tree. */
+  readonly authorAccountId: Id<'Account'> | null;
   readonly now: Temporal.Instant;
   /** The admin's reason note of a move, merge or archive (10 to 500 characters), else absent. */
   readonly reason?: string;

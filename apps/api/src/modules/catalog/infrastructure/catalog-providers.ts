@@ -39,6 +39,14 @@ import {
 } from '../application/ports/attribute.repository';
 import { ATTRIBUTE_SEED, type AttributeSeed } from '../application/ports/attribute-seed';
 import {
+  NAMES_ONCE_GIVEN,
+  STARTING_NAMES_SOURCE,
+  type NamesOnceGiven,
+  type StartingNamesSource,
+} from '../application/ports/starting-names';
+import { PrismaNamesOnceGiven } from './prisma-names-once-given';
+import { FileStartingNamesSource } from './seed/file-starting-names';
+import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
 } from '../application/ports/catalog-market-policy';
@@ -69,12 +77,19 @@ import {
   CertificationSellerCertificateTypes,
   SellersMemberCultures,
 } from './culture-visibility-sources';
+import { CERTIFICATE_WORDS, type CertificateWords } from '../application/ports/certificate-words';
+import {
+  STARTING_NAME_FLAGS,
+  type StartingNameFlags,
+} from '../application/ports/starting-name-flags';
 import { CLAIM_TERM_LOCALES, type ClaimTermLocales } from '../application/ports/claim-term-locales';
 import {
   ATTRIBUTE_DEFINITION_STORE,
   type AttributeDefinitionStore,
 } from '../application/ports/attribute-definition.store';
 import { FEATURE_SET_STORE, type FeatureSetStore } from '../application/ports/feature-set.store';
+import { CertificationCertificateWords } from './certification-certificate-words';
+import { LanguagesStartingNameFlags } from './languages-starting-name-flags';
 import { CertificationClaimTermLocales } from './certification-claim-term-locales';
 import { CertificationCategoryRetirement } from './certification-category-retirement';
 import {
@@ -381,6 +396,7 @@ import {
   type ClaimTextImpactReader,
 } from '../application/ports/claim-text-impact.reader';
 import { CERTIFICATION_FACADE, type CertificationFacade } from '../../certification';
+import { FIXED_TEXT_FLAGS, type FixedTextFlags } from '../../languages';
 import { MARKET_LOCALES, type MarketLocales } from '../../../platform/languages/market-locales';
 import { ConfigCatalogMarketPolicy } from './config-catalog-market-policy';
 import { HmacRateCounterKeys, localCatalogSecret } from './hmac-rate-counter-keys';
@@ -988,6 +1004,17 @@ export const catalogProviders: readonly Provider[] = [
       new CertificationClaimTermLocales(certification),
   },
   {
+    provide: CERTIFICATE_WORDS,
+    inject: [CERTIFICATION_FACADE],
+    useFactory: (certification: CertificationFacade): CertificateWords =>
+      new CertificationCertificateWords(certification),
+  },
+  {
+    provide: STARTING_NAME_FLAGS,
+    inject: [FIXED_TEXT_FLAGS],
+    useFactory: (flags: FixedTextFlags): StartingNameFlags => new LanguagesStartingNameFlags(flags),
+  },
+  {
     provide: ATTRIBUTE_DEFINITION_STORE,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): AttributeDefinitionStore =>
@@ -1554,6 +1581,15 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: ATTRIBUTE_SEED,
     useFactory: (): AttributeSeed => new CheckedInAttributeSeed(),
+  },
+  {
+    provide: STARTING_NAMES_SOURCE,
+    useFactory: (): StartingNamesSource => new FileStartingNamesSource(),
+  },
+  {
+    provide: NAMES_ONCE_GIVEN,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): NamesOnceGiven => new PrismaNamesOnceGiven(prisma),
   },
   {
     provide: CATEGORY_PRODUCT_MOVE_STORE,

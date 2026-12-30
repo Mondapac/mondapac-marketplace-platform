@@ -1,7 +1,17 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { LanguageState } from '../../domain/market-language';
+import type { DecidedBy } from '../../domain/owner-order';
 import type { PanelSurface } from '../../domain/surfaces';
 import type { MarketLanguageHistoryEntry } from './market-language.repository';
+
+/**
+ * When somebody looked at the panel's pages in the language: an admin who ticked it, or the check of the
+ * release that brought the language, by its name in `config/language-seed`.
+ */
+export interface PagesSeen {
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'> | { readonly releaseCheck: string };
+}
 
 /** The state of one added language on one panel. No record: a Draft nobody has looked at. */
 export interface PanelLanguageRecord {
@@ -11,11 +21,7 @@ export interface PanelLanguageRecord {
   readonly state: LanguageState;
   readonly version: number;
   readonly firstPublishedAt: Temporal.Instant | null;
-  /** When a person ticked that they looked at the panel's pages in the language, and who. */
-  readonly pagesSeen: {
-    readonly at: Temporal.Instant;
-    readonly by: Id<'Account'>;
-  } | null;
+  readonly pagesSeen: PagesSeen | null;
   readonly addedAt: Temporal.Instant;
   readonly updatedAt: Temporal.Instant;
 }
@@ -28,7 +34,7 @@ export interface PanelLanguageChange {
   readonly firstPublishedAt: Temporal.Instant | null;
   readonly pagesSeen: PanelLanguageRecord['pagesSeen'];
   readonly at: Temporal.Instant;
-  readonly by: Id<'Account'>;
+  readonly by: DecidedBy;
 }
 
 /**
@@ -44,7 +50,7 @@ export interface PanelLanguageRepository {
     surface: PanelSurface,
   ): Promise<PanelLanguageRecord | null>;
   /** Inserts a first row; false when there is one already (nothing written). */
-  add(market: MarketContext, record: PanelLanguageRecord, by: Id<'Account'>): Promise<boolean>;
+  add(market: MarketContext, record: PanelLanguageRecord, by: DecidedBy): Promise<boolean>;
   /**
    * Changes a row, with its history row when the state moved; false when its version moved (nothing
    * written).

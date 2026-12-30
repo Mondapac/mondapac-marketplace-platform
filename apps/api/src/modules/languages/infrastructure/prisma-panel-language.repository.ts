@@ -3,11 +3,13 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type { MarketLanguageHistoryEntry } from '../application/ports/market-language.repository';
 import type {
+  PagesSeen,
   PanelLanguageChange,
   PanelLanguageRecord,
   PanelLanguageRepository,
 } from '../application/ports/panel-language.repository';
 import type { LanguageState } from '../domain/market-language';
+import { decidedColumns, type DecidedBy } from '../domain/owner-order';
 import type { PanelSurface } from '../domain/surfaces';
 import { appendLanguageHistory } from './prisma-market-language.repository';
 
@@ -24,6 +26,7 @@ const SELECT = {
   firstPublishedAt: true,
   pagesSeenAt: true,
   pagesSeenByAccountId: true,
+  pagesSeenReleaseCheck: true,
   addedAt: true,
   updatedAt: true,
 } as const;
@@ -37,9 +40,28 @@ interface Row {
   readonly firstPublishedAt: Date | null;
   readonly pagesSeenAt: Date | null;
   readonly pagesSeenByAccountId: string | null;
+  readonly pagesSeenReleaseCheck: string | null;
   readonly addedAt: Date;
   readonly updatedAt: Date;
 }
+
+/** An account wins: a node of an older release leaves the check's name there. */
+function pagesSeenOf(row: Row): PagesSeen | null {
+  if (row.pagesSeenAt === null) return null;
+  const at = toInstant(row.pagesSeenAt);
+  if (row.pagesSeenByAccountId !== null) {
+    return { at, by: row.pagesSeenByAccountId as Id<'Account'> };
+  }
+  return row.pagesSeenReleaseCheck === null
+    ? null
+    : { at, by: { releaseCheck: row.pagesSeenReleaseCheck } };
+}
+
+const pagesSeenColumns = (seen: PagesSeen | null) => ({
+  pagesSeenAt: seen === null ? null : toDate(seen.at),
+  pagesSeenByAccountId: typeof seen?.by === 'string' ? seen.by : null,
+  pagesSeenReleaseCheck: typeof seen?.by === 'object' ? seen.by.releaseCheck : null,
+});
 
 const recordOf = (row: Row): PanelLanguageRecord => ({
   id: row.id as Id<'PanelLanguage'>,
@@ -48,10 +70,7 @@ const recordOf = (row: Row): PanelLanguageRecord => ({
   state: row.state as LanguageState,
   version: row.version,
   firstPublishedAt: row.firstPublishedAt === null ? null : toInstant(row.firstPublishedAt),
-  pagesSeen:
-    row.pagesSeenAt === null || row.pagesSeenByAccountId === null
-      ? null
-      : { at: toInstant(row.pagesSeenAt), by: row.pagesSeenByAccountId as Id<'Account'> },
+  pagesSeen: pagesSeenOf(row),
   addedAt: toInstant(row.addedAt),
   updatedAt: toInstant(row.updatedAt),
 });
@@ -84,11 +103,8 @@ export class PrismaPanelLanguageRepository implements PanelLanguageRepository {
     return row === null ? null : recordOf(row);
   }
 
-  async add(
-    market: MarketContext,
-    record: PanelLanguageRecord,
-    by: Id<'Account'>,
-  ): Promise<boolean> {
+  async add(market: MarketContext, record: PanelLanguageRecord, by: DecidedBy): Promise<boolean> {
+    const { accountId, order } = decidedColumns(by);
     // ON CONFLICT DO NOTHING: the admin who wrote first wins, with no error that would abort the unit.
     const inserted = await this.prisma.tx(market).languagesPanelLanguage.createMany({
       data: [
@@ -101,12 +117,13 @@ export class PrismaPanelLanguageRepository implements PanelLanguageRepository {
           state: record.state,
           version: record.version,
           firstPublishedAt: null,
-          pagesSeenAt: record.pagesSeen === null ? null : toDate(record.pagesSeen.at),
-          pagesSeenByAccountId: record.pagesSeen?.by ?? null,
+          ...pagesSeenColumns(record.pagesSeen),
           addedAt: toDate(record.addedAt),
-          addedByAccountId: by,
+          addedByAccountId: accountId,
+          addedByOrder: order,
           updatedAt: toDate(record.updatedAt),
-          updatedByAccountId: by,
+          updatedByAccountId: accountId,
+          updatedByOrder: order,
         },
       ],
       skipDuplicates: true,
@@ -119,16 +136,17 @@ export class PrismaPanelLanguageRepository implements PanelLanguageRepository {
     change: PanelLanguageChange,
     history: MarketLanguageHistoryEntry | null,
   ): Promise<boolean> {
+    const { accountId, order } = decidedColumns(change.by);
     const updated = await this.prisma.tx(market).languagesPanelLanguage.updateMany({
       where: { marketId: market.marketId, id: change.id, version: change.expectedVersion },
       data: {
         state: change.state,
         version: change.expectedVersion + 1,
         firstPublishedAt: change.firstPublishedAt === null ? null : toDate(change.firstPublishedAt),
-        pagesSeenAt: change.pagesSeen === null ? null : toDate(change.pagesSeen.at),
-        pagesSeenByAccountId: change.pagesSeen?.by ?? null,
+        ...pagesSeenColumns(change.pagesSeen),
         updatedAt: toDate(change.at),
-        updatedByAccountId: change.by,
+        updatedByAccountId: accountId,
+        updatedByOrder: order,
       },
     });
     if (updated.count !== 1) return false;

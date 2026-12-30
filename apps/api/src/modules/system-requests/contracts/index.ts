@@ -14,10 +14,12 @@ export {
 export { SystemRequestOverdue } from '../domain/events';
 export { isChangeValues, type ChangeValue, type ChangeValues } from '../domain/request';
 export {
+  OPEN_CHANGE_REVIEWS,
   SYSTEM_ACTION_PROPOSER,
   SYSTEM_REQUEST_RECORDER,
   type AppliedChange,
   type CancelledChange,
+  type OpenChangeReviews,
   type ProposedChange,
   type ProposeFailure,
   type RecordedRequest,

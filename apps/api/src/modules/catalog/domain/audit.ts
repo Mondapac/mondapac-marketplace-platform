@@ -308,6 +308,17 @@ export const AttributeDefinitionRevertedAudit = defineAuditAction({
   after: { ...definitionShape, requestId: auditField.id() },
 });
 
+/**
+ * The release gave an attribute or its values their names in the Market's starting languages
+ * (`AddStartingNames`), as the system. `texts` counts the names and labels; no text is recorded.
+ */
+export const AttributeStartingNamesAddedAudit = defineAuditAction({
+  action: 'catalog.attribute-definition.starting-names-added',
+  targetType: CATALOG_ATTRIBUTE_DEFINITION_TARGET,
+  actors: ['system'],
+  after: { revisionNo: auditField.integer(), texts: auditField.integer() },
+});
+
 /** An admin published a draft definition: sellers now see it where a feature set names it. */
 export const AttributeDefinitionPublishedAudit = defineAuditAction({
   action: 'catalog.attribute-definition.published',
@@ -515,6 +526,17 @@ export const PlatformCategoryDetailsRevertedAudit = defineAuditAction({
   actors: ['authenticated'],
   before: categoryDetailsShape,
   after: { ...categoryDetailsShape, requestId: auditField.id() },
+});
+
+/**
+ * The release gave a category its names in the Market's starting languages (`AddStartingNames`), as
+ * the system. `languages` counts them; no text is recorded.
+ */
+export const PlatformCategoryStartingNamesAddedAudit = defineAuditAction({
+  action: 'catalog.platform-category.starting-names-added',
+  targetType: CATALOG_PLATFORM_CATEGORY_TARGET,
+  actors: ['system'],
+  after: { revisionNo: auditField.integer(), languages: auditField.integer() },
 });
 
 /** An admin moved a category up or down among its siblings. */
@@ -1681,6 +1703,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   AttributeDefinitionCreatedAudit,
   AttributeDefinitionRevisedAudit,
   AttributeDefinitionRevertedAudit,
+  AttributeStartingNamesAddedAudit,
   AttributeDefinitionPublishedAudit,
   AttributeDefinitionDiscardedAudit,
   AttributeValuesMergedAudit,
@@ -1694,6 +1717,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   PlatformCategoryCreatedAudit,
   PlatformCategoryDetailsChangedAudit,
   PlatformCategoryDetailsRevertedAudit,
+  PlatformCategoryStartingNamesAddedAudit,
   PlatformCategoryReorderedAudit,
   PlatformCategoryHiddenAudit,
   PlatformCategoryShownAudit,

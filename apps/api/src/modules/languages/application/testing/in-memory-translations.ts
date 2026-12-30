@@ -3,6 +3,8 @@ import { areaOf } from '@mondapac/translation-kit';
 import {
   CATALOGUE_KINDS,
   isAiDraft,
+  isApproved,
+  isByOwnerOrder,
   isUnapprovedAi,
   KEY_KINDS,
   keyFacts,
@@ -547,7 +549,7 @@ export class InMemoryTranslations implements TranslationRepository {
             : {
                 text: row.text,
                 status: row.status,
-                aiDraft: isUnapprovedAi(row),
+                aiDraft: isUnapprovedAi(row) && !isByOwnerOrder(row),
                 version: row.version,
               },
         ),
@@ -563,7 +565,7 @@ export class InMemoryTranslations implements TranslationRepository {
     const counts = new Map<string, number>();
     for (const row of this.rowsOf(market).values()) {
       if (!keys.includes(row.key) || row.status !== 'reviewed') continue;
-      if (row.approvedByAccountId === null) continue;
+      if (!isApproved(row)) continue;
       counts.set(row.language, (counts.get(row.language) ?? 0) + 1);
     }
     return Promise.resolve(counts);
@@ -584,6 +586,34 @@ export class InMemoryTranslations implements TranslationRepository {
   holdKey(market: MarketContext, key: string, fingerprint: string): Promise<boolean> {
     const held = this.keysOf(market).get(key);
     return Promise.resolve(held?.state === 'active' && held.fingerprint === fingerprint);
+  }
+
+  async holdKeys(
+    market: MarketContext,
+    keys: readonly { readonly key: string; readonly fingerprint: string }[],
+  ): Promise<ReadonlySet<string>> {
+    const held = new Set<string>();
+    for (const { key, fingerprint } of keys) {
+      if (await this.holdKey(market, key, fingerprint)) held.add(key);
+    }
+    return held;
+  }
+
+  async insertSeeded(
+    market: MarketContext,
+    texts: readonly {
+      readonly record: TranslationRecord;
+      readonly revisions: readonly TranslationRevision[];
+    }[],
+  ): Promise<number> {
+    let written = 0;
+    for (const { record, revisions } of texts) {
+      const [first, ...rest] = revisions as [TranslationRevision];
+      if (!(await this.insert(market, record, first))) continue;
+      this.revisions.push(...rest);
+      written += 1;
+    }
+    return written;
   }
 
   insert(
@@ -617,6 +647,7 @@ export class InMemoryTranslations implements TranslationRepository {
         needsHumanReview: change.needsHumanReview ?? row.needsHumanReview,
         ai: change.ai,
         approvedByAccountId: change.approvedByAccountId,
+        approvedByOrder: change.approvedByOrder ?? null,
         version: change.expectedVersion + 1,
         updatedAt: change.at,
       });
@@ -689,7 +720,7 @@ export class InMemoryTranslations implements TranslationRepository {
               r.status === 'reviewed' &&
               keys.get(r.key)?.kind === kind &&
               keys.get(r.key)?.state === 'active' &&
-              (r.approvedByAccountId !== null || !isSensitivePanelKey(r.key)) &&
+              (isApproved(r) || !isSensitivePanelKey(r.key)) &&
               (prefixes === null || prefixes.some((prefix) => r.key.startsWith(prefix))),
           )
           .map((r) => [r.key, r.text]),

@@ -16,9 +16,9 @@ sources:
   - docs/modules/storefront/appearance.md
 ---
 
-The buyer site can speak English and twelve other languages. Today it is published in English only. Another language opens for buyers when it is translated, checked and published in the admin panel.
+The buyer site can speak English and twelve other languages. A new site starts in English, Persian, Arabic, Chinese and Hindi. Another language opens for buyers when it is translated, checked and published in the admin panel.
 
-- <i class="i-globe"></i> **Where on the site:** **Language** in the account settings, and a list in the header if an admin shows it.
+- <i class="i-globe"></i> **Where on the site:** **Language** in the account settings, and a list in the header. An admin can hide the list.
 - <i class="i-users"></i> **Who can choose:** a buyer with an account. A guest only when the list in the header is on.
 
 The two places are not there while only English is published.
@@ -53,4 +53,4 @@ In the admin panel open **Settings**, **Languages**, choose the language and sel
 
 ## Example
 
-Persian is a draft. Aisha opens the preview and goes from the home page to checkout. On the button in the cart one word is cut off. She corrects it under **Translations**, loads the page again, and the word fits. No buyer has seen any of this.
+German is a draft. Aisha opens the preview and goes from the home page to checkout. On the button in the cart one word is cut off. She corrects it under **Translations**, loads the page again, and the word fits. No buyer has seen any of this.

@@ -118,6 +118,13 @@ export class MemoryAttributeDefinitionStore implements AttributeDefinitionStore 
     return Promise.resolve();
   }
 
+  saveSystemRevision(_m: MarketContext, definition: AttributeDefinition) {
+    this.#check(definition);
+    this.authors.push({ revisionId: definition.state.revisionId, author: 'seed' });
+    this.rows.set(definition.state.id, definition);
+    return Promise.resolve();
+  }
+
   saveSystemConversion(_m: MarketContext, definition: AttributeDefinition) {
     this.#check(definition);
     this.authors.push({ revisionId: definition.state.revisionId, author: 'seed' });

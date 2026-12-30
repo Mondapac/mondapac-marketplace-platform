@@ -31,7 +31,7 @@ None of these pages has a draft. **What you save is on the site within about a m
 - **Logo:** the main logo, a small mark for phones, and a footer logo if you want another one. A transparent PNG works best.
 - **Colours:** choose the **Shop palette** and which palettes a buyer may choose. To make your own, duplicate a built-in one. The page saves a palette only when its text is easy to read.
 - **Fonts** and **Shape:** the fonts of each language, the corners and the text size.
-- **Store header:** whether guests can choose a language, and which ones.
+- **Store header:** whether guests can choose a language, and which ones. A new site shows the languages it starts with.
 
 **Live preview** shows the look before you save.
 

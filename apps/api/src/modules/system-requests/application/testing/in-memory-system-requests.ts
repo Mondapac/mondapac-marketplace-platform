@@ -193,6 +193,13 @@ export class InMemoryRequests implements RequestRepository {
     return Promise.resolve(found === undefined ? null : this.plain(found));
   }
 
+  openSubjects(market: MarketContext, area: string) {
+    const open = this.rows.filter(
+      (row) => row.market === market.marketId && row.area === area && row.status === 'open',
+    );
+    return Promise.resolve(new Set(open.map(({ subjectRef }) => subjectRef)));
+  }
+
   release(market: MarketContext, newer: Id<'SystemRequest'>) {
     const at = this.index(market, newer);
     if (at < 0 || this.rows[at]!.status !== 'reverted') {

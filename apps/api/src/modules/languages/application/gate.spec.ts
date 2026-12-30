@@ -275,6 +275,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(await new StorePublishGate(deps).check(admin(), 'fa')).toEqual({
       ready: true,
       checksLeft: 0,
+      onlyLegalPagesLeft: false,
       nativeReviewer: REVIEWER,
     });
     expect(audit.rows.filter((row) => row.action.includes('sign'))).toMatchObject([

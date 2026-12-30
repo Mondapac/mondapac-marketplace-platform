@@ -21,6 +21,7 @@ import { CATALOG_WORK_QUEUE_FACADE } from './contracts/catalog-work-queue.facade
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import {
   createSystemChangeRegistrar,
+  OPEN_CHANGE_REVIEWS,
   SYSTEM_ACTION_PROPOSER,
   SYSTEM_REQUEST_RECORDER,
 } from '../system-requests';
@@ -129,6 +130,9 @@ import {
   type AttributeRepository,
 } from './application/ports/attribute.repository';
 import { ATTRIBUTE_SEED } from './application/ports/attribute-seed';
+import { NAMES_ONCE_GIVEN, STARTING_NAMES_SOURCE } from './application/ports/starting-names';
+import { CERTIFICATE_WORDS } from './application/ports/certificate-words';
+import { STARTING_NAME_FLAGS } from './application/ports/starting-name-flags';
 import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
@@ -360,6 +364,7 @@ import { CATALOG_STEP_UP_ACTIONS } from './contracts/step-up';
 import { CATEGORY_SEED } from './application/ports/category-seed';
 import { PLATFORM_CATEGORY_REPOSITORY } from './application/ports/platform-category.repository';
 import { SeedAttributes } from './application/use-cases/seed-attributes.use-case';
+import { AddStartingNames } from './application/use-cases/add-starting-names.use-case';
 import { UpgradeCoreGroups } from './application/use-cases/upgrade-core-groups.use-case';
 import { OfferSearchFactsQuery } from './application/use-cases/offer-search-facts.use-case';
 import { PublishedOfferIdsQuery } from './application/use-cases/published-offer-ids.use-case';
@@ -914,6 +919,7 @@ import { PublicBrandController } from './presentation/public-brand.controller';
 import { catalogProviders } from './infrastructure/catalog-providers';
 import { assertCatalogConfigured } from './infrastructure/market-config-boot-check';
 import { seedAttributesJob } from './presentation/jobs/seed-attributes.job';
+import { addStartingNamesJob } from './presentation/jobs/add-starting-names.job';
 import { upgradeCoreGroupsJob } from './presentation/jobs/upgrade-core-groups.job';
 import { CatalogFacadeImplementation } from './presentation/catalog.facade';
 import { SearchIndexStampQuery } from './application/use-cases/search-index-stamp.use-case';
@@ -951,6 +957,7 @@ import {
   OwnDescriptionWriterController,
 } from './presentation/description-writer.controller';
 import { OwnBusinessActivitiesController } from './presentation/own-business-activities.controller';
+import { LanguagesModule } from '../languages';
 import { SettingsModule } from '../settings';
 import { ListsModule, registerLists } from '../lists';
 import { CATALOG_LISTS } from './application/saved-filters/list-definitions';
@@ -1025,6 +1032,10 @@ const PORT = {
   seed: CATEGORY_SEED,
   attributes: ATTRIBUTE_REPOSITORY,
   attributeSeed: ATTRIBUTE_SEED,
+  startingNames: STARTING_NAMES_SOURCE,
+  certificateWords: CERTIFICATE_WORDS,
+  nameFlags: STARTING_NAME_FLAGS,
+  namesOnceGiven: NAMES_ONCE_GIVEN,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
   retention: RETENTION_PERIODS,
@@ -1235,6 +1246,7 @@ const PORT = {
   attributeEdit: ATTRIBUTE_IMPORT_EDIT,
   review: SYSTEM_REQUEST_RECORDER,
   proposer: SYSTEM_ACTION_PROPOSER,
+  openReviews: OPEN_CHANGE_REVIEWS,
   featureSetStore: FEATURE_SET_STORE,
   linkStore: CATEGORY_ATTRIBUTE_LINK_STORE,
   relaxations: ATTRIBUTE_RELAXATION_STORE,
@@ -1650,6 +1662,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
     MembershipsModule,
     CatalogReferencesModule,
     IdentityModule,
+    LanguagesModule,
     SettingsModule,
     ListsModule,
   ],
@@ -4809,6 +4822,24 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
+    useCaseProvider(AddStartingNames, {
+      unitOfWork: true,
+      startingNames: true,
+      certificateWords: true,
+      nameFlags: true,
+      namesOnceGiven: true,
+      store: true,
+      attributeStore: true,
+      attributeAdminReader: true,
+      relaxations: true,
+      openReviews: true,
+      check: true,
+      policy: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+      ids: true,
+    }),
     useCaseProvider(ReevaluateTags, {
       unitOfWork: true,
       requests: true,
@@ -4840,6 +4871,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SeedCategoryTree,
         SeedAttributes,
         UpgradeCoreGroups,
+        AddStartingNames,
         SeedCultures,
         SweepOrphanImages,
         SweepOrphanImageFiles,
@@ -4868,6 +4900,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         categories: SeedCategoryTree,
         attributes: SeedAttributes,
         coreUpgrade: UpgradeCoreGroups,
+        startingNames: AddStartingNames,
         cultures: SeedCultures,
         sweep: SweepOrphanImages,
         sweepFiles: SweepOrphanImageFiles,
@@ -4895,6 +4928,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
         upgradeCoreGroupsJob(coreUpgrade),
+        addStartingNamesJob(startingNames),
         seedCulturesJob(cultures),
         sweepOrphanImagesJob(sweep),
         sweepOrphanImageFilesJob(sweepFiles),

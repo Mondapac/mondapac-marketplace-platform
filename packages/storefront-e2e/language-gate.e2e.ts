@@ -12,7 +12,8 @@ import { logIn } from './support/storefront.ts';
 // language is covered by unit tests until the legal pages are written (design D4,
 // FE-20261206-language-publish-e2e).
 
-const LANGUAGE = 'fa';
+// Not a starting language (config/language-seed/AU.json): the worker adds and publishes those by itself.
+const LANGUAGE = 'de';
 const PATH = `/languages/admin/languages/${LANGUAGE}`;
 
 interface MarketLanguageRow {
@@ -61,7 +62,7 @@ async function checkDraft(api: ApiSession) {
   expect(before?.state).toBe('draft');
 
   const { page, problems } = await openChecked(panel, `/settings/languages/${LANGUAGE}`);
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Persian');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('German');
   await expect(page.getByText('Legal pages, in English only: lawyer sign-off')).toBeVisible();
   await expect(page.getByText('No English yet')).toHaveCount(3);
   await expect(page.getByText('Not signed', { exact: true })).toHaveCount(1);

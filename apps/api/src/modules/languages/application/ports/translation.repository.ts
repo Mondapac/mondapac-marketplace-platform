@@ -51,6 +51,8 @@ export interface TranslationRecord {
   /** Set exactly when no person is the author. */
   readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
+  /** The owner's order that made an AI text of the release live; left out: none. */
+  readonly approvedByOrder?: string | null;
   /** A specialist human translator still has to look at the text; it stops nothing. */
   readonly needsHumanReview: boolean;
   readonly createdAt: Temporal.Instant;
@@ -75,6 +77,8 @@ export interface TranslationRevision {
   readonly changedAt: Temporal.Instant;
   /** Null for an AI draft (then `ai` names its source), a `rejudge` and a `follow`, which no person did. */
   readonly changedBy: Id<'Account'> | null;
+  /** Set for an `approve` by the owner's order; `changedBy` is null then. */
+  readonly changedByOrder?: string | null;
   readonly ai: Pick<AiSource, 'model' | 'run'> | null;
 }
 
@@ -89,6 +93,8 @@ export interface TranslationChange {
   readonly authorAccountId: Id<'Account'> | null;
   readonly ai: AiSource | null;
   readonly approvedByAccountId: Id<'Account'> | null;
+  /** Left out, like null: whatever order stood behind the text is gone. */
+  readonly approvedByOrder?: string | null;
   /**
    * Named only by a change that decides the flag. Left out, the row keeps the one it has: "Mark as reviewed"
    * moves no version, so a flag read earlier may be out of date.
@@ -411,8 +417,8 @@ export interface TranslationRepository {
     readonly byLanguage: ReadonlyMap<string, ReadonlyMap<TranslationStatus, number>>;
   }>;
   /**
-   * Per language, how many of these keys have a Reviewed text that a second person approved. A text
-   * that became Reviewed after one person's work has no approver.
+   * Per language, how many of these keys have a Reviewed text that a second person approved, or an AI
+   * text that the owner's order made live. A text that became Reviewed after one person's work has neither.
    */
   approvedCounts(
     market: MarketContext,
@@ -429,6 +435,26 @@ export interface TranslationRepository {
     record: TranslationRecord,
     revision: TranslationRevision,
   ): Promise<boolean>;
+  /**
+   * Inserts the first texts of a language that come with the release, at version 2 with their history (the
+   * model's draft, then the owner's order), in one statement each. The caller holds the keys
+   * ({@link holdKeys}). A text that somebody saved meanwhile stays. Answers how many were written.
+   */
+  insertSeeded(
+    market: MarketContext,
+    texts: readonly {
+      readonly record: TranslationRecord;
+      readonly revisions: readonly TranslationRevision[];
+    }[],
+  ): Promise<number>;
+  /**
+   * {@link holdKey} for many keys at once: the names of those whose English is still the same. The caller
+   * holds {@link lockKeySync}, so that no sync takes the same keys in another order.
+   */
+  holdKeys(
+    market: MarketContext,
+    keys: readonly { readonly key: string; readonly fingerprint: string }[],
+  ): Promise<ReadonlySet<string>>;
   /** Changes a translation; false when its version moved (nothing written). */
   update(
     market: MarketContext,

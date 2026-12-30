@@ -1,0 +1,2575 @@
+{
+ "market": "AU",
+ "language": "zh",
+ "model": "claude-opus-5-6",
+ "run": "fixed-lists-2026-12-30-v2",
+ "categories": {
+  "meat": {
+   "english": "Meat and poultry",
+   "name": "肉类和禽类",
+   "englishDescription": "Fresh beef, lamb, goat and poultry from local butchers, by animal and cut.",
+   "description": "来自本地肉店的新鲜牛肉、羔羊肉、山羊肉和禽肉，按动物和部位分类。"
+  },
+  "beef": {
+   "english": "Beef and veal",
+   "name": "牛肉和小牛肉"
+  },
+  "beef-steaks": {
+   "english": "Beef steaks",
+   "name": "牛排"
+  },
+  "beef-roasts": {
+   "english": "Beef roasts",
+   "name": "烤制用牛肉块"
+  },
+  "beef-mince-and-burgers": {
+   "english": "Beef mince and burgers",
+   "name": "牛肉末和汉堡肉饼"
+  },
+  "beef-diced-and-stir-fry": {
+   "english": "Diced beef and stir-fry",
+   "name": "牛肉丁和炒用牛肉"
+  },
+  "beef-ribs-and-bones": {
+   "english": "Beef ribs and bones",
+   "name": "牛肋骨和牛骨"
+  },
+  "beef-sausages": {
+   "english": "Beef sausages",
+   "name": "牛肉香肠"
+  },
+  "lamb": {
+   "english": "Lamb and mutton",
+   "name": "羔羊肉和绵羊肉"
+  },
+  "lamb-chops-and-cutlets": {
+   "english": "Lamb chops and cutlets",
+   "name": "羔羊排和羊小排"
+  },
+  "lamb-leg-and-shoulder": {
+   "english": "Lamb leg and shoulder",
+   "name": "羔羊腿和羊肩"
+  },
+  "minced-lamb": {
+   "english": "Minced lamb",
+   "name": "羔羊肉末"
+  },
+  "diced-lamb": {
+   "english": "Diced lamb",
+   "name": "羔羊肉丁"
+  },
+  "lamb-shanks-and-neck": {
+   "english": "Lamb shanks and neck",
+   "name": "羔羊腱和羊颈"
+  },
+  "lamb-sausages": {
+   "english": "Lamb sausages",
+   "name": "羔羊肉香肠"
+  },
+  "goat": {
+   "english": "Goat",
+   "name": "山羊肉"
+  },
+  "goat-cuts": {
+   "english": "Goat cuts",
+   "name": "山羊肉块"
+  },
+  "goat-mince": {
+   "english": "Goat mince",
+   "name": "山羊肉末"
+  },
+  "chicken-and-poultry": {
+   "english": "Chicken and poultry",
+   "name": "鸡肉和禽类"
+  },
+  "whole-chickens-and-birds": {
+   "english": "Whole chickens and birds",
+   "name": "整鸡和整禽"
+  },
+  "chicken-breast-and-fillets": {
+   "english": "Chicken breast and fillets",
+   "name": "鸡胸肉和鸡柳"
+  },
+  "chicken-thighs": {
+   "english": "Chicken thighs",
+   "name": "鸡腿肉（上腿）"
+  },
+  "chicken-wings-and-drumsticks": {
+   "english": "Chicken wings and drumsticks",
+   "name": "鸡翅和小鸡腿"
+  },
+  "chicken-mince": {
+   "english": "Chicken mince",
+   "name": "鸡肉末"
+  },
+  "duck-quail-and-turkey": {
+   "english": "Duck, quail and turkey",
+   "name": "鸭肉、鹌鹑和火鸡"
+  },
+  "offal": {
+   "english": "Offal",
+   "name": "内脏"
+  },
+  "liver": {
+   "english": "Liver",
+   "name": "肝"
+  },
+  "heart-and-kidney": {
+   "english": "Heart and kidney",
+   "name": "心和腰子"
+  },
+  "tongue-tripe-and-trotters": {
+   "english": "Tongue, tripe and trotters",
+   "name": "舌、肚和蹄"
+  },
+  "brain-and-other-offal": {
+   "english": "Brain and other offal",
+   "name": "脑和其他内脏"
+  },
+  "bbq": {
+   "english": "Kebab, BBQ and marinated",
+   "name": "烤肉串、烧烤和腌制肉"
+  },
+  "kebab-mince": {
+   "english": "Kebab mince",
+   "name": "烤肉用肉末"
+  },
+  "skewers": {
+   "english": "Skewers",
+   "name": "肉串"
+  },
+  "marinated-meats": {
+   "english": "Marinated meats",
+   "name": "腌制肉"
+  },
+  "bbq-packs": {
+   "english": "BBQ packs and meat boxes",
+   "name": "烧烤套装和肉类组合箱"
+  },
+  "seafood": {
+   "english": "Fish and seafood",
+   "name": "鱼类和海鲜",
+   "englishDescription": "Fish, prawns and shellfish, fresh or frozen.",
+   "description": "鱼、虾、其他甲壳类和贝类，新鲜或冷冻。"
+  },
+  "fish": {
+   "english": "Fish",
+   "name": "鱼类"
+  },
+  "fish-fillets": {
+   "english": "Fish fillets and portions",
+   "name": "鱼柳和鱼块"
+  },
+  "whole-fish": {
+   "english": "Whole fish",
+   "name": "整鱼"
+  },
+  "smoked-and-cured-fish": {
+   "english": "Smoked and cured fish",
+   "name": "烟熏和腌制鱼"
+  },
+  "prawns-and-shellfish": {
+   "english": "Prawns and shellfish",
+   "name": "虾、其他甲壳类和贝类"
+  },
+  "prawns": {
+   "english": "Prawns",
+   "name": "虾"
+  },
+  "crab-and-lobster": {
+   "english": "Crab and lobster",
+   "name": "螃蟹和龙虾"
+  },
+  "mussels-clams-and-oysters": {
+   "english": "Mussels, clams and oysters",
+   "name": "青口贝、蛤蜊和生蚝"
+  },
+  "squid-and-octopus": {
+   "english": "Squid and octopus",
+   "name": "鱿鱼和章鱼"
+  },
+  "seafood-mixes-and-prepared": {
+   "english": "Seafood mixes and prepared",
+   "name": "海鲜拼盘和预制海鲜"
+  },
+  "marinara-mix": {
+   "english": "Marinara mix",
+   "name": "什锦海鲜（Marinara mix）"
+  },
+  "crumbed-and-prepared-seafood": {
+   "english": "Crumbed and prepared seafood",
+   "name": "裹粉和预制海鲜"
+  },
+  "dairy": {
+   "english": "Dairy, eggs and fridge",
+   "name": "乳制品、蛋类和冷藏食品",
+   "englishDescription": "Milk, yoghurt, cheese, eggs and chilled foods.",
+   "description": "牛奶、酸奶、奶酪、鸡蛋和冷藏食品。"
+  },
+  "milk": {
+   "english": "Milk and cream",
+   "name": "牛奶和奶油"
+  },
+  "fresh-milk": {
+   "english": "Fresh milk",
+   "name": "鲜牛奶"
+  },
+  "cream": {
+   "english": "Cream",
+   "name": "奶油"
+  },
+  "dairy-drinks-and-doogh": {
+   "english": "Dairy drinks and doogh",
+   "name": "乳饮料和多格酸奶饮（Doogh）"
+  },
+  "plant-based-milk": {
+   "english": "Plant-based milk",
+   "name": "植物奶"
+  },
+  "yoghurt": {
+   "english": "Yoghurt",
+   "name": "酸奶"
+  },
+  "plain-yoghurt": {
+   "english": "Plain yoghurt",
+   "name": "原味酸奶"
+  },
+  "labneh": {
+   "english": "Labneh and strained yoghurt",
+   "name": "浓缩酸奶（Labneh）和滤乳清酸奶"
+  },
+  "flavoured-yoghurt": {
+   "english": "Flavoured yoghurt",
+   "name": "风味酸奶"
+  },
+  "cheese": {
+   "english": "Cheese",
+   "name": "奶酪"
+  },
+  "white-cheese": {
+   "english": "White and brined cheese",
+   "name": "白奶酪和盐水奶酪"
+  },
+  "hard-cheese": {
+   "english": "Hard cheese",
+   "name": "硬质奶酪"
+  },
+  "soft-and-cream-cheese": {
+   "english": "Soft and cream cheese",
+   "name": "软质奶酪和奶油奶酪"
+  },
+  "butter-ghee-and-spreads": {
+   "english": "Butter, ghee and spreads",
+   "name": "黄油、酥油和涂抹酱"
+  },
+  "butter": {
+   "english": "Butter",
+   "name": "黄油"
+  },
+  "ghee": {
+   "english": "Ghee",
+   "name": "酥油"
+  },
+  "margarine": {
+   "english": "Margarine",
+   "name": "人造黄油"
+  },
+  "eggs": {
+   "english": "Eggs",
+   "name": "蛋类"
+  },
+  "chicken-eggs": {
+   "english": "Chicken eggs",
+   "name": "鸡蛋"
+  },
+  "other-eggs": {
+   "english": "Other eggs",
+   "name": "其他蛋类"
+  },
+  "deli-and-chilled": {
+   "english": "Deli and chilled",
+   "name": "熟食和冷藏食品"
+  },
+  "deli-meats-and-smallgoods": {
+   "english": "Deli meats and smallgoods",
+   "name": "熟食肉和肉制品"
+  },
+  "dips-and-spreads": {
+   "english": "Dips and spreads",
+   "name": "蘸酱和涂抹酱"
+  },
+  "chilled-ready-meals": {
+   "english": "Chilled ready meals",
+   "name": "冷藏即食餐"
+  },
+  "chilled-soups": {
+   "english": "Chilled soups",
+   "name": "冷藏汤品"
+  },
+  "falafel-and-mezze": {
+   "english": "Falafel and mezze",
+   "name": "法拉费和中东小菜"
+  },
+  "tofu-and-plant-protein": {
+   "english": "Tofu and plant protein",
+   "name": "豆腐和植物蛋白"
+  },
+  "produce": {
+   "english": "Fruit and vegetables",
+   "name": "水果和蔬菜",
+   "englishDescription": "Fresh fruit, vegetables and herbs, sold each, by the bunch or by weight.",
+   "description": "新鲜水果、蔬菜和香草，按个、按把或按重量出售。"
+  },
+  "fruit": {
+   "english": "Fruit",
+   "name": "水果"
+  },
+  "apples-and-pears": {
+   "english": "Apples and pears",
+   "name": "苹果和梨"
+  },
+  "citrus": {
+   "english": "Citrus",
+   "name": "柑橘类"
+  },
+  "stone-fruit": {
+   "english": "Stone fruit",
+   "name": "核果类"
+  },
+  "berries-and-grapes": {
+   "english": "Berries and grapes",
+   "name": "浆果和葡萄"
+  },
+  "tropical-fruit": {
+   "english": "Tropical fruit",
+   "name": "热带水果"
+  },
+  "melons": {
+   "english": "Melons",
+   "name": "瓜类"
+  },
+  "vegetables": {
+   "english": "Vegetables",
+   "name": "蔬菜"
+  },
+  "leafy-greens-and-salad": {
+   "english": "Leafy greens and salad",
+   "name": "叶菜和沙拉菜"
+  },
+  "root-vegetables": {
+   "english": "Root vegetables",
+   "name": "根茎类蔬菜"
+  },
+  "onions-and-garlic": {
+   "english": "Onions and garlic",
+   "name": "洋葱和大蒜"
+  },
+  "tomatoes-cucumbers-and-capsicum": {
+   "english": "Tomatoes, cucumbers and capsicum",
+   "name": "番茄、黄瓜和甜椒"
+  },
+  "mushrooms": {
+   "english": "Mushrooms",
+   "name": "蘑菇"
+  },
+  "other-vegetables": {
+   "english": "Other vegetables",
+   "name": "其他蔬菜"
+  },
+  "herbs": {
+   "english": "Fresh herbs",
+   "name": "新鲜香草"
+  },
+  "fresh-herbs": {
+   "english": "Herb bunches",
+   "name": "成把香草"
+  },
+  "mixed-herbs-sabzi": {
+   "english": "Mixed herbs (sabzi)",
+   "name": "混合香草（Sabzi）"
+  },
+  "prepared-produce": {
+   "english": "Prepared produce",
+   "name": "预处理果蔬"
+  },
+  "pre-cut-and-salad-kits": {
+   "english": "Pre-cut and salad kits",
+   "name": "切好的蔬菜和沙拉套装"
+  },
+  "bakery": {
+   "english": "Bakery",
+   "name": "烘焙",
+   "englishDescription": "Bread, flatbread, cakes and pastries.",
+   "description": "面包、薄饼、蛋糕和酥点。"
+  },
+  "bread": {
+   "english": "Bread",
+   "name": "面包"
+  },
+  "loaves": {
+   "english": "Loaves and sliced bread",
+   "name": "整条面包和切片面包"
+  },
+  "turkish-and-pide": {
+   "english": "Turkish bread and pide",
+   "name": "土耳其面包和皮德饼"
+  },
+  "rolls-and-buns": {
+   "english": "Rolls and buns",
+   "name": "小餐包和圆面包"
+  },
+  "wraps-and-flatbread": {
+   "english": "Wraps and flatbread",
+   "name": "卷饼皮和薄饼"
+  },
+  "flatbread": {
+   "english": "Flatbread",
+   "name": "薄饼"
+  },
+  "wraps": {
+   "english": "Wraps",
+   "name": "卷饼皮"
+  },
+  "pastries": {
+   "english": "Pastries",
+   "name": "酥点"
+  },
+  "croissants": {
+   "english": "Croissants",
+   "name": "可颂"
+  },
+  "savoury-pastries": {
+   "english": "Savoury pastries",
+   "name": "咸味酥点"
+  },
+  "sweet-pastries": {
+   "english": "Sweet pastries",
+   "name": "甜味酥点"
+  },
+  "cakes-and-slices": {
+   "english": "Cakes and slices",
+   "name": "蛋糕和切块甜点"
+  },
+  "cakes": {
+   "english": "Cakes",
+   "name": "蛋糕"
+  },
+  "cookies-and-slices": {
+   "english": "Cookies and slices",
+   "name": "曲奇和切块甜点"
+  },
+  "pantry": {
+   "english": "Pantry",
+   "name": "粮油干货",
+   "englishDescription": "Rice, grains, legumes, spices, sauces and other shelf-stable foods.",
+   "description": "大米、谷物、豆类、香料、酱料和其他耐储存食品。"
+  },
+  "rice-and-grains": {
+   "english": "Rice and grains",
+   "name": "大米和谷物"
+  },
+  "rice": {
+   "english": "Rice",
+   "name": "大米"
+  },
+  "basmati-rice": {
+   "english": "Basmati rice",
+   "name": "巴斯马蒂香米"
+  },
+  "sella-rice": {
+   "english": "Sella rice",
+   "name": "塞拉米（Sella）"
+  },
+  "jasmine-rice": {
+   "english": "Jasmine rice",
+   "name": "茉莉香米"
+  },
+  "other-rice": {
+   "english": "Other rice",
+   "name": "其他大米"
+  },
+  "couscous-and-grains": {
+   "english": "Couscous and grains",
+   "name": "古斯米和谷物"
+  },
+  "legumes-and-pulses": {
+   "english": "Legumes and pulses",
+   "name": "豆类"
+  },
+  "lentils": {
+   "english": "Lentils",
+   "name": "小扁豆"
+  },
+  "chickpeas": {
+   "english": "Chickpeas",
+   "name": "鹰嘴豆"
+  },
+  "dried-beans": {
+   "english": "Dried beans",
+   "name": "干豆"
+  },
+  "split-peas": {
+   "english": "Split peas",
+   "name": "去皮裂豆"
+  },
+  "pasta-and-noodles": {
+   "english": "Pasta and noodles",
+   "name": "意面和面条"
+  },
+  "pasta": {
+   "english": "Pasta",
+   "name": "意面"
+  },
+  "noodles": {
+   "english": "Noodles",
+   "name": "面条"
+  },
+  "flour-and-baking": {
+   "english": "Flour and baking",
+   "name": "面粉和烘焙用品"
+  },
+  "flour-and-semolina": {
+   "english": "Flour and semolina",
+   "name": "面粉和粗粒粉"
+  },
+  "sugar-and-sweeteners": {
+   "english": "Sugar and sweeteners",
+   "name": "糖和甜味剂"
+  },
+  "baking-ingredients": {
+   "english": "Baking ingredients and flower waters",
+   "name": "烘焙原料和花水"
+  },
+  "oils-and-vinegars": {
+   "english": "Oils and vinegars",
+   "name": "食用油和醋"
+  },
+  "oils": {
+   "english": "Cooking oils",
+   "name": "烹调油"
+  },
+  "olive-oil": {
+   "english": "Olive oil",
+   "name": "橄榄油"
+  },
+  "vinegar": {
+   "english": "Vinegar",
+   "name": "醋"
+  },
+  "spices-and-seasonings": {
+   "english": "Herbs, spices and seasonings",
+   "name": "香草、香料和调味料"
+  },
+  "single-spices": {
+   "english": "Spices",
+   "name": "香料"
+  },
+  "dried-herbs": {
+   "english": "Dried herbs",
+   "name": "干香草"
+  },
+  "saffron-threads-and-powder": {
+   "english": "Saffron",
+   "name": "藏红花"
+  },
+  "spice-mixes": {
+   "english": "Spice blends",
+   "name": "混合香料"
+  },
+  "sauces-pastes-and-pickles": {
+   "english": "Sauces, pastes and pickles",
+   "name": "酱料、酱膏和腌菜"
+  },
+  "tomato-paste": {
+   "english": "Tomato paste",
+   "name": "番茄膏"
+  },
+  "sauces-and-condiments": {
+   "english": "Sauces, molasses and condiments",
+   "name": "酱料、糖蜜和调味品"
+  },
+  "pickles-and-olives": {
+   "english": "Pickles and olives",
+   "name": "腌菜和橄榄"
+  },
+  "canned-goods": {
+   "english": "Canned goods",
+   "name": "罐头食品"
+  },
+  "canned-beans": {
+   "english": "Canned beans",
+   "name": "罐头豆类"
+  },
+  "canned-tomatoes": {
+   "english": "Canned tomatoes",
+   "name": "罐头番茄"
+  },
+  "coconut-milk": {
+   "english": "Coconut milk and cream",
+   "name": "椰奶和椰浆"
+  },
+  "canned-fish-and-meat": {
+   "english": "Canned fish and meat",
+   "name": "鱼罐头和肉罐头"
+  },
+  "other-canned-food": {
+   "english": "Other canned food",
+   "name": "其他罐头食品"
+  },
+  "honey-and-spreads": {
+   "english": "Honey and spreads",
+   "name": "蜂蜜和涂抹酱"
+  },
+  "honey": {
+   "english": "Honey",
+   "name": "蜂蜜"
+  },
+  "jams-and-syrups": {
+   "english": "Jams and syrups",
+   "name": "果酱和糖浆"
+  },
+  "tahini-and-halva": {
+   "english": "Tahini and halva",
+   "name": "芝麻酱和哈尔瓦酥糖"
+  },
+  "nuts-and-dried-fruit": {
+   "english": "Nuts and dried fruit",
+   "name": "坚果和果干"
+  },
+  "nuts": {
+   "english": "Nuts",
+   "name": "坚果"
+  },
+  "seeds": {
+   "english": "Seeds",
+   "name": "籽类"
+  },
+  "dates": {
+   "english": "Dates",
+   "name": "椰枣"
+  },
+  "dried-fruit": {
+   "english": "Dried fruit",
+   "name": "果干"
+  },
+  "drinks": {
+   "english": "Drinks",
+   "name": "饮品",
+   "englishDescription": "Tea, coffee, juice and soft drinks.",
+   "description": "茶、咖啡、果汁和软饮料。"
+  },
+  "tea-and-coffee": {
+   "english": "Tea and coffee",
+   "name": "茶和咖啡"
+  },
+  "tea": {
+   "english": "Tea",
+   "name": "茶"
+  },
+  "herbal-tea": {
+   "english": "Herbal tea",
+   "name": "草本茶"
+  },
+  "coffee": {
+   "english": "Coffee",
+   "name": "咖啡"
+  },
+  "juice": {
+   "english": "Juice",
+   "name": "果汁"
+  },
+  "fresh-juice": {
+   "english": "Fresh juice",
+   "name": "鲜榨果汁"
+  },
+  "nectars": {
+   "english": "Nectars and long-life juice",
+   "name": "果肉饮料和常温果汁"
+  },
+  "soft-drinks": {
+   "english": "Soft drinks and cordials",
+   "name": "软饮料和浓缩饮料"
+  },
+  "sodas": {
+   "english": "Sodas",
+   "name": "汽水"
+  },
+  "cordials-and-syrups": {
+   "english": "Cordials and syrups",
+   "name": "浓缩饮料和糖浆"
+  },
+  "water": {
+   "english": "Water",
+   "name": "水"
+  },
+  "still-water": {
+   "english": "Still water",
+   "name": "无气水"
+  },
+  "sparkling-water": {
+   "english": "Sparkling water",
+   "name": "气泡水"
+  },
+  "freezer": {
+   "english": "Freezer",
+   "name": "冷冻食品",
+   "englishDescription": "Frozen meals, frozen vegetables, pastry and ice cream. Frozen meat and seafood stay in their own categories.",
+   "description": "冷冻餐食、冷冻蔬菜、酥皮和冰淇淋。冷冻肉类和海鲜仍在各自的类别中。"
+  },
+  "frozen-meals-and-pastry": {
+   "english": "Frozen meals and pastry",
+   "name": "冷冻餐食和酥皮"
+  },
+  "frozen-ready-meals": {
+   "english": "Frozen meals",
+   "name": "冷冻餐食"
+  },
+  "frozen-pastry-and-bread": {
+   "english": "Frozen pastry and bread",
+   "name": "冷冻酥皮和面包"
+  },
+  "frozen-produce-and-desserts": {
+   "english": "Frozen produce and desserts",
+   "name": "冷冻果蔬和甜点"
+  },
+  "frozen-vegetables": {
+   "english": "Frozen vegetables",
+   "name": "冷冻蔬菜"
+  },
+  "frozen-fruit": {
+   "english": "Frozen fruit",
+   "name": "冷冻水果"
+  },
+  "ice-cream-and-desserts": {
+   "english": "Ice cream and desserts",
+   "name": "冰淇淋和甜点"
+  },
+  "sweets-and-snacks": {
+   "english": "Snacks and sweets",
+   "name": "零食和甜食",
+   "englishDescription": "Chips, crackers, biscuits, chocolate and traditional sweets.",
+   "description": "薯片、薄脆饼干、饼干、巧克力和传统甜食。"
+  },
+  "traditional-sweets": {
+   "english": "Traditional sweets",
+   "name": "传统甜食"
+  },
+  "packaged-baklava-and-pastry-sweets": {
+   "english": "Baklava and pastry sweets",
+   "name": "果仁蜜饼和酥皮甜点"
+  },
+  "nougat-and-turkish-delight": {
+   "english": "Nougat and Turkish delight",
+   "name": "牛轧糖和土耳其软糖"
+  },
+  "chocolate": {
+   "english": "Chocolate and confectionery",
+   "name": "巧克力和糖果"
+  },
+  "chocolate-blocks": {
+   "english": "Chocolate blocks and bars",
+   "name": "巧克力排块和巧克力棒"
+  },
+  "lollies-and-confectionery": {
+   "english": "Lollies and confectionery",
+   "name": "糖果"
+  },
+  "biscuits": {
+   "english": "Biscuits",
+   "name": "饼干"
+  },
+  "sweet-biscuits": {
+   "english": "Sweet biscuits",
+   "name": "甜饼干"
+  },
+  "savoury-biscuits": {
+   "english": "Savoury biscuits",
+   "name": "咸饼干"
+  },
+  "chips-and-crackers": {
+   "english": "Chips and crackers",
+   "name": "薯片和薄脆饼干"
+  },
+  "chips": {
+   "english": "Chips",
+   "name": "薯片"
+  },
+  "crackers-and-puffs": {
+   "english": "Crackers and puffs",
+   "name": "薄脆饼干和膨化食品"
+  },
+  "household": {
+   "english": "Household",
+   "name": "家居用品",
+   "englishDescription": "Cleaning products, kitchenware and household essentials.",
+   "description": "清洁用品、厨具和家居必需品。"
+  },
+  "cleaning": {
+   "english": "Cleaning",
+   "name": "清洁"
+  },
+  "dishwashing": {
+   "english": "Dishwashing",
+   "name": "餐具清洗"
+  },
+  "laundry": {
+   "english": "Laundry",
+   "name": "衣物洗涤"
+  },
+  "surface-cleaners": {
+   "english": "Surface cleaners",
+   "name": "表面清洁剂"
+  },
+  "kitchenware": {
+   "english": "Kitchenware",
+   "name": "厨房用品"
+  },
+  "glassware": {
+   "english": "Glassware and tea glasses",
+   "name": "玻璃器皿和茶杯"
+  },
+  "cookware": {
+   "english": "Cookware",
+   "name": "炊具"
+  },
+  "food-storage-and-wraps": {
+   "english": "Food storage and wraps",
+   "name": "食品储存和保鲜膜"
+  },
+  "paper-and-disposables": {
+   "english": "Paper and disposables",
+   "name": "纸品和一次性用品"
+  },
+  "paper-towels-and-tissues": {
+   "english": "Paper towels and tissues",
+   "name": "厨房纸和纸巾"
+  },
+  "disposable-tableware": {
+   "english": "Disposable tableware",
+   "name": "一次性餐具"
+  }
+ },
+ "attributes": {
+  "brand": {
+   "english": "Brand",
+   "name": "品牌"
+  },
+  "country-of-origin": {
+   "english": "Country of origin",
+   "name": "原产国"
+  },
+  "manufacturer": {
+   "english": "Manufacturer or responsible party",
+   "name": "制造商或责任方"
+  },
+  "pack-size": {
+   "english": "Pack size",
+   "name": "包装规格"
+  },
+  "food-diet": {
+   "english": "Diet (declared by the seller)",
+   "name": "饮食类型（由卖家声明）"
+  },
+  "food-contains": {
+   "english": "Contains",
+   "name": "含有"
+  },
+  "food-may-contain": {
+   "english": "May contain",
+   "name": "可能含有"
+  },
+  "food-allergen-statement-complete": {
+   "english": "Allergen statement complete",
+   "name": "过敏原声明完整"
+  },
+  "food-ingredients": {
+   "english": "Ingredients (as printed on the pack)",
+   "name": "配料（以包装印刷为准）"
+  },
+  "food-nutrition-basis": {
+   "english": "Nutrition basis",
+   "name": "营养成分基准"
+  },
+  "food-energy": {
+   "english": "Energy (kJ per 100 g or 100 mL)",
+   "name": "能量（每 100 克或 100 毫升的千焦数）"
+  },
+  "food-protein": {
+   "english": "Protein (g per 100 g or 100 mL)",
+   "name": "蛋白质（每 100 克或 100 毫升的克数）"
+  },
+  "food-fat-total": {
+   "english": "Fat, total (g per 100 g or 100 mL)",
+   "name": "总脂肪（每 100 克或 100 毫升的克数）"
+  },
+  "food-fat-saturated": {
+   "english": "Fat, saturated (g per 100 g or 100 mL)",
+   "name": "饱和脂肪（每 100 克或 100 毫升的克数）"
+  },
+  "food-carbohydrate": {
+   "english": "Carbohydrate (g per 100 g or 100 mL)",
+   "name": "碳水化合物（每 100 克或 100 毫升的克数）"
+  },
+  "food-sugars": {
+   "english": "Sugars (g per 100 g or 100 mL)",
+   "name": "糖（每 100 克或 100 毫升的克数）"
+  },
+  "food-sodium": {
+   "english": "Sodium (mg per 100 g or 100 mL)",
+   "name": "钠（每 100 克或 100 毫升的毫克数）"
+  },
+  "food-serving-size": {
+   "english": "Serving size (g or mL, as the basis)",
+   "name": "每份分量（克或毫升，与基准一致）"
+  },
+  "food-shelf-life-days": {
+   "english": "Shelf life (days, as stored at the temperature on the pack)",
+   "name": "保质期（天，按包装所示温度储存）"
+  },
+  "volume": {
+   "english": "Volume",
+   "name": "容量"
+  },
+  "storage": {
+   "english": "Storage",
+   "name": "储存方式"
+  },
+  "flavour": {
+   "english": "Flavour",
+   "name": "口味"
+  },
+  "australian-ingredients-percent": {
+   "english": "Australian ingredients (%)",
+   "name": "澳大利亚原料（%）"
+  },
+  "previously-frozen": {
+   "english": "Previously frozen",
+   "name": "曾经冷冻"
+  },
+  "species": {
+   "english": "Meat type",
+   "name": "肉的种类"
+  },
+  "cut": {
+   "english": "Cut",
+   "name": "部位"
+  },
+  "bone": {
+   "english": "Bone",
+   "name": "骨"
+  },
+  "fat-trim": {
+   "english": "Fat trim",
+   "name": "去脂程度"
+  },
+  "preparation": {
+   "english": "Preparation",
+   "name": "处理方式"
+  },
+  "seafood-species": {
+   "english": "Species",
+   "name": "种类"
+  },
+  "wild-or-farmed": {
+   "english": "Wild caught or farmed",
+   "name": "野生捕捞或养殖"
+  },
+  "catch-area": {
+   "english": "Catch or farm area",
+   "name": "捕捞或养殖区域"
+  },
+  "seafood-preparation": {
+   "english": "Preparation",
+   "name": "处理方式"
+  },
+  "farming-system": {
+   "english": "Farming system",
+   "name": "饲养方式"
+  },
+  "stocking-density": {
+   "english": "Outdoor stocking density (hens per hectare)",
+   "name": "户外饲养密度（每公顷母鸡数）"
+  },
+  "egg-size": {
+   "english": "Egg size",
+   "name": "鸡蛋大小"
+  },
+  "eggs-per-pack": {
+   "english": "Eggs per pack",
+   "name": "每盒蛋数"
+  },
+  "milk-source": {
+   "english": "Milk source",
+   "name": "奶源"
+  },
+  "fat-content": {
+   "english": "Fat content",
+   "name": "脂肪含量"
+  },
+  "rennet-type": {
+   "english": "Rennet type",
+   "name": "凝乳酶类型"
+  },
+  "variety": {
+   "english": "Variety",
+   "name": "品种"
+  },
+  "grade": {
+   "english": "Grade",
+   "name": "等级"
+  },
+  "sold-unit": {
+   "english": "Sold by",
+   "name": "销售单位"
+  },
+  "baked-daily": {
+   "english": "Baked daily",
+   "name": "每日烘焙"
+  },
+  "slicing": {
+   "english": "Slicing",
+   "name": "切片方式"
+  },
+  "material": {
+   "english": "Material",
+   "name": "材质"
+  }
+ },
+ "values": {
+  "country-of-origin": {
+   "ad": {
+    "label": "安道尔"
+   },
+   "ae": {
+    "label": "阿拉伯联合酋长国"
+   },
+   "af": {
+    "label": "阿富汗"
+   },
+   "ag": {
+    "label": "安提瓜和巴布达"
+   },
+   "ai": {
+    "label": "安圭拉"
+   },
+   "al": {
+    "label": "阿尔巴尼亚"
+   },
+   "am": {
+    "label": "亚美尼亚"
+   },
+   "ao": {
+    "label": "安哥拉"
+   },
+   "aq": {
+    "label": "南极洲"
+   },
+   "ar": {
+    "label": "阿根廷"
+   },
+   "as": {
+    "label": "美属萨摩亚"
+   },
+   "at": {
+    "label": "奥地利"
+   },
+   "au": {
+    "label": "澳大利亚"
+   },
+   "aw": {
+    "label": "阿鲁巴"
+   },
+   "ax": {
+    "label": "奥兰群岛"
+   },
+   "az": {
+    "label": "阿塞拜疆"
+   },
+   "ba": {
+    "label": "波斯尼亚和黑塞哥维那"
+   },
+   "bb": {
+    "label": "巴巴多斯"
+   },
+   "bd": {
+    "label": "孟加拉国"
+   },
+   "be": {
+    "label": "比利时"
+   },
+   "bf": {
+    "label": "布基纳法索"
+   },
+   "bg": {
+    "label": "保加利亚"
+   },
+   "bh": {
+    "label": "巴林"
+   },
+   "bi": {
+    "label": "布隆迪"
+   },
+   "bj": {
+    "label": "贝宁"
+   },
+   "bl": {
+    "label": "圣巴泰勒米"
+   },
+   "bm": {
+    "label": "百慕大"
+   },
+   "bn": {
+    "label": "文莱"
+   },
+   "bo": {
+    "label": "玻利维亚"
+   },
+   "bq": {
+    "label": "荷属加勒比区"
+   },
+   "br": {
+    "label": "巴西"
+   },
+   "bs": {
+    "label": "巴哈马"
+   },
+   "bt": {
+    "label": "不丹"
+   },
+   "bv": {
+    "label": "布韦岛"
+   },
+   "bw": {
+    "label": "博茨瓦纳"
+   },
+   "by": {
+    "label": "白俄罗斯"
+   },
+   "bz": {
+    "label": "伯利兹"
+   },
+   "ca": {
+    "label": "加拿大"
+   },
+   "cc": {
+    "label": "科科斯（基林）群岛"
+   },
+   "cd": {
+    "label": "刚果（金）"
+   },
+   "cf": {
+    "label": "中非共和国"
+   },
+   "cg": {
+    "label": "刚果（布）"
+   },
+   "ch": {
+    "label": "瑞士"
+   },
+   "ci": {
+    "label": "科特迪瓦"
+   },
+   "ck": {
+    "label": "库克群岛"
+   },
+   "cl": {
+    "label": "智利"
+   },
+   "cm": {
+    "label": "喀麦隆"
+   },
+   "cn": {
+    "label": "中国"
+   },
+   "co": {
+    "label": "哥伦比亚"
+   },
+   "cr": {
+    "label": "哥斯达黎加"
+   },
+   "cu": {
+    "label": "古巴"
+   },
+   "cv": {
+    "label": "佛得角"
+   },
+   "cw": {
+    "label": "库拉索"
+   },
+   "cx": {
+    "label": "圣诞岛"
+   },
+   "cy": {
+    "label": "塞浦路斯"
+   },
+   "cz": {
+    "label": "捷克"
+   },
+   "de": {
+    "label": "德国"
+   },
+   "dj": {
+    "label": "吉布提"
+   },
+   "dk": {
+    "label": "丹麦"
+   },
+   "dm": {
+    "label": "多米尼克"
+   },
+   "do": {
+    "label": "多米尼加共和国"
+   },
+   "dz": {
+    "label": "阿尔及利亚"
+   },
+   "ec": {
+    "label": "厄瓜多尔"
+   },
+   "ee": {
+    "label": "爱沙尼亚"
+   },
+   "eg": {
+    "label": "埃及"
+   },
+   "eh": {
+    "label": "西撒哈拉"
+   },
+   "er": {
+    "label": "厄立特里亚"
+   },
+   "es": {
+    "label": "西班牙"
+   },
+   "et": {
+    "label": "埃塞俄比亚"
+   },
+   "fi": {
+    "label": "芬兰"
+   },
+   "fj": {
+    "label": "斐济"
+   },
+   "fk": {
+    "label": "福克兰群岛"
+   },
+   "fm": {
+    "label": "密克罗尼西亚"
+   },
+   "fo": {
+    "label": "法罗群岛"
+   },
+   "fr": {
+    "label": "法国"
+   },
+   "ga": {
+    "label": "加蓬"
+   },
+   "gb": {
+    "label": "英国"
+   },
+   "gd": {
+    "label": "格林纳达"
+   },
+   "ge": {
+    "label": "格鲁吉亚"
+   },
+   "gf": {
+    "label": "法属圭亚那"
+   },
+   "gg": {
+    "label": "根西岛"
+   },
+   "gh": {
+    "label": "加纳"
+   },
+   "gi": {
+    "label": "直布罗陀"
+   },
+   "gl": {
+    "label": "格陵兰"
+   },
+   "gm": {
+    "label": "冈比亚"
+   },
+   "gn": {
+    "label": "几内亚"
+   },
+   "gp": {
+    "label": "瓜德罗普"
+   },
+   "gq": {
+    "label": "赤道几内亚"
+   },
+   "gr": {
+    "label": "希腊"
+   },
+   "gs": {
+    "label": "南乔治亚和南桑威奇群岛"
+   },
+   "gt": {
+    "label": "危地马拉"
+   },
+   "gu": {
+    "label": "关岛"
+   },
+   "gw": {
+    "label": "几内亚比绍"
+   },
+   "gy": {
+    "label": "圭亚那"
+   },
+   "hk": {
+    "label": "中国香港特别行政区"
+   },
+   "hm": {
+    "label": "赫德岛和麦克唐纳群岛"
+   },
+   "hn": {
+    "label": "洪都拉斯"
+   },
+   "hr": {
+    "label": "克罗地亚"
+   },
+   "ht": {
+    "label": "海地"
+   },
+   "hu": {
+    "label": "匈牙利"
+   },
+   "id": {
+    "label": "印度尼西亚"
+   },
+   "ie": {
+    "label": "爱尔兰"
+   },
+   "il": {
+    "label": "以色列"
+   },
+   "im": {
+    "label": "马恩岛"
+   },
+   "in": {
+    "label": "印度"
+   },
+   "io": {
+    "label": "英属印度洋领地"
+   },
+   "iq": {
+    "label": "伊拉克"
+   },
+   "ir": {
+    "label": "伊朗"
+   },
+   "is": {
+    "label": "冰岛"
+   },
+   "it": {
+    "label": "意大利"
+   },
+   "je": {
+    "label": "泽西岛"
+   },
+   "jm": {
+    "label": "牙买加"
+   },
+   "jo": {
+    "label": "约旦"
+   },
+   "jp": {
+    "label": "日本"
+   },
+   "ke": {
+    "label": "肯尼亚"
+   },
+   "kg": {
+    "label": "吉尔吉斯斯坦"
+   },
+   "kh": {
+    "label": "柬埔寨"
+   },
+   "ki": {
+    "label": "基里巴斯"
+   },
+   "km": {
+    "label": "科摩罗"
+   },
+   "kn": {
+    "label": "圣基茨和尼维斯"
+   },
+   "kp": {
+    "label": "朝鲜"
+   },
+   "kr": {
+    "label": "韩国"
+   },
+   "kw": {
+    "label": "科威特"
+   },
+   "ky": {
+    "label": "开曼群岛"
+   },
+   "kz": {
+    "label": "哈萨克斯坦"
+   },
+   "la": {
+    "label": "老挝"
+   },
+   "lb": {
+    "label": "黎巴嫩"
+   },
+   "lc": {
+    "label": "圣卢西亚"
+   },
+   "li": {
+    "label": "列支敦士登"
+   },
+   "lk": {
+    "label": "斯里兰卡"
+   },
+   "lr": {
+    "label": "利比里亚"
+   },
+   "ls": {
+    "label": "莱索托"
+   },
+   "lt": {
+    "label": "立陶宛"
+   },
+   "lu": {
+    "label": "卢森堡"
+   },
+   "lv": {
+    "label": "拉脱维亚"
+   },
+   "ly": {
+    "label": "利比亚"
+   },
+   "ma": {
+    "label": "摩洛哥"
+   },
+   "mc": {
+    "label": "摩纳哥"
+   },
+   "md": {
+    "label": "摩尔多瓦"
+   },
+   "me": {
+    "label": "黑山"
+   },
+   "mf": {
+    "label": "法属圣马丁"
+   },
+   "mg": {
+    "label": "马达加斯加"
+   },
+   "mh": {
+    "label": "马绍尔群岛"
+   },
+   "mk": {
+    "label": "北马其顿"
+   },
+   "ml": {
+    "label": "马里"
+   },
+   "mm": {
+    "label": "缅甸"
+   },
+   "mn": {
+    "label": "蒙古"
+   },
+   "mo": {
+    "label": "中国澳门特别行政区"
+   },
+   "mp": {
+    "label": "北马里亚纳群岛"
+   },
+   "mq": {
+    "label": "马提尼克"
+   },
+   "mr": {
+    "label": "毛里塔尼亚"
+   },
+   "ms": {
+    "label": "蒙特塞拉特"
+   },
+   "mt": {
+    "label": "马耳他"
+   },
+   "mu": {
+    "label": "毛里求斯"
+   },
+   "mv": {
+    "label": "马尔代夫"
+   },
+   "mw": {
+    "label": "马拉维"
+   },
+   "mx": {
+    "label": "墨西哥"
+   },
+   "my": {
+    "label": "马来西亚"
+   },
+   "mz": {
+    "label": "莫桑比克"
+   },
+   "na": {
+    "label": "纳米比亚"
+   },
+   "nc": {
+    "label": "新喀里多尼亚"
+   },
+   "ne": {
+    "label": "尼日尔"
+   },
+   "nf": {
+    "label": "诺福克岛"
+   },
+   "ng": {
+    "label": "尼日利亚"
+   },
+   "ni": {
+    "label": "尼加拉瓜"
+   },
+   "nl": {
+    "label": "荷兰"
+   },
+   "no": {
+    "label": "挪威"
+   },
+   "np": {
+    "label": "尼泊尔"
+   },
+   "nr": {
+    "label": "瑙鲁"
+   },
+   "nu": {
+    "label": "纽埃"
+   },
+   "nz": {
+    "label": "新西兰"
+   },
+   "om": {
+    "label": "阿曼"
+   },
+   "pa": {
+    "label": "巴拿马"
+   },
+   "pe": {
+    "label": "秘鲁"
+   },
+   "pf": {
+    "label": "法属波利尼西亚"
+   },
+   "pg": {
+    "label": "巴布亚新几内亚"
+   },
+   "ph": {
+    "label": "菲律宾"
+   },
+   "pk": {
+    "label": "巴基斯坦"
+   },
+   "pl": {
+    "label": "波兰"
+   },
+   "pm": {
+    "label": "圣皮埃尔和密克隆群岛"
+   },
+   "pn": {
+    "label": "皮特凯恩群岛"
+   },
+   "pr": {
+    "label": "波多黎各"
+   },
+   "ps": {
+    "label": "巴勒斯坦领土"
+   },
+   "pt": {
+    "label": "葡萄牙"
+   },
+   "pw": {
+    "label": "帕劳"
+   },
+   "py": {
+    "label": "巴拉圭"
+   },
+   "qa": {
+    "label": "卡塔尔"
+   },
+   "re": {
+    "label": "留尼汪"
+   },
+   "ro": {
+    "label": "罗马尼亚"
+   },
+   "rs": {
+    "label": "塞尔维亚"
+   },
+   "ru": {
+    "label": "俄罗斯"
+   },
+   "rw": {
+    "label": "卢旺达"
+   },
+   "sa": {
+    "label": "沙特阿拉伯"
+   },
+   "sb": {
+    "label": "所罗门群岛"
+   },
+   "sc": {
+    "label": "塞舌尔"
+   },
+   "sd": {
+    "label": "苏丹"
+   },
+   "se": {
+    "label": "瑞典"
+   },
+   "sg": {
+    "label": "新加坡"
+   },
+   "sh": {
+    "label": "圣赫勒拿"
+   },
+   "si": {
+    "label": "斯洛文尼亚"
+   },
+   "sj": {
+    "label": "斯瓦尔巴和扬马延"
+   },
+   "sk": {
+    "label": "斯洛伐克"
+   },
+   "sl": {
+    "label": "塞拉利昂"
+   },
+   "sm": {
+    "label": "圣马力诺"
+   },
+   "sn": {
+    "label": "塞内加尔"
+   },
+   "so": {
+    "label": "索马里"
+   },
+   "sr": {
+    "label": "苏里南"
+   },
+   "ss": {
+    "label": "南苏丹"
+   },
+   "st": {
+    "label": "圣多美和普林西比"
+   },
+   "sv": {
+    "label": "萨尔瓦多"
+   },
+   "sx": {
+    "label": "荷属圣马丁"
+   },
+   "sy": {
+    "label": "叙利亚"
+   },
+   "sz": {
+    "label": "斯威士兰"
+   },
+   "tc": {
+    "label": "特克斯和凯科斯群岛"
+   },
+   "td": {
+    "label": "乍得"
+   },
+   "tf": {
+    "label": "法属南部领地"
+   },
+   "tg": {
+    "label": "多哥"
+   },
+   "th": {
+    "label": "泰国"
+   },
+   "tj": {
+    "label": "塔吉克斯坦"
+   },
+   "tk": {
+    "label": "托克劳"
+   },
+   "tl": {
+    "label": "东帝汶"
+   },
+   "tm": {
+    "label": "土库曼斯坦"
+   },
+   "tn": {
+    "label": "突尼斯"
+   },
+   "to": {
+    "label": "汤加"
+   },
+   "tr": {
+    "label": "土耳其"
+   },
+   "tt": {
+    "label": "特立尼达和多巴哥"
+   },
+   "tv": {
+    "label": "图瓦卢"
+   },
+   "tw": {
+    "label": "台湾"
+   },
+   "tz": {
+    "label": "坦桑尼亚"
+   },
+   "ua": {
+    "label": "乌克兰"
+   },
+   "ug": {
+    "label": "乌干达"
+   },
+   "um": {
+    "label": "美国本土外小岛屿"
+   },
+   "us": {
+    "label": "美国"
+   },
+   "uy": {
+    "label": "乌拉圭"
+   },
+   "uz": {
+    "label": "乌兹别克斯坦"
+   },
+   "va": {
+    "label": "梵蒂冈"
+   },
+   "vc": {
+    "label": "圣文森特和格林纳丁斯"
+   },
+   "ve": {
+    "label": "委内瑞拉"
+   },
+   "vg": {
+    "label": "英属维尔京群岛"
+   },
+   "vi": {
+    "label": "美属维尔京群岛"
+   },
+   "vn": {
+    "label": "越南"
+   },
+   "vu": {
+    "label": "瓦努阿图"
+   },
+   "wf": {
+    "label": "瓦利斯和富图纳"
+   },
+   "ws": {
+    "label": "萨摩亚"
+   },
+   "ye": {
+    "label": "也门"
+   },
+   "yt": {
+    "label": "马约特"
+   },
+   "za": {
+    "label": "南非"
+   },
+   "zm": {
+    "label": "赞比亚"
+   },
+   "zw": {
+    "label": "津巴布韦"
+   },
+   "multiple": {
+    "label": "多个国家"
+   }
+  },
+  "pack-size": {
+   "g100": {
+    "english": "100 g",
+    "label": "100 克"
+   },
+   "g200": {
+    "english": "200 g",
+    "label": "200 克"
+   },
+   "g250": {
+    "english": "250 g",
+    "label": "250 克"
+   },
+   "g400": {
+    "english": "400 g",
+    "label": "400 克"
+   },
+   "g500": {
+    "english": "500 g",
+    "label": "500 克"
+   },
+   "g750": {
+    "english": "750 g",
+    "label": "750 克"
+   },
+   "kg1": {
+    "english": "1 kg",
+    "label": "1 千克"
+   },
+   "kg2": {
+    "english": "2 kg",
+    "label": "2 千克"
+   },
+   "kg5": {
+    "english": "5 kg",
+    "label": "5 千克"
+   },
+   "kg10": {
+    "english": "10 kg",
+    "label": "10 千克"
+   },
+   "pack2": {
+    "english": "2 pack",
+    "label": "2 件装"
+   },
+   "pack4": {
+    "english": "4 pack",
+    "label": "4 件装"
+   },
+   "pack6": {
+    "english": "6 pack",
+    "label": "6 件装"
+   },
+   "pack10": {
+    "english": "10 pack",
+    "label": "10 件装"
+   },
+   "pack12": {
+    "english": "12 pack",
+    "label": "12 件装"
+   },
+   "pack24": {
+    "english": "24 pack",
+    "label": "24 件装"
+   }
+  },
+  "food-diet": {
+   "vegetarian": {
+    "english": "Vegetarian",
+    "label": "素食（可能含蛋、奶）"
+   },
+   "no-animal-ingredients": {
+    "english": "No animal ingredients",
+    "label": "不含动物源性成分"
+   },
+   "gluten-free": {
+    "english": "Gluten free",
+    "label": "无麸质"
+   },
+   "lactose-free": {
+    "english": "Lactose free",
+    "label": "无乳糖"
+   }
+  },
+  "food-contains": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "花生"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "扁桃仁（巴旦木，俗称美国大杏仁）"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "巴西坚果"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "腰果"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "榛子"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "夏威夷果（澳洲坚果）"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "碧根果（美洲山核桃）"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "松子"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "开心果"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "核桃"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "乳（奶）"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "蛋类"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "芝麻"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "大豆"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "鱼类"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "甲壳类（如虾、蟹）"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "软体动物（如贝类、鱿鱼）"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "羽扇豆"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "小麦"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "麸质（大麦、黑麦、燕麦）"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "亚硫酸盐（10 mg/kg 或以上）"
+   }
+  },
+  "food-may-contain": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "花生"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "扁桃仁（巴旦木，俗称美国大杏仁）"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "巴西坚果"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "腰果"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "榛子"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "夏威夷果（澳洲坚果）"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "碧根果（美洲山核桃）"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "松子"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "开心果"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "核桃"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "乳（奶）"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "蛋类"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "芝麻"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "大豆"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "鱼类"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "甲壳类（如虾、蟹）"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "软体动物（如贝类、鱿鱼）"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "羽扇豆"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "小麦"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "麸质（大麦、黑麦、燕麦）"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "亚硫酸盐（10 mg/kg 或以上）"
+   }
+  },
+  "food-nutrition-basis": {
+   "per-100g": {
+    "english": "Per 100 g",
+    "label": "每 100 克"
+   },
+   "per-100ml": {
+    "english": "Per 100 mL",
+    "label": "每 100 毫升"
+   }
+  },
+  "volume": {
+   "ml250": {
+    "english": "250 mL",
+    "label": "250 毫升"
+   },
+   "ml330": {
+    "english": "330 mL",
+    "label": "330 毫升"
+   },
+   "ml375": {
+    "english": "375 mL",
+    "label": "375 毫升"
+   },
+   "ml500": {
+    "english": "500 mL",
+    "label": "500 毫升"
+   },
+   "ml750": {
+    "english": "750 mL",
+    "label": "750 毫升"
+   },
+   "l1": {
+    "english": "1 L",
+    "label": "1 升"
+   },
+   "l1-25": {
+    "english": "1.25 L",
+    "label": "1.25 升"
+   },
+   "l1-5": {
+    "english": "1.5 L",
+    "label": "1.5 升"
+   },
+   "l2": {
+    "english": "2 L",
+    "label": "2 升"
+   },
+   "l3": {
+    "english": "3 L",
+    "label": "3 升"
+   },
+   "l4": {
+    "english": "4 L",
+    "label": "4 升"
+   }
+  },
+  "storage": {
+   "pantry": {
+    "english": "Cupboard",
+    "label": "橱柜"
+   },
+   "chilled": {
+    "english": "Fridge",
+    "label": "冷藏"
+   },
+   "frozen": {
+    "english": "Freezer",
+    "label": "冷冻"
+   }
+  },
+  "species": {
+   "beef": {
+    "english": "Beef",
+    "label": "牛肉"
+   },
+   "veal": {
+    "english": "Veal",
+    "label": "小牛肉"
+   },
+   "lamb": {
+    "english": "Lamb",
+    "label": "羔羊肉"
+   },
+   "mutton": {
+    "english": "Mutton",
+    "label": "绵羊肉"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "山羊肉"
+   },
+   "chicken": {
+    "english": "Chicken",
+    "label": "鸡肉"
+   },
+   "duck": {
+    "english": "Duck",
+    "label": "鸭肉"
+   },
+   "quail": {
+    "english": "Quail",
+    "label": "鹌鹑"
+   },
+   "turkey": {
+    "english": "Turkey",
+    "label": "火鸡"
+   },
+   "mixed": {
+    "english": "Mixed or other",
+    "label": "混合或其他"
+   }
+  },
+  "cut": {
+   "whole-bird": {
+    "english": "Whole bird",
+    "label": "整只"
+   },
+   "breast": {
+    "english": "Breast",
+    "label": "胸肉"
+   },
+   "thigh": {
+    "english": "Thigh",
+    "label": "上腿"
+   },
+   "drumstick": {
+    "english": "Drumstick",
+    "label": "小鸡腿"
+   },
+   "wing": {
+    "english": "Wing",
+    "label": "翅"
+   },
+   "leg": {
+    "english": "Leg",
+    "label": "腿"
+   },
+   "shoulder": {
+    "english": "Shoulder",
+    "label": "肩"
+   },
+   "chop": {
+    "english": "Chop",
+    "label": "带骨排"
+   },
+   "cutlet": {
+    "english": "Cutlet",
+    "label": "小排"
+   },
+   "rack": {
+    "english": "Rack",
+    "label": "整排肋排"
+   },
+   "shank": {
+    "english": "Shank",
+    "label": "腱子"
+   },
+   "neck": {
+    "english": "Neck",
+    "label": "颈"
+   },
+   "rib": {
+    "english": "Rib",
+    "label": "肋骨"
+   },
+   "brisket": {
+    "english": "Brisket",
+    "label": "牛胸肉"
+   },
+   "chuck": {
+    "english": "Chuck",
+    "label": "肩胛肉"
+   },
+   "rump": {
+    "english": "Rump",
+    "label": "臀肉"
+   },
+   "sirloin": {
+    "english": "Sirloin",
+    "label": "西冷"
+   },
+   "scotch-fillet": {
+    "english": "Scotch fillet",
+    "label": "肉眼"
+   },
+   "eye-fillet": {
+    "english": "Eye fillet",
+    "label": "里脊"
+   },
+   "bone": {
+    "english": "Bones",
+    "label": "骨头"
+   },
+   "offal": {
+    "english": "Offal",
+    "label": "内脏"
+   }
+  },
+  "bone": {
+   "bone-in": {
+    "english": "Bone in",
+    "label": "带骨"
+   },
+   "boneless": {
+    "english": "Boneless",
+    "label": "去骨"
+   }
+  },
+  "fat-trim": {
+   "untrimmed": {
+    "english": "Untrimmed",
+    "label": "未去脂"
+   },
+   "trimmed": {
+    "english": "Trimmed",
+    "label": "已去脂"
+   },
+   "extra-lean": {
+    "english": "Extra lean",
+    "label": "特瘦"
+   }
+  },
+  "preparation": {
+   "whole-piece": {
+    "english": "Whole piece",
+    "label": "整块"
+   },
+   "diced": {
+    "english": "Diced",
+    "label": "切丁"
+   },
+   "minced": {
+    "english": "Minced",
+    "label": "绞碎"
+   },
+   "sliced": {
+    "english": "Sliced",
+    "label": "切片"
+   },
+   "marinated": {
+    "english": "Marinated",
+    "label": "腌制"
+   }
+  },
+  "wild-or-farmed": {
+   "wild": {
+    "english": "Wild caught",
+    "label": "野生捕捞"
+   },
+   "farmed": {
+    "english": "Farmed",
+    "label": "养殖"
+   }
+  },
+  "seafood-preparation": {
+   "whole": {
+    "english": "Whole",
+    "label": "整条"
+   },
+   "gutted": {
+    "english": "Cleaned and gutted",
+    "label": "已清洗并去内脏"
+   },
+   "fillet-skin-on": {
+    "english": "Fillet, skin on",
+    "label": "带皮肉片"
+   },
+   "fillet-skin-off": {
+    "english": "Fillet, skin off",
+    "label": "去皮肉片"
+   },
+   "peeled": {
+    "english": "Peeled",
+    "label": "去壳"
+   },
+   "shell-on": {
+    "english": "Shell on",
+    "label": "带壳"
+   }
+  },
+  "farming-system": {
+   "cage": {
+    "english": "Cage",
+    "label": "笼养"
+   },
+   "barn": {
+    "english": "Barn laid",
+    "label": "舍内平养"
+   },
+   "free-range": {
+    "english": "Free range",
+    "label": "散养"
+   }
+  },
+  "egg-size": {
+   "large": {
+    "english": "Large",
+    "label": "大号"
+   },
+   "extra-large": {
+    "english": "Extra large",
+    "label": "特大号"
+   },
+   "jumbo": {
+    "english": "Jumbo",
+    "label": "超大号"
+   },
+   "mixed": {
+    "english": "Mixed sizes",
+    "label": "混合大小"
+   }
+  },
+  "eggs-per-pack": {
+   "eggs6": {
+    "english": "6 eggs",
+    "label": "6 枚蛋"
+   },
+   "eggs10": {
+    "english": "10 eggs",
+    "label": "10 枚蛋"
+   },
+   "eggs12": {
+    "english": "12 eggs",
+    "label": "12 枚蛋"
+   },
+   "eggs18": {
+    "english": "18 eggs",
+    "label": "18 枚蛋"
+   },
+   "eggs30": {
+    "english": "30 eggs",
+    "label": "30 枚蛋"
+   }
+  },
+  "milk-source": {
+   "cow": {
+    "english": "Cow",
+    "label": "奶牛"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "山羊"
+   },
+   "sheep": {
+    "english": "Sheep",
+    "label": "绵羊"
+   },
+   "buffalo": {
+    "english": "Buffalo",
+    "label": "水牛"
+   },
+   "mixed": {
+    "english": "Mixed",
+    "label": "混合"
+   },
+   "plant": {
+    "english": "Plant based",
+    "label": "植物"
+   }
+  },
+  "fat-content": {
+   "full-fat": {
+    "english": "Full fat",
+    "label": "全脂"
+   },
+   "reduced-fat": {
+    "english": "Reduced fat",
+    "label": "减脂"
+   },
+   "low-fat": {
+    "english": "Low fat",
+    "label": "低脂"
+   },
+   "skim": {
+    "english": "Skim",
+    "label": "脱脂"
+   }
+  },
+  "rennet-type": {
+   "animal": {
+    "english": "Animal rennet",
+    "label": "动物凝乳酶"
+   },
+   "microbial": {
+    "english": "Microbial rennet",
+    "label": "微生物凝乳酶"
+   },
+   "none": {
+    "english": "No rennet",
+    "label": "不含凝乳酶"
+   }
+  },
+  "grade": {
+   "premium": {
+    "english": "Premium",
+    "label": "优质"
+   },
+   "first": {
+    "english": "First grade",
+    "label": "一级"
+   },
+   "second": {
+    "english": "Second grade",
+    "label": "二级"
+   }
+  },
+  "sold-unit": {
+   "each": {
+    "english": "Each",
+    "label": "个"
+   },
+   "bunch": {
+    "english": "Bunch",
+    "label": "把"
+   },
+   "kilogram": {
+    "english": "Kilogram",
+    "label": "千克"
+   },
+   "punnet": {
+    "english": "Punnet",
+    "label": "小盒"
+   },
+   "bag": {
+    "english": "Bag",
+    "label": "袋"
+   }
+  },
+  "slicing": {
+   "sliced": {
+    "english": "Sliced",
+    "label": "已切片"
+   },
+   "unsliced": {
+    "english": "Unsliced",
+    "label": "未切片"
+   }
+  }
+ },
+ "review": [
+  "category:seafood",
+  "category:fish",
+  "category:fish-fillets",
+  "category:whole-fish",
+  "category:smoked-and-cured-fish",
+  "category:prawns-and-shellfish",
+  "category:prawns",
+  "category:crab-and-lobster",
+  "category:mussels-clams-and-oysters",
+  "category:squid-and-octopus",
+  "category:seafood-mixes-and-prepared",
+  "category:marinara-mix",
+  "category:crumbed-and-prepared-seafood",
+  "category:dairy",
+  "category:milk",
+  "category:fresh-milk",
+  "category:dairy-drinks-and-doogh",
+  "category:plant-based-milk",
+  "category:eggs",
+  "category:chicken-eggs",
+  "category:other-eggs",
+  "category:tofu-and-plant-protein",
+  "category:coconut-milk",
+  "category:canned-fish-and-meat",
+  "category:tahini-and-halva",
+  "category:nuts-and-dried-fruit",
+  "category:nuts",
+  "category:freezer",
+  "attribute:food-diet",
+  "value:food-diet/vegetarian",
+  "value:food-diet/no-animal-ingredients",
+  "value:food-diet/gluten-free",
+  "value:food-diet/lactose-free",
+  "attribute:food-contains",
+  "value:food-contains/peanut",
+  "value:food-contains/almond",
+  "value:food-contains/brazil-nut",
+  "value:food-contains/cashew",
+  "value:food-contains/hazelnut",
+  "value:food-contains/macadamia",
+  "value:food-contains/pecan",
+  "value:food-contains/pine-nut",
+  "value:food-contains/pistachio",
+  "value:food-contains/walnut",
+  "value:food-contains/milk",
+  "value:food-contains/egg",
+  "value:food-contains/sesame",
+  "value:food-contains/soy",
+  "value:food-contains/fish",
+  "value:food-contains/crustacean",
+  "value:food-contains/mollusc",
+  "value:food-contains/lupin",
+  "value:food-contains/wheat",
+  "value:food-contains/gluten",
+  "value:food-contains/sulphites",
+  "attribute:food-may-contain",
+  "value:food-may-contain/peanut",
+  "value:food-may-contain/almond",
+  "value:food-may-contain/brazil-nut",
+  "value:food-may-contain/cashew",
+  "value:food-may-contain/hazelnut",
+  "value:food-may-contain/macadamia",
+  "value:food-may-contain/pecan",
+  "value:food-may-contain/pine-nut",
+  "value:food-may-contain/pistachio",
+  "value:food-may-contain/walnut",
+  "value:food-may-contain/milk",
+  "value:food-may-contain/egg",
+  "value:food-may-contain/sesame",
+  "value:food-may-contain/soy",
+  "value:food-may-contain/fish",
+  "value:food-may-contain/crustacean",
+  "value:food-may-contain/mollusc",
+  "value:food-may-contain/lupin",
+  "value:food-may-contain/wheat",
+  "value:food-may-contain/gluten",
+  "value:food-may-contain/sulphites",
+  "attribute:food-allergen-statement-complete",
+  "attribute:egg-size",
+  "attribute:eggs-per-pack",
+  "value:eggs-per-pack/eggs6",
+  "value:eggs-per-pack/eggs10",
+  "value:eggs-per-pack/eggs12",
+  "value:eggs-per-pack/eggs18",
+  "value:eggs-per-pack/eggs30",
+  "attribute:milk-source",
+  "value:milk-source/plant"
+ ]
+}

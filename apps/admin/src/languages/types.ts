@@ -244,7 +244,12 @@ export interface PanelLanguageGate {
   /** 0 until the first change. */
   readonly version: number;
   readonly everPublished: boolean;
-  readonly pagesSeen: { readonly at: string; readonly byAccountId: string } | null;
+  readonly pagesSeen: {
+    readonly at: string;
+    /** Null when no admin looked: a check of the release stands there. */
+    readonly byAccountId: string | null;
+    readonly byReleaseCheck?: string | null;
+  } | null;
   readonly ready: boolean;
   readonly checksLeft: number;
   readonly checks: readonly {

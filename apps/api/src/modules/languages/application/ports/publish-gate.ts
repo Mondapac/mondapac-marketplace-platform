@@ -4,6 +4,8 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 export interface PublishGateAnswer {
   readonly ready: boolean;
   readonly checksLeft: number;
+  /** Nothing but the legal pages is left; only the owner’s order may go on without them. */
+  readonly onlyLegalPagesLeft?: boolean;
   /**
    * The admin who signed the language off as its native reviewer: they may not publish it. Null when nobody
    * did, which who publishes has to say.

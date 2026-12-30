@@ -31487,6 +31487,7 @@
         "pages-seen": "Someone opened the main pages of the {panel} and they read and look right."
       },
       "seen-on": "Seen on {date}",
+      "checked-for-release": "Checked before the release, on {date}",
       "take-back": "Take back",
       "taken-back": "Taken back.",
       "confirm-seen": "I saw the pages",

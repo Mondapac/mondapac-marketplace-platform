@@ -8,6 +8,7 @@ import type {
 } from '../application/use-cases/view-market-languages.use-case';
 import type { MarketLanguageHistoryEntry } from '../application/use-cases/view-language-history.use-case';
 import { LANGUAGE_HISTORY_STATES, LANGUAGE_STATES } from '../domain/market-language';
+import { decidedColumns } from '../domain/owner-order';
 import { LANGUAGE_SURFACES } from '../domain/surfaces';
 
 const iso = (instant: Temporal.Instant | null): string | null =>
@@ -61,7 +62,19 @@ export class LanguageHistoryEntryBody {
   @ApiProperty({ type: String, nullable: true, description: 'The turn-off reason' })
   reason!: string | null;
   @ApiProperty({ format: 'date-time' }) changedAt!: string;
-  @ApiProperty() changedByAccountId!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Null for a change by the owner’s order',
+  })
+  changedByAccountId!: string | null;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'The order of the owner of the platform that a release brought, instead of an admin',
+  })
+  changedByOrder!: string | null;
 }
 
 export class LanguageHistoryBody {
@@ -117,6 +130,7 @@ export const languageHistoryBody = (
     toState: entry.toState,
     reason: entry.reason,
     changedAt: entry.changedAt.toString(),
-    changedByAccountId: entry.changedBy,
+    changedByAccountId: decidedColumns(entry.changedBy).accountId,
+    changedByOrder: decidedColumns(entry.changedBy).order,
   })),
 });

@@ -307,7 +307,12 @@ export function PanelLanguagePanel({
                           <div className="flex flex-wrap items-center gap-2">
                             {seen === null ? null : (
                               <span className="text-fg-muted">
-                                {p('seen-on', { date: instant(seen.at) })}
+                                {p(
+                                  seen.byReleaseCheck == null ? 'seen-on' : 'checked-for-release',
+                                  {
+                                    date: instant(seen.at),
+                                  },
+                                )}
                               </span>
                             )}
                             {!canManage || published ? null : seen !== null ? (

@@ -64,7 +64,7 @@ describe('appearance look domain', () => {
     expect(
       changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, corners: 'round', buyerChoice: false }),
     ).toEqual(['colours', 'shape']);
-    expect(changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, languagePicker: true })).toEqual([
+    expect(changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, languagePicker: false })).toEqual([
       'header',
     ]);
     expect(changedSections(DEFAULT_LOOK, { ...DEFAULT_LOOK, pickerLanguages: ['fa'] })).toEqual([
@@ -79,6 +79,11 @@ describe('appearance look domain', () => {
     expect(offeredLanguages({ ...on, languagePicker: false }, ['en', 'fa'])).toEqual([]);
     expect(offeredLanguages(on, ['en'])).toEqual([]);
     expect(offeredLanguages({ ...on, pickerLanguages: [] }, ['en', 'fa'])).toEqual([]);
-    expect(offeredLanguages(DEFAULT_LOOK, ['en', 'fa'])).toEqual([]);
+    expect(offeredLanguages(DEFAULT_LOOK, ['en'])).toEqual([]);
+  });
+
+  it('offers the starting languages that are published until an admin saves a look', () => {
+    const published = ['en', 'ar', 'el', 'fa', 'hi', 'zh'];
+    expect(offeredLanguages(DEFAULT_LOOK, published)).toEqual(['en', 'ar', 'fa', 'hi', 'zh']);
   });
 });

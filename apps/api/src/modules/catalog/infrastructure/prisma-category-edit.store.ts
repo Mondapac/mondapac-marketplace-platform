@@ -242,7 +242,7 @@ export class PrismaCategoryEditStore implements CategoryEditStore, CategoryRestr
         revisionNo,
         parentId: patch.parentId === undefined ? category.parentId : patch.parentId,
         changeKind: change.kind,
-        authorKind: 'admin',
+        authorKind: change.authorAccountId === null ? 'seed' : 'admin',
         authorAccountId: change.authorAccountId,
         reason: change.reason ?? null,
         createdAt: toDate(change.now),

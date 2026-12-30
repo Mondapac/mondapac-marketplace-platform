@@ -200,7 +200,7 @@ export interface SaveTarget {
  * came back with a rollback), that no longer covers all of them, and the publish gate waits for a new run.
  */
 export async function noteTextChange(
-  deps: TranslationsDependencies,
+  deps: Pick<TranslationsDependencies, 'translations' | 'manifest'>,
   market: MarketContext,
   language: string,
   surface: LanguageSurface,

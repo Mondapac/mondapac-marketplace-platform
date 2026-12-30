@@ -29,6 +29,8 @@ English texts are in the code. `languages` keeps their translations and decides 
 
 A job compares the keys of the new release with the database once a day, and at the first start after a release.
 
+A second job, every five minutes, loads the languages a Market starts with from `config/language-seed`: texts that the database does not have, through the same checks as a save, and it publishes each language once through its gate. A person's texts and choices stay. When you change English texts, run `scripts/translation/language-seed.mjs missing` before the release: a new installation publishes a language only when nothing is missing.
+
 ## Example
 
 The button "Pay" becomes "Pay now". After the release the job sees that the English changed, and marks the Persian text as changed. Buyers see the English "Pay now" until a translator writes the new Persian text. The checks pass, and some seconds later it is on the site. A text with a sensitive word would wait for a second person first.

@@ -1,10 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import { LANGUAGES_PUBLISH_STEP_UP } from '../contracts/step-up';
 import { PanelLanguagePagesSeen, PanelLanguageStateChanged } from '../domain/audit';
 import { PanelLanguagePublished, PanelLanguageTurnedOff } from '../domain/events';
 import { nextState, parseReason, type LanguageState } from '../domain/market-language';
+import { isOwnerOrder, type OwnerOrder } from '../domain/owner-order';
 import { evaluatePanelGate, type PanelGateAnswer } from '../domain/panel-gate';
 import { isSensitivePanelKey } from '../domain/panel-sensitive';
 import {
@@ -17,7 +18,7 @@ import {
 } from '../domain/surfaces';
 import { supportedLanguage, type SupportedLanguageCode } from '../domain/supported-languages';
 import {
-  adminAccountId,
+  deciderOf,
   logOutcome,
   registryOrder,
   stepUpFailure,
@@ -26,7 +27,7 @@ import {
 } from './languages-flow';
 import type { PanelLanguagesDependencies } from './panel-languages-dependencies';
 import type { MarketLanguageRecord } from './ports/market-language.repository';
-import type { PanelLanguageRecord } from './ports/panel-language.repository';
+import type { PagesSeen, PanelLanguageRecord } from './ports/panel-language.repository';
 
 // The languages of the seller panel and the admin panel (ADR-0068 decision 4). A language is added to
 // the Market once (languages-flow.ts); each panel publishes it on its own, behind its own gate: every
@@ -69,7 +70,7 @@ export interface PanelLanguageView {
   readonly version: number;
   readonly everPublished: boolean;
   readonly updatedAt: Temporal.Instant | null;
-  readonly pagesSeen: { readonly at: Temporal.Instant; readonly by: Id<'Account'> } | null;
+  readonly pagesSeen: PagesSeen | null;
 }
 
 export interface PanelLanguageGateView extends PanelLanguageView, PanelGateAnswer {}
@@ -250,15 +251,18 @@ const isVersion = (value: unknown, least: number): value is number =>
 /**
  * An admin ticks, or takes back, that they looked at the panel's pages in the language: the check that
  * no count can make. It is asked again after every turn-off, and cannot be taken back while the
- * language is published.
+ * language is published. For a language that comes with the release, the system records the release's own
+ * `check` of the pages in place of a person, by the owner's order.
  */
 export async function markPanelPagesSeen(
   deps: PanelLanguagesDependencies,
   context: CallContext,
   input: TargetInput & { readonly seen?: unknown; readonly expectedVersion?: unknown },
+  ordered?: OwnerOrder & { readonly check: PagesSeen },
 ): Promise<Result<PanelLanguageView, LanguagesFailure>> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
+  const by = deciderOf(context, ordered && { ownerOrder: ordered.ownerOrder });
+  if (by === null || (isOwnerOrder(by) && input.seen !== true))
+    return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const target = targetOf(input, fields);
   const { seen, expectedVersion } = input ?? {};
@@ -277,7 +281,7 @@ export async function markPanelPagesSeen(
       const row = await deps.panels.find(context.market, language, surface);
       if ((row?.version ?? 0) !== expectedVersion) return err({ code: 'languages.conflict' });
       if (row?.state === 'published') return err({ code: 'languages.state-invalid' });
-      const pagesSeen = seen ? { at: now, by: adminId } : null;
+      const pagesSeen = !seen ? null : isOwnerOrder(by) ? ordered!.check : { at: now, by };
       let next: PanelLanguageRecord;
       if (row === null) {
         next = {
@@ -291,7 +295,7 @@ export async function markPanelPagesSeen(
           addedAt: now,
           updatedAt: now,
         };
-        if (!(await deps.panels.add(context.market, next, adminId))) {
+        if (!(await deps.panels.add(context.market, next, by))) {
           return err({ code: 'languages.conflict' });
         }
       } else {
@@ -305,7 +309,7 @@ export async function markPanelPagesSeen(
             firstPublishedAt: row.firstPublishedAt,
             pagesSeen,
             at: now,
-            by: adminId,
+            by,
           },
           null,
         );
@@ -314,7 +318,13 @@ export async function markPanelPagesSeen(
       await deps.audit.record(
         context,
         PanelLanguagePagesSeen.entry(next.id, {
-          after: { language, surface, seen, version: next.version },
+          after: {
+            language,
+            surface,
+            seen,
+            version: next.version,
+            releaseCheck: typeof pagesSeen?.by === 'object' ? true : null,
+          },
         }),
       );
       return ok(viewOf(language, surface, next));
@@ -327,16 +337,19 @@ export async function markPanelPagesSeen(
 /**
  * Publishes a language on a panel, or turns it off there. Publish asks the panel's gate before the
  * unit and spends the admin's fresh two-step code inside it, after the version check; a turn-off
- * takes a reason and no code, and clears the "pages seen" tick. History, audit and one event.
+ * takes a reason and no code, and clears the "pages seen" tick. History, audit and one event. By the owner's
+ * `order` the system publishes, through the same gate; an order stands instead of the code.
  */
 export async function changePanelLanguageState(
   deps: PanelLanguagesDependencies,
   context: CallContext,
   transition: 'publish' | 'turn-off',
   input: TargetInput & { readonly expectedVersion?: unknown; readonly reason?: unknown },
+  order?: OwnerOrder,
 ): Promise<Result<PanelLanguageView, LanguagesFailure>> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
+  const by = deciderOf(context, order);
+  if (by === null || (isOwnerOrder(by) && transition !== 'publish'))
+    return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const target = targetOf(input, fields);
   const { expectedVersion } = input ?? {};
@@ -379,8 +392,10 @@ export async function changePanelLanguageState(
       if (transition === 'publish') {
         // The tick may have been taken back since the gate was read.
         if (row.pagesSeen === null) return err({ code: 'languages.gate-not-ready', checksLeft: 1 });
-        const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
-        if (!spent.ok) return err(stepUpFailure(spent.error));
+        if (!isOwnerOrder(by)) {
+          const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
+          if (!spent.ok) return err(stepUpFailure(spent.error));
+        }
       }
       const version = row.version + 1;
       const firstPublishedAt = row.firstPublishedAt ?? now;
@@ -394,7 +409,7 @@ export async function changePanelLanguageState(
           firstPublishedAt,
           pagesSeen,
           at: now,
-          by: adminId,
+          by,
         },
         {
           id: deps.ids.next<'MarketLanguageChange'>(),
@@ -406,7 +421,7 @@ export async function changePanelLanguageState(
           toState: state,
           reason,
           changedAt: now,
-          changedBy: adminId,
+          changedBy: by,
         },
       );
       if (!changed) return err({ code: 'languages.conflict' });

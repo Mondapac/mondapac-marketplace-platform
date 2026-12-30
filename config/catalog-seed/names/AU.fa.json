@@ -1,0 +1,2576 @@
+{
+ "market": "AU",
+ "language": "fa",
+ "model": "claude-opus-5-6",
+ "run": "fixed-lists-2026-12-30-v2",
+ "categories": {
+  "meat": {
+   "english": "Meat and poultry",
+   "name": "گوشت و مرغ",
+   "englishDescription": "Fresh beef, lamb, goat and poultry from local butchers, by animal and cut.",
+   "description": "گوشت تازهٔ گاو، بره و بز و انواع مرغ و پرندگان از قصابی‌های محلی، به تفکیک دام و برش."
+  },
+  "beef": {
+   "english": "Beef and veal",
+   "name": "گوشت گاو و گوساله"
+  },
+  "beef-steaks": {
+   "english": "Beef steaks",
+   "name": "استیک گاو"
+  },
+  "beef-roasts": {
+   "english": "Beef roasts",
+   "name": "گوشت گاو یک‌تکه برای روست"
+  },
+  "beef-mince-and-burgers": {
+   "english": "Beef mince and burgers",
+   "name": "چرخ‌کرده و همبرگر گاو"
+  },
+  "beef-diced-and-stir-fry": {
+   "english": "Diced beef and stir-fry",
+   "name": "گوشت گاو خورشتی و نواری"
+  },
+  "beef-ribs-and-bones": {
+   "english": "Beef ribs and bones",
+   "name": "دنده و استخوان گاو"
+  },
+  "beef-sausages": {
+   "english": "Beef sausages",
+   "name": "سوسیس گاو"
+  },
+  "lamb": {
+   "english": "Lamb and mutton",
+   "name": "گوشت بره و گوسفند"
+  },
+  "lamb-chops-and-cutlets": {
+   "english": "Lamb chops and cutlets",
+   "name": "شیشلیک و کتلت دندهٔ بره"
+  },
+  "lamb-leg-and-shoulder": {
+   "english": "Lamb leg and shoulder",
+   "name": "ران و سردست بره"
+  },
+  "minced-lamb": {
+   "english": "Minced lamb",
+   "name": "گوشت چرخ‌کردهٔ بره"
+  },
+  "diced-lamb": {
+   "english": "Diced lamb",
+   "name": "گوشت بره خورشتی"
+  },
+  "lamb-shanks-and-neck": {
+   "english": "Lamb shanks and neck",
+   "name": "ماهیچه و گردن بره"
+  },
+  "lamb-sausages": {
+   "english": "Lamb sausages",
+   "name": "سوسیس بره"
+  },
+  "goat": {
+   "english": "Goat",
+   "name": "گوشت بز"
+  },
+  "goat-cuts": {
+   "english": "Goat cuts",
+   "name": "تکه‌های گوشت بز"
+  },
+  "goat-mince": {
+   "english": "Goat mince",
+   "name": "گوشت چرخ‌کردهٔ بز"
+  },
+  "chicken-and-poultry": {
+   "english": "Chicken and poultry",
+   "name": "مرغ و پرندگان"
+  },
+  "whole-chickens-and-birds": {
+   "english": "Whole chickens and birds",
+   "name": "مرغ و پرندگان کامل"
+  },
+  "chicken-breast-and-fillets": {
+   "english": "Chicken breast and fillets",
+   "name": "سینه و فیلهٔ مرغ"
+  },
+  "chicken-thighs": {
+   "english": "Chicken thighs",
+   "name": "ران مرغ"
+  },
+  "chicken-wings-and-drumsticks": {
+   "english": "Chicken wings and drumsticks",
+   "name": "بال و ساق مرغ"
+  },
+  "chicken-mince": {
+   "english": "Chicken mince",
+   "name": "مرغ چرخ‌کرده"
+  },
+  "duck-quail-and-turkey": {
+   "english": "Duck, quail and turkey",
+   "name": "اردک، بلدرچین و بوقلمون"
+  },
+  "offal": {
+   "english": "Offal",
+   "name": "دل و جگر و سیرابی"
+  },
+  "liver": {
+   "english": "Liver",
+   "name": "جگر"
+  },
+  "heart-and-kidney": {
+   "english": "Heart and kidney",
+   "name": "دل و قلوه"
+  },
+  "tongue-tripe-and-trotters": {
+   "english": "Tongue, tripe and trotters",
+   "name": "زبان، سیرابی و پاچه"
+  },
+  "brain-and-other-offal": {
+   "english": "Brain and other offal",
+   "name": "مغز و سایر اندام‌ها"
+  },
+  "bbq": {
+   "english": "Kebab, BBQ and marinated",
+   "name": "کبابی، باربیکیو و مزه‌دارشده"
+  },
+  "kebab-mince": {
+   "english": "Kebab mince",
+   "name": "گوشت چرخ‌کردهٔ کبابی"
+  },
+  "skewers": {
+   "english": "Skewers",
+   "name": "کباب سیخی"
+  },
+  "marinated-meats": {
+   "english": "Marinated meats",
+   "name": "گوشت مزه‌دارشده"
+  },
+  "bbq-packs": {
+   "english": "BBQ packs and meat boxes",
+   "name": "بستهٔ باربیکیو و جعبهٔ گوشت"
+  },
+  "seafood": {
+   "english": "Fish and seafood",
+   "name": "ماهی و غذای دریایی",
+   "englishDescription": "Fish, prawns and shellfish, fresh or frozen.",
+   "description": "ماهی، میگو، سخت‌پوستان و نرم‌تنان، تازه یا منجمد."
+  },
+  "fish": {
+   "english": "Fish",
+   "name": "ماهی"
+  },
+  "fish-fillets": {
+   "english": "Fish fillets and portions",
+   "name": "فیله و تکه‌های ماهی"
+  },
+  "whole-fish": {
+   "english": "Whole fish",
+   "name": "ماهی کامل"
+  },
+  "smoked-and-cured-fish": {
+   "english": "Smoked and cured fish",
+   "name": "ماهی دودی و نمک‌سود"
+  },
+  "prawns-and-shellfish": {
+   "english": "Prawns and shellfish",
+   "name": "میگو، سخت‌پوستان و نرم‌تنان"
+  },
+  "prawns": {
+   "english": "Prawns",
+   "name": "میگو"
+  },
+  "crab-and-lobster": {
+   "english": "Crab and lobster",
+   "name": "خرچنگ و لابستر"
+  },
+  "mussels-clams-and-oysters": {
+   "english": "Mussels, clams and oysters",
+   "name": "صدف سیاه، صدف خوراکی و اویستر"
+  },
+  "squid-and-octopus": {
+   "english": "Squid and octopus",
+   "name": "ماهی مرکب و اختاپوس"
+  },
+  "seafood-mixes-and-prepared": {
+   "english": "Seafood mixes and prepared",
+   "name": "غذای دریایی مخلوط و آمادهٔ پخت"
+  },
+  "marinara-mix": {
+   "english": "Marinara mix",
+   "name": "مخلوط مارینارا (غذای دریایی)"
+  },
+  "crumbed-and-prepared-seafood": {
+   "english": "Crumbed and prepared seafood",
+   "name": "غذای دریایی با روکش سوخاری و آمادهٔ پخت"
+  },
+  "dairy": {
+   "english": "Dairy, eggs and fridge",
+   "name": "لبنیات، تخم‌مرغ و یخچالی",
+   "englishDescription": "Milk, yoghurt, cheese, eggs and chilled foods.",
+   "description": "شیر، ماست، پنیر، تخم‌مرغ و غذاهای یخچالی."
+  },
+  "milk": {
+   "english": "Milk and cream",
+   "name": "شیر و خامه"
+  },
+  "fresh-milk": {
+   "english": "Fresh milk",
+   "name": "شیر تازه"
+  },
+  "cream": {
+   "english": "Cream",
+   "name": "خامه"
+  },
+  "dairy-drinks-and-doogh": {
+   "english": "Dairy drinks and doogh",
+   "name": "نوشیدنی‌های لبنی و دوغ"
+  },
+  "plant-based-milk": {
+   "english": "Plant-based milk",
+   "name": "شیر گیاهی"
+  },
+  "yoghurt": {
+   "english": "Yoghurt",
+   "name": "ماست"
+  },
+  "plain-yoghurt": {
+   "english": "Plain yoghurt",
+   "name": "ماست ساده"
+  },
+  "labneh": {
+   "english": "Labneh and strained yoghurt",
+   "name": "لبنه و ماست چکیده"
+  },
+  "flavoured-yoghurt": {
+   "english": "Flavoured yoghurt",
+   "name": "ماست طعم‌دار"
+  },
+  "cheese": {
+   "english": "Cheese",
+   "name": "پنیر"
+  },
+  "white-cheese": {
+   "english": "White and brined cheese",
+   "name": "پنیر سفید و آب‌نمکی"
+  },
+  "hard-cheese": {
+   "english": "Hard cheese",
+   "name": "پنیر سفت"
+  },
+  "soft-and-cream-cheese": {
+   "english": "Soft and cream cheese",
+   "name": "پنیر نرم و خامه‌ای"
+  },
+  "butter-ghee-and-spreads": {
+   "english": "Butter, ghee and spreads",
+   "name": "کره، روغن حیوانی و مالیدنی‌ها"
+  },
+  "butter": {
+   "english": "Butter",
+   "name": "کره"
+  },
+  "ghee": {
+   "english": "Ghee",
+   "name": "روغن حیوانی (گی)"
+  },
+  "margarine": {
+   "english": "Margarine",
+   "name": "مارگارین"
+  },
+  "eggs": {
+   "english": "Eggs",
+   "name": "انواع تخم‌مرغ"
+  },
+  "chicken-eggs": {
+   "english": "Chicken eggs",
+   "name": "تخم‌مرغ"
+  },
+  "other-eggs": {
+   "english": "Other eggs",
+   "name": "تخم سایر پرندگان"
+  },
+  "deli-and-chilled": {
+   "english": "Deli and chilled",
+   "name": "خوراک آماده و یخچالی"
+  },
+  "deli-meats-and-smallgoods": {
+   "english": "Deli meats and smallgoods",
+   "name": "کالباس و فراورده‌های گوشتی"
+  },
+  "dips-and-spreads": {
+   "english": "Dips and spreads",
+   "name": "دیپ‌ها و مالیدنی‌ها"
+  },
+  "chilled-ready-meals": {
+   "english": "Chilled ready meals",
+   "name": "غذای آمادهٔ یخچالی"
+  },
+  "chilled-soups": {
+   "english": "Chilled soups",
+   "name": "سوپ یخچالی"
+  },
+  "falafel-and-mezze": {
+   "english": "Falafel and mezze",
+   "name": "فلافل و مزه‌های پیش‌غذا"
+  },
+  "tofu-and-plant-protein": {
+   "english": "Tofu and plant protein",
+   "name": "توفو و پروتئین گیاهی"
+  },
+  "produce": {
+   "english": "Fruit and vegetables",
+   "name": "میوه و سبزیجات",
+   "englishDescription": "Fresh fruit, vegetables and herbs, sold each, by the bunch or by weight.",
+   "description": "میوه، سبزیجات و سبزی خوردن تازه؛ دانه‌ای، دسته‌ای یا وزنی."
+  },
+  "fruit": {
+   "english": "Fruit",
+   "name": "میوه"
+  },
+  "apples-and-pears": {
+   "english": "Apples and pears",
+   "name": "سیب و گلابی"
+  },
+  "citrus": {
+   "english": "Citrus",
+   "name": "مرکبات"
+  },
+  "stone-fruit": {
+   "english": "Stone fruit",
+   "name": "میوه‌های هسته‌دار"
+  },
+  "berries-and-grapes": {
+   "english": "Berries and grapes",
+   "name": "توت‌ها و انگور"
+  },
+  "tropical-fruit": {
+   "english": "Tropical fruit",
+   "name": "میوه‌های گرمسیری"
+  },
+  "melons": {
+   "english": "Melons",
+   "name": "خربزه، طالبی و هندوانه"
+  },
+  "vegetables": {
+   "english": "Vegetables",
+   "name": "سبزیجات"
+  },
+  "leafy-greens-and-salad": {
+   "english": "Leafy greens and salad",
+   "name": "سبزیجات برگی و سالاد"
+  },
+  "root-vegetables": {
+   "english": "Root vegetables",
+   "name": "سبزیجات ریشه‌ای"
+  },
+  "onions-and-garlic": {
+   "english": "Onions and garlic",
+   "name": "پیاز و سیر"
+  },
+  "tomatoes-cucumbers-and-capsicum": {
+   "english": "Tomatoes, cucumbers and capsicum",
+   "name": "گوجه‌فرنگی، خیار و فلفل دلمه‌ای"
+  },
+  "mushrooms": {
+   "english": "Mushrooms",
+   "name": "قارچ"
+  },
+  "other-vegetables": {
+   "english": "Other vegetables",
+   "name": "سایر سبزیجات"
+  },
+  "herbs": {
+   "english": "Fresh herbs",
+   "name": "سبزی تازه"
+  },
+  "fresh-herbs": {
+   "english": "Herb bunches",
+   "name": "سبزی دسته‌ای"
+  },
+  "mixed-herbs-sabzi": {
+   "english": "Mixed herbs (sabzi)",
+   "name": "سبزی مخلوط"
+  },
+  "prepared-produce": {
+   "english": "Prepared produce",
+   "name": "میوه و سبزی آماده"
+  },
+  "pre-cut-and-salad-kits": {
+   "english": "Pre-cut and salad kits",
+   "name": "سبزی خردشده و بستهٔ سالاد"
+  },
+  "bakery": {
+   "english": "Bakery",
+   "name": "نانوایی",
+   "englishDescription": "Bread, flatbread, cakes and pastries.",
+   "description": "نان، نان مسطح، کیک و شیرینی خمیری."
+  },
+  "bread": {
+   "english": "Bread",
+   "name": "نان"
+  },
+  "loaves": {
+   "english": "Loaves and sliced bread",
+   "name": "نان قالبی و نان برش‌خورده"
+  },
+  "turkish-and-pide": {
+   "english": "Turkish bread and pide",
+   "name": "نان ترکی و پیده"
+  },
+  "rolls-and-buns": {
+   "english": "Rolls and buns",
+   "name": "نان گرد و ساندویچی"
+  },
+  "wraps-and-flatbread": {
+   "english": "Wraps and flatbread",
+   "name": "نان رپ و نان مسطح"
+  },
+  "flatbread": {
+   "english": "Flatbread",
+   "name": "نان مسطح"
+  },
+  "wraps": {
+   "english": "Wraps",
+   "name": "نان رپ"
+  },
+  "pastries": {
+   "english": "Pastries",
+   "name": "شیرینی و خمیرهای پخته"
+  },
+  "croissants": {
+   "english": "Croissants",
+   "name": "کروسان"
+  },
+  "savoury-pastries": {
+   "english": "Savoury pastries",
+   "name": "اسنک‌های خمیری شور"
+  },
+  "sweet-pastries": {
+   "english": "Sweet pastries",
+   "name": "شیرینی‌های خمیری"
+  },
+  "cakes-and-slices": {
+   "english": "Cakes and slices",
+   "name": "کیک و شیرینی برشی"
+  },
+  "cakes": {
+   "english": "Cakes",
+   "name": "کیک"
+  },
+  "cookies-and-slices": {
+   "english": "Cookies and slices",
+   "name": "کوکی و شیرینی برشی"
+  },
+  "pantry": {
+   "english": "Pantry",
+   "name": "خواربار خشک",
+   "englishDescription": "Rice, grains, legumes, spices, sauces and other shelf-stable foods.",
+   "description": "برنج، غلات، حبوبات، ادویه، سس و سایر خوراکی‌های ماندگار."
+  },
+  "rice-and-grains": {
+   "english": "Rice and grains",
+   "name": "برنج و غلات"
+  },
+  "rice": {
+   "english": "Rice",
+   "name": "برنج"
+  },
+  "basmati-rice": {
+   "english": "Basmati rice",
+   "name": "برنج باسماتی"
+  },
+  "sella-rice": {
+   "english": "Sella rice",
+   "name": "برنج سلا"
+  },
+  "jasmine-rice": {
+   "english": "Jasmine rice",
+   "name": "برنج یاسمین"
+  },
+  "other-rice": {
+   "english": "Other rice",
+   "name": "سایر برنج‌ها"
+  },
+  "couscous-and-grains": {
+   "english": "Couscous and grains",
+   "name": "کوسکوس و غلات"
+  },
+  "legumes-and-pulses": {
+   "english": "Legumes and pulses",
+   "name": "حبوبات"
+  },
+  "lentils": {
+   "english": "Lentils",
+   "name": "عدس"
+  },
+  "chickpeas": {
+   "english": "Chickpeas",
+   "name": "نخود"
+  },
+  "dried-beans": {
+   "english": "Dried beans",
+   "name": "لوبیای خشک"
+  },
+  "split-peas": {
+   "english": "Split peas",
+   "name": "لپه"
+  },
+  "pasta-and-noodles": {
+   "english": "Pasta and noodles",
+   "name": "پاستا و نودل"
+  },
+  "pasta": {
+   "english": "Pasta",
+   "name": "پاستا"
+  },
+  "noodles": {
+   "english": "Noodles",
+   "name": "نودل"
+  },
+  "flour-and-baking": {
+   "english": "Flour and baking",
+   "name": "آرد و لوازم شیرینی‌پزی"
+  },
+  "flour-and-semolina": {
+   "english": "Flour and semolina",
+   "name": "آرد و سمولینا"
+  },
+  "sugar-and-sweeteners": {
+   "english": "Sugar and sweeteners",
+   "name": "شکر و شیرین‌کننده‌ها"
+  },
+  "baking-ingredients": {
+   "english": "Baking ingredients and flower waters",
+   "name": "مواد شیرینی‌پزی و عرقیات گل"
+  },
+  "oils-and-vinegars": {
+   "english": "Oils and vinegars",
+   "name": "روغن و سرکه"
+  },
+  "oils": {
+   "english": "Cooking oils",
+   "name": "روغن پخت‌وپز"
+  },
+  "olive-oil": {
+   "english": "Olive oil",
+   "name": "روغن زیتون"
+  },
+  "vinegar": {
+   "english": "Vinegar",
+   "name": "سرکه"
+  },
+  "spices-and-seasonings": {
+   "english": "Herbs, spices and seasonings",
+   "name": "سبزی خشک، ادویه و چاشنی"
+  },
+  "single-spices": {
+   "english": "Spices",
+   "name": "ادویه"
+  },
+  "dried-herbs": {
+   "english": "Dried herbs",
+   "name": "سبزی خشک"
+  },
+  "saffron-threads-and-powder": {
+   "english": "Saffron",
+   "name": "زعفران"
+  },
+  "spice-mixes": {
+   "english": "Spice blends",
+   "name": "مخلوط ادویه"
+  },
+  "sauces-pastes-and-pickles": {
+   "english": "Sauces, pastes and pickles",
+   "name": "سس، رب و ترشی"
+  },
+  "tomato-paste": {
+   "english": "Tomato paste",
+   "name": "رب گوجه‌فرنگی"
+  },
+  "sauces-and-condiments": {
+   "english": "Sauces, molasses and condiments",
+   "name": "سس، شیره و چاشنی"
+  },
+  "pickles-and-olives": {
+   "english": "Pickles and olives",
+   "name": "ترشی، شور و زیتون"
+  },
+  "canned-goods": {
+   "english": "Canned goods",
+   "name": "کنسرو"
+  },
+  "canned-beans": {
+   "english": "Canned beans",
+   "name": "کنسرو لوبیا"
+  },
+  "canned-tomatoes": {
+   "english": "Canned tomatoes",
+   "name": "کنسرو گوجه‌فرنگی"
+  },
+  "coconut-milk": {
+   "english": "Coconut milk and cream",
+   "name": "شیر و خامهٔ نارگیل"
+  },
+  "canned-fish-and-meat": {
+   "english": "Canned fish and meat",
+   "name": "کنسرو ماهی و گوشت"
+  },
+  "other-canned-food": {
+   "english": "Other canned food",
+   "name": "سایر کنسروها"
+  },
+  "honey-and-spreads": {
+   "english": "Honey and spreads",
+   "name": "عسل و مالیدنی‌ها"
+  },
+  "honey": {
+   "english": "Honey",
+   "name": "عسل"
+  },
+  "jams-and-syrups": {
+   "english": "Jams and syrups",
+   "name": "مربا و شربت غلیظ"
+  },
+  "tahini-and-halva": {
+   "english": "Tahini and halva",
+   "name": "ارده و حلوا"
+  },
+  "nuts-and-dried-fruit": {
+   "english": "Nuts and dried fruit",
+   "name": "آجیل و میوهٔ خشک"
+  },
+  "nuts": {
+   "english": "Nuts",
+   "name": "مغزهای آجیلی"
+  },
+  "seeds": {
+   "english": "Seeds",
+   "name": "تخمه و دانه‌ها"
+  },
+  "dates": {
+   "english": "Dates",
+   "name": "خرما"
+  },
+  "dried-fruit": {
+   "english": "Dried fruit",
+   "name": "میوهٔ خشک"
+  },
+  "drinks": {
+   "english": "Drinks",
+   "name": "نوشیدنی‌ها",
+   "englishDescription": "Tea, coffee, juice and soft drinks.",
+   "description": "چای، قهوه، آبمیوه و نوشابه."
+  },
+  "tea-and-coffee": {
+   "english": "Tea and coffee",
+   "name": "چای و قهوه"
+  },
+  "tea": {
+   "english": "Tea",
+   "name": "چای"
+  },
+  "herbal-tea": {
+   "english": "Herbal tea",
+   "name": "دمنوش گیاهی"
+  },
+  "coffee": {
+   "english": "Coffee",
+   "name": "قهوه"
+  },
+  "juice": {
+   "english": "Juice",
+   "name": "آبمیوه"
+  },
+  "fresh-juice": {
+   "english": "Fresh juice",
+   "name": "آبمیوهٔ تازه"
+  },
+  "nectars": {
+   "english": "Nectars and long-life juice",
+   "name": "نکتار و آبمیوهٔ ماندگار"
+  },
+  "soft-drinks": {
+   "english": "Soft drinks and cordials",
+   "name": "نوشابه و شربت"
+  },
+  "sodas": {
+   "english": "Sodas",
+   "name": "نوشابهٔ گازدار"
+  },
+  "cordials-and-syrups": {
+   "english": "Cordials and syrups",
+   "name": "شربت‌های غلیظ"
+  },
+  "water": {
+   "english": "Water",
+   "name": "آب"
+  },
+  "still-water": {
+   "english": "Still water",
+   "name": "آب بدون گاز"
+  },
+  "sparkling-water": {
+   "english": "Sparkling water",
+   "name": "آب گازدار"
+  },
+  "freezer": {
+   "english": "Freezer",
+   "name": "منجمد",
+   "englishDescription": "Frozen meals, frozen vegetables, pastry and ice cream. Frozen meat and seafood stay in their own categories.",
+   "description": "غذای منجمد، سبزیجات منجمد، خمیر و بستنی. گوشت و غذای دریایی منجمد در دسته‌های خودشان می‌مانند."
+  },
+  "frozen-meals-and-pastry": {
+   "english": "Frozen meals and pastry",
+   "name": "غذا و خمیر منجمد"
+  },
+  "frozen-ready-meals": {
+   "english": "Frozen meals",
+   "name": "غذای منجمد"
+  },
+  "frozen-pastry-and-bread": {
+   "english": "Frozen pastry and bread",
+   "name": "خمیر و نان منجمد"
+  },
+  "frozen-produce-and-desserts": {
+   "english": "Frozen produce and desserts",
+   "name": "میوه، سبزی و دسر منجمد"
+  },
+  "frozen-vegetables": {
+   "english": "Frozen vegetables",
+   "name": "سبزیجات منجمد"
+  },
+  "frozen-fruit": {
+   "english": "Frozen fruit",
+   "name": "میوهٔ منجمد"
+  },
+  "ice-cream-and-desserts": {
+   "english": "Ice cream and desserts",
+   "name": "بستنی و دسر"
+  },
+  "sweets-and-snacks": {
+   "english": "Snacks and sweets",
+   "name": "تنقلات و شیرینی",
+   "englishDescription": "Chips, crackers, biscuits, chocolate and traditional sweets.",
+   "description": "چیپس، کراکر، بیسکویت، شکلات و شیرینی‌های سنتی."
+  },
+  "traditional-sweets": {
+   "english": "Traditional sweets",
+   "name": "شیرینی‌های سنتی"
+  },
+  "packaged-baklava-and-pastry-sweets": {
+   "english": "Baklava and pastry sweets",
+   "name": "باقلوا و شیرینی‌های خمیری"
+  },
+  "nougat-and-turkish-delight": {
+   "english": "Nougat and Turkish delight",
+   "name": "گز، نوقا و راحت‌الحلقوم"
+  },
+  "chocolate": {
+   "english": "Chocolate and confectionery",
+   "name": "شکلات و آبنبات"
+  },
+  "chocolate-blocks": {
+   "english": "Chocolate blocks and bars",
+   "name": "شکلات تخته‌ای و میله‌ای"
+  },
+  "lollies-and-confectionery": {
+   "english": "Lollies and confectionery",
+   "name": "آبنبات و پاستیل"
+  },
+  "biscuits": {
+   "english": "Biscuits",
+   "name": "بیسکویت"
+  },
+  "sweet-biscuits": {
+   "english": "Sweet biscuits",
+   "name": "بیسکویت شیرین"
+  },
+  "savoury-biscuits": {
+   "english": "Savoury biscuits",
+   "name": "بیسکویت شور"
+  },
+  "chips-and-crackers": {
+   "english": "Chips and crackers",
+   "name": "چیپس و کراکر"
+  },
+  "chips": {
+   "english": "Chips",
+   "name": "چیپس"
+  },
+  "crackers-and-puffs": {
+   "english": "Crackers and puffs",
+   "name": "کراکر و پفک"
+  },
+  "household": {
+   "english": "Household",
+   "name": "لوازم خانه",
+   "englishDescription": "Cleaning products, kitchenware and household essentials.",
+   "description": "مواد شوینده، لوازم آشپزخانه و ملزومات خانه."
+  },
+  "cleaning": {
+   "english": "Cleaning",
+   "name": "نظافت"
+  },
+  "dishwashing": {
+   "english": "Dishwashing",
+   "name": "شست‌وشوی ظرف"
+  },
+  "laundry": {
+   "english": "Laundry",
+   "name": "شست‌وشوی لباس"
+  },
+  "surface-cleaners": {
+   "english": "Surface cleaners",
+   "name": "پاک‌کنندهٔ سطوح"
+  },
+  "kitchenware": {
+   "english": "Kitchenware",
+   "name": "لوازم آشپزخانه"
+  },
+  "glassware": {
+   "english": "Glassware and tea glasses",
+   "name": "ظروف شیشه‌ای و استکان"
+  },
+  "cookware": {
+   "english": "Cookware",
+   "name": "ظروف پخت‌وپز"
+  },
+  "food-storage-and-wraps": {
+   "english": "Food storage and wraps",
+   "name": "ظرف نگهداری غذا، سلفون و فویل"
+  },
+  "paper-and-disposables": {
+   "english": "Paper and disposables",
+   "name": "محصولات کاغذی و یک‌بارمصرف"
+  },
+  "paper-towels-and-tissues": {
+   "english": "Paper towels and tissues",
+   "name": "حولهٔ کاغذی و دستمال"
+  },
+  "disposable-tableware": {
+   "english": "Disposable tableware",
+   "name": "ظروف یک‌بارمصرف"
+  }
+ },
+ "attributes": {
+  "brand": {
+   "english": "Brand",
+   "name": "برند"
+  },
+  "country-of-origin": {
+   "english": "Country of origin",
+   "name": "کشور مبدأ"
+  },
+  "manufacturer": {
+   "english": "Manufacturer or responsible party",
+   "name": "تولیدکننده یا شخص مسئول"
+  },
+  "pack-size": {
+   "english": "Pack size",
+   "name": "اندازهٔ بسته"
+  },
+  "food-diet": {
+   "english": "Diet (declared by the seller)",
+   "name": "رژیم غذایی (به اظهار فروشنده)"
+  },
+  "food-contains": {
+   "english": "Contains",
+   "name": "حاوی"
+  },
+  "food-may-contain": {
+   "english": "May contain",
+   "name": "ممکن است حاوی این موارد باشد"
+  },
+  "food-allergen-statement-complete": {
+   "english": "Allergen statement complete",
+   "name": "اطلاعات آلرژن‌ها کامل است"
+  },
+  "food-ingredients": {
+   "english": "Ingredients (as printed on the pack)",
+   "name": "مواد تشکیل‌دهنده (همان‌طور که روی بسته چاپ شده)"
+  },
+  "food-nutrition-basis": {
+   "english": "Nutrition basis",
+   "name": "مبنای ارزش غذایی"
+  },
+  "food-energy": {
+   "english": "Energy (kJ per 100 g or 100 mL)",
+   "name": "انرژی (کیلوژول در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-protein": {
+   "english": "Protein (g per 100 g or 100 mL)",
+   "name": "پروتئین (گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-fat-total": {
+   "english": "Fat, total (g per 100 g or 100 mL)",
+   "name": "چربی کل (گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-fat-saturated": {
+   "english": "Fat, saturated (g per 100 g or 100 mL)",
+   "name": "چربی اشباع (گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-carbohydrate": {
+   "english": "Carbohydrate (g per 100 g or 100 mL)",
+   "name": "کربوهیدرات (گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-sugars": {
+   "english": "Sugars (g per 100 g or 100 mL)",
+   "name": "قند (گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-sodium": {
+   "english": "Sodium (mg per 100 g or 100 mL)",
+   "name": "سدیم (میلی‌گرم در هر 100 گرم یا 100 میلی‌لیتر)"
+  },
+  "food-serving-size": {
+   "english": "Serving size (g or mL, as the basis)",
+   "name": "اندازهٔ هر وعده (گرم یا میلی‌لیتر، بر همان مبنا)"
+  },
+  "food-shelf-life-days": {
+   "english": "Shelf life (days, as stored at the temperature on the pack)",
+   "name": "ماندگاری (روز، در دمای نوشته‌شده روی بسته)"
+  },
+  "volume": {
+   "english": "Volume",
+   "name": "حجم"
+  },
+  "storage": {
+   "english": "Storage",
+   "name": "نگهداری"
+  },
+  "flavour": {
+   "english": "Flavour",
+   "name": "طعم"
+  },
+  "australian-ingredients-percent": {
+   "english": "Australian ingredients (%)",
+   "name": "مواد استرالیایی (%)"
+  },
+  "previously-frozen": {
+   "english": "Previously frozen",
+   "name": "قبلاً منجمد شده"
+  },
+  "species": {
+   "english": "Meat type",
+   "name": "نوع گوشت"
+  },
+  "cut": {
+   "english": "Cut",
+   "name": "برش"
+  },
+  "bone": {
+   "english": "Bone",
+   "name": "استخوان"
+  },
+  "fat-trim": {
+   "english": "Fat trim",
+   "name": "چربی‌گیری"
+  },
+  "preparation": {
+   "english": "Preparation",
+   "name": "آماده‌سازی"
+  },
+  "seafood-species": {
+   "english": "Species",
+   "name": "گونه"
+  },
+  "wild-or-farmed": {
+   "english": "Wild caught or farmed",
+   "name": "صید آزاد یا پرورشی"
+  },
+  "catch-area": {
+   "english": "Catch or farm area",
+   "name": "محل صید یا پرورش"
+  },
+  "seafood-preparation": {
+   "english": "Preparation",
+   "name": "آماده‌سازی"
+  },
+  "farming-system": {
+   "english": "Farming system",
+   "name": "روش پرورش"
+  },
+  "stocking-density": {
+   "english": "Outdoor stocking density (hens per hectare)",
+   "name": "تراکم در فضای باز (مرغ در هر هکتار)"
+  },
+  "egg-size": {
+   "english": "Egg size",
+   "name": "اندازهٔ تخم‌مرغ"
+  },
+  "eggs-per-pack": {
+   "english": "Eggs per pack",
+   "name": "تعداد تخم‌مرغ در بسته"
+  },
+  "milk-source": {
+   "english": "Milk source",
+   "name": "منبع شیر"
+  },
+  "fat-content": {
+   "english": "Fat content",
+   "name": "میزان چربی"
+  },
+  "rennet-type": {
+   "english": "Rennet type",
+   "name": "نوع مایهٔ پنیر"
+  },
+  "variety": {
+   "english": "Variety",
+   "name": "رقم"
+  },
+  "grade": {
+   "english": "Grade",
+   "name": "درجهٔ کیفیت"
+  },
+  "sold-unit": {
+   "english": "Sold by",
+   "name": "واحد فروش"
+  },
+  "baked-daily": {
+   "english": "Baked daily",
+   "name": "پخت روزانه"
+  },
+  "slicing": {
+   "english": "Slicing",
+   "name": "برش نان"
+  },
+  "material": {
+   "english": "Material",
+   "name": "جنس"
+  }
+ },
+ "values": {
+  "country-of-origin": {
+   "ad": {
+    "label": "آندورا"
+   },
+   "ae": {
+    "label": "امارات متحدهٔ عربی"
+   },
+   "af": {
+    "label": "افغانستان"
+   },
+   "ag": {
+    "label": "آنتیگوا و باربودا"
+   },
+   "ai": {
+    "label": "آنگویلا"
+   },
+   "al": {
+    "label": "آلبانی"
+   },
+   "am": {
+    "label": "ارمنستان"
+   },
+   "ao": {
+    "label": "آنگولا"
+   },
+   "aq": {
+    "label": "جنوبگان"
+   },
+   "ar": {
+    "label": "آرژانتین"
+   },
+   "as": {
+    "label": "ساموآی امریکا"
+   },
+   "at": {
+    "label": "اتریش"
+   },
+   "au": {
+    "label": "استرالیا"
+   },
+   "aw": {
+    "label": "آروبا"
+   },
+   "ax": {
+    "label": "جزایر آلاند"
+   },
+   "az": {
+    "label": "جمهوری آذربایجان"
+   },
+   "ba": {
+    "label": "بوسنی و هرزگوین"
+   },
+   "bb": {
+    "label": "باربادوس"
+   },
+   "bd": {
+    "label": "بنگلادش"
+   },
+   "be": {
+    "label": "بلژیک"
+   },
+   "bf": {
+    "label": "بورکینافاسو"
+   },
+   "bg": {
+    "label": "بلغارستان"
+   },
+   "bh": {
+    "label": "بحرین"
+   },
+   "bi": {
+    "label": "بوروندی"
+   },
+   "bj": {
+    "label": "بنین"
+   },
+   "bl": {
+    "label": "سن بارتلمی"
+   },
+   "bm": {
+    "label": "برمودا"
+   },
+   "bn": {
+    "label": "برونئی"
+   },
+   "bo": {
+    "label": "بولیوی"
+   },
+   "bq": {
+    "label": "جزایر کارائیب هلند"
+   },
+   "br": {
+    "label": "برزیل"
+   },
+   "bs": {
+    "label": "باهاما"
+   },
+   "bt": {
+    "label": "بوتان"
+   },
+   "bv": {
+    "label": "جزیرهٔ بووه"
+   },
+   "bw": {
+    "label": "بوتسوانا"
+   },
+   "by": {
+    "label": "بلاروس"
+   },
+   "bz": {
+    "label": "بلیز"
+   },
+   "ca": {
+    "label": "کانادا"
+   },
+   "cc": {
+    "label": "جزایر کوکوس"
+   },
+   "cd": {
+    "label": "کنگو - کینشاسا"
+   },
+   "cf": {
+    "label": "جمهوری افریقای مرکزی"
+   },
+   "cg": {
+    "label": "کنگو - برازویل"
+   },
+   "ch": {
+    "label": "سوئیس"
+   },
+   "ci": {
+    "label": "ساحل عاج"
+   },
+   "ck": {
+    "label": "جزایر کوک"
+   },
+   "cl": {
+    "label": "شیلی"
+   },
+   "cm": {
+    "label": "کامرون"
+   },
+   "cn": {
+    "label": "چین"
+   },
+   "co": {
+    "label": "کلمبیا"
+   },
+   "cr": {
+    "label": "کاستاریکا"
+   },
+   "cu": {
+    "label": "کوبا"
+   },
+   "cv": {
+    "label": "کیپ‌ورد"
+   },
+   "cw": {
+    "label": "کوراسائو"
+   },
+   "cx": {
+    "label": "جزیرهٔ کریسمس"
+   },
+   "cy": {
+    "label": "قبرس"
+   },
+   "cz": {
+    "label": "چک"
+   },
+   "de": {
+    "label": "آلمان"
+   },
+   "dj": {
+    "label": "جیبوتی"
+   },
+   "dk": {
+    "label": "دانمارک"
+   },
+   "dm": {
+    "label": "دومینیکا"
+   },
+   "do": {
+    "label": "جمهوری دومینیکن"
+   },
+   "dz": {
+    "label": "الجزایر"
+   },
+   "ec": {
+    "label": "اکوادور"
+   },
+   "ee": {
+    "label": "استونی"
+   },
+   "eg": {
+    "label": "مصر"
+   },
+   "eh": {
+    "label": "صحرای غربی"
+   },
+   "er": {
+    "label": "اریتره"
+   },
+   "es": {
+    "label": "اسپانیا"
+   },
+   "et": {
+    "label": "اتیوپی"
+   },
+   "fi": {
+    "label": "فنلاند"
+   },
+   "fj": {
+    "label": "فیجی"
+   },
+   "fk": {
+    "label": "جزایر فالکلند"
+   },
+   "fm": {
+    "label": "میکرونزی"
+   },
+   "fo": {
+    "label": "جزایر فارو"
+   },
+   "fr": {
+    "label": "فرانسه"
+   },
+   "ga": {
+    "label": "گابن"
+   },
+   "gb": {
+    "label": "بریتانیا"
+   },
+   "gd": {
+    "label": "گرنادا"
+   },
+   "ge": {
+    "label": "گرجستان"
+   },
+   "gf": {
+    "label": "گویان فرانسه"
+   },
+   "gg": {
+    "label": "گرنزی"
+   },
+   "gh": {
+    "label": "غنا"
+   },
+   "gi": {
+    "label": "جبل‌الطارق"
+   },
+   "gl": {
+    "label": "گرینلند"
+   },
+   "gm": {
+    "label": "گامبیا"
+   },
+   "gn": {
+    "label": "گینه"
+   },
+   "gp": {
+    "label": "گوادلوپ"
+   },
+   "gq": {
+    "label": "گینهٔ استوایی"
+   },
+   "gr": {
+    "label": "یونان"
+   },
+   "gs": {
+    "label": "جورجیای جنوبی و جزایر ساندویچ جنوبی"
+   },
+   "gt": {
+    "label": "گواتمالا"
+   },
+   "gu": {
+    "label": "گوام"
+   },
+   "gw": {
+    "label": "گینهٔ بیسائو"
+   },
+   "gy": {
+    "label": "گویان"
+   },
+   "hk": {
+    "label": "هنگ‌کنگ، منطقهٔ ویژهٔ اداری چین"
+   },
+   "hm": {
+    "label": "هرد و جزایر مک‌دونالد"
+   },
+   "hn": {
+    "label": "هندوراس"
+   },
+   "hr": {
+    "label": "کرواسی"
+   },
+   "ht": {
+    "label": "هائیتی"
+   },
+   "hu": {
+    "label": "مجارستان"
+   },
+   "id": {
+    "label": "اندونزی"
+   },
+   "ie": {
+    "label": "ایرلند"
+   },
+   "il": {
+    "label": "اسرائیل"
+   },
+   "im": {
+    "label": "جزیرهٔ من"
+   },
+   "in": {
+    "label": "هند"
+   },
+   "io": {
+    "label": "قلمرو بریتانیا در اقیانوس هند"
+   },
+   "iq": {
+    "label": "عراق"
+   },
+   "ir": {
+    "label": "ایران"
+   },
+   "is": {
+    "label": "ایسلند"
+   },
+   "it": {
+    "label": "ایتالیا"
+   },
+   "je": {
+    "label": "جرزی"
+   },
+   "jm": {
+    "label": "جامائیکا"
+   },
+   "jo": {
+    "label": "اردن"
+   },
+   "jp": {
+    "label": "ژاپن"
+   },
+   "ke": {
+    "label": "کنیا"
+   },
+   "kg": {
+    "label": "قرقیزستان"
+   },
+   "kh": {
+    "label": "کامبوج"
+   },
+   "ki": {
+    "label": "کیریباتی"
+   },
+   "km": {
+    "label": "کومور"
+   },
+   "kn": {
+    "label": "سنت کیتس و نویس"
+   },
+   "kp": {
+    "label": "کرهٔ شمالی"
+   },
+   "kr": {
+    "label": "کرهٔ جنوبی"
+   },
+   "kw": {
+    "label": "کویت"
+   },
+   "ky": {
+    "label": "جزایر کِیمن"
+   },
+   "kz": {
+    "label": "قزاقستان"
+   },
+   "la": {
+    "label": "لائوس"
+   },
+   "lb": {
+    "label": "لبنان"
+   },
+   "lc": {
+    "label": "سنت لوسیا"
+   },
+   "li": {
+    "label": "لیختن‌اشتاین"
+   },
+   "lk": {
+    "label": "سری‌لانکا"
+   },
+   "lr": {
+    "label": "لیبریا"
+   },
+   "ls": {
+    "label": "لسوتو"
+   },
+   "lt": {
+    "label": "لیتوانی"
+   },
+   "lu": {
+    "label": "لوکزامبورگ"
+   },
+   "lv": {
+    "label": "لتونی"
+   },
+   "ly": {
+    "label": "لیبی"
+   },
+   "ma": {
+    "label": "مراکش"
+   },
+   "mc": {
+    "label": "موناکو"
+   },
+   "md": {
+    "label": "مولداوی"
+   },
+   "me": {
+    "label": "مونته‌نگرو"
+   },
+   "mf": {
+    "label": "سنت مارتین"
+   },
+   "mg": {
+    "label": "ماداگاسکار"
+   },
+   "mh": {
+    "label": "جزایر مارشال"
+   },
+   "mk": {
+    "label": "مقدونیهٔ شمالی"
+   },
+   "ml": {
+    "label": "مالی"
+   },
+   "mm": {
+    "label": "میانمار (برمه)"
+   },
+   "mn": {
+    "label": "مغولستان"
+   },
+   "mo": {
+    "label": "ماکائو، منطقهٔ ویژهٔ اداری چین"
+   },
+   "mp": {
+    "label": "جزایر ماریانای شمالی"
+   },
+   "mq": {
+    "label": "مارتینیک"
+   },
+   "mr": {
+    "label": "موریتانی"
+   },
+   "ms": {
+    "label": "مونت‌سرات"
+   },
+   "mt": {
+    "label": "مالت"
+   },
+   "mu": {
+    "label": "موریس"
+   },
+   "mv": {
+    "label": "مالدیو"
+   },
+   "mw": {
+    "label": "مالاوی"
+   },
+   "mx": {
+    "label": "مکزیک"
+   },
+   "my": {
+    "label": "مالزی"
+   },
+   "mz": {
+    "label": "موزامبیک"
+   },
+   "na": {
+    "label": "نامیبیا"
+   },
+   "nc": {
+    "label": "کالدونیای جدید"
+   },
+   "ne": {
+    "label": "نیجر"
+   },
+   "nf": {
+    "label": "جزیرهٔ نورفولک"
+   },
+   "ng": {
+    "label": "نیجریه"
+   },
+   "ni": {
+    "label": "نیکاراگوئه"
+   },
+   "nl": {
+    "label": "هلند"
+   },
+   "no": {
+    "label": "نروژ"
+   },
+   "np": {
+    "label": "نپال"
+   },
+   "nr": {
+    "label": "نائورو"
+   },
+   "nu": {
+    "label": "نیوئه"
+   },
+   "nz": {
+    "label": "نیوزیلند"
+   },
+   "om": {
+    "label": "عمان"
+   },
+   "pa": {
+    "label": "پاناما"
+   },
+   "pe": {
+    "label": "پرو"
+   },
+   "pf": {
+    "label": "پلی‌نزی فرانسه"
+   },
+   "pg": {
+    "label": "پاپوا گینهٔ نو"
+   },
+   "ph": {
+    "label": "فیلیپین"
+   },
+   "pk": {
+    "label": "پاکستان"
+   },
+   "pl": {
+    "label": "لهستان"
+   },
+   "pm": {
+    "label": "سن پیر و میکلن"
+   },
+   "pn": {
+    "label": "جزایر پیت‌کرن"
+   },
+   "pr": {
+    "label": "پورتوریکو"
+   },
+   "ps": {
+    "label": "سرزمین‌های فلسطینی"
+   },
+   "pt": {
+    "label": "پرتغال"
+   },
+   "pw": {
+    "label": "پالائو"
+   },
+   "py": {
+    "label": "پاراگوئه"
+   },
+   "qa": {
+    "label": "قطر"
+   },
+   "re": {
+    "label": "رئونیون"
+   },
+   "ro": {
+    "label": "رومانی"
+   },
+   "rs": {
+    "label": "صربستان"
+   },
+   "ru": {
+    "label": "روسیه"
+   },
+   "rw": {
+    "label": "رواندا"
+   },
+   "sa": {
+    "label": "عربستان سعودی"
+   },
+   "sb": {
+    "label": "جزایر سلیمان"
+   },
+   "sc": {
+    "label": "سیشل"
+   },
+   "sd": {
+    "label": "سودان"
+   },
+   "se": {
+    "label": "سوئد"
+   },
+   "sg": {
+    "label": "سنگاپور"
+   },
+   "sh": {
+    "label": "سنت هلن"
+   },
+   "si": {
+    "label": "اسلوونی"
+   },
+   "sj": {
+    "label": "سوالبارد و یان ماین"
+   },
+   "sk": {
+    "label": "اسلواکی"
+   },
+   "sl": {
+    "label": "سیرالئون"
+   },
+   "sm": {
+    "label": "سان‌مارینو"
+   },
+   "sn": {
+    "label": "سنگال"
+   },
+   "so": {
+    "label": "سومالی"
+   },
+   "sr": {
+    "label": "سورینام"
+   },
+   "ss": {
+    "label": "سودان جنوبی"
+   },
+   "st": {
+    "label": "سائوتومه و پرینسیپ"
+   },
+   "sv": {
+    "label": "السالوادور"
+   },
+   "sx": {
+    "label": "سنت مارتن"
+   },
+   "sy": {
+    "label": "سوریه"
+   },
+   "sz": {
+    "label": "اسواتینی"
+   },
+   "tc": {
+    "label": "جزایر تورکس و کایکوس"
+   },
+   "td": {
+    "label": "چاد"
+   },
+   "tf": {
+    "label": "سرزمین‌های جنوبی فرانسه"
+   },
+   "tg": {
+    "label": "توگو"
+   },
+   "th": {
+    "label": "تایلند"
+   },
+   "tj": {
+    "label": "تاجیکستان"
+   },
+   "tk": {
+    "label": "توکلائو"
+   },
+   "tl": {
+    "label": "تیمور-لسته"
+   },
+   "tm": {
+    "label": "ترکمنستان"
+   },
+   "tn": {
+    "label": "تونس"
+   },
+   "to": {
+    "label": "تونگا"
+   },
+   "tr": {
+    "label": "ترکیه"
+   },
+   "tt": {
+    "label": "ترینیداد و توباگو"
+   },
+   "tv": {
+    "label": "تووالو"
+   },
+   "tw": {
+    "label": "تایوان"
+   },
+   "tz": {
+    "label": "تانزانیا"
+   },
+   "ua": {
+    "label": "اوکراین"
+   },
+   "ug": {
+    "label": "اوگاندا"
+   },
+   "um": {
+    "label": "جزایر دورافتادهٔ ایالات متحده"
+   },
+   "us": {
+    "label": "ایالات متحده"
+   },
+   "uy": {
+    "label": "اروگوئه"
+   },
+   "uz": {
+    "label": "ازبکستان"
+   },
+   "va": {
+    "label": "واتیکان"
+   },
+   "vc": {
+    "label": "سنت وینسنت و گرنادین"
+   },
+   "ve": {
+    "label": "ونزوئلا"
+   },
+   "vg": {
+    "label": "جزایر ویرجین بریتانیا"
+   },
+   "vi": {
+    "label": "جزایر ویرجین ایالات متحده"
+   },
+   "vn": {
+    "label": "ویتنام"
+   },
+   "vu": {
+    "label": "وانواتو"
+   },
+   "wf": {
+    "label": "والیس و فوتونا"
+   },
+   "ws": {
+    "label": "ساموآ"
+   },
+   "ye": {
+    "label": "یمن"
+   },
+   "yt": {
+    "label": "مایوت"
+   },
+   "za": {
+    "label": "افریقای جنوبی"
+   },
+   "zm": {
+    "label": "زامبیا"
+   },
+   "zw": {
+    "label": "زیمبابوه"
+   },
+   "multiple": {
+    "label": "چند کشور"
+   }
+  },
+  "pack-size": {
+   "g100": {
+    "english": "100 g",
+    "label": "100 گرم"
+   },
+   "g200": {
+    "english": "200 g",
+    "label": "200 گرم"
+   },
+   "g250": {
+    "english": "250 g",
+    "label": "250 گرم"
+   },
+   "g400": {
+    "english": "400 g",
+    "label": "400 گرم"
+   },
+   "g500": {
+    "english": "500 g",
+    "label": "500 گرم"
+   },
+   "g750": {
+    "english": "750 g",
+    "label": "750 گرم"
+   },
+   "kg1": {
+    "english": "1 kg",
+    "label": "1 کیلوگرم"
+   },
+   "kg2": {
+    "english": "2 kg",
+    "label": "2 کیلوگرم"
+   },
+   "kg5": {
+    "english": "5 kg",
+    "label": "5 کیلوگرم"
+   },
+   "kg10": {
+    "english": "10 kg",
+    "label": "10 کیلوگرم"
+   },
+   "pack2": {
+    "english": "2 pack",
+    "label": "بستهٔ 2 عددی"
+   },
+   "pack4": {
+    "english": "4 pack",
+    "label": "بستهٔ 4 عددی"
+   },
+   "pack6": {
+    "english": "6 pack",
+    "label": "بستهٔ 6 عددی"
+   },
+   "pack10": {
+    "english": "10 pack",
+    "label": "بستهٔ 10 عددی"
+   },
+   "pack12": {
+    "english": "12 pack",
+    "label": "بستهٔ 12 عددی"
+   },
+   "pack24": {
+    "english": "24 pack",
+    "label": "بستهٔ 24 عددی"
+   }
+  },
+  "food-diet": {
+   "vegetarian": {
+    "english": "Vegetarian",
+    "label": "گیاه‌خواری (ممکن است شیر یا تخم‌مرغ داشته باشد)"
+   },
+   "no-animal-ingredients": {
+    "english": "No animal ingredients",
+    "label": "بدون مواد حیوانی"
+   },
+   "gluten-free": {
+    "english": "Gluten free",
+    "label": "بدون گلوتن"
+   },
+   "lactose-free": {
+    "english": "Lactose free",
+    "label": "بدون لاکتوز"
+   }
+  },
+  "food-contains": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "بادام‌زمینی"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "بادام درختی"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "بادام برزیلی"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "بادام هندی"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "فندق"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "ماکادمیا"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "پکان (گردوی آمریکایی)"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "دانهٔ کاج (چلغوزه)"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "پسته"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "گردو"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "شیر"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "تخم‌مرغ (و تخم پرندگان دیگر)"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "کنجد"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "سویا"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "ماهی"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "سخت‌پوستان (مانند میگو و خرچنگ)"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "نرم‌تنان (مانند صدف و ماهی مرکب)"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "لوپین (ترمس)"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "گندم"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "گلوتن (جو، چاودار، جو دوسر)"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "سولفیت‌ها (10 mg/kg یا بیشتر)"
+   }
+  },
+  "food-may-contain": {
+   "peanut": {
+    "english": "Peanut",
+    "label": "بادام‌زمینی"
+   },
+   "almond": {
+    "english": "Almond",
+    "label": "بادام درختی"
+   },
+   "brazil-nut": {
+    "english": "Brazil nut",
+    "label": "بادام برزیلی"
+   },
+   "cashew": {
+    "english": "Cashew",
+    "label": "بادام هندی"
+   },
+   "hazelnut": {
+    "english": "Hazelnut",
+    "label": "فندق"
+   },
+   "macadamia": {
+    "english": "Macadamia",
+    "label": "ماکادمیا"
+   },
+   "pecan": {
+    "english": "Pecan",
+    "label": "پکان (گردوی آمریکایی)"
+   },
+   "pine-nut": {
+    "english": "Pine nut",
+    "label": "دانهٔ کاج (چلغوزه)"
+   },
+   "pistachio": {
+    "english": "Pistachio",
+    "label": "پسته"
+   },
+   "walnut": {
+    "english": "Walnut",
+    "label": "گردو"
+   },
+   "milk": {
+    "english": "Milk",
+    "label": "شیر"
+   },
+   "egg": {
+    "english": "Egg",
+    "label": "تخم‌مرغ (و تخم پرندگان دیگر)"
+   },
+   "sesame": {
+    "english": "Sesame",
+    "label": "کنجد"
+   },
+   "soy": {
+    "english": "Soy",
+    "label": "سویا"
+   },
+   "fish": {
+    "english": "Fish",
+    "label": "ماهی"
+   },
+   "crustacean": {
+    "english": "Crustacean",
+    "label": "سخت‌پوستان (مانند میگو و خرچنگ)"
+   },
+   "mollusc": {
+    "english": "Mollusc",
+    "label": "نرم‌تنان (مانند صدف و ماهی مرکب)"
+   },
+   "lupin": {
+    "english": "Lupin",
+    "label": "لوپین (ترمس)"
+   },
+   "wheat": {
+    "english": "Wheat",
+    "label": "گندم"
+   },
+   "gluten": {
+    "english": "Gluten (barley, rye, oats)",
+    "label": "گلوتن (جو، چاودار، جو دوسر)"
+   },
+   "sulphites": {
+    "english": "Sulphites (10 mg/kg or more)",
+    "label": "سولفیت‌ها (10 mg/kg یا بیشتر)"
+   }
+  },
+  "food-nutrition-basis": {
+   "per-100g": {
+    "english": "Per 100 g",
+    "label": "در هر 100 گرم"
+   },
+   "per-100ml": {
+    "english": "Per 100 mL",
+    "label": "در هر 100 میلی‌لیتر"
+   }
+  },
+  "volume": {
+   "ml250": {
+    "english": "250 mL",
+    "label": "250 میلی‌لیتر"
+   },
+   "ml330": {
+    "english": "330 mL",
+    "label": "330 میلی‌لیتر"
+   },
+   "ml375": {
+    "english": "375 mL",
+    "label": "375 میلی‌لیتر"
+   },
+   "ml500": {
+    "english": "500 mL",
+    "label": "500 میلی‌لیتر"
+   },
+   "ml750": {
+    "english": "750 mL",
+    "label": "750 میلی‌لیتر"
+   },
+   "l1": {
+    "english": "1 L",
+    "label": "1 لیتر"
+   },
+   "l1-25": {
+    "english": "1.25 L",
+    "label": "1.25 لیتر"
+   },
+   "l1-5": {
+    "english": "1.5 L",
+    "label": "1.5 لیتر"
+   },
+   "l2": {
+    "english": "2 L",
+    "label": "2 لیتر"
+   },
+   "l3": {
+    "english": "3 L",
+    "label": "3 لیتر"
+   },
+   "l4": {
+    "english": "4 L",
+    "label": "4 لیتر"
+   }
+  },
+  "storage": {
+   "pantry": {
+    "english": "Cupboard",
+    "label": "کابینت"
+   },
+   "chilled": {
+    "english": "Fridge",
+    "label": "یخچال"
+   },
+   "frozen": {
+    "english": "Freezer",
+    "label": "فریزر"
+   }
+  },
+  "species": {
+   "beef": {
+    "english": "Beef",
+    "label": "گاو"
+   },
+   "veal": {
+    "english": "Veal",
+    "label": "گوساله"
+   },
+   "lamb": {
+    "english": "Lamb",
+    "label": "بره"
+   },
+   "mutton": {
+    "english": "Mutton",
+    "label": "گوسفند"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "گوشت بز"
+   },
+   "chicken": {
+    "english": "Chicken",
+    "label": "مرغ"
+   },
+   "duck": {
+    "english": "Duck",
+    "label": "اردک"
+   },
+   "quail": {
+    "english": "Quail",
+    "label": "بلدرچین"
+   },
+   "turkey": {
+    "english": "Turkey",
+    "label": "بوقلمون"
+   },
+   "mixed": {
+    "english": "Mixed or other",
+    "label": "مخلوط یا سایر"
+   }
+  },
+  "cut": {
+   "whole-bird": {
+    "english": "Whole bird",
+    "label": "پرندهٔ کامل"
+   },
+   "breast": {
+    "english": "Breast",
+    "label": "سینه"
+   },
+   "thigh": {
+    "english": "Thigh",
+    "label": "ران"
+   },
+   "drumstick": {
+    "english": "Drumstick",
+    "label": "ساق مرغ"
+   },
+   "wing": {
+    "english": "Wing",
+    "label": "بال"
+   },
+   "leg": {
+    "english": "Leg",
+    "label": "ران کامل"
+   },
+   "shoulder": {
+    "english": "Shoulder",
+    "label": "سردست"
+   },
+   "chop": {
+    "english": "Chop",
+    "label": "چاپ (با استخوان)"
+   },
+   "cutlet": {
+    "english": "Cutlet",
+    "label": "کتلت دنده"
+   },
+   "rack": {
+    "english": "Rack",
+    "label": "راستهٔ دنده"
+   },
+   "shank": {
+    "english": "Shank",
+    "label": "ماهیچه"
+   },
+   "neck": {
+    "english": "Neck",
+    "label": "گردن"
+   },
+   "rib": {
+    "english": "Rib",
+    "label": "دنده"
+   },
+   "brisket": {
+    "english": "Brisket",
+    "label": "سینهٔ گاو (بریسکت)"
+   },
+   "chuck": {
+    "english": "Chuck",
+    "label": "سرگردن (چاک)"
+   },
+   "rump": {
+    "english": "Rump",
+    "label": "رامپ (بالای ران)"
+   },
+   "sirloin": {
+    "english": "Sirloin",
+    "label": "راسته (سیرلوین)"
+   },
+   "scotch-fillet": {
+    "english": "Scotch fillet",
+    "label": "راستهٔ دنده بی‌استخوان (ریب‌آی)"
+   },
+   "eye-fillet": {
+    "english": "Eye fillet",
+    "label": "فیله"
+   },
+   "bone": {
+    "english": "Bones",
+    "label": "استخوان"
+   },
+   "offal": {
+    "english": "Offal",
+    "label": "دل و جگر و سیرابی"
+   }
+  },
+  "bone": {
+   "bone-in": {
+    "english": "Bone in",
+    "label": "با استخوان"
+   },
+   "boneless": {
+    "english": "Boneless",
+    "label": "بی‌استخوان"
+   }
+  },
+  "fat-trim": {
+   "untrimmed": {
+    "english": "Untrimmed",
+    "label": "چربی‌گیری‌نشده"
+   },
+   "trimmed": {
+    "english": "Trimmed",
+    "label": "چربی‌گیری‌شده"
+   },
+   "extra-lean": {
+    "english": "Extra lean",
+    "label": "بسیار کم‌چرب"
+   }
+  },
+  "preparation": {
+   "whole-piece": {
+    "english": "Whole piece",
+    "label": "یک‌تکه"
+   },
+   "diced": {
+    "english": "Diced",
+    "label": "مکعبی"
+   },
+   "minced": {
+    "english": "Minced",
+    "label": "چرخ‌کرده"
+   },
+   "sliced": {
+    "english": "Sliced",
+    "label": "برش‌خورده"
+   },
+   "marinated": {
+    "english": "Marinated",
+    "label": "مزه‌دارشده"
+   }
+  },
+  "wild-or-farmed": {
+   "wild": {
+    "english": "Wild caught",
+    "label": "صید آزاد"
+   },
+   "farmed": {
+    "english": "Farmed",
+    "label": "پرورشی"
+   }
+  },
+  "seafood-preparation": {
+   "whole": {
+    "english": "Whole",
+    "label": "کامل"
+   },
+   "gutted": {
+    "english": "Cleaned and gutted",
+    "label": "پاک‌شده و شکم‌خالی"
+   },
+   "fillet-skin-on": {
+    "english": "Fillet, skin on",
+    "label": "فیله با پوست"
+   },
+   "fillet-skin-off": {
+    "english": "Fillet, skin off",
+    "label": "فیله بدون پوست"
+   },
+   "peeled": {
+    "english": "Peeled",
+    "label": "پوست‌کنده"
+   },
+   "shell-on": {
+    "english": "Shell on",
+    "label": "با پوسته"
+   }
+  },
+  "farming-system": {
+   "cage": {
+    "english": "Cage",
+    "label": "قفس"
+   },
+   "barn": {
+    "english": "Barn laid",
+    "label": "سالن بسته (بدون قفس)"
+   },
+   "free-range": {
+    "english": "Free range",
+    "label": "چرای آزاد"
+   }
+  },
+  "egg-size": {
+   "large": {
+    "english": "Large",
+    "label": "بزرگ"
+   },
+   "extra-large": {
+    "english": "Extra large",
+    "label": "خیلی بزرگ"
+   },
+   "jumbo": {
+    "english": "Jumbo",
+    "label": "جامبو"
+   },
+   "mixed": {
+    "english": "Mixed sizes",
+    "label": "اندازه‌های مخلوط"
+   }
+  },
+  "eggs-per-pack": {
+   "eggs6": {
+    "english": "6 eggs",
+    "label": "6 تخم‌مرغ"
+   },
+   "eggs10": {
+    "english": "10 eggs",
+    "label": "10 تخم‌مرغ"
+   },
+   "eggs12": {
+    "english": "12 eggs",
+    "label": "12 تخم‌مرغ"
+   },
+   "eggs18": {
+    "english": "18 eggs",
+    "label": "18 تخم‌مرغ"
+   },
+   "eggs30": {
+    "english": "30 eggs",
+    "label": "30 تخم‌مرغ"
+   }
+  },
+  "milk-source": {
+   "cow": {
+    "english": "Cow",
+    "label": "گاو"
+   },
+   "goat": {
+    "english": "Goat",
+    "label": "بز"
+   },
+   "sheep": {
+    "english": "Sheep",
+    "label": "گوسفند"
+   },
+   "buffalo": {
+    "english": "Buffalo",
+    "label": "گاومیش"
+   },
+   "mixed": {
+    "english": "Mixed",
+    "label": "مخلوط"
+   },
+   "plant": {
+    "english": "Plant based",
+    "label": "گیاهی"
+   }
+  },
+  "fat-content": {
+   "full-fat": {
+    "english": "Full fat",
+    "label": "پرچرب"
+   },
+   "reduced-fat": {
+    "english": "Reduced fat",
+    "label": "چربی کاهش‌یافته"
+   },
+   "low-fat": {
+    "english": "Low fat",
+    "label": "کم‌چرب"
+   },
+   "skim": {
+    "english": "Skim",
+    "label": "چربی‌گرفته"
+   }
+  },
+  "rennet-type": {
+   "animal": {
+    "english": "Animal rennet",
+    "label": "مایهٔ پنیر حیوانی"
+   },
+   "microbial": {
+    "english": "Microbial rennet",
+    "label": "مایهٔ پنیر میکروبی"
+   },
+   "none": {
+    "english": "No rennet",
+    "label": "بدون مایهٔ پنیر"
+   }
+  },
+  "grade": {
+   "premium": {
+    "english": "Premium",
+    "label": "ممتاز"
+   },
+   "first": {
+    "english": "First grade",
+    "label": "درجه یک"
+   },
+   "second": {
+    "english": "Second grade",
+    "label": "درجه دو"
+   }
+  },
+  "sold-unit": {
+   "each": {
+    "english": "Each",
+    "label": "دانه‌ای"
+   },
+   "bunch": {
+    "english": "Bunch",
+    "label": "دسته"
+   },
+   "kilogram": {
+    "english": "Kilogram",
+    "label": "کیلوگرم"
+   },
+   "punnet": {
+    "english": "Punnet",
+    "label": "جعبهٔ کوچک"
+   },
+   "bag": {
+    "english": "Bag",
+    "label": "کیسه"
+   }
+  },
+  "slicing": {
+   "sliced": {
+    "english": "Sliced",
+    "label": "برش‌خورده"
+   },
+   "unsliced": {
+    "english": "Unsliced",
+    "label": "برش‌نخورده"
+   }
+  }
+ },
+ "review": [
+  "category:seafood",
+  "category:fish",
+  "category:fish-fillets",
+  "category:whole-fish",
+  "category:smoked-and-cured-fish",
+  "category:prawns-and-shellfish",
+  "category:prawns",
+  "category:crab-and-lobster",
+  "category:mussels-clams-and-oysters",
+  "category:squid-and-octopus",
+  "category:seafood-mixes-and-prepared",
+  "category:marinara-mix",
+  "category:crumbed-and-prepared-seafood",
+  "category:dairy",
+  "category:milk",
+  "category:fresh-milk",
+  "category:dairy-drinks-and-doogh",
+  "category:plant-based-milk",
+  "category:eggs",
+  "category:chicken-eggs",
+  "category:other-eggs",
+  "category:tofu-and-plant-protein",
+  "category:coconut-milk",
+  "category:canned-fish-and-meat",
+  "category:tahini-and-halva",
+  "category:nuts-and-dried-fruit",
+  "category:nuts",
+  "category:freezer",
+  "value:country-of-origin/ug",
+  "attribute:food-diet",
+  "value:food-diet/vegetarian",
+  "value:food-diet/no-animal-ingredients",
+  "value:food-diet/gluten-free",
+  "value:food-diet/lactose-free",
+  "attribute:food-contains",
+  "value:food-contains/peanut",
+  "value:food-contains/almond",
+  "value:food-contains/brazil-nut",
+  "value:food-contains/cashew",
+  "value:food-contains/hazelnut",
+  "value:food-contains/macadamia",
+  "value:food-contains/pecan",
+  "value:food-contains/pine-nut",
+  "value:food-contains/pistachio",
+  "value:food-contains/walnut",
+  "value:food-contains/milk",
+  "value:food-contains/egg",
+  "value:food-contains/sesame",
+  "value:food-contains/soy",
+  "value:food-contains/fish",
+  "value:food-contains/crustacean",
+  "value:food-contains/mollusc",
+  "value:food-contains/lupin",
+  "value:food-contains/wheat",
+  "value:food-contains/gluten",
+  "value:food-contains/sulphites",
+  "attribute:food-may-contain",
+  "value:food-may-contain/peanut",
+  "value:food-may-contain/almond",
+  "value:food-may-contain/brazil-nut",
+  "value:food-may-contain/cashew",
+  "value:food-may-contain/hazelnut",
+  "value:food-may-contain/macadamia",
+  "value:food-may-contain/pecan",
+  "value:food-may-contain/pine-nut",
+  "value:food-may-contain/pistachio",
+  "value:food-may-contain/walnut",
+  "value:food-may-contain/milk",
+  "value:food-may-contain/egg",
+  "value:food-may-contain/sesame",
+  "value:food-may-contain/soy",
+  "value:food-may-contain/fish",
+  "value:food-may-contain/crustacean",
+  "value:food-may-contain/mollusc",
+  "value:food-may-contain/lupin",
+  "value:food-may-contain/wheat",
+  "value:food-may-contain/gluten",
+  "value:food-may-contain/sulphites",
+  "attribute:food-allergen-statement-complete",
+  "attribute:egg-size",
+  "attribute:eggs-per-pack",
+  "value:eggs-per-pack/eggs6",
+  "value:eggs-per-pack/eggs10",
+  "value:eggs-per-pack/eggs12",
+  "value:eggs-per-pack/eggs18",
+  "value:eggs-per-pack/eggs30",
+  "attribute:milk-source",
+  "value:milk-source/plant"
+ ]
+}

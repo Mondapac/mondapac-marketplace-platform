@@ -147,6 +147,10 @@ import { ReadPanelTextsVersion } from './application/use-cases/read-panel-texts-
 import { ListTranslatorScopes } from './application/use-cases/list-translator-scopes.use-case';
 import { SetTranslatorScope } from './application/use-cases/set-translator-scope.use-case';
 import { RemoveTranslatorScope } from './application/use-cases/remove-translator-scope.use-case';
+import { SeedStartingLanguages } from './application/use-cases/seed-starting-languages.use-case';
+import type { SeedLanguagesDependencies } from './application/seed-languages-flow';
+import { LANGUAGE_SEED_SOURCE } from './application/ports/language-seed';
+import { seedStartingLanguagesJob } from './presentation/jobs/seed-starting-languages.job';
 import type { PanelLanguagesDependencies } from './application/panel-languages-dependencies';
 import type { TranslatorScopeDependencies } from './application/translator-scope-flow';
 import { PANEL_LANGUAGE_REPOSITORY } from './application/ports/panel-language.repository';
@@ -181,6 +185,12 @@ const PORTS: readonly [keyof LanguagesDependencies, InjectionToken][] = [
 const PANEL_PORTS: readonly [keyof PanelLanguagesDependencies, InjectionToken][] = [
   ...PORTS,
   ['translations', TRANSLATION_REPOSITORY],
+];
+
+const SEED_PORTS: readonly [keyof SeedLanguagesDependencies, InjectionToken][] = [
+  ...PANEL_PORTS,
+  ['manifest', TRANSLATION_MANIFEST_SOURCE],
+  ['seed', LANGUAGE_SEED_SOURCE],
 ];
 
 const SCOPE_PORTS: readonly [keyof TranslatorScopeDependencies, InjectionToken][] = [
@@ -451,6 +461,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     portsProvider(ReadPanelSignInTexts, PANEL_PORTS),
     portsProvider(ReadPanelTexts, PANEL_PORTS),
     portsProvider(ReadPanelTextsVersion, PANEL_PORTS),
+    portsProvider(SeedStartingLanguages, SEED_PORTS),
     portsProvider(ViewFixedTextFlags, FIXED_TEXT_PORTS),
     portsProvider(FlagFixedTexts, FIXED_TEXT_PORTS),
     portsProvider(MarkFixedTextsReviewed, FIXED_TEXT_PORTS),
@@ -470,6 +481,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     portsProvider(RemoveTranslatorScope, SCOPE_PORTS),
     registerJobsFrom('languages', [SyncTranslationKeys], (sync: SyncTranslationKeys) => [
       syncTranslationKeysJob(sync),
+    ]),
+    registerJobsFrom('languages', [SeedStartingLanguages], (seed: SeedStartingLanguages) => [
+      seedStartingLanguagesJob(seed),
     ]),
     {
       provide: LANGUAGES_FACADE,

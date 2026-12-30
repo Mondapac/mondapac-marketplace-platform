@@ -29,6 +29,7 @@ import { ListTranslations } from '../../src/modules/languages/application/use-ca
 import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
 import { ReadTranslationCatalogue } from '../../src/modules/languages/application/use-cases/read-translation-catalogue.use-case';
 import { SaveTranslation } from '../../src/modules/languages/application/use-cases/save-translation.use-case';
+import { seedStartingLanguages } from '../../src/modules/languages/application/seed-languages-flow';
 import { SyncTranslationKeys } from '../../src/modules/languages/application/use-cases/sync-translation-keys.use-case';
 import { SyncPageTexts } from '../../src/modules/languages/application/use-cases/sync-page-texts.use-case';
 import { SyncMailText } from '../../src/modules/languages/application/use-cases/sync-mail-text.use-case';
@@ -1346,6 +1347,109 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
         ),
       ).rejects.toMatchObject({ code: CHECK });
     });
+  });
+
+  it('loads the texts of the release by the owner’s order, once, and never over a person’s (CHECKs)', async () => {
+    manifest = manifestOf(BASE + 3000, {
+      ...SITE,
+      seed: { one: 'Good day', two: 'Good night', three: 'See you' },
+    });
+    ok(await sync(market));
+    ok(await save({ language: 'fa', key: 'seed.two', text: 'شب خوش', expectedVersion: 0 }));
+    const words = new Map([
+      [fingerprintOf('Good day'), 'روز بخیر'],
+      [fingerprintOf('Good night'), 'شب بخیر'],
+    ]);
+    const seed = () =>
+      seedStartingLanguages(
+        {
+          ...deps,
+          seed: {
+            forMarket: () => ({
+              order: 'owner-order-test',
+              beforeLegalPages: false,
+              releaseCheck: null,
+              languages: [{ language: 'fa', surfaces: ['site'] }],
+            }),
+            texts: () => ({
+              find: (_key: string, fingerprint: string) => {
+                const text = words.get(fingerprint);
+                return text === undefined
+                  ? null
+                  : { text, model: 'model-1', run: 'r1', doubts: [], review: true };
+              },
+            }),
+          },
+        } as never,
+        testCallContext(market, 'system'),
+      );
+    // The language is published already: only what is missing comes in.
+    expect(ok(await seed())).toMatchObject({ outcome: 'done', written: 1, refused: 0 });
+    expect(ok(await seed())).toMatchObject({ outcome: 'done', written: 0 });
+
+    const stored = await sql.query(
+      `SELECT key, text, status, author_kind, approved_by_account_id, approved_by_order, needs_human_review
+         FROM languages.translations
+        WHERE market_id = $1 AND language = 'fa' AND key LIKE 'seed.%' ORDER BY key`,
+      [market.marketId],
+    );
+    expect(stored.rows).toEqual([
+      {
+        key: 'seed.one',
+        text: 'روز بخیر',
+        status: 'reviewed',
+        author_kind: 'ai',
+        approved_by_account_id: null,
+        approved_by_order: 'owner-order-test',
+        needs_human_review: true,
+      },
+      expect.objectContaining({ key: 'seed.two', text: 'شب خوش', author_kind: 'person' }),
+    ]);
+    const history = await sql.query(
+      `SELECT version, action, status, changed_by_kind, changed_by_account_id, changed_by_order
+         FROM languages.translation_revisions
+        WHERE market_id = $1 AND key = 'seed.one' ORDER BY version`,
+      [market.marketId],
+    );
+    expect(history.rows).toEqual([
+      {
+        version: 1,
+        action: 'save',
+        status: 'draft',
+        changed_by_kind: 'ai',
+        changed_by_account_id: null,
+        changed_by_order: null,
+      },
+      {
+        version: 2,
+        action: 'approve',
+        status: 'reviewed',
+        changed_by_kind: 'order',
+        changed_by_account_id: null,
+        changed_by_order: 'owner-order-test',
+      },
+    ]);
+
+    const change = (key: string, set: string) =>
+      sql.query(
+        `UPDATE languages.translations SET ${set}
+          WHERE market_id = $1 AND language = 'fa' AND key = $2`,
+        [market.marketId, key],
+      );
+    // An AI text is live by a person or by an order; an order has a name, and stands behind no person's
+    // sensitive text.
+    await expect(change('seed.one', 'approved_by_order = NULL')).rejects.toMatchObject({
+      code: CHECK,
+    });
+    await expect(change('seed.one', `approved_by_order = 'Two words'`)).rejects.toMatchObject({
+      code: CHECK,
+    });
+    await expect(
+      change(
+        'seed.two',
+        `sensitive = true, approved_by_account_id = NULL, approved_by_order = 'owner-order-test'`,
+      ),
+    ).rejects.toMatchObject({ code: CHECK });
   });
 
   it('keeps the revisions insert-only and refuses a bidi control in a text (CHECKs)', async () => {
