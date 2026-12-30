@@ -1920,3 +1920,27 @@ An admin takes such a credit back in the wallet (docs/modules/wallet/notes.md, "
 - The credits of a customer (`promotions/admin/customers/:id/credits`) say `takenBackMinor` and `walletGrantId`; the panel's action uses the latter.
 
 Migration `20261225194710`; its `down.sql` refuses while such a row exists. Release with the wallet part, whose notes say when going back is not possible.
+
+## A refused friend referral is opened again (30 Dec 2026)
+
+The Terms and Privacy drafts promise that a person looks at an automatic refusal again. `POST
+/promotions/admin/referrals/:id/reopen` (`promotions.reopen-referral`, key `promotions.referral.decide`) takes a
+reason and a support ticket and moves a REJECTED referral back to HELD. It pays nothing: a release and the
+worker's check still do.
+
+- **A fresh two-step code for that referral** (`promotions.referral.reopen`, subject = its id), never by one of
+  the two people. Audited: `promotions.referral.reopened` with what it was refused for and the reason; the
+  ticket is on the row only.
+- **Once.** The row keeps `reopened_at`, by whom, the reason, the ticket and the old refusal, and the trigger lets no
+  second one through. `REOPENED` is added to the hold reasons.
+- **One card for both is a doubt after it**, so a person may approve over it (`isReferralBlock(finding, reopened)`).
+  Every other block stays. The card stays among the findings, because the last look starts with what the system
+  refused it for. Every other doubt is found and shown beside the card (`ReferralCheck` has both), so the worker
+  stops a release over one that nobody saw. One admin may open and release (Hassan, 30 Dec 2026: the amounts are
+  small and capped); the audit of the release names the findings and who opened it again. A release that was wanted before the refusal is forgotten.
+- **The order is kept at every refusal now**, also at a delivery without a return period. Referrals refused there
+  before this version have none and cannot be opened again. Such friends are now compared with later ones of
+  the same referrer too, as those refused after a return period were already.
+- **Release.** Migration `20261225194720_promotions_referral_reopen`, every worker, every API node, the admin panel
+  last. An old worker still treats one card as a block, so it only stops the release. The `down` refuses once
+  a referral was opened again.

@@ -6,6 +6,7 @@ import type {
   ReferralFinding,
   ReferralHoldReason,
   ReferralRecord,
+  ReferralReopening,
   ReferralRejectReason,
   ReferralStatus,
 } from '../../domain/credit';
@@ -165,7 +166,13 @@ export type ReferralDecision =
       readonly sellerOrderId: Id<'SellerOrder'>;
       readonly reasons: readonly ReferralHoldReason[];
     }
-  | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason }
+  | {
+      readonly status: 'REJECTED';
+      readonly reason: ReferralRejectReason;
+      /** The order it was refused at: kept, so that a person can open it again. */
+      readonly orderId: Id<'Order'>;
+      readonly sellerOrderId: Id<'SellerOrder'>;
+    }
   | { readonly status: 'EXPIRED' };
 
 /** Referral codes and referrals (`promotions.referral_codes`, `promotions.referrals`). */
@@ -254,6 +261,17 @@ export interface ReferralRepository {
       | { readonly status: 'REJECTED'; readonly reason: ReferralRejectReason },
     by: Id<'Account'>,
     at: Temporal.Instant,
+  ): Promise<boolean>;
+  /**
+   * A refused referral waits for a person again, once: with its order, without a decision or a wish to
+   * release it, and with `lastCheck` as its last look. False when it is not refused any more, was
+   * opened again before, or has no order.
+   */
+  reopenRefused(
+    market: MarketContext,
+    refused: ReferralRecord,
+    reopening: ReferralReopening,
+    lastCheck: ReferralRecord['lastCheck'],
   ): Promise<boolean>;
   /** What the referrals rewarded under a promotion since `from` can cost in all. */
   costSince(

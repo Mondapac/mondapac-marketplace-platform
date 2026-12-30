@@ -53,6 +53,8 @@ export type PromotionsFailure =
   | { readonly code: 'promotions.referral-changed' }
   /** The held referral was released or refused before. */
   | { readonly code: 'promotions.referral-decided' }
+  /** Only a refused referral that knows its order can be opened again, and only once. */
+  | { readonly code: 'promotions.referral-not-reopenable' }
   /** The step-up refusals of identity, as the use case passes them on. */
   | {
       readonly code: 'second-factor.required';

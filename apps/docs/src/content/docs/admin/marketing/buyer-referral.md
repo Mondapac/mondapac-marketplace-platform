@@ -16,6 +16,7 @@ sources:
   - apps/admin/messages/en.json#buyer-referral
   - apps/admin/src/referrals/program-view.tsx
   - apps/admin/src/referrals/referral-panel.tsx
+  - apps/admin/src/referrals/reopen-dialog.tsx
   - apps/api/src/modules/promotions/domain/referral-terms.ts
 ---
 
@@ -52,7 +53,7 @@ To stop, turn off **New invites** and confirm. Nobody can join with a code from 
 | **Needs review** | A person has to decide |
 | **Approved, being paid** | An admin approved it. The platform checks once more and pays |
 | **Rewarded** | Both got their reward |
-| **Refused** | Nobody gets a reward |
+| **Refused** | Nobody gets a reward. An admin can [open it again](#open-a-refused-referral-again) once |
 | **Expired** | The friend did not order in time |
 
 If so much of the first order is returned that it is too small, nobody is paid. The friend can place another order in time.
@@ -66,11 +67,27 @@ The platform stops a referral when the two buyers look like one household or one
 3. If you fixed the cause, for example raised the budget, select **Check again**.
 4. Select **Approve…** to pay both, or **Refuse…** and choose a reason.
 
-:::caution[It cannot be undone]
-Approving pays both rewards after one more check. Refusing pays nobody.
+:::caution[Check before you decide]
+Approving pays both rewards after one more check and cannot be undone. Refusing pays nobody. A refused referral can be opened again only once.
 :::
 
 Two people at one address can be a real family, so look at the whole row before you refuse. Some reasons, such as one payment card for both, block the approval. Then only **Refuse…** is left. You cannot decide on a referral that includes your own customer account.
+
+## Open a refused referral again
+
+The platform refuses a referral by itself when one payment card paid for both buyers, and an admin can refuse one too. Our terms promise that a person looks at the decision again when the buyer asks. When a buyer writes to support:
+
+1. Open **Referrals**, find the referral and select its row.
+2. Select **Open again…**.
+3. Choose the reason and enter the support ticket, for example `SUP-1042`. Do not type a name, an email or a card number.
+4. Select **Open again** and enter your two-step code.
+
+Nothing is paid yet. The referral goes to **Needs review**, and the platform checks it again. Its row shows when it was opened again, why, the ticket, and what it was refused for. Decide on it as on any other referral.
+
+- **Same payment card** no longer blocks the approval of such a referral. Approve it only when they are two different people, for example a couple who share a card.
+- Everything else that blocks an approval still blocks it, such as a returned order or a full limit of friends.
+- A referral can be opened again once. If you refuse it after that, the decision is final.
+- Some older referrals did not keep their order. They cannot be opened again.
 
 ## Who can do what
 
@@ -78,7 +95,7 @@ Two people at one address can be a real family, so look at the whole row before 
 | --- | --- |
 | See the program and the referrals | `promotions.referral.view` |
 | Publish the reward, and turn invites on or off | `promotions.referral-program.publish` |
-| Approve or refuse a referral | `promotions.referral.decide` |
+| Approve or refuse a referral, or open a refused one again | `promotions.referral.decide` |
 | See who the buyers are | `customers.customers.view` |
 
 ## Example
@@ -93,4 +110,5 @@ Mondapac offers $10 store credit to the buyer and a $10 coupon to the friend, fo
 | "First create a promotion with many different codes" | A coupon reward needs a promotion to come from | Make one on [Coupons](/admin/marketing/coupons/) |
 | **Reward not available** on a referral | The coupon's promotion ended, is paused or is used up, or the points program is not open | Fix the promotion, then select **Check again** |
 | "A newer version is published." | Another admin published meanwhile | Load it again. What you typed is lost |
+| **Open again…** is missing | The referral was opened again before, its order was not kept, or your role may not decide | Read the line under the details. If there is no line, ask for the `promotions.referral.decide` permission |
 | "You are one of the two buyers." | Nobody decides on their own referral | Ask another admin |
