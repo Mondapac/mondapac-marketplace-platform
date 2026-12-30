@@ -21,7 +21,10 @@ import {
 } from '../src/modules/notifications/application/customer-order-mail';
 import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
-import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
+import {
+  creditSettledMail,
+  creditTakenBackMail,
+} from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import type { NoticeChange, NoticeReward } from '../src/modules/loyalty';
 import {
@@ -221,7 +224,8 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     }),
     'order-accepted': orderAcceptedMail(order),
     'order-ready': orderReadyMail(order),
-    'order-ready-pickup': orderReadyPickupMail(order),
+    'order-ready-pickup': orderReadyPickupMail({ ...order, collectBy: null }),
+    'order-ready-pickup:deadline': orderReadyPickupMail({ ...order, collectBy: endsAt }),
     'order-shipped': orderShippedMail(shipped),
     'order-shipped:number': orderShippedMail({ ...shipped, trackingRef: 'AP1' }),
     'order-shipped:link': orderShippedMail({ ...shipped, trackingUrl: 'https://t.example/x' }),
@@ -270,6 +274,15 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     'credit-settled': creditSettled('paid-back', translated),
     'credit-settled:given-up': creditSettled('given-up', translated),
     'credit-settled:promo-only': creditSettled(null, translated),
+    'credit-taken-back': creditTakenBackMail({
+      takenBack: {
+        amount: { amount: 500n, currency: 'AUD' },
+        available: { amount: 1200n, currency: 'AUD' },
+      },
+      locale: 'en-AU',
+      translated,
+      edited: NO_EDITED_TEXTS,
+    }),
     'points-ending': pointsEnding(12, translated),
     'points-ending:one-month': pointsEnding(1, translated),
     'terms-change': termsChangeMail({
@@ -368,7 +381,7 @@ it('covers every translated mail of notifications with typed parts', () => {
   );
 });
 
-describe.each(ENGLISH)('%s in English', (_name, mail) => {
+describe.each(ENGLISH)('%s in English', (name, mail) => {
   it('is what the buyer got before, byte by byte', async () => {
     expect(await pinned(messageFor(mail))).toMatchSnapshot();
   });
@@ -385,11 +398,21 @@ describe.each(ENGLISH)('%s in English', (_name, mail) => {
     if (document!.actions.some(({ tracking }) => tracking)) {
       expect(typed.html).toContain('href="https://t.example/x"');
       expect(read.html).not.toContain('href="https://t.example/x"');
-    } else if (mail.mail === 'notifications.credit-settled') {
-      // Made after the parts: a read text takes its last notice for a side fact, not for a warning.
+    } else if (
+      /^notifications\.credit-(settled|taken-back)$/.test(mail.mail) ||
+      name === 'order-ready-pickup:deadline'
+    ) {
+      // Made after the parts: a read text takes the last notice of the credit mails for a side fact,
+      // not for a warning, and the pickup deadline of the other for a plain paragraph.
       const last = (found: typeof document) => found!.blocks.at(-1);
-      expect(last(document)).toMatchObject({ kind: 'notice', tone: 'security' });
-      expect(last(readMailText(text, family, subject))).toMatchObject({ tone: 'info' });
+      const deadline = name === 'order-ready-pickup:deadline';
+      expect(last(document)).toMatchObject({
+        kind: 'notice',
+        tone: deadline ? 'info' : 'security',
+      });
+      expect(last(readMailText(text, family, subject))).toMatchObject(
+        deadline ? { kind: 'paragraph' } : { tone: 'info' },
+      );
     } else {
       expect(typed.html).toBe(read.html);
     }

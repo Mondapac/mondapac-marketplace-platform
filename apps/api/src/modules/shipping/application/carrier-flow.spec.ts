@@ -23,6 +23,7 @@ import {
 } from '../../../../test/support/test-config';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadServiceAreas } from '../../../platform/market-config/service-area-config';
+import { newBooking } from '../domain/carrier-booking';
 import { SHIPPING_EVENTS } from '../domain/events';
 import { ConfigCarrierPolicy } from '../infrastructure/config-carrier-policy';
 import { DriveWebhookSignature } from '../infrastructure/drive-webhook-signature';
@@ -36,11 +37,13 @@ import type {
   CarrierStop,
 } from './ports/carrier-gateway';
 import type { ShippingDependencies } from './shipping-dependencies';
+import { ClearCarrierAttempt } from './use-cases/clear-carrier-attempt.use-case';
 import { BookCarrierDelivery } from './use-cases/book-carrier-delivery.use-case';
 import { CancelCarrierDelivery } from './use-cases/cancel-carrier-delivery.use-case';
 import { CarrierTrackingLinks } from './use-cases/carrier-tracking-links.use-case';
 import { CarrierShipmentQuery } from './use-cases/carrier-shipment.use-case';
 import { ReceiveCarrierWebhook } from './use-cases/receive-carrier-webhook.use-case';
+import { RecordingAudit } from '../../../../test/support/certification-review-fakes';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { FixedServiceAreaReader } from '../../../platform/market-config/service-area-reader';
 import { declaredFleetAreas } from '../../../../test/support/fleet-areas';
@@ -93,9 +96,12 @@ class FakeCarrier implements CarrierGateway {
   capabilities(m: MarketContext) {
     return this.policy().driveCapabilities(m.marketId);
   }
-  book(_m: MarketContext, request: CarrierBookingRequest) {
+  /** What happens elsewhere while the courier answers. */
+  meanwhile: () => Promise<unknown> = () => Promise.resolve();
+  async book(_m: MarketContext, request: CarrierBookingRequest) {
     this.booked.push(request);
-    return Promise.resolve(this.bookAnswer);
+    await this.meanwhile();
+    return this.bookAnswer;
   }
   cancel(_m: MarketContext, reference: string) {
     this.cancelled.push(reference);
@@ -357,6 +363,106 @@ describe.each([
       expect(carrier.booked).toEqual([]);
       expect(bookings.rows.size).toBe(0);
       expect(written).toEqual([]);
+    });
+
+    it('answers unavailable, not no-carrier, while this server has not read the couriers', async () => {
+      const policy = deps.carrierPolicy as ConfigCarrierPolicy;
+      deps = {
+        ...deps,
+        fleets: new ListRegistry([]),
+        carrierPolicy: Object.assign(Object.create(policy) as ConfigCarrierPolicy, {
+          couriersKnown: () => false,
+        }),
+      };
+      expect(await book()).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      deps = { ...deps, carrierPolicy: policy };
+      expect(await book()).toEqual(ok('no-carrier'));
+    });
+
+    it('drops its own delivery when another call stored another one first', async () => {
+      const other = '01990000-0000-7000-8000-0000000000d2';
+      const stores = (carrierReference: string) => () =>
+        bookings.insert(
+          market,
+          newBooking({
+            ...{ id: id<'CarrierBooking'>(0xb1), sellerOrderId: SELLER_ORDER, orderId: ORDER },
+            ...{ sellerId: SELLER, fleet: 'mondapac_drive', carrierReference },
+            ...{ carrierStatus: 'SCHEDULED', now: T0 },
+          }),
+        );
+      carrier.meanwhile = stores(other);
+      expect(await book()).toEqual(ok('already-booked'));
+      expect(carrier.cancelled).toEqual([DELIVERY]);
+      expect(bookings.rows.size).toBe(1);
+
+      // The same delivery, as the courier knows the request again: nothing to drop.
+      bookings.rows.clear();
+      carrier.cancelled.length = 0;
+      carrier.meanwhile = stores(DELIVERY);
+      expect(await book()).toEqual(ok('already-booked'));
+      expect(carrier.cancelled).toEqual([]);
+
+      // Two admins send it again at once: the one that came second never cancels the stored delivery.
+      bookings.rows.clear();
+      expect(await book({ rebook: true })).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.cancelled).toEqual([]);
+      bookings.rows.clear();
+      carrier.meanwhile = stores(other);
+      expect(await book({ rebook: true })).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.cancelled).toEqual([DELIVERY]);
+    });
+
+    it('forgets an unanswered try for an admin with the key, unless a delivery still moves', async () => {
+      const admin = testCallContext(
+        market,
+        testAuthenticatedActor(market, {
+          population: 'admin',
+          accountId: id<'Account'>(0xad),
+          sessionId: id<'Session'>(0xae),
+          sellerId: null,
+        }),
+        'clear-attempt-abcd',
+      );
+      const audit = new RecordingAudit();
+      let asked: unknown;
+      const clear = (context: CallContext, sellerOrderId: unknown = SELLER_ORDER) =>
+        new ClearCarrierAttempt(gate, { ...deps, audit }).execute(context, {
+          sellerOrderId,
+          asked,
+        });
+      const at = Temporal.Instant.from('2026-12-30T01:00:00Z');
+      await bookings.markAttempt(market, SELLER_ORDER, 'uber_direct', at);
+      expect(await clear(admin, 'x')).toMatchObject({ error: { code: 'validation.failed' } });
+      asked = { fleet: 'nobody', askedAt: 'now' };
+      expect(await clear(admin)).toMatchObject({ error: { code: 'validation.failed' } });
+      // The admin is told which courier to ask; an answer about another try forgets nothing.
+      const openTry = { fleet: 'uber_direct', askedAt: '2026-12-30T01:00:00Z' };
+      for (const wrong of [
+        undefined,
+        { ...openTry, fleet: 'zoom2u' },
+        { ...openTry, askedAt: '2026-12-30T00:59:00Z' },
+      ]) {
+        asked = wrong;
+        expect(await clear(admin)).toEqual(err({ code: 'shipping.carrier-attempt-open', openTry }));
+      }
+      expect(await bookings.findAttempt(market, SELLER_ORDER)).toBe('uber_direct');
+      expect(audit.entries).toEqual([]);
+      asked = openTry;
+      expect(await clear(admin)).toEqual(ok('cleared'));
+      expect(audit.entries).toMatchObject([
+        {
+          action: 'shipping.carrier-attempt.clear',
+          targetId: SELLER_ORDER,
+          before: { fleet: 'uber-direct', askedAt: at },
+        },
+      ]);
+      expect(await bookings.findAttempt(market, SELLER_ORDER)).toBeNull();
+      expect(await clear(admin)).toEqual(ok('cleared'));
+
+      expect(await book()).toEqual(ok('booked'));
+      await bookings.markAttempt(market, SELLER_ORDER, 'zoom2u');
+      expect(await clear(admin)).toEqual(err({ code: 'shipping.rebook-not-allowed' }));
+      expect(await bookings.findAttempt(market, SELLER_ORDER)).toBe('zoom2u');
     });
 
     it('validates the input by path and refuses any caller but the system', async () => {

@@ -106,12 +106,15 @@ export const isReferralBlock = (finding: ReferralFinding): boolean => !DOUBTS.in
 /** One credit the platform owes or has paid. */
 /**
  * What one succeeded refund takes back of a GRANTED cashback (customers phase 4c-2): its share of
- * what is to be taken back in all, then, once DONE, what the wallet actually took.
+ * what is to be taken back in all, then, once DONE, what the wallet actually took. Or what an admin
+ * took back of a GRANTED credit of any kind after misuse; the wallet took it before the row was made.
  */
 export interface ClawbackRecord {
   readonly id: Id<'CreditClawback'>;
   readonly creditId: Id<'PromotionCredit'>;
-  readonly refundId: Id<'Refund'>;
+  /** Exactly one of the two. */
+  readonly refundId: Id<'Refund'> | null;
+  readonly takeBackId: Id<'WalletCreditSettlement'> | null;
   /** 1, 2, … per credit: a running count that makes two refunds of one credit clash. */
   readonly seq: number;
   readonly amountMinor: bigint;

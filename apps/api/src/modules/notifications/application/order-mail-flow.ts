@@ -12,6 +12,7 @@ import type { LanguagesFacade } from '../../languages';
 import { SELLER_UNAVAILABLE_REASON } from '../../ordering';
 import type { OrderingFacade, OrderNotice } from '../../ordering';
 import type { BuyerOrderMailKind } from '../contracts/order-mails.facade';
+import { mailInstant } from '../domain/automatic-mail';
 import type { MailLine } from '../domain/order-mail';
 import { buyerLanguage } from './buyer-texts';
 import {
@@ -536,15 +537,28 @@ export async function sendOrderReadyForPickup(
     accountId: order.value.accountId,
   });
   if (to === null) return finish(deps, context, input, name, { skipped: 'recipient.none' });
-  const mail = sellerOrder.deliveryMethod === 'pickup' ? orderReadyPickupMail : orderReadyMail;
   const chosen = await buyerLanguage(deps, context, order.value.accountId);
   const edited = await deps.mailTexts.inForce(context.market);
-  const composed = mail({
+  const values = {
     reference: order.value.reference,
     translated: chosen,
     edited,
     orderUrl: url,
-  });
+  };
+  const composed =
+    sellerOrder.deliveryMethod === 'pickup'
+      ? orderReadyPickupMail({
+          ...values,
+          collectBy:
+            sellerOrder.collectBy === null
+              ? null
+              : mailInstant(
+                  sellerOrder.collectBy,
+                  deps.policy.formatLocale(context.market),
+                  deps.policy.marketTimezone(context.market),
+                ),
+        })
+      : orderReadyMail(values);
   // A send failure throws: the outbox retries the delivery; the order is already ready.
   const message = { to, ...messageOf(composed, chosen) };
   return sendToBuyer(deps, context, input, name, message, {

@@ -49,6 +49,12 @@ export class InMemorySavedItems implements SavedItemRepository {
     return Promise.resolve(old.length);
   }
 
+  deleteAllOfAccount(market: MarketContext, accountId: Id<'Account'>) {
+    const own = this.own(market, accountId);
+    for (const { id } of own) this.rows.delete(id);
+    return Promise.resolve(own.length);
+  }
+
   private own(market: MarketContext, accountId: Id<'Account'>): SavedItem[] {
     return [...this.rows.values()]
       .filter((row) => row.marketId === market.marketId && row.accountId === accountId)

@@ -109,6 +109,14 @@ class MemoryCarts implements CartRepository {
     this.ordered.set(cartId, at);
     return Promise.resolve();
   }
+  deleteAllOfAccount(m: MarketContext, accountId: Id<'Account'>) {
+    const own = [...this.rows.values()].filter(
+      (c) =>
+        c.marketId === m.marketId && c.owner.kind === 'account' && c.owner.accountId === accountId,
+    );
+    for (const cart of own) this.rows.delete(cart.id);
+    return Promise.resolve(own.length);
+  }
   idleAccountCarts() {
     return Promise.resolve([]);
   }

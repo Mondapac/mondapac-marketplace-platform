@@ -2,6 +2,7 @@ import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import type { AdminCarrierDetail } from '../application/use-cases/admin-carrier-detail.use-case';
 import type { BookCarrierDelivery } from '../application/use-cases/book-carrier-delivery.use-case';
 import type { RebookCarrierDelivery } from '../application/use-cases/rebook-carrier-delivery.use-case';
+import type { ClearCarrierAttempt } from '../application/use-cases/clear-carrier-attempt.use-case';
 import type { CancelCarrierDelivery } from '../application/use-cases/cancel-carrier-delivery.use-case';
 import type { CarrierProgressOf } from '../application/use-cases/carrier-progress-of.use-case';
 import type { DeliveryCostsOf } from '../application/use-cases/delivery-costs-of.use-case';
@@ -29,6 +30,7 @@ export interface ShippingFacadeUseCases {
   readonly pickup: PickupAvailability;
   readonly book: BookCarrierDelivery;
   readonly rebook: RebookCarrierDelivery;
+  readonly clearAttempt: ClearCarrierAttempt;
   readonly shipment: CarrierShipmentQuery;
   readonly cancel: CancelCarrierDelivery;
   readonly trackingLinks: CarrierTrackingLinks;
@@ -178,6 +180,10 @@ export class ShippingFacadeImplementation implements ShippingFacade {
   rebookCarrierDelivery(context: CallContext, request: CarrierDeliveryRequest) {
     // Under the admin's own context and key: the `system` booking use case refuses an admin.
     return this.useCases.rebook.execute(context, request);
+  }
+
+  clearCarrierAttempt(context: CallContext, sellerOrderId: string, asked: unknown) {
+    return this.useCases.clearAttempt.execute(context, { sellerOrderId, asked });
   }
 
   cancelCarrierDelivery(context: CallContext, sellerOrderId: string) {

@@ -35,6 +35,8 @@ import { ViewCart } from './application/use-cases/view-cart.use-case';
 import { ViewGuestCart } from './application/use-cases/view-guest-cart.use-case';
 import { ClearOrderedLines } from './application/use-cases/clear-ordered-lines.use-case';
 import { PurgeInactiveCarts } from './application/use-cases/purge-inactive-carts.use-case';
+import { ForgetBuyerCart } from './application/use-cases/forget-buyer-cart.use-case';
+import { CART_PRIVACY_FACADE, type CartPrivacyFacade } from './contracts/cart-privacy.facade';
 import { ReadCheckoutLines } from './application/use-cases/read-checkout-lines.use-case';
 import { ListIdleAccountCarts } from './application/use-cases/list-idle-account-carts.use-case';
 import { CountAbandonedCarts } from './application/use-cases/count-abandoned-carts.use-case';
@@ -136,6 +138,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       AdminCustomerSavedItems,
       ViewAssistantCart,
       ReadAssistantOfferUnits,
+      // Account erasure: the cart and the saved items go with the account.
+      ForgetBuyerCart,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
     registerPermissions('cart', CART_PERMISSIONS),
     {
@@ -169,6 +173,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         new CartCheckoutFacadeImplementation(read, clear),
     },
     {
+      provide: CART_PRIVACY_FACADE,
+      inject: [ForgetBuyerCart],
+      useFactory: (forget: ForgetBuyerCart): CartPrivacyFacade => ({
+        forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
+      }),
+    },
+    {
       provide: CART_REMINDER_FACADE,
       inject: [ListIdleAccountCarts],
       useFactory: (list: ListIdleAccountCarts) => new CartReminderFacadeImplementation(list),
@@ -199,6 +210,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     },
   ],
   exports: [
+    CART_PRIVACY_FACADE,
     CART_CHECKOUT_FACADE,
     CART_REMINDER_FACADE,
     CART_ADMIN_FACADE,

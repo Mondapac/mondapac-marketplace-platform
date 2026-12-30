@@ -64,7 +64,7 @@ On your first visit a bar asks for your choice: **Accept all**, **Necessary only
 | --- | --- |
 | **Necessary** | Keeps you logged in and remembers your cart and settings. Always on |
 | **Personalization** | Remembers for 30 days what you view, search for and add to your cart, to suggest products |
-| **Analytics** | Counts visits and measures how fast pages load, with Google Analytics. Google works with this data outside Australia. You see it only when we use it |
+| **Analytics** | Counts visits and measures how fast pages load, with Google Analytics. It never runs at checkout. Google works with this data outside Australia. You see it only when we use it |
 | **Quick sign-in with Google** | Lets a small window of Google offer to log you in. Google then learns that you visit us. You see it only when we use it |
 | **Campaign links** | Remembers for 7 days which link of ours brought you. You see it only when we use it |
 

@@ -104,6 +104,9 @@ class LabelledKeys implements SubjectKeyService {
   hasHadKey(): Promise<boolean> {
     return Promise.resolve(true);
   }
+  isDestroyed(): Promise<boolean> {
+    return Promise.resolve(false);
+  }
 }
 const DESTROYED = { code: 'subject-key.destroyed' } as const;
 

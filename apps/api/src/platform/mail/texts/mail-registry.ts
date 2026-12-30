@@ -292,6 +292,12 @@ export const MAILS = {
     sentWhen:
       'when an admin settled all the store credit of a customer before the account is deleted',
   }),
+  'notifications.credit-taken-back': typed(CREDIT_MAILS['notifications.credit-taken-back'], {
+    name: 'Store credit taken back',
+    topic: 'account',
+    paragraphs: 'fixed',
+    sentWhen: 'when an admin took back store credit from a customer, a mistake or after misuse',
+  }),
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
     {
@@ -613,6 +619,44 @@ export const MAILS = {
         id: 'stopped',
         sentWhen: 'when the days are over and the sales have stopped',
         texts: STORE_STATES['sellers.seller-terms'].stopped,
+      },
+    ],
+  }),
+  'sellers.payout-account': seller({
+    name: 'Payout account missing',
+    topic: 'account',
+    sentWhen: 'when a seller has paid orders and no payout account',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'asked',
+        sentWhen: 'after the first paid order, when sales do not depend on it',
+        texts: STORE_STATES['sellers.payout-account'].asked,
+      },
+      {
+        id: 'asked-stops',
+        sentWhen: 'after the first paid order, when sales stop without a payout account',
+        texts: STORE_STATES['sellers.payout-account']['asked-stops'],
+      },
+      {
+        id: 'reminder',
+        sentWhen: 'some days before the last day, when sales do not depend on it',
+        texts: STORE_STATES['sellers.payout-account'].reminder,
+      },
+      {
+        id: 'reminder-stops',
+        sentWhen: 'some days before the sales stop',
+        texts: STORE_STATES['sellers.payout-account']['reminder-stops'],
+      },
+      {
+        id: 'stopped',
+        sentWhen: 'when the days are over and the sales have stopped',
+        texts: STORE_STATES['sellers.payout-account'].stopped,
+      },
+      {
+        id: 'review',
+        sentWhen: 'when a person starts to review the case',
+        texts: STORE_STATES['sellers.payout-account'].review,
       },
     ],
   }),

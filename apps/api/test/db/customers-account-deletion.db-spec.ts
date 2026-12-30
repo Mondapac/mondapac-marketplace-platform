@@ -427,6 +427,12 @@ describe.each(TEST_MARKETS)(
         loyalty: {
           forgetBuyer: () => Promise.resolve(ok({ closed: true })),
         },
+        assistant: {
+          forgetBuyer: () => Promise.resolve(ok({ conversations: 0 })),
+        },
+        cart: {
+          forgetBuyer: () => Promise.resolve(ok({ carts: 0, savedItems: 0 })),
+        },
         stepUp: new RecordingStepUp(clock.now()),
       };
     };

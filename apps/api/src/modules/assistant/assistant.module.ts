@@ -76,6 +76,11 @@ import { SellerChangeSetSourcesFacadeImplementation } from './presentation/chang
 import { SellerChangeSetController } from './presentation/seller-change-set.controller';
 import { DeleteConversation } from './application/use-cases/delete-conversation.use-case';
 import { ListConversations } from './application/use-cases/list-conversations.use-case';
+import { ForgetBuyerConversations } from './application/use-cases/forget-buyer-conversations.use-case';
+import {
+  ASSISTANT_PRIVACY_FACADE,
+  type AssistantPrivacyFacade,
+} from './contracts/assistant-privacy.facade';
 import { PurgeConversations } from './application/use-cases/purge-conversations.use-case';
 import { SendGuestMessage } from './application/use-cases/send-guest-message.use-case';
 import { ReadGuestListPhoto } from './application/use-cases/read-guest-list-photo.use-case';
@@ -252,6 +257,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ViewConversation,
       DeleteConversation,
       PurgeConversations,
+      // Account erasure: the buyer's conversations go with the account.
+      ForgetBuyerConversations,
       // Customers management phase 2b: the admin's read of a customer's conversation dates.
       AdminCustomerConversations,
       // The seller assistant (build phase 0): the panel's status and messages, the Market card.
@@ -295,6 +302,13 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (conversations: AdminCustomerConversations) =>
         new CustomerConversationsFacadeImplementation(conversations),
     },
+    {
+      provide: ASSISTANT_PRIVACY_FACADE,
+      inject: [ForgetBuyerConversations],
+      useFactory: (forget: ForgetBuyerConversations): AssistantPrivacyFacade => ({
+        forgetBuyer: (context, accountId) => forget.execute(context, { accountId }),
+      }),
+    },
     registerJobsFrom('assistant', [PurgeConversations], (purge: PurgeConversations) => [
       purgeConversationsJob(purge),
     ]),
@@ -302,6 +316,10 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       purgeChangeSetsJob(purge),
     ]),
   ],
-  exports: [CUSTOMER_CONVERSATIONS_FACADE, SELLER_CHANGE_SET_SOURCES_FACADE],
+  exports: [
+    ASSISTANT_PRIVACY_FACADE,
+    CUSTOMER_CONVERSATIONS_FACADE,
+    SELLER_CHANGE_SET_SOURCES_FACADE,
+  ],
 })
 export class AssistantModule {}

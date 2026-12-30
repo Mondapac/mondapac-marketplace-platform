@@ -23,7 +23,8 @@ import { isStepUpCancelled, useGuardedCall } from '../../../step-up/step-up.tsx'
 import { signedMinor } from '../report/report-format.ts';
 import { InvoiceGstDialog } from './invoice-gst-dialog.tsx';
 import { InvoiceLines } from './invoice-lines.tsx';
-import { InvoiceBadge, useFleetName, usePeriodLabel } from './invoice-parts.tsx';
+import { InvoiceBadge, usePeriodLabel } from './invoice-parts.tsx';
+import { useFleetName } from '../use-fleet-name.ts';
 import {
   API_INVOICES,
   INVOICES_PATH,

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-glossary-native-words",
+  "area": "content",
+  "title": "Glossary words a native reader chooses",
+  "desc": "Eight glossary words of Korean, Japanese, Malay, Greek, Italian and Russian read oddly or close to another term. A native reader chooses the word; then the glossary and the drafts that hold it change together.",
+  "src": "docs/modules/languages/drafts.md, Words a native reader still has to choose",
+  "date": "2026-12-30",
+  "trig": "before the site is published in that language",
+  "prio": "پایین",
+  "status": "موکول"
+}

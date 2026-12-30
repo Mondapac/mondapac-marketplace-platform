@@ -57,6 +57,18 @@ export interface AdminCreditListReader {
     now: Temporal.Instant,
   ): Promise<ReadonlyMap<string, CreditStanding>>;
 
+  /** The same of credit that promotions gave, by the journal of the grant. */
+  grantStanding(
+    market: MarketContext,
+    grants: readonly Id<'WalletJournal'>[],
+    now: Temporal.Instant,
+  ): Promise<
+    ReadonlyMap<
+      string,
+      { readonly given: bigint; readonly takenBack: bigint; readonly left: bigint }
+    >
+  >;
+
   /** The Market's figures at `now`, with the promotional credit that ends by `soon`. */
   summary(
     market: MarketContext,

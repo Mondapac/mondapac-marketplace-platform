@@ -10,8 +10,11 @@ import type { CreditCursor } from './ports/credit.repository';
 const DEFAULT_LIMIT = 50;
 const MAX_LIMIT = 100;
 
+/** A credit with what was taken back of it, after a refund or by an admin. */
+export type ListedCredit = CreditRecord & { readonly takenBackMinor: bigint };
+
 export interface CreditPage {
-  readonly items: readonly CreditRecord[];
+  readonly items: readonly ListedCredit[];
   /** Pass as `cursor` for the next page; null on the last page. */
   readonly nextCursor: string | null;
 }
@@ -30,6 +33,18 @@ export function decodeCreditCursor(text: string): CreditCursor | null {
     createdAt: Temporal.Instant.fromEpochMilliseconds(Number(millis)),
     id: parsedId.value,
   };
+}
+
+async function withTakenBack(
+  deps: PromotionsDependencies,
+  { market }: CallContext,
+  rows: readonly CreditRecord[],
+): Promise<readonly ListedCredit[]> {
+  const takenBack = await deps.credits.clawedBackOf(
+    market,
+    rows.map((row) => row.id),
+  );
+  return rows.map((row) => ({ ...row, takenBackMinor: takenBack.get(row.id) ?? 0n }));
 }
 
 /**
@@ -88,7 +103,7 @@ export async function listCredits(
         limit + 1,
         after,
       );
-      const items = rows.slice(0, limit);
+      const items = await withTakenBack(deps, context, rows.slice(0, limit));
       return ok({
         items,
         nextCursor: rows.length > limit ? encodeCreditCursor(items[items.length - 1]!) : null,
@@ -146,7 +161,7 @@ export async function listCreditsOfCustomer(
     context.market,
     async () => {
       const rows = await deps.credits.listForRecipient(context.market, id.value, limit + 1, after);
-      const items = rows.slice(0, limit);
+      const items = await withTakenBack(deps, context, rows.slice(0, limit));
       return ok({
         items,
         nextCursor: rows.length > limit ? encodeCreditCursor(items[items.length - 1]!) : null,

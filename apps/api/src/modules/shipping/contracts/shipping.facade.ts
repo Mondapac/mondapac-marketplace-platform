@@ -121,6 +121,17 @@ export type CarrierDeliveryFailure =
   /** A rebook of a delivery that is still moving (booked, picked up or delivered). */
   | { readonly code: 'shipping.rebook-not-allowed' };
 
+/** The courier that was asked for a delivery and never answered, and when (ISO 8601, UTC). */
+export interface UnansweredCourierTry {
+  readonly fleet: string;
+  readonly askedAt: string;
+}
+
+export type ClearCarrierAttemptFailure =
+  | CarrierDeliveryFailure
+  /** The try to forget is this one, not the one named (or none was named): nothing changed. */
+  | { readonly code: 'shipping.carrier-attempt-open'; readonly openTry: UnansweredCourierTry };
+
 /**
  * Where the buyer's order goes, as a quote takes it: the postcode of a saved address, and its
  * suburb and region (never a name, a street or free text typed for the occasion).
@@ -320,6 +331,20 @@ export interface ShippingFacade {
     context: CallContext,
     request: CarrierDeliveryRequest,
   ): Promise<Result<CarrierBookingOutcome, CarrierDeliveryFailure>>;
+
+  /**
+   * Forgets the try a courier never answered, once an admin asked it and it holds nothing, so that
+   * another courier can be booked. Rule `permissions [ordering.order.delivery-check]`, under the
+   * admin's own context. `asked` names the try the admin asked about; when the open one is another,
+   * or none is named, `shipping.carrier-attempt-open` says which it is. So the admin always knows
+   * the courier, and an old answer never clears a newer try. `shipping.rebook-not-allowed` while a
+   * delivery of it still moves. Audited. Books and cancels nothing; a repeat changes nothing.
+   */
+  clearCarrierAttempt(
+    context: CallContext,
+    sellerOrderId: string,
+    asked: unknown,
+  ): Promise<Result<'cleared', ClearCarrierAttemptFailure>>;
 
   /**
    * The carrier delivery of a seller order behind `shipping.carrier-delivery-progressed.v1`.

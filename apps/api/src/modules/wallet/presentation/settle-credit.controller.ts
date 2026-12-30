@@ -23,7 +23,10 @@ import {
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
 import { TakeBackCredit } from '../application/use-cases/take-back-credit.use-case';
-import { ViewTakeBack } from '../application/use-cases/view-take-back.use-case';
+import {
+  ViewTakeBack,
+  type TakeBackCreditSource,
+} from '../application/use-cases/view-take-back.use-case';
 import { ApproveSettlement } from '../application/use-cases/approve-settlement.use-case';
 import { ListWaitingSettlements } from '../application/use-cases/list-waiting-settlements.use-case';
 import { RejectSettlement } from '../application/use-cases/reject-settlement.use-case';
@@ -52,6 +55,13 @@ const CREDIT = {
   format: 'uuid',
   description: 'An admin credit that was given.',
 };
+const GRANT = {
+  name: 'grantId',
+  format: 'uuid',
+  description: 'The wallet grant of cashback or of an invite reward that was credited.',
+};
+const NO_GRANT =
+  'wallet.credit-request-not-found (no promotion gave credit with this grant) or wallet.disabled';
 const FORBIDDEN =
   'access.denied, request.csrf, second-factor.required (details.actionKey: wallet.credit.settle, ' +
   'details.subject: what the code must be given for) or second-factor.enrolment-required';
@@ -61,8 +71,8 @@ const DECISION =
   'an acting-as session. Audited. ';
 
 /**
- * Settling a customer's store credit before their account is deleted, taking back a wrong credit an
- * admin gave, and the decision of a second admin above the caps. A thin adapter.
+ * Settling a customer's store credit before their account is deleted, taking back a credit that
+ * an admin or a promotion gave, and the decision of a second admin above the caps. A thin adapter.
  */
 @ApiTags('wallet')
 @RoutePopulation('admin')
@@ -188,10 +198,10 @@ export class AdminSettleCreditController {
       '`wallet.credit.settle`, given for exactly this take-back: the refusal names its subject. ' +
       'Only what is left of this credit; the credit itself stays as it was given and a new ' +
       'journal says what was taken. Above the per-issue limit (with what was taken back of ' +
-      'the same credit without a second admin) or the daily limit of the admin (with their ' +
+      'the same credit before) or the daily limit of the admin (with their ' +
       'settlements) nothing moves yet: the answer is `pending` and a second admin decides. The ' +
-      'same idempotencyKey with the same request answers the first result again. The customer is ' +
-      'not told. Refused in an acting-as session. Audited.',
+      'same idempotencyKey with the same request answers the first result again. The customer gets ' +
+      'an email once it is taken. Refused in an acting-as session. Audited.',
   })
   @ApiHeader(CSRF)
   @ApiParam(CREDIT)
@@ -214,34 +224,75 @@ export class AdminSettleCreditController {
     ...ERROR,
     description: 'wallet.unavailable or access.unavailable',
   })
-  async takeBackCredit(
+  takeBackCredit(
     @Call() context: CallContext,
     @Param('requestId') creditRequestId: string,
     @Req() request: Request,
     @Res({ passthrough: true }) response: Response,
     @Body() requestBody: unknown,
   ) {
+    return this.#takeBack(context, { creditRequestId }, request, response, requestBody);
+  }
+
+  @Get('promotion-credits/:grantId/take-back')
+  @ApiOperation({
+    summary: 'What is left of one credit that a promotion gave, for taking it back (admin)',
+    description:
+      'Needs wallet.credit.settle. As for an admin credit. Refused in an acting-as session.',
+  })
+  @ApiParam(GRANT)
+  @ApiOkResponse({ type: TakeBackViewBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  @ApiNotFoundResponse({ ...ERROR, description: NO_GRANT })
+  async viewPromotionTakeBack(
+    @Call() context: CallContext,
+    @Param('grantId') grantJournalId: string,
+    @Res({ passthrough: true }) response: Response,
+  ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = closedBody(request, requestBody, [
-      'amount',
-      'currency',
-      'reasonCode',
-      'ticketRef',
-      'idempotencyKey',
-    ]);
-    if (invalid !== null) throw invalid;
-    const body = requestBody as Record<string, unknown>;
-    const result = await this.takeBack.execute(context, {
-      creditRequestId,
-      amount: body.amount,
-      currency: body.currency,
-      reasonCode: body.reasonCode,
-      ticketRef: body.ticketRef,
-      idempotencyKey: body.idempotencyKey,
-    });
-    this.#log('wallet.take-back-credit-route', context, result);
+    const result = await this.takeBackView.execute(context, { grantJournalId });
     if (!result.ok) throw refusal(result.error, context, this.#logger);
-    return creditSettlementBody(result.value);
+    return takeBackViewBody(result.value);
+  }
+
+  @Post('promotion-credits/:grantId/take-back')
+  @HttpCode(201)
+  @ApiOperation({
+    summary: 'Take back cashback or an invite reward after misuse, or a part of it (admin)',
+    description:
+      'Needs wallet.credit.settle (protected) and a fresh two-step proof for ' +
+      '`wallet.credit.settle`, given for exactly this take-back. The same rules, limits and second ' +
+      'admin as for an admin credit. For cashback that a seller paid, the seller gets back what was ' +
+      'taken. The customer gets an email once it is taken. Refused in an acting-as session. Audited.',
+  })
+  @ApiHeader(CSRF)
+  @ApiParam(GRANT)
+  @ApiBody({ type: TakeBackCreditRequest })
+  @ApiCreatedResponse({ type: CreditSettlementBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: FORBIDDEN })
+  @ApiNotFoundResponse({ ...ERROR, description: NO_GRANT })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'wallet.balance-changed (less is left), wallet.settlement-pending, ' +
+      'wallet.account-not-active or idempotency.key-reused',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description: 'wallet.unavailable or access.unavailable',
+  })
+  takeBackPromotionCredit(
+    @Call() context: CallContext,
+    @Param('grantId') grantJournalId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() requestBody: unknown,
+  ) {
+    return this.#takeBack(context, { grantJournalId }, request, response, requestBody);
   }
 
   @Get('settlements/waiting')
@@ -350,6 +401,36 @@ export class AdminSettleCreditController {
     const { reasonCode } = requestBody as Record<string, unknown>;
     const result = await this.reject.execute(context, { settlementId, reasonCode });
     this.#log('wallet.reject-settlement-route', context, result);
+    if (!result.ok) throw refusal(result.error, context, this.#logger);
+    return creditSettlementBody(result.value);
+  }
+
+  async #takeBack(
+    context: CallContext,
+    source: TakeBackCreditSource,
+    request: Request,
+    response: Response,
+    requestBody: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = closedBody(request, requestBody, [
+      'amount',
+      'currency',
+      'reasonCode',
+      'ticketRef',
+      'idempotencyKey',
+    ]);
+    if (invalid !== null) throw invalid;
+    const body = requestBody as Record<string, unknown>;
+    const result = await this.takeBack.execute(context, {
+      ...source,
+      amount: body.amount,
+      currency: body.currency,
+      reasonCode: body.reasonCode,
+      ticketRef: body.ticketRef,
+      idempotencyKey: body.idempotencyKey,
+    });
+    this.#log('wallet.take-back-credit-route', context, result);
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return creditSettlementBody(result.value);
   }

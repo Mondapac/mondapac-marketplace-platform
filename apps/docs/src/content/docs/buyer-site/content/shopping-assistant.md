@@ -37,7 +37,7 @@ The server checks every sentence of the AI and takes out those about prices, sto
 
 ## What is kept
 
-The conversation is kept for the time in the settings and then deleted. A guest's is never kept longer than 30 days. What the buyer types goes to the AI service. Email addresses and long numbers are hidden first, other personal details are not. Deleting an account does not delete its chats sooner. The buyer reads this in the chat, under **About this assistant**.
+The conversation is kept for the time in the settings and then deleted. A guest's is never kept longer than 30 days. What the buyer types goes to the AI service. Email addresses and long numbers are hidden first, other personal details are not. When an account is deleted, its chats are deleted with it. The buyer reads this in the chat, under **About this assistant**.
 
 ## When it does not answer
 

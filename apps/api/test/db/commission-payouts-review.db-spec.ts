@@ -129,7 +129,10 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       anchors: new PrismaEligibilityAnchorRepository(prisma),
       holds: new PrismaPayoutHoldRepository(prisma),
       disputes: { decisionsForSeller: () => Promise.resolve([]) },
-      sellers: { exists: () => Promise.resolve(true) },
+      sellers: {
+        exists: () => Promise.resolve(true),
+        inPayoutReview: () => Promise.resolve(false),
+      },
       cursors: new PrismaPayoutCursorRepository(prisma),
       // The terms-change event is checked by the unit specs; here only the stores are real.
       outbox: { append: () => Promise.resolve() },

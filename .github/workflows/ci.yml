@@ -152,20 +152,34 @@ jobs:
           exit 1
 
       # PK2: the worker role opens no port and exits 0 on SIGTERM (main.ts handles the signal
-      # itself; exit 143 would mean no handler ran).
+      # itself; exit 143 would mean no handler ran). It checks a running worker: it waits for
+      # "worker.started" (at most 60 s) and asks for "worker.stopped" after the signal, so a slow
+      # runner cannot pass it with a worker that never ran (owner decision 2026-12-30).
       - name: Boot the worker role, check it opens no port and stops on SIGTERM
         run: |
-          APP_ROLE=worker PORT=3100 node apps/api/dist/main &
+          log="$RUNNER_TEMP/worker.log"
+          APP_ROLE=worker PORT=3100 node apps/api/dist/main > "$log" 2>&1 &
           worker=$!
-          sleep 8
-          kill -0 "$worker" || { echo "Worker exited early" >&2; exit 1; }
-          if ss -ltnp | grep -q "pid=$worker,"; then
-            echo "Worker opened a listening port" >&2
-            ss -ltnp | grep "pid=$worker," >&2
-            exit 1
-          fi
-          kill -TERM "$worker"
-          wait "$worker" || { echo "Worker did not stop cleanly on SIGTERM" >&2; exit 1; }
+          fail() { cat "$log"; echo "$1" >&2; kill -KILL "$worker" 2>/dev/null || true; exit 1; }
+          for attempt in $(seq 1 60); do
+            if grep -q '"msg":"worker.started"' "$log"; then break; fi
+            kill -0 "$worker" 2>/dev/null || fail "Worker exited early"
+            sleep 1
+          done
+          grep -q '"msg":"worker.started"' "$log" || fail "Worker did not start within 60 s"
+          sleep 2 # a port that a job or a loop opens after the start counts too
+          ports=$(ss -ltnp) || fail "Could not list the listening ports"
+          if grep "pid=$worker," <<< "$ports"; then fail "Worker opened a listening port"; fi
+          kill -TERM "$worker" || fail "Worker exited before SIGTERM"
+          # The stop waits up to 10 s for the work in flight, then closes the graph.
+          for attempt in $(seq 1 30); do
+            kill -0 "$worker" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$worker" 2>/dev/null; then fail "Worker still runs 30 s after SIGTERM"; fi
+          wait "$worker" || fail "Worker did not stop cleanly on SIGTERM"
+          grep -q '"msg":"worker.stopped"' "$log" || fail "Worker exited without stopping its work"
+          cat "$log"
 
       # The only step that runs docker-compose.yml's PostgreSQL and Redis: the init-directory path of the
       # bootstrap and `pnpm db:bootstrap`. Port 5433 keeps it apart from the service container.

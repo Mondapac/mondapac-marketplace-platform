@@ -1,5 +1,6 @@
 import type { MarketId } from '@mondapac/shared-kernel';
 import type { Connections } from '../../../platform/connections/connections';
+import type { LiveCourierSwitches } from '../../../platform/market-config/courier-switches';
 
 /** The keys of one courier for one call. Holds secrets: never log, never keep in a field. */
 export interface CourierKeys {
@@ -21,6 +22,23 @@ export const courierKeysFrom =
     const { revision, values } = state;
     return { revision, get: (field) => values.get(field) };
   };
+
+/**
+ * Whether the switches of a Market and the keys of each courier that is on there were read since this
+ * server started, and no key waits for a store or key service that did not answer. The store of the keys is read apart from the switches, so one can come first.
+ */
+export const couriersKnownFrom =
+  (
+    switches: Pick<LiveCourierSwitches, 'isRead' | 'isOn' | 'couriersOf'>,
+    connections: Pick<Connections, 'stateOf'>,
+  ) =>
+  (marketId: MarketId): boolean =>
+    switches.isRead(marketId) &&
+    switches.couriersOf(marketId).every((courier) => {
+      if (!switches.isOn(marketId, courier)) return true;
+      const state = connections.stateOf(marketId, courier);
+      return state.source !== 'none' || (state.reason !== 'starting' && state.retrying !== true);
+    });
 
 /** The secrets a courier signs its events with. */
 export interface WebhookSecrets {

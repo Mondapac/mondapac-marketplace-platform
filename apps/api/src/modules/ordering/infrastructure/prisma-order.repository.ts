@@ -1506,6 +1506,23 @@ export class PrismaOrderRepository implements OrderRepository {
     });
   }
 
+  async firstPaidAt(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<string, Temporal.Instant>> {
+    const rows = await this.prisma.tx(market).orderingSellerOrder.groupBy({
+      by: ['sellerId'],
+      where: {
+        marketId: market.marketId,
+        sellerId: { in: [...sellerIds] },
+        paidAt: { not: null },
+        cancelledAt: null,
+      },
+      _min: { paidAt: true },
+    });
+    return new Map(rows.map((row) => [row.sellerId, toInstant(row._min.paidAt!)]));
+  }
+
   countOrdersPlacedIn(
     market: MarketContext,
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
@@ -1693,6 +1710,26 @@ export class PrismaOrderRepository implements OrderRepository {
     const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
       where: { marketId: market.marketId, id: sellerOrderId, deliveryAttention: expected },
       data: { deliveryAttention: null },
+    });
+    return updated.count === 0 ? 'stale' : 'saved';
+  }
+
+  async replaceAttention(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    expected: DeliveryAttention,
+    next: DeliveryAttention,
+  ) {
+    const updated = await this.prisma.tx(market).orderingSellerOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: sellerOrderId,
+        deliveryAttention: expected,
+        fulfilment: { in: ['to-ship', 'shipped'] },
+        // A courier may hold a delivery of a part cancelled meanwhile: an admin must see that.
+        ...(next === 'carrier-unknown' ? {} : { cancelledAt: null }),
+      },
+      data: { deliveryAttention: next },
     });
     return updated.count === 0 ? 'stale' : 'saved';
   }

@@ -38,7 +38,7 @@ It can also lead you to a page, such as the one about delivery. If Mondapac has 
 
 What you type, and what the assistant looks up for you, such as your cart, goes to an AI service that writes the answer. **Do not type card details, passwords, log-in codes or anything about your health.**
 
-Your chat is kept for a limited time and then deleted. **About this assistant** in the chat says how long. When you are logged in, you can delete a chat under **Your conversations**.
+Your chat is kept for a limited time and then deleted. **About this assistant** in the chat says how long. When you are logged in, you can delete a chat under **Your conversations**. If you delete your account, all its chats are deleted too.
 
 ## Example
 
@@ -51,4 +51,5 @@ Alex types: "I need something sweet for ten guests, under $30." The assistant sh
 | "You have sent a lot of messages." | There is a limit for a short time | Try again in a few minutes |
 | "This chat is full." | A chat holds a number of messages | Select **New chat** |
 | **The assistant is switched off** | Mondapac turned it off for now | Search the site, or contact support |
+| "To plan a basket, we need your OK to use your saved food preferences for it." | You saved them before the wording named the assistant | Open [Food preferences](/buyer/account/food-preferences/), read the new wording, tick the box and save again |
 | A wrong answer | It can make mistakes | Select **Bad answer**, and trust the product page |

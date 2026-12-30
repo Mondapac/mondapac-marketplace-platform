@@ -43,6 +43,9 @@ export interface SavedItemRepository {
    * repeats the condition, so an item saved again in between stays). Answers how many went.
    */
   purgeSavedBefore(market: MarketContext, before: Temporal.Instant, limit: number): Promise<number>;
+
+  /** Deletes every saved item of the account (account erasure). Answers how many went. */
+  deleteAllOfAccount(market: MarketContext, accountId: Id<'Account'>): Promise<number>;
 }
 
 export const SAVED_ITEM_REPOSITORY = Symbol('SAVED_ITEM_REPOSITORY');

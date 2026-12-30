@@ -175,7 +175,10 @@ function storedReadyDeadline(
     : readyDeadlineBy(answer, sellerOrder, acceptedAt, rules.readyGraceHours);
 }
 
-/** What the seller's own step stores: null while the switch is off (worked out at each read). */
+/**
+ * What the seller's own step stores. While the store hours are off: no ready deadline (worked out at
+ * each read), but the collect deadline, because the buyer's mail and order page promise it.
+ */
 export interface StepDeadlines {
   readyDeadline(sellerOrder: SellerOrder, acceptedAt: Temporal.Instant): Temporal.Instant | null;
   collectDeadline(readyAt: Temporal.Instant): Temporal.Instant | null;
@@ -198,7 +201,10 @@ export async function readStepDeadlines(
     const rules = await deps.policy.acceptanceRules(context);
     if (rules === null) return null;
     if (!rules.storeHoursEnabled) {
-      return { readyDeadline: () => null, collectDeadline: () => null };
+      return {
+        readyDeadline: () => null,
+        collectDeadline: (readyAt) => readyAt.add({ hours: rules.readyGraceHours }),
+      };
     }
     const hours = await deps.storeSchedules.hoursOf(context, [sellerId]);
     if (hours === null) return null;

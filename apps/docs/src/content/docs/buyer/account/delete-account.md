@@ -14,7 +14,7 @@ offByDefault:
     - The emails about the request and its end are sent
     - The buyer confirms the request with a code
     - Logging in or choosing a new password cancels an open request, or the owner accepts that it does not
-    - Saved items, carts, notifications and assistant chats are deleted too, or this page and the Privacy policy say that they stay
+    - Notifications are deleted too, or this page and the Privacy policy say that they stay
 sources:
   - apps/web/messages/en.json#account.delete
   - apps/web/src/account/account-deletion.tsx
@@ -33,10 +33,10 @@ You can close your account yourself. It is not deleted at once: you have some ti
 | --- | --- |
 | Your name, email address and phone number | Orders and tax invoices, for as long as the law asks. They are no longer linked to you |
 | Your saved addresses, also on past orders | Your reviews and ratings. They show "Former customer" |
-| Your food preferences and the stores you follow | Chats with the shopping assistant and items you saved for later, until their normal time is over |
-| Your points and coupons. They end and cannot come back | A coded mark of your email address for a limited time, so that a first order discount is not given twice. It does not show the address |
-
-The page in the shop also lists "Your saved items" as removed. For now they stay until their normal time is over.
+| Your food preferences and the stores you follow | A coded mark of your email address for up to 730 days, so that a first order discount or a reward for an invite is not given twice. It does not show the address |
+| Your cart and the items you saved for later | |
+| Your chats with the shopping assistant | |
+| Your points and coupons. They end and cannot come back | |
 
 ## Delete it
 

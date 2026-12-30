@@ -79,6 +79,11 @@ export class NodeSubjectKeyService implements SubjectKeyService {
     return (await this.store.find(market, subjectOf(subject) as Id)) !== null;
   }
 
+  async isDestroyed(market: MarketContext, subject: Id): Promise<boolean> {
+    const row = await this.store.find(market, subjectOf(subject) as Id);
+    return row !== null && row.wrappedKey === null;
+  }
+
   /** Reads and unwraps the subject's key for one operation, then zeroes it. */
   private async withDataKey<T>(
     market: MarketContext,

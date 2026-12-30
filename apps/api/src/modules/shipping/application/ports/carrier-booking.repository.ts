@@ -4,6 +4,12 @@ import type { CarrierProgressRecord } from '../../domain/carrier-progress';
 import type { FleetBoardBooking, FleetBoardFeedTimes } from '../../domain/fleet-board';
 import type { FleetCode } from '../../domain/fleet';
 
+/** A booking that was sent to a fleet and never answered. */
+export interface OpenAttempt {
+  readonly fleet: FleetCode;
+  readonly at: Temporal.Instant;
+}
+
 /**
  * The carrier bookings of one Market (`shipping.carrier_bookings`) and the carrier webhook events
  * already taken (`shipping.carrier_events`). Every method runs inside the caller's unit of work
@@ -89,6 +95,9 @@ export interface CarrierBookingRepository {
    */
   findAttempt(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<FleetCode | null>;
 
+  /** The same note with when the booking was sent, which tells two tries at one fleet apart. */
+  openAttempt(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<OpenAttempt | null>;
+
   /** Notes that a booking is about to be sent to `fleet` (replacing an earlier attempt). */
   markAttempt(
     market: MarketContext,
@@ -99,6 +108,13 @@ export interface CarrierBookingRepository {
 
   /** Removes the note: the booking exists, or the fleet answered that nothing was booked. */
   clearAttempt(market: MarketContext, sellerOrderId: Id<'SellerOrder'>): Promise<void>;
+
+  /** Removes exactly this note; false when another try has replaced it, or it is gone. */
+  forgetAttempt(
+    market: MarketContext,
+    sellerOrderId: Id<'SellerOrder'>,
+    attempt: OpenAttempt,
+  ): Promise<boolean>;
 
   /** Takes a webhook event once by its id: `duplicate` when it was taken before. */
   recordEvent(

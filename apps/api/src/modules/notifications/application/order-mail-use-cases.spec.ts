@@ -21,6 +21,7 @@ import type { OrderingFacade, OrderNotice, RefundNotice, ShipmentNotice } from '
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import type { OrderMailDependencies } from './order-mail-flow';
 import type { BuyerOrderMailRecord } from './ports/buyer-order-mail.repository';
+import { mailInstant } from '../domain/automatic-mail';
 import { mailAmount } from '../domain/order-mail';
 import { SendItemUnavailableRefundMail } from './use-cases/send-item-unavailable-refund-mail.use-case';
 import { SendOrderAcceptedMail } from './use-cases/send-order-accepted-mail.use-case';
@@ -65,6 +66,7 @@ const NOTICE: OrderNotice = {
       sellerId: SELLER_A,
       deliveryMethod: 'pickup' as const,
       acceptedAtPayment: true,
+      collectBy: null,
       lines: [{ offerId: OFFER_1, quantity: 2 }],
     },
     {
@@ -73,6 +75,7 @@ const NOTICE: OrderNotice = {
       sellerId: SELLER_B,
       deliveryMethod: 'pickup' as const,
       acceptedAtPayment: true,
+      collectBy: null,
       lines: [{ offerId: OFFER_2, quantity: 1 }],
     },
   ],
@@ -648,6 +651,32 @@ describe.each([['AU'], ['ZZ']] as const)('order emails in market %s', (code) => 
       expect(result).toMatchObject({ ok: true });
       expect(sent).toEqual([]);
       expect(unitOfWork.handled.size).toBe(1);
+    });
+
+    it('tells the buyer until when to collect a pickup, in the time zone of the Market', async () => {
+      const mailWith = async (collectBy: Temporal.Instant | null, eventNo: number) => {
+        notice = Promise.resolve(
+          ok({ ...NOTICE, sellerOrders: NOTICE.sellerOrders.map((s) => ({ ...s, collectBy })) }),
+        );
+        await new SendOrderReadyMail(gate, deps).execute(system, {
+          delivery: delivery('notifications.order-ready-mail', eventNo),
+          orderId: ORDER,
+          sellerOrderId: String(id<'SellerOrder'>(0x21)),
+        });
+        return sent.at(-1)!.text;
+      };
+      const at = Temporal.Instant.from('2027-01-01T05:00:00Z');
+      const when = mailInstant(
+        at,
+        deps.policy.formatLocale(system.market),
+        deps.policy.marketTimezone(system.market),
+      );
+      expect(await mailWith(at, 1)).toContain(
+        `Please collect it by ${when}. After that we cancel this part and refund you in full.`,
+      );
+      const open = await mailWith(null, 2);
+      expect(open).not.toContain('Please collect it by');
+      expect(open).not.toMatch(/\{\w+\}/);
     });
 
     it('throws a send failure back to the delivery and marks a repeat once', async () => {

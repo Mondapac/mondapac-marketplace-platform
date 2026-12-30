@@ -88,7 +88,7 @@ export function refundAnswer(
 
 /**
  * What a request takes from a customer's wallet: `settle`, all that is left with the customer's
- * agreement; `take-back`, one wrong credit an admin gave, up to what is not spent of it.
+ * agreement; `take-back`, one credit that an admin or a promotion gave, up to what is not spent of it.
  */
 export const SETTLEMENT_KINDS = ['settle', 'take-back'] as const;
 export type SettlementKind = (typeof SETTLEMENT_KINDS)[number];
@@ -111,6 +111,16 @@ export type TakeBackReason = (typeof TAKE_BACK_REASONS)[number];
 
 export const isTakeBackReason = (value: unknown): value is TakeBackReason =>
   typeof value === 'string' && (TAKE_BACK_REASONS as readonly string[]).includes(value);
+
+/** For a promotion's credit no admin chose the customer or the amount. A CHECK writes the same list. */
+const PROMOTION_TAKE_BACK_REASONS: readonly TakeBackReason[] = [
+  'duplicate',
+  'not-justified',
+  'misuse',
+];
+
+export const isPromotionTakeBackReason = (value: unknown): value is TakeBackReason =>
+  isTakeBackReason(value) && PROMOTION_TAKE_BACK_REASONS.includes(value);
 
 export const SETTLEMENT_STATUSES = [
   'settled',

@@ -23,6 +23,21 @@ export interface FollowUpFacts {
   readonly coolingOffUntil: Temporal.Instant | null;
 }
 
+/** What `sellers` needs of it (lawyer's answer 8): who still has to do something, and who does not. */
+export type AccountStanding = 'present' | 'checking' | 'missing';
+
+export function accountStandingOf(account: FollowUpFacts | null): AccountStanding {
+  // A bank change that waits is still an account; a refused seller has none.
+  if (account?.status === 'enabled') return 'present';
+  return sellerHasToAct(account) || account?.status === 'rejected' ? 'missing' : 'checking';
+}
+
+const sellerHasToAct = (account: FollowUpFacts | null): boolean =>
+  account === null ||
+  account.status === 'not-started' ||
+  account.requirementsDue > 0 ||
+  account.requirementsPastDue;
+
 export function followUpState(
   account: FollowUpFacts | null,
   remindedToday: boolean,
@@ -32,11 +47,6 @@ export function followUpState(
   if (account?.status === 'enabled') {
     return isCoolingOff(account.coolingOffUntil, now) ? 'cooling-off' : 'ready';
   }
-  const sellerHasToAct =
-    account === null ||
-    account.status === 'not-started' ||
-    account.requirementsDue > 0 ||
-    account.requirementsPastDue;
-  if (!sellerHasToAct) return 'in-review';
+  if (!sellerHasToAct(account)) return 'in-review';
   return remindedToday ? 'reminded-today' : 'remindable';
 }

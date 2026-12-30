@@ -17,7 +17,8 @@ import type {
 import { useDateFilter } from '../../../shared/paged-list/use-date-filter.ts';
 import { formatMinor } from '../../../shipping/money.ts';
 import { signedMinor } from '../report/report-format.ts';
-import { InvoiceBadge, useFleetName, usePeriodLabel } from './invoice-parts.tsx';
+import { InvoiceBadge, usePeriodLabel } from './invoice-parts.tsx';
+import { useFleetName } from '../use-fleet-name.ts';
 import {
   API_INVOICES,
   DIFFERENCES,

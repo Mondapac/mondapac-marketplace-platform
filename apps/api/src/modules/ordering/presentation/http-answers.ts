@@ -41,6 +41,8 @@ export const ORDERING_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'ordering.search-unavailable': 503,
   'ordering.seller-order-not-found': 404,
   'ordering.fulfilment-conflict': 409,
+  'ordering.carrier-delivery-active': 409,
+  'ordering.carrier-try-open': 409,
   'ordering.seller-order-refunded': 409,
   'ordering.seller-order-not-accepted': 409,
   'ordering.seller-order-accepted': 409,
@@ -144,6 +146,7 @@ const DETAILS = [
   'remaining',
   'credit',
   'until',
+  'openTry',
 ] as const;
 
 /** The sellers of `ordering.cart-not-ready`: the public minimum leaves as a money body. */

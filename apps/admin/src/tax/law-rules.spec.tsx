@@ -172,6 +172,21 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       hold: null,
     },
     {
+      rule: 'seller-payout-account',
+      fields: [
+        { name: 'whenMissing', options: ['nothing', 'remind-only', 'stop-sales'] },
+        { name: 'stopDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+        { name: 'reviewDays', min: 60, max: 730 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenMissing: 'nothing', stopDays: 30, reminderDays: 7, reviewDays: 60 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
       rule: 'buyer-terms-notice',
       fields: [
         { name: 'whenTermsChange', options: ['not-told', 'email'] },
@@ -281,7 +296,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
     expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
     expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(14);
+    expect(screen.getAllByText('Starting value')).toHaveLength(15);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -308,7 +323,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(14);
+    expect(screen.getAllByText('Not readable')).toHaveLength(15);
     expect(screen.getByText(/cannot be read. Until it is corrected/)).toBeTruthy();
   });
 
@@ -486,6 +501,29 @@ describe('the Rules page', () => {
       false,
     );
     expect(call).toHaveBeenCalledTimes(1);
+  });
+
+  it('says what a missing payout account leads to, and keeps the review after the stop', async () => {
+    const before = { whenMissing: 'nothing', stopDays: 30, reminderDays: 7, reviewDays: 60 };
+    mount();
+    press('Change Sellers without a payout account');
+    fireEvent.click(screen.getByRole('radio', { name: /then stop their sales/ }));
+    type('Days until sales stop', '60');
+    type('Start day', '2027-03-01');
+    press('Check change');
+    expect(screen.getByText('This must be more than "Days until sales stop".')).toBeTruthy();
+    expect(call).not.toHaveBeenCalled();
+    type('Days until sales stop', '30');
+    call.mockResolvedValueOnce(
+      ok(
+        preview({
+          ...{ rule: 'seller-payout-account', noticeHours: 72, before },
+          after: { ...before, whenMissing: 'stop-sales' },
+        }),
+      ),
+    );
+    press('Check change');
+    expect(await screen.findByText(/its payouts are held for your review/)).toBeTruthy();
   });
 
   it('asks for a choice where the Market has no rule yet', () => {

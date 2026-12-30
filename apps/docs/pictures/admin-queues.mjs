@@ -5,8 +5,8 @@
 // that fails is reported and the others still run. A second run leaves what is already there.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ROOT, assertLocalDevelopment } from '../../../scripts/ops-data/guard.mjs';
-import { API, stepUp } from '../../../scripts/ops-data/lib.mjs';
+import { ROOT } from '../../../scripts/ops-data/guard.mjs';
+import { stepUp } from '../../../scripts/ops-data/lib.mjs';
 import { acquireRun } from '../../../scripts/ops-data/lock.mjs';
 import { certificateScan, placeholder } from '../../../scripts/ops-data/media.mjs';
 import { adminPack } from '../../../scripts/ops-data/packs/admin.mjs';
@@ -15,6 +15,7 @@ import { approveOpen, settle, write } from '../../../scripts/ops-data/packs/requ
 import { sellerSignIn } from '../../../scripts/ops-data/packs/sellers.mjs';
 import { SCENARIO } from '../../../scripts/ops-data/scenarios/AU/index.mjs';
 import { STATE_DIR, readState, writeState } from '../../../scripts/ops-data/state.mjs';
+import { adminOnMarkedDatabase } from './marked-database.mjs';
 import { PASSWORD, STORE } from './sample.mjs';
 
 const { market, locale } = SCENARIO;
@@ -22,10 +23,6 @@ const { market, locale } = SCENARIO;
 const DONE =
   /near-duplicate|taken|already|exists|open-exists|duplicate|code-in-use|name-in-use|not-eligible/;
 
-// Run it through stack.sh, which checks the database first: this script sees only the API. The operator
-// command that invites the sample admin writes to DATABASE_URL.
-const { DATABASE_URL } = process.env;
-assertLocalDevelopment({ urls: { API, ...(DATABASE_URL ? { DATABASE_URL } : {}) } });
 const state = readState(market);
 const release = acquireRun(STATE_DIR, 'docs-pictures');
 let failed = 0;
@@ -44,6 +41,7 @@ async function step(label, work) {
 
 try {
   const log = (message) => console.log(message);
+  await adminOnMarkedDatabase(state, market);
   const { admin, reviewer } = await adminPack({
     scenario: SCENARIO,
     password: PASSWORD,

@@ -93,6 +93,12 @@ export function LawRuleChangeDialog({
             max: valueText(field.name, field.max),
           });
     }
+    if (field.name === 'reviewDays') {
+      const stop = values[rule.fields.findIndex(({ name }) => name === 'stopDays')];
+      if (typeof stop === 'number' && Number(value) <= stop) {
+        return t('value-not-more', { name: fieldName('stopDays') });
+      }
+    }
     // What the server refuses about a value beside the one before it.
     const before = values[i - 1];
     if (before === null || before === undefined) return undefined;

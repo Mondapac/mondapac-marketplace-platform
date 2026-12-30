@@ -4361,6 +4361,8 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'wallet/admin/credit-summary'],
     ['GET', `wallet/admin/credit-requests/${id}/take-back`],
     ['POST', `wallet/admin/credit-requests/${id}/take-back`],
+    ['GET', `wallet/admin/promotion-credits/${id}/take-back`],
+    ['POST', `wallet/admin/promotion-credits/${id}/take-back`],
     ['POST', 'wallet/admin/credits'],
     ['GET', 'wallet/admin/limits'],
     ['GET', 'wallet/admin/limits/history'],

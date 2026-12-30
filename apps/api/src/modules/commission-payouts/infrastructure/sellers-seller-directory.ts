@@ -12,6 +12,15 @@ export class SellersSellerDirectory implements SellerDirectory, ApprovedSellers 
     return result.value.some((summary) => summary.sellerId === sellerId && summary.exists);
   }
 
+  async inPayoutReview(
+    context: CallContext,
+    sellerId: Id<'Seller'>,
+    caseId: Id,
+  ): Promise<boolean | 'unavailable'> {
+    const result = await this.sellers.payoutAccountReviewOpen(context, { sellerId, caseId });
+    return result.ok ? result.value : 'unavailable';
+  }
+
   async approved(context: CallContext): Promise<ReadonlySet<Id<'Seller'>> | 'unavailable'> {
     const result = await this.sellers.approvedStoreNames(context);
     return result.ok ? new Set(result.value.keys()) : 'unavailable';

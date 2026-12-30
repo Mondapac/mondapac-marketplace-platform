@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-seller-reviews-link-order-to-last-initial",
+  "area": "seller",
+  "title": "Seller reviews: an order number beside the public last initial",
+  "desc": "The seller's review list gives the order number with the review text. The public product page shows the same review with first name and last initial, so a seller can join the two and learn the last initial of a buyer who did not choose Verified buyer. Buyers are told that sellers see a first name and a code only. Either leave the order number out of the seller's review list, or say it on the review form.",
+  "src": "Security review of PR fix/buyer-guide-faults, 30 Dec 2026",
+  "date": "2026-12-30",
+  "trig": "Next change of the seller's reviews page",
+  "prio": "متوسط",
+  "status": "موکول"
+}

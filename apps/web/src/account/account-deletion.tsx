@@ -334,7 +334,7 @@ export function AccountDeleteScreen() {
         <p>{t('intro', { days: deletion.days ?? 0 })}</p>
         <h2 id="delete-what">{t('removed-title')}</h2>
         <ul className="ac-list">
-          {(['name', 'email', 'phone', 'addresses', 'saved'] as const).map((key) => (
+          {(['name', 'email', 'phone', 'addresses', 'saved', 'chats'] as const).map((key) => (
             <li key={key}>{t(`removed-${key}`)}</li>
           ))}
         </ul>
@@ -342,6 +342,7 @@ export function AccountDeleteScreen() {
         <ul className="ac-list">
           <li>{t('stays-orders')}</li>
           <li>{t('stays-reviews')}</li>
+          <li>{t('stays-email-mark')}</li>
         </ul>
         <p className="ac-note">
           <Icon name="info" />

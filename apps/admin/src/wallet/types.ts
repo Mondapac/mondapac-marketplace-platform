@@ -60,6 +60,12 @@ export const TAKE_BACK_REASONS = [
   'not-justified',
   'misuse',
 ] as const;
+/** Why an admin takes back cashback or an invite reward: a rule gave it, no admin chose it. */
+export const PROMOTION_TAKE_BACK_REASONS = [
+  'misuse',
+  'not-justified',
+  'duplicate',
+] as const satisfies readonly (typeof TAKE_BACK_REASONS)[number][];
 /** Why a second admin did not approve a take-back. */
 export const TAKE_BACK_REJECT_REASONS = ['wrong-details', 'duplicate', 'policy'] as const;
 /** As the API: a reference with a number this long may be a card or a bank account. */
@@ -134,8 +140,11 @@ export interface CreditSettlement {
   /** Null only for a take-back without one. */
   readonly ticketRef: string | null;
   readonly kind: SettlementKind;
-  /** The credit a take-back takes from, and why; null for a settlement. */
+  /** What a take-back takes from: a credit that an admin gave, or the wallet entry of a promotion's. */
   readonly creditRequestId: string | null;
+  /** Absent from an older API. */
+  readonly grantJournalId?: string | null;
+  /** Null for a settlement. */
   readonly takeBackReason: string | null;
   readonly status: SettlementStatus;
   readonly approvalReason: string | null;
@@ -172,7 +181,6 @@ export interface WaitingSettlements {
 
 /** One credit as the Take back dialog reads it. */
 export interface TakeBackView {
-  readonly creditRequestId: string;
   readonly currency: string;
   readonly amount: string;
   readonly takenBack: string;

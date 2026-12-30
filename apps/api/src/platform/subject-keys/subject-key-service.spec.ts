@@ -175,8 +175,12 @@ describe.each(TEST_MARKETS)('NodeSubjectKeyService in market %s', (code) => {
 
   it('knows whether a subject has had a key: live, tombstone, unknown, other Market', async () => {
     expect(await service.hasHadKey(market, subject)).toBe(true);
+    expect(await service.isDestroyed(market, subject)).toBe(false);
     await service.destroyKey(market, subject);
     expect(await service.hasHadKey(market, subject)).toBe(true);
+    expect(await service.isDestroyed(market, subject)).toBe(true);
+    expect(await service.isDestroyed(other, subject)).toBe(false);
+    expect(await service.isDestroyed(market, ids.next())).toBe(false);
     expect(await service.hasHadKey(market, ids.next())).toBe(false);
     expect(await service.hasHadKey(other, subject)).toBe(false);
   });

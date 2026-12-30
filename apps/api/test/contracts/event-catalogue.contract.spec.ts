@@ -133,6 +133,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Phase 5 package 6d: payments' transfer events settle the payout they belong to.
       'commission-payouts.apply-transfer-change',
       'commission-payouts.note-seller-reinstated',
+      // Lawyer's answer 8: the review of a seller without a payout account holds its payouts.
+      'commission-payouts.place-payout-review-hold',
       'commission-payouts.place-suspended-hold',
       // Marketing PR 3.6: a cancelled order gives back the reward its commission held.
       'commission-payouts.release-cancelled-rewards',
@@ -272,6 +274,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.answer-soon-push',
       // The email to a customer whose store credit was settled.
       'notifications.credit-settled-mail',
+      // The email to a customer from whom an admin took store credit back.
+      'notifications.credit-taken-back-mail',
       // The lawyer's answer 15: a review hidden until a shop's dispute of it is checked.
       'notifications.customer-review-disputed-notice',
       'notifications.customer-review-notice',
@@ -370,6 +374,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Promotions T2: an order's redemption is confirmed when it is paid, released when cancelled.
       'promotions.confirm-redemptions',
       'promotions.qualify-referral-on-delivery',
+      // An admin took back cashback or an invite reward.
+      'promotions.record-credit-take-back',
       'promotions.release-cancelled-redemptions',
       // Delivery cost report PR 3.3: reporting records what a courier invoice settled.
       'reporting.courier-invoice-confirmed',
@@ -465,6 +471,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Seller sign-up PR 0.6b: what follows the purge of an abandoned application.
       'sellers.erase-purged-acceptances',
       'sellers.erase-purged-access',
+      // Lawyer's answer 8: a seller with paid orders has no payout account.
+      'sellers.payout-account-mail',
       'sellers.recheck-cultures-on-certificate-expired',
       'sellers.recheck-cultures-on-certificate-revoked',
       'sellers.recheck-cultures-on-issuer-deactivated',

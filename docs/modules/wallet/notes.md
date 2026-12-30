@@ -802,7 +802,7 @@ on hold for orders, and expired credit that the sweep has not written off yet. `
 near a million wallets, cache it for a moment or keep a running total; an index on the amounts would not help.
 
 **Taking back.** `wallet.take-back-credit` (`POST /wallet/admin/credit-requests/:id/take-back`) takes all or a part of what is left of
-one credit an admin gave. Never credit that was spent, is held for an order or has expired, and never cashback, rewards or points credit.
+one credit an admin gave. Never credit that was spent, is held for an order or has expired, and never points credit. Cashback and invite rewards: next section.
 
 - It is a row of `credit_settlement_requests` with `kind = 'take-back'`, and so has the flow of a settlement: the permission and step-up action
   `wallet.credit.settle`, one pending request per wallet, the second admin (`wallet.credit.approve`, never the one who asked), the expiry, the queue.
@@ -816,8 +816,7 @@ one credit an admin gave. Never credit that was spent, is held for an order or h
   sends the `kind` the screen showed; a missing one means `settle`, and a mismatch is refused before the code is spent.
 - The database holds it too: a deferred check, both ways, wants exactly one matching `clawback` journal for a carried-out take-back, and a take-back row for
   every `clawback` of an admin credit. The promotions clawback of its own grants is not touched.
-- The customer sees "Store credit taken back" and the amount, never the reason, the ticket or the admin. No email:
-  FE-20261227-store-credit-taken-back-email, **needed before `spendAtCheckout` goes on**.
+- The customer sees "Store credit taken back" and the amount, never the reason, the ticket or the admin. The email is in the next section.
 - `wallet.admin-credit-taken-back.v1` (`{ creditId }`) makes reporting read the credit again, so Net revenue counts only what stayed given.
 - Emptying a wallet before an account is deleted is a settlement, never this: only a settlement has the customer's agreement and the email.
 
@@ -826,6 +825,27 @@ of the release before would show a take-back as a settlement, or fail to load th
 pending take-back** (`SELECT count(*) FROM wallet.credit_settlement_requests WHERE kind = 'take-back' AND status = 'pending'` must be 0).
 Wait too until `wallet.outbox` is drained: an older worker knows no subscriber for `wallet.admin-credit-taken-back.v1`, and Net revenue would keep the credit.
 `down.sql` refuses while a take-back exists.
+
+## Taking back cashback and invite rewards, and the email (30 Dec 2026)
+
+Clause 10 of the Terms ("Misuse") promises it. One flow, one more source of credit:
+
+- `POST` and `GET /wallet/admin/promotion-credits/:grantId/take-back`, where the grant is the wallet journal that gave the credit. Only a `grant-promo` journal by the
+  system with the reason `promotion` counts: never points credit (`FE-20261226-points-credit-take-back`), never an admin's own credit. The reasons are
+  `misuse`, `not-justified` and `duplicate`. Permission, two-step code, limits, second admin, queue and journal are those of the section above; the code is
+  given for `take-back-promotion` of that grant with that amount. The audit action is `wallet.promotion-credit.taken-back`.
+- `credit_settlement_requests` names exactly one of `credit_request_id` and `grant_journal_id`. The deferred check wants the grant to be a promotion's, of the same
+  wallet, and the `clawback` journal to take from the lot of that grant. There is no foreign key on `grant_journal_id`: the check reads it at COMMIT.
+- `wallet.credit-taken-back.v1` (`{ takeBackId }`) is published for **every** take-back. A reader asks the wallet for the facts with
+  `WalletSettlementFacade.takenBack` (system only). Two readers: promotions, which writes the take-back on its credit and gives a seller's money back
+  (docs/modules/promotions/notes.md), and notifications.
+- `wallet.admin-credit-taken-back.v1` stays for an admin's credit only: Net revenue subtracts it from what admins gave. It is the second event of its take-back (version 2).
+- The email `notifications.credit-taken-back` (owner approved the text on 30 Dec 2026) says what was taken, what is left and how to ask a person to look again. Never the
+  reason, the ticket or the admin. Wrong credit of an admin included. This was the condition for `spendAtCheckout`. Take-backs made before this release get no email.
+
+**Release**: migrations `20261225194700` and `20261225194710`, every worker, every API node, then the panel. An older worker has no subscriber for the new event. **Before going back**: decide every
+pending take-back and drain `wallet.outbox`. `SELECT count(*) FROM promotions.credit_clawbacks WHERE take_back_id IS NOT NULL` must be 0: the older worker cannot
+read such a row, so a later refund of that credit would fail for ever. When it is not 0, do not go back; fix forward. `down.sql` of both refuses then too.
 
 ## Month end reads (accounting 3.2, 2026-12-30)
 
