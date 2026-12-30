@@ -17,6 +17,7 @@ const fa: TranslationLanguage = {
   direction: 'rtl',
   state: 'draft',
   percent: 87,
+  humanReview: 12,
 };
 const ar: TranslationLanguage = {
   code: 'ar',
@@ -25,6 +26,7 @@ const ar: TranslationLanguage = {
   direction: 'rtl',
   state: 'published',
   percent: 12,
+  humanReview: 12,
 };
 
 const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
@@ -42,6 +44,7 @@ const row = (id: string, over: Partial<TranslationRow>): TranslationRow => ({
   approvableByYou: false,
   newClaim: false,
   aiDraft: null,
+  needsHumanReview: false,
   ...over,
 });
 

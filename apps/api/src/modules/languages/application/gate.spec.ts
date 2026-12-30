@@ -231,14 +231,15 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     const gateView = ok(await view());
     expect(gateView).toMatchObject({ language: 'fa', state: 'draft', ready: false });
     expect(gateView.checks).toEqual([
-      { id: 'site-text', done: false, progress: { done: 0, total: 1 } },
-      { id: 'buyer-emails', done: false, progress: { done: 0, total: 1 } },
-      { id: 'fixed-lists', done: true, progress: { done: 15, total: 15 } },
-      { id: 'claim-words', done: true, progress: null },
-      { id: 'legal-pages', done: false, progress: { done: 0, total: 4 } },
-      { id: 'native-review', done: false, progress: null },
+      { id: 'site-text', done: false, required: true, progress: { done: 0, total: 1 } },
+      { id: 'buyer-emails', done: false, required: true, progress: { done: 0, total: 1 } },
+      { id: 'fixed-lists', done: true, required: true, progress: { done: 15, total: 15 } },
+      { id: 'claim-words', done: true, required: true, progress: null },
+      { id: 'legal-pages', done: false, required: true, progress: { done: 0, total: 4 } },
+      { id: 'native-review', done: false, required: false, progress: null },
     ]);
-    expect(gateView.checksLeft).toBe(4);
+    // The native review is not counted: it keeps no language from being published.
+    expect(gateView.checksLeft).toBe(3);
     expect(gateView.legalPages.map((p) => p.status)).toEqual([
       'not-signed',
       'not-signed',
@@ -309,6 +310,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(await legalOf('ar')).toEqual({
       id: 'legal-pages',
       done: true,
+      required: true,
       progress: { done: 4, total: 4 },
     });
     expect(await legalOf('ar')).toEqual(await legalOf('fa'));
@@ -327,6 +329,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(gateView.checks.find((check) => check.id === 'legal-pages')).toEqual({
       id: 'legal-pages',
       done: false,
+      required: true,
       progress: null,
     });
     expect(failure(await signOff({ legalVersion }))).toEqual({
@@ -366,6 +369,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
       ]);
       expect(gateView.checks.find((check) => check.id === 'legal-pages')).toMatchObject({
         done: false,
+        required: true,
         progress: { done: 3, total: 4 },
       });
       // The sign-off is still shown, and the old English put back is the English that was signed.
@@ -459,9 +463,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(failure(await readFile('x'))).toMatchObject({ code: 'validation.failed' });
   });
 
-  it('takes one native sign-off per language, only before the first publish', async () => {
-    ok(await signNative());
-    expect(failure(await signNative(admin()))).toEqual({ code: 'languages.native-review-done' });
+  it('takes one native sign-off per language, also after the first publish', async () => {
     languages.rows.set(market.marketId, [
       {
         id: id<'MarketLanguage'>(0x702),
@@ -473,9 +475,12 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
         updatedAt: T0,
       },
     ]);
-    expect(failure(await signNative())).toEqual({ code: 'languages.native-review-done' });
-    // Published once: the native check is done without a new sign-off.
-    expect(ok(await view()).checks.find((c) => c.id === 'native-review')?.done).toBe(true);
+    const done = async () => ok(await view()).checks.find(({ id }) => id === 'native-review')?.done;
+    // A publish without a native review never counts as one.
+    expect(await done()).toBe(false);
+    ok(await signNative());
+    expect(await done()).toBe(true);
+    expect(failure(await signNative(admin()))).toEqual({ code: 'languages.native-review-done' });
   });
 
   it('fails closed on the fixed lists when an owner is missing or a count fails', async () => {
@@ -483,6 +488,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(ok(await view()).checks[2]).toEqual({
       id: 'fixed-lists',
       done: false,
+      required: true,
       progress: null,
     });
     lists = null;
@@ -493,6 +499,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     expect(ok(await view()).checks[2]).toEqual({
       id: 'fixed-lists',
       done: false,
+      required: true,
       progress: { done: 13, total: 15 },
     });
   });

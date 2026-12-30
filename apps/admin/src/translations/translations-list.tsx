@@ -37,12 +37,14 @@ const TONE: Readonly<Record<TranslationStatus, 'neutral' | 'success' | 'attentio
   obsolete: 'neutral',
 };
 
-export type TranslationDialog = {
-  readonly kind: 'approve';
-  readonly rows: readonly TranslationRow[];
-  /** Chosen rows that are read one by one ({@link isReadAlone}): a bulk approval leaves them out. */
-  readonly leftOut: number;
-};
+export type TranslationDialog =
+  | {
+      readonly kind: 'approve';
+      readonly rows: readonly TranslationRow[];
+      /** Chosen rows that are read one by one ({@link isReadAlone}): a bulk approval leaves them out. */
+      readonly leftOut: number;
+    }
+  | { readonly kind: 'reviewed'; readonly rows: readonly TranslationRow[] };
 
 function StatusBadge({ row, store }: { readonly row: TranslationRow; readonly store: RowStore }) {
   const t = useTranslations('translations.status');
@@ -53,10 +55,11 @@ function StatusBadge({ row, store }: { readonly row: TranslationRow; readonly st
     ) : (
       <Badge tone="info">{t('ai-draft')}</Badge>
     );
-  if (current.aiDraft === null && !current.newClaim) return badge;
+  if (current.aiDraft === null && !current.newClaim && !current.needsHumanReview) return badge;
   return (
     <span className="flex min-w-0 flex-col items-start gap-1">
       {badge}
+      {current.needsHumanReview ? <Badge tone="attention">{t('human-review')}</Badge> : null}
       {current.newClaim ? (
         <span className="text-sm text-attention-fg">{t('new-claim')}</span>
       ) : null}
@@ -97,7 +100,7 @@ function PlaceCell({ row }: { readonly row: TranslationRow }) {
 
 /**
  * The translations of one language as a super list (design 6.3): a view per task with its count,
- * search, the area, Where, status, claim-word, placeholder, doubtful AI draft and unedited AI text filters, sort, column picker, saved
+ * search, the texts that need human review, the area, Where, status, claim-word, placeholder, doubtful AI draft and unedited AI text filters, sort, column picker, saved
  * personal and shared filters, row selection with the bulk Approve (a text with a new claim word,
  * an AI draft and a text that needs two people are approved one by one), export (CSV and XLSX), page numbers or
  * Previous and Next following the Market's "List paging" setting, and the phone cards. The
@@ -153,6 +156,13 @@ export function TranslationsList({
           id: 'approve',
           label: tl('actions.approve'),
           onSelect: () => onOpen({ kind: 'approve', rows: [row], leftOut: 0 }),
+        });
+      }
+      if (canApprove && (current ?? row).needsHumanReview) {
+        items.push({
+          id: 'reviewed',
+          label: tl('actions.reviewed'),
+          onSelect: () => onOpen({ kind: 'reviewed', rows: [{ ...row, ...current }] }),
         });
       }
       items.push({
@@ -296,6 +306,17 @@ export function TranslationsList({
                   leftOut: waiting.length - plain.length,
                 });
               },
+            },
+            {
+              id: 'reviewed',
+              label: tl('bulk.reviewed'),
+              run: (rows: readonly TranslationRow[]) =>
+                onOpen({
+                  kind: 'reviewed',
+                  rows: rows
+                    .map((row) => ({ ...row, ...store.get(row.id) }))
+                    .filter((row) => row.needsHumanReview),
+                }),
             },
           ]
         : [],

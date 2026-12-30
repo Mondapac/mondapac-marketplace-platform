@@ -16,12 +16,11 @@ const base = (over: Partial<GateInput> = {}): GateInput => ({
   legalEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
   signedEnglish: { terms: 'e1', privacy: 'e2', cookies: 'e3', 'seller-terms': 'e4' },
   nativeReviewSigned: true,
-  everPublished: false,
   ...over,
 });
 
 describe('evaluateGate', () => {
-  it('is ready only when all six checks are done', () => {
+  it('is ready only when every required check is done', () => {
     expect(evaluateGate(base())).toMatchObject({ ready: true, checksLeft: 0 });
   });
 
@@ -33,8 +32,8 @@ describe('evaluateGate', () => {
       }),
     );
     expect(answer.checks.slice(0, 2)).toEqual([
-      { id: 'site-text', done: false, progress: { done: 1, total: 2 } },
-      { id: 'buyer-emails', done: false, progress: { done: 0, total: 1 } },
+      { id: 'site-text', done: false, required: true, progress: { done: 1, total: 2 } },
+      { id: 'buyer-emails', done: false, required: true, progress: { done: 0, total: 1 } },
     ]);
     expect(answer.checksLeft).toBe(2);
   });
@@ -50,7 +49,12 @@ describe('evaluateGate', () => {
     const missing = evaluateGate(
       base({ fixedLists: [{ list: 'categories', total: 2, translated: 2 }] }),
     );
-    expect(missing.checks[2]).toEqual({ id: 'fixed-lists', done: false, progress: null });
+    expect(missing.checks[2]).toEqual({
+      id: 'fixed-lists',
+      done: false,
+      required: true,
+      progress: null,
+    });
     expect(missing.fixedLists).toBeNull();
     expect(evaluateGate(base({ expectedLists: [] })).checks[2]?.done).toBe(false);
   });
@@ -61,6 +65,7 @@ describe('evaluateGate', () => {
       expect(evaluateGate(base(missing)).checks[3]).toEqual({
         id: 'claim-words',
         done: false,
+        required: true,
         progress: null,
       });
     },
@@ -81,6 +86,7 @@ describe('evaluateGate', () => {
     expect(answer.checks[4]).toEqual({
       id: 'legal-pages',
       done: false,
+      required: true,
       progress: { done: 2, total: 4 },
     });
     expect(answer.ready).toBe(false);
@@ -101,14 +107,23 @@ describe('evaluateGate', () => {
 
   it('is not done when the published legal pages could not be read', () => {
     const answer = evaluateGate(base({ legalEnglish: null }));
-    expect(answer.checks[4]).toEqual({ id: 'legal-pages', done: false, progress: null });
+    expect(answer.checks[4]).toEqual({
+      id: 'legal-pages',
+      done: false,
+      required: true,
+      progress: null,
+    });
     expect(answer.legalPages[0]).toEqual({ page: 'terms', status: 'unavailable' });
   });
 
-  it('asks the native reviewer once: a language published before needs no new sign-off', () => {
-    expect(evaluateGate(base({ nativeReviewSigned: false })).checks[5]?.done).toBe(false);
-    expect(
-      evaluateGate(base({ nativeReviewSigned: false, everPublished: true })).checks[5]?.done,
-    ).toBe(true);
+  it('shows a missing native review, and is ready without it', () => {
+    const answer = evaluateGate(base({ nativeReviewSigned: false }));
+    expect(answer.checks[5]).toEqual({
+      id: 'native-review',
+      done: false,
+      required: false,
+      progress: null,
+    });
+    expect(answer).toMatchObject({ ready: true, checksLeft: 0 });
   });
 });

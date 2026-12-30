@@ -6,6 +6,7 @@ export const TRANSLATIONS_PATH = 'languages/admin/translation-list';
 export const TRANSLATION_LANGUAGES_PATH = `${TRANSLATIONS_PATH}/languages`;
 export const TRANSLATIONS_SAVE_PATH = 'languages/admin/translations/save';
 export const TRANSLATIONS_APPROVE_PATH = 'languages/admin/translations/approve';
+export const HUMAN_REVIEWED_PATH = 'languages/admin/translations/human-reviewed';
 export const AI_DRAFT_PARTS_PATH = 'languages/admin/translations/ai-draft-parts';
 export const AI_DRAFT_SAMPLE_PATH = 'languages/admin/translations/ai-draft-sample';
 export const AI_DRAFTS_APPROVE_PATH = 'languages/admin/translations/approve-ai-drafts';
@@ -21,6 +22,7 @@ export const TRANSLATION_VIEWS = [
   'to-translate',
   'needs-approval',
   'english-changed',
+  'human-review',
   'all',
   'my-edits',
 ] as const;
@@ -89,6 +91,8 @@ export interface TranslationRow {
   /** A panel text with a claim word that its English does not have: a warning. */
   readonly newClaim: boolean;
   readonly aiDraft: AiDraftMarks | null;
+  /** A specialist translator reads this AI text later. It stops nothing. */
+  readonly needsHumanReview: boolean;
 }
 
 /** A language the page can work on: added to the Market and not its default language. */
@@ -100,6 +104,8 @@ export interface TranslationLanguage {
   readonly state: 'draft' | 'published' | 'turned-off';
   /** Whole percent of the active keys that are Reviewed, when the page was read. */
   readonly percent: number;
+  /** Texts with the flag "Needs human review". */
+  readonly humanReview: number;
 }
 
 /**
@@ -126,8 +132,18 @@ export interface TranslationKeyAnswer {
     readonly approvableByYou: boolean;
     readonly newClaim: boolean;
     readonly aiDraft: AiDraftMarks | null;
+    readonly needsHumanReview: boolean;
     readonly sensitive: boolean;
   };
+}
+
+/** The most texts of one "Mark as reviewed" call; the API's `HUMAN_REVIEWED_AT_ONCE`. */
+export const HUMAN_REVIEWED_AT_ONCE = 100;
+
+/** What "Mark as reviewed" answers. Skipped: the text changed meanwhile, or holds no flag any more. */
+export interface HumanReviewedAnswer {
+  readonly marked: number;
+  readonly skipped: number;
 }
 
 /** What an approval of several keys answers. */

@@ -4,7 +4,10 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 export interface PublishGateAnswer {
   readonly ready: boolean;
   readonly checksLeft: number;
-  /** The admin who signed the language off as its native reviewer: they may not publish it. */
+  /**
+   * The admin who signed the language off as its native reviewer: they may not publish it. Null when nobody
+   * did, which who publishes has to say.
+   */
   readonly nativeReviewer?: Id<'Account'> | null;
 }
 
@@ -12,7 +15,7 @@ export interface PublishGateAnswer {
  * The pre-publish gate of a language (ADR-0057 decision 7: publish only with a green gate, checked
  * again on the server). Asked before the publish's unit; an error counts as not ready. Bound to
  * `StorePublishGate` (application/gate-flow.ts): site text and buyer emails reviewed, fixed lists,
- * claim words, the lawyer's sign-off of the legal pages and the native reviewer's sign-off.
+ * claim words and the lawyer's sign-off of the legal pages.
  */
 export interface PublishGate {
   check(context: CallContext, language: string): Promise<PublishGateAnswer>;

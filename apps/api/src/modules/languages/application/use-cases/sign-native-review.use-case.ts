@@ -3,7 +3,7 @@ import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../p
 import { LANGUAGES_TRANSLATION_APPROVE } from '../../contracts/permissions';
 import { signNativeReview, type GateDependencies, type GateFailure } from '../gate-flow';
 
-/** `languages.sign-native-review`: a native reviewer signs a language of the Market off, once, before its first publish (design 6.2: they read a sample of its texts). The signer may not publish that language. Audited; refused in acting-as. Rule `permissions [languages.translation.approve]`. */
+/** `languages.sign-native-review`: a native reviewer signs a language of the Market off, once, before or after it is published (design 6.2: they read a sample of its texts). The signer may not publish that language. Audited; refused in acting-as. Rule `permissions [languages.translation.approve]`. */
 export class SignNativeReview extends UseCase<
   { readonly language?: unknown },
   { readonly signedAt: Temporal.Instant },

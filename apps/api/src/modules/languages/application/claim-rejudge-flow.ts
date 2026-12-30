@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
+import { needsHumanReview } from '@mondapac/translation-kit';
 import { TranslationTakenBack } from '../domain/audit';
 import { SUPPORTED_LANGUAGES, type SupportedLanguageCode } from '../domain/supported-languages';
 import { SITE_KINDS, type KeyKind } from '../domain/translation';
@@ -195,6 +196,9 @@ async function takeBack(
         authorAccountId: row.authorAccountId,
         ai: verdict.ai,
         approvedByAccountId: null,
+        needsHumanReview:
+          row.needsHumanReview ||
+          (verdict.ai !== null && needsHumanReview({ ...key, doubts: verdict.ai.doubts })),
         at,
       },
       {

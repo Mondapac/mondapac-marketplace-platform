@@ -13,9 +13,10 @@ import {
   AI_SOURCE_NAME,
   aiDraftColumn,
   DRAFT_DOUBTS,
-  isHumanOnlyText,
+  HUMAN_REVIEW_COLUMN,
   KEY_PATTERN,
   MAX_DETAILS,
+  needsHumanReview,
   NO_DOUBT,
   recheckDraft,
   translatorNote,
@@ -134,6 +135,8 @@ export interface ExportTranslationsInput {
   readonly kind?: unknown;
   /** One area; every area when left out. */
   readonly area?: unknown;
+  /** Only the texts with the flag "Needs human review": the file of a specialist translator. */
+  readonly humanReview?: unknown;
   /** Which file, from 1, when the choice holds more than {@link FILE_MAX_ROWS} texts. */
   readonly part?: unknown;
 }
@@ -146,6 +149,7 @@ export type ExportTranslationsFailure =
 interface FileChoice {
   readonly kind: KeyKind | null;
   readonly area: string | null;
+  readonly humanReview: boolean;
   readonly part: number | null;
 }
 
@@ -156,6 +160,9 @@ function choiceOf(input: ExportTranslationsInput, fields: FieldIssue[]): FileCho
   if (input?.area !== undefined && (area === null || area.length > 200)) {
     fields.push({ path: 'area', code: 'value' });
   }
+  if (input?.humanReview !== undefined && typeof input.humanReview !== 'boolean') {
+    fields.push({ path: 'humanReview', code: 'type' });
+  }
   const part =
     typeof input?.part === 'number' && Number.isInteger(input.part) && input.part >= 1
       ? input.part
@@ -163,7 +170,7 @@ function choiceOf(input: ExportTranslationsInput, fields: FieldIssue[]): FileCho
   if (input?.part !== undefined && (part === null || part > 1000)) {
     fields.push({ path: 'part', code: 'value' });
   }
-  return { kind, area, part };
+  return { kind, area, humanReview: input?.humanReview === true, part };
 }
 
 /** The parts a file can be asked for, and the most texts one file holds. */
@@ -224,6 +231,7 @@ function readMeLines(
     `Write the translation in column F (${language.englishName}). Do not change the other columns. Leave a row empty if unsure: an empty row is skipped.`,
     `A text that is already in column F and stays there counts as checked by you when the file comes back. Empty the cell if you did not check it.`,
     'A text with the status AI draft was written by a computer. Write your own words over it if it is wrong; if you leave it as it is, it stays an AI draft until somebody approves it in the panel.',
+    'A text that needs human review loses that mark when you write other words. If its words are right, tell your Mondapac contact: a person marks it as reviewed in the panel.',
     'Keep everything in {curly braces} exactly as it is. Keep <tag>…</tag> pairs around the matching words.',
     `Plural rows ({count, plural, …}): write every plural form your language needs (${language.pluralCategories.join(', ')}).`,
     'Use Latin digits 0–9. Brand and product names stay in English.',
@@ -239,7 +247,7 @@ const fitsCell = (text: string): boolean => guardCell(text).length <= IMPORT_LIM
 
 /**
  * `languages.export-translations`: a translator's file of one language: the active keys of the
- * chosen kind and area (all of them when none is named) with their English, a note for the
+ * chosen kind and area (all of them when none is named), or only the ones that need human review, with their English, a note for the
  * translator, the text written so far, the fingerprint of the English and the version of the
  * translation (0 when there is none). A file holds at most
  * {@link FILE_MAX_ROWS} rows; a larger choice needs `part`. A text too long for a cell is left out
@@ -284,6 +292,7 @@ export async function exportTranslations(
         language: language.code,
         kinds: choice.kind === null ? access.kinds : [choice.kind],
         area: choice.area,
+        humanReview: choice.humanReview,
         offset,
         limit: FILE_MAX_ROWS,
       }),
@@ -292,7 +301,7 @@ export async function exportTranslations(
     if (choice.part === null && found.total > FILE_MAX_ROWS) {
       return err({ code: 'batch.too-large', max: FILE_MAX_ROWS, total: found.total });
     }
-    if (found.total === 0 && choice.area !== null) {
+    if (found.total === 0 && choice.area !== null && !choice.humanReview) {
       return err({ code: 'validation.failed', fields: [{ path: 'area', code: 'value' }] });
     }
     const files = Math.max(1, Math.ceil(found.total / FILE_MAX_ROWS));
@@ -340,6 +349,7 @@ export async function exportTranslations(
           rows: rows.length - 1,
           kind: choice.kind,
           oneArea: choice.area !== null,
+          humanReview: choice.humanReview,
           part: choice.part ?? 1,
         },
       }),
@@ -355,6 +365,7 @@ export async function exportTranslations(
   const holds = [
     `Where: ${whereOf(choice.kind === null ? access.kinds : [choice.kind])}`,
     `Area: ${choice.area ?? 'all'}`,
+    ...(choice.humanReview ? ['Only the texts that need human review'] : []),
     ...(files === 1 ? [] : [`File ${part} of ${files}`]),
   ].join(' · ');
   const bytes = await deps.workbook.build({
@@ -370,6 +381,7 @@ export async function exportTranslations(
     context.market.marketId,
     ...(choice.kind === null ? [] : [choice.kind]),
     ...(choice.area === null ? [] : [choice.area.replace(/[^A-Za-z0-9_-]/gu, '')]),
+    ...(choice.humanReview ? ['human-review'] : []),
     ...(files === 1 ? [] : [`${part}of${files}`]),
     dateOf(now),
   ];
@@ -403,11 +415,9 @@ export type ImportRowRefusal =
   | 'rejected'
   /** Someone changed the translation after the file was made, or while it was being imported. */
   | 'conflict'
-  /** An AI draft of a text that only people translate: legal, consent, certificates (ADR-0019 R10). */
-  | 'human-only'
   /** The words of an earlier AI draft, in a file made before another text took their place. */
   | 'ai-draft'
-  /** The Check, Model or Run cell of an AI draft is empty or not one the checks know. */
+  /** The Check, Model, Run or Needs human review cell of an AI draft is empty or not one the checks know. */
   | 'marks-invalid';
 
 export interface ImportRefusedRow {
@@ -455,6 +465,8 @@ export interface TranslationImportReport {
   readonly kept: number;
   /** AI drafts saved with a doubt: the person who approves reads them with more care. */
   readonly doubtful: number;
+  /** AI drafts saved with the flag "Needs human review": a specialist looks at them later. */
+  readonly needHumanReview: number;
   /** Rows with no translation written in them. */
   readonly empty: number;
   readonly refused: number;
@@ -474,6 +486,8 @@ interface Columns {
     readonly details: number;
     readonly model: number;
     readonly run: number;
+    /** Null in a file made before there was the column. */
+    readonly humanReview: number | null;
   } | null;
 }
 
@@ -488,8 +502,10 @@ function columnsOf(
     : [HEADER_KEY, HEADER_FINGERPRINT, language.englishName];
   const names = header.map((cell) => cell.trim());
   const found = wanted.map((name) => names.indexOf(name));
-  const version = aiDrafts ? -1 : names.indexOf(HEADER_VERSION);
-  const repeated = [...wanted, ...(version === -1 ? [] : [HEADER_VERSION])].filter(
+  // The column a file may have and need not: the version, or in a file of AI drafts the flag.
+  const optional = aiDrafts ? HUMAN_REVIEW_COLUMN : HEADER_VERSION;
+  const extra = names.indexOf(optional);
+  const repeated = [...wanted, ...(extra === -1 ? [] : [optional])].filter(
     (name) => names.filter((each) => each === name).length > 1,
   );
   const missing = wanted.filter((_, index) => found[index] === -1);
@@ -504,9 +520,15 @@ function columnsOf(
     key: at(HEADER_KEY),
     fingerprint: at(HEADER_FINGERPRINT),
     text: at(wanted[wanted.length - 1] as string),
-    version: version === -1 ? null : version,
+    version: aiDrafts || extra === -1 ? null : extra,
     marks: aiDrafts
-      ? { check: at('Check'), details: at('Details'), model: at('Model'), run: at('Run') }
+      ? {
+          check: at('Check'),
+          details: at('Details'),
+          model: at('Model'),
+          run: at('Run'),
+          humanReview: extra === -1 ? null : extra,
+        }
       : null,
   });
 }
@@ -568,6 +590,8 @@ interface Pending {
   readonly madeAtVersion: number | null;
   /** Set for every row of a file of AI drafts, and only there. */
   readonly ai: AiSource | null;
+  /** The AI draft carries the flag "Needs human review": its file or the rule of the store asks for it. */
+  readonly humanReview: boolean;
 }
 
 /**
@@ -582,8 +606,8 @@ interface Pending {
  * saved as a save in the list would be (Reviewed at once, or Needs approval when it has a claim
  * word or is a sensitive panel text, or Draft with `asDraft`). With `dryRun` nothing is written.
  * With `aiDrafts` the file has the columns of the draft tools, and every row is saved as an AI draft: the
- * server sets that, takes nothing from a person's or an approved text, refuses the texts that only people
- * translate, and finds the doubts again that it can.
+ * server sets that, takes nothing from a person's or an approved text, finds the doubts again that it can,
+ * and sets the flag "Needs human review", which the file can add and never take away.
  * Needs `languages.translation.edit`; refused in an acting-as session. The answer holds counts and
  * the first refused rows with key and reason: never a text.
  */
@@ -709,6 +733,7 @@ async function run(
     newClaims: 0,
     kept: 0,
     doubtful: 0,
+    needHumanReview: 0,
     empty: 0,
     refused: 0,
   };
@@ -766,15 +791,13 @@ async function run(
         text: written,
         madeAtVersion,
         ai: null,
+        humanReview: false,
       });
       continue;
     }
-    if (isHumanOnlyText(record)) {
-      refuse({ rowNumber: row.rowNumber, key, code: 'human-only' });
-      continue;
-    }
     const source = sourceOf(row.cells, marks);
-    if (source === null) {
+    const asked = marks.humanReview === null ? '' : (row.cells[marks.humanReview] ?? '').trim();
+    if (source === null || (asked !== '' && asked.toLowerCase() !== 'yes')) {
       refuse({ rowNumber: row.rowNumber, key, code: 'marks-invalid' });
       continue;
     }
@@ -789,6 +812,9 @@ async function run(
       text: written,
       madeAtVersion,
       ai: checked.value,
+      humanReview:
+        asked !== '' ||
+        needsHumanReview({ key, english: record.english, doubts: checked.value.doubts }),
     });
   }
 
@@ -856,7 +882,7 @@ async function run(
               asDraft: options.asDraft,
               expectedVersion: existing?.version ?? 0,
               noteChange: false,
-              ...(item.ai === null ? {} : { ai: item.ai }),
+              ...(item.ai === null ? {} : { ai: item.ai, humanReview: item.humanReview }),
             },
             now,
           );
@@ -891,8 +917,9 @@ async function run(
       } else {
         tally(outcome.status);
         if (outcome.over !== null) counts[outcome.over] += 1;
-        const { key, text, ai } = outcome.item;
+        const { key, text, ai, humanReview } = outcome.item;
         if (ai !== null && ai.doubts.length > 0) counts.doubtful += 1;
+        if (humanReview) counts.needHumanReview += 1;
         const row = { language: language.code, kind: key.kind, english: key.english, text };
         if (hasNewClaim(row)) counts.newClaims += 1;
       }

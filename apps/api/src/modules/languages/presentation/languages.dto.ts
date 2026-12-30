@@ -1,4 +1,4 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import type { Temporal } from '@mondapac/shared-kernel';
 import type {
   AddableLanguageView,
@@ -75,6 +75,12 @@ export class AddLanguageRequest {
 
 export class PublishLanguageRequest {
   @ApiProperty({ description: 'The version the admin saw' }) expectedVersion!: number;
+  @ApiPropertyOptional({
+    description:
+      'True: the admin was told that no native reader reviewed the language, and publishes it anyway. ' +
+      'Needed while the native-review check is not done',
+  })
+  withoutNativeReview?: boolean;
 }
 
 export class TurnOffLanguageRequest {

@@ -22,6 +22,7 @@ import { ApproveAiDrafts } from '../../src/modules/languages/application/use-cas
 import { ListAiDraftParts } from '../../src/modules/languages/application/use-cases/list-ai-draft-parts.use-case';
 import { SampleAiDrafts } from '../../src/modules/languages/application/use-cases/sample-ai-drafts.use-case';
 import { ApproveTranslation } from '../../src/modules/languages/application/use-cases/approve-translation.use-case';
+import { MarkHumanReviewed } from '../../src/modules/languages/application/use-cases/mark-human-reviewed.use-case';
 import { ListTranslations } from '../../src/modules/languages/application/use-cases/list-translations.use-case';
 import { ReadCatalogueVersion } from '../../src/modules/languages/application/use-cases/read-catalogue-version.use-case';
 import { ReadTranslationCatalogue } from '../../src/modules/languages/application/use-cases/read-translation-catalogue.use-case';
@@ -629,6 +630,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       (
         await sql.query<Record<string, unknown>>(
           `SELECT id, status, author_kind, author_account_id, ai_model, ai_run, ai_doubts, ai_note,
+                  needs_human_review,
                   approved_by_account_id
              FROM languages.translations WHERE market_id = $1 AND language = 'fa' AND key = $2`,
           [market.marketId, key],
@@ -642,6 +644,7 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       ai_run: 'r1',
       ai_doubts: ['meaning'],
       ai_note: 'meaning: hello',
+      needs_human_review: true,
     });
     // One person approves it, also the one who brought the file.
     ok(
@@ -655,7 +658,16 @@ describe.each(TEST_MARKETS)('translation store in market %s (database)', (code) 
       status: 'reviewed',
       author_kind: 'ai',
       approved_by_account_id: writer,
+      needs_human_review: true,
     });
+    const mark = () =>
+      new MarkHumanReviewed(gate, deps).execute(as(market, writer), {
+        language: 'fa',
+        keys: [{ key: 'ai.one', expectedVersion: 2 }],
+      });
+    expect(ok(await mark())).toEqual({ marked: 1, skipped: 0 });
+    expect(ok(await mark())).toEqual({ marked: 0, skipped: 1 });
+    expect(await stored('ai.one')).toMatchObject({ status: 'reviewed', needs_human_review: false });
     const history = await sql.query(
       `SELECT r.version, r.changed_by_kind, r.changed_by_account_id, r.ai_model
          FROM languages.translation_revisions r

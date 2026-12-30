@@ -125,6 +125,7 @@ export interface TranslationGroupCounts {
   readonly englishChanged: number;
   readonly all: number;
   readonly myEdits: number;
+  readonly humanReview: number;
 }
 
 /** What an AI draft is marked with; null for a text of a person or one a person approved. */
@@ -152,6 +153,7 @@ export interface TranslationGroupPageRow {
     readonly updatedAt: Date | null;
     readonly aiDraft: AiDraftColumns | null;
     readonly aiWords: boolean;
+    readonly needsHumanReview: boolean;
   } | null;
 }
 
@@ -180,6 +182,7 @@ export interface TranslationKeyPageRow {
     readonly updatedAt: Date | null;
     readonly aiDraft: AiDraftColumns | null;
     readonly aiWords: boolean;
+    readonly needsHumanReview: boolean;
   } | null;
 }
 
@@ -542,6 +545,7 @@ const parseTranslationGroupPageRow = (raw: unknown): TranslationGroupPageRow => 
     englishChanged: wholeNumber(row['english_changed']),
     all: wholeNumber(row['all_groups']),
     myEdits: wholeNumber(row['my_edits']),
+    humanReview: wholeNumber(row['human_review']),
   };
   if (row['id'] === null) return { counts, group: null };
   const versions = row['versions'];
@@ -560,6 +564,7 @@ const parseTranslationGroupPageRow = (raw: unknown): TranslationGroupPageRow => 
       updatedAt: dateOrNull(row['updated_at']),
       aiDraft: aiDraftColumns(row),
       aiWords: flag(row['ai_words']),
+      needsHumanReview: flag(row['needs_human_review']),
     },
   };
 };
@@ -588,6 +593,7 @@ const parseTranslationKeyPageRow = (raw: unknown): TranslationKeyPageRow => {
             updatedAt: dateOrNull(row['updated_at']),
             aiDraft: aiDraftColumns(row),
             aiWords: flag(row['ai_words']),
+            needsHumanReview: flag(row['needs_human_review']),
           },
   };
 };
@@ -668,7 +674,8 @@ const translationRowsCte = (kinds: '$11' | '$15'): string => `listed AS (
          t.updated_at, COALESCE(t.author_account_id = $3::uuid, false) AS mine,
          CASE WHEN t.author_kind = 'ai' AND t.status = 'draft' THEN t.ai_doubts END AS ai_doubts,
          CASE WHEN t.author_kind = 'ai' AND t.status = 'draft' THEN t.ai_note END AS ai_note,
-         COALESCE(t.author_kind = 'ai' AND t.status = 'reviewed', false) AS ai_words
+         COALESCE(t.author_kind = 'ai' AND t.status = 'reviewed', false) AS ai_words,
+         COALESCE(t.needs_human_review, false) AS needs_human_review
     FROM "languages"."translation_keys" k
     LEFT JOIN "languages"."translations" t
       ON t.market_id = $1 AND t.language = $2::text AND t.key = k.key
@@ -693,9 +700,10 @@ groups AS (
   SELECT min(l.key COLLATE "C") AS id, array_agg(l.key ORDER BY l.key COLLATE "C") AS keys,
          array_agg(l.version ORDER BY l.key COLLATE "C") AS versions,
          l.kind, l.english, l.status, l.text, l.sensitive, l.mine, l.ai_doubts, l.ai_note,
-         l.ai_words, count(*) AS uses, max(l.updated_at) AS updated_at
+         l.ai_words, l.needs_human_review, count(*) AS uses, max(l.updated_at) AS updated_at
     FROM listed l
-   GROUP BY l.kind, l.english, l.status, l.text, l.sensitive, l.mine, l.ai_doubts, l.ai_note, l.ai_words
+   GROUP BY l.kind, l.english, l.status, l.text, l.sensitive, l.mine, l.ai_doubts, l.ai_note, l.ai_words,
+            l.needs_human_review
   HAVING ($5::text = '' OR count(*) FILTER (WHERE l.area = $5::text) > 0)
      AND ($6::text = '' OR l.kind = $6::text)
      AND ($7::text = '' OR l.status = $7::text)
@@ -712,7 +720,8 @@ totals AS (
          count(*) FILTER (WHERE g.status IN ('missing', 'draft') AND g.ai_doubts IS NULL) AS to_translate,
          count(*) FILTER (WHERE g.status = 'needs-approval' OR g.ai_doubts IS NOT NULL) AS needs_approval,
          count(*) FILTER (WHERE g.status = 'changed') AS english_changed,
-         count(*) FILTER (WHERE g.mine) AS my_edits
+         count(*) FILTER (WHERE g.mine) AS my_edits,
+         count(*) FILTER (WHERE g.needs_human_review AND g.status <> 'obsolete') AS human_review
     FROM groups g
 ),
 page AS (
@@ -723,15 +732,16 @@ page AS (
       OR ($4::text = 'needs-approval' AND (g.status = 'needs-approval' OR g.ai_doubts IS NOT NULL))
       OR ($4::text = 'english-changed' AND g.status = 'changed')
       OR ($4::text = 'my-edits' AND g.mine)
+      OR ($4::text = 'human-review' AND g.needs_human_review AND g.status <> 'obsolete')
       OR ($4::text = 'ids' AND g.id = ANY ($11::text[]))
    ORDER BY ${TRANSLATION_GROUP_ORDER('g')}
    LIMIT $13::text::int4 OFFSET $14::text::int4
 )
 SELECT n.all_groups::int4 AS all_groups, n.to_translate::int4 AS to_translate,
        n.needs_approval::int4 AS needs_approval, n.english_changed::int4 AS english_changed,
-       n.my_edits::int4 AS my_edits, p.id::text AS id, p.keys::text[] AS keys, p.versions, p.kind,
+       n.my_edits::int4 AS my_edits, n.human_review::int4 AS human_review, p.id::text AS id, p.keys::text[] AS keys, p.versions, p.kind,
        p.english, p.status, p.text, p.sensitive, p.mine, p.updated_at, p.ai_doubts, p.ai_note,
-       p.ai_words
+       p.ai_words, p.needs_human_review
   FROM totals n
   LEFT JOIN page p ON true
  ORDER BY ${TRANSLATION_GROUP_ORDER('p')}`;
@@ -740,7 +750,7 @@ SELECT n.all_groups::int4 AS all_groups, n.to_translate::int4 AS to_translate,
 const TRANSLATION_KEY_ROWS_SQL = `WITH ${translationRowsCte('$11')},
 kept AS (
   SELECT l.key, l.kind, l.english, l.status, l.text, l.sensitive, l.version, l.updated_at, l.mine,
-         l.ai_doubts, l.ai_note, l.ai_words
+         l.ai_doubts, l.ai_note, l.ai_words, l.needs_human_review
     FROM listed l
    WHERE (l.status = ANY ($4::text[]) OR ('ai-draft' = ANY ($4::text[]) AND l.ai_doubts IS NOT NULL))
      AND ($5::text = '' OR l.area = $5::text)
@@ -770,7 +780,7 @@ SELECT n.total::int4 AS total, s.missing::int4 AS missing, s.draft::int4 AS draf
        s.reviewed::int4 AS reviewed, s.needs_approval::int4 AS needs_approval,
        s.changed::int4 AS changed, s.obsolete::int4 AS obsolete, p.key, p.kind, p.english,
        p.status, p.text, p.sensitive, p.version, p.updated_at, p.mine, p.ai_doubts, p.ai_note,
-       p.ai_words
+       p.ai_words, p.needs_human_review
   FROM totals n
   JOIN statuses s ON true
   LEFT JOIN page p ON true

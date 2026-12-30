@@ -82,6 +82,10 @@ export class TranslationRowBody {
       'A panel text with a claim word that its English does not have: a warning for the reader; never approve such a row in bulk',
   })
   newClaim!: boolean;
+  @ApiProperty({
+    description: 'A specialist human translator still has to look at the text; it stops nothing',
+  })
+  needsHumanReview!: boolean;
 }
 
 export class TranslationRowResultBody {
@@ -153,6 +157,18 @@ export class ApproveTranslationRequest {
       'Instead of key and expectedVersion: keys with the same English and the same translation',
   })
   keys?: ApproveTranslationKey[];
+}
+
+export class MarkHumanReviewedRequest {
+  @ApiProperty() language!: string;
+  @ApiProperty({ type: [ApproveTranslationKey], maxItems: MAX_APPROVED_KEYS })
+  keys!: ApproveTranslationKey[];
+}
+
+export class HumanReviewedBody {
+  @ApiProperty() marked!: number;
+  @ApiProperty({ description: 'Changed since they were read, or without the flag by now' })
+  skipped!: number;
 }
 
 export class AiDraftPartBody {
@@ -338,6 +354,7 @@ export function listInput(query: Record<string, unknown>): ListTranslationsInput
 export const exportInput = (query: Record<string, unknown>): Record<string, unknown> => ({
   ...query,
   ...(query['part'] === undefined ? {} : { part: asNumber(query['part']) }),
+  ...(query['humanReview'] === undefined ? {} : { humanReview: asBoolean(query['humanReview']) }),
 });
 
 export class TranslationFilePartBody {
@@ -393,7 +410,6 @@ export class ImportRefusedRowBody {
       'incomplete-row',
       'rejected',
       'conflict',
-      'human-only',
       'ai-draft',
       'marks-invalid',
     ],
@@ -441,6 +457,8 @@ export class TranslationImportReportBody {
   })
   kept!: number;
   @ApiProperty({ description: 'AI drafts saved with a doubt' }) doubtful!: number;
+  @ApiProperty({ description: 'AI drafts saved with the flag Needs human review' })
+  needHumanReview!: number;
   @ApiProperty({ description: 'Rows with no translation written in them' }) empty!: number;
   @ApiProperty() refused!: number;
   @ApiProperty({ type: [ImportRefusedRowBody], description: 'The first 200 refused rows' })

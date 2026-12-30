@@ -149,8 +149,6 @@ export function GateChecklist({
             </span>
           );
         }
-        if (check.done)
-          return <span className="text-sm text-fg-muted">{t('gate.native-before')}</span>;
         return canSignNative ? (
           <Button variant="secondary" onClick={onSignNative}>
             {t('gate.sign-native')}
@@ -220,9 +218,13 @@ export function GateChecklist({
                 {progressOf(check)}
               </td>
               <td className="px-3 py-3 align-top max-sm:block max-sm:p-0">
-                <Badge tone={check.done ? 'success' : 'neutral'}>
-                  {t(check.done ? 'page.done' : 'page.not-done')}
-                </Badge>
+                {check.id === 'native-review' && !check.done ? (
+                  <Badge tone="attention">{t('gate.native-missing')}</Badge>
+                ) : (
+                  <Badge tone={check.done ? 'success' : 'neutral'}>
+                    {t(check.done ? 'page.done' : 'page.not-done')}
+                  </Badge>
+                )}
               </td>
               <td className="px-3 py-3 align-top max-sm:block max-sm:p-0">{actionOf(check)}</td>
             </tr>

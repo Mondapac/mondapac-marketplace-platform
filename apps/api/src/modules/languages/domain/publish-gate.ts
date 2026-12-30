@@ -1,6 +1,7 @@
 // The full publish gate of a buyer language (ADR-0057 decision 7; language module design 5.2,
-// build phase 10). Pure: no I/O. A language is published only when every check is done; the
-// server asks again at publish time, so a direct API call cannot skip it.
+// build phase 10). Pure: no I/O. A language is published only when every required check is done; the
+// server asks again at publish time, so a direct API call cannot skip it. The native review is not
+// required (owner decision of 30 Dec 2026): who publishes without it says so, and the audit row keeps it.
 
 /**
  * The legal pages of the site. They are shown in English in every language (ADR-0068 decision 7):
@@ -55,10 +56,8 @@ export interface GateInput {
   readonly legalEnglish: LegalEnglish | null;
   /** What the Market's newest lawyer sign-off names; null when there is none. */
   readonly signedEnglish: SignedEnglish | null;
-  /** A native reviewer signed the language off (once, before its first publish). */
+  /** A native reviewer signed the language off (once, before or after its first publish). */
   readonly nativeReviewSigned: boolean;
-  /** Published once: the native sign-off is not asked again. */
-  readonly everPublished: boolean;
 }
 
 /** Why a legal page is not done. */
@@ -75,12 +74,15 @@ export type LegalPageStatus = (typeof LEGAL_PAGE_STATUSES)[number];
 export interface GateCheck {
   readonly id: GateCheckId;
   readonly done: boolean;
+  /** False: shown, and does not keep the language from being published. */
+  readonly required: boolean;
   /** Null for a yes-or-no check (claim words, native review). */
   readonly progress: GateProgress | null;
 }
 
 export interface GateAnswer {
   readonly checks: readonly GateCheck[];
+  /** The required checks that are not done. */
   readonly checksLeft: number;
   readonly ready: boolean;
   /** Per list; null when the fixed lists could not be counted. */
@@ -110,7 +112,7 @@ export function legalPageStatus(
  * shared claim check covers the language. Legal pages: every page is published in English and the
  * Market's newest lawyer sign-off names that same content of every one of them (a change of one page,
  * its words, links or order, voids the sign-off); pages that cannot be read fail closed; no translation is asked, and the answer is the same for every language.
- * Native review: signed once, or the language was published before.
+ * Native review: signed once. It is the only check that is not required.
  */
 export function evaluateGate(input: GateInput): GateAnswer {
   const { siteText: site, buyerEmails: emails } = input;
@@ -138,9 +140,8 @@ export function evaluateGate(input: GateInput): GateAnswer {
     done: legalPages.filter((entry) => entry.status === 'signed').length,
     total: LEGAL_PAGES.length,
   };
-  const native = input.nativeReviewSigned || input.everPublished;
 
-  const checks: GateCheck[] = [
+  const required = [
     { id: 'site-text', done: complete(site), progress: site },
     { id: 'buyer-emails', done: complete(emails), progress: emails },
     { id: 'fixed-lists', done: listsDone, progress: everyListCounted ? lists : null },
@@ -150,9 +151,12 @@ export function evaluateGate(input: GateInput): GateAnswer {
       done: legal.done === legal.total,
       progress: input.legalEnglish === null ? null : legal,
     },
-    { id: 'native-review', done: native, progress: null },
+  ] as const;
+  const checks: GateCheck[] = [
+    ...required.map((check) => ({ ...check, required: true })),
+    { id: 'native-review', done: input.nativeReviewSigned, required: false, progress: null },
   ];
-  const checksLeft = checks.filter((check) => !check.done).length;
+  const checksLeft = required.filter((check) => !check.done).length;
   return {
     checks,
     checksLeft,

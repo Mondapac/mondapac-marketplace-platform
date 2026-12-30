@@ -107,10 +107,8 @@ try {
   ok('package', '--dir', dir, '--model', 'model-1', '--run', 'run-1');
 
   const { MANIFEST } = fromApi('@mondapac/translation-kit/manifest');
-  const { areaOf, isHumanOnlyKey } = fromApi('@mondapac/translation-kit');
-  const wanted = MANIFEST.keys.filter(
-    ({ key, kind }) => kind === 'site' && areaOf(key) === 'cart' && !isHumanOnlyKey(key),
-  );
+  const { areaOf } = fromApi('@mondapac/translation-kit');
+  const wanted = MANIFEST.keys.filter(({ key, kind }) => kind === 'site' && areaOf(key) === 'cart');
   const ExcelJS = fromApi('exceljs');
   const book = new ExcelJS.Workbook();
   await book.xlsx.readFile(path.join(dir, 'files/ja-1.xlsx'));
@@ -125,6 +123,7 @@ try {
     'Details',
     'Model',
     'Run',
+    'Needs human review',
   ]);
   assert.deepEqual(data.map(([key]) => key).sort(), wanted.map(({ key }) => key).sort());
   assert.ok(
@@ -132,6 +131,7 @@ try {
   );
   const other = data.filter(([, , , check]) => check.split(' ').includes('meaning'));
   assert.ok(other.length > 0 && other.every(([, , , , details]) => details.includes('=other')));
+  assert.ok(other.every((row) => row[7] === 'yes'));
 
   // Page texts: from a translator's file, not from the manifest.
   const { fingerprintOf } = fromApi('@mondapac/translation-kit');

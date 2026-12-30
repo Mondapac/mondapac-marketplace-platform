@@ -185,7 +185,7 @@ async function prepare(dir, { language: code, kind, area, pages }) {
   );
   console.log(
     `${open.length} texts to draft in ${parts.length} parts, ${drafts.size} drafted before, ` +
-      `${job.copied.length} copied as they are, ${job.humanOnly.length} left to people`,
+      `${job.copied.length} copied as they are`,
   );
 }
 
@@ -281,7 +281,13 @@ async function packageFiles(dir, { model, run }) {
     const book = new ExcelJS.Workbook();
     const sheet = book.addWorksheet(language.englishName);
     const [key, fingerprint, ...marks] = kit.AI_DRAFT_COLUMNS;
-    sheet.addRow([key, fingerprint, kit.aiDraftColumn(language.englishName), ...marks]);
+    sheet.addRow([
+      key,
+      fingerprint,
+      kit.aiDraftColumn(language.englishName),
+      ...marks,
+      kit.HUMAN_REVIEW_COLUMN,
+    ]);
     for (const row of rows.slice(index * FILE_ROWS, (index + 1) * FILE_ROWS)) {
       sheet.addRow([
         row.key,
@@ -291,12 +297,16 @@ async function packageFiles(dir, { model, run }) {
         guardCell(row.details),
         model,
         run,
+        row.needsHumanReview ? 'yes' : '',
       ]);
     }
     await book.xlsx.writeFile(path.join(out, `${language.code}-${index + 1}.xlsx`));
   }
   const doubtful = rows.filter(({ doubts }) => doubts.length > 0).length;
-  console.log(`${rows.length} rows in ${files} files, ${doubtful} of them doubtful`);
+  const review = rows.filter(({ needsHumanReview }) => needsHumanReview).length;
+  console.log(
+    `${rows.length} rows in ${files} files, ${doubtful} of them doubtful, ${review} need human review`,
+  );
 }
 
 /** The path with its links resolved, also when its last folders do not exist yet. */

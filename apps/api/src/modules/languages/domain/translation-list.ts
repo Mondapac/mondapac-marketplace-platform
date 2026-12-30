@@ -16,6 +16,7 @@ export const TRANSLATION_VIEWS = [
   'english-changed',
   'all',
   'my-edits',
+  'human-review',
 ] as const;
 export type TranslationView = (typeof TRANSLATION_VIEWS)[number];
 
@@ -71,6 +72,8 @@ export interface TranslationGroup {
   readonly aiDraft: AiDraftMarks | null;
   /** The words of an AI that a person approved and nobody edited since. */
   readonly aiWords: boolean;
+  /** A specialist human translator still has to look at the text; it stops nothing. */
+  readonly needsHumanReview: boolean;
 }
 
 /** One key as the list joins it: the key, its English and its translation (or none). */
@@ -89,6 +92,8 @@ export interface TranslationKeyRow {
   readonly aiDraft: AiDraftMarks | null;
   /** The words of an AI that a person approved and nobody edited since. */
   readonly aiWords: boolean;
+  /** A specialist human translator still has to look at the text; it stops nothing. */
+  readonly needsHumanReview: boolean;
 }
 
 /** What the filter panel, the search box and the tab of a request select. */

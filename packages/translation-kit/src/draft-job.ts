@@ -10,7 +10,7 @@ import {
   type GlossaryEntry,
   type GlossaryTerm,
 } from './draft-checks';
-import { CERTIFICATE_NAMES, isHumanOnlyText } from './human-only';
+import { CERTIFICATE_NAMES, needsHumanReview } from './human-review';
 import { checkTranslation, MessageSyntaxError, shapeOf } from './icu';
 import type { TranslatableText } from './manifest';
 import { translatorNote } from './notes';
@@ -37,18 +37,11 @@ export interface Job {
   readonly texts: readonly JobText[];
   /** The same in every language: taken over from the English, for nobody to translate. */
   readonly copied: readonly JobText[];
-  /** Keys whose texts people translate; they never leave this function. */
-  readonly humanOnly: readonly string[];
 }
 
 export function planJob(keys: readonly TranslatableText[], glossary: Glossary): Job {
-  const humanOnly: string[] = [];
   const byText = new Map<string, { english: string; keys: string[] }>();
   for (const { key, english, fingerprint } of keys) {
-    if (isHumanOnlyText({ key, english })) {
-      humanOnly.push(key);
-      continue;
-    }
     const known = byText.get(fingerprint);
     if (known === undefined) byText.set(fingerprint, { english, keys: [key] });
     else known.keys.push(key);
@@ -70,7 +63,7 @@ export function planJob(keys: readonly TranslatableText[], glossary: Glossary): 
           ],
     });
   }
-  return { texts, copied, humanOnly };
+  return { texts, copied };
 }
 
 /** Cuts a list into parts of about `words` English words, in order: neighbours stay together. */
@@ -100,7 +93,7 @@ export function glossaryFor(
   const names: readonly GlossaryTerm[] = glossary.certificateNames.map((term) => ({
     term,
     group: 'Certificates',
-    note: 'The name of a certificate type. People chose this word: use no other.',
+    note: 'The name of a certificate type. Use this word and no other.',
   }));
   return [...glossary.terms, ...names].flatMap(({ term, note }) => {
     const use: GlossaryEntry | undefined = glossary.entries[term];
@@ -152,6 +145,8 @@ export interface DraftRow {
   readonly doubts: readonly DraftDoubt[];
   /** The doubts in words, for the reader: which term, and what the second reading said. */
   readonly details: string;
+  /** A specialist human translator looks at it later ({@link needsHumanReview}). */
+  readonly needsHumanReview: boolean;
 }
 
 export interface DraftProblem {
@@ -177,6 +172,11 @@ export interface JudgedDraft {
  * translator's file, so the ordinary import, which makes the person who uploads the author, refuses it.
  */
 export const AI_DRAFT_COLUMNS = ['Key', 'Fingerprint', 'Check', 'Details', 'Model', 'Run'] as const;
+/**
+ * An optional column of the import file: `yes` asks for a specialist's look at the row. The server works the
+ * flag out itself too, so a file adds one and never takes one away.
+ */
+export const HUMAN_REVIEW_COLUMN = 'Needs human review';
 export const aiDraftColumn = (languageName: string): string => `AI draft: ${languageName}`;
 
 /** The name of a model or a run: shown in the panel and kept in the history. */
@@ -298,7 +298,14 @@ function judgeWords(
     .slice(0, MAX_DETAILS);
   const codes = [...new Set(doubts.map(({ code }) => code as DraftDoubt))];
   return {
-    rows: keys.map((key) => ({ key, fingerprint: id, text: words, doubts: codes, details })),
+    rows: keys.map((key) => ({
+      key,
+      fingerprint: id,
+      text: words,
+      doubts: codes,
+      details,
+      needsHumanReview: needsHumanReview({ key, english, doubts: codes }),
+    })),
     problems: [],
     doubts,
     readings,

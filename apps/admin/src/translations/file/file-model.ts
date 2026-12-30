@@ -42,12 +42,15 @@ export function fileQuery(choice: {
   readonly kind: string;
   readonly area: string;
   readonly part: number;
+  /** Only the texts with the flag "Needs human review". */
+  readonly humanReview?: boolean;
 }): string {
   return new URLSearchParams({
     language: choice.language,
     kind: choice.kind,
     ...(choice.area === '' ? {} : { area: choice.area }),
     part: String(choice.part),
+    ...(choice.humanReview === true ? { humanReview: 'true' } : {}),
   }).toString();
 }
 
@@ -80,6 +83,8 @@ export interface UploadReport {
   readonly kept: number;
   /** AI drafts saved with a doubt. */
   readonly doubtful: number;
+  /** AI drafts saved with the flag "Needs human review". */
+  readonly needHumanReview: number;
   readonly empty: number;
   readonly refused: number;
   /** The first refused rows (the API lists at most 200). */
