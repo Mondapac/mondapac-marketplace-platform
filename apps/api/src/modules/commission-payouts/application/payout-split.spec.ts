@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
   FakeAdminNames,
@@ -122,6 +123,7 @@ describe.each([['AU'], ['ZZ']] as const)('a payout in several transfers in marke
       cursors: stores.cursors,
       funding,
       ledger: ledger.asRepository(),
+      documents: new RecordingDocumentTasks(),
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,

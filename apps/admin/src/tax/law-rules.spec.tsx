@@ -117,6 +117,16 @@ const pageOf = (patch: Partial<LawRules> = {}, market: keyof typeof markets = 'A
       hold: null,
     },
     {
+      rule: 'commission-returned',
+      fields: [
+        { name: 'returnedCommission', options: ['own-document', 'next-invoice'] },
+        { name: 'maxWaitDays', min: 7, max: 90 },
+      ],
+      inForce: { ...starting, values: { returnedCommission: 'own-document', maxWaitDays: 28 } },
+      lastId: null,
+      hold: null,
+    },
+    {
       rule: 'seller-registration-warning',
       fields: [
         { name: 'thresholdMinor', min: 1, max: 1_000_000_000 },
@@ -252,7 +262,7 @@ describe('the Rules page', () => {
     expect(screen.getByText('Quiet hours end: 9:00 am')).toBeTruthy();
     expect(screen.getByText('When a new version is published: Ask nobody')).toBeTruthy();
     expect(screen.getByText('Days to accept: 30 days')).toBeTruthy();
-    expect(screen.getAllByText('Starting value')).toHaveLength(11);
+    expect(screen.getAllByText('Starting value')).toHaveLength(12);
     expect(screen.getByText('No rule has been changed yet.')).toBeTruthy();
     cleanup();
     mount(pageOf({}, 'ZZ'));
@@ -279,7 +289,7 @@ describe('the Rules page', () => {
         inForce: { ...row.inForce, values: null, unreadable: true },
       })),
     });
-    expect(screen.getAllByText('Not readable')).toHaveLength(11);
+    expect(screen.getAllByText('Not readable')).toHaveLength(12);
     expect(screen.getByText(/cannot be read, so nothing uses it now/)).toBeTruthy();
   });
 

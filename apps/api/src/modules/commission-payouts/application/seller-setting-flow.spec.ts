@@ -9,6 +9,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import { payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
   MemoryCommissionVersions,
@@ -102,6 +103,7 @@ describe.each(TEST_MARKETS)("a seller's own payout terms in market %s", (code) =
       unitOfWork: new FakeUnitOfWork(),
       rates: {} as never,
       ledger: {} as never,
+      documents: new RecordingDocumentTasks(),
       marketCommission: {} as never,
       commissionTax: {} as never,
       versions: new MemoryCommissionVersions(),

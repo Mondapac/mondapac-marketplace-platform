@@ -1,7 +1,7 @@
 ---
 title: Record what the tax adviser answered
 description: Write down each answer of the tax adviser. An answer opens only its own topic.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/tax/answers
   - admin:/settings/tax/answers/questions
@@ -50,13 +50,13 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | Topic | Unlocks |
 | --- | --- |
 | Sellers not registered for GST | Buying from these sellers. Until then their stores stay closed, where that rule is on |
-| GST on commission | Lower commission as a reward for sellers. With Mondapac's own GST registration, also GST on the commission of new orders, once Mondapac is registered |
+| GST on commission | Lower commission as a reward for sellers. With Mondapac's own GST registration, also GST on the commission of new orders, once Mondapac is registered, and [the tax invoices for it](/admin/accounting/commission-invoices/), once they are also switched on for the market |
 | Mondapac's own GST registration | GST on the commission of new orders, together with the topic above |
 | Discounts Mondapac pays | Discounts and coupons that Mondapac pays, also as a reward for points |
 | Free delivery Mondapac pays | Free delivery that Mondapac pays, also as a reward for points |
 | Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
 | **Tax invoices for sellers** | [Numbered invoices](/admin/accounting/invoices-of-an-order/) for paid orders, once invoices are also switched on for the market |
-| **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market |
+| **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market. The same for commission that a refund gives back after its tax invoice |
 | Extra points that shops pay for | Nothing yet. The document that a shop gets for them is not built |
 | The other three topics | Nothing yet. The features that will need them are not built |
 

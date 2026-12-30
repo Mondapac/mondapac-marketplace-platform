@@ -1,8 +1,8 @@
 import { ok } from '@mondapac/shared-kernel';
 import type { Clock, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
-import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 
-// How the worker issues documents from their tasks (tax 3.1 and 3.2): invoices, and the notes of refunds.
+// How a worker issues numbered documents from their tasks (tax 3.1, 3.2 and 3.5): invoices, and the notes of refunds.
 
 const BATCH = 20;
 /** One run takes this many batches at most; the next run goes on a minute later. */
@@ -16,6 +16,8 @@ export type IssueOutcome<Refusal extends string> = 'issued' | 'already-closed' |
 
 export interface DocumentTasks<Task extends { readonly attempts: number }, Refusal extends string> {
   findDue(now: Temporal.Instant, limit: number): Promise<readonly Task[]>;
+  /** `findDue` is a named statement: those run in a transaction only (ADR-0025). */
+  readonly findsInTransaction?: true;
   issueOne(task: Task): Promise<IssueOutcome<Refusal>>;
   /** Answers the refusals so far. */
   countRefusal(task: Task, nextAttemptAt: Temporal.Instant): Promise<number>;
@@ -56,7 +58,7 @@ export async function issueDueDocuments<
     const due = await deps.unitOfWork.run<readonly Task[], never>(
       market,
       async () => ok(await tasks.findDue(deps.clock.now(), BATCH)),
-      { readOnly: true },
+      tasks.findsInTransaction ? {} : { readOnly: true },
     );
     if (!due.ok) return due;
     for (const task of due.value) {

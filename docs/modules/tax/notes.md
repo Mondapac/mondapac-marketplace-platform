@@ -231,3 +231,9 @@ sale and refund".
 - **Arithmetic.** `domain/commission-tax.ts`, one pure function, in `contracts/commission-tax.contract.ts`: only `commission-payouts` may
   import it (dependency rule `commission-tax-contract-is-for-the-ledger`).
 - **To start it:** confirm both topics, then record Mondapac's registration. It starts with the first day of the period.
+
+## Tax invoices for the commission (tax section PR 3.5, 2026-12-30)
+
+- They live in `commission-payouts` (its notes); `tax` only answers which adviser topics are open. ADR-0073, note of 30 December 2026.
+- **To start them:** the topics `own-registration` and `commission`, and for notes `adjustment-document`; Mondapac's legal name and number under
+  Business details; then `tax.commissionInvoice.enabled` in the Market file.

@@ -805,6 +805,11 @@ export function isValidAbn(value: string): boolean {
   const sum = digits.reduce((total, digit, index) => total + digit * ABN_WEIGHTS[index]!, 0);
   return sum % 89 === 0;
 }
+/** The scheme of the company's number, as a seller's identifier names its own. */
+export const COMPANY_NUMBER_SCHEME = 'abn';
+/** The eleven digits the way people write them: `51 824 753 556`. */
+export const writtenAbn = (value: string): string =>
+  value.replace(/^(\d{2})(\d{3})(\d{3})(\d{3})$/, '$1 $2 $3 $4');
 
 /** Every code of the Social media page (the switches and the links), as it shows and saves them. */
 export const SOCIAL_CODES: readonly string[] = Object.freeze(

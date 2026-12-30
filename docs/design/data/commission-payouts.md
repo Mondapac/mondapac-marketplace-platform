@@ -502,6 +502,22 @@ the code back first. The older code does not know a slot that opened again: that
   when a Market comes near that.
 - The migration back is refused once any of the four tables has a row.
 
+### 3.21 Tax documents for the commission (tax PR 3.5; migration 20261225193300)
+
+Domain: D 4.18. Five tables; nothing in them is ever deleted or changed, except a task's state and a document's sealed names.
+
+| Table | One row per | Rules |
+|---|---|---|
+| `commission_invoice_tasks` | final payout | `pending` to `issued` or `not-needed`, attempts and next try. Partial index on the pending ones |
+| `commission_return_tasks` | refund that returned commission | the same; also a partial index per seller, for the invoice that takes returns |
+| `commission_document_sequences` | seller and series | `last_number` rises by one; `series_code` is random and unique in the Market, set once |
+| `commission_documents` | invoice or adjustment | one invoice per payout, one note per refund, one document per number (unique keys). `parties_sealed` may only become NULL, at the end of the retention |
+| `commission_document_lines` | commission posting | a unique key (NULLS NOT DISTINCT) keeps a posting on one document. The commission, its tax and both rates are copied |
+
+Deferred triggers hold at commit: a number has its document, the sums and `line_count` are those of the lines, and each line equals its
+ledger rows. Order keys are identifiers, the rest are foreign keys inside the module. The `down.sql` refuses while a task or a document
+exists. Expected volume: one document per seller and week, one line per order.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |

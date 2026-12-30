@@ -1039,6 +1039,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // The journal of payout money (accounting 1.2): added to and read only.
     'commission_payouts.payout_postings': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Mondapac's commission invoices (tax 3.5): a document and its lines are added and read only; of a
+    // task only its outcome moves, of a number series only the last number.
+    'commission_payouts.commission_documents': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.commission_document_lines': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [],
+    },
+    'commission_payouts.commission_document_sequences': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['last_number'],
+    },
+    'commission_payouts.commission_invoice_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
+    'commission_payouts.commission_return_tasks': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['attempts', 'next_attempt_at', 'state'],
+    },
     // What a payout went through (accounting 1.6): triggers write it, the application reads it.
     'commission_payouts.payout_state_history': { table: ['SELECT'], columnUpdate: [] },
     // The nightly money check (accounting 1.3): a run is added; a difference is added, and of it

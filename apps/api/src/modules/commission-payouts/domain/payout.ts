@@ -44,6 +44,10 @@ export const COUNTED_STATES: readonly PayoutState[] = [
 /** A payout that ended here did not pay: its seller orders are proposed again. */
 export const FREEING_STATES: readonly PayoutState[] = ['voided', 'not-sent', 'failed'];
 
+/** A payout that ended here did: Mondapac owes the invoice for its commission (tax 3.5). */
+const SETTLED_STATES: readonly PayoutState[] = ['paid', 'settled-by-netting'];
+export const isSettled = (state: PayoutState): boolean => SETTLED_STATES.includes(state);
+
 const TRANSITIONS: Readonly<Record<PayoutState, readonly PayoutState[]>> = {
   pending: ['instructing', 'voided'],
   'awaiting-approval': ['approved', 'voided'],

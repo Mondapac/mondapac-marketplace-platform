@@ -47,6 +47,7 @@ describe('the tax on the commission is written in one place', () => {
     );
     expect(holders.map(({ file }) => file).sort()).toEqual([
       `${INFRASTRUCTURE}/prisma-admin-dispute-list.reader.ts`,
+      `${INFRASTRUCTURE}/prisma-commission-posting.reader.ts`,
       `${INFRASTRUCTURE}/prisma-commission-preview.reader.ts`,
       `${INFRASTRUCTURE}/prisma-dispute.repository.ts`,
       `${INFRASTRUCTURE}/prisma-held-money.reader.ts`,
@@ -113,6 +114,7 @@ describe('the tax on the commission is written in one place', () => {
       'apps/api/src/modules/commission-payouts/application/ledger-flow.ts',
       'apps/api/src/modules/commission-payouts/application/seller-page-lists-flow.ts',
       'apps/api/src/modules/commission-payouts/contracts/commission-payouts-reporting.facade.ts',
+      'apps/api/src/modules/commission-payouts/domain/commission-document.ts',
       'apps/api/src/modules/commission-payouts/domain/dispute.ts',
       'apps/api/src/modules/commission-payouts/domain/ledger.ts',
       'apps/api/src/modules/reporting/domain/ledger.ts',
@@ -125,6 +127,8 @@ describe('the tax on the commission is written in one place', () => {
     expect(naming(migrations, /refund-commission-tax/)).toEqual([
       expect.stringMatching(/_ledger_commission_tax_kinds\/migration\.sql$/),
       expect.stringMatching(/_ledger_seller_points_kinds\/migration\.sql$/),
+      // Its guard compares the lines of a commission invoice with the ledger (tax 3.5).
+      expect.stringMatching(/_commission_payouts_commission_documents\/migration\.sql$/),
     ]);
   });
 });

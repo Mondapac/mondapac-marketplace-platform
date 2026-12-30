@@ -509,6 +509,19 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 - **Read:** `PayoutTermsResolver` reads the seller's and the Market's versions once in the caller's unit and answers for an instant.
   Unusable terms answer nothing at all: no order is anchored and nothing is paid on them.
 
+### 4.18 Tax invoices for the commission (tax PR 3.5; ADR-0073, note of 30 December 2026)
+**As built, off by default** (`tax.commissionInvoice.enabled`). Replaces the tax document that 4.12 planned; the statement stays "not a tax invoice".
+
+- **When a payout is final** (`paid`, or settled by netting), its unit writes one invoice task. A refund that returns commission writes one return
+  task. Both are written whatever the locks say.
+- **An invoice** (job, one unit under the seller's cursor lock) holds: the taxed orders of the payout, as they counted when the payout took them; the
+  taxed orders of the seller that brought no money; and, under `next-invoice`, the returns of earlier invoices that fit, so the
+  total is never below zero. An order whose whole commission was given back before any invoice needs none. No line, no invoice and no number.
+- **A note** documents one refund of an invoiced order, with the invoice it lowers.
+- **Amounts** are sums of ledger rows, never worked out again. Lines are grouped by kind, reason and rate when read.
+- **Read.** Its own page to print, linked from the payout: an invoice with the newest 50 notes and their number. The seller sees both parties as they were on
+  the day of issue; after the retention only the amounts and numbers stay.
+
 ## 5. Authorisation (ADR-0018, ID 5.2)
 
 ### 5.1 Permission catalogue (`modules/commission-payouts/contracts/permissions.ts`, registered with `registerPermissions('commission-payouts', CATALOGUE)` in `commission-payouts.module.ts`)

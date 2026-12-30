@@ -4,6 +4,7 @@ import { PayoutPartReleased, PayoutSplitStopped } from '../domain/audit';
 import {
   BALANCE_TOO_LOW,
   FREEING_STATES,
+  isSettled,
   leavesSlotOpen,
   moveTo,
   openPayout,
@@ -80,6 +81,7 @@ export async function makePayout(
     const payout = openPayout({ ...wanted, id: deps.ids.next<'Payout'>() });
     if (payout.state === 'instructing' && !make.covers(payout.transfer)) return null;
     await deps.payouts.insert(market, payout, plan.items);
+    if (isSettled(payout.state)) await deps.documents.oweInvoice(market, payout, now);
     return payout;
   }
   const parts = openSplit({

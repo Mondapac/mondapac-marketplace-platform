@@ -126,6 +126,7 @@ import { ViewLawRules } from './application/use-cases/view-law-rules.use-case';
 import { PreviewLawRuleChange } from './application/use-cases/preview-law-rule-change.use-case';
 import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule-change.use-case';
 import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
+import { ReadInvoiceIssuer } from './application/use-cases/read-invoice-issuer.use-case';
 import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
 import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
 import { ProposeLawRuleChange } from './application/use-cases/propose-law-rule-change.use-case';
@@ -577,6 +578,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
         new type(gate, { settings: dependenciesOf(values), secondAdmins }),
     })),
+    {
+      provide: ReadInvoiceIssuer,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKET_SETTING_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+      ) => new ReadInvoiceIssuer(gate, { unitOfWork, settings }),
+    },
     // The platform port every clean-up asks, bound by RetentionModule.register.
     {
       provide: RETENTION_PERIODS_SOURCE,
@@ -1131,6 +1141,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadLawRule,
         ReadLawRuleSystem,
         ReadSellerAnswerDays,
+        ReadInvoiceIssuer,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -1158,6 +1169,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         lawRule: ReadLawRule,
         lawRuleSystem: ReadLawRuleSystem,
         sellerAnswerDays: ReadSellerAnswerDays,
+        invoiceIssuer: ReadInvoiceIssuer,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -1186,6 +1198,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             secondAdmin: taxSecondAdmin,
             lawRule,
             lawRuleSystem,
+            invoiceIssuer,
           },
         ),
     },

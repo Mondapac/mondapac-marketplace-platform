@@ -358,6 +358,7 @@
     "categoryRatesBps": { "taxable": 1000, "gst_free": 0 },
     "refundCredit": { "enabled": true },
     "invoice": { "enabled": false, "limitsMinor": { "required": 8250, "buyerDetails": 100000 } },
+    "commissionInvoice": { "enabled": false },
     "yearStartMonth": 7,
     "platformDiscountEffect": "does-not-reduce",
     "commissionTaxMethod": "on-top",

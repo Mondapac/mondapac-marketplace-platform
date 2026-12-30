@@ -420,6 +420,25 @@ describe.each(TEST_MARKETS)('the law and tax rules in market %s', (code) => {
     expect(await read()).toBe('included');
   });
 
+  it('starts with a document of its own for returned commission, and changes from its day on', async () => {
+    const system = testCallContext(market, 'system', 'law-rules-job-0004');
+    const read = async () => {
+      const answer = await facade().lawRule(system, 'commission-returned');
+      return answer.ok ? answer.value?.values : answer.error.code;
+    };
+    expect(await read()).toEqual({ returnedCommission: 'own-document', maxWaitDays: 28 });
+    const values = { returnedCommission: 'next-invoice', maxWaitDays: 35 } as const;
+    await scheduled({
+      ...{ rule: 'commission-returned', values, followsId: null },
+      ...{ startsNow: false, startsOn: day(10) },
+    });
+    expect(entries.at(-1)).toMatchObject({
+      after: { rule: 'commission-returned', values: [35], choices: ['next-invoice'] },
+    });
+    clock.set(rules.rows.at(-1)!.startsAt);
+    expect(await read()).toEqual(values);
+  });
+
   it('refuses bad input, the value in force, and a change the admin did not see', async () => {
     for (const [input, path, issue] of [
       [month(otherMonth, { rule: 'gst-rate' }), 'rule', 'value'],

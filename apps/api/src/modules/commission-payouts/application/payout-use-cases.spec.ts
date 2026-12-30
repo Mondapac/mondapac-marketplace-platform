@@ -7,6 +7,7 @@ import {
   testCallContext,
   testMarketContext,
 } from '@mondapac/shared-kernel/testing';
+import { RecordingDocumentTasks } from '../../../../test/support/commission-document-fakes';
 import { AllowingStepUp, payoutStores } from '../../../../test/support/commission-payouts-fakes';
 import {
   FakeAdminNames,
@@ -175,6 +176,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
   let names: FakeSellerNames;
   let labels: FakeOrderLabels;
   let admins: FakeAdminNames;
+  let documents: RecordingDocumentTasks;
   let deps: PayoutDependencies;
   let seq: number;
 
@@ -197,12 +199,14 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
     labels = new FakeOrderLabels();
     admins = new FakeAdminNames();
     seq = 0;
+    documents = new RecordingDocumentTasks();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       payouts,
       cursors: stores.cursors,
       funding,
       ledger: ledger.asRepository(),
+      documents,
       anchors: stores.anchors,
       holds: stores.holds,
       terms: stores.terms,
@@ -386,6 +390,8 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(summary).toMatchObject({ settledByNetting: 1, created: 0, instructed: 0 });
       expect(only()).toMatchObject({ state: 'settled-by-netting', transfer: 0n, netted: 20000n });
       expect(payments.instructed).toEqual([]);
+      // Its commission is final too: an invoice is owed.
+      expect(documents.invoices).toEqual([only().id]);
       // The next payout only owes what is left.
       await addOrder(ORDER_2, 20000n);
       clock.advance(Temporal.Duration.from({ hours: 192 }));
@@ -764,7 +770,9 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         amountMinor: sent!.transfer,
         currency: sent!.currency,
       });
+      expect(documents.invoices).toEqual([]);
       expect(await reconcile()).toMatchObject({ paid: 1 });
+      expect(documents.invoices).toHaveLength(1);
       expect(payments.instructed).toHaveLength(1);
     });
 
@@ -1360,6 +1368,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       lookupIs(payout, 'failed', TRANSFER);
       expect(await reconcile()).toMatchObject({ failed: 1 });
       expect(only()).toMatchObject({ state: 'failed', outcomeCode: 'transfer-failed' });
+      expect(documents.invoices).toEqual([]);
       expect((await payouts.position(market, SELLER_A)).itemAmounts.has(ORDER_1)).toBe(false);
     });
 
@@ -1454,6 +1463,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(await apply(TRANSFER)).toEqual(ok('paid'));
       expect(only().state).toBe('paid');
       expect(await apply(TRANSFER)).toEqual(ok('already-handled'));
+      expect(documents.invoices).toEqual([payout.id]);
     });
 
     it('marks it FAILED when the transfer failed', async () => {

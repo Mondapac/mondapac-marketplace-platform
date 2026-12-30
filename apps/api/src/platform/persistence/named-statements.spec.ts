@@ -392,6 +392,41 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts locks in market %s', (c
     expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
   });
 
+  it('reads the due returns of commission in the unit Market and tenant only', async () => {
+    const name = 'commission-payouts.due-commission-returns';
+    const row = { refund_id: ID(1), seller_id: ID(2), seller_order_id: ID(3), attempts: 1 };
+    const { runner, seen } = runnerAnswering([row]);
+    const params = {
+      now: '2026-12-27T15:30:00.000Z',
+      createdBefore: '2026-11-29T15:30:00.000Z',
+      limit: 20,
+    };
+    expect(await runNamedStatement(runner, market, name, params)).toEqual([
+      { refundId: ID(1), sellerId: ID(2), sellerOrderId: ID(3), attempts: 1 },
+    ]);
+    const { sql, values } = seen[0]!;
+    const own = [market.marketId, market.tenantId];
+    expect(values).toEqual([...own, params.now, params.createdBefore, ...own, params.limit]);
+    const approved = (changed: readonly unknown[], target = market) =>
+      isApprovedStatement({ operation: '$queryRaw', args: { sql, values: changed } }, target);
+    expect(approved(values)).toBe(true);
+    expect(approved(values, other)).toBe(false);
+    for (const [index, forged] of [
+      [2, 'now()'],
+      [3, 0],
+      [4, other.marketId],
+      [5, 'another'],
+      [6, 101],
+    ] as const) {
+      expect(approved(values.map((value, n) => (n === index ? forged : value)))).toBe(false);
+    }
+    for (const wrong of [{ limit: 101 }, { limit: 0 }, { now: 'yesterday' }]) {
+      await expect(
+        runNamedStatement(runner, market, name, { ...params, ...wrong }),
+      ).rejects.toBeInstanceOf(RangeError);
+    }
+  });
+
   it('refuses a malformed id, and a missing advisory row', async () => {
     const { runner } = runnerAnswering([]);
     await expect(

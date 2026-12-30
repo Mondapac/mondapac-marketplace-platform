@@ -1,7 +1,7 @@
 ---
 title: Earnings
 description: Follow your money from the sale to the payout.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - seller:/earnings
   - seller:/earnings/payouts/[payoutId]
@@ -50,7 +50,7 @@ Under **Payout history**, select the day of a payout. Its page shows the status,
 
 **With other lines** shows the orders that also have a dispute, cashback you gave or tax on the commission. A refund made after the payout is not on this page: it is taken from a later payout.
 
-Select **Download statement** for one file with every order, the totals and the amount sent. It is a list for your own books, not a tax invoice.
+Select **Download statement** for one file with every order, the totals and the amount sent. It is a list for your own books, not a tax invoice. When GST is added to the commission, the page also has the button **Tax invoice**: see [Tax invoices for the commission](/seller/accounting/commission-invoices/).
 
 ## Read the ledger
 

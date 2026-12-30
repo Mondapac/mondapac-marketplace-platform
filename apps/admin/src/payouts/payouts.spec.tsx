@@ -392,7 +392,13 @@ describe('approve dialog', () => {
 });
 
 describe('payout detail', () => {
-  const mount = (view: PayoutDetail, canApprove = true, canOpen = true, canSeeOrders = true) =>
+  const mount = (
+    view: PayoutDetail,
+    canApprove = true,
+    canOpen = true,
+    canSeeOrders = true,
+    hasInvoice = false,
+  ) =>
     render(
       wrap(
         <PayoutDetailView
@@ -404,10 +410,21 @@ describe('payout detail', () => {
           accountId={ME}
           marketId="AU"
           paging="pages"
+          hasInvoice={hasInvoice}
           csrfToken="csrf-1"
         />,
       ),
     );
+
+  it('links to the tax invoice only when there is one', () => {
+    mount(detail());
+    expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
+    cleanup();
+    mount(detail(), true, true, true, true);
+    expect(screen.getByRole('link', { name: 'Tax invoice' }).getAttribute('href')).toBe(
+      `/payouts/${PAYOUT}/invoice`,
+    );
+  });
 
   it('has one heading, the summary, the account, the approval and the orders', () => {
     mount(detail());

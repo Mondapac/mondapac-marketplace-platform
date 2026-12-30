@@ -10,11 +10,13 @@ import type { OrderAcceptanceSettings } from '../application/use-cases/read-orde
 import type { OrderAlertsSettings } from '../application/use-cases/read-order-alerts.use-case';
 import type { StoreHoursLimitsSettings } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SignInMethodsSettings } from '../application/use-cases/read-sign-in-methods.use-case';
+import type { InvoiceIssuer } from '../application/use-cases/read-invoice-issuer.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
   AgentsSettings,
   FoodDataSettings,
+  InvoiceIssuer,
   OfferReviewPolicySettings,
   OrderAcceptanceSettings,
   OrderAlertsSettings,
@@ -73,6 +75,15 @@ export interface SettingsFacade {
     context: CallContext,
     rule: R,
   ): Promise<Result<LawRuleAnswer<R> | null, { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * The company Mondapac's own invoices are from (tax 3.5), for the system actor of the job that issues
+   * them. Null: its legal name or number is not set in Business details, so no invoice can be issued.
+   * `access.unavailable`: it could not be read. Read before the caller's unit.
+   */
+  invoiceIssuer(
+    context: CallContext,
+  ): Promise<Result<InvoiceIssuer | null, { readonly code: 'access.unavailable' }>>;
 
   /**
    * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor

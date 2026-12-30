@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { PrismaCommissionDocumentRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-document.repository';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
@@ -1692,6 +1693,7 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
         cursors,
         funding: new PrismaPayoutFundingRepository(db.service),
         ledger,
+        documents: new PrismaCommissionDocumentRepository(db.service),
         anchors,
         holds,
         terms: new PayoutTermsResolver(

@@ -303,6 +303,12 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE UNIQUE INDEX dispute_decisions_reversal_key ON commission_payouts.dispute_decisions USING btree (market_id, supersedes) WHERE (supersedes IS NOT NULL)',
   // Marketing 3.6: a shop's live commission rewards, its lower rates one after the other, and the
   // holds the sweep still has to settle.
+  'commission_payouts.commission_invoice_tasks_pending_idx':
+    "CREATE INDEX commission_invoice_tasks_pending_idx ON commission_payouts.commission_invoice_tasks USING btree (market_id, next_attempt_at, payout_id) WHERE (state = 'pending'::text)",
+  'commission_payouts.commission_return_tasks_pending_idx':
+    "CREATE INDEX commission_return_tasks_pending_idx ON commission_payouts.commission_return_tasks USING btree (market_id, next_attempt_at, refund_id) WHERE (state = 'pending'::text)",
+  'commission_payouts.commission_return_tasks_pending_seller_idx':
+    "CREATE INDEX commission_return_tasks_pending_seller_idx ON commission_payouts.commission_return_tasks USING btree (market_id, seller_id, created_at, refund_id) WHERE (state = 'pending'::text)",
   'commission_payouts.commission_reward_holds_open_idx':
     "CREATE INDEX commission_reward_holds_open_idx ON commission_payouts.commission_reward_holds USING btree (market_id, order_id, held_at) WHERE (status = 'HELD'::text)",
   'commission_payouts.commission_rewards_live_idx':

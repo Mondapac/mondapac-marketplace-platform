@@ -144,6 +144,7 @@
     "categoryRatesBps": { "zz_standard": 1500, "zz_reduced": 500, "zz_zero": 0 },
     "refundCredit": { "enabled": false },
     "invoice": { "enabled": false, "limitsMinor": { "required": 500, "buyerDetails": 20000 } },
+    "commissionInvoice": { "enabled": false },
     "yearStartMonth": 1,
     "platformDiscountEffect": "does-not-reduce",
     "commissionTaxMethod": "on-top",

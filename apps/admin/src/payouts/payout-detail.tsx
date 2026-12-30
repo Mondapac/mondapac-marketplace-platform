@@ -8,6 +8,7 @@ import {
   DataList,
   type DataListRow,
   FileDownloadButton,
+  LinkButton,
   type ListPagingMode,
   PageHeader,
 } from '@mondapac/ui';
@@ -43,6 +44,7 @@ export function PayoutDetailView({
   canApprove,
   canOpenSellers,
   canSeeOrders,
+  hasInvoice,
   accountId,
   marketId,
   paging,
@@ -56,6 +58,8 @@ export function PayoutDetailView({
   readonly canOpenSellers: boolean;
   /** The session holds commission-payouts.settlement.view: what each order gave, and the statement. */
   readonly canSeeOrders: boolean;
+  /** Mondapac's tax invoice for the commission of this payout can be opened. */
+  readonly hasInvoice: boolean;
   readonly accountId: string;
   readonly marketId: string;
   /** The Market's "List paging" setting; Previous and next when it could not be read. */
@@ -191,6 +195,14 @@ export function PayoutDetailView({
         badges={<StateBadge state={detail.state} />}
         actions={
           <>
+            {hasInvoice ? (
+              <LinkButton
+                variant="secondary"
+                href={`/payouts/${encodeURIComponent(detail.payoutId)}/invoice`}
+              >
+                {t('invoice.open')}
+              </LinkButton>
+            ) : null}
             {canSeeOrders ? (
               <FileDownloadButton
                 path={`commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/statement`}

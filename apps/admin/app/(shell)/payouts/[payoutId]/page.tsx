@@ -1,4 +1,4 @@
-import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
+import { BackLink, LoadError, PageHeader, type CommissionInvoice } from '@mondapac/ui';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
@@ -58,9 +58,13 @@ export default async function PayoutPage({
       </div>,
     );
   if (!session.permissionKeys.includes(VIEW_PERMISSION)) return message('no-access');
-  const [result, setting] = await Promise.all([
+  const canSeeOrders = session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION);
+  const [result, setting, invoice] = await Promise.all([
     serverGet<PayoutDetail>(`commission-payouts/admin/payouts/${payoutId}`),
     serverGet<{ readonly listPaging: string }>('settings/admin/list-paging'),
+    canSeeOrders
+      ? serverGet<CommissionInvoice>(`commission-payouts/admin/payouts/${payoutId}/invoice`)
+      : null,
   ]);
   if (result.kind === 'signed-out') redirect('/session-ended');
   if (result.kind === 'forbidden') return message('no-access');
@@ -82,7 +86,9 @@ export default async function PayoutPage({
       initial={result.body}
       zone={localZone(session.timezone, session.marketTimezone)}
       canApprove={session.permissionKeys.includes(APPROVE_PERMISSION)}
-      canSeeOrders={session.permissionKeys.includes(SETTLEMENT_VIEW_PERMISSION)}
+      canSeeOrders={canSeeOrders}
+      // An extra: when it cannot be read the payout still shows.
+      hasInvoice={invoice?.kind === 'ok'}
       canOpenSellers={session.permissionKeys.includes(SELLER_VIEW_PERMISSION)}
       accountId={session.accountId}
       marketId={marketId}
