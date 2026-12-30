@@ -1,4 +1,5 @@
 import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import { signedBalance } from '../domain/owed-to-sellers';
 import { planPayout, type PlannerItem, type PlannerResult } from '../domain/payout-planner';
 import type { BlockReason, PayoutItem } from '../domain/payout';
 import type { PayoutDependencies } from './payout-dependencies';
@@ -35,7 +36,8 @@ export interface SellerPlan {
 export interface Settlement {
   /**
    * What the seller owes; below zero, what the platform owes the seller. What paid seller orders with
-   * a hold are worth more now is not in it: it waits for the release and pays no debt meanwhile.
+   * a hold are worth more now is not in it: it waits for the release and pays no debt meanwhile
+   * (`signedBalance`).
    */
   readonly balance: bigint;
   readonly receivable: bigint;
@@ -45,23 +47,32 @@ export interface Settlement {
 
 export function settlementOf(
   nets: readonly SellerOrderNet[],
-  position: Pick<SellerPayoutPosition, 'takenAmounts' | 'nettedTotal' | 'lateTransfers'>,
+  position: Pick<
+    SellerPayoutPosition,
+    'takenAmounts' | 'nettedTotal' | 'givenBack' | 'lateTransfers'
+  >,
   currency: string,
   heldOrders: ReadonlySet<string>,
 ): Settlement {
-  let balance = (position.lateTransfers.get(currency) ?? 0n) - position.nettedTotal;
+  let owes = (position.lateTransfers.get(currency) ?? 0n) - position.nettedTotal;
+  let gains = 0n;
+  let heldGains = 0n;
   const known = new Set(nets.map(({ sellerOrderId }) => sellerOrderId));
   // A paid seller order the ledger does not know is worth nothing: money is given back only for what
   // the ledger shows. (A Market keeps one currency; the netted total is not split by it either.)
   for (const [sellerOrderId, amount] of position.takenAmounts) {
-    if (!known.has(sellerOrderId)) balance += amount;
+    if (!known.has(sellerOrderId)) owes += amount;
   }
   for (const { sellerOrderId, net } of nets) {
     const taken = position.takenAmounts.get(sellerOrderId);
     const over = (taken ?? 0n) - net;
-    if (over > 0n) balance += over;
-    else if (taken !== undefined && !heldOrders.has(sellerOrderId)) balance += over;
+    if (over > 0n) owes += over;
+    else if (taken !== undefined) {
+      gains -= over;
+      if (heldOrders.has(sellerOrderId)) heldGains -= over;
+    }
   }
+  const balance = signedBalance({ owes, gains, heldGains, givenBack: position.givenBack });
   return {
     balance,
     receivable: balance > 0n ? balance : 0n,

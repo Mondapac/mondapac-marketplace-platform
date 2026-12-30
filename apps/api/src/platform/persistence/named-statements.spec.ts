@@ -1314,6 +1314,7 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts.owed-to-sellers in mark
     underpaid: '6',
     underpaid_held: '2',
     live_netted: '7',
+    given_back: '3',
     unsent: '8',
     to_send: '9',
   };
@@ -1343,6 +1344,7 @@ describe.each(['AU', 'ZZ'] as const)('commission-payouts.owed-to-sellers in mark
         underpaid: 6n,
         underpaidHeld: 2n,
         liveNetted: 7n,
+        givenBack: 3n,
         unsent: 8n,
         toSend: 9n,
       },

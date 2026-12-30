@@ -38,6 +38,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s', (code) => 
     underpaid: 0n,
     underpaidHeld: 0n,
     liveNetted: 0n,
+    givenBack: 0n,
     unsent: 7n,
     toSend: 5n,
   };

@@ -10,6 +10,8 @@
 -- RELEASE: every API and worker node first runs the version of this migration, then the panels.
 -- No payout run may be due until every API and worker node is new: an older node takes what a payout
 -- gave back for a debt of the seller and keeps it back again (domain doc 4.22).
+-- The same after a rollback of the application: once a payout gave money back, no run until the nodes
+-- are new again.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

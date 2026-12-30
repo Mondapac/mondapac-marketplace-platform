@@ -452,6 +452,8 @@ export interface OwedToSellerRow {
   readonly underpaidHeld: bigint;
   /** What payouts not sent yet will keep back; what they give back counts below zero. */
   readonly liveNetted: bigint;
+  /** What payouts gave back so far or, not sent yet, will give back: never below zero. */
+  readonly givenBack: bigint;
   /** The transfers of the payouts not sent yet, and of those that need no approval any more. */
   readonly unsent: bigint;
   readonly toSend: bigint;
@@ -2575,6 +2577,7 @@ export function owedToSellersStatement(
                ('instructing', 'instructed', 'paid', 'settled-by-netting')), 0) AS netted,
              COALESCE(SUM(p.netted_minor) FILTER (WHERE p.state IN
                ('pending', 'awaiting-approval', 'queued', 'approved')), 0) AS live_netted,
+             COALESCE(SUM(-p.netted_minor) FILTER (WHERE p.netted_minor < 0), 0) AS given_back,
              COALESCE(SUM(p.transfer_minor) FILTER (WHERE p.state IN
                ('pending', 'awaiting-approval', 'queued', 'approved', 'instructing')), 0) AS unsent,
              COALESCE(SUM(p.transfer_minor) FILTER (WHERE
@@ -2594,20 +2597,22 @@ export function owedToSellersStatement(
       SELECT u.seller_id, SUM(u.held_orders) AS held_orders, SUM(u.due_now) AS due_now,
              SUM(u.due_by_slot) AS due_by_slot, SUM(u.later) AS later, SUM(u.balance) AS balance,
              SUM(u.underpaid) AS underpaid, SUM(u.underpaid_held) AS underpaid_held,
-             SUM(u.live_netted) AS live_netted,
+             SUM(u.live_netted) AS live_netted, SUM(u.given_back) AS given_back,
              SUM(u.unsent) AS unsent, SUM(u.to_send) AS to_send
         FROM (
           SELECT o.seller_id, o.held_orders, o.due_now, o.due_by_slot, o.later, 0 AS balance,
-                 0 AS underpaid, 0 AS underpaid_held, 0 AS live_netted, 0 AS unsent, 0 AS to_send
+                 0 AS underpaid, 0 AS underpaid_held, 0 AS live_netted, 0 AS given_back,
+                 0 AS unsent, 0 AS to_send
             FROM owed AS o
           UNION ALL
-          SELECT d.seller_id, 0, 0, 0, 0, d.shortfall, d.underpaid, d.underpaid_held, 0, 0, 0
+          SELECT d.seller_id, 0, 0, 0, 0, d.shortfall, d.underpaid, d.underpaid_held, 0, 0, 0, 0
             FROM changed AS d
           UNION ALL
-          SELECT p.seller_id, 0, 0, 0, 0, -p.netted, 0, 0, p.live_netted, p.unsent, p.to_send
+          SELECT p.seller_id, 0, 0, 0, 0, -p.netted, 0, 0, p.live_netted, p.given_back,
+                 p.unsent, p.to_send
             FROM pay AS p
           UNION ALL
-          SELECT j.seller_id, 0, 0, 0, 0, j.total, 0, 0, 0, 0, 0 FROM late AS j
+          SELECT j.seller_id, 0, 0, 0, 0, j.total, 0, 0, 0, 0, 0, 0 FROM late AS j
         ) AS u
        GROUP BY u.seller_id
     )
@@ -2618,7 +2623,7 @@ export function owedToSellersStatement(
            f.held_orders::text AS held_orders, f.due_now::text AS due_now,
            f.due_by_slot::text AS due_by_slot, f.later::text AS later, f.balance::text AS balance,
            f.underpaid::text AS underpaid, f.underpaid_held::text AS underpaid_held,
-           f.live_netted::text AS live_netted,
+           f.live_netted::text AS live_netted, f.given_back::text AS given_back,
            f.unsent::text AS unsent, f.to_send::text AS to_send
       FROM found AS f
       LEFT JOIN looks AS k ON k.seller_id = f.seller_id
@@ -2647,6 +2652,7 @@ async function owedToSellers(
     underpaid: string;
     underpaid_held: string;
     live_netted: string;
+    given_back: string;
     unsent: string;
     to_send: string;
   }[];
@@ -2663,6 +2669,7 @@ async function owedToSellers(
     underpaid: BigInt(row.underpaid),
     underpaidHeld: BigInt(row.underpaid_held),
     liveNetted: BigInt(row.live_netted),
+    givenBack: BigInt(row.given_back),
     unsent: BigInt(row.unsent),
     toSend: BigInt(row.to_send),
   }));

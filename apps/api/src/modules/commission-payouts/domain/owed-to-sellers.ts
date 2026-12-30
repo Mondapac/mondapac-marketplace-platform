@@ -30,6 +30,8 @@ export interface SellerBooks {
   readonly underpaidHeld: bigint;
   /** What payouts that are not sent yet will keep back; what they give back counts below zero. */
   readonly liveNetted: bigint;
+  /** What payouts gave back so far or, not sent yet, will give back: never below zero. */
+  readonly givenBack: bigint;
   /** The transfers of the payouts not sent yet, and of those that wait for no approval. */
   readonly unsent: bigint;
   readonly toSend: bigint;
@@ -71,12 +73,41 @@ export const isBlocked = (reason: string | null): boolean =>
   (BLOCKED_REASONS as readonly (string | null)[]).includes(reason);
 
 /**
+ * Who owes whom beside the seller orders still to be paid, as one signed figure: above zero the seller
+ * owes, below zero the platform does. `owes` is what the seller owes less what payouts kept back (plus
+ * what they gave back, `givenBack`); `gains` is what paid seller orders are worth more now.
+ *
+ * `heldGains`, the part of them under a hold, waits for the release: it is not paid and pays no debt.
+ * But a part of it may have been given back before the hold came, and that is no debt of the seller.
+ * Which order a payout gave money back for is not stored, so the seller is charged no more than what
+ * they owe apart from what was given back, or than the whole account with the held orders shows.
+ */
+export function signedBalance(account: {
+  readonly owes: bigint;
+  readonly gains: bigint;
+  readonly heldGains: bigint;
+  readonly givenBack: bigint;
+}): bigint {
+  const whole = account.owes - account.gains;
+  const withoutHeld = whole + account.heldGains;
+  if (withoutHeld <= 0n) return withoutHeld;
+  const ownDebt = account.owes - account.givenBack;
+  const charged = withoutHeld < ownDebt ? withoutHeld : ownDebt;
+  return atLeastZero(charged > whole ? charged : whole);
+}
+
+/**
  * The balance the payouts not sent yet leave: what they keep back is not taken off the seller's
  * other money too, and what they give back is not owed twice. Without what waits for a hold: that
  * money is not the seller's to use yet, so it pays none of their debts either.
  */
 const balanceOf = (seller: SellerBooks): bigint =>
-  seller.balance - seller.underpaid + seller.underpaidHeld - seller.liveNetted;
+  signedBalance({
+    owes: seller.balance - seller.liveNetted,
+    gains: seller.underpaid,
+    heldGains: seller.underpaidHeld,
+    givenBack: seller.givenBack,
+  });
 
 function owedToSeller(seller: SellerBooks): OwedToSellers {
   const balance = balanceOf(seller);

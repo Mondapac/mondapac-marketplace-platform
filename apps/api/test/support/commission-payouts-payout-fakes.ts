@@ -186,12 +186,14 @@ export class MemoryPayouts implements PayoutRepository {
     const itemAmounts = new Map<Id<'SellerOrder'>, bigint>();
     const takenAmounts = new Map<Id<'SellerOrder'>, bigint>();
     let nettedTotal = 0n;
+    let givenBack = 0n;
     let hasPaid = false;
     for (const [k, payout] of this.rows.entries()) {
       if (!inMarket(market, k) || payout.sellerId !== sellerId) continue;
       if (payout.state === 'paid') hasPaid = true;
       const counted = COUNTED_STATES.includes(payout.state);
       if (counted) nettedTotal += payout.netted;
+      if (counted && payout.netted < 0n) givenBack -= payout.netted;
       if (FREEING_STATES.includes(payout.state)) continue;
       for (const item of this.itemRows.get(k) ?? []) {
         itemAmounts.set(item.sellerOrderId, item.amount);
@@ -205,7 +207,9 @@ export class MemoryPayouts implements PayoutRepository {
       const owed = lateTransfers.get(payout.currency) ?? 0n;
       lateTransfers.set(payout.currency, owed + late.amount - late.returned);
     }
-    return Promise.resolve({ itemAmounts, takenAmounts, nettedTotal, lateTransfers, hasPaid });
+    return Promise.resolve({
+      ...{ itemAmounts, takenAmounts, nettedTotal, givenBack, lateTransfers, hasPaid },
+    });
   }
   findLateTransfer(market: MarketContext, payoutId: Id<'Payout'>) {
     return Promise.resolve(this.lateRows.get(key(market, payoutId)) ?? null);

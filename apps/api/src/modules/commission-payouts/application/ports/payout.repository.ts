@@ -21,6 +21,8 @@ export interface SellerPayoutPosition {
   readonly takenAmounts: ReadonlyMap<Id<'SellerOrder'>, bigint>;
   /** The sum of `netted` over the payouts that count as paid out: receivable the platform took back. */
   readonly nettedTotal: bigint;
+  /** The part of it that was given back (`netted` below zero), as a positive sum. */
+  readonly givenBack: bigint;
   /**
    * By currency, what late transfers left the seller owing: transfers that arrived after their payout
    * ended as not sent, less what Stripe took back of them. No order or payout above knows it.

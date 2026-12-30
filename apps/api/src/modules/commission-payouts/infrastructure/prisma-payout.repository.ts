@@ -355,6 +355,10 @@ export class PrismaPayoutRepository implements PayoutRepository {
       itemAmounts,
       takenAmounts,
       nettedTotal: counted.reduce((sum, payout) => sum + payout.nettedMinor, 0n),
+      givenBack: counted.reduce(
+        (sum, { nettedMinor }) => (nettedMinor < 0n ? sum - nettedMinor : sum),
+        0n,
+      ),
       lateTransfers: new Map(late.map((row) => [row.currency, row._sum.receivableMinor ?? 0n])),
       hasPaid: counted.some((payout) => payout.state === 'paid'),
     };

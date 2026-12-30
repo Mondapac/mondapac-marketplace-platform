@@ -491,6 +491,18 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
         expect(rows().slice(1)).toMatchObject([{ gross: 0n, netted: -6000n, transfer: 6000n }]);
       });
 
+      it('is no debt when the hold comes after it was given back', async () => {
+        await addSeller();
+        await makeAuto(10000n, 16000n);
+        await run();
+        expect(only()).toMatchObject({ gross: 0n, netted: -6000n, transfer: 6000n });
+        await hold('dispute', PRIOR_ORDER);
+        await addOrder(ORDER_1, 20000n);
+        nextWeek();
+        await run();
+        expect(rows()[1]).toMatchObject({ gross: 20000n, netted: 0n, transfer: 20000n });
+      });
+
       it('is owed again, once, when the payout that gave it back failed', async () => {
         await addSeller();
         await makeAuto(10000n, 16000n);
