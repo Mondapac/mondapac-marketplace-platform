@@ -69,7 +69,7 @@ export const SYSTEM_REQUESTS_MARKETPLACE_REVIEW = definePermission('system-reque
   protected: true,
 });
 
-/** Review published content (pages, slides, menus), when reviewed. */
+/** Review published email texts, when reviewed (pages, slides and menus open no request yet). */
 export const SYSTEM_REQUESTS_CONTENT_REVIEW = definePermission('system-requests', {
   key: 'system-requests.content.review',
   scope: 'platform',
