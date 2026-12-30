@@ -78,6 +78,10 @@ import { AdminCustomerCreditsOf } from './application/use-cases/admin-customer-c
 import { AdminCustomersWithCreditOf } from './application/use-cases/admin-customers-with-credit-of.use-case';
 import { BalanceOf } from './application/use-cases/balance-of.use-case';
 import { CaptureHold } from './application/use-cases/capture-hold.use-case';
+import { CreditSettleProbe } from './application/use-cases/credit-settle-probe.use-case';
+import { TakeBackCredit } from './application/use-cases/take-back-credit.use-case';
+import { ViewCreditSummary } from './application/use-cases/view-credit-summary.use-case';
+import { ViewTakeBack } from './application/use-cases/view-take-back.use-case';
 import { CreditApproveProbe } from './application/use-cases/credit-approve-probe.use-case';
 import { ExportAdminCreditRequests } from './application/use-cases/export-admin-credit-requests.use-case';
 import { ExpireAdminCreditRequests } from './application/use-cases/expire-admin-credit-requests.use-case';
@@ -196,6 +200,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ADMIN_CREDIT_LIST_READER,
       CREDIT_PEOPLE,
       CreditApproveProbe,
+      CreditSettleProbe,
       SHEET_WRITER,
       CLOCK,
     ],
@@ -205,15 +210,16 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       list: AdminCreditListDependencies['list'],
       people: AdminCreditListDependencies['people'],
       approve: CreditApproveProbe,
+      settle: CreditSettleProbe,
       sheetWriter: AdminCreditListDependencies['sheetWriter'],
       clock: AdminCreditListDependencies['clock'],
     ) => {
-      const [approveKey] = CREDIT_ROW_KEYS;
+      const [approveKey, settleKey] = CREDIT_ROW_KEYS;
       return new type(gate, {
         unitOfWork,
         list,
         people,
-        probes: { [approveKey]: approve },
+        probes: { [approveKey]: approve, [settleKey]: settle },
         sheetWriter,
         clock,
       });
@@ -341,6 +347,8 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       ApproveSettlement,
       RejectSettlement,
       ExpireSettlements,
+      TakeBackCredit,
+      ViewTakeBack,
       ViewCustomerWallet,
     ].map((type): FactoryProvider => ({
       provide: type,
@@ -357,6 +365,7 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         USE_CASE_GATE,
         UNIT_OF_WORK,
         CREDIT_SETTLEMENT_REPOSITORY,
+        ADMIN_CREDIT_LIST_READER,
         CREDIT_PEOPLE,
         CreditApproveProbe,
         CLOCK,
@@ -365,13 +374,21 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
         gate: UseCaseGate,
         unitOfWork: UnitOfWork,
         settlements: CreditSettlementRepository,
+        credits: WaitingSettlementsDependencies['credits'],
         people: WaitingSettlementsDependencies['people'],
         approve: CreditApproveProbe,
         clock: WaitingSettlementsDependencies['clock'],
       ) => {
         const [approveKey] = CREDIT_ROW_KEYS;
         const probes = { [approveKey]: approve };
-        return new ListWaitingSettlements(gate, { unitOfWork, settlements, people, probes, clock });
+        return new ListWaitingSettlements(gate, {
+          unitOfWork,
+          settlements,
+          credits,
+          people,
+          probes,
+          clock,
+        });
       },
     },
     ...[SettledCreditOf, LastSettledAt].map((type): FactoryProvider => ({
@@ -388,6 +405,22 @@ function creditListUseCaseProvider<U>(type: CreditListUseCaseClass<U>): FactoryP
       inject: [SettledCreditOf, LastSettledAt],
       useFactory: (settled: SettledCreditOf, last: LastSettledAt) =>
         new WalletSettlementFacadeImplementation(settled, last),
+    },
+    {
+      provide: ViewCreditSummary,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, ADMIN_CREDIT_LIST_READER, WALLET_POLICY, CLOCK],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: UnitOfWork,
+        list: AdminCreditListDependencies['list'],
+        policy: AdminCreditDependencies['policy'],
+        clock: AdminCreditListDependencies['clock'],
+      ) => new ViewCreditSummary(gate, { unitOfWork, list, policy, clock }),
+    },
+    {
+      provide: CreditSettleProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new CreditSettleProbe(gate),
     },
     {
       provide: CreditApproveProbe,

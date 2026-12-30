@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
+import { TAKEN_BACK_REASON } from '../domain/credit-settlement';
 import type { OwnCreditReader } from '../application/ports/own-credit.reader';
 import type {
   CreditMovement,
@@ -56,7 +57,14 @@ export class PrismaOwnCreditReader implements OwnCreditReader {
       },
       orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
       take: limit,
-      select: { id: true, kind: true, orderId: true, holdId: true, createdAt: true },
+      select: {
+        id: true,
+        kind: true,
+        orderId: true,
+        holdId: true,
+        reasonCode: true,
+        createdAt: true,
+      },
     });
     const holdIds = journals.flatMap(({ kind, holdId }) =>
       kind === 'capture' && holdId !== null ? [holdId] : [],
@@ -87,7 +95,8 @@ export class PrismaOwnCreditReader implements OwnCreditReader {
     };
     return journals.map((journal) => ({
       id: journal.id as Id<'WalletJournal'>,
-      kind: KINDS[journal.kind]!,
+      // A wrong credit that an admin took back; every other clawback follows a refund.
+      kind: journal.reasonCode === TAKEN_BACK_REASON ? 'corrected' : KINDS[journal.kind]!,
       amountMinor: amountOf(journal),
       orderId: journal.orderId as Id<'Order'> | null,
       at: Temporal.Instant.fromEpochMilliseconds(journal.createdAt.getTime()),

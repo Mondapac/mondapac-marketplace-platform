@@ -1,3 +1,5 @@
+import { LiveCourierSwitches } from '../src/platform/market-config/courier-switches';
+import { readNoSwitches } from './support/courier-keys';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
@@ -73,6 +75,8 @@ describe('admin service area switches over HTTP (ADR-0060 phase 2)', () => {
           .overrideProvider(AREA_WAITING_STORE)
           .useValue({ waitingByPostcode: () => Promise.resolve(new Map([['7000', 2]])) }),
     }));
+    // No database here, so the switches of the couriers were never read.
+    readNoSwitches(app.get(LiveCourierSwitches));
   }
 
   const marketOf = (code: string) => testMarketContext(code, PLATFORM_TENANT_ID);

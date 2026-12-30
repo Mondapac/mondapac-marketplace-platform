@@ -326,7 +326,9 @@ export class ScriptedFleet implements CarrierGateway {
   readonly calls: string[] = [];
   readonly quoted: CarrierQuoteRequest[] = [];
   readonly booked: CarrierBookingRequest[] = [];
-  declared: FleetCapabilities | null;
+  #declared: FleetCapabilities | null = null;
+  /** As last declared: a fleet that is off still knows whether it dedupes. */
+  #idempotent = false;
   price: Money | null = null;
   etaMinutes: number | null = null;
   quoteFailure: CarrierFailure | null = null;
@@ -338,6 +340,22 @@ export class ScriptedFleet implements CarrierGateway {
     capabilities: FleetCapabilities | null,
   ) {
     this.declared = capabilities;
+  }
+
+  get declared(): FleetCapabilities | null {
+    return this.#declared;
+  }
+  set declared(next: FleetCapabilities | null) {
+    this.#declared = next;
+    if (next !== null) this.#idempotent = next.idempotentBooking;
+  }
+
+  reachable(): boolean {
+    return this.capabilities() !== null;
+  }
+
+  dedupes(): boolean {
+    return this.#idempotent;
   }
 
   capabilities(): FleetCapabilities | null {

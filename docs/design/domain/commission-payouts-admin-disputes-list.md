@@ -24,7 +24,8 @@ written here (only the case page carries it, for the Dashboard link).
   request is refused like a failed store lookup.
 - **Filters:** `status` (Stripe's), `money` (withdrawn, inquiry, reinstated, none: the domain's
   `moneyStateOf` as stored flags), `sellerId`, `from`/`to` on the opening, `dueBefore` (evidence
-  deadline; a case without one never matches), `minAmount`/`maxAmount` (minor units).
+  deadline; a case without one never matches), `minAmount`/`maxAmount` (minor units), `owner` (`me` or
+  `none`; accounting PR 3.1).
 - **Sellers:** a case names its sellers from this module's ledger rows of its order. The seller
   filter and the store search become the Market's disputed orders that have a seller order of
   those sellers (bounded by the dispute cases, not by the Market's orders). The reader walks the
@@ -37,7 +38,7 @@ written here (only the case page carries it, for the Dashboard link).
   Previous/Next with `cursor` and `limit` (default 50), newest opened first only. The older panel
   sends `filter`, `limit` and `cursor` and reads the same rows and `nextCursor` as before.
 - **Rows:** as before plus `orderReference` (null without `ordering.order.view` or when it cannot be
-  read; the panel then shows the short id), `updatedAt` and `actions`: `open`, and `decide` on a decision-needed
+  read; the panel then shows the short id), `owner` (account id and name, or null), `updatedAt` and `actions`: `open`, and `decide` on a decision-needed
   case when the caller holds the attribute key (asked once per page through a probe).
 
 ## Export: `GET /commission-payouts/admin/disputes/export`
@@ -45,7 +46,7 @@ written here (only the case page carries it, for the Dashboard link).
 - `format` csv (default) or xlsx; base columns Dispute ID, Order ID, Order reference (empty
   when unknown), Sellers (store names, or
   `Seller <id>`), Stage (the panel's bucket words), Amount (decimal of the currency), Currency,
-  Opened (UTC); optional `columns` reason, stripe-status, money, evidence-due, closed, updated,
+  Opened (UTC); optional `columns` owner, reason, stripe-status, money, evidence-due, closed, updated,
   seller-ids, in the order asked.
 - `ids` (at most 200) writes those cases in the order given; an id that is not a case of the Market
   refuses the whole file as `commission-payouts.dispute-not-found`. Without `ids`, the list's
@@ -54,7 +55,7 @@ written here (only the case page carries it, for the Dashboard link).
 
 ## Data
 
-No migration. The default order and the bucket views read through
+No migration for the list itself; the owner comes from `dispute_owners` (accounting PR 3.1). The default order and the bucket views read through
 `dispute_cases_bucket_idx (market_id, bucket, opened_at DESC, dispute_id DESC)`; the other sorts
 sort the Market's cases, which are few. The seller filter reads `ledger_entries` through its
 `(market_id, seller_id, ...)` index, narrowed to the disputed orders.

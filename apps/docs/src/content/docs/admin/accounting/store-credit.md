@@ -1,6 +1,6 @@
 ---
 title: Give store credit and approve requests
-description: Put store credit in a customer's wallet, find a credit again, approve or reject requests, and settle what is left before an account is deleted.
+description: Put store credit in a customer's wallet, take back a wrong credit, approve or reject requests, and settle what is left before an account is deleted.
 reviewed: 2026-12-27
 covers:
   - admin:/store-credit
@@ -11,18 +11,33 @@ sources:
   - apps/admin/messages/en.json#wallet.result
   - apps/admin/messages/en.json#wallet.settle
   - apps/admin/messages/en.json#wallet.settlements
+  - apps/admin/messages/en.json#wallet.take-back
+  - apps/admin/messages/en.json#wallet.tiles
   - apps/admin/src/wallet/give-credit-dialog.tsx
   - apps/admin/src/wallet/settle-credit-dialog.tsx
+  - apps/admin/src/wallet/take-back-dialog.tsx
+  - apps/admin/src/wallet/store-credit-tiles.tsx
   - apps/admin/src/wallet/waiting-settlements.tsx
   - apps/admin/src/wallet/credit-requests-list.tsx
   - apps/api/src/modules/wallet/application/admin-credit-list-flow.ts
   - apps/api/src/modules/wallet/application/settle-credit-flow.ts
+  - apps/api/src/modules/wallet/application/take-back-flow.ts
 ---
 
 Store credit is money in a customer's wallet at Mondapac. You give it, for example, to make up for a late delivery. A large credit waits until a second admin approves it. One page shows both: every credit that was given, and every request that waits.
 
 - <i class="i-receipt"></i> **Where:** in the menu of the admin panel, under **Accounting**, select **Store credit**.
 - <i class="i-users"></i> **Who can use it:** admins whose role can see store credit. Giving and approving each need a permission of their own, see [Who can do what](#who-can-do-what).
+
+## The three figures
+
+| Figure | What it means |
+| --- | --- |
+| **We owe customers** | All store credit customers have not spent yet, whoever gave it, with the credit that is on hold for an order. Credit that ended a moment ago can still be counted until the next clean-up |
+| **Expires in 30 days** | The part of it that ends in the next 30 days if nobody spends it |
+| **Waiting for approval** | Credit admins asked to give that a second admin has not decided yet. It is not part of the first figure. Select the figure to see the requests |
+
+The figures are for the whole Market and do not follow the filters of the list. When one shows **Couldn't load**, reload the page.
 
 ## Give credit to a customer
 
@@ -43,7 +58,25 @@ You can also start from a row of the list: open its **Actions** menu and select 
 
 Your own limits are in the window, next to the balance: how much one credit may be, and how much you gave today. A credit cannot be more than the wallet has room for.
 
-A credit you gave cannot be undone, so check the name and the email first. The only way to empty a wallet is to [settle all of it](#settle-credit-before-an-account-is-deleted), with the customer's agreement.
+Check the name and the email first. If a credit was wrong, you can [take back](#take-back-a-wrong-credit) only what the customer has not spent yet.
+
+## Take back a wrong credit
+
+Use this when a credit went to the wrong customer, had the wrong amount, was given twice, or should not have been given.
+
+1. Find the credit in the list. The tab **All** shows everything.
+2. Open its **Actions** menu and select **Take back credit…**. The item shows only when something is left to take back and no other request waits for this customer.
+3. The window shows what was **Given**, what was **Taken back before** and what is **Left**. Write the **Amount**, all of it or a part.
+4. Choose the **Reason**. A **Support ticket** is optional. Never write a name, a phone number or an email in it.
+5. Select **Take back** and enter your two-step code.
+
+The credit leaves the wallet at once. Nothing is deleted: the record of the credit stays, the row says how much was taken back, and **Details…** shows **Taken back** and **Left**.
+
+- **What you cannot take back:** credit the customer spent, credit on hold for an order, credit that ended, and credit an admin did not give, such as cashback.
+- **Above your limit:** the button says **Ask to take back**, and a second admin must approve. Until then the customer can still spend the credit. The limits are the two for [giving credit](/admin/settings/customer-wallet/). Several parts of one credit count together, so splitting it does not avoid the second admin. Your settlements of the day count too.
+- **What the customer sees:** the line **Store credit taken back** with the amount in their wallet activity. They do not see the reason, the ticket or your name, and they get no email. Tell them yourself when it matters.
+
+Do not use this to empty a wallet before an account is deleted. For that, [settle the credit](#settle-credit-before-an-account-is-deleted) with the customer's agreement.
 
 ## Approve or reject a request
 
@@ -66,22 +99,26 @@ An account cannot be deleted while its wallet holds store credit. The customer s
    - **Credit from refunds** is the customer's own money. Choose **I have paid it back to the customer** and write the **Payment reference**, or choose **The customer gives it up**. Then they lose that money.
 5. Write the **Support ticket**, tick that the customer agreed, select **Settle** and enter your two-step code.
 
-When the amount is above your limit, the button says **Ask to settle** and the window answers **Sent for approval**. Nothing is settled until a second admin approves it. Until then the credit stays in the wallet and the customer can still spend it. The limits are the two for [giving credit](/admin/settings/customer-wallet/): one for the credit from refunds, one for all you settle in a day. The window can also answer this when the amount is small, because your earlier settlements of the day count.
+When the amount is above your limit, the button says **Ask to settle** and the window answers **Sent for approval**. Nothing is settled until a second admin approves it. Until then the credit stays in the wallet and the customer can still spend it. The limits are the two for [giving credit](/admin/settings/customer-wallet/): one for the credit from refunds, one for all you settle in a day. The window can also answer this when the amount is small, because your earlier settlements and take-backs of the day count.
 
 The customer sees **Store credit settled with you** in their activity. They also get an email with the amounts. A deletion that was waiting for the credit goes on by itself once its waiting period is over, but never within 24 hours of settling, so that the email still arrives. If your own attempt to delete the account was refused, start it again after settling. If the customer gets new credit before that, such as cashback, settle again.
 
 Never write a card or bank account number, a name, a phone number or an email in the payment reference or the ticket field: both are kept after the account is deleted.
 
-## Approve or reject a settlement
+## Approve or reject a settlement or a take-back
 
-While a settlement waits, **Store credit** shows a message with the number and the link **See settlements**. The page **Settlements to approve** lists them, the oldest first.
+While a request waits, **Store credit** shows a message with the number and the link **See requests**. The page **Store credit to remove** lists them, the oldest first. The column **Type** says whether it is a **Settlement** or a **Take-back**.
+
+For a settlement:
 
 1. Open the ticket and check that the customer agreed.
 2. If the money was paid back, find the payment by its **Payment reference**. Check the amount, and that it went to this customer. Mondapac cannot check this for you.
 3. To approve, open the **Actions** menu, select **Approve…**, type the settlement ID the window shows, select **Approve settlement** and enter your two-step code. The credit is removed at once, and the customer gets the email.
 4. To reject, select **Reject…**, choose a reason, select **Reject settlement** and enter your code. The credit stays in the wallet. If the money was already paid back, the customer now has it twice, so tell the admin who asked.
 
-You cannot decide a settlement you asked for. One that nobody decides in time expires, and the credit stays.
+For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. Then type the request ID, select **Approve take-back** and enter your code. To say no, use **Reject…**.
+
+You cannot decide a request you made yourself. One that nobody decides in time expires, and the credit stays.
 
 ## Find a credit
 
@@ -105,7 +142,8 @@ To get a file, tick rows, or select all that match, and choose **Bulk action**, 
 | Find the customer by name in **Give credit**, and open the customer's page | `customers.customers.view` |
 | Give credit | `wallet.credit.issue` |
 | Approve and reject | `wallet.credit.approve` |
-| Approve and reject a settlement | `wallet.credit.approve`, with `wallet.credit.view` |
+| Approve and reject a settlement or a take-back | `wallet.credit.approve`, with `wallet.credit.view` |
+| Take back a wrong credit | `wallet.credit.settle`, with `wallet.credit.view` |
 | Settle the credit of a customer, on the customer's page | `wallet.credit.settle`, with `wallet.credit.view` and `customers.customers.view` |
 
 Without the permission to give credit, the **Actions** menu has **Customer's balance…** instead. It shows the balance and changes nothing.
@@ -129,5 +167,7 @@ An order of Omar arrived two days late. Sara opens **Store credit**, selects **G
 | "The customer's balance changed after this was asked for" | The customer got or used credit while the settlement waited | Reject the settlement with the reason **Wrong details** and tell the admin who asked. They ask again with the new amounts |
 | "This customer's account is disabled or gone, so nothing was settled." | The customer would not get the email about it | Reject the settlement, or enable the account first |
 | "This payment reference was already used for another settlement." | One payment can be named only once | Check the reference in your payment service |
-| "A settlement for this customer already waits for a second admin." | Somebody asked for it already | Open **See settlements** on the page **Store credit** |
+| "Another request for this customer already waits for a second admin." | Somebody asked to settle or take back credit of this customer already | Open **See requests** on the page **Store credit** |
+| "The credit left has changed, so nothing was taken back." | The customer spent some of it in the meantime | The window shows the new amount. Write it again and confirm |
+| "We could not confirm this. Select Take back again" | The answer did not arrive | Select the button again in the same window. The same credit is never taken back twice |
 | "This customer's wallet is not active" | The wallet was frozen or closed | Ask a Platform Administrator |

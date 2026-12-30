@@ -3,6 +3,12 @@ import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { FleetSelectionPanel } from '../../../../src/fleet-selection/fleet-selection-panel.tsx';
 import {
+  COURIERS_MANAGE_PERMISSION,
+  COURIERS_PATH,
+  COURIERS_VIEW_PERMISSION,
+  courierSwitchesOf,
+} from '../../../../src/fleet-selection/couriers.ts';
+import {
   FLEET_MANAGE_PERMISSION,
   FLEET_SELECTION_PATH,
   FLEET_VIEW_PERMISSION,
@@ -44,7 +50,12 @@ export default async function FleetSelectionPage() {
       />,
     );
   }
-  const read = await serverGet<Selection>(FLEET_SELECTION_PATH);
+  // The couriers' switches are for the people of the Connections page; without an answer the page
+  // shows the rest.
+  const [read, switches] = await Promise.all([
+    serverGet<Selection>(FLEET_SELECTION_PATH),
+    permissionKeys.includes(COURIERS_VIEW_PERMISSION) ? serverGet<unknown>(COURIERS_PATH) : null,
+  ]);
   if (read.kind === 'signed-out') redirect('/session-ended');
   if (read.kind !== 'ok') {
     return shell(
@@ -61,6 +72,8 @@ export default async function FleetSelectionPage() {
   return shell(
     <FleetSelectionPanel
       initial={read.body}
+      couriers={switches?.kind === 'ok' ? courierSwitchesOf(switches.body) : null}
+      canSwitchCouriers={permissionKeys.includes(COURIERS_MANAGE_PERMISSION)}
       canManage={permissionKeys.includes(FLEET_MANAGE_PERMISSION)}
       csrfToken={csrfToken}
     />,

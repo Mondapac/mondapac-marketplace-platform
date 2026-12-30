@@ -55,8 +55,30 @@ export interface CreditListFilter {
   readonly maxAmount: bigint | null;
 }
 
-export const CREDIT_ROW_ACTIONS = ['open', 'approve', 'reject'] as const;
+export const CREDIT_ROW_ACTIONS = ['open', 'approve', 'reject', 'take-back'] as const;
 export type CreditRowAction = (typeof CREDIT_ROW_ACTIONS)[number];
+
+/** How a credit stands now: null `left` for one that was not given. */
+export interface CreditStanding {
+  /** Not spent, not set aside for an order and not expired. */
+  readonly left: bigint | null;
+  readonly takenBack: bigint;
+  /** A request about this customer's credit waits for a second admin. */
+  readonly requestWaits: boolean;
+}
+
+export const NOT_GIVEN: CreditStanding = { left: null, takenBack: 0n, requestWaits: false };
+
+/** The three figures above the list, for the whole Market. */
+export interface CreditSummary {
+  /** All that customers hold, from every source, with what is set aside for orders. */
+  readonly owed: bigint;
+  /** Promotional credit whose last day comes before the end of the window. */
+  readonly expiresSoon: bigint;
+  /** Credit asked for that waits for a second admin and can still be decided. */
+  readonly waiting: bigint;
+  readonly waitingCount: number;
+}
 
 /** The Market's requests per status, whatever the filter: the counts of the views. */
 export type CreditStatusCounts = Readonly<Record<AdminCreditStatus, number>>;
@@ -83,5 +105,7 @@ export const CREDIT_EXPORT_COLUMNS = [
   'decided',
   'decision-reason',
   'journal',
+  'left',
+  'taken-back',
 ] as const;
 export type CreditExportColumn = (typeof CREDIT_EXPORT_COLUMNS)[number];

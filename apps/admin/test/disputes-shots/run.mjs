@@ -30,23 +30,32 @@ const server = createServer((req, res) => {
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
 const browser = await chromium.launch();
+// The page of each picture; `ONLY=case,pack` takes just those.
+const PAGES = { list: '', filter: '', case: '?page=case', owner: '?page=case', pack: '?page=pack' };
+const only = process.env.ONLY?.split(',') ?? Object.keys(PAGES);
+const READY = { case: 'Owner and notes', owner: 'Owner and notes', pack: 'Order and receipt' };
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const name of ['list', 'filter']) {
+    for (const name of only) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/`);
+      await page.goto(`http://localhost:${port}/${PAGES[name]}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('table').waitFor();
+      if (READY[name] === undefined) await page.getByRole('table').waitFor();
+      else await page.getByRole('heading', { name: READY[name] }).waitFor();
       if (name === 'filter') {
         await page.getByRole('button', { name: /^Filter/ }).click();
+        await page.getByRole('dialog').waitFor();
+      }
+      if (name === 'owner') {
+        await page.getByRole('button', { name: 'Change…' }).click();
         await page.getByRole('dialog').waitFor();
       }
       await page.waitForTimeout(300);
@@ -61,6 +70,13 @@ for (const scheme of ['light', 'dark']) {
       await ctx.close();
     }
   }
+}
+// The pack as the browser prints it (what an admin saves and submits).
+if (only.includes('pack')) {
+  const page = await browser.newPage();
+  await page.goto(`http://localhost:${port}/?page=pack`);
+  await page.getByRole('heading', { name: 'Order and receipt' }).waitFor();
+  await page.pdf({ path: join(out, 'pack.pdf'), format: 'A4', printBackground: true });
 }
 await browser.close();
 server.close();

@@ -144,8 +144,8 @@ describe('the fleet selection page', () => {
     expect(screen.getByText('Lowest quote wins. A tie goes to Mondapac Drive.')).toBeTruthy();
     expect(screen.getAllByText('Not active for any method').length).toBeGreaterThan(0);
     expect(screen.getByRole('heading', { name: 'Mondapac Drive' })).toBeTruthy();
-    expect(screen.getByText('On in this Market')).toBeTruthy();
-    expect(screen.getAllByText('Off in this Market')[0]).toBeTruthy();
+    expect(screen.getByText('Can take orders')).toBeTruthy();
+    expect(screen.getAllByText('Takes no orders now')[0]).toBeTruthy();
     expect(screen.getByText(/set for now/)).toBeTruthy();
     expect(screen.getAllByText('Not set. The router uses 50.')[0]).toBeTruthy();
   });
@@ -412,7 +412,7 @@ describe('the fleet selection page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Remove Uber Direct' }));
     await agree();
     fireEvent.click(
-      screen.getByRole('button', { name: 'Add Australia Post (off in this Market)' }),
+      screen.getByRole('button', { name: 'Add Australia Post (takes no orders now)' }),
     );
     fireEvent.click(screen.getByRole('button', { name: 'Save model' }));
 
@@ -589,7 +589,7 @@ describe('the review changes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New model' }));
     fireEvent.change(screen.getByLabelText('Kind'), { target: { value: 'fixed_priority' } });
     expect(
-      screen.getByRole('button', { name: 'Add Australia Post (off in this Market)' }),
+      screen.getByRole('button', { name: 'Add Australia Post (takes no orders now)' }),
     ).toBeTruthy();
   });
 

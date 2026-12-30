@@ -29,6 +29,9 @@ export const EXCLUSIVE_COMMISSION_CHANGED = 'seller.exclusive-commission-changed
 export const PAYOUT_SETTING_CHANGED = 'seller.payout-setting-changed';
 /** The deadline to contact us about a payment dispute is another for new disputes (`change`). */
 export const DISPUTE_DEADLINE_CHANGED = 'seller.dispute-deadline-changed';
+/** A payment of the seller's order was disputed, and an admin's reminder to help: the order ids. */
+export const ORDER_DISPUTED = 'seller.order-disputed';
+export const ORDER_DISPUTE_REMINDER = 'seller.order-dispute-reminder';
 export const ACCESS_CHANGED = 'seller.access-changed';
 /** An admin approved or turned down the store's business activity change request. */
 export const ACTIVITY_REQUEST_DECIDED = 'seller.activity-request-decided';

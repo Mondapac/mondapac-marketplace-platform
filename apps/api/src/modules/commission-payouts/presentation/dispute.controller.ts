@@ -35,6 +35,7 @@ import {
   DISPUTE_EXPORT_COLUMNS,
   DISPUTE_LIST_VIEWS,
   DISPUTE_MONEY_STATES,
+  DISPUTE_OWNER_FILTERS,
   DISPUTE_SORT_KEYS,
 } from '../domain/admin-dispute-list';
 import { DISPUTE_BUCKETS, DISPUTE_STATUSES } from '../domain/dispute';
@@ -85,6 +86,12 @@ const SELECTOR_QUERIES = [
   { name: 'maxAmount', required: false, description: 'Disputed amount, minor units.' },
   { name: 'sort', required: false, enum: DISPUTE_SORT_KEYS },
   { name: 'direction', required: false, enum: ['asc', 'desc'] },
+  {
+    name: 'owner',
+    required: false,
+    enum: DISPUTE_OWNER_FILTERS,
+    description: 'me: the cases the caller looks after; none: the cases nobody looks after.',
+  },
 ] as const;
 
 function logRoute(logger: Logger, msg: string, context: CallContext, outcome: string): void {
@@ -148,6 +155,7 @@ export class AdminDisputesController {
   @ApiQuery(SELECTOR_QUERIES[10])
   @ApiQuery(SELECTOR_QUERIES[11])
   @ApiQuery(SELECTOR_QUERIES[12])
+  @ApiQuery(SELECTOR_QUERIES[13])
   @ApiQuery({
     name: 'page',
     required: false,
@@ -208,6 +216,7 @@ export class AdminDisputesController {
   @ApiQuery(SELECTOR_QUERIES[10])
   @ApiQuery(SELECTOR_QUERIES[11])
   @ApiQuery(SELECTOR_QUERIES[12])
+  @ApiQuery(SELECTOR_QUERIES[13])
   @ApiOkResponse({ description: 'disputes-<date>.csv or disputes-<date>.xlsx, as an attachment' })
   @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed (details.fields)' })
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })

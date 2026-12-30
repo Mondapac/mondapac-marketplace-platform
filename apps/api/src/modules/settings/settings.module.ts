@@ -69,6 +69,10 @@ import { ReadMonthlyRevenueTarget } from './application/use-cases/read-monthly-r
 import { ViewMonthlyRevenueTargetSetting } from './application/use-cases/view-monthly-revenue-target-setting.use-case';
 import { LiveBusinessRegisterSwitch } from '../../platform/market-config/business-register-switch';
 import { FollowedBusinessRegisterSwitch } from './application/business-register-switch';
+import { LiveCourierSwitches } from '../../platform/market-config/courier-switches';
+import { FollowedCourierSwitches } from './application/courier-switches';
+import { ChangeCourierSwitches } from './application/use-cases/change-courier-switches.use-case';
+import { ViewCourierSwitches } from './application/use-cases/view-courier-switches.use-case';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { SELLER_SIGN_UP_SWITCH_SOURCE } from '../../platform/market-config/seller-sign-up-switch';
 import { ViewAiSettings } from './application/use-cases/view-ai-settings.use-case';
@@ -451,6 +455,38 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           (market) => followed.follow(market),
         ),
     })),
+    // The couriers' switches: with no row what the Market's config says.
+    {
+      provide: FollowedCourierSwitches,
+      inject: [UNIT_OF_WORK, MARKET_SETTING_REPOSITORY, LiveCourierSwitches, HostedMarketContexts],
+      useFactory: (
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+        live: LiveCourierSwitches,
+        hosted: HostedMarketContexts,
+      ) =>
+        new FollowedCourierSwitches(
+          { unitOfWork, settings },
+          live,
+          hosted,
+          new Logger(FollowedCourierSwitches.name),
+        ),
+    },
+    ...[ViewCourierSwitches, ChangeCourierSwitches].map((type): FactoryProvider => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        LiveCourierSwitches,
+        FollowedCourierSwitches,
+        ...PORTS.map(([, token]) => token),
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        live: LiveCourierSwitches,
+        followed: FollowedCourierSwitches,
+        ...values: unknown[]
+      ) => new type(gate, dependenciesOf(values), live, (market) => followed.follow(market)),
+    })),
     // The Tax settings page (tax section PR 1.1) and what the owners of a sensitive tax change ask.
     {
       provide: SECOND_ADMINS,
@@ -622,6 +658,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ConnectionTester,
         CONNECTION_TEST_LIMIT,
         LiveBusinessRegisterSwitch,
+        LiveCourierSwitches,
         LiveMailSendingSwitch,
         APP_CONFIG,
         AI_GATEWAY_CONTROLS,
@@ -642,6 +679,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         tester: ConnectionTester,
         testLimit: ConnectionTestLimit,
         register: LiveBusinessRegisterSwitch,
+        couriers: LiveCourierSwitches,
         mailSending: LiveMailSendingSwitch,
         config: AppConfig,
         ai: AiGatewayControls,
@@ -670,7 +708,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             ['claude-anthropic', reached('anthropic-api')],
             ['mondapac-intelligence', reached('in-house-http')],
             [MAIL_SENDING_CONNECTION, ({ market }) => mailSending.isOn(market.marketId)],
-            ...[...connectionSwitches(markets, register)].map(
+            ...[...connectionSwitches(couriers, register)].map(
               ([service, isOn]): [string, ConnectionSwitch] => [
                 service,
                 ({ market }) => isOn(market),

@@ -64,7 +64,7 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
     UBER_DIRECT_WEBHOOK_SECRET: forAll(SECRET),
   };
 
-  /** `fleetOn`: a scripted Uber gateway that is on; false keeps the real one, off by Market config. */
+  /** `fleetOn`: a scripted Uber gateway that is on; false keeps the real one, switched off. */
   const start = async (env: Record<string, string> = secrets, fleetOn = true) => {
     bookings = new MemoryBookings();
     written = [];
@@ -107,6 +107,7 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
               {
                 fleet: 'uber_direct',
                 capabilities: () => ({ fleet: 'uber_direct' }) as FleetCapabilities,
+                reachable: () => true,
               } as never,
             ]),
           );
@@ -245,8 +246,8 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
     expect(res.body).toEqual({ statusCode: 404, code: 'shipping.fleet-off' });
   });
 
-  it('answers 404 when Uber Direct is off for the Market (the default), whatever is sent', async () => {
-    await start(secrets, false);
+  it('answers 404 when the Market has no keys of Uber Direct, whatever is sent', async () => {
+    await start({}, false);
     const body = bodyOf('pickup');
 
     for (const res of [await post(body), await post(body, 'garbage'), await post(body, null)]) {
@@ -258,8 +259,14 @@ describe.each(TEST_MARKETS)('Uber Direct webhook over HTTP in market %s', (code)
     expect(progress()).toBe('booked');
   });
 
-  it('is throttled by the default per-origin limit, then answers 429 with our code', async () => {
+  it('still counts a message while Uber Direct is switched off (the default): a delivery on its way', async () => {
     await start(secrets, false);
+    expect((await post(bodyOf('pickup'))).status).toBe(200);
+    expect((await post(bodyOf('pickup', 2), 'garbage')).status).toBe(401);
+  });
+
+  it('is throttled by the default per-origin limit, then answers 429 with our code', async () => {
+    await start({}, false);
     const body = bodyOf('pickup');
     const limit = DEFAULT_LIMIT[code];
     for (let sent = 0; sent < limit; sent += 1) {
