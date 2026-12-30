@@ -1,3 +1,4 @@
+import { MarketCommissionReader } from '../../src/modules/commission-payouts/application/market-commission-reader';
 import { Logger } from '@nestjs/common';
 import { money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, Result } from '@mondapac/shared-kernel';
@@ -95,10 +96,15 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
     versions = new PrismaMarketCommissionRepository(db.service);
     preview = new PrismaCommissionPreviewReader(db.service);
     const payoutTerms = new ConfigPayoutTermsPolicy(markets);
+    // Other specs plan and start changes of single sellers in the same database: only the Market's own
+    // changes count here. What a seller's waiting change does to one is in the unit spec.
     const sellerSettings = new PrismaSellerSettingRepository(db.service);
+    sellerSettings.waiting = () => Promise.resolve([]);
+    sellerSettings.startedUnrecorded = () => Promise.resolve([]);
     deps = {
       unitOfWork: db.unitOfWork,
       versions,
+      marketCommission: new MarketCommissionReader(policy, versions),
       policy,
       payoutTerms,
       sellerSettings,
@@ -243,11 +249,7 @@ describe.each(TEST_MARKETS)('a change of the commission in market %s (database)'
         [id],
       ),
     );
-    // Other specs start changes of single sellers in the same database: only the Market's count here.
-    const none = Object.create(deps.sellerSettings) as typeof deps.sellerSettings;
-    none.startedUnrecorded = () => Promise.resolve([]);
-    const own = { ...deps, sellerSettings: none };
-    const run = () => new RecordMarketCommissionStarts(gate, own).execute(system, {});
+    const run = () => new RecordMarketCommissionStarts(gate, deps).execute(system, {});
     const runs = await Promise.all([run(), run(), run()]);
     const recorded = runs.map((result) => (result.ok ? result.value.recorded : -1));
     expect(recorded.reduce((sum, count) => sum + count, 0)).toBe(1);

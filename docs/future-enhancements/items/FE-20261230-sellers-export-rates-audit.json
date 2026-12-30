@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-sellers-export-rates-audit",
+  "area": "orders",
+  "title": "Sellers export: record who downloaded the own commission rates",
+  "desc": "An export of the Sellers list with the commission rate column holds the agreed rates of up to 10,000 sellers. The permission is checked, but no audit record says who downloaded it. Write one when that column is chosen.",
+  "src": "docs/design/domain/commission-payouts.md 4.18 (review of commission settings PR 5, Hassan)",
+  "date": "2026-12-30",
+  "trig": "The first seller with a rate of its own on a real Market",
+  "prio": "متوسط",
+  "status": "موکول"
+}

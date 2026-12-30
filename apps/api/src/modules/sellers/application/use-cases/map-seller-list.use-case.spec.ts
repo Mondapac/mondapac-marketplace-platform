@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { Temporal } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -71,6 +71,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
     const audit = new RecordingAudit();
     const state = { auditFails: false, checks: [] as OpenTaxCheck[] };
     const units: string[] = [];
+    const ownRates = new Map<Id<'Seller'>, number>();
     const unitOfWork: UnitOfWork = {
       run: (_market, work, options) => {
         units.push(options?.readOnly === true ? 'read-only' : 'writes');
@@ -103,6 +104,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
       clock,
       areaNames: { edited: () => Promise.resolve(new Map()), forget: () => {} },
       statusProbe: new SellerStatusViewProbe(gate),
+      ownRates: { of: () => Promise.resolve(ok(new Map(ownRates))) },
       sheetWriter: new ExceljsSheetWriter(),
       detailsProbe: new BusinessDetailsViewProbe(gate),
       taxCheckProbe: new TaxCheckViewProbe(gate),
@@ -159,6 +161,7 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
     return {
       add,
       state,
+      ownRates,
       units,
       audit,
       list: (over: Partial<MapSellerListInput>) => list.execute(admin, input(over)),
@@ -200,6 +203,15 @@ describe.each(TEST_MARKET_IDS)('the Sellers list by the seller map in market %s'
     expect(namesOf(await t.list({ sellerIds: [] }))).toEqual([]);
     expect(t.opened()).toEqual([]);
     expect(new Set(t.units)).toEqual(new Set(['read-only']));
+  });
+
+  it('keeps both limits and the record of a postcode with the own rate filter', async () => {
+    const t = setUp();
+    const [inside, plain, outside] = [t.add('Inside'), t.add('Plain'), t.add('Outside')];
+    t.ownRates.set(inside, 1200).set(outside, 900);
+    const asked = { sellerIds: [inside, plain], postcode, list: { ownRate: true } };
+    expect(namesOf(await t.list(asked))).toEqual(['Inside']);
+    expect(t.opened()).toEqual([record(1)]);
   });
 
   it('keeps the tax check behind its own key, and inside the limit', async () => {

@@ -70,6 +70,7 @@ const storedValue = (value: MarketCommissionValue) => {
 const dated = <T>(row: Row, valueOf: (row: Row) => T): DatedValue<T> => ({
   startsAt: row.startsAt === null ? null : toInstant(row.startsAt),
   value: valueOf(row),
+  decidedAt: toInstant(row.createdAt),
 });
 
 function toVersion(row: Row): MarketCommissionVersion {
@@ -120,7 +121,7 @@ export class PrismaMarketCommissionRepository implements MarketCommissionReposit
         cancelledAt: null,
         setting: { in: [...PAYOUT_SETTINGS] },
       },
-      select: { setting: true, startsAt: true, number: true },
+      select: { setting: true, startsAt: true, number: true, createdAt: true },
     });
     return datedNumbers(rows, (index) => numberOf(rows[index]!));
   }

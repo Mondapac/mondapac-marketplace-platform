@@ -55,10 +55,6 @@ import {
 import { PrismaCommissionRewardRepository } from './prisma-commission-reward.repository';
 import { SELLER_DIRECTORY, type SellerDirectory } from '../application/ports/seller-directory';
 import {
-  SELLER_RATE_REPOSITORY,
-  type SellerRateRepository,
-} from '../application/ports/seller-rate.repository';
-import {
   ELIGIBILITY_ANCHOR_REPOSITORY,
   type EligibilityAnchorRepository,
 } from '../application/ports/eligibility-anchor.repository';
@@ -182,7 +178,6 @@ import { PrismaPayoutHoldRepository } from './prisma-payout-hold.repository';
 import { PrismaSellerSettingRepository } from './prisma-seller-setting.repository';
 import { PrismaMarketCommissionRepository } from './prisma-market-commission.repository';
 import { PrismaLedgerRepository } from './prisma-ledger.repository';
-import { PrismaSellerRateRepository } from './prisma-seller-rate.repository';
 import { SellersSellerDirectory } from './sellers-seller-directory';
 
 /** Binds the ports of commission-payouts. Only this layer may reach `PrismaService`. */
@@ -209,12 +204,6 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): MoneyToSellersReader =>
       new PrismaMoneyToSellersReader(prisma),
-  },
-  {
-    provide: SELLER_RATE_REPOSITORY,
-    inject: [PrismaService],
-    useFactory: (prisma: PrismaService): SellerRateRepository =>
-      new PrismaSellerRateRepository(prisma),
   },
   {
     provide: LEDGER_REPOSITORY,

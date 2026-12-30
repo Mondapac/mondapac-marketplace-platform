@@ -29,6 +29,7 @@ import {
   COMMISSION_PAYOUTS_MARKET_COMMISSION_MANAGE,
   COMMISSION_PAYOUTS_PAYOUT_HOLD_RELEASE,
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
+  COMMISSION_PAYOUTS_RATE_EDIT,
 } from '../../commission-payouts';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../../reviews';
 import { PRICING_PRICE_HOLD_DECIDE, PRICING_PRICE_VIEW } from '../../pricing';
@@ -111,6 +112,7 @@ import {
   SELLER_PAYOUT_SETTING_CHANGED,
   SELLER_DISPUTE_DEADLINE_CHANGED,
   ADMIN_COMMISSION_CHANGE,
+  ADMIN_SELLER_RATE_CHANGE,
   ADMIN_SELLER_SETTING_CHANGE,
   SELLER_REVIEW_POSTED,
   SELLER_REVIEW_HIDDEN,
@@ -287,6 +289,10 @@ const ADMIN_KIND_ACCESS: Readonly<Record<AdminNoticeKind, AccessDeclaration>> = 
   [ADMIN_SELLER_SETTING_CHANGE]: {
     name: 'notifications.see-admin-seller-setting-notices',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key] },
+  },
+  [ADMIN_SELLER_RATE_CHANGE]: {
+    name: 'notifications.see-admin-seller-rate-notices',
+    rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_RATE_EDIT.key] },
   },
   [ADMIN_SELLER_CERTIFICATE_SUBMITTED]: {
     name: 'notifications.see-admin-certificate-notices',

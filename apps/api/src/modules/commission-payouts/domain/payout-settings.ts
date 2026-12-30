@@ -252,9 +252,3 @@ export function effectiveSteps({
   }
   return steps;
 }
-
-export const sellerChangeDirection = (
-  setting: PayoutSetting,
-  steps: readonly EffectiveStep[],
-): ChangeDirection =>
-  strictest(steps.map(({ before, after }) => payoutDirection(setting, before, after)));

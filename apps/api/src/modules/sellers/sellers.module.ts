@@ -250,6 +250,10 @@ import { ReviewRegisterRelookup } from './application/use-cases/review-register-
 import { PurgeExpired } from './application/use-cases/purge-expired.use-case';
 import { SweepOrphanStoreImageFiles } from './application/use-cases/sweep-orphan-store-image-files.use-case';
 import { SellerList } from './application/use-cases/list.use-case';
+import {
+  OWN_COMMISSION_RATES,
+  type OwnCommissionRates,
+} from './application/ports/own-commission-rates';
 import type { SellerSuperListDependencies } from './application/seller-super-list-flow';
 import { SellerListExport } from './application/use-cases/seller-list-export.use-case';
 import { SellerListQuery } from './application/use-cases/seller-list-query.use-case';
@@ -1818,6 +1822,7 @@ const REVIEW_DECISION_PORTS = {
         PORT.healthStore,
         PORT.clock,
         PORT.areaNames,
+        OWN_COMMISSION_RATES,
         SellerStatusViewProbe,
         TaxCheckViewProbe,
         PORT.taxChecks,
@@ -1831,6 +1836,7 @@ const REVIEW_DECISION_PORTS = {
         healthStore: SellerSuperListDependencies['healthStore'],
         clock: SellerSuperListDependencies['clock'],
         areaNames: SellerSuperListDependencies['areaNames'],
+        ownRates: OwnCommissionRates,
         statusProbe: SellerStatusViewProbe,
         taxCheckProbe: TaxCheckViewProbe,
         taxChecks: SellerSuperListDependencies['taxChecks'],
@@ -1843,6 +1849,7 @@ const REVIEW_DECISION_PORTS = {
           healthStore,
           clock,
           areaNames,
+          ownRates,
           statusProbe,
           taxCheckProbe,
           taxChecks,
@@ -1869,6 +1876,7 @@ const REVIEW_DECISION_PORTS = {
         PORT.areaNames,
         PORT.addressFormats,
         PORT.audit,
+        OWN_COMMISSION_RATES,
         SellerStatusViewProbe,
         BusinessDetailsViewProbe,
         TaxCheckViewProbe,
@@ -1885,6 +1893,7 @@ const REVIEW_DECISION_PORTS = {
         areaNames: MapSellerListDependencies['areaNames'],
         addressFormats: MapSellerListDependencies['addressFormats'],
         audit: MapSellerListDependencies['audit'],
+        ownRates: OwnCommissionRates,
         statusProbe: SellerStatusViewProbe,
         detailsProbe: BusinessDetailsViewProbe,
         taxCheckProbe: TaxCheckViewProbe,
@@ -1900,6 +1909,7 @@ const REVIEW_DECISION_PORTS = {
           areaNames,
           addressFormats,
           audit,
+          ownRates,
           statusProbe,
           detailsProbe,
           taxCheckProbe,
@@ -2929,6 +2939,8 @@ const REVIEW_DECISION_PORTS = {
     SELLERS_BUSINESS_MATCH_FACADE,
     SELLERS_FACADE,
     SELLER_PLACED_ORDERS,
+    // Bound to commission-payouts by SellerOwnRatesModule.
+    OWN_COMMISSION_RATES,
     // Bound to tax by SellerTaxTopicsModule.
     UNREGISTERED_SELLERS_TOPIC,
     SELLER_DRAFT_WORK,

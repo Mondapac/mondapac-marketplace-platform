@@ -220,6 +220,11 @@ import { MarketDraftingSwitch } from './market-drafting-switch';
 import { MarketConfigBuyingGatePolicy } from './market-config-buying-gate-policy';
 import { PrismaBuyingGateReader } from './prisma-buying-gate.reader';
 import { PrismaBuyingGateStateRepository } from './prisma-buying-gate-states.repository';
+import { LateBoundOwnCommissionRates } from './late-bound-own-commission-rates';
+import {
+  OWN_COMMISSION_RATES,
+  type OwnCommissionRates,
+} from '../application/ports/own-commission-rates';
 import { LateBoundUnregisteredSellersTopic } from './late-bound-unregistered-sellers-topic';
 import {
   ABANDONED_APPLICATION_STORE,
@@ -683,6 +688,11 @@ export const sellerProviders: readonly FactoryProvider[] = [
     inject: [MarketRegistry],
     useFactory: (markets: MarketRegistry): BuyingGatePolicy =>
       new MarketConfigBuyingGatePolicy(markets),
+  },
+  // Bound to commission-payouts at start by SellerOwnRatesModule.
+  {
+    provide: OWN_COMMISSION_RATES,
+    useFactory: (): OwnCommissionRates => new LateBoundOwnCommissionRates(),
   },
   // Bound to tax at start by SellerTaxTopicsModule.
   {

@@ -1,5 +1,4 @@
 import { ApiProperty } from '@nestjs/swagger';
-import type { RateView } from '../application/use-cases/view-commission-rate.use-case';
 import { LEDGER_KINDS } from '../domain/ledger';
 import { HOLD_REASONS, RELEASE_REASONS, ADMIN_HOLD_REASONS } from '../domain/payout-hold';
 import type { PayoutHoldView } from '../application/use-cases/place-payout-hold.use-case';
@@ -10,43 +9,6 @@ import type { SellerLedgerPage } from '../application/use-cases/view-seller-ledg
 import { HOLD_ROW_ACTIONS, LEDGER_ROW_ACTIONS } from '../domain/seller-page-lists';
 
 // Bodies of the commission-payouts routes. Ids, basis points and minor-unit strings only.
-
-export const NOTE_DESCRIPTION =
-  "The admin's note for the reviewer, 1 to 500 characters; required while the Market reviews " +
-  'area money in Admin Inbox › System requests (else 400 on note), ignored otherwise.';
-
-export class CommissionRateBody {
-  @ApiProperty({ format: 'uuid' }) sellerId!: string;
-  @ApiProperty({ description: 'The rate in force, in basis points (1500 = 15 %).' })
-  rateBps!: number;
-  @ApiProperty({
-    enum: ['seller', 'market'],
-    description: "The seller's own rate or the Market's.",
-  })
-  source!: string;
-  @ApiProperty({ description: 'The Market rate, in basis points.' }) marketRateBps!: number;
-}
-
-/** The System requests review a change opened (Admin Inbox › System requests, area money). */
-export class ReviewRequestRef {
-  @ApiProperty({ format: 'uuid' }) id!: string;
-  @ApiProperty({ description: 'Shown as SR-<number>.' }) number!: number;
-}
-
-const REQUEST_DESCRIPTION =
-  'The review this change opened in Admin Inbox › System requests; null when the Market does ' +
-  'not review area money.';
-
-export class CommissionRateChangeBody extends CommissionRateBody {
-  @ApiProperty({ type: ReviewRequestRef, nullable: true, description: REQUEST_DESCRIPTION })
-  request!: ReviewRequestRef | null;
-}
-
-export class SetCommissionRateRequest {
-  @ApiProperty({ description: 'Basis points, a whole number from 0 to 3000.', example: 1200 })
-  rateBps!: number;
-  @ApiProperty({ required: false, description: NOTE_DESCRIPTION }) note?: string;
-}
 
 class LedgerTotalsBody {
   @ApiProperty({ description: 'Minor units; the goods of paid orders.' }) sales!: string;
@@ -140,23 +102,6 @@ export class LedgerBody {
   entries!: LedgerEntryBody[];
   @ApiProperty({ nullable: true, type: String }) nextCursor!: string | null;
 }
-
-export const rateBody = (view: RateView): CommissionRateBody => ({
-  sellerId: view.sellerId,
-  rateBps: view.rateBps,
-  source: view.source,
-  marketRateBps: view.marketRateBps,
-});
-
-type Requested = { readonly request: { readonly id: string; readonly number: number } | null };
-
-const requestBody = (view: Requested): ReviewRequestRef | null =>
-  view.request === null ? null : { id: view.request.id, number: view.request.number };
-
-export const rateChangeBody = (view: RateView & Requested): CommissionRateChangeBody => ({
-  ...rateBody(view),
-  request: requestBody(view),
-});
 
 export const ledgerBody = (view: LedgerView): LedgerBody => ({
   sellerId: view.sellerId,

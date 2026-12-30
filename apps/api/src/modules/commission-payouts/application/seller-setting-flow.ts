@@ -1,9 +1,9 @@
 import { createHash } from 'node:crypto';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { RecordedRequest, RecordFailure } from '../../system-requests';
-import { COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT } from '../contracts/permissions';
 import { SellerSettingCancelled, SellerSettingScheduled } from '../domain/audit';
+import { exclusiveRateBps, type ExclusiveCommissionRule } from '../domain/commission';
 import { SellerSettingDecided, type MARKET_COMMISSION_DECISIONS } from '../domain/events';
 import { nextStartAfter, valueAt } from '../domain/market-commission';
 import {
@@ -16,15 +16,16 @@ import {
 } from '../domain/market-commission-change';
 import {
   inRange,
-  isPayoutSetting,
-  PAYOUT_SETTINGS,
-  payoutRangeOf,
   type ChangeDirection,
   type EffectiveStep,
   type NumberRange,
-  type PayoutSetting,
 } from '../domain/payout-settings';
-import { judgeSellerChange, type SellerSettingVersion } from '../domain/seller-setting';
+import {
+  exposesToMarket,
+  judgeSellerChange,
+  type SellerSetting,
+  type SellerSettingVersion,
+} from '../domain/seller-setting';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import {
   adminOf,
@@ -36,14 +37,22 @@ import {
   movesPayoutSlots,
   startToken,
 } from './market-commission-flow';
-import { MONEY_REVIEW_AREA, PAYOUT_TERMS_SUBJECT_KIND, reviewedSetting } from './money-review';
+import { MONEY_REVIEW_AREA } from './money-review';
 import { requestRef, sellerIdOf } from './rate-flow';
+import {
+  COMMISSION_RATE_SCOPE,
+  marketCourses,
+  settingIn,
+  type SellerSettingScope,
+} from './seller-setting-scope';
 import { spendStepUp, type StepUpFailure } from './step-up';
 
-// One seller's own payout terms as dated values (ADR-0077; commission and payout settings PR 3), one setting
-// at a time. A change that is worse for the seller waits 30 days and the seller is told; one that is better
-// waits 72 hours, in which another admin can stop it; any other starts at once or on a chosen day. Going
-// back to the Market's value is a change like any other. Every decision is reviewed in System requests.
+// One seller's own payout terms and commission rate as dated values (ADR-0077; commission and payout
+// settings PR 3 and 5), one setting at a time and only those of the caller's group
+// (seller-setting-scope.ts). A change that is worse for the seller waits 30 days and the seller is
+// told; one that is better waits 72 hours, in which another admin can stop it; any other starts at
+// once or on a chosen day. Going back to the Market's value is a change like any other. Every
+// decision is reviewed in System requests.
 
 export type SellerSettingFailure =
   | {
@@ -52,14 +61,17 @@ export type SellerSettingFailure =
     }
   /** Unknown, or another Market's, seller: byte-identical. */
   | { readonly code: 'commission-payouts.seller-not-found' }
-  | { readonly code: 'commission-payouts.terms-unavailable' }
+  | {
+      readonly code: 'commission-payouts.terms-unavailable' | 'commission-payouts.rate-unavailable';
+    }
   /** The setting changed since the admin looked. */
   | { readonly code: 'commission-payouts.version-conflict' }
   /** A change of this setting already waits: cancel it first. */
   | { readonly code: 'commission-payouts.seller-setting-pending' }
   /**
    * What this does to the seller depends on a waiting change of the Market's value that an admin may still
-   * cancel: a longer wait, or telling the seller, could turn out to have been needed.
+   * cancel: a longer wait, or telling the seller, could turn out to have been needed. Or, for a cancel: the
+   * seller would then meet that change with less than the 30 days of notice it is promised.
    */
   | { readonly code: 'commission-payouts.market-change-pending' }
   | { readonly code: 'commission-payouts.seller-setting-not-found' }
@@ -73,7 +85,7 @@ export type SellerSettingFailure =
 const HISTORY_LIMIT = 100;
 
 export interface SellerSettingView {
-  readonly setting: PayoutSetting;
+  readonly setting: SellerSetting;
   readonly range: NumberRange;
   /** Null: the Market's value holds. */
   readonly own: number | null;
@@ -96,7 +108,7 @@ export interface SellerSettingView {
 
 export interface SellerSettingVersionView {
   readonly id: Id<'SellerSettingVersion'>;
-  readonly setting: PayoutSetting;
+  readonly setting: SellerSetting;
   readonly number: number | null;
   readonly startsAt: Temporal.Instant;
   readonly state: 'scheduled' | 'in-force' | 'ended' | 'cancelled';
@@ -110,7 +122,7 @@ export interface SellerSettingVersionView {
   } | null;
 }
 
-export interface SellerPayoutTermsView {
+export interface SellerSettingsView {
   readonly sellerId: Id<'Seller'>;
   readonly now: Temporal.Instant;
   readonly currency: string;
@@ -132,40 +144,43 @@ async function sellerOf(
   return known ? ok(sellerId) : err({ code: 'commission-payouts.seller-not-found' });
 }
 
-const ofSetting = (live: readonly SellerSettingVersion[], setting: PayoutSetting) =>
+const ofSetting = (live: readonly SellerSettingVersion[], setting: SellerSetting) =>
   live.filter((version) => version.setting === setting);
 
 /** The number a seller has of its own now; a version that says "the Market's" is null too. */
 const numberOf = (version: SellerSettingVersion | null): number | null => version?.number ?? null;
 
-/** An admin reads one seller's terms: the own and the Market's value, what waits, and the history. */
-export async function viewSellerPayoutTerms(
+/** An admin reads one seller's settings: the own and the Market's value, what waits, and the history. */
+export async function viewSellerSettings(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   input: { readonly sellerId: unknown },
-): Promise<Result<SellerPayoutTermsView, SellerSettingFailure>> {
+): Promise<Result<SellerSettingsView, SellerSettingFailure>> {
   if (adminOf(context) === null) return denied();
   const seller = await sellerOf(deps, context, input.sellerId);
   if (!seller.ok) return seller;
   const sellerId = seller.value;
   const { market } = context;
   const settings = deps.policy.settings(market);
-  if (settings === null) return err({ code: 'commission-payouts.terms-unavailable' });
+  if (settings === null) return err({ code: scope.unavailable });
   const now = deps.clock.now();
-  return guarded<SellerPayoutTermsView, SellerSettingFailure>(context, async () => {
+  return guarded<SellerSettingsView, SellerSettingFailure>(context, async () => {
     const read = await deps.unitOfWork.run(
       market,
       async () =>
         ok({
-          numbers: await deps.terms.marketNumbers(market),
-          live: await deps.sellerSettings.live(market, sellerId),
-          history: await deps.sellerSettings.history(market, sellerId, HISTORY_LIMIT),
+          courses: await marketCourses(deps, market, scope.settings),
+          live: await deps.sellerSettings.live(market, sellerId, scope.settings),
+          history: await deps.sellerSettings.history(
+            ...([market, sellerId, scope.settings, HISTORY_LIMIT] as const),
+          ),
         }),
       { readOnly: true },
     );
     if (!read.ok) return read;
-    const { numbers, live, history } = read.value;
-    if (numbers === null) return err({ code: 'commission-payouts.terms-unavailable' });
+    const { courses, live, history } = read.value;
+    if (courses === null) return err({ code: scope.unavailable });
     const names = await deps.names.namesOf(
       context,
       history.flatMap(({ scheduledBy, cancelled }) =>
@@ -184,13 +199,12 @@ export async function viewSellerPayoutTerms(
       now,
       currency: settings.currency,
       timeZone: settings.timeZone,
-      settings: PAYOUT_SETTINGS.map((setting) => {
+      settings: scope.settings.map((setting) => {
         const { current, next } = chainAt(ofSetting(live, setting), now);
-        const market = numbers.general[setting];
+        const { values: market, range } = courses(setting);
         const marketStart = nextStartAfter(market, now);
         return {
-          setting,
-          range: payoutRangeOf(setting, numbers.config.minimumMinorCap),
+          ...{ setting, range },
           own: numberOf(current),
           market: valueAt(market, now),
           since: current?.startsAt ?? null,
@@ -229,6 +243,44 @@ export async function viewSellerPayoutTerms(
   });
 }
 
+/** What one seller pays, and what it would pay without a rate of its own. */
+export interface SellerRateView extends Omit<SellerSettingsView, 'settings'> {
+  readonly rateBps: number;
+  readonly source: 'seller' | 'market';
+  readonly marketRateBps: number;
+  /** What the seller pays for a customer who becomes its exclusive one now; null: no lower commission. */
+  readonly exclusive: (ExclusiveCommissionRule & { readonly rateBps: number }) | null;
+  readonly setting: SellerSettingView;
+}
+
+/** An admin reads one seller's commission rate: its own, the general one, what waits, and the history. */
+export async function viewSellerRate(
+  deps: CommissionPayoutsDependencies,
+  context: CallContext,
+  input: { readonly sellerId: unknown },
+): Promise<Result<SellerRateView, SellerSettingFailure>> {
+  const view = await viewSellerSettings(deps, context, COMMISSION_RATE_SCOPE, input);
+  if (!view.ok) return view;
+  const { settings, ...rest } = view.value;
+  const setting = settings[0]!;
+  return guarded<SellerRateView, SellerSettingFailure>(context, async () => {
+    const read = await deps.unitOfWork.run(
+      context.market,
+      async () => ok(await deps.marketCommission.read(context.market)),
+      { readOnly: true },
+    );
+    if (!read.ok) return read;
+    if (read.value === null) return err({ code: 'commission-payouts.rate-unavailable' });
+    const rule = valueAt(read.value.exclusiveRule, rest.now);
+    const rateBps = setting.own ?? setting.market;
+    return ok({
+      ...{ ...rest, setting, rateBps, marketRateBps: setting.market },
+      source: setting.own === null ? 'market' : 'seller',
+      exclusive: rule === null ? null : { ...rule, rateBps: exclusiveRateBps(rateBps, rule) },
+    });
+  });
+}
+
 export interface SellerSettingChangeInput {
   readonly sellerId?: unknown;
   readonly setting?: unknown;
@@ -250,7 +302,7 @@ export interface SellerSettingCancelInput {
 
 export interface PreparedSellerChange {
   readonly sellerId: Id<'Seller'>;
-  readonly setting: PayoutSetting;
+  readonly setting: SellerSetting;
   readonly before: number | null;
   readonly after: number | null;
   /** What the seller really has, at the start and at each planned change of the Market after it. */
@@ -280,42 +332,35 @@ const versionIdOf = (raw: unknown): Id<'SellerSettingVersion'> | null => {
 async function prepareSellerChange(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   sellerId: Id<'Seller'>,
   input: SellerSettingChangeInput,
   now: Temporal.Instant,
 ): Promise<Result<PreparedSellerChange, SellerSettingFailure>> {
   const { market } = context;
-  const { setting, number: after } = input;
-  if (!isPayoutSetting(setting)) return invalid('setting', 'value');
+  const { number: after } = input;
+  const setting = settingIn(scope, input.setting);
+  if (setting === null) return invalid('setting', 'value');
   const settings = deps.policy.settings(market);
-  const numbers = await deps.terms.marketNumbers(market);
-  if (settings === null || numbers === null) {
-    return err({ code: 'commission-payouts.terms-unavailable' });
-  }
-  if (after !== null && !inRange(after, payoutRangeOf(setting, numbers.config.minimumMinorCap))) {
-    return invalid('number', 'range');
-  }
+  const courses = await marketCourses(deps, market, [setting]);
+  if (settings === null || courses === null) return err({ code: scope.unavailable });
+  const general = courses(setting);
+  if (after !== null && !inRange(after, general.range)) return invalid('number', 'range');
   const followsId = input.followsId === null ? null : versionIdOf(input.followsId);
   if (followsId === null && input.followsId !== null) return invalid('followsId', 'format');
   const start = askedStart(input.startsOn, settings.timeZone, now);
   if (!start.ok) return invalid('startsOn', start.error.code);
   const startsAt = start.value;
 
-  const live = await deps.sellerSettings.live(market, sellerId);
-  const { current, next } = chainAt(ofSetting(live, setting), now);
+  const live = await deps.sellerSettings.live(market, sellerId, [setting]);
+  const { current, next } = chainAt(live, now);
   if (next !== null) return err({ code: 'commission-payouts.seller-setting-pending' });
   if ((current?.id ?? null) !== followsId) {
     return err({ code: 'commission-payouts.version-conflict' });
   }
   const before = numberOf(current);
   if (before === after) return invalid('number', 'unchanged');
-  const judged = judgeSellerChange(
-    setting,
-    { before, after },
-    startsAt,
-    numbers.general[setting],
-    now,
-  );
+  const judged = judgeSellerChange(setting, { before, after }, startsAt, general.values, now);
   if (judged === null) return err({ code: 'commission-payouts.market-change-pending' });
   const { steps, direction } = judged;
   const noticeHours = noticeHoursOf(direction);
@@ -338,6 +383,7 @@ async function prepareSellerChange(
 export async function previewSellerSetting(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   input: SellerSettingChangeInput,
 ): Promise<Result<SellerSettingPreview, SellerSettingFailure>> {
   if (adminOf(context) === null) return denied();
@@ -345,11 +391,11 @@ export async function previewSellerSetting(
   if (!seller.ok) return seller;
   const { market } = context;
   const settings = deps.policy.settings(market);
-  if (settings === null) return err({ code: 'commission-payouts.terms-unavailable' });
+  if (settings === null) return err({ code: scope.unavailable });
   return guarded<SellerSettingPreview, SellerSettingFailure>(context, async () => {
     const prepared = await deps.unitOfWork.run<PreparedSellerChange, SellerSettingFailure>(
       market,
-      () => prepareSellerChange(deps, context, seller.value, input, deps.clock.now()),
+      () => prepareSellerChange(deps, context, scope, seller.value, input, deps.clock.now()),
       { readOnly: true },
     );
     if (!prepared.ok) return prepared;
@@ -364,7 +410,7 @@ export interface SellerSettingRef {
   readonly request: Pick<RecordedRequest, 'id' | 'number'> | null;
 }
 
-/** Every admin who may change a seller's terms is told, in the unit of the decision. */
+/** Every admin who may change the setting is told, in the unit of the decision. */
 export const announceSellerSetting = (
   deps: Pick<CommissionPayoutsDependencies, 'outbox'>,
   context: CallContext,
@@ -416,6 +462,7 @@ export async function storeSellerChange(
 export async function scheduleSellerSetting(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   input: SellerSettingScheduleInput,
 ): Promise<Result<SellerSettingRef, SellerSettingFailure>> {
   const by = adminOf(context);
@@ -428,19 +475,14 @@ export async function scheduleSellerSetting(
   return guarded<SellerSettingRef, SellerSettingFailure>(context, () =>
     deps.unitOfWork.run<SellerSettingRef, SellerSettingFailure>(market, async () => {
       const now = deps.clock.now();
-      const prepared = await prepareSellerChange(deps, context, seller.value, input, now);
+      const prepared = await prepareSellerChange(deps, context, scope, seller.value, input, now);
       if (!prepared.ok) return prepared;
       const change = prepared.value;
       const { currency } = change;
       if (change.tooEarly) return invalid('startsOn', 'notice');
       const { sellerId, setting, before, after, startsAt, noticeHours } = change;
       const version = await storeSellerChange(deps, context, change, { by, reason, now });
-      const spent = await spendStepUp(
-        deps,
-        context,
-        COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key,
-        change.subject,
-      );
+      const spent = await spendStepUp(deps, context, scope.stepUp, change.subject);
       if (!spent.ok) return spent;
       await deps.audit.record(
         context,
@@ -458,11 +500,11 @@ export async function scheduleSellerSetting(
       await announceSellerSetting(deps, context, version, 'scheduled', now);
       const review = await deps.review.openReview(context, {
         area: MONEY_REVIEW_AREA,
-        subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
-        subjectRef: subjectOf(version),
-        before: reviewedSetting(setting, before, currency),
+        subjectKind: scope.subjectKind,
+        subjectRef: scope.subjectOf(version),
+        before: scope.reviewed(setting, before, currency),
         after: {
-          ...reviewedSetting(setting, after, currency),
+          ...scope.reviewed(setting, after, currency),
           ...{ startsAt: startsAt.toString(), id: version.id },
         },
         note: reason,
@@ -478,10 +520,6 @@ export async function scheduleSellerSetting(
   );
 }
 
-/** What one setting of one seller is called in System requests. */
-const subjectOf = ({ sellerId, setting }: Pick<SellerSettingVersion, 'sellerId' | 'setting'>) =>
-  `${sellerId}:${setting}`;
-
 /**
  * Cancelling a change no open request held leaves the value in force without a review: the change was
  * approved, or it was the one that takes a rejected value back. That value is then reviewed (again), or a
@@ -490,6 +528,7 @@ const subjectOf = ({ sellerId, setting }: Pick<SellerSettingVersion, 'sellerId' 
 async function reviewWhatStays(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   { supersedesId }: SellerSettingVersion,
   reason: string,
 ): Promise<Result<null, SellerSettingFailure>> {
@@ -500,16 +539,16 @@ async function reviewWhatStays(
   // The value a seller had before anybody decided here was never up for review.
   if (stays === null || stays.startsAt === null) return ok(null);
   const settings = deps.policy.settings(market);
-  if (settings === null) return err({ code: 'commission-payouts.terms-unavailable' });
+  if (settings === null) return err({ code: scope.unavailable });
   const { setting, number, startsAt, id } = stays;
   const before = numberOf(await find(stays.supersedesId));
   const review = await deps.review.openReview(context, {
     area: MONEY_REVIEW_AREA,
-    subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
-    subjectRef: subjectOf(stays),
-    before: reviewedSetting(setting, before, settings.currency),
+    subjectKind: scope.subjectKind,
+    subjectRef: scope.subjectOf(stays),
+    before: scope.reviewed(setting, before, settings.currency),
     after: {
-      ...reviewedSetting(setting, number, settings.currency),
+      ...scope.reviewed(setting, number, settings.currency),
       ...{ startsAt: startsAt.toString(), id },
     },
     note: reason,
@@ -519,10 +558,28 @@ async function reviewWhatStays(
   return review.ok ? ok(null) : review;
 }
 
+/**
+ * Whether the seller would meet a planned change of the Market too soon without its own waiting change
+ * (`exposesToMarket`), in the open unit; null when the Market has no usable value.
+ */
+export async function wouldExpose(
+  deps: Pick<CommissionPayoutsDependencies, 'marketCommission' | 'terms' | 'sellerSettings'>,
+  market: MarketContext,
+  version: SellerSettingVersion,
+  now: Temporal.Instant,
+): Promise<boolean | null> {
+  const { sellerId, setting } = version;
+  const courses = await marketCourses(deps, market, [setting]);
+  if (courses === null) return null;
+  const { current } = chainAt(await deps.sellerSettings.live(market, sellerId, [setting]), now);
+  return exposesToMarket(version, numberOf(current), courses(setting).values, now);
+}
+
 /** An admin cancels a change for one seller before its start, with the two-step code given for it. */
 export async function cancelSellerSetting(
   deps: CommissionPayoutsDependencies,
   context: CallContext,
+  scope: SellerSettingScope,
   input: SellerSettingCancelInput,
 ): Promise<Result<SellerSettingCancelledRef, SellerSettingFailure>> {
   const by = adminOf(context);
@@ -538,28 +595,29 @@ export async function cancelSellerSetting(
     deps.unitOfWork.run<SellerSettingCancelledRef, SellerSettingFailure>(market, async () => {
       const now = deps.clock.now();
       const version = await deps.sellerSettings.find(market, id);
-      if (version === null || version.sellerId !== seller.value || version.startsAt === null) {
+      const isTheirs =
+        version?.sellerId === seller.value && settingIn(scope, version.setting) !== null;
+      // Of another seller or another group, or the copy of what held before: no such change here.
+      if (version === null || !isTheirs || version.startsAt === null) {
         return err({ code: 'commission-payouts.seller-setting-not-found' });
       }
       if (version.cancelled !== null) return err({ code: 'commission-payouts.version-conflict' });
       if (hasStarted(version.startsAt, now)) {
         return err({ code: 'commission-payouts.seller-setting-started' });
       }
+      const exposed = await wouldExpose(deps, market, version, now);
+      if (exposed === null) return err({ code: scope.unavailable });
+      if (exposed) return err({ code: 'commission-payouts.market-change-pending' });
       // The request before the version, in the order a reviewer's decision locks them.
       const closed = await deps.review.closeReview(context, {
-        subjectKind: PAYOUT_TERMS_SUBJECT_KIND,
-        subjectRef: subjectOf(version),
+        subjectKind: scope.subjectKind,
+        subjectRef: scope.subjectOf(version),
         ...{ changeId: id, reason },
       });
       if (!(await deps.sellerSettings.cancel(market, id, { at: now, by, reason }))) {
         return err({ code: 'commission-payouts.version-conflict' });
       }
-      const spent = await spendStepUp(
-        deps,
-        context,
-        COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT.key,
-        `cancel:${id}`,
-      );
+      const spent = await spendStepUp(deps, context, scope.stepUp, `cancel:${id}`);
       if (!spent.ok) return spent;
       await deps.audit.record(
         context,
@@ -574,7 +632,7 @@ export async function cancelSellerSetting(
       );
       await announceSellerSetting(deps, context, version, 'cancelled', now);
       if (!closed) {
-        const kept = await reviewWhatStays(deps, context, version, reason);
+        const kept = await reviewWhatStays(deps, context, scope, version, reason);
         if (!kept.ok) return kept;
       }
       return ok({ id });

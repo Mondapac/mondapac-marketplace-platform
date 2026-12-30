@@ -45,12 +45,4 @@ export class PrismaCommissionPreviewReader implements CommissionPreviewReader {
     }
     return sums;
   }
-
-  async ownRateSellers(market: MarketContext): Promise<readonly Id<'Seller'>[]> {
-    const rows = await this.prisma.tx(market).commissionPayoutsSellerCommissionRate.findMany({
-      where: { marketId: market.marketId },
-      select: { sellerId: true },
-    });
-    return rows.map((row) => row.sellerId as Id<'Seller'>);
-  }
 }

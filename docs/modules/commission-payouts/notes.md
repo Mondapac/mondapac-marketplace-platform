@@ -240,15 +240,25 @@ Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/c
   and `.close` to the few who may say that a cause is known.
 - The first night reads whole books and can find old differences. They hold nobody.
 
+## One seller's own commission rate with a start day (commission settings PR 5, 2026-12-27)
+
+Rules: docs/design/domain/commission-payouts.md 4.18; tables: docs/design/data/commission-payouts.md 3.18.
+
+- **Before the migration:** decide every open System request of the kind `commission-payouts.commission-rate`, and check on
+  the System requests page that the count of open ones is 0. After it such a
+  request can only be approved: what it changed has no version to take back.
+- **Release:** migration `20261225191100`, then every API and worker node, then the admin panel. Between the first two a node of
+  the release before cannot save a seller's rate (the save fails) and reads the rates of before, which are still right:
+  schedule no own rate until every node is new (an old worker also drops the admin notice about one).
+  A node of before reads payout terms by their own setting names only, so the new rows do not reach them. From the first change on, only roll forward.
+- `PUT` and `DELETE commission-payouts/admin/sellers/:id/commission-rate` are gone; the panel of before cannot change a rate.
+- `COMMISSION_PAYOUTS_OWN_RATES_FACADE` answers which sellers have an own rate now, for the Sellers list.
+
 ## Review in System requests (Admin Inbox, area money)
 
-A seller's own commission rate still changes at once (payout terms are dated since commission settings PR 3, domain 4.17); where the Market reviews
-area money (on by default, high risk) the change also opens a System request in the same unit and
-needs the admin's `note` (body field, or the `note` query on the DELETE routes; 400 on `note`
-without one). The answer adds `request: {id, number}` (null when nothing was opened). A rejected or
-withdrawn request is restored by `CommissionRateReverter` / `PayoutTermsReverter`
-(application/money-reverters.ts), only while the seller still has the value after. The admin
-panel's note field comes with the panel package: until then a save in such a Market answers 400.
+A change of one seller's payout terms or commission rate (domain 4.17, 4.18) opens a System request in the same unit
+where the Market reviews area money (on by default, high risk); the reason of the change is its note. A
+rejected or withdrawn one is taken back by `SellerSettingReverter` (application/money-reverters.ts), one for each group.
 Both reverters answer the request's impact count (detail page) as one seller, the subject.
 
 ## Seller cashback (customers phase 4c-1, 2026-11-17)

@@ -6,16 +6,26 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { DecisionHistory, NextChangeDialog } from '../commission-settings/change-parts.tsx';
-import { usePayoutWords, type PayoutSettingCode } from '../commission-settings/payout-numbers.tsx';
-import { COMMISSION_HREF } from '../commission-settings/types.ts';
-import { startInMarket } from '../tax/rates.ts';
+import {
+  PayoutNumberField,
+  payoutInput,
+  typedPayout,
+  usePayoutWords,
+  type PayoutSettingCode,
+} from '../commission-settings/payout-numbers.tsx';
+import {
+  SellerCancelDialog,
+  SellerChangeDialog,
+  type SellerSubject,
+} from '../commission-settings/seller-dialogs.tsx';
 import {
   marketAt,
-  type NextSellerTerm,
-  type PayoutTerms,
-  type SellerTerm,
-} from './seller-types.ts';
-import { TermCancelDialog, TermChangeDialog } from './terms-dialogs.tsx';
+  sellerValueProblemOf,
+  type NextSellerValue,
+} from '../commission-settings/seller-values.ts';
+import { COMMISSION_HREF } from '../commission-settings/types.ts';
+import { startInMarket } from '../tax/rates.ts';
+import { TERMS_EDIT_PERMISSION, type PayoutTerms, type SellerTerm } from './seller-types.ts';
 
 const HEAD = 'px-4 py-3 text-start font-medium';
 
@@ -47,12 +57,13 @@ export function PayoutTermsCard({
   const [history, setHistory] = useState(false);
   const [outdated, setOutdated] = useState(false);
   const close = () => setOpen(null);
+  const path = `commission-payouts/admin/sellers/${encodeURIComponent(terms.sellerId)}/payout-terms`;
 
   /** Reads the terms again; false when that failed and the card still shows the old answers. */
   async function reload(): Promise<boolean> {
     const fresh = await callApi<PayoutTerms>(
       'GET',
-      `commission-payouts/admin/sellers/${terms.sellerId}/payout-terms`,
+      `commission-payouts/admin/sellers/${encodeURIComponent(terms.sellerId)}/payout-terms`,
     );
     if (fresh.ok) setTerms(fresh.body);
     else if (fresh.failure.status === 401) window.location.assign('/session-ended');
@@ -65,7 +76,7 @@ export function PayoutTermsCard({
   const ownText = (setting: PayoutSettingCode, own: number | null) =>
     own === null ? t('general') : words(setting, own);
   /** The value of the change that comes; the general one as it is on that day. */
-  const valueAtNext = (row: SellerTerm, { number, startsAt }: NextSellerTerm) =>
+  const valueAtNext = (row: SellerTerm, { number, startsAt }: NextSellerValue) =>
     number === null
       ? t('general-now', { value: words(row.setting, marketAt(row, startsAt)) })
       : words(row.setting, number);
@@ -83,7 +94,33 @@ export function PayoutTermsCard({
   };
   const chosen = open === null ? undefined : terms.settings.find((r) => r.setting === open.setting);
   const next = chosen?.next ?? null;
-  const dialog = { terms, csrfToken, onClose: close, onReload: reload };
+  const subjectOf = (row: SellerTerm): SellerSubject => {
+    const { currency, now, timeZone } = terms;
+    const { setting } = row;
+    return {
+      ...{ path, now, timeZone, value: row, names: { setting } },
+      actionKey: TERMS_EDIT_PERMISSION,
+      words: (value) => words(setting, value),
+      input: (value) => payoutInput(setting, value, currency),
+      typed: (text) => typedPayout(setting, row, text, currency),
+      field: (field) => <PayoutNumberField {...{ setting, currency, ...field }} range={row} />,
+      text: {
+        name: nameOf(setting),
+        change: shared(`setting.${setting}.one-change`),
+        review: shared(`setting.${setting}.one-review`),
+        who: shared(`setting.${setting}.who`),
+        notice: shared(`setting.${setting}.notice`),
+        general: (value) => t('general-now', { value }),
+        newValue: shared('review.new'),
+        ownSwitch: t('own-switch'),
+        ownSwitchHelp: t('own-switch-help', { value: words(setting, row.market) }),
+        steps: t('steps'),
+      },
+      problemOf: sellerValueProblemOf,
+      errorText: (problem) => t(`error.${problem}`),
+    };
+  };
+  const dialog = { csrfToken, onClose: close, onReload: reload };
 
   return (
     <Card title={t('title')} flush>
@@ -165,7 +202,7 @@ export function PayoutTermsCard({
         onClose={() => setHistory(false)}
       />
       {open?.kind === 'change' && chosen !== undefined ? (
-        <TermChangeDialog {...dialog} term={chosen} />
+        <SellerChangeDialog {...dialog} subject={subjectOf(chosen)} />
       ) : null}
       {open?.kind === 'view' && chosen !== undefined && next !== null ? (
         <NextChangeDialog
@@ -182,7 +219,7 @@ export function PayoutTermsCard({
         />
       ) : null}
       {open?.kind === 'cancel' && chosen !== undefined && next !== null ? (
-        <TermCancelDialog {...dialog} term={chosen} next={next} />
+        <SellerCancelDialog {...dialog} subject={subjectOf(chosen)} next={next} />
       ) : null}
     </Card>
   );

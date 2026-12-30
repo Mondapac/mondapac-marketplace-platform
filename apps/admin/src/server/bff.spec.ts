@@ -1072,10 +1072,11 @@ describe('relay allowlist for seller decisions', () => {
         vi.fn<typeof fetch>(() => Promise.resolve(new Response('{}', { status: 200 }))),
       );
     const rate = `commission-payouts/admin/sellers/${ID}/commission-rate`;
-    for (const method of ['GET', 'PUT', 'DELETE']) {
-      expect((await send(method, rate)).status).toBe(200);
+    expect((await send('GET', rate)).status).toBe(200);
+    // A rate only changes on a day, through its versions: nothing sets or removes it at once.
+    for (const method of ['PUT', 'DELETE', 'POST']) {
+      expect((await send(method, rate)).status).toBe(404);
     }
-    expect((await send('POST', rate)).status).toBe(404);
     expect(
       (await send('GET', 'commission-payouts/admin/sellers/nope/commission-rate')).status,
     ).toBe(404);
@@ -5454,6 +5455,9 @@ describe('relay of the wallet and step-up routes', () => {
     ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/preview`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-terms/versions/${id}/cancel`],
+    ['POST', `commission-payouts/admin/sellers/${id}/commission-rate/preview`],
+    ['POST', `commission-payouts/admin/sellers/${id}/commission-rate/versions`],
+    ['POST', `commission-payouts/admin/sellers/${id}/commission-rate/versions/${id}/cancel`],
     ['GET', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/sellers/${id}/payout-holds`],
     ['POST', `commission-payouts/admin/payout-holds/${id}/release`],
@@ -5586,43 +5590,6 @@ describe('relay of the wallet and step-up routes', () => {
       expect([bad, refused.response.status]).toEqual([bad, 400]);
       expect(refused.upstream).not.toHaveBeenCalled();
     }
-  });
-
-  it('passes the note for reviewers of removing a commission rate, and only up to 500 characters', async () => {
-    const note = encodeURIComponent('Back to default & done\nnext line');
-    // The relay re-encodes the query, a space as "+", which the API reads as a space.
-    const sent = 'Back+to+default+%26+done%0Anext+line';
-    const rate = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/commission-rate?note=${note}&x=1`,
-    );
-    expect(rate.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/commission-rate?note=${sent}`,
-    );
-    const long = await run(
-      'DELETE',
-      `commission-payouts/admin/sellers/${id}/commission-rate?note=${'a'.repeat(501)}`,
-    );
-    expect(long.upstream.mock.calls[0]?.[0]).toBe(
-      `http://api.test/commission-payouts/admin/sellers/${id}/commission-rate`,
-    );
-  });
-
-  it('relays the body of a write with a note unchanged', async () => {
-    const body = JSON.stringify({ rateBps: 1200, note: 'Fee review' });
-    const path = `commission-payouts/admin/sellers/${id}/commission-rate`;
-    const upstream = upstreamOk();
-    await relay(
-      config,
-      new Request(`http://admin.localhost:3002/api/${path}`, {
-        method: 'PUT',
-        headers: sameOrigin,
-        body,
-      }),
-      path.split('/'),
-      upstream,
-    );
-    expect(upstream.mock.calls[0]?.[1]?.body).toBe(body);
   });
 
   it('does not relay a payout write the panel has no screen for', async () => {

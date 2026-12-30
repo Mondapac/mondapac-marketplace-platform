@@ -8,6 +8,8 @@ import type { ExclusiveCommissionRule } from './commission';
 export interface DatedValue<T> {
   readonly startsAt: Temporal.Instant | null;
   readonly value: T;
+  /** When an admin decided it; absent when the reader does not know. */
+  readonly decidedAt?: Temporal.Instant;
 }
 
 /** Every uncancelled version of a Market, started or still to come. Each list starts with a first value. */
