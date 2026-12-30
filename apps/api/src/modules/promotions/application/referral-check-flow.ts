@@ -301,6 +301,7 @@ export async function reopenReferral(
       ReferralReopened.entry(id, {
         after: {
           refusedFor: auditCode(from),
+          refusedAt: refused.decidedAt!,
           reason: auditCode(reason),
           orderId: refused.qualifyingOrderId,
           stepUpSessionId: spent.value.sessionId,
@@ -349,7 +350,10 @@ async function lookInUnit(
   const referral = await deps.referrals.find(market, id);
   if (referral === null || referral.status !== 'HELD') return ok(null);
 
-  const findings: ReferralFinding[] = check === 'same-card' ? ['SAME_CARD'] : [...check];
+  const findings: ReferralFinding[] = [
+    ...(check.sameCard ? (['SAME_CARD'] as const) : []),
+    ...check.doubts,
+  ];
   // One card for both stays proven: a later look cannot read the cards, or compares newer payments.
   if (referral.lastCheck?.findings.includes('SAME_CARD') && !findings.includes('SAME_CARD')) {
     findings.push('SAME_CARD');
@@ -419,6 +423,9 @@ async function lookInUnit(
       after: {
         ...heldAudit(referral),
         requestedBy: wanted.by,
+        // What was overruled, and by whom it was opened again: one admin may do both.
+        findings: findings.map(auditCode),
+        reopenedBy: referral.reopened?.by ?? null,
         total: auditMoney(pay.costMinor, settings.currency),
       },
     }),

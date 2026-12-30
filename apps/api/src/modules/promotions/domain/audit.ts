@@ -501,6 +501,10 @@ export const ReferralProgramPublished = defineAuditAction({
   after: { ...referralTerms, ...stepUp },
 });
 
+const referralFindings = auditField.listOf(
+  auditField.enumOf(codesOf(REFERRAL_FINDINGS)),
+  REFERRAL_FINDINGS.length,
+);
 const heldReferral = {
   heldFor: auditField.listOf(
     auditField.enumOf(codesOf(REFERRAL_HOLD_REASONS)),
@@ -525,6 +529,10 @@ export const ReferralReleased = defineAuditAction({
   after: {
     ...heldReferral,
     requestedBy: auditField.id(),
+    /** What stood against it and was overruled. */
+    findings: referralFindings,
+    /** The admin who had opened it again after a refusal. */
+    reopenedBy: auditField.optional(auditField.id()),
     /** What both sides may get in all. */
     total: auditField.optional(auditField.money()),
   },
@@ -537,10 +545,7 @@ export const ReferralReleaseStopped = defineAuditAction({
   actors: ['system'],
   after: {
     requestedBy: auditField.id(),
-    findings: auditField.listOf(
-      auditField.enumOf(codesOf(REFERRAL_FINDINGS)),
-      REFERRAL_FINDINGS.length,
-    ),
+    findings: referralFindings,
   },
 });
 
@@ -559,6 +564,7 @@ export const ReferralReopened = defineAuditAction({
   actors: ['authenticated'],
   after: {
     refusedFor: auditField.enumOf(codesOf(REFERRAL_REJECT_REASONS)),
+    refusedAt: auditField.instant(),
     reason: auditField.enumOf(codesOf(REFERRAL_REOPEN_REASONS)),
     orderId: auditField.id(),
     stepUpSessionId: auditField.id(),

@@ -44659,7 +44659,7 @@
       "reopen": "Open again…",
       "reopened": "Opened again",
       "reopened-value": "{when}. {why}",
-      "refused-before": "Refused before for",
+      "refused-before": "First refused for",
       "same-card-reopened": "One card paid for both. This referral was opened again, so you can approve it if they are two different people.",
       "reopened-once": "This referral was opened again before, so this decision is final.",
       "no-order-to-reopen": "This referral cannot be opened again, because its order was not kept."
@@ -44876,7 +44876,7 @@
       "title": "Open this referral again?",
       "action": "Open again",
       "body": "It was refused for: {reason}. It goes back to Needs review, where a person approves or refuses it. Nothing is paid now.",
-      "once": "You can do this once for a referral. It needs your two-step code.",
+      "once": "A referral can be opened again only once. You need your two-step code.",
       "why": "Why?",
       "why-required": "Choose a reason.",
       "reason": {

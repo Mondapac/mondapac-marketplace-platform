@@ -4,6 +4,7 @@ import type { CallContext, Id } from '@mondapac/shared-kernel';
 import {
   checkReferral,
   sharedWithFriends,
+  type ReferralCheck,
   type ReferralMatches,
   type ReferralRecord,
   type ReferralStatus,
@@ -12,7 +13,7 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 
 const logger = new Logger('PromotionsReferralComparison');
 
-export type ReferralCheck = ReturnType<typeof checkReferral>;
+export type { ReferralCheck };
 
 /** The other friends with an order that are compared, those who were paid first. */
 export const COMPARED_FRIENDS = 10;
@@ -42,9 +43,11 @@ export async function compareAccounts(
     deps.referralSignals.compare(context, { otherAccountId: referrerAccountId, orderId }),
     compareFriends(deps, context, referral, orderId),
   ]);
-  const check = checkReferral(own);
-  if (check === 'same-card') return check;
-  return [...check, ...sharedWithFriends(friends.matches, friends.areAllCompared)];
+  const { sameCard, doubts } = checkReferral(own);
+  return {
+    sameCard,
+    doubts: [...doubts, ...sharedWithFriends(friends.matches, friends.areAllCompared)],
+  };
 }
 
 async function compareFriends(

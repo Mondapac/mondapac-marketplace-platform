@@ -327,13 +327,16 @@ export interface ReferralMatches {
 }
 
 /**
- * What the abuse check of a referral decides (R16): one card for both accounts is refused; anything
- * else that is shared, or could not be compared, is a reason for a person to look. No reason: clear.
+ * What the abuse check of a referral found (R16): one card for both accounts is refused; anything
+ * else that is shared, or could not be compared, is a reason for a person to look. The doubts are
+ * there beside a shared card too, because a person may weigh that card once a refused referral was
+ * opened again, and then has to see all of them. No card and no doubt: clear.
  */
-export function checkReferral(
-  matches: ReferralMatches,
-): 'same-card' | readonly ReferralHoldReason[] {
-  if (matches.card === 'same') return 'same-card';
+export interface ReferralCheck {
+  readonly sameCard: boolean;
+  readonly doubts: readonly ReferralHoldReason[];
+}
+export function checkReferral(matches: ReferralMatches): ReferralCheck {
   const isOpen = (match: Match) => match === 'unknown' || match === 'unread';
   const reasons: ReferralHoldReason[] = [];
   if (matches.address === 'same') reasons.push('SAME_ADDRESS');
@@ -341,7 +344,7 @@ export function checkReferral(
   if (isOpen(matches.address)) reasons.push('ADDRESS_UNKNOWN');
   if (isOpen(matches.phone)) reasons.push('PHONE_UNKNOWN');
   if (isOpen(matches.card)) reasons.push('CARD_UNKNOWN');
-  return reasons;
+  return { sameCard: matches.card === 'same', doubts: reasons };
 }
 
 /**

@@ -61,8 +61,8 @@ The platform stops a referral when the two buyers look like one household or one
 3. If you fixed the cause, for example raised the budget, select **Check again**.
 4. Select **Approve…** to pay both, or **Refuse…** and choose a reason.
 
-:::caution[It cannot be undone]
-Approving pays both rewards after one more check. Refusing pays nobody, and a refused referral can be opened again only once.
+:::caution[Check before you decide]
+Approving pays both rewards after one more check and cannot be undone. Refusing pays nobody. A refused referral can be opened again only once.
 :::
 
 Two people at one address can be a real family, so look at the whole row before you refuse. Some reasons, such as one payment card for both, block the approval. Then only **Refuse…** is left. You cannot decide on a referral that includes your own customer account.
@@ -104,5 +104,5 @@ Mondapac offers $10 store credit to the buyer and a $10 coupon to the friend, fo
 | "First create a promotion with many different codes" | A coupon reward needs a promotion to come from | Make one on [Coupons](/admin/marketing/coupons/) |
 | **Reward not available** on a referral | The coupon's promotion ended, is paused or is used up, or the points program is not open | Fix the promotion, then select **Check again** |
 | "A newer version is published." | Another admin published meanwhile | Load it again. What you typed is lost |
-| **Open again…** is missing | The referral was opened again before, its order was not kept, or your role may not decide | Read the line under the details |
+| **Open again…** is missing | The referral was opened again before, its order was not kept, or your role may not decide | Read the line under the details. If there is no line, ask for the `promotions.referral.decide` permission |
 | "You are one of the two buyers." | Nobody decides on their own referral | Ask another admin |

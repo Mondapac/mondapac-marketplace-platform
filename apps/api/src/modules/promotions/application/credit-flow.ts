@@ -638,7 +638,7 @@ export async function qualifyInUnit(
     );
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
-  if (check === 'same-card') return reject('SAME_PAYMENT');
+  if (check.sameCard) return reject('SAME_PAYMENT');
   if (givesPoints(pay) && !points.known) return tryAgain();
   if (await capReached(deps, context, referral, promotion, pay)) return reject('CAP_REACHED');
   // A lock on a coupon's promotion that cannot be taken is a fault of the moment: the delivery is
@@ -646,7 +646,7 @@ export async function qualifyInUnit(
   const short = await locked(() => shortageOf(deps, context, settings, program, pay, points, now));
   if (!short.ok) return tryAgain();
   if (program.own === null && short.value === 'BUDGET_USED') return reject('BUDGET_EXHAUSTED');
-  const reasons = short.value === null ? check : [...check, short.value];
+  const reasons = short.value === null ? check.doubts : [...check.doubts, short.value];
   const order = { orderId: facts.orderId, sellerOrderId: facts.sellerOrderId };
   if (reasons.length > 0) {
     // A person releases or refuses the referral; everything is checked again then, so nothing is

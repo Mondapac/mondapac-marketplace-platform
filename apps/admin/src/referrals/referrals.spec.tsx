@@ -559,9 +559,36 @@ describe('one referral', () => {
       ]),
     );
     // It waits for a person now, who may approve over the shared card.
-    expect(await screen.findByText('Refused before for')).toBeTruthy();
+    expect(await screen.findByText('First refused for')).toBeTruthy();
     expect(screen.queryByText('It cannot be approved while this stays true.')).toBeNull();
     expect(button('Refuse…')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.textContent).toContain('Needs review'));
+    // The check on the row is still the automatic refusal: the worker has not looked yet.
+    await new Promise((resolve) => setTimeout(resolve, 3200));
+    expect(screen.queryByText('The check is finished.')).toBeNull();
+    expect(button('Approve…').disabled).toBe(true);
+    reply.rows = [
+      row('a1', {
+        holdReasons: ['REOPENED'],
+        lastCheck: { at: '2026-12-26T00:01:00Z', findings: ['SAME_CARD', 'SAME_PHONE'] },
+        reopened: REOPENED,
+      }),
+    ];
+    expect(await screen.findByText('The check is finished.', {}, { timeout: 5000 })).toBeTruthy();
+    expect(button('Approve…').disabled).toBe(false);
+  }, 15_000);
+
+  it('moves the focus to the new state when a refusal takes the buttons away', async () => {
+    reply.command = () => {
+      reply.rows = [row('a1', REFUSED)];
+      return ok({});
+    };
+    await open();
+    button('Refuse…').focus();
+    fireEvent.click(button('Refuse…'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Not a genuine invite' }));
+    fireEvent.click(button('Refuse'));
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Refused'));
   });
 
   it('opens a referral again only once, and only with its order', async () => {

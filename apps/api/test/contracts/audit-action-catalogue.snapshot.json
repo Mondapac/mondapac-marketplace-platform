@@ -6195,8 +6195,10 @@
     "actors": ["system"],
     "before": null,
     "after": {
+      "findings": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared|reopened|same-card|other-source|order-returned|order-on-hold|order-disputed|cap-reached|not-payable), max 19)",
       "heldFor": "listOf(enumOf(same-address|same-phone|address-unknown|phone-unknown|card-unknown|budget-used|reward-unavailable|friends-same-address|friends-same-phone|friends-same-card|friends-not-compared|reopened), max 12)",
       "orderId": "id",
+      "reopenedBy": "optional(id)",
       "requestedBy": "id",
       "total": "optional(money)"
     }
@@ -6210,6 +6212,7 @@
     "after": {
       "orderId": "id",
       "reason": "enumOf(shared-card|wrong-decision|new-facts)",
+      "refusedAt": "instant",
       "refusedFor": "enumOf(same-household|same-payment|cap-reached|budget-exhausted|other-source|not-genuine|order-returned)",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant"

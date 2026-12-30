@@ -1935,9 +1935,12 @@ worker's check still do.
   second one through. `REOPENED` is added to the hold reasons.
 - **One card for both is a doubt after it**, so a person may approve over it (`isReferralBlock(finding, reopened)`).
   Every other block stays. The card stays among the findings, because the last look starts with what the system
-  refused it for. A release that was wanted before the refusal is forgotten.
+  refused it for. Every other doubt is found and shown beside the card (`ReferralCheck` has both), so the worker
+  stops a release over one that nobody saw. One admin may open and release (Hassan, 30 Dec 2026: the amounts are
+  small and capped); the audit of the release names the findings and who opened it again. A release that was wanted before the refusal is forgotten.
 - **The order is kept at every refusal now**, also at a delivery without a return period. Referrals refused there
-  before this version have none and cannot be opened again.
+  before this version have none and cannot be opened again. Such friends are now compared with later ones of
+  the same referrer too, as those refused after a return period were already.
 - **Release.** Migration `20261225194720_promotions_referral_reopen`, every worker, every API node, the admin panel
   last. An old worker still treats one card as a block, so it only stops the release. The `down` refuses once
   a referral was opened again.

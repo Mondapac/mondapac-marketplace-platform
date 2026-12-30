@@ -1857,6 +1857,32 @@ describe.each([['AU'], ['ZZ']] as const)('the buyer referral reward in market %s
         expect(wallet()).toEqual([]);
       });
 
+      it('shows every other doubt beside the card, and pays over none that was not seen', async () => {
+        await publish();
+        await joined(FRIEND_2);
+        await deliver(FRIEND_2);
+        await joined(FRIEND);
+        p3.referralSignals.matches = { address: 'same', phone: 'same', card: 'same' };
+        p3.referralSignals.friends.set(FRIEND_2, { card: 'same' });
+        expect(await deliver(FRIEND)).toBe('rejected');
+        const paid = wallet().length;
+        const { id: referralId } = referralOf(FRIEND);
+        stepUp.fresh = true;
+        await reopen(referralId);
+        // Released on the card alone, before the worker's first look.
+        await release(referralId);
+        expect(await work(referralId)).toBe('held');
+        expect(wallet()).toHaveLength(paid);
+        expect(referralOf(FRIEND).lastCheck!.findings).toEqual(
+          expect.arrayContaining(['SAME_CARD', 'SAME_ADDRESS', 'SAME_PHONE', 'FRIENDS_SAME_CARD']),
+        );
+        await release(referralId);
+        expect(await work(referralId)).toBe('issued');
+        const released = entries.find((one) => one.action === 'promotions.referral.released')!;
+        expect(released).toMatchObject({ after: { reopenedBy: ADMIN, requestedBy: ADMIN } });
+        expect((released.after as { findings: string[] }).findings).toContain('same-card');
+      });
+
       it('forgets a release that was wanted before the refusal', async () => {
         const referralId = await held();
         await release(referralId);

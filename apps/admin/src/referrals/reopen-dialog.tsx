@@ -69,13 +69,7 @@ export function ReopenDialog({
           disabled={pending}
           options={REOPEN_REASONS.map((value) => ({ value, label: tr(`reason.${value}`) }))}
           onChange={(value) => setReason(REOPEN_REASONS.find((one) => one === value) ?? null)}
-          note={
-            tried && reason === null ? (
-              <span role="alert" className="text-critical-fg">
-                {tr('why-required')}
-              </span>
-            ) : null
-          }
+          error={tried && reason === null ? tr('why-required') : undefined}
         />
         <TextField
           name="ticketRef"

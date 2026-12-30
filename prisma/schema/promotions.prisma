@@ -734,7 +734,8 @@ model PromotionsReferral {
   /// (market_id, held_at, id), both where the column is not null.
   costMinor                   BigInt?                    @map("cost_minor")
   /// When the referral was held for a person, and why: codes of what is shared or could not be
-  /// compared (CHECK). Kept after the decision; empty when it was never held.
+  /// compared (CHECK). Kept after the decision; empty when it was never held. A refused referral that
+  /// is opened again is held anew: another time, and REOPENED beside the reasons it had.
   heldAt                      DateTime?                  @map("held_at") @db.Timestamptz(6)
   holdReasons                 String[]                   @default([]) @map("hold_reasons")
   /// An admin wants the held referral released; the worker looks at it again, then pays or clears this.
