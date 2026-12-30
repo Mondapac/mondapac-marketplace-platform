@@ -538,7 +538,20 @@ action and the review kind, so the routes of one group never reach a version of 
   its port to `COMMISSION_PAYOUTS_OWN_RATES_FACADE`, which asks `settlement.view` of the caller. Without the key the list
   opens without the column, and the filter is refused. More than 10,000 such sellers is `search.too-broad`, never a cut.
 
-### 4.19 The money owed to sellers in total (accounting 2.1, 2026-12-30)
+### 4.19 Tax invoices for the commission (tax PR 3.5; ADR-0073, note of 30 December 2026)
+**As built, off by default** (`tax.commissionInvoice.enabled`). Replaces the tax document that 4.12 planned; the statement stays "not a tax invoice".
+
+- **When a payout is final** (`paid`, or settled by netting), its unit writes one invoice task. A refund that returns commission writes one return
+  task. Both are written whatever the locks say.
+- **An invoice** (job, one unit under the seller's cursor lock) holds: the taxed orders of the payout, as they counted when the payout took them; the
+  taxed orders of the seller that brought no money; and, under `next-invoice`, the returns of earlier invoices that fit, so the
+  total is never below zero. An order whose whole commission was given back before any invoice needs none. No line, no invoice and no number.
+- **A note** documents one refund of an invoiced order, with the invoice it lowers.
+- **Amounts** are sums of ledger rows, never worked out again. Lines are grouped by kind, reason and rate when read.
+- **Read.** Its own page to print, linked from the payout: an invoice with the newest 50 notes and their number. The seller sees both parties as they were on
+  the day of issue; after the retention only the amounts and numbers stay. An admin sees the seller's name and number only with `sellers.business-details.view`.
+
+### 4.20 The money owed to sellers in total (accounting 2.1, 2026-12-30)
 The accounting Overview shows what the platform owes all sellers of the Market now. Code: `domain/owed-to-sellers.ts`, `application/owed-to-sellers-flow.ts`; `GET commission-payouts/admin/owed-to-sellers`.
 
 - **Worked out from the books, never stored.** One statement adds up the ledger, the payout items and the holds per seller; the domain then sorts each seller's money into five parts that never count one amount twice: *ready* (goes out in the seller's next payout), *waiting* (not due by then, or not delivered), *in payouts* (made, not sent), *held* and *blocked* (the two views of Held money). The total is their sum.

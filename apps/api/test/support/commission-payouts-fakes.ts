@@ -284,6 +284,9 @@ export class MemoryCursors implements PayoutCursorRepository {
     this.rows.set(key(market, sellerId), locked);
     return Promise.resolve(locked);
   }
+  hold(market: MarketContext, sellerId: Id<'Seller'>) {
+    return Promise.resolve(this.rows.has(key(market, sellerId)));
+  }
   find(market: MarketContext, sellerId: Id<'Seller'>) {
     return Promise.resolve(this.rows.get(key(market, sellerId)) ?? null);
   }

@@ -45,7 +45,7 @@ import type { Payout, PayoutItem } from '../domain/payout';
 import { isKnownZone } from '../domain/payout-schedule';
 import { decimalOf, STATE_LABELS } from './admin-payout-list-flow';
 import { STATUS_LABELS } from './own-payout-list-flow';
-import { SELLER_STATUS, ownDetailView, type OwnPayoutDetailView } from './payout-seller-flow';
+import { SELLER_STATUS, ownView, type OwnPayoutDetailView } from './payout-seller-flow';
 import type { OrderLabels, SellerOrderLabel } from './ports/order-labels';
 import type { SellerPayoutAccess } from './ports/payout-gateways';
 import type { PayoutOrderReader } from './ports/payout-order.reader';
@@ -69,7 +69,10 @@ import {
 
 export interface PayoutOrdersDependencies {
   readonly unitOfWork: UnitOfWork;
-  readonly payouts: Pick<PayoutRepository, 'find' | 'findWithItems' | 'countItems'>;
+  readonly payouts: Pick<
+    PayoutRepository,
+    'find' | 'findWithItems' | 'countItems' | 'hasCommissionInvoice'
+  >;
   readonly entries: PayoutOrderReader;
   readonly orderLabels: OrderLabels;
   readonly sellerNames: SellerNames;
@@ -150,7 +153,8 @@ const EXPORT_KEYS = new Set([
 const STATEMENT_KEYS = new Set(['payoutId', 'format']);
 
 /** Who reads: an admin any payout of the Market, a seller session its own seller's. */
-type Reader = { readonly kind: 'admin' } | { readonly kind: 'seller'; readonly sellerId: string };
+export type Reader =
+  { readonly kind: 'admin' } | { readonly kind: 'seller'; readonly sellerId: string };
 
 /** The caller as the use case's audience; null for anyone else, whatever keys they hold. */
 function readerOf(context: CallContext, audience: Reader['kind']): Reader | null {
@@ -225,6 +229,23 @@ async function loadPayout(
 const mayRead = (reader: Reader, payout: Payout): boolean =>
   reader.kind === 'admin' ||
   (payout.sellerId === reader.sellerId && SELLER_STATUS[listedState(payout)] !== null);
+
+/** One payout for a reader who may see it, inside an open unit; for anyone else as if it did not exist. */
+export async function findReadablePayout(
+  deps: { readonly payouts: Pick<PayoutRepository, 'find'> },
+  context: CallContext,
+  audience: Reader['kind'],
+  payoutId: unknown,
+): Promise<Result<Payout, PayoutOrdersFailure>> {
+  const reader = readerOf(context, audience);
+  if (reader === null) return err({ code: 'access.denied' });
+  const id = typeof payoutId === 'string' ? parseId<'Payout'>(payoutId) : null;
+  if (id === null || !id.ok) return invalid('payoutId', 'format');
+  const payout = await deps.payouts.find(context.market, id.value);
+  return payout === null || !mayRead(reader, payout)
+    ? err({ code: 'commission-payouts.payout-not-found' })
+    : ok(payout);
+}
 
 /** The filter keys that need no lookup: shared with the saved filters. */
 function selectorOf(fields: Fields, input: Input): Omit<PayoutOrderFilter, 'id' | 'orderId'> {
@@ -358,17 +379,17 @@ export async function viewOwnPayout(
   context: CallContext,
   input: { readonly payoutId: unknown },
 ): Promise<Result<OwnPayoutDetailView, PayoutOrdersFailure>> {
-  const reader = readerOf(context, 'seller');
-  if (reader === null) return err({ code: 'access.denied' });
-  const id = typeof input?.payoutId === 'string' ? parseId<'Payout'>(input.payoutId) : null;
-  if (id === null || !id.ok) return invalid('payoutId', 'format');
   return deps.unitOfWork.run<OwnPayoutDetailView, PayoutOrdersFailure>(
     context.market,
     async () => {
-      const payout = await deps.payouts.find(context.market, id.value);
-      return payout === null || !mayRead(reader, payout)
-        ? err({ code: 'commission-payouts.payout-not-found' })
-        : ok(ownDetailView(payout, await deps.payouts.countItems(context.market, payout.id)));
+      const found = await findReadablePayout(deps, context, 'seller', input?.payoutId);
+      if (!found.ok) return found;
+      const payout = found.value;
+      return ok({
+        ...ownView(payout),
+        orderCount: await deps.payouts.countItems(context.market, payout.id),
+        hasTaxInvoice: await deps.payouts.hasCommissionInvoice(context.market, payout.id),
+      });
     },
     { readOnly: true },
   );

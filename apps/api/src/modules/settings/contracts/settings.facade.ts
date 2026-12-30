@@ -1,4 +1,4 @@
-import type { CallContext, Money, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import type { TaxSecondAdminRule } from '../domain/tax-control';
 import type { LawRule, LawRuleValues } from '../domain/law-rules';
@@ -10,11 +10,13 @@ import type { OrderAcceptanceSettings } from '../application/use-cases/read-orde
 import type { OrderAlertsSettings } from '../application/use-cases/read-order-alerts.use-case';
 import type { StoreHoursLimitsSettings } from '../application/use-cases/read-store-hours-limits.use-case';
 import type { SignInMethodsSettings } from '../application/use-cases/read-sign-in-methods.use-case';
+import type { InvoiceIssuer } from '../application/use-cases/read-invoice-issuer.use-case';
 import type { ReviewsStoredSettings } from '../application/use-cases/read-reviews-settings.use-case';
 
 export type {
   AgentsSettings,
   FoodDataSettings,
+  InvoiceIssuer,
   OfferReviewPolicySettings,
   OrderAcceptanceSettings,
   OrderAlertsSettings,
@@ -36,6 +38,14 @@ export interface LawRuleAnswer<R extends LawRule> {
   readonly values: LawRuleValues[R];
   /** The change that says so, for a record that names its rule; null: the Market's configuration. */
   readonly versionId: string | null;
+}
+
+/** A law and tax rule from a moment on, until the next one starts. */
+export interface LawRuleSince<R extends LawRule> {
+  /** Null: the Market has no such rule. */
+  readonly values: LawRuleValues[R] | null;
+  /** Null: the Market's configuration, from the beginning. */
+  readonly since: Temporal.Instant | null;
 }
 
 /**
@@ -73,6 +83,25 @@ export interface SettingsFacade {
     context: CallContext,
     rule: R,
   ): Promise<Result<LawRuleAnswer<R> | null, { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * The company Mondapac's own invoices are from (tax 3.5), for the system actor of the job that issues
+   * them. Null: its legal name or number is not set in Business details, so no invoice can be issued.
+   * `access.unavailable`: it could not be read. Read before the caller's unit.
+   */
+  invoiceIssuer(
+    context: CallContext,
+  ): Promise<Result<InvoiceIssuer | null, { readonly code: 'access.unavailable' }>>;
+
+  /**
+   * What a law and tax rule said and says, the oldest first and never empty, for an admin's report of
+   * past days. A change still to come is left out. `access.unavailable` as in {@link lawRule}, also for
+   * one damaged version of the past.
+   */
+  lawRuleTimeline<R extends LawRule>(
+    context: CallContext,
+    rule: R,
+  ): Promise<Result<readonly LawRuleSince<R>[], { readonly code: 'access.unavailable' }>>;
 
   /**
    * The Market's Agents settings (ADR-0045 decision 9), for any caller including the system actor

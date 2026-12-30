@@ -219,12 +219,9 @@ export const ownView = (payout: Payout): OwnPayoutView => ({
 export interface OwnPayoutDetailView extends OwnPayoutView {
   /** The seller orders in it. */
   readonly orderCount: number;
+  /** Mondapac's tax invoice for its commission can be opened. */
+  readonly hasTaxInvoice: boolean;
 }
-
-export const ownDetailView = (payout: Payout, orderCount: number): OwnPayoutDetailView => ({
-  ...ownView(payout),
-  orderCount,
-});
 
 // ---------------------------------------------------------------------------------------------
 // Money on hold

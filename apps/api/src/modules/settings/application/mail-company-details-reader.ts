@@ -1,11 +1,9 @@
-import { ok } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import type {
   MailCompanyDetails,
   MailCompanyDetailsSource,
 } from '../../../platform/mail/layout/company-details';
 import {
-  acceptedValue,
   BUSINESS_CITY_CODE,
   BUSINESS_COUNTRY_CODE,
   BUSINESS_LEGAL_NAME_CODE,
@@ -13,10 +11,8 @@ import {
   BUSINESS_STATE_CODE,
   BUSINESS_STREET_CODE,
   COMPANY_ABN_CODE,
-  findDefinition,
-  SOCIAL_NONE,
 } from '../domain/definitions';
-import type { SettingsDependencies } from './settings-dependencies';
+import { readCompanyDetails, type CompanyDetailsDependencies } from './company-details';
 
 /**
  * settings' implementation of `platform/mail`'s {@link MailCompanyDetailsSource} port (footer
@@ -29,21 +25,10 @@ import type { SettingsDependencies } from './settings-dependencies';
  * allows counts as not set.
  */
 export class SettingsMailCompanyDetails implements MailCompanyDetailsSource {
-  constructor(private readonly deps: Pick<SettingsDependencies, 'unitOfWork' | 'settings'>) {}
+  constructor(private readonly deps: CompanyDetailsDependencies) {}
 
   async read(market: MarketContext): Promise<MailCompanyDetails | null> {
-    const rows = await this.deps.unitOfWork.run(
-      market,
-      async () => ok(await this.deps.settings.list(market)),
-      { readOnly: true },
-    );
-    if (!rows.ok) throw new Error('settings: the Business details could not be read');
-    const text = (code: string): string | null => {
-      const definition = findDefinition(code)!;
-      const row = rows.value.find((candidate) => candidate.code === code);
-      const value = row === undefined ? null : acceptedValue(definition, row.value);
-      return value === null || value === SOCIAL_NONE ? null : value;
-    };
+    const text = await readCompanyDetails(this.deps, market);
     const legalName = text(BUSINESS_LEGAL_NAME_CODE);
     if (legalName === null) return null;
     const street = text(BUSINESS_STREET_CODE);

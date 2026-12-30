@@ -115,6 +115,8 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
     registrations: () => seen([{ registered: true, from: parseMarketDay('2025-07-01') }]),
     openTopics: () => seen(new Set(['own-registration', 'accounting-method', 'commission'])),
     registrationLimit: () => seen(null),
+    costClaims: () =>
+      seen([{ from: null, courierInvoices: 'claimed' as const, cardFees: 'claimed' as const }]),
     taxYearMonth: () => seen(7),
     reportPeriod: () => seen('month'),
   };
@@ -262,7 +264,8 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
     });
     const { rows } = (reply.body as { own: { figures: { rows: unknown[] } } }).own.figures;
     expect(rows[1]).toEqual({
-      ...{ id: 'delivery', net: null, tax: null, waitsForAdviser: true, missing: 0 },
+      ...{ id: 'delivery', net: null, tax: null, waitsForAdviser: true },
+      ...{ documents: 0, missing: 0, notClaimed: 0 },
     });
   });
 

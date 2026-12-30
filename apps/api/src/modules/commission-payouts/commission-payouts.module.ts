@@ -1,6 +1,31 @@
 import { CountMoneyDifferences } from './application/use-cases/count-money-differences.use-case';
 import { CountFailedPayouts } from './application/use-cases/count-failed-payouts.use-case';
 import { TaxModule } from '../tax';
+import { SettingsModule } from '../settings';
+import type { CommissionDocumentDependencies } from './application/commission-document-flow';
+import type { CommissionDocumentReadDependencies } from './application/commission-document-read-flow';
+import {
+  COMMISSION_DOCUMENT_CIPHER,
+  COMMISSION_DOCUMENT_GATE,
+  COMMISSION_DOCUMENT_PEOPLE,
+  COMMISSION_DOCUMENT_TASKS,
+  COMMISSION_DOCUMENTS,
+  COMMISSION_POSTINGS,
+  COMMISSION_RETURNED_RULE,
+  SELLER_IDENTITY_ACCESS,
+} from './application/ports/commission-documents';
+import { IssueCommissionInvoices } from './application/use-cases/issue-commission-invoices.use-case';
+import { IssueCommissionNotes } from './application/use-cases/issue-commission-notes.use-case';
+import { ViewCommissionInvoice } from './application/use-cases/view-commission-invoice.use-case';
+import { ViewOwnCommissionInvoice } from './application/use-cases/view-own-commission-invoice.use-case';
+import {
+  AdminCommissionInvoicesController,
+  SellerCommissionInvoicesController,
+} from './presentation/commission-invoices.controller';
+import {
+  issueCommissionInvoicesJob,
+  issueCommissionNotesJob,
+} from './presentation/jobs/commission-document-jobs';
 import { CountPayoutsToApprove } from './application/use-cases/count-payouts-to-approve.use-case';
 import { CountPayoutHolds } from './application/use-cases/count-payout-holds.use-case';
 import { CountDisputesDue } from './application/use-cases/count-disputes-due.use-case';
@@ -318,6 +343,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: CommissionPayoutsDependenci
 const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
   ['ledger', LEDGER_REPOSITORY],
+  ['documents', COMMISSION_DOCUMENT_TASKS],
   ['rewards', COMMISSION_REWARD_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
@@ -385,6 +411,7 @@ const PAYOUT_PORTS: readonly [keyof PayoutDependencies, InjectionToken][] = [
   ['cursors', PAYOUT_CURSOR_REPOSITORY],
   ['funding', PAYOUT_FUNDING_REPOSITORY],
   ['ledger', LEDGER_REPOSITORY],
+  ['documents', COMMISSION_DOCUMENT_TASKS],
   ['anchors', ELIGIBILITY_ANCHOR_REPOSITORY],
   ['holds', PAYOUT_HOLD_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -573,6 +600,46 @@ function payoutOrdersUseCaseProvider<U>(type: PayoutOrdersUseCaseClass<U>): Fact
           PAYOUT_ORDERS_PORTS.map(([name], index) => [name, values[index]]),
         ) as unknown as PayoutOrdersDependencies,
       ),
+  };
+}
+
+const COMMISSION_DOCUMENT_PORTS: readonly [keyof CommissionDocumentDependencies, InjectionToken][] =
+  [
+    ['unitOfWork', UNIT_OF_WORK],
+    ['payouts', PAYOUT_REPOSITORY],
+    ['cursors', PAYOUT_CURSOR_REPOSITORY],
+    ['documents', COMMISSION_DOCUMENTS],
+    ['postings', COMMISSION_POSTINGS],
+    ['gate', COMMISSION_DOCUMENT_GATE],
+    ['rule', COMMISSION_RETURNED_RULE],
+    ['people', COMMISSION_DOCUMENT_PEOPLE],
+    ['cipher', COMMISSION_DOCUMENT_CIPHER],
+    ['access', SELLER_PAYOUT_ACCESS],
+    ['ids', ID_GENERATOR],
+    ['clock', CLOCK],
+  ];
+const COMMISSION_DOCUMENT_READ_PORTS: readonly [
+  keyof CommissionDocumentReadDependencies,
+  InjectionToken,
+][] = [
+  ['unitOfWork', UNIT_OF_WORK],
+  ['payouts', PAYOUT_REPOSITORY],
+  ['documents', COMMISSION_DOCUMENTS],
+  ['cipher', COMMISSION_DOCUMENT_CIPHER],
+  ['identity', SELLER_IDENTITY_ACCESS],
+  ['orderLabels', ORDER_LABELS],
+];
+
+/** Mondapac's commission invoices (tax 3.5): issuing them, and reading one. */
+function commissionDocumentUseCaseProvider<D, U>(
+  type: new (gate: UseCaseGate, deps: D) => U,
+  ports: readonly [keyof D, InjectionToken][],
+): FactoryProvider<U> {
+  return {
+    provide: type,
+    inject: [USE_CASE_GATE, ...ports.map(([, token]) => token)],
+    useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+      new type(gate, Object.fromEntries(ports.map(([name], index) => [name, values[index]])) as D),
   };
 }
 
@@ -793,7 +860,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
  * (payments reaches this module through ordering, so this module cannot import them).
  */
 @Module({
-  imports: [IdentityModule, ListsModule, SellersModule, TaxModule],
+  imports: [IdentityModule, ListsModule, SellersModule, SettingsModule, TaxModule],
   controllers: [
     AdminCommissionController,
     AdminLedgerController,
@@ -814,6 +881,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     SellerPayoutsController,
     AdminPayoutOrdersController,
     SellerPayoutOrdersController,
+    AdminCommissionInvoicesController,
+    SellerCommissionInvoicesController,
   ],
   providers: [
     ...[
@@ -1169,6 +1238,18 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ExportOwnPayoutOrders,
       ExportOwnPayoutStatement,
     ].map((type) => payoutOrdersUseCaseProvider(type as PayoutOrdersUseCaseClass<unknown>)),
+    ...[IssueCommissionInvoices, IssueCommissionNotes].map((type) =>
+      commissionDocumentUseCaseProvider<CommissionDocumentDependencies, unknown>(
+        type,
+        COMMISSION_DOCUMENT_PORTS,
+      ),
+    ),
+    ...[ViewCommissionInvoice, ViewOwnCommissionInvoice].map((type) =>
+      commissionDocumentUseCaseProvider<CommissionDocumentReadDependencies, unknown>(
+        type,
+        COMMISSION_DOCUMENT_READ_PORTS,
+      ),
+    ),
     ...[ListHeldMoney, ExportHeldMoney].map((type) =>
       heldMoneyUseCaseProvider(type as HeldMoneyUseCaseClass<unknown>),
     ),
@@ -1248,6 +1329,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         payoutRunJob(run),
         reconcileInstructionsJob(reconcile),
         marketCommissionStartsJob(starts),
+      ],
+    ),
+    // Tax 3.5: the commission invoices and their notes, once a minute per Market.
+    registerJobsFrom(
+      'commission-payouts',
+      [IssueCommissionInvoices, IssueCommissionNotes],
+      (invoices: IssueCommissionInvoices, notes: IssueCommissionNotes) => [
+        issueCommissionInvoicesJob(invoices),
+        issueCommissionNotesJob(notes),
       ],
     ),
     {

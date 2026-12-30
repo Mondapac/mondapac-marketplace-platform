@@ -26,4 +26,18 @@ describe.each(['AU', 'ZZ'])('what the adviser`s topics have switched on in %s', 
     expect((await policy.switchedOn(context)).has('unregistered-sellers')).toBe(used);
     expect(lawRule).toHaveBeenCalledWith(context, 'buying-gate');
   });
+
+  it.each([
+    ['nothing', {}, []],
+    ['invoices', { invoice: { enabled: true } }, ['tax-invoice', 'adjustment-document']],
+    ['commission invoices', { commissionInvoice: { enabled: true } }, ['adjustment-document']],
+  ])('counts the document topics as used with %s on', async (_name, tax, expected) => {
+    const markets = { get: () => ({ tax }) } as unknown as MarketRegistry;
+    const policy = new ConfigAdviserPolicy(markets, { lawRule: () => Promise.reject(new Error()) });
+    const on = await policy.switchedOn(
+      testCallContext(testMarketContext(code, 'default'), 'system'),
+    );
+    const topics = ['tax-invoice', 'adjustment-document'] as const;
+    expect(topics.filter((topic) => on.has(topic))).toEqual(expected);
+  });
 });

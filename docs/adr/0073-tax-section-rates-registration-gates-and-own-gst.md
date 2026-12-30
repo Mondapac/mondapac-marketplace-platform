@@ -532,3 +532,47 @@ This changes where decisions 3.4 and 3.8 are read, not what they say. Decision 6
    on either guess: they get `sellers.unavailable` and try again, and the job that tells `search` waits.
 4. `close` still needs new Seller terms first (point 3.8); the page says so next to the choice, and the platform cannot check it.
 5. The gate being on is not the approval of real payments (decision 4.5), and nothing is switched on by this change.
+
+## Note of 30 December 2026 (PR 3.5, tax invoices for the commission)
+
+Mondapac's own tax invoice to a seller for the commission it kept, one per payout. Nothing is switched on.
+
+1. **The documents belong to `commission-payouts`**, in tables of its own: the ledger there holds the commission and its tax. The
+   buyer's invoices stay in `ordering`. Both use one loop, `platform/issued-documents`.
+2. **Every commission is documented exactly once.** An invoice takes the orders of its payout, and the orders of the same seller that
+   brought no money and so are in no payout. One posting stands on at most one document, held by a unique key.
+   Only commission that carries a tax row counts: an order placed before Mondapac's registration is never on an invoice.
+3. **Three locks:** the Market's switch `tax.commissionInvoice.enabled`, and the topics `own-registration` and `commission`. A note also needs
+   `adjustment-document`. "Mondapac is registered now" is **not** a lock: orders placed while it was stay owed a document when
+   the registration ends.
+4. **Nothing is lost while a lock is closed.** The unit that makes a payout final, or that posts a refund, writes a task whatever the locks
+   say. The tasks wait. This differs from the buyers' invoices, where the switch decides at the payment (note on PR 3.1, point 1).
+5. **Numbers.** Each seller has two series, invoices `COM-7KQ4M-000001` and notes `CMA-7KQ4M-000001`, without a gap, held by triggers. The
+   five characters are random, so two sellers who compare numbers do not learn how many sellers or payouts there are.
+6. **Commission a refund gives back after the invoice** is an open question to the adviser, so it is a law and tax rule
+   (ADR-0076), `commission-returned`: `own-document` (the start, the cautious one: a note for each refund, about a minute later) or
+   `next-invoice` (taken off the seller's next invoice, and a note after `maxWaitDays`, 28, when no invoice came). An invoice never goes below zero: a
+   return that does not fit waits for the next one or for its note.
+7. **No name, number or reason in logs or audits.** The names and numbers of both parties are sealed under a key of the document.
+   An admin sees those of the seller only with `sellers.business-details.view`, and each such read is in the audit log; without the key the amounts
+   show and the seller is withheld. No message to the seller is sent: its text needs the owner's approval.
+8. **Open for the adviser, before the switch:** own document or next invoice; the longest wait; and which document a shop gets for the
+   GST on extra points it pays for (FE-20261230-seller-points-tax-document).
+9. **Open in the build:** an order that brought no money, of a seller who never has another payout, gets no invoice
+   (FE-20261230-commission-of-seller-without-payout).
+
+## Addendum, 2026-12-30: which of Mondapac's costs are claimed back
+
+Tax section PR 3.6, Mondapac's own GST figures. The tax adviser answered question 19: the GST in courier invoices and in
+Stripe's fees is claimed back.
+
+1. **The answer is a law and tax rule** (ADR-0076), `own-tax-costs`, with a choice for each of the two kinds of cost. The report asks which
+   choice held on the day of each cost, so a change never moves the figures of the days before it.
+2. **It needs no notice.** It changes an estimate that admins read. No order, payout or document is made with it.
+3. **The adviser topics stay the gate.** A row whose answer is not confirmed waits, whatever the rule says.
+4. **Refunds and Mondapac's own income:** the choice `refunds` of `seller-registration-warning` now counts for Mondapac too, because it
+   is the same limit of the same law.
+5. **Net revenue does not change.** Mondapac's GST stands under it on Analytics > Finance as figures of their own, under the key of the
+   Tax report. Taking tax out of the delivery result and the fees needs the tax of each order's courier cost, which nobody records per order.
+6. **Still open for the adviser:** costs from before the registration (none is claimed today), and the GST of deliveries charged while
+   Mondapac was not registered (shown, in no total).

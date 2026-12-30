@@ -224,6 +224,8 @@ export class PayoutStepBody {
 export class PayoutDetailBody extends PayoutRowBody {
   @ApiProperty({ type: PayoutApprovalBody, nullable: true }) approval!: PayoutApprovalBody | null;
   @ApiProperty({ description: 'The seller orders in the payout.' }) orderCount!: number;
+  @ApiProperty({ description: "The platform's tax invoice for the commission can be opened." })
+  hasTaxInvoice!: boolean;
   @ApiProperty({
     type: [PayoutItemBody],
     deprecated: true,
@@ -340,6 +342,7 @@ export const payoutDetailBody = (view: PayoutDetailView): PayoutDetailBody => ({
           approvedTransfer: money(view.approval.approvedTransfer),
         },
   orderCount: view.orderCount,
+  hasTaxInvoice: view.hasTaxInvoice,
   items: view.items.map((item) => ({
     sellerOrderId: item.sellerOrderId,
     orderId: item.orderId,

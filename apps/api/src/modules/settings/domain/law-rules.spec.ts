@@ -75,6 +75,19 @@ describe('the law and tax rules', () => {
     for (const commissionTax of ['on-top', 'included'] as const) {
       expect(lawRuleValues('commission-tax', { commissionTax })).toEqual({ commissionTax });
     }
+    for (const returnedCommission of ['own-document', 'next-invoice'] as const) {
+      const returned = { returnedCommission, maxWaitDays: 28 };
+      expect(lawRuleValues('commission-returned', returned)).toEqual(returned);
+    }
+    for (const [values, path] of [
+      [{ returnedCommission: 'on-top', maxWaitDays: 28 }, 'returnedCommission'],
+      [{ returnedCommission: 'own-document', maxWaitDays: 6 }, 'maxWaitDays'],
+      [{ returnedCommission: 'own-document', maxWaitDays: 91 }, 'maxWaitDays'],
+    ] as const) {
+      expect(lawRuleIssues('commission-returned', values)).toMatchObject([
+        { path: `values.${path}` },
+      ]);
+    }
     // An option of another rule is none of this one's.
     expect(lawRuleValues('commission-tax', { commissionTax: 'reduces' })).toBeNull();
   });
@@ -109,6 +122,10 @@ describe('the law and tax rules', () => {
     expect(commission({ commissionTax: 'on-top' }, 'included')).toBe(RISKY_NOTICE_HOURS);
     expect(commission({ commissionTax: 'included' }, 'on-top')).toBe(RISKY_NOTICE_HOURS);
     expect(commission(null, 'on-top')).toBe(RISKY_NOTICE_HOURS);
+    const returned = { returnedCommission: 'own-document', maxWaitDays: 28 } as const;
+    expect(
+      LAW_RULES['commission-returned'].noticeHours(returned, { ...returned, maxWaitDays: 35 }),
+    ).toBe(RISKY_NOTICE_HOURS);
   });
 
   it('waits only for a change that can close more sellers for buying', () => {
@@ -182,6 +199,16 @@ describe('the law and tax rules', () => {
         LAW_RULES[rule].noticeHours({ days: before }, { days: after });
       expect([notice(60, 90), notice(60, 59)]).toEqual([0, RISKY_NOTICE_HOURS]);
     }
+  });
+
+  it('needs no notice for the costs of Mondapac`s own report, and no other option', () => {
+    const rule = { courierInvoices: 'claimed', cardFees: 'not-claimed' } as const;
+    expect(LAW_RULES['own-tax-costs'].noticeHours(rule, { ...rule, cardFees: 'claimed' })).toBe(0);
+    expect(lawRuleIssues('own-tax-costs', rule)).toEqual([]);
+    expect(lawRuleIssues('own-tax-costs', { ...rule, cardFees: 'included' })).toEqual([
+      { path: 'values.cardFees', code: 'value' },
+    ]);
+    expect(lawRuleIssues('own-tax-costs', { cardFees: 'claimed' })).toHaveLength(1);
   });
 
   it('asks notice of every change of the seller`s warning, lower or higher', () => {

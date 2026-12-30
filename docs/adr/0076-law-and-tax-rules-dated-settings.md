@@ -19,8 +19,8 @@ in Market configuration).
 
 ### 1. One registry, one table
 1. A **rule** is a named set of values, declared in `settings/domain/law-rules.ts` with the limits of each value. The
-   first are `invoice-limits`, `tax-year` and `tax-status-evidence`; `platform-discount-tax` and `commission-tax`
-   followed (ADR-0073, addendum of 2026-12-26 and note on PR 3.4), then `seller-registration-warning` and `buying-gate` (its addenda of 2026-12-27). A value is a whole number or one of a few named options, each built in code.
+   first are `invoice-limits`, `tax-year` and `tax-status-evidence`; `platform-discount-tax`, `commission-tax` and `commission-returned`
+   followed (ADR-0073, addendum of 2026-12-26 and note on PR 3.4), then `seller-registration-warning` and `buying-gate` (its addenda of 2026-12-27), and `own-tax-costs` (its addendum of 2026-12-30). A value is a whole number or one of a few named options, each built in code.
 2. `settings.law_rule_versions` holds one row per change: the whole rule, from a start on. "In force" is worked out,
    never stored. One CHECK per rule holds the names and limits of the registry; a database test compares the two.
 3. The live versions of a rule are one chain: each names the one it follows and starts after it.
@@ -66,7 +66,8 @@ in Market configuration).
    the failure is logged.
 3. `settings` does not import the modules that use a rule. What it wants to know of them (how many files a change
    deletes) comes through a port it declares and they bind.
-4. The answer is for now. A reader of past periods adds a moment to the question when it is built.
+4. The answer is for now. A report of past days asks `lawRuleTimeline` instead: what the rule said since the beginning, the
+   oldest first (tax section PR 3.6). Only an admin's request gets it, without the reasons, the names and the changes still to come.
 
 ### 5. Retention periods (added with the retention rules, 2026-12-26)
 1. How long records are kept is a rule each: `tax-status-evidence`, `seller-applications`, `area-waiting-list`, `email-mark`, `sign-in-records`,

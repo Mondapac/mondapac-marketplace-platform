@@ -42,6 +42,22 @@ export interface LawRuleValues extends RetentionRuleValues {
    * new orders, once Mondapac is registered: each order keeps the answer it was placed under.
    */
   readonly 'commission-tax': { readonly commissionTax: 'on-top' | 'included' };
+  /** How a seller gets the document for commission that a refund gave back after its tax invoice. */
+  readonly 'commission-returned': {
+    /** An adjustment note of its own, or taken off the seller's next tax invoice. */
+    readonly returnedCommission: 'own-document' | 'next-invoice';
+    /** With `next-invoice`: after this many days without one it gets its own note. */
+    readonly maxWaitDays: number;
+  };
+  /**
+   * Whether Mondapac claims back the tax inside what it pays for. A report of past days asks which
+   * choice held on the day of each cost, so a change never moves the figures of the days before it.
+   */
+  readonly 'own-tax-costs': {
+    readonly courierInvoices: 'claimed' | 'not-claimed';
+    /** Stripe's fees for card payments and for disputes. */
+    readonly cardFees: 'claimed' | 'not-claimed';
+  };
   /** An earlier price may be shown only when the unit really sold at it on enough days. */
   readonly 'was-price': {
     /** How many days back the sales are counted. */
@@ -108,10 +124,14 @@ export const LAW_RULE_OPTIONS = [
   'stop-sales',
   'not-told',
   'email',
+  'own-document',
+  'next-invoice',
   'off',
   'on',
   'warn',
   'close',
+  'claimed',
+  'not-claimed',
 ] as const;
 export type LawRuleOption = (typeof LAW_RULE_OPTIONS)[number];
 /** The values of a rule whose name is only known at run time. */
@@ -272,6 +292,26 @@ export const LAW_RULES: Readonly<Record<LawRule, LawRuleDefinition>> = {
     mostNoticeHours: RISKY_NOTICE_HOURS,
     cancelFree: true,
   },
+  'commission-returned': {
+    fields: [
+      { name: 'returnedCommission', options: ['own-document', 'next-invoice'] },
+      // Most sellers are paid each week: with fewer days a next invoice would never come in time.
+      { name: 'maxWaitDays', min: 7, max: 90 },
+    ],
+    // Documents are never written again, so a mistake is stopped before the first one.
+    noticeHours: () => RISKY_NOTICE_HOURS,
+    mostNoticeHours: RISKY_NOTICE_HOURS,
+    cancelFree: true,
+  },
+  'own-tax-costs': {
+    fields: [
+      { name: 'courierInvoices', options: ['claimed', 'not-claimed'] },
+      { name: 'cardFees', options: ['claimed', 'not-claimed'] },
+    ],
+    // It moves an estimate that admins read, from its day on: no order, payout or document has it.
+    noticeHours: () => 0,
+    mostNoticeHours: 0,
+  },
   'was-price': {
     fields: [
       // The history of prices answers for 366 days at most.
@@ -399,6 +439,8 @@ export const LAW_RULE_NAMES = [
   'diet-reports',
   'platform-discount-tax',
   'commission-tax',
+  'commission-returned',
+  'own-tax-costs',
   'was-price',
   'marketing-mail',
   'points-notice',

@@ -58,11 +58,11 @@ const byRecorded = (a: BreakdownEntry, b: BreakdownEntry): number =>
  * newest up to `takenAt` wins, else the first after it (the run reads its clock when it starts, so
  * a row may be recorded a little later and still be counted).
  */
-function countedRows(
+export function countedRows<E extends BreakdownEntry>(
   amount: bigint,
   takenAt: Temporal.Instant,
-  entries: readonly BreakdownEntry[],
-): readonly BreakdownEntry[] | null {
+  entries: readonly E[],
+): readonly E[] | null {
   const rows = [...entries].sort(byRecorded);
   const taken = takenAt.epochMilliseconds;
   let running = 0n;

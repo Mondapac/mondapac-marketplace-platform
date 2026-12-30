@@ -8,6 +8,7 @@ import {
   DataList,
   type DataListRow,
   FileDownloadButton,
+  LinkButton,
   type ListPagingMode,
   PageHeader,
 } from '@mondapac/ui';
@@ -191,6 +192,14 @@ export function PayoutDetailView({
         badges={<StateBadge state={detail.state} />}
         actions={
           <>
+            {canSeeOrders && detail.hasTaxInvoice ? (
+              <LinkButton
+                variant="secondary"
+                href={`/payouts/${encodeURIComponent(detail.payoutId)}/invoice`}
+              >
+                {t('invoice.open')}
+              </LinkButton>
+            ) : null}
             {canSeeOrders ? (
               <FileDownloadButton
                 path={`commission-payouts/admin/payouts/${encodeURIComponent(detail.payoutId)}/statement`}

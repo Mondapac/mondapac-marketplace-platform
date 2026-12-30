@@ -2827,6 +2827,9 @@ const marketSchema = z
      * that was paid meanwhile never gets one. The order confirmation stays a document of its own.
      * `invoice.limitsMinor`: from which order total, in minor units with tax, a document is needed at
      * all (`required`) and must name the buyer (`buyerDetails`); the Tax settings page shows them.
+     * `commissionInvoice.enabled`: a seller gets Mondapac's own tax invoice for the commission of each
+     * payout (tax 3.5), once the adviser's topics are open too. Off (false or absent) none is issued, and
+     * the payouts made meanwhile wait: they get theirs when it is switched on.
      * `yearStartMonth`: the month the Market's tax year starts in.
      * `platformDiscountEffect`: whether a discount the platform pays lowers the amount a seller's sale
      * is taxed on, by the Market's tax adviser (ADR-0073, addendum of 26 Dec 2026); it applies until the
@@ -2836,6 +2839,9 @@ const marketSchema = z
      * (`included`), by the Market's tax adviser (ADR-0073 decision 7); it applies until the rule
      * `commission-tax` has a version in force. Absent: no rule, and once Mondapac is registered and the
      * adviser's answers are confirmed, no order is placed.
+     * `ownCostsTax`: whether Mondapac claims back the tax inside the courier invoices and the card fees it
+     * pays, by the Market's tax adviser; it applies until the rule `own-tax-costs` has a version in force.
+     * Absent: no rule, and the tax paid on those costs is unknown in Mondapac's own tax report.
      * `sellerRegistrationWarning`: when a seller who is not registered is told that its sales come near
      * the limit to register (`thresholdMinor`, in minor units, sales of 12 months without tax). It
      * applies until the rule `seller-registration-warning` has a version in force. Absent: no seller is told.
@@ -2861,9 +2867,16 @@ const marketSchema = z
               .optional(),
           })
           .optional(),
+        commissionInvoice: z.strictObject({ enabled: z.boolean() }).optional(),
         yearStartMonth: z.number().int().min(1).max(12).optional(),
         platformDiscountEffect: z.enum(['does-not-reduce', 'reduces']).optional(),
         commissionTaxMethod: z.enum(['on-top', 'included']).optional(),
+        ownCostsTax: z
+          .strictObject({
+            courierInvoices: z.enum(['claimed', 'not-claimed']),
+            cardFees: z.enum(['claimed', 'not-claimed']),
+          })
+          .optional(),
         sellerRegistrationWarning: z
           .strictObject({
             thresholdMinor: z.number().int().min(1).max(1_000_000_000),

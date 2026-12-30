@@ -83,6 +83,8 @@ export class ConfigAdviserPolicy implements AdviserPolicy {
     );
     if (gate !== 'off') on.add('unregistered-sellers');
     if (tax?.invoice?.enabled === true) on.add('tax-invoice').add('adjustment-document');
+    // The notes after a commission invoice need the same answer.
+    if (tax?.commissionInvoice?.enabled === true) on.add('adjustment-document');
     return on;
   }
 

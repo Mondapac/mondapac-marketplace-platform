@@ -1,7 +1,7 @@
 ---
 title: Record what the tax adviser and the lawyer answered
 description: Write down each answer of the tax adviser or the lawyer. An answer opens only its own topic.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/tax/answers
   - admin:/settings/tax/answers/questions
@@ -51,13 +51,13 @@ You cannot edit an answer. To correct a recorded one, record a new answer to the
 | Topic | Unlocks |
 | --- | --- |
 | Sellers not registered for GST | Buying from these sellers. Until then their stores stay closed, where that rule is on |
-| GST on commission | Lower commission as a reward for sellers. With Mondapac's own GST registration, also GST on the commission of new orders, once Mondapac is registered |
+| GST on commission | Lower commission as a reward for sellers. With Mondapac's own GST registration, also GST on the commission of new orders, once Mondapac is registered, and [the tax invoices for it](/admin/accounting/commission-invoices/), once they are also switched on for the market |
 | Mondapac's own GST registration | GST on the commission of new orders, together with the topic above |
 | Discounts Mondapac pays | Discounts and coupons that Mondapac pays, also as a reward for points |
 | Free delivery Mondapac pays | Free delivery that Mondapac pays, also as a reward for points |
 | Gifts, cashback and points | Cashback, referral rewards, and points turned into store credit |
 | **Tax invoices for sellers** | [Numbered invoices](/admin/accounting/invoices-of-an-order/) for paid orders, once invoices are also switched on for the market |
-| **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market |
+| **Refund documents** | [Numbered documents for refunds](/admin/accounting/invoices-of-an-order/#refunds) of invoiced orders, once invoices are also switched on for the market. The same for commission that a refund gives back after its tax invoice |
 | Sign-up forms for guests (lawyer) | Popups in which a guest makes an account. Each form still needs its own approval in **Popups** |
 | Marketing notifications on devices (lawyer) | Customers can turn on offers and news as notifications on a phone or computer, once the server has its notification keys. It is on hold for now, see below |
 | Quick sign-in with Google (lawyer) | The small Google window for guests who agreed to it in the cookie choice. It is on hold for now, see below |

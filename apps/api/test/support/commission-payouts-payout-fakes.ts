@@ -89,6 +89,11 @@ export class MemoryPayouts implements PayoutRepository {
   countItems(market: MarketContext, id: Id<'Payout'>) {
     return Promise.resolve(this.itemRows.get(key(market, id))?.length ?? 0);
   }
+  /** The payouts with a tax invoice for their commission. */
+  readonly invoiced = new Set<string>();
+  hasCommissionInvoice(_market: MarketContext, id: Id<'Payout'>) {
+    return Promise.resolve(this.invoiced.has(id));
+  }
   findByTransferExecution(market: MarketContext, transferExecutionId: string) {
     return Promise.resolve(
       [...this.rows.entries()].find(

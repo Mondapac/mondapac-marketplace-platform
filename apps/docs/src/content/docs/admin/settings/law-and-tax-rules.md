@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -34,12 +34,14 @@ Some numbers are not ours to choose: a law or the tax adviser sets them. They st
 | **How long reports of a wrong diet label are kept** | How many years we keep what buyers reported about a diet label | Yes |
 | **GST when Mondapac pays a discount** | Whether the seller's sale is taxed on the price before or after Mondapac's discount | Not yet for real orders. Discounts that Mondapac pays stay closed until the tax adviser has answered the last questions |
 | **GST on commission** | Whether GST is added to the commission a seller pays, or is inside it | Off by default. It starts with the first order placed while Mondapac is registered for GST |
+| **Commission returned after a refund** | Whether commission that a refund gives back gets a document of its own, or is taken off the seller's next commission invoice | Off by default, like [the invoices themselves](/admin/accounting/commission-invoices/) |
 | **Sellers closed for buying over GST** | Whether buyers can buy from a seller whose GST status is not settled, and what a later difference with the business register does | Yes. It starts as "Buyers can buy". See [Sellers closed for buying](/admin/sellers/gst-status-and-buying/) |
+| **GST in Mondapac's own costs** | Whether Mondapac claims back the GST in its courier invoices, and in the card and dispute fees | Only in the estimate of Mondapac's GST: on [Tax](/admin/analytics/tax/), on the Finance page and on the dashboard. It needs the topic about costs to be confirmed in [Adviser answers](/admin/settings/adviser-answers/) |
 | **Earlier prices of discounts** | How far back we look, and on how many of those days the item must have sold at the earlier price before a shop may cross it out | Yes, on product pages, in search and on the lists of shops |
 | **Marketing messages to buyers** | How many marketing emails and phone notifications together one buyer gets, within how many days, and the hours in which none leaves | Yes. Emails about an order or an account do not count |
 | **Notice before points get worse** | How many days before a worse points program starts, buyers are told | Yes, when a program is published |
 | **Notice before a plan gets worse** | How many days after you publish it a worse membership plan of buyers or sellers may start | Yes, when a plan is published. Nothing tells the members automatically yet, so tell them yourself |
-| **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard** |
+| **Warning near the GST registration limit** | From which sales a seller without GST registration is told that the limit is near, and how we count | Yes, on the seller's **Dashboard**. Mondapac's own income on the page [Tax](/admin/analytics/tax/) is measured against the same limit |
 | **Sellers accept new Seller terms** | Whether sellers are asked to accept a new version of the Seller terms, in how many days, and whether their sales stop after that | Not yet: the starting value asks nobody. See [New Seller terms](/admin/sellers/new-seller-terms/) |
 | **Tell buyers about new Terms of use** | Whether buyers get an email about a new version of the Terms of use, and how many days before it applies | Not yet: the starting value tells nobody. See [New Terms of use](/admin/customers/new-terms-of-use/) |
 
@@ -79,6 +81,28 @@ GST on commission is off by default. An order gets it only when all three are tr
 
 The rate is **Tax on Mondapac's commission** on the page **Tax rates**. An order placed without GST on its commission never gets it later. A refund gives back the GST together with the commission.
 
+## Commission returned after a refund
+
+A seller has the tax invoice for its commission, and then a customer is refunded. The commission on that sale goes back to the seller. This rule decides which document says so.
+
+| Value | Starting value | What it does |
+| --- | --- | --- |
+| **Its own adjustment note** or **Taken off the next invoice** | **Its own adjustment note** | A note for each refund about a minute later, or a row on the seller's next invoice |
+| **Longest wait** | 28 days | Only for the second choice: a refund that is on no invoice after these days gets its own note. From 7 to 90 days |
+
+The adviser has not answered yet which one the law prefers, or how long a seller may wait. The starting values are the careful ones. A change needs 72 hours of notice and counts for every refund that has no document yet. Notes and invoices already issued stay as they are.
+
+## GST in Mondapac's own costs
+
+A courier sends an invoice of $110.00 with $10.00 GST in it.
+
+| Choice | GST to pay | Cost on the page Tax |
+| --- | --- | --- |
+| **Claimed back** (the starting value: the tax adviser's answer) | $10.00 lower | $100.00 |
+| **Not claimed back** | Stays the same | $110.00 |
+
+Courier invoices and card fees have a choice each. A change counts for costs dated on or after the day it starts, and a cost from before keeps its choice. It may start at once, because it changes only an estimate: no order, payout or invoice.
+
 ## Warning near the GST registration limit
 
 A business usually has to register for GST when its sales in 12 months, without GST, are $75,000 or more. A seller who is not registered, or whose GST status we do not know, sees a notice on the **Dashboard** before that. This rule has four values:
@@ -87,7 +111,7 @@ A business usually has to register for GST when its sales in 12 months, without 
 | --- | --- | --- |
 | **Registration limit** | $75,000 | The sales in 12 months, without GST, from which a business usually has to register |
 | **Warn from** | 80% | The notice starts at this share of the limit, so at $60,000 |
-| **Refunds and cancelled orders** | **Not taken off the sales** | **Taken off the sales** counts what is left after them, so the notice comes later |
+| **Refunds and cancelled orders** | **Not taken off the sales** | **Taken off the sales** counts what is left after them, so the notice comes later. It counts for Mondapac's own income too |
 | **Days used to estimate the next 12 months** | 90 days | We work out the next 12 months from the sales of these days |
 
 The notice shows when the last 12 months **or** the next 12 months at the same pace reach the share. The tax adviser asked for both. The adviser has not answered yet how to count refunds and how to look ahead, so the starting values are the careful ones: they warn earlier.

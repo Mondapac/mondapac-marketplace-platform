@@ -21,7 +21,10 @@ import {
   type InvoiceProblem,
 } from '../domain/invoice';
 import type { OrderLine, OrderState, SellerOrder } from '../domain/order';
-import { issueDueDocuments, type IssueOutcome } from './document-tasks';
+import {
+  issueDueDocuments,
+  type IssueOutcome,
+} from '../../../platform/issued-documents/document-tasks';
 import type { AdjustmentNoteRepository } from './ports/adjustment-notes';
 import type {
   InvoiceGate,

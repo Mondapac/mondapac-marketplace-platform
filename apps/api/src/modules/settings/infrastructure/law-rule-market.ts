@@ -19,6 +19,12 @@ const SELLER_TERMS = { whenNew: 'not-asked', acceptDays: 30, reminderDays: 7 } a
 /** No customer is told until an admin decides so; then the days the Terms of use promise. */
 const BUYER_TERMS = { whenTermsChange: 'not-told', noticeDays: 14 } as const;
 
+/**
+ * A note of its own for every return: the seller has it at once. The days are ours until the tax adviser
+ * says how long a return may wait for the next invoice.
+ */
+const COMMISSION_RETURNED = { returnedCommission: 'own-document', maxWaitDays: 28 } as const;
+
 /** Where the law and tax rules of a Market start from (ADR-0076): its configuration. */
 export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): LawRuleMarket {
   const market = markets.get(marketId);
@@ -29,6 +35,7 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
   const [startMonth, retentionDays] = [tax?.yearStartMonth, sellers?.taxEvidenceRetentionDays];
   const applications = sellers?.applicationRetention;
   const [taxableAmount, commissionTax] = [tax?.platformDiscountEffect, tax?.commissionTaxMethod];
+  const costs = tax?.ownCostsTax;
   const warning = tax?.sellerRegistrationWarning;
   // Left out means on (ADR-0073 decision 3.4): only a Market that says off lets an unsettled seller sell.
   const { enforced = true, difference = 'warn' } = sellers?.taxRegistrationGate ?? {};
@@ -59,6 +66,8 @@ export function lawRuleMarketOf(markets: MarketRegistry, marketId: MarketId): La
       'diet-reports': { years: 2 },
       'platform-discount-tax': taxableAmount === undefined ? null : { taxableAmount },
       'commission-tax': commissionTax === undefined ? null : { commissionTax },
+      'commission-returned': COMMISSION_RETURNED,
+      'own-tax-costs': costs ?? null,
       'was-price': promotions?.wasPrice ?? null,
       'marketing-mail':
         quiet === undefined

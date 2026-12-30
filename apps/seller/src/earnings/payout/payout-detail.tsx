@@ -6,6 +6,7 @@ import {
   Card,
   DataList,
   FileDownloadButton,
+  LinkButton,
   PageHeader,
   type DataListRow,
 } from '@mondapac/ui';
@@ -69,26 +70,33 @@ export function PayoutDetailView({
         title={t('detail.title', { id: shortId(payout.payoutId) })}
         badges={badge}
         actions={
-          <FileDownloadButton
-            path={`commission-payouts/seller/payouts/${id}/statement`}
-            name={`payout-statement-${shortId(payout.payoutId)}`}
-            labels={{
-              button: t('statement.button'),
-              title: t('statement.title'),
-              body: t('statement.body'),
-              legend: t('statement.legend'),
-              csv: t('statement.csv'),
-              csvHelp: t('statement.csv-help'),
-              xlsx: t('statement.xlsx'),
-              xlsxHelp: t('statement.xlsx-help'),
-              confirm: t('statement.confirm'),
-              cancel: t('statement.cancel'),
-              pending: t('statement.pending'),
-              done: t('statement.done'),
-              denied: t('statement.denied'),
-              failed: t('statement.failed'),
-            }}
-          />
+          <>
+            {payout.hasTaxInvoice ? (
+              <LinkButton variant="secondary" href={`/earnings/payouts/${id}/invoice`}>
+                {t('invoice.open')}
+              </LinkButton>
+            ) : null}
+            <FileDownloadButton
+              path={`commission-payouts/seller/payouts/${id}/statement`}
+              name={`payout-statement-${shortId(payout.payoutId)}`}
+              labels={{
+                button: t('statement.button'),
+                title: t('statement.title'),
+                body: t('statement.body'),
+                legend: t('statement.legend'),
+                csv: t('statement.csv'),
+                csvHelp: t('statement.csv-help'),
+                xlsx: t('statement.xlsx'),
+                xlsxHelp: t('statement.xlsx-help'),
+                confirm: t('statement.confirm'),
+                cancel: t('statement.cancel'),
+                pending: t('statement.pending'),
+                done: t('statement.done'),
+                denied: t('statement.denied'),
+                failed: t('statement.failed'),
+              }}
+            />
+          </>
         }
       />
       <Card title={t('detail.summary')}>

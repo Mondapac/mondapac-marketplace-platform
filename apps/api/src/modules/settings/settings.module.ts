@@ -130,8 +130,10 @@ import { ViewLawRules } from './application/use-cases/view-law-rules.use-case';
 import { PreviewLawRuleChange } from './application/use-cases/preview-law-rule-change.use-case';
 import { ScheduleLawRuleChange } from './application/use-cases/schedule-law-rule-change.use-case';
 import { CancelLawRuleChange } from './application/use-cases/cancel-law-rule-change.use-case';
+import { ReadInvoiceIssuer } from './application/use-cases/read-invoice-issuer.use-case';
 import { ReadLawRule } from './application/use-cases/read-law-rule.use-case';
 import { ReadLawRuleSystem } from './application/use-cases/read-law-rule-system.use-case';
+import { ReadLawRuleTimeline } from './application/use-cases/read-law-rule-timeline.use-case';
 import { ProposeLawRuleChange } from './application/use-cases/propose-law-rule-change.use-case';
 import { ApproveLawRuleProposal } from './application/use-cases/approve-law-rule-proposal.use-case';
 import { WithdrawLawRuleProposal } from './application/use-cases/withdraw-law-rule-proposal.use-case';
@@ -579,29 +581,31 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
           marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
         }),
     })),
-    ...[ReadLawRule, ReadLawRuleSystem, ReadRetentionRule].map((type): FactoryProvider => ({
-      provide: type,
-      inject: [
-        USE_CASE_GATE,
-        MarketRegistry,
-        LAW_RULE_REPOSITORY,
-        // Nothing of identity's: its clean-ups read their periods through these.
-        UNIT_OF_WORK,
-        CLOCK,
-      ],
-      useFactory: (
-        gate: UseCaseGate,
-        markets: MarketRegistry,
-        rules: LawRuleRepository,
-        unitOfWork: SettingsDependencies['unitOfWork'],
-        clock: SettingsDependencies['clock'],
-      ) =>
-        new type(gate, {
-          settings: { unitOfWork, clock },
-          rules,
-          marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
-        }),
-    })),
+    ...[ReadLawRule, ReadLawRuleSystem, ReadLawRuleTimeline, ReadRetentionRule].map(
+      (type): FactoryProvider => ({
+        provide: type,
+        inject: [
+          USE_CASE_GATE,
+          MarketRegistry,
+          LAW_RULE_REPOSITORY,
+          // Nothing of identity's: its clean-ups read their periods through these.
+          UNIT_OF_WORK,
+          CLOCK,
+        ],
+        useFactory: (
+          gate: UseCaseGate,
+          markets: MarketRegistry,
+          rules: LawRuleRepository,
+          unitOfWork: SettingsDependencies['unitOfWork'],
+          clock: SettingsDependencies['clock'],
+        ) =>
+          new type(gate, {
+            settings: { unitOfWork, clock },
+            rules,
+            marketOf: ({ market }) => lawRuleMarketOf(markets, market.marketId),
+          }),
+      }),
+    ),
     ...[
       ReadTaxDifferenceDays,
       ReadTaxDifferenceDaysSystem,
@@ -613,6 +617,15 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       useFactory: (gate: UseCaseGate, secondAdmins: SecondAdmins, ...values: unknown[]) =>
         new type(gate, { settings: dependenciesOf(values), secondAdmins }),
     })),
+    {
+      provide: ReadInvoiceIssuer,
+      inject: [USE_CASE_GATE, UNIT_OF_WORK, MARKET_SETTING_REPOSITORY],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: SettingsDependencies['unitOfWork'],
+        settings: SettingsDependencies['settings'],
+      ) => new ReadInvoiceIssuer(gate, { unitOfWork, settings }),
+    },
     // The platform port every clean-up asks, bound by RetentionModule.register.
     {
       provide: RETENTION_PERIODS_SOURCE,
@@ -1168,7 +1181,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         ReadTaxSecondAdmin,
         ReadLawRule,
         ReadLawRuleSystem,
+        ReadLawRuleTimeline,
         ReadSellerAnswerDays,
+        ReadInvoiceIssuer,
       ],
       useFactory: (
         read: ReadAiDescriptionWriter,
@@ -1195,7 +1210,9 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
         taxSecondAdmin: ReadTaxSecondAdmin,
         lawRule: ReadLawRule,
         lawRuleSystem: ReadLawRuleSystem,
+        lawRuleTimeline: ReadLawRuleTimeline,
         sellerAnswerDays: ReadSellerAnswerDays,
+        invoiceIssuer: ReadInvoiceIssuer,
       ) =>
         new SettingsFacadeImplementation(
           read,
@@ -1224,6 +1241,8 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
             secondAdmin: taxSecondAdmin,
             lawRule,
             lawRuleSystem,
+            invoiceIssuer,
+            lawRuleTimeline,
           },
         ),
     },

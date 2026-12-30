@@ -409,6 +409,16 @@ describe('payout detail', () => {
       ),
     );
 
+  it('links to the tax invoice only when there is one', () => {
+    mount(detail());
+    expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
+    cleanup();
+    mount(detail({ hasTaxInvoice: true }));
+    expect(screen.getByRole('link', { name: 'Tax invoice' }).getAttribute('href')).toBe(
+      `/payouts/${PAYOUT}/invoice`,
+    );
+  });
+
   it('has one heading, the summary, the account, the approval and the orders', () => {
     mount(detail());
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);

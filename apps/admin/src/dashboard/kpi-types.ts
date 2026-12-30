@@ -92,6 +92,8 @@ export const KPI_REVIEWS_PERMISSION = 'reviews.settings.view';
 export const KPI_POPUPS_PERMISSION = POPUP_READ_PERMISSION;
 /** The key of the delivery costs card (protected; the Viewer role does not hold it). */
 export const KPI_DELIVERY_COSTS_PERMISSION = 'reporting.delivery-report.view';
+/** The key of Mondapac's own GST (protected): the same as of the Tax report. */
+export const KPI_OWN_TAX_PERMISSION = 'reporting.tax-report.view';
 /** The keys of the live counts (listings, certificates, sellers at risk, holds, disputes). */
 export const KPI_HEALTH_PERMISSIONS = [
   'catalog.product.view',
@@ -131,6 +133,8 @@ export interface KpiAllowed {
    * `promotions.promotion.manage`, all three. With the money key alone the commission shows instead.
    */
   readonly netRevenue: boolean;
+  /** Mondapac's own GST beside net revenue: `reporting.tax-report.view`. */
+  readonly ownTax: boolean;
   /** The seller sign-ups: the sellers key and that of their access state. */
   readonly sellerSignUps: boolean;
   /** The dispute rate: `commission-payouts.dispute.view` and the orders key. */
@@ -160,6 +164,7 @@ export const allowedOf = (permissionKeys: readonly string[]): KpiAllowed => {
       KPI_DELIVERY_COSTS_PERMISSION,
       KPI_PROMOTIONS_PERMISSION,
     ].every((key) => keys.has(key)),
+    ownTax: keys.has(KPI_OWN_TAX_PERMISSION),
     disputes: keys.has(KPI_DISPUTES_PERMISSION) && keys.has(KPI_ORDERS_PERMISSION),
   };
 };
@@ -1008,9 +1013,14 @@ export interface AnalyticsHighlights {
     readonly history: 'complete' | 'running' | 'failed' | null;
     /** Negative: a refund is due. Null when the page has no total either. */
     readonly toPay: KpiMoney | null;
+    /** GST on sales after refunds, and GST claimed back on costs; null: not known. */
+    readonly collected: KpiMoney | null;
+    readonly paid: KpiMoney | null;
     readonly incomplete: boolean;
     /** Rows that wait for the tax adviser; with 0 a tax is not on record. */
     readonly waiting: number;
+    /** The amounts such a row belongs to. */
+    readonly waitingSides: readonly ('collected' | 'paid')[];
     readonly income: KpiMoney | null;
     readonly limit: KpiMoney | null;
     readonly limitState: 'below' | 'near' | 'over' | null;

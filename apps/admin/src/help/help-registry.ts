@@ -67,6 +67,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/accounting', slug: 'accounting' },
     { route: '/payouts', slug: 'payouts' },
     { route: '/payouts/[payoutId]', slug: 'payouts-payoutId' },
+    { route: '/payouts/[payoutId]/invoice', slug: 'payouts-payoutId-invoice' },
     { route: '/held-money', slug: 'held-money' },
     { route: '/payout-accounts', slug: 'payout-accounts' },
     { route: '/payout-accounts/[sellerId]', slug: 'payout-accounts-sellerId' },

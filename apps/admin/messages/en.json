@@ -1539,7 +1539,7 @@
         "not-registered": "Mondapac is recorded as not registered for GST, so no GST is counted here.",
         "not-registered-now": "Mondapac is recorded as not registered for GST.",
         "collected": "GST collected",
-        "paid": "GST paid on costs",
+        "paid": "GST claimed back on costs",
         "to-pay": "GST to pay",
         "refund-due": "GST refund due",
         "so-far": "So far (incomplete)",
@@ -1557,6 +1557,7 @@
           "fees": "Card and dispute fees"
         },
         "row-missing": "{count, plural, one {# record without saved GST is left out} other {# records without saved GST are left out}}",
+        "row-not-claimed": "{count, plural, one {# record is counted in full, with any GST in it, because that GST is not claimed back.} other {# records are counted in full, with any GST in them, because that GST is not claimed back.}}",
         "waits": "Waiting for tax adviser",
         "unknown-tax": "Unknown",
         "note": "Estimate from platform records only. Costs such as rent are not included. Not a BAS and not tax advice.",
@@ -1566,6 +1567,7 @@
           "documents": "{count, plural, one {# record has} other {# records have}} no saved GST.",
           "fees": "The card fees of {count, plural, one {# order} other {# orders}} are not known yet.",
           "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency.",
+          "currencies-not-claimed": "{count, plural, one {# cost in another currency is left out of the amounts. Its GST is not claimed back, so the GST figures do not change.} other {# costs in another currency are left out of the amounts. Their GST is not claimed back, so the GST figures do not change.}}",
           "charged": "GST of {amount} was charged on deliveries while Mondapac was not registered, or its status is not known. Ask your tax adviser."
         },
         "not-set": {
@@ -1578,6 +1580,7 @@
           "no-limit": "{income} in the last 12 months",
           "about": "Commission and delivery, from {from} to {to}. GST that Mondapac owed on it is not included.",
           "refunded": "{amount} was refunded and is not taken off.",
+          "refunded-off": "{amount} was refunded and is taken off.",
           "near": "Close to the {limit} GST limit. Talk to your tax adviser.",
           "over": "Over the {limit} GST limit. Talk to your tax adviser.",
           "still-counts": "This period also holds refunds of orders from while Mondapac was registered, or from when its status is not known.",
@@ -1864,7 +1867,7 @@
         "what": "What is {name}?",
         "gmv": "Goods of paid orders on the day they were paid, with GST and without delivery fees. Refunds are shown separately. Days are Market days.",
         "orders": "Seller orders paid in the period. A cart bought from three stores is three seller orders. Orders cancelled later are still counted.",
-        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
+        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. Commission is without GST. The delivery result and the card and dispute fees include GST. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
         "commission": "Commission of the orders paid in the period, after what refunds gave back, without GST. It counts on the day the order was paid, so a month that has ended can still change.",
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
@@ -1904,7 +1907,7 @@
         "counted": "{counted, number} of {orders, plural, one {# order} other {# orders}} counted",
         "scope-none": "No sales in the period",
         "scope-missing": "Shown once every part is recorded",
-        "scope-failed": "Before GST on Mondapac's own fees and costs",
+        "scope-failed": "Delivery result and fees include GST",
         "not-ready": "Shown after a week of matching ledger records.",
         "missing": "Not complete yet: {missing}.",
         "history": "Not complete yet: past orders are still being added.",
@@ -1949,7 +1952,7 @@
       },
       "breakdown": {
         "title": "Net revenue breakdown",
-        "scope": "Before GST on Mondapac's own fees and costs",
+        "scope": "Delivery result and fees include GST",
         "col": {
           "part": "Part",
           "amount": "Amount"
@@ -1964,7 +1967,7 @@
           "lostDisputes": "Lost disputes"
         },
         "hint": {
-          "commission": "After refunded commission",
+          "commission": "After refunded commission, without GST",
           "deliveryResult": "After free delivery, refunds and courier costs",
           "estimates": "{count, plural, one {# cost is an estimate} other {# costs are estimates}}",
           "report": "View report",
@@ -1973,6 +1976,20 @@
           "lostDisputes": "After what stores paid back"
         },
         "total": "Net revenue",
+        "gst": {
+          "title": "Mondapac’s GST",
+          "collected": "GST collected",
+          "paid": "GST claimed back on costs",
+          "to-pay": "GST to pay",
+          "refund-due": "GST refund due",
+          "unknown": "Unknown",
+          "col": {
+            "item": "Item",
+            "amount": "GST"
+          },
+          "note": "Not part of Net revenue. GST counts on the day of each sale, refund or cost, so it can differ from the orders above. An estimate, not a BAS.",
+          "report": "Open Tax report"
+        },
         "left-out": {
           "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
           "waiting": "{count, plural, one {# is} other {# are}} waiting for costs",
@@ -18466,6 +18483,7 @@
       "seller-application-submitted": "A <strong>new seller application</strong> is waiting for review",
       "seller-identity-changed": "A seller changed their <strong>business details</strong>",
       "price-hold-opened": "{direction, select, up {A <strong>price increase</strong> is held for approval} down {A <strong>price drop</strong> is held for approval} other {A <strong>price change</strong> is held for approval}}",
+      "seller-reinstated-hold-remains": "A seller can sell again, but a <strong>payout hold</strong> remains. Release it if it is no longer needed",
       "delivery-fallback-over-cap": "A <strong>different fleet</strong> was booked and its price went over the absorb cap",
       "other": "Something is waiting for your review",
       "platform-import-finished": "A <strong>product import</strong> {outcome, select, stopped {stopped part way} other {finished}}",
@@ -18487,7 +18505,7 @@
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
       "seller-rate-change": "{decision, select, cancelled {A change of <strong>one seller’s commission rate</strong> was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s commission rate</strong> is scheduled}}. Check that it is right",
-      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> was scheduled or started}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} was_price {when an earlier price may be shown} buying_gate {when buying from a seller stops over GST} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
+      "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> was scheduled or started}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} commission_returned {commission returned after a refund} was_price {when an earlier price may be shown} buying_gate {when buying from a seller stops over GST} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
@@ -21599,6 +21617,52 @@
       "done": "Statement downloaded",
       "denied": "You don't have access to this statement.",
       "failed": "The statement could not be made. Try again in a moment."
+    },
+    "invoice": {
+      "open": "Tax invoice",
+      "title": "Tax invoice",
+      "with-notes-title": "Invoice and adjustment notes",
+      "back": "Back to payout",
+      "print": "Print or save as PDF",
+      "none-title": "No tax invoice",
+      "none": "There is no tax invoice for the commission of this payout.",
+      "unavailable": "The tax invoice could not be loaded. Try again.",
+      "number": "Invoice number",
+      "issued": "Date of issue",
+      "payout": "Payout",
+      "from": "From",
+      "to": "To",
+      "business-number": "{scheme, select, abn {ABN} other {Business number}}",
+      "names-removed": "The names on this document were removed because the time the law requires us to keep them has ended.",
+      "item": "Item",
+      "amount": "Amount",
+      "commission": "{known, select, yes {Commission ({rate})} other {Commission (several rates)}}",
+      "commission-returned": "{known, select, yes {Commission returned ({rate})} other {Commission returned (several rates)}}",
+      "gst": "GST on commission ({rate})",
+      "gst-returned": "GST on commission returned ({rate})",
+      "about": {
+        "payout": "{count, plural, one {# order} other {# orders}} in this payout, {goods} of goods",
+        "outside": "{count, plural, one {# order} other {# orders}} that brought no payout, {goods} of goods",
+        "returned": "{count, plural, one {# refund} other {# refunds}}, {goods} of goods",
+        "returned-earlier": "{count, plural, one {# refund} other {# refunds}} of orders on earlier invoices, {goods} of goods"
+      },
+      "total-without-gst": "Commission (excluding GST)",
+      "total-gst": "GST",
+      "total-with-gst": "Total (including GST)",
+      "settled": "This amount was already taken from the sales balance. There is nothing to pay.",
+      "newest-notes": "This page shows the newest {shown} of {count} adjustment notes. Ask a developer for the older ones.",
+      "note": {
+        "title": "Adjustment note",
+        "number": "Note number",
+        "invoice": "For invoice",
+        "order": "Refunded order",
+        "explanation": "Commission on refunded goods was given back. This note lowers the total of that invoice by {amount}.",
+        "commission": "Commission returned (excluding GST)",
+        "gst": "GST",
+        "total": "Total returned (including GST)",
+        "settled": "This amount was added back to the sales balance."
+      },
+      "recipient-withheld": "The seller's details can't be shown. Your role needs the permission to see business details."
     }
   },
   "accounting": {
@@ -30106,6 +30170,18 @@
         "effect": "Orders placed after it starts use the new choice. Earlier orders keep theirs, also when they are refunded.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before it affects orders. The earliest it can start is {day}."
       },
+      "commission-returned": {
+        "name": "Commission returned after a refund",
+        "about": "How Mondapac documents commission that a refund gives back once the seller has its commission invoice. Not used until commission invoices are switched on.",
+        "effect": "From the start day it applies to every refund that has no document yet, including earlier ones. Issued documents do not change.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, because a document can't be taken back. A mistake can be cancelled in that time. The earliest it can start is {day}."
+      },
+      "own-tax-costs": {
+        "name": "GST in Mondapac's own costs",
+        "about": "Whether Mondapac claims back the GST in what it pays. Used in the estimate of Mondapac's GST on Analytics > Tax, Analytics > Finance and the dashboard, and nowhere else. Not used until the topic about costs is confirmed in Adviser answers.",
+        "effect": "Costs from the start day on use the new choice. Costs before it keep theirs. No order, payout or invoice changes.",
+        "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
+      },
       "was-price": {
         "name": "Earlier prices of discounts",
         "about": "Shops, search and product pages cross out an earlier price only when the item sold at it on enough days.",
@@ -30132,7 +30208,7 @@
       },
       "seller-registration-warning": {
         "name": "Warning near the GST registration limit",
-        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing.",
+        "about": "On the dashboard of a seller who is not registered for GST, or whose GST status is not known. It counts Mondapac sales only, and closes nothing. Mondapac's own income on Analytics > Tax is measured against the same limit.",
         "effect": "From the start, sellers see the notice by the new values. No email is sent.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice, so that a mistake can be stopped before sellers see it. The earliest it can start is {day}."
       },
@@ -30238,6 +30314,50 @@
         "option-help": {
           "on-top": "On a commission of 15.00 with 10% GST, the seller pays 16.50.",
           "included": "On a commission of 15.00, the seller pays 15.00, and Mondapac pays the GST out of it."
+        }
+      },
+      "returnedCommission": {
+        "name": "Document for the seller",
+        "label": "Document for the seller",
+        "help": "The tax adviser has not confirmed this choice yet.",
+        "option": {
+          "own-document": "Its own adjustment note",
+          "next-invoice": "Taken off the next invoice"
+        },
+        "option-help": {
+          "own-document": "Each refund gets a note, soon after it is made.",
+          "next-invoice": "The returned commission is a row on the seller's next commission invoice."
+        }
+      },
+      "maxWaitDays": {
+        "name": "Longest wait",
+        "label": "Longest wait for the next invoice (days)",
+        "help": "Used only with \"Taken off the next invoice\". A refund that has waited this long gets its own note. The tax adviser has not confirmed this number yet."
+      },
+      "courierInvoices": {
+        "name": "Courier invoices",
+        "label": "GST in courier invoices",
+        "help": "The starting value is the tax adviser's answer. Change it only on written tax advice.",
+        "option": {
+          "claimed": "Claimed back",
+          "not-claimed": "Not claimed back"
+        },
+        "option-help": {
+          "claimed": "It lowers the GST Mondapac has to pay.",
+          "not-claimed": "The full amount is a cost."
+        }
+      },
+      "cardFees": {
+        "name": "Card and dispute fees",
+        "label": "GST in card and dispute fees",
+        "help": "Stripe's fees for card payments and disputes. The starting value is the tax adviser's answer. Change it only on written tax advice.",
+        "option": {
+          "claimed": "Claimed back",
+          "not-claimed": "Not claimed back"
+        },
+        "option-help": {
+          "claimed": "It lowers the GST Mondapac has to pay.",
+          "not-claimed": "The full amount is a cost."
         }
       },
       "windowDays": {
@@ -36023,6 +36143,21 @@
           {
             "label": "Disputes",
             "href": "/disputes"
+          }
+        ]
+      },
+      "payouts-payoutId-invoice": {
+        "title": "Tax invoice",
+        "about": "Mondapac's tax invoice to the seller for the commission it kept from this payout, and every adjustment note after it.",
+        "good": [
+          "The invoice is ready about a minute after the payout is paid. Nobody can change it afterwards.",
+          "A later refund gives commission back: on an adjustment note below the invoice, or on the next invoice.",
+          "The seller's details show only when your role can see business details."
+        ],
+        "related": [
+          {
+            "label": "Payouts",
+            "href": "/payouts"
           }
         ]
       },

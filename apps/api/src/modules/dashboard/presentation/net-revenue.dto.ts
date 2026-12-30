@@ -57,7 +57,8 @@ export class NetRevenueRangeBody {
   @ApiProperty({
     required: false,
     type: MoneyBody,
-    description: "Before GST on Mondapac's own fees and costs. Only when complete.",
+    description:
+      'Commission is without GST; the delivery result and the fees include it. Only when complete.',
   })
   total?: MoneyBody;
   @ApiProperty({ required: false, type: NetRevenuePartsBody, description: 'Only when complete.' })

@@ -114,6 +114,9 @@ const views = [
   ['analytics-delivery-range-refused', 'custom-bad', [390], 'page:delivery-costs'],
   // Analytics > Finance and Marketing.
   ['analytics-finance', 'full', [1440, 1280, 1024, 768, 390], 'page:finance'],
+  ['analytics-finance-gst-waiting', 'gst-waiting', [1440, 390], 'page:finance'],
+  ['analytics-finance-gst-unregistered', 'gst-unregistered', [1440], 'page:finance'],
+  ['analytics-finance-gst-failed', 'gst-failed', [1440, 390], 'page:finance'],
   ['analytics-finance-too-early', 'net-too-early', [1440, 390], 'page:finance'],
   ['analytics-finance-missing', 'partial', [1440], 'page:finance'],
   ['analytics-finance-history', 'net-history', [1440], 'page:finance'],
@@ -128,6 +131,7 @@ const views = [
   // Analytics > Tax: Mondapac's own GST and the sellers'.
   ['analytics-tax', 'full', [1440, 1024, 390], 'page:tax'],
   ['analytics-tax-incomplete', 'tax-incomplete', [1440, 390], 'page:tax'],
+  ['analytics-tax-not-claimed', 'tax-not-claimed', [1440, 390], 'page:tax'],
   ['analytics-tax-waiting', 'tax-waiting', [1440, 390], 'page:tax'],
   ['analytics-tax-not-registered', 'tax-not-registered', [1440, 390], 'page:tax'],
   ['analytics-tax-unknown', 'tax-unknown', [1440], 'page:tax'],

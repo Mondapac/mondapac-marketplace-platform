@@ -12,6 +12,7 @@ export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
 export const PRODUCT_REVISION_SUBMITTED = 'admin.product-revision-submitted';
 export const SELLER_FILE_SUBMITTED = 'admin.seller-file-submitted';
 export const PRICE_HOLD_OPENED = 'admin.price-hold-opened';
+export const SELLER_REINSTATED_HOLD_REMAINS = 'admin.seller-reinstated-hold-remains';
 export const DELIVERY_FALLBACK_OVER_CAP = 'admin.delivery-fallback-over-cap';
 export const PLATFORM_IMPORT_FINISHED = 'admin.platform-import-finished';
 export const REVIEW_HELD = 'admin.review-held';
@@ -89,7 +90,8 @@ export function ringsOf({ urgent, rings }: AdminAlertsInForce): readonly RingGro
 
 /**
  * The permission behind each kind: the API lists a notice only to an admin who holds it, and
- * the bell is shown to an admin who holds at least one.
+ * the bell is shown to an admin who holds at least one. test/notice-bell-permissions.spec.ts compares
+ * this list with the API.
  */
 export const NOTICES_PERMISSIONS: readonly string[] = [
   'certification.seller-certificate.review',
@@ -111,6 +113,11 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'wallet.settings.view',
   'commission-payouts.market-commission.manage',
   'commission-payouts.payout-terms.edit',
+  'commission-payouts.commission-rate.edit',
+  'commission-payouts.payout-hold.release',
+  'notifications.mail-text.publish',
+  'settings.sign-in-methods.view',
+  'storefront.slide.edit',
   'settings.order-alerts.view',
   'settings.order-acceptance.view',
   'system-requests.people.review',

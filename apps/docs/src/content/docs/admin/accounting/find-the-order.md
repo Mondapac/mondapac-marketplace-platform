@@ -1,7 +1,7 @@
 ---
 title: Find the order behind a payout or a dispute
 description: Payouts and disputes show the order reference, a link to the order and the name of the admin who decided.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 sources:
   - apps/admin/src/sales/order-name.tsx
   - apps/admin/src/payouts/payout-detail.tsx
