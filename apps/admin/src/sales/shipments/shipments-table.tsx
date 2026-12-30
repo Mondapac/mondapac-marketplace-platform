@@ -29,6 +29,7 @@ import {
 } from './shipments-types.ts';
 import { useListWords } from './shipments-t.ts';
 import { windowParts } from './shipments-window.ts';
+import { useCourierStatus } from '../../shared/code-words.ts';
 
 const STAGE_TONE: Record<string, BadgeTone> = {
   'awaiting-acceptance': 'attention',
@@ -227,6 +228,7 @@ function CarrierProgressCell({
   readonly zone: string;
 }) {
   const t = useTranslations('shipments.carrier-progress');
+  const statusOf = useCourierStatus();
   const locale = useLocale();
   if (!available) {
     return (
@@ -265,7 +267,7 @@ function CarrierProgressCell({
       ) : null}
       {status === '' ? null : (
         <span className="text-sm text-fg-muted [overflow-wrap:anywhere]" title={status}>
-          {status}
+          {statusOf(status)}
         </span>
       )}
       <span className="text-sm whitespace-nowrap text-fg-muted">

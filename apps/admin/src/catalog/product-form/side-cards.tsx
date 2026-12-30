@@ -5,6 +5,7 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useId, type ReactNode, type Ref } from 'react';
 import { dayInZone } from '../../shared/format.ts';
 import { readable } from './types.ts';
+import { useValueWords } from '../../shared/code-words.ts';
 
 const STATUS_TONE: Readonly<Record<string, 'neutral' | 'success' | 'attention'>> = {
   draft: 'neutral',
@@ -151,6 +152,8 @@ export function OrganisationCard({
   readonly choice?: TypeChoice;
 }) {
   const t = useTranslations('catalog.productForm');
+  const wordOf = useValueWords();
+  const typeOf = (code: string) => wordOf(code) ?? readable(code);
   return (
     <Card title={t('organisation.title')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -163,7 +166,7 @@ export function OrganisationCard({
         {choice === undefined ? (
           <>
             <dt className="text-fg-muted">{t('organisation.type')}</dt>
-            <dd>{readable(typeCode)}</dd>
+            <dd>{typeOf(typeCode)}</dd>
           </>
         ) : null}
       </dl>
@@ -178,7 +181,7 @@ export function OrganisationCard({
           required
           ref={choice.selectRef}
           error={choice.missing ? t('create.type-required') : undefined}
-          options={choice.types.map((code) => ({ value: code, label: readable(code) }))}
+          options={choice.types.map((code) => ({ value: code, label: typeOf(code) }))}
           onChange={(event) => choice.onChange(event.target.value)}
         />
       )}

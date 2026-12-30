@@ -2,6 +2,7 @@
 
 import {
   absoluteTime,
+  humanCode,
   humanField,
   isFieldChange,
   relativeTime,
@@ -18,6 +19,8 @@ import {
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, type ReactNode } from 'react';
 import { callApi } from '../api/client.ts';
+import { useFieldWords, useValueWords } from '../shared/code-words.ts';
+import { listText } from '../shared/intl.ts';
 
 /**
  * One row of a settings history as the API answers it: names, field names and, on pages that show
@@ -73,13 +76,28 @@ export function useWhoOf(): (value: LastChangedValue) => string {
 export function useChangeWords(overrides: Partial<ChangeWords> = {}): ChangeWords {
   const t = useTranslations('settings.history');
   const locale = useLocale();
+  const fieldLabel = useFieldWords();
+  const wordOf = useValueWords();
+  const value: ChangeWords['value'] = (_field, held) => {
+    if (typeof held === 'string') return wordOf(held);
+    if (!Array.isArray(held) || held.length === 0) return undefined;
+    const items: readonly unknown[] = held;
+    return items.every((item) => typeof item === 'string')
+      ? listText(
+          items.map((item) => wordOf(item) ?? humanCode(item)),
+          locale,
+        )
+      : undefined;
+  };
   return {
     locale,
     on: t('on'),
     off: t('off'),
     empty: t('empty-value'),
     changed: t('changed-value'),
-    fieldLabel: humanField,
+    fieldLabel,
+    // A page whose values are typed texts (SEO) shows them as typed.
+    ...(overrides.humanizeCodes === false ? {} : { value }),
     ...overrides,
   };
 }
