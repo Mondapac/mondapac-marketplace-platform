@@ -49,6 +49,8 @@ export interface OwnTaxFigures {
   readonly waiting: number;
   readonly ordersWithUnknownFees: number;
   readonly feesInOtherCurrencies: number;
+  /** Costs whose GST is not claimed back, taken in another currency: in no amount. */
+  readonly notClaimedInOtherCurrencies: number;
   /** Charged on orders from while Mondapac was not registered; in no total. */
   readonly deliveryTaxWhileNotRegistered: string;
 }

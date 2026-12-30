@@ -265,7 +265,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax over HTTP in market %s', (code) => 
     const { rows } = (reply.body as { own: { figures: { rows: unknown[] } } }).own.figures;
     expect(rows[1]).toEqual({
       ...{ id: 'delivery', net: null, tax: null, waitsForAdviser: true },
-      ...{ missing: 0, notClaimed: 0 },
+      ...{ documents: 0, missing: 0, notClaimed: 0 },
     });
   });
 

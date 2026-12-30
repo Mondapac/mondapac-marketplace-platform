@@ -28,14 +28,25 @@ const MAY_NAME = [
   'platform/market-config/market-config.ts',
 ];
 
-it('reads the starting value of a law and tax rule in one place only', () => {
-  const naming = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
+const files = () =>
+  readdirSync(SRC, { recursive: true, encoding: 'utf8' })
     .filter((file) => file.endsWith('.ts') && !file.endsWith('.spec.ts'))
     .filter((file) => !file.startsWith('generated'))
-    .map((file) => join(SRC, file))
+    .map((file) => join(SRC, file));
+
+it('reads the starting value of a law and tax rule in one place only', () => {
+  const naming = files()
     .filter((file) =>
       STARTING_KEYS.test(readFileSync(file, 'utf8').replace(/^\s*(\/\/|\/?\*).*$/gm, '')),
     )
     .map((file) => relative(SRC, file).replaceAll('\\', '/'));
   expect(naming.sort()).toEqual(MAY_NAME);
+});
+
+// It answers any admin, without the key of the rules page: a new caller brings a key of its own.
+it('gives the past of a rule to one caller, behind the key of the Tax report', () => {
+  const callers = files()
+    .filter((file) => /\.lawRuleTimeline\(/.test(readFileSync(file, 'utf8')))
+    .map((file) => relative(SRC, file).replaceAll('\\', '/'));
+  expect(callers).toEqual(['modules/reporting/infrastructure/facade-own-tax-sources.ts']);
 });

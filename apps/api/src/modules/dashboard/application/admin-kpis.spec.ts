@@ -580,7 +580,8 @@ const ownTax = highlight({
   ...{ status: 'registered' as const, history: 'complete' as const, counted: null },
   since: '2026-07-01' as never,
   figures: {
-    ...{ rows: [], incomplete: true, waiting: 1, ordersWithUnknownFees: 0 },
+    ...{ rows: [], incomplete: true, waiting: 1, waitingSides: ['collected' as const] },
+    ...{ ordersWithUnknownFees: 0, notClaimedInOtherCurrencies: 0 },
     deliveryTaxWhileNotRegistered: 0n,
     ...{ feesInOtherCurrencies: 0, totals: { collected: 5_000n, paid: 6_200n, toPay: -1_200n } },
   },
@@ -1097,6 +1098,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           kpis: {
             ...{ status: 'registered', history: 'complete', incomplete: true, waiting: 1 },
             ...{ toPay: money('-1200'), collected: money('5000'), paid: money('6200') },
+            waitingSides: ['collected'],
             ...{ income: null, limit: null, limitState: null },
           },
         },
@@ -1123,7 +1125,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
         }),
       ).toEqual({
         ...{ status: 'not-registered', history: 'complete', toPay: null, incomplete: false },
-        ...{ waiting: 0, collected: null, paid: null },
+        ...{ waiting: 0, waitingSides: [], collected: null, paid: null },
         income: { amountMinor: '70', currency: 'AUD' },
         limit: { amountMinor: '80', currency: 'AUD' },
         limitState: 'near',

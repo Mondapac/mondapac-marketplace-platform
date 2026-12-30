@@ -785,7 +785,14 @@ const gstBeside = (): AdminKpis['highlights'] => {
         : scenario === 'gst-waiting'
           ? {
               status: 'ok',
-              kpis: { ...full, paid: null, toPay: null, waiting: 2, incomplete: true },
+              kpis: {
+                ...full,
+                paid: null,
+                toPay: null,
+                waiting: 2,
+                waitingSides: ['paid'] as const,
+                incomplete: true,
+              },
             }
           : HIGHLIGHTS.tax;
   return { ...HIGHLIGHTS, tax };

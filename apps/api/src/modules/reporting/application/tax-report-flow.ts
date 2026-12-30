@@ -163,8 +163,10 @@ export async function readOwnTax(
       signal?.throwIfAborted();
       costs.push({ ...claims, groups: await ownTax.costs(market, days) });
     }
-    // An unknown fee leaves out nothing where none is claimed.
-    const claimsFees = costDays.some(({ cardFees }) => cardFees !== 'not-claimed');
+    // An unknown fee leaves out nothing on a day on which none is claimed.
+    const lastWithFees = costDays
+      .flatMap(({ cardFees, days }) => (cardFees === 'not-claimed' ? [] : days))
+      .reduce<MarketDay | null>((last, { to }) => (last === null || to > last ? to : last), null);
     signal?.throwIfAborted();
     return ok({
       status: 'registered',
@@ -176,9 +178,8 @@ export async function readOwnTax(
         supplies: all,
         suppliesWhileRegistered: whileRegistered,
         costs,
-        ordersWithUnknownFees: claimsFees
-          ? await ownTax.ordersWithUnknownFees(market, range.to)
-          : 0,
+        ordersWithUnknownFees:
+          lastWithFees === null ? 0 : await ownTax.ordersWithUnknownFees(market, lastWithFees),
         openTopics,
       }),
     });

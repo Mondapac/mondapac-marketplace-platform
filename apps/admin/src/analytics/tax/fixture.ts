@@ -44,6 +44,7 @@ export const OWN_FIGURES: OwnTaxFigures = {
   waiting: 0,
   ordersWithUnknownFees: 0,
   feesInOtherCurrencies: 0,
+  notClaimedInOtherCurrencies: 0,
   deliveryTaxWhileNotRegistered: '0',
 };
 

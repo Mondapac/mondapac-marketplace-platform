@@ -1019,6 +1019,8 @@ export interface AnalyticsHighlights {
     readonly incomplete: boolean;
     /** Rows that wait for the tax adviser; with 0 a tax is not on record. */
     readonly waiting: number;
+    /** The amounts such a row belongs to. */
+    readonly waitingSides: readonly ('collected' | 'paid')[];
     readonly income: KpiMoney | null;
     readonly limit: KpiMoney | null;
     readonly limitState: 'below' | 'near' | 'over' | null;

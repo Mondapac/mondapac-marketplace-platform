@@ -146,6 +146,11 @@ describe('the figures of Mondapac`s own tax', () => {
     expect(answer.rows.filter(({ tax }) => tax === null).map(({ id }) => id)).toEqual(waiting);
     expect(answer.rows.filter(({ net }) => net === null).map(({ id }) => id)).toEqual(waiting);
     expect(answer.waiting).toBe(waiting.length);
+    const sides = [
+      ...(waiting.some((id) => id === 'commission' || id === 'delivery') ? ['collected'] : []),
+      ...(waiting.some((id) => id === 'courier-invoices' || id === 'fees') ? ['paid'] : []),
+    ];
+    expect(answer.waitingSides).toEqual(sides);
     expect(answer.incomplete).toBe(true);
     expect(answer.totals === null).toBe(waiting.length === 4);
   });
@@ -170,6 +175,24 @@ describe('the figures of Mondapac`s own tax', () => {
     expect(figures({ supplies: [...supplies, ...delivery] }).totals).toEqual({
       ...{ collected: null, paid: 0n, toPay: null },
     });
+  });
+
+  it('takes a row without documents for no 0 beside a row whose tax is unknown', () => {
+    const withoutTax = { documents: 3, amount: 90n };
+    const fees = [cost({ cost: 'dispute', documents: 3, amount: 90n, tax: 0n, withoutTax })];
+    const supplies = [supply({ taxRecorded: false, tax: 0n })];
+    expect(figures({ supplies: [supply({})], costs: fees }).totals).toEqual({
+      ...{ collected: 100n, paid: null, toPay: null },
+    });
+    expect(figures({ supplies, costs: [cost({})] }).totals).toEqual({
+      ...{ collected: null, paid: 50n, toPay: null },
+    });
+    expect(figures({ supplies, costs: fees }).totals).toBeNull();
+    // Of a Market without the rule, with no invoice in the period.
+    const claims = { courierInvoices: null, cardFees: null };
+    expect(figures({ supplies: [supply({})], costs: fees, claims }).totals?.paid).toBeNull();
+    // Nothing at all is a known 0.
+    expect(figures({}).totals).toEqual({ collected: 0n, paid: 0n, toPay: 0n });
   });
 
   it('shows a delivery tax charged while not registered beside the totals, never in them', () => {
@@ -246,7 +269,21 @@ describe('the tax in costs that is claimed back', () => {
       { net: -150n, tax: 0n, missing: 0, notClaimed: 3 },
     ]);
     const other = figures({ costs: [cost({ cost: 'dispute', currency: 'XXX' })], claims });
-    expect(other).toMatchObject({ feesInOtherCurrencies: 0, incomplete: false });
+    // The tax lacks nothing, but its cost is in no amount: that is said.
+    expect(other).toMatchObject({
+      ...{ feesInOtherCurrencies: 0, notClaimedInOtherCurrencies: 1, incomplete: false },
+    });
+    const range = { from: day('2026-10-01'), to: day('2026-12-27') };
+    const file = ownTaxExportRows(
+      {
+        ...{ status: 'registered', history: 'complete', since: range.from, counted: null },
+        figures: other,
+      },
+      range,
+      CURRENCY,
+    );
+    expect(file.at(-1)?.[0]).toBe('Costs in another currency, tax not claimed back');
+    expect(file.at(-1)?.at(-1)).toBe(1);
   });
 
   it('is unknown in a Market without the rule, never claimed', () => {

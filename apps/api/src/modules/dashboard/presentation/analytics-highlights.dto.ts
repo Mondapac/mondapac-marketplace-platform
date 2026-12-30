@@ -130,11 +130,18 @@ export class TaxHighlightBody {
     description: 'The tax on its costs that is claimed back. Null: nothing of it is known.',
   })
   paid!: MoneyBody | null;
-  @ApiProperty({ description: 'Something is left out of `toPay`.' }) incomplete!: boolean;
+  @ApiProperty({ description: 'Something is left out: every amount is so far.' })
+  incomplete!: boolean;
   @ApiProperty({
     description: 'Rows that wait for the tax adviser; with 0 a tax is not on record.',
   })
   waiting!: number;
+  @ApiProperty({
+    isArray: true,
+    enum: ['collected', 'paid'],
+    description: 'The amounts such a row belongs to; another null amount has no tax on record.',
+  })
+  waitingSides!: string[];
   @ApiProperty({
     type: MoneyBody,
     nullable: true,
@@ -222,18 +229,19 @@ function taxBody({ highlight, currency }: OwnTaxAnswer): TaxHighlightBody {
     ...{ toPay: null, collected: null, paid: null },
     incomplete: false,
     waiting: 0,
+    waitingSides: [],
     income: null,
     limit: null,
     limitState: null,
   };
   if (highlight.status === 'unknown' || highlight.history !== 'complete') return body;
   if (highlight.status === 'registered') {
-    const { totals, incomplete, waiting } = highlight.figures;
+    const { totals, incomplete, waiting, waitingSides } = highlight.figures;
     const amount = (value: bigint | null | undefined) =>
       value === null || value === undefined ? null : money(value, currency);
     return {
       ...body,
-      ...{ incomplete, waiting },
+      ...{ incomplete, waiting, waitingSides: [...waitingSides] },
       toPay: amount(totals?.toPay),
       collected: amount(totals?.collected),
       paid: amount(totals?.paid),

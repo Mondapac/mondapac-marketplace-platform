@@ -45,7 +45,7 @@ While Mondapac is registered, the table has these rows:
 | **Courier invoices** | The invoices of the couriers |
 | **Card and dispute fees** | What Stripe kept for card payments and disputes |
 
-The tax adviser says that the GST in the last two rows is claimed back, and the page counts it that way. If that changes, an admin changes **GST in Mondapac's own costs** on the page [Law and tax rules](/admin/settings/law-and-tax-rules/). Each cost keeps the choice of its own day, so a change moves no figure of the days before it. A cost whose GST is not claimed back stands with its full amount and no GST, and the row says how many there are.
+The tax adviser says that the GST in the last two rows is claimed back, and the page counts it that way. If that changes, an admin changes **GST in Mondapac's own costs** on the page [Law and tax rules](/admin/settings/law-and-tax-rules/). Each cost keeps the choice of its own day, so a change moves no figure of the days before it. A cost whose GST is not claimed back stands with its full amount and no GST, and the row says how many there are. When such a cost was taken in another currency, it is in no amount, and the page says so.
 
 **GST to pay** is the GST of the first two rows less the GST of the last two. When costs hold more GST than sales, the page says **GST refund due**. When nothing is known of the sales or of the costs, or when a refund would come out while GST of some sales is still unknown, the page says **Unknown** instead of an amount.
 
@@ -59,7 +59,7 @@ Whether refunds are taken off that income is set by **Refunds and cancelled orde
 
 ### The same figures beside Net revenue
 
-**Analytics**, then **Finance**, shows the card **Net revenue breakdown**. For admins who may open the Tax page it ends with **Mondapac's GST**: the GST collected, the GST claimed back on costs, and what is left to pay for the days of that page. These are the figures of the Tax page. When a figure is missing here, it is missing there for the same reason.
+**Analytics**, then **Finance**, shows the card **Net revenue breakdown**. For admins who may open the Tax page it ends with **Mondapac's GST**: the GST collected, the GST claimed back on costs, and what is left to pay for the days of that page. These are the figures of the Tax page. **So far (incomplete)** stands under each amount that lacks something. When Mondapac is not registered for GST, the card says only that. The Tax page can still show refunds from the time it was registered.
 
 GST is not a part of **Net revenue**. The commission in the breakdown is without GST. The delivery result and the fees include it, because the GST of one delivery is not known when its cost is counted.
 

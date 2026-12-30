@@ -1656,6 +1656,9 @@ The keys are protected, so only the Platform Administrator holds them. `highligh
   statements as different choices, usually one.
 - A cost that is not claimed is in `net` in full and in `tax` as 0; `notClaimed` counts them. Nothing of it can be missing, so a fee
   without a tax on record, in another currency, or not known yet does not make the figures incomplete.
+- Paid orders with unknown fees are counted up to the last day on which fees are claimed. A cost that is not claimed and was taken
+  in another currency is in no amount: `notClaimedInOtherCurrencies` counts it.
+- **A row without documents is not a 0 for its side** while the other row of that side is unknown: the side is null.
 - A Market without the rule: the tax in its costs is unknown, never claimed. A rule that cannot be read: no report.
 - The topic `costs` of the adviser still opens the rows: until it is confirmed they wait, whatever the rule says.
 - **Analytics > Finance** shows the same figures under the net revenue breakdown, for a viewer who holds

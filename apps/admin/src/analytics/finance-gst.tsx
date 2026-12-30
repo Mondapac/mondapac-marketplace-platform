@@ -24,21 +24,27 @@ function Amounts({ kpis, titleId }: { readonly kpis: TaxKpis; readonly titleId: 
   const t = useTranslations('dashboard.kpis.breakdown.gst');
   const tax = useTranslations('dashboard.highlights.tax');
   const locale = useLocale();
-  const { collected, paid, toPay, waiting, incomplete } = kpis;
+  const { collected, paid, toPay, waitingSides, incomplete } = kpis;
   const isRefund = toPay !== null && toPay.amountMinor.startsWith('-');
   const text = (money: KpiMoney | null, unknown: string): ReactNode =>
     money === null ? (
       <span className="font-normal text-fg-secondary">{unknown}</span>
     ) : (
-      kpiMoney(money, locale)
+      <span className="whitespace-nowrap">{kpiMoney(money, locale)}</span>
     );
-  const side = waiting > 0 ? tax('waits') : t('unknown');
+  const side = (id: (typeof waitingSides)[number]) =>
+    waitingSides.includes(id) ? tax('waits') : t('unknown');
+  /** An amount that lacks something never stands as if it were complete. */
+  const soFar = (money: KpiMoney | null): ReactNode =>
+    incomplete && money !== null ? (
+      <span className="block text-xs font-normal text-fg-muted">{tax('incomplete')}</span>
+    ) : null;
   const rows = [
-    ['collected', t('collected'), text(collected, side)],
-    ['paid', t('paid'), text(paid === null ? null : negated(paid), side)],
+    ['collected', collected, text(collected, side('collected'))],
+    ['paid', paid, text(paid === null ? null : negated(paid), side('paid'))],
   ] as const;
   const name = 'py-3 pe-4 text-start align-top font-normal text-fg';
-  const amount = 'py-3 text-end align-top font-medium tabular-nums text-fg';
+  const amount = 'py-3 text-end rtl:text-start align-top font-medium tabular-nums text-fg';
   return (
     <div className="min-w-0 overflow-x-auto">
       <table className="w-full text-sm" aria-labelledby={titleId}>
@@ -49,10 +55,11 @@ function Amounts({ kpis, titleId }: { readonly kpis: TaxKpis; readonly titleId: 
           </tr>
         </thead>
         <tbody>
-          {rows.map(([id, label, value]) => (
+          {rows.map(([id, money, value]) => (
             <tr key={id} className="border-b border-line-row">
               <th scope="row" className={name}>
-                {label}
+                {t(id)}
+                {soFar(money)}
               </th>
               <td className={amount}>{value}</td>
             </tr>
@@ -62,9 +69,7 @@ function Amounts({ kpis, titleId }: { readonly kpis: TaxKpis; readonly titleId: 
           <tr>
             <th scope="row" className={`${name} font-semibold`}>
               {t(isRefund ? 'refund-due' : 'to-pay')}
-              {incomplete && toPay !== null ? (
-                <span className="block text-xs font-normal text-fg-muted">{tax('incomplete')}</span>
-              ) : null}
+              {soFar(toPay)}
             </th>
             <td className={`${amount} font-semibold`}>
               {text(isRefund ? negated(toPay) : toPay, t('unknown'))}
@@ -122,7 +127,7 @@ export function GstBeside({ value }: { readonly value: AdminKpis }) {
         <p className="m-0 py-3 text-sm text-fg-secondary">{why}</p>
       )}
       <p className="m-0 text-xs text-fg-muted">
-        {t('note')}{' '}
+        {tax.status === 'ok' && why === null ? `${t('note')} ` : null}
         <a
           className="font-medium text-link underline"
           // The Tax page has periods of its own: it opens on the very days of the figure.

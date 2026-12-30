@@ -68,7 +68,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
   let entries: AuditEntry[];
   let auditDown: boolean;
   let claims: readonly OwnCostClaimsFrom[];
-  let feesAsked: number;
+  let feesAsked: string[];
   let startMonth: () => Promise<number | null>;
   const unit = new AsyncLocalStorage<true>();
 
@@ -105,8 +105,8 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
         costed.push(days.map(({ from, to }) => `${from} ${to}`));
         return Promise.resolve([]);
       },
-      ordersWithUnknownFees: () => {
-        feesAsked += 1;
+      ordersWithUnknownFees: (_, until) => {
+        feesAsked.push(until);
         return Promise.resolve(0);
       },
     },
@@ -175,7 +175,7 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     histories = { own: 'complete', sellers: 'complete' };
     limit = { thresholdMinor: 1_200, warnFromPercent: 80, refunds: 'not-subtracted' };
     claims = [{ from: null, courierInvoices: 'claimed', cardFees: 'claimed' }];
-    feesAsked = 0;
+    feesAsked = [];
     groups = [group('a'), group('b', { taxable: 330n, tax: 30n })];
     [supplied, costed, named, entries] = [[], [], [], []];
     timeouts = [];
@@ -222,11 +222,12 @@ describe.each(TEST_MARKETS)('Analytics > Tax in market %s', (code) => {
     claims = [from(null, 'claimed'), from('2026-11-01', 'not-claimed')];
     await view();
     expect(costed).toEqual([['2026-10-01 2026-10-31'], ['2026-11-01 2026-12-27']]);
-    expect(feesAsked).toBe(1);
+    // Only up to the last day on which fees are claimed.
+    expect(feesAsked).toEqual(['2026-10-31']);
     claims = [from(null, 'claimed'), from('2026-10-01', 'not-claimed')];
     await view();
     expect(costed.slice(2)).toEqual([['2026-10-01 2026-12-27']]);
-    expect(feesAsked).toBe(1);
+    expect(feesAsked).toHaveLength(1);
   });
 
   it('shows the income of 12 months while not registered, whatever the period', async () => {

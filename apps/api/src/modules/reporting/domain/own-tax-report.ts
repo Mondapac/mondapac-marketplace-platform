@@ -120,13 +120,28 @@ export interface OwnTaxRow {
   /** Null while the row waits for the adviser, or when no document of it has a tax on record. */
   readonly tax: bigint | null;
   readonly waitsForAdviser: boolean;
+  /** All documents of the row in the Market's currency, with those in `missing`. */
+  readonly documents: number;
   /** The documents whose tax nobody recorded, left out of both amounts. */
   readonly missing: number;
   /** The costs whose tax is not claimed back: they are in `net` in full, and in `tax` as 0. */
   readonly notClaimed: number;
 }
 
-/** Each side is null when no row of it has a tax: a side that nobody knows is never 0. */
+/** The two sides of the totals, with the rows of each. */
+const SIDES = {
+  collected: ['commission', 'delivery'],
+  paid: ['courier-invoices', 'fees'],
+} as const satisfies Record<string, readonly OwnTaxRowId[]>;
+export const OWN_TAX_SIDES = ['collected', 'paid'] as const satisfies (keyof typeof SIDES)[];
+export type OwnTaxSide = (typeof OWN_TAX_SIDES)[number];
+const isOf = (side: OwnTaxSide, id: OwnTaxRowId) =>
+  (SIDES[side] as readonly OwnTaxRowId[]).includes(id);
+
+/**
+ * Each side is null when nothing of it is known. A row without documents is a 0, but not beside a row
+ * whose tax is unknown: a side that nobody knows is never 0.
+ */
 export interface OwnTaxTotals {
   readonly collected: bigint | null;
   readonly paid: bigint | null;
@@ -145,10 +160,14 @@ export interface OwnTaxFigures {
   readonly incomplete: boolean;
   /** Rows that wait for the adviser. */
   readonly waiting: number;
+  /** The sides of the totals with such a row. */
+  readonly waitingSides: readonly OwnTaxSide[];
   /** Paid orders of which Stripe's fees are not all known; 0 while the tax in fees is not claimed. */
   readonly ordersWithUnknownFees: number;
   /** Fees taken in another currency: they are not in the amounts. Only of those claimed back. */
   readonly feesInOtherCurrencies: number;
+  /** Those not claimed back: the tax lacks nothing, but no amount holds their cost. */
+  readonly notClaimedInOtherCurrencies: number;
   /**
    * The tax saved on deliveries of orders placed while Mondapac was not registered, or nobody knows it,
    * less what refunds gave back: whether it is owed is a question for the adviser, so it is in no total.
@@ -279,7 +298,7 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
     const waitsForAdviser = [...EVERY_ROW, ROW_TOPIC[id]].some((topic) => !openTopics.has(topic));
     const isKnown = missing === 0 || missing < items;
     const known = waitsForAdviser || !isKnown ? { net: null, tax: null } : { net, tax };
-    return { id, ...known, waitsForAdviser, missing, notClaimed };
+    return { id, ...known, waitsForAdviser, documents: items, missing, notClaimed };
   };
   const supplied = (id: 'commission' | 'delivery'): OwnTaxRow => {
     const [sold, back] = [totals[id], totals[`${id}-refund`]];
@@ -314,10 +333,10 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
   ];
   const charged = deliveryTaxWhileNotRegistered(input.supplies, input.suppliesWhileRegistered);
   const waiting = rows.filter(({ waitsForAdviser }) => waitsForAdviser).length;
-  const feesInOtherCurrencies = costs.reduce(
-    (all, cost) => all + (cost.currency === currency ? 0 : cost.documents - cost.notClaimed),
-    0,
-  );
+  const foreign = costs.filter((cost) => cost.currency !== currency);
+  const notClaimedInOtherCurrencies = foreign.reduce((all, cost) => all + cost.notClaimed, 0);
+  const feesInOtherCurrencies =
+    foreign.reduce((all, cost) => all + cost.documents, 0) - notClaimedInOtherCurrencies;
   return {
     rows,
     totals: ownTaxTotals(rows),
@@ -328,29 +347,33 @@ export function ownTaxFigures(input: OwnTaxInput): OwnTaxFigures {
       feesInOtherCurrencies > 0 ||
       charged !== 0n,
     waiting,
+    waitingSides: OWN_TAX_SIDES.filter((side) =>
+      rows.some(({ id, waitsForAdviser }) => waitsForAdviser && isOf(side, id)),
+    ),
     ordersWithUnknownFees,
     feesInOtherCurrencies,
+    notClaimedInOtherCurrencies,
     deliveryTaxWhileNotRegistered: charged,
   };
 }
 
 function ownTaxTotals(rows: readonly OwnTaxRow[]): OwnTaxTotals | null {
-  const sideOf = (...ids: OwnTaxRowId[]): bigint | null => {
-    const known = rows.flatMap(({ id, tax }) => (ids.includes(id) && tax !== null ? [tax] : []));
-    return known.length === 0 ? null : known.reduce((all, tax) => all + tax, 0n);
+  const sumOf = (side: OwnTaxSide): bigint | null => {
+    const own = rows.filter(({ id }) => isOf(side, id));
+    const known = own.filter(({ tax }) => tax !== null);
+    const holdsNothing = known.every(({ documents }) => documents === 0);
+    if (known.length < own.length && holdsNothing) return null;
+    return known.reduce((all, { tax }) => all + (tax ?? 0n), 0n);
   };
-  const collected = sideOf('commission', 'delivery');
-  const costs = sideOf('courier-invoices', 'fees');
+  const collected = sumOf('collected');
+  const costs = sumOf('paid');
   if (collected === null && costs === null) return null;
   const paid = costs === null ? null : -costs;
   const toPay = collected === null || paid === null ? null : collected - paid;
   const isUnsure =
     toPay !== null &&
     toPay < 0n &&
-    rows.some(
-      ({ id, tax, missing }) =>
-        tax === null || (missing > 0 && (id === 'commission' || id === 'delivery')),
-    );
+    rows.some(({ id, tax, missing }) => tax === null || (missing > 0 && isOf('collected', id)));
   return { collected, paid, toPay: isUnsure ? null : toPay };
 }
 

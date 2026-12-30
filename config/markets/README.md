@@ -189,7 +189,8 @@ but cannot take seller addresses. It starts with what slices 1 and 2 need; later
   Left out, and with no rule set by an admin, checkout refuses an order with such a discount.
 - `tax.ownCostsTax` (optional; ADR-0076, tax section PR 3.6): whether Mondapac claims back the tax inside its courier
   invoices (`courierInvoices`) and Stripe's fees (`cardFees`): `claimed` or `not-claimed`. A starting value only, of the
-  rule `own-tax-costs`. Left out, Analytics > Tax shows the tax on those costs as unknown.
+  rule `own-tax-costs`: change the choice only through the rule, because another value here also changes the figures
+  of past days. Left out, Analytics > Tax shows the tax on those costs as unknown.
 - `tax.sellerRegistrationWarning` (optional; ADR-0073 decision 6, tax section PR 4.2): when a seller who is not registered
   for tax is told that its sales come near the limit to register: `thresholdMinor` (sales in 12 months without tax, minor
   units), `warnFromPercent` (50 to 100), `refunds` (`not-subtracted` or `subtracted`) and `projectionDays` (30 to 365, the

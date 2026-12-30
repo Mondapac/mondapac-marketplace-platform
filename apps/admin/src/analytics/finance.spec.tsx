@@ -341,12 +341,26 @@ describe('Analytics > Finance', () => {
     });
 
     it('says what waits for the adviser, and never a 0 for it', () => {
-      page(kpisOf({ paid: null, toPay: null, waiting: 2, incomplete: true }));
+      page(
+        kpisOf({ paid: null, toPay: null, waiting: 2, waitingSides: ['paid'], incomplete: true }),
+      );
       expect(amounts()).toEqual([
-        ['GST collected', '$7,960.00'],
+        ['GST collectedSo far (incomplete)', '$7,960.00'],
         ['GST claimed back on costs', 'Waiting for tax adviser'],
         ['GST to pay', 'Unknown'],
       ]);
+      cleanup();
+      // Delivery waits; the tax in the costs is only not on record.
+      page(
+        kpisOf({
+          paid: null,
+          toPay: null,
+          waiting: 1,
+          waitingSides: ['collected'],
+          incomplete: true,
+        }),
+      );
+      expect(amounts()[1]).toEqual(['GST claimed back on costs', 'Unknown']);
     });
 
     const none = { collected: null, paid: null, toPay: null };
@@ -362,6 +376,8 @@ describe('Analytics > Finance', () => {
       expect(within(gst()!).getByText(words)).toBeTruthy();
       expect(within(gst()!).queryByRole('table')).toBeNull();
       expect(gst()!.textContent).not.toContain('$');
+      expect(gst()!.textContent).not.toContain('Not part of Net revenue.');
+      expect(within(gst()!).getByRole('link', { name: 'Open Tax report' })).toBeTruthy();
     });
 
     it('stands also while net revenue has no amount, and fails alone', () => {

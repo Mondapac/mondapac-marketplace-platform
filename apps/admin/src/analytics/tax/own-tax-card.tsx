@@ -43,6 +43,9 @@ function Missing({
     figures.feesInOtherCurrencies > 0
       ? t('currencies', { count: figures.feesInOtherCurrencies })
       : null,
+    figures.notClaimedInOtherCurrencies > 0
+      ? t('currencies-not-claimed', { count: figures.notClaimedInOtherCurrencies })
+      : null,
     charged === '0' ? null : t('charged', { amount: amount(charged) }),
   ].filter((line) => line !== null);
   if (lines.length === 0) return null;

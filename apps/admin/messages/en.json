@@ -1555,7 +1555,7 @@
           "fees": "Card and dispute fees"
         },
         "row-missing": "{count, plural, one {# record without saved GST is left out} other {# records without saved GST are left out}}",
-        "row-not-claimed": "{count, plural, one {# record has GST that is not claimed back. Its full amount is shown.} other {# records have GST that is not claimed back. Their full amount is shown.}}",
+        "row-not-claimed": "{count, plural, one {# record is counted in full, with any GST in it, because that GST is not claimed back.} other {# records are counted in full, with any GST in them, because that GST is not claimed back.}}",
         "waits": "Waiting for tax adviser",
         "unknown-tax": "Unknown",
         "note": "Estimate from platform records only. Costs such as rent are not included. Not a BAS and not tax advice.",
@@ -1565,6 +1565,7 @@
           "documents": "{count, plural, one {# record has} other {# records have}} no saved GST.",
           "fees": "The card fees of {count, plural, one {# order} other {# orders}} are not known yet.",
           "currencies": "{count, plural, one {# fee was} other {# fees were}} taken in another currency.",
+          "currencies-not-claimed": "{count, plural, one {# cost whose GST is not claimed back was} other {# costs whose GST is not claimed back were}} in another currency, and in no amount.",
           "charged": "GST of {amount} was charged on deliveries while Mondapac was not registered, or its status is not known. Ask your tax adviser."
         },
         "not-set": {
@@ -1864,7 +1865,7 @@
         "what": "What is {name}?",
         "gmv": "Goods of paid orders on the day they were paid, with GST and without delivery fees. Refunds are shown separately. Days are Market days.",
         "orders": "Seller orders paid in the period. A cart bought from three stores is three seller orders. Orders cancelled later are still counted.",
-        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. It is before GST on Mondapac's own fees and costs. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
+        "net": "What is left for Mondapac from the orders paid in the period: commission and the delivery result, less discounts, cashback and credits, refunds, card and dispute fees and lost disputes that Mondapac paid. An order here is one checkout, which can hold several seller orders. Everything about an order counts on the day it was paid, so a month that has ended can still change. Commission is without GST. The delivery result and the card and dispute fees include GST. Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it.",
         "commission": "Commission of the orders paid in the period, after what refunds gave back, without GST. It counts on the day the order was paid, so a month that has ended can still change.",
         "aov": "GMV divided by the seller orders paid in the period, with GST.",
         "chart": "One point per Market day, against the same number of days before. Refunded is goods refunded on their refund day.",
@@ -29808,7 +29809,7 @@
       },
       "own-tax-costs": {
         "name": "GST in Mondapac's own costs",
-        "about": "Whether Mondapac claims back the GST in what it pays. Used in the estimate of Mondapac's GST on Analytics > Tax, Analytics > Finance and the dashboard, and nowhere else.",
+        "about": "Whether Mondapac claims back the GST in what it pays. Used in the estimate of Mondapac's GST on Analytics > Tax, Analytics > Finance and the dashboard, and nowhere else. Not used until the topic about costs is confirmed in Adviser answers.",
         "effect": "Costs from the start day on use the new choice. Costs before it keep theirs. No order, payout or invoice changes.",
         "too-early": "This change needs {days, plural, one {# day} other {# days}} of notice. The earliest it can start is {day}."
       },
@@ -29956,7 +29957,7 @@
       "cardFees": {
         "name": "Card and dispute fees",
         "label": "GST in card and dispute fees",
-        "help": "Stripe's fees for card payments and disputes. Change it only on written tax advice.",
+        "help": "Stripe's fees for card payments and disputes. The starting value is the tax adviser's answer. Change it only on written tax advice.",
         "option": {
           "claimed": "Claimed back",
           "not-claimed": "Not claimed back"

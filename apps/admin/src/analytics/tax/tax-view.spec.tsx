@@ -126,10 +126,14 @@ describe('Mondapac’s own GST', () => {
 
   it('says which costs have GST that is not claimed back', () => {
     show(own({ figures: NOT_CLAIMED_FIGURES }));
-    const hint = '2 records have GST that is not claimed back. Their full amount is shown.';
+    const hint =
+      '2 records are counted in full, with any GST in them, because that GST is not claimed back.';
     expect(card(OWN).getByText(hint)).toBeTruthy();
     expect(cells('Card and dispute fees')).toEqual(['−$7,555.80', '−$359.80']);
     expect(card(OWN).queryByText(/incomplete/)).toBeNull();
+    cleanup();
+    show(own({ figures: { ...NOT_CLAIMED_FIGURES, notClaimedInOtherCurrencies: 1 } }));
+    expect(card(OWN).getByText(/^1 cost whose GST is not claimed back was/)).toBeTruthy();
   });
 
   it('says whether refunds are off the income', () => {

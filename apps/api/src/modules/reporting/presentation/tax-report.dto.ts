@@ -45,6 +45,7 @@ export class OwnTaxRowBody {
   @ApiProperty() waitsForAdviser!: boolean;
   @ApiProperty({ description: 'Documents without a tax on record: in neither amount.' })
   missing!: number;
+  @ApiProperty({ description: 'Of the row in all, with those in `missing`.' }) documents!: number;
   @ApiProperty({
     description: 'Costs whose tax is not claimed back: in `net` in full, and in `tax` as 0.',
   })
@@ -83,8 +84,19 @@ export class OwnTaxFiguresBody {
   @ApiProperty({ description: 'Something is left out: the totals are "so far".' })
   incomplete!: boolean;
   @ApiProperty({ description: 'Rows that wait for the tax adviser.' }) waiting!: number;
+  @ApiProperty({
+    isArray: true,
+    enum: ['collected', 'paid'],
+    description: 'Sides with such a row.',
+  })
+  waitingSides!: string[];
   @ApiProperty() ordersWithUnknownFees!: number;
   @ApiProperty() feesInOtherCurrencies!: number;
+  @ApiProperty({
+    description:
+      'Costs in another currency whose tax is not claimed back: in no amount, and `incomplete` does not count them.',
+  })
+  notClaimedInOtherCurrencies!: number;
   @ApiProperty({
     description:
       'Tax saved on deliveries of orders placed while Mondapac was not registered, or nobody knows it, less refunds: in no total.',
@@ -230,9 +242,10 @@ const ownFiguresBody = (
   since: string | null,
   counted: readonly DayRange[] | null,
 ): OwnTaxFiguresBody => {
-  const { rows, totals, deliveryTaxWhileNotRegistered, ...counts } = figures;
+  const { rows, totals, waitingSides, deliveryTaxWhileNotRegistered, ...counts } = figures;
   return {
     ...counts,
+    waitingSides: [...waitingSides],
     since,
     counted: counted?.map((range) => ({ ...range })) ?? null,
     rows: rows.map((row) => ({

@@ -119,5 +119,18 @@ export function ownTaxExportRows(
     ...(figures.feesInOtherCurrencies > 0
       ? [line('Fees in another currency', null, null, 'missing', figures.feesInOtherCurrencies)]
       : []),
+    ...(figures.notClaimedInOtherCurrencies > 0
+      ? [
+          line(
+            'Costs in another currency, tax not claimed back',
+            null,
+            null,
+            'in no amount',
+            '',
+            range,
+            figures.notClaimedInOtherCurrencies,
+          ),
+        ]
+      : []),
   ];
 }
