@@ -2572,6 +2572,7 @@ const REVIEW_DECISION_PORTS = {
         PublishedStoreRead,
         CarrierPickupRead,
         InvoiceIdentityRead,
+        PayoutAccountReviewOpen,
         RebookCarrierPickupRead,
         BuyerPickupAddressRead,
         PickupPostcodes,
