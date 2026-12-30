@@ -167,6 +167,7 @@ describe.each([['AU'], ['ZZ']] as const)('starting languages of market %s', (cod
       audit,
       outbox,
       // Nobody is there to give a code.
+      signOffs: { nativeReview: () => Promise.resolve(null) },
       stepUp: {
         consume: (_context: CallContext, actionKey: string) =>
           Promise.resolve(err({ code: 'second-factor.required', actionKey })),
