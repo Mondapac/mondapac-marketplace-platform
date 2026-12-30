@@ -380,6 +380,8 @@ describe('claim words', () => {
 
   it('exports no pattern that an importer could alter', () => {
     expect(Object.keys(claimWords).sort()).toEqual([
+      'carriesClaimOf',
+      'claimReadings',
       'foldForClaims',
       'hasClaimWord',
       'hasClaimWordIn',

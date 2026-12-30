@@ -1909,11 +1909,12 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
 - **Fault:** buyers read the name of a seller's STORE_FOLLOWER promotion beside the Follow button, and a gift under the
   approval threshold goes live without a review, so "Halal certified welcome gift" reached buyers unchecked.
 - **Rule:** when a seller makes or edits one, the name passes `claimIssues` (`application/name-claims.ts`): the
-  Market's certification terms (`certification.matchClaimTerms`, as for store texts) and the shared `hasClaimWord`, which
+  Market's certification terms (`certification.matchClaimTerms`, as for store texts) and the shared `hasClaimWordInSellerText`, which
   knows the languages of the site. Either refuses the save: `validation.failed`, field `name`, code `claim-term`. When
   certification does not answer, nothing is saved (`promotions.unavailable`).
-- `hasClaimWord` runs without the exceptions of a language, because the name does not say which one it is in. It is wider
-  than certifications: "Islamic New Year gift" is refused too.
+- It runs without the exceptions of a language, because the name does not say which one it is in. It is wider
+  than certifications: "Islamic New Year gift" is refused too. It is the strictest form of the check, also for glued and split words:
+  [claim-words.md](../languages/claim-words.md), "Texts that a seller writes".
 - **Codes:** the cart, the saved coupons and the order page name a seller's code back to the buyer, so a new code passes
   the same check (field `code`). A code never changes, so an edit does not ask again.
 - **Only this type's name:** no other name a seller writes reaches a buyer (the cart, the offers and the coupons name the
@@ -1922,7 +1923,6 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
 - A gift saved before this check keeps its name until its next edit, and an older code can never be edited. Where
   seller promotions already ran without it, read the names of the STORE_FOLLOWER promotions and the sellers' codes
   once, and pause what makes a claim.
-- Known gaps of the shared word list, also for words glued inside a code: FE-20261230-claim-words-split-by-signs.
 
 ## An admin's take-back of cashback and invite rewards (30 Dec 2026)
 
