@@ -1023,7 +1023,7 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
 
 - Table `customers.food_preferences`: one row per Market and account (primary key), the codes
   sealed under the account's subject key (label `customers.food-preferences.content`), plus the
-  consent beside them: `consent_version` (`food-preferences-1`), `consent_source` (`account` or
+  consent beside them: `consent_version` (`food-preferences-<n>`, now 2), `consent_source` (`account` or
   `assistant`) and `consented_at`. CHECKs on the sealed format, the version, the source and the
   dates. The application role may insert, change the content and consent columns, and delete.
 - Content is codes only: `allergens` (each a code of `ALLERGEN_CODES` or a group of
@@ -1045,10 +1045,16 @@ preference, 18 Dec; build brief `handoffs/diet-allergens/build-brief.md`, «سا
   section 7.
 - Over HTTP the consent source is always `account` (`consentSource` is not a body key); the
   assistant passes `assistant` in code. Acting-as sessions are refused in the flow.
-- Consent version: a row saved under an older text stays valid until a new text says otherwise;
-  the GET returns the stored `consentVersion`, so the page can ask again when it differs.
-- `CustomersReadFacade.ownFoodPreferences(context)`: the signed-in buyer's own profile for other
-  modules (cart warning, assistant); `own-resources`, customer session only. Fail closed: a
+- Consent versions (`FOOD_CONSENT_VERSIONS`): `food-preferences-1` named only the warnings while the
+  buyer shops; `food-preferences-2` (30 Dec 2026, wording approved by the owner) also names leaving
+  those foods out of a basket the assistant plans. A save must name the current one. A row saved
+  under the older text stays valid for what that text named: the product and cart warnings, which
+  the buyer's own page reads, go on. The GET returns the stored `consentVersion`, and the account
+  page asks to read and tick again when it differs. No code or migration raises a stored version.
+- `CustomersReadFacade.ownFoodPreferences(context, purpose)`: the signed-in buyer's own profile for
+  another module, for one named purpose (only `assistant-basket` today); `own-resources`, customer
+  session only. `CONSENT_COVERS` lists by hand which texts cover a purpose; any other version is
+  `consent-outdated`, answered before anything is opened and never to be read as `none`. Fail closed: a
   destroyed key, a malformed text, a stored code the lists no longer know, or a thrown error is
   `customers.unavailable`, never "none" (the owner's GET still shows what is left).
 - Never shown to a seller or an admin; not used for "For you", promotions or analytics.

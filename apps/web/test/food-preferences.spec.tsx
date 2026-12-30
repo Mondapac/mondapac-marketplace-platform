@@ -43,12 +43,12 @@ const fetchMock = vi.fn((url: string, init?: RequestInit) => {
   );
 });
 
-const NOT_SAVED = { status: 200, body: { saved: false, consentVersion: 'food-preferences-1' } };
+const NOT_SAVED = { status: 200, body: { saved: false, consentVersion: 'food-preferences-2' } };
 const SAVED = {
   status: 200,
   body: {
     saved: true,
-    consentVersion: 'food-preferences-1',
+    consentVersion: 'food-preferences-2',
     consentSource: 'account',
     consentedAt: '2026-12-19T10:00:00Z',
     updatedAt: '2026-12-19T11:00:00Z',
@@ -133,7 +133,7 @@ describe('the answers', () => {
   it('keeps a saved answer and a not-saved one', () => {
     expect(foodPreferencesOf(SAVED.body)).toEqual({
       saved: true,
-      consentVersion: 'food-preferences-1',
+      consentVersion: 'food-preferences-2',
       consentedAt: '2026-12-19T10:00:00Z',
       updatedAt: '2026-12-19T11:00:00Z',
       allergens: [{ code: 'peanut', level: 'allergy' }],
@@ -141,7 +141,7 @@ describe('the answers', () => {
     });
     expect(foodPreferencesOf(NOT_SAVED.body)).toEqual({
       saved: false,
-      consentVersion: 'food-preferences-1',
+      consentVersion: 'food-preferences-2',
     });
   });
 
@@ -198,7 +198,7 @@ describe('the page', () => {
     expect(init?.method).toBe('PUT');
     expect(JSON.parse(init?.body as string)).toEqual({
       consent: true,
-      consentVersion: 'food-preferences-1',
+      consentVersion: 'food-preferences-2',
       allergens: [{ code: 'peanut', level: 'allergy' }],
       diets: ['vegetarian'],
     });
@@ -312,7 +312,7 @@ describe('the page', () => {
       body: {
         statusCode: 422,
         code: 'customers.food-consent-required',
-        details: { consentVersion: 'food-preferences-2' },
+        details: { consentVersion: 'food-preferences-3' },
       },
     };
     await draw();
@@ -323,6 +323,33 @@ describe('the page', () => {
 
     await screen.findByText(/Our wording has changed/);
     expect((consentBox() as HTMLInputElement).checked).toBe(false);
+  });
+
+  it('asks a buyer who agreed to the older text to read and tick again, and keeps their choices', async () => {
+    answers['GET customers/me/food-preferences'] = {
+      status: 200,
+      body: { ...SAVED.body, consentVersion: 'food-preferences-1' },
+    };
+    answers['PUT customers/me/food-preferences'] = SAVED;
+    await draw();
+
+    await screen.findByText(/Our wording has changed/);
+    expect((consentBox() as HTMLInputElement).checked).toBe(false);
+    expect((saveButton() as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByRole<HTMLInputElement>('checkbox', { name: 'Vegetarian' }).checked).toBe(
+      true,
+    );
+    fireEvent.click(consentBox());
+    fireEvent.click(saveButton());
+    await screen.findByText('Saved.');
+    expect(screen.queryByText(/Our wording has changed/)).toBeNull();
+    expect((consentBox() as HTMLInputElement).checked).toBe(true);
+  });
+
+  it('names the assistant basket in the consent text', () => {
+    expect(messages.account.food.consent).toBe(
+      'I agree that you keep my food preferences to point out foods I may want to avoid while I shop here and, when I ask the shopping assistant to plan a basket, to leave those foods out. Sellers never see them, and I can change or delete them at any time.',
+    );
   });
 
   it('deletes in one click', async () => {

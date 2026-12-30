@@ -263,6 +263,7 @@ export function AssistantWidget({
   readonly photo?: PhotoApi;
 }) {
   const t = useTranslations('assistant');
+  const accountTitles = useTranslations('account.titles');
   const locale = useLocale();
   const money = (value: CardMoney) => formatMoney(value, locale);
   const router = useRouter();
@@ -1102,6 +1103,14 @@ export function AssistantWidget({
               {t(`notice-${code}`)}
             </div>
           ))}
+        {reply.notices.includes('food-consent') ? (
+          <div className="aslinks">
+            <button className="aslk" type="button" onClick={() => go('/account/food-preferences')}>
+              {accountTitles('food')}
+              <Icon name="chevr" />
+            </button>
+          </div>
+        ) : null}
         {reply.notices.includes('unavailable') ? (
           <div className="aslinks">
             <button className="aslk" type="button" onClick={() => go(searchPath(entry.query))}>

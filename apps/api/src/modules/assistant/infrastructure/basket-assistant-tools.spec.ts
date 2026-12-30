@@ -7,7 +7,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { AssistantTools, ToolOutcome } from '../application/ports/assistant-tools';
-import type { BasketSources } from '../application/ports/basket-sources';
+import type { BasketSources, FoodProfileFailure } from '../application/ports/basket-sources';
 import type { SellUnit } from '../domain/basket-units';
 import type { BasketCandidate, CartMode } from '../domain/plan-basket';
 import type { ToolRequest } from '../domain/tools';
@@ -469,15 +469,18 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     diets: ['vegetarian'],
   };
   let display = true;
-  let profile: Result<SavedFoodProfile | null, { code: 'unavailable' }> = ok(null);
+  let profile: Result<SavedFoodProfile | null, FoodProfileFailure> = ok(null);
   let facts: Result<ReadonlyMap<string, DietFacts>, { code: 'unavailable' }> = ok(new Map());
   const factReads: string[][] = [];
   const profileReads: CallContext[] = [];
+  const searches: string[] = [];
   const sources: BasketSources = {
-    candidates: () =>
-      Promise.resolve(
+    candidates: (_context, text) => {
+      searches.push(text);
+      return Promise.resolve(
         ok([cand('o1', 'A', 'Bread', 300, currency), cand('o2', 'A', 'Bread', 400, currency)]),
-      ),
+      );
+    },
     units: () => Promise.resolve(err({ code: 'unavailable' as const })),
     cartMode: () => Promise.resolve('multi-store'),
     dietFacts: (_context, offerIds) => {
@@ -504,6 +507,7 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     facts = ok(new Map([['o2', clean]]));
     factReads.length = 0;
     profileReads.length = 0;
+    searches.length = 0;
   });
 
   it('leaves out what does not fit, puts the filter on the card and tells the model counts only', async () => {
@@ -563,6 +567,24 @@ describe.each(TEST_MARKET_IDS)('BasketAssistantTools diet basket in market %s', 
     facts = err({ code: 'unavailable' });
     const noFacts = await new BasketAssistantTools(inner, sources).run(guest, request(peanut));
     expect(noFacts).toMatchObject({ isError: true, cards: [], notices: ['tool-failed'] });
+  });
+
+  it.each([
+    ['no diet is asked', null],
+    ['the buyer names an allergy now', { avoidAllergens: ['peanut'], diets: [], relax: [] }],
+    ['the buyer asks to relax a diet', { avoidAllergens: [], diets: [], relax: ['vegetarian'] }],
+  ])('plans nothing under a consent to the older text when %s', async (_name, diet) => {
+    const tools = new BasketAssistantTools(inner, sources);
+    profile = err({ code: 'unavailable' });
+    const failed = await tools.run(buyer, request(diet));
+    profile = err({ code: 'consent-outdated' });
+    const outcome = await tools.run(buyer, request(diet));
+    // The model reads what it reads of any failed plan; only the buyer's notice differs.
+    expect(outcome).toEqual({ ...failed, notices: ['food-consent'] });
+    expect(outcome.forModel).toBe(failed.forModel);
+    expect(outcome.cards).toEqual([]);
+    expect(searches).toEqual([]);
+    expect(factReads).toEqual([]);
   });
 
   it('plans no diet while the Market shows no food facts or the switch is off', async () => {

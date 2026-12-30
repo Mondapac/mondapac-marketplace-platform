@@ -290,7 +290,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
       await uc.view.execute(other, {}),
       await uc.save.execute(other, consented()),
       await uc.remove.execute(other, {}),
-      await uc.own.execute(other, {}),
+      await uc.own.execute(other, { purpose: 'assistant-basket' }),
     ]) {
       expect(result).toEqual({ ok: false, error: { code: 'access.denied' } });
     }
@@ -309,7 +309,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
       await viewFoodPreferences(deps, actingAs),
       await saveFoodPreferences(deps, actingAs, consented()),
       await removeFoodPreferences(deps, actingAs),
-      await ownFoodPreferences(deps, actingAs),
+      await ownFoodPreferences(deps, actingAs, 'assistant-basket'),
     ]) {
       expect(result).toEqual({ ok: false, error: { code: 'access.denied' } });
     }
@@ -346,12 +346,12 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
       );
 
     it('answers none, then the saved codes', async () => {
-      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: true,
         value: { status: 'none' },
       });
       await uc.save.execute(alice, consented());
-      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: true,
         value: {
           status: 'saved',
@@ -364,9 +364,52 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
       });
     });
 
+    it.each(['food-preferences-1', 'food-preferences-99'])(
+      'gives no code and opens nothing under a consent to %s, until the buyer agrees again',
+      async (consentVersion) => {
+        await uc.save.execute(alice, consented());
+        const [key, row] = [...store.rows.entries()][0]!;
+        store.rows.set(key, { ...row, consentVersion });
+        const open = jest.spyOn(cipher, 'open');
+        await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
+          ok: true,
+          value: { status: 'consent-outdated' },
+        });
+        expect(open).not.toHaveBeenCalled();
+        // The buyer's own page and warnings go on with what is kept.
+        await expect(uc.view.execute(alice, {})).resolves.toMatchObject({
+          ok: true,
+          value: {
+            saved: true,
+            consentVersion,
+            allergens: [{ code: 'peanut' }, { code: 'sesame' }],
+          },
+        });
+        await uc.save.execute(alice, consented());
+        await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toMatchObject(
+          {
+            value: { status: 'saved' },
+          },
+        );
+      },
+    );
+
+    it('refuses a save under the older text', async () => {
+      await expect(
+        uc.save.execute(alice, consented({ consentVersion: 'food-preferences-1' })),
+      ).resolves.toEqual({
+        ok: false,
+        error: {
+          code: 'customers.food-consent-required',
+          consentVersion: 'food-preferences-2',
+        },
+      });
+      expect(store.rows.size).toBe(0);
+    });
+
     it('fails closed when the store fails or the read is not bound', async () => {
       store.find = () => Promise.reject(new Error('down'));
-      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: false,
         error: { code: 'customers.unavailable' },
       });
@@ -377,7 +420,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
         null as never,
         null as never,
       );
-      await expect(unbound.ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(unbound.ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: false,
         error: { code: 'access.unavailable' },
       });
@@ -386,7 +429,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
     it('fails closed when the key is destroyed or a stored code is no longer known', async () => {
       await uc.save.execute(alice, consented());
       cipher.destroyed.add(ALICE);
-      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: false,
         error: { code: 'customers.unavailable' },
       });
@@ -402,7 +445,7 @@ describe.each([['AU'], ['ZZ']] as const)('buyer food preferences in market %s', 
         ...row,
         sealed: `v1.${Buffer.from(prefix + retired).toString('base64url')}`,
       });
-      await expect(facade().ownFoodPreferences(alice)).resolves.toEqual({
+      await expect(facade().ownFoodPreferences(alice, 'assistant-basket')).resolves.toEqual({
         ok: false,
         error: { code: 'customers.unavailable' },
       });

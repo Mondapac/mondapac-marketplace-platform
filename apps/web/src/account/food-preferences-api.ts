@@ -6,7 +6,7 @@ import { call, type ApiResult } from './customer-api.ts';
 // Codes only travel; nothing here is logged.
 
 /** The version of the consent text this site shows (`account.food.consent`). */
-export const FOOD_CONSENT_VERSION = 'food-preferences-1';
+export const FOOD_CONSENT_VERSION = 'food-preferences-2';
 
 export type AvoidLevel = 'allergy' | 'preference';
 

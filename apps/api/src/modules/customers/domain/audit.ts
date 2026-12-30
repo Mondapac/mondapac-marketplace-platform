@@ -1,7 +1,7 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import { RULE_CATEGORIES_MAX, type CustomerGroupRule } from './customer-group-rule';
 import { GROUP_KINDS } from './customer-groups';
-import { FOOD_CONSENT_SOURCES, FOOD_CONSENT_VERSION } from './food-preferences';
+import { FOOD_CONSENT_SOURCES, FOOD_CONSENT_VERSIONS } from './food-preferences';
 
 // The audited action of customers (account deletion setting), registered at boot with
 // `registerAuditActions('customers', CUSTOMERS_AUDIT_ACTIONS)`. An audit field holds no free text,
@@ -425,7 +425,7 @@ export const FOOD_PREFERENCES_TARGET = 'customers.food-preferences';
 
 const FOOD_CONSENT = {
   /** The version of the consent text the buyer agreed to, and where. */
-  consentVersion: auditField.enumOf([FOOD_CONSENT_VERSION] as const),
+  consentVersion: auditField.enumOf(FOOD_CONSENT_VERSIONS),
   consentSource: auditField.enumOf(FOOD_CONSENT_SOURCES),
 };
 

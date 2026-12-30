@@ -55,6 +55,16 @@ const failed: ToolOutcome = Object.freeze({
   notices: ['tool-failed' as const],
 });
 
+/**
+ * The buyer's saved food preferences may not be used for a basket yet: they agreed to an older
+ * text. The model reads exactly what it reads of any failed plan, so it never learns that a
+ * profile exists; only the buyer sees the notice, which is not stored with the conversation.
+ */
+export const foodConsentNeeded: ToolOutcome = Object.freeze({
+  ...failed,
+  notices: ['food-consent' as const],
+});
+
 /** The buyer's budget (major units) as Money in the plan's currency; null when there is none. */
 function budgetMoney(budget: number | null, currency: string | null): Money | null {
   if (budget === null || currency === null) return null;
@@ -150,12 +160,13 @@ export class BasketAssistantTools implements AssistantTools {
       });
       const work = (async () => {
         const diet = await this.dietOf(context, request.diet, request.dietBasket);
-        if (diet === 'failed' || diet === 'unavailable') return diet;
+        if (diet === 'failed' || diet === 'unavailable' || diet === 'consent') return diet;
         return this.plan(context, request, state, diet);
       })();
       const planned = await Promise.race([work, timeout]);
       clearTimeout(timer);
       if (planned === 'unavailable') return dietUnavailable;
+      if (planned === 'consent') return foodConsentNeeded;
       if (planned === null || planned === 'failed') return failed;
       // The sell units have a budget of their own: a slow read leaves units out of the card,
       // it never turns a plan that is done into a failure.
@@ -188,20 +199,21 @@ export class BasketAssistantTools implements AssistantTools {
    * nothing is asked and nothing is saved. With the switch on, a signed-in buyer's saved profile
    * (DA5) always applies, its allergies included, even when the buyer asked for no diet now.
    * `failed`: the profile could not be read (fail closed: never plan as if none were saved).
-   * `unavailable`: a diet was asked but the Market shows no food facts to buyers.
+   * `consent`: a profile is saved under a text that does not name a basket; nothing is planned,
+   * whatever the buyer asks now. `unavailable`: a diet was asked but the Market shows no food facts to buyers.
    */
   private async dietOf(
     context: CallContext,
     request: DietRequest | null,
     dietBasket: boolean,
-  ): Promise<PlanDiet | null | 'failed' | 'unavailable'> {
+  ): Promise<PlanDiet | null | 'failed' | 'unavailable' | 'consent'> {
     if (!dietBasket) return null;
     if (!(await this.sources.foodDisplay(context))) return request === null ? null : 'unavailable';
     let saved = null;
     let profile: BasketDietSummary['profile'] = 'guest';
     if (context.actor.kind === 'authenticated') {
       const read = await this.sources.foodProfile(context);
-      if (!read.ok) return 'failed';
+      if (!read.ok) return read.error.code === 'consent-outdated' ? 'consent' : 'failed';
       saved = read.value;
       profile = saved === null ? 'none' : 'used';
     }

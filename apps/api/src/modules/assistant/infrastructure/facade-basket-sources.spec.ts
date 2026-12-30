@@ -1,7 +1,7 @@
 import { err, money, ok } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import type { SearchAssistantFacade } from '../../search';
-import { FacadeBasketSources } from './facade-basket-sources';
+import { FacadeBasketSources, type FoodReads } from './facade-basket-sources';
 
 const context = testCallContext(testMarketContext('AU', 'default'), 'anonymous');
 const searching = (answer: Awaited<ReturnType<SearchAssistantFacade['searchProducts']>>) =>
@@ -93,5 +93,24 @@ describe('FacadeBasketSources', () => {
       () => Promise.reject(new Error('x')),
     );
     expect(await failing.units(context, 'o1')).toEqual(err({ code: 'unavailable' }));
+  });
+
+  it('passes on that the consent is outdated, never as "no profile"; any other failure is unavailable', async () => {
+    const reading = (profile: FoodReads['profile']) =>
+      new FacadeBasketSources(searching(ok([])), () => Promise.resolve('multi-store'), noUnits, {
+        dietFacts: () => Promise.resolve(ok(new Map())),
+        profile,
+        display: () => Promise.resolve(true),
+      }).foodProfile(context);
+    expect(await reading(() => Promise.resolve(err({ code: 'consent-outdated' })))).toEqual(
+      err({ code: 'consent-outdated' }),
+    );
+    expect(await reading(() => Promise.resolve(err({ code: 'customers.unavailable' })))).toEqual(
+      err({ code: 'unavailable' }),
+    );
+    expect(await reading(() => Promise.reject(new Error('down')))).toEqual(
+      err({ code: 'unavailable' }),
+    );
+    expect(await reading(() => Promise.resolve(ok(null)))).toEqual(ok(null));
   });
 });

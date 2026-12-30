@@ -2,7 +2,7 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { SearchAssistantFacade } from '../../search';
 import type { SellUnit } from '../domain/basket-units';
-import type { BasketSources } from '../application/ports/basket-sources';
+import type { BasketSources, FoodProfileFailure } from '../application/ports/basket-sources';
 import type { BasketCandidate, CartMode } from '../domain/plan-basket';
 import type { DietFacts, SavedFoodProfile } from '../domain/diet-constraint';
 
@@ -18,7 +18,10 @@ export interface FoodReads {
     context: CallContext,
     offerIds: readonly string[],
   ) => Promise<Result<ReadonlyMap<string, DietFacts>, unknown>>;
-  readonly profile: (context: CallContext) => Promise<Result<SavedFoodProfile | null, unknown>>;
+  /** An error with the code `consent-outdated` is passed on; any other is `unavailable`. */
+  readonly profile: (
+    context: CallContext,
+  ) => Promise<Result<SavedFoodProfile | null, { readonly code: string }>>;
   readonly display: (context: CallContext) => Promise<boolean>;
 }
 
@@ -68,10 +71,13 @@ export class FacadeBasketSources implements BasketSources {
 
   async foodProfile(
     context: CallContext,
-  ): Promise<Result<SavedFoodProfile | null, { readonly code: 'unavailable' }>> {
+  ): Promise<Result<SavedFoodProfile | null, FoodProfileFailure>> {
     try {
       const read = await this.food.profile(context);
-      return read.ok ? ok(read.value) : err({ code: 'unavailable' });
+      if (read.ok) return ok(read.value);
+      return err({
+        code: read.error.code === 'consent-outdated' ? 'consent-outdated' : 'unavailable',
+      });
     } catch {
       return err({ code: 'unavailable' });
     }

@@ -397,7 +397,13 @@ nothing below runs and `plan_basket` plans as in stage 1.
   alternatives and its options see only what is kept, so a left-out product is never picked,
   offered or swapped in. The kept candidates are the same objects (stage 2 fields pass through).
 - **Failure**: an unreadable profile (signed in) or any unreadable `dietFacts` batch fails the plan
-  (`tool-failed`); a diet asked while the Market shows no food facts answers "not available"
+  (`tool-failed`). Food preferences saved under a consent text that does not name the basket
+  (customers `consent-outdated`) plan nothing either, before any search and whatever the buyer asks
+  now: the model reads the same answer as for any failed plan, and the buyer gets the fixed notice
+  `food-consent` with a link to Food preferences. That notice is never stored with the conversation
+  (`storedNotices`), because notice codes are not sealed. The real-model case
+  `real-plan-needs-consent` checks that the model builds no basket from single searches instead; it
+  has not been run yet and must pass before `dietBasket` is switched on. A diet asked while the Market shows no food facts answers "not available"
   without a card.
 - **Card**: `basket-proposal` gains `diet` (only when a filter applied): `allergens [{ code, level,
   source }]`, `diets [{ code, source }]`, `relaxed`, `excludedNotRecorded`, `excludedNotMatching`

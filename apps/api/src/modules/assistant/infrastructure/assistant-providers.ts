@@ -297,8 +297,12 @@ export const assistantProviders: readonly FactoryProvider[] = [
               dietFacts: (context, offerIds) =>
                 catalogFacts.dietFacts(context, offerIds as Id<'Offer'>[]),
               profile: async (context) => {
-                const read = await customers.ownFoodPreferences(context);
+                const read = await customers.ownFoodPreferences(context, 'assistant-basket');
                 if (!read.ok) return read;
+                // Never "no profile": the plan would then ignore a saved allergy.
+                if (read.value.status === 'consent-outdated') {
+                  return err({ code: 'consent-outdated' as const });
+                }
                 return ok(
                   read.value.status === 'saved'
                     ? { allergens: read.value.allergens, diets: read.value.diets }

@@ -5,7 +5,12 @@ import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac
 import type { ModelBlock, ModelMessage } from '../../../platform/ai/model-provider';
 import { DEFAULT_ASSISTANT_SETTINGS, inRollout } from '../domain/assistant-settings';
 import type { AssistantSettings } from '../domain/assistant-settings';
-import { cardRefOf, type AssistantCard, type AssistantNotice } from '../domain/cards';
+import {
+  cardRefOf,
+  storedNotices,
+  type AssistantCard,
+  type AssistantNotice,
+} from '../domain/cards';
 import {
   HISTORY_MESSAGES,
   MAX_CARDS_PER_TURN,
@@ -538,7 +543,7 @@ export async function sendMessage(
         text: replyText,
         cards: turn.cards.map(cardRefOf),
         at: now,
-        notices: [...turn.notices],
+        notices: storedNotices(turn.notices),
         emptySearch: turn.emptySearch,
       });
       return ok(null);
