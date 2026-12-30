@@ -1230,12 +1230,13 @@ until an admin records the tax adviser's answer. This PR changes neither. The re
     Not in use: invoices in the seller's name, the stop of sales 30 days after new Seller terms, the 30 and
     60 day steps without a payout account, the warning about a GST status, taking back store credit after fraud.
   - Periods come from the software: 7 and 14 days (`commissionPayouts.payoutTerms`), 730 days
-    (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion). `file-page-seeds.spec.ts`
+    (`identity.erasedEmailMarkDays`), 90 days (the default wait of account deletion), 6 and 12 months for
+    applications to sell (`sellers.applicationRetention`). `file-page-seeds.spec.ts`
     fails when one changes alone. The admin can set another wait in Settings › Account deletion: change the
     published Privacy policy first.
   - **Owner decision (27 Dec 2026)**: the drafts are approved, no further approval of a lawyer is needed, and
     the team fills the gaps. All gaps of the three drafts are filled except the names and countries of Zoom2u
-    and of the email and hosting providers. The chosen values that a person may want to change: coupon stays
+    and of the hosting provider. The email provider is Amazon SES in Sydney (owner, 27 Dec 2026). The chosen values that a person may want to change: coupon stays
     used when the buyer cancels a paid order (support gives a new one by hand when the seller or we cancel),
     7 years for history, $20 million and $10 million insurance, the loss with a courier we booked is ours, money after day 90 stays held. The DRAFT line stays until the owner
     says to publish.

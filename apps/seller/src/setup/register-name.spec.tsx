@@ -267,6 +267,54 @@ describe('the registered name', () => {
     expect(screen.getByRole('button', { name: 'Yes, this is my business' })).toBeTruthy();
   });
 
+  it('moves the focus to the field when the yes is refused for a value', async () => {
+    call.mockResolvedValueOnce(matched(2)).mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'businessName', code: 'length' }] },
+      },
+    } as never);
+    show();
+    leaveNumber();
+    await box();
+    screen.getByRole('button', { name: 'Yes, this is my business' }).focus();
+    press('Yes, this is my business');
+    await waitFor(() => expect(name().getAttribute('aria-invalid')).toBe('true'));
+    await waitFor(() => expect(document.activeElement).toBe(name()));
+  });
+
+  it('moves the focus to the number when Save stays because the register does not know it', async () => {
+    call
+      .mockResolvedValueOnce(ok(2))
+      .mockResolvedValueOnce(ok(3, { registerResult: 'not-matched', registerName: null }));
+    show({ ...file, general: { ...file.general, phone: '0400 000 000' } });
+    type(name(), 'Rahimi Foods');
+    // Typed, and saved by the button: the field was not left before.
+    type(number(), '51 824 753 556');
+    save();
+    await waitFor(() => expect(document.activeElement).toBe(number()));
+    expect(router.push).not.toHaveBeenCalled();
+    const said = number().getAttribute('aria-describedby')!.split(' ');
+    expect(said.map((id) => document.getElementById(id)?.textContent).join(' ')).toMatch(
+      /couldn't match/i,
+    );
+  });
+
+  it.each([
+    ['the new question', NAME],
+    ['the name when there is none', null],
+  ])('moves the focus to %s when the name went with its number', async (_what, found) => {
+    call.mockResolvedValueOnce(matched(6, found));
+    show(filled);
+    type(number(), '53 004 085 616');
+    save();
+    const target = found === null ? name() : await box();
+    await waitFor(() => expect(document.activeElement).toBe(target));
+    expect(router.push).not.toHaveBeenCalled();
+  });
+
   it('says a wrong number on its field without taking the focus', async () => {
     call.mockResolvedValueOnce(no(400, 'identifier.checksum'));
     show();

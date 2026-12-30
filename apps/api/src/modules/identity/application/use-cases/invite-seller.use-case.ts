@@ -22,6 +22,7 @@ import {
   type InvitationRepository,
 } from '../ports/invitation.repository';
 import type { LinkTargets } from '../ports/link-secrets';
+import type { PurgedApplications } from '../ports/purged-applications';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SellerAccessRepository } from '../ports/seller-access.repository';
 import type { RoleRepository, SellerMembershipRepository } from '../ports/seller-team.repository';
@@ -62,7 +63,7 @@ export type InviteSellerFailure =
   /** The Market already has a seller-side account with this address (6.7). */
   | { readonly code: 'account.exists' }
   | { readonly code: 'invitation.already-pending' }
-  /** The seller named is not one of this Market's: "not found". */
+  /** The seller named is not one of this Market's, or its application was purged: "not found". */
   | { readonly code: 'seller.unknown' }
   /** The seller named had a member once: a seller-owner invitation is for an empty seller (HF5). */
   | { readonly code: 'seller.has-members' }
@@ -86,6 +87,7 @@ export interface InviteSellerDependencies {
   readonly seed: RoleSeed;
   readonly memberships: SellerMembershipRepository;
   readonly invitations: InvitationRepository;
+  readonly purgedApplications: PurgedApplications;
   readonly throttles: ThrottleRepository;
   readonly keys: ThrottleKeys;
   readonly targets: LinkTargets;
@@ -103,7 +105,8 @@ export interface InviteSellerDependencies {
  *
  * Before any unit: the address and the name (the display-name rules, HF13), the kind's lifetime
  * and the seller panel's acceptance page; without either the Market cannot complete an
- * acceptance (`access.unavailable`, fail closed). One read-write unit at READ COMMITTED (it writes
+ * acceptance (`access.unavailable`, fail closed). A seller named whose application `sellers` has purged is
+ * `seller.unknown`: its access is about to be erased, and an invitation would be lost with it. One read-write unit at READ COMMITTED (it writes
  * `seller_access` and `invitations`, none of the tables C11 runs serializable):
  *
  * 1. The actor, still an active, verified admin holding the rule's key (`readActingGrants`).
@@ -187,6 +190,13 @@ export class InviteSeller extends UseCase<
     const lifetime = policy.invitationLifetimeMinutes(market, 'seller-owner');
     if (lifetime === null || targets.target(market, 'seller', 'accept-invitation') === null) {
       return err({ code: 'access.unavailable' });
+    }
+    const existingId = input.sellerId ?? null;
+    if (
+      existingId !== null &&
+      (await this.deps.purgedApplications.wasPurged(context, existingId))
+    ) {
+      return err({ code: 'seller.unknown' });
     }
     const self: GrantSubject = { accountId: actor.accountId, population: 'admin', sellerId: null };
 

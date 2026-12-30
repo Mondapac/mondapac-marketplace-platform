@@ -289,7 +289,7 @@ that postcode. Then the row goes. Table: data design 3.16. Security conditions: 
   people get the mail.
 - **Off** in a Market without `sellers.areaWaitingList`, and while the Market's seller sign-up is closed: no form, and a request answers
   503. The links of mails sent before go on working, so a person can always leave.
-- Before sign-up opens to the public: the Privacy policy names the list (FE-20261226-privacy-names-the-seller-waiting-list).
+- The Privacy draft names the list (sections 2, 4 and 8). A change of the periods changes that text too.
 - Not built: the same mail for a seller who signed up already and waits as `outside-service-area`
   (FE-20261226-area-open-mail-for-signed-up-sellers).
 
@@ -506,11 +506,14 @@ Panel only: no API change, no migration.
   worker and API node before a new worker starts, unless they all run main of 2026-12-27 (`0cf94e27`) or later. An older node has no subscriber for
   the event: the application would be gone and its drafts, prices, certificates or accounts would stay.
 - **A stack without a worker** purges nothing, so it keeps `SELLER_DRAFTING_BEFORE_APPROVAL=off` (`docker-compose.prod.yml`).
-- **Still open:** the gap between the purge asking `identity` for the last activity and its delete:
-  an invitation, or one more application (R-7), that an admin records in between is lost with the file, and the
+- **After the mark** `identity` gives the seller no invitation and no further application (R-7): both answer
+  `seller.unknown` from the moment the file is deleted, before the access itself is erased. It asks through a port that
+  `SellerPurgeMarkBindingModule` binds; when `sellers` cannot answer, nothing is given.
+- **Accepted:** the gap of milliseconds between the purge asking `identity` for the last activity and its delete:
+  an invitation, or one more application, that an admin records in between is lost with the file, and the
   owner may already have the mail (Hassan, PR 2652). Now that drafting is open to waiting sellers, a product draft, a price
   or a certificate saved in that gap is lost too. Accepted for the merge: the gap is short, only a never-approved seller silent for
-  months is reached, and the same address can apply again. Later `identity` refuses both once the purge has marked the seller.
+  months is reached, and the same address can apply again.
 - **Watch** `sellers.purge-abandoned-applications.access-not-erased` (an access that `identity` has not erased a day
   after the purge), `.seller-failed`, `.beyond-draft`, and `sellers.purged-access.not-erasable`.
 - **A new table that names a seller** joins the purge in the same PR, or data design 10.3 says why it stays.

@@ -10,6 +10,7 @@ import { CustomersSectionsModule } from './customers/customers-sections.module';
 import { SellersModule } from './sellers';
 import { CourierInvoiceOrdersModule } from './shipping/courier-invoice-orders.module';
 import { SellerDraftWorkModule } from './sellers/seller-draft-work.module';
+import { SellerPurgeMarkBindingModule } from './sellers/seller-purge-mark-binding.module';
 import { SellerHealthModule } from './sellers/seller-health.module';
 import { SellerTaxRegistrationModule } from './sellers/seller-tax-registration.module';
 import { SellerTaxTopicsModule } from './sellers/seller-tax-topics.module';
@@ -129,13 +130,15 @@ export const CORE_MODULES = [
  * `LoyaltyCreditRewardModule` and `LoyaltyPlanRewardModule` bind the maker of a reward for points:
  * customers' wallet and memberships.
  * `SignInSwitchesBindingModule` binds the buyer sign-in provider switches kept by settings to identity
- * (settings imports identity).
+ * (settings imports identity). `SellerPurgeMarkBindingModule` binds the mark of a purged seller application to
+ * identity (sellers imports identity).
  * `LegalTopicsModule` gives the lawyer's topics kept by tax to every module (tax imports identity).
  */
 export const BINDING_MODULES = [
   LegalTopicsModule.register(TaxModule),
   SellerStoreProfileModule,
   SellerDraftWorkModule,
+  SellerPurgeMarkBindingModule,
   SellerHealthModule,
   SellerTaxRegistrationModule,
   SellerTaxTopicsModule,

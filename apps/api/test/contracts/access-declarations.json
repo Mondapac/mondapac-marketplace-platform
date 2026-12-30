@@ -4285,6 +4285,10 @@
     "rule": "system"
   },
   {
+    "name": "sellers.purge-mark-of-seller",
+    "rule": "anonymous"
+  },
+  {
     "name": "sellers.purge-seller-health",
     "rule": "system"
   },
