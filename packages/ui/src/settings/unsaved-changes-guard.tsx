@@ -59,6 +59,12 @@ export function leavesPage(click: ClickInfo, here: URL): boolean {
  */
 const shared = { bypass: false, confirmed: false };
 
+/** How many forms on the page have unsaved changes now. */
+let dirtyForms = 0;
+
+/** Whether a form on this page has unsaved changes. */
+export const hasUnsavedChanges = (): boolean => dirtyForms > 0;
+
 export function useUnsavedChangesGuard(
   dirty: boolean,
   labels: LeaveLabels,
@@ -81,6 +87,7 @@ export function useUnsavedChangesGuard(
   // check right after the "Saved." toast could still see the guard.
   useLayoutEffect(() => {
     if (!dirty) return;
+    dirtyForms += 1;
     confirmed.current = false;
     shared.confirmed = false;
     const onUnload = (event: BeforeUnloadEvent) => {
@@ -109,6 +116,7 @@ export function useUnsavedChangesGuard(
     window.addEventListener('beforeunload', onUnload);
     document.addEventListener('click', onClick, true);
     return () => {
+      dirtyForms -= 1;
       window.removeEventListener('beforeunload', onUnload);
       document.removeEventListener('click', onClick, true);
     };

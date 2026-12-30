@@ -7,10 +7,10 @@ import { SearchMessage } from '../../../src/search/search-message.tsx';
 /** The category's product read failed: the results error card with Try again (nothing changed). */
 export default function CategoryError({
   error,
-  reset,
+  retry,
 }: {
   readonly error: Error;
-  readonly reset: () => void;
+  readonly retry: () => void;
 }) {
   const t = useTranslations('search-results');
   const route = useTranslations('route');
@@ -18,7 +18,7 @@ export default function CategoryError({
     <div className="sr">
       <h1>{route('error-title')}</h1>
       <SearchMessage icon="warn" title={t('error-title')} body={t('error-body')} live="alert">
-        <button className="btn" type="button" onClick={() => retryRoute(error, reset)}>
+        <button className="btn" type="button" onClick={() => retryRoute(error, retry)}>
           {t('retry')}
         </button>
       </SearchMessage>

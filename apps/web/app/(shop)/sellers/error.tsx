@@ -7,10 +7,10 @@ import { Icon } from '../../../src/icons/icon.tsx';
 /** The sellers read failed: the design's error card with Try again (nothing was changed). */
 export default function SellersError({
   error,
-  reset,
+  retry,
 }: {
   readonly error: Error;
-  readonly reset: () => void;
+  readonly retry: () => void;
 }) {
   const t = useTranslations('sellers');
   return (
@@ -20,7 +20,7 @@ export default function SellersError({
         <Icon name="info" />
         <h2>{t('error-title')}</h2>
         <p>{t('error-body')}</p>
-        <button className="btn" type="button" onClick={() => retryRoute(error, reset)}>
+        <button className="btn" type="button" onClick={() => retryRoute(error, retry)}>
           {t('retry')}
         </button>
       </div>

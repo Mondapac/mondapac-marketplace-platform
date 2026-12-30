@@ -6,10 +6,10 @@ import { useTranslations } from 'next-intl';
 /** A page that failed to render. The error itself stays in the server log; the digest finds it. */
 export default function RouteErrorPage({
   error,
-  reset,
+  retry,
 }: {
   readonly error: Error & { readonly digest?: string };
-  readonly reset: () => void;
+  readonly retry: () => void;
 }) {
   const t = useTranslations('route.error');
   return (
@@ -17,7 +17,7 @@ export default function RouteErrorPage({
       title={t('title')}
       message={t('message')}
       retryLabel={t('retry')}
-      onRetry={() => retryRoute(error, reset)}
+      onRetry={() => retryRoute(error, retry)}
       homeLabel={t('home')}
       homeHref="/"
       reference={error.digest}

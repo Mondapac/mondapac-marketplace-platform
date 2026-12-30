@@ -10,6 +10,6 @@ it('gives every error page a Try again that can reload', () => {
   for (const page of pages) {
     const source = readFileSync(join(app, page), 'utf8');
     if (source.includes("export { default } from '../(shop)/error.tsx'")) continue;
-    expect(source, page).toContain('retryRoute(error, reset)');
+    expect(source, page).toContain('retryRoute(error, retry)');
   }
 });

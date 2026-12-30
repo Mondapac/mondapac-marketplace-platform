@@ -66,7 +66,7 @@ export interface RouteErrorProps {
   readonly title: string;
   readonly message: string;
   readonly retryLabel: string;
-  /** Renders the route again (Next's `reset`). */
+  /** Reads and renders the route again (`retryRoute` with Next's `retry`). */
   readonly onRetry: () => void;
   readonly homeLabel: string;
   readonly homeHref: string;

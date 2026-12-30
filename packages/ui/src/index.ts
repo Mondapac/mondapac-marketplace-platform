@@ -25,6 +25,7 @@ export { BackLink } from './shell/back-link.tsx';
 export { ShortcutGrid, type Shortcut } from './shell/shortcut-grid.tsx';
 export { RouteError, RouteLoading, type RouteErrorProps } from './shell/route-states.tsx';
 export { retryRoute } from './shell/retry-route.ts';
+export { isRefreshHeld, SafeRefresh } from './release/safe-refresh.tsx';
 export {
   NavigationProgress,
   PROGRESS_DELAY_MS,

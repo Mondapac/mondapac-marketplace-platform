@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -39,6 +40,9 @@ vi.mock('next/headers', () => ({
         ...(request.mark === null ? {} : { 'x-mp-one-tap': request.mark }),
       }),
     ),
+}));
+vi.mock('../src/errors/safe-refresh.tsx', () => ({
+  SafeRefresh: ({ children }: { children: ReactNode }) => <div data-safe-refresh>{children}</div>,
 }));
 vi.mock('../src/shell/store-shell.tsx', () => ({
   StoreShell: (props: { children: unknown; analyticsAvailable?: boolean }) => {
@@ -88,6 +92,10 @@ beforeEach(() => {
 });
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+it('keeps typed text through a refresh in an old tab, on every page of the site', async () => {
+  expect(await render()).toContain('<div data-safe-refresh="true">page</div>');
 });
 
 describe('root layout analytics', () => {
