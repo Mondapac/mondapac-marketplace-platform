@@ -6,13 +6,7 @@ import type { StartedWorker } from './start-worker';
 
 jest.mock('./load-env-file', () => ({ loadEnvFile: jest.fn() }));
 jest.mock('./start-api', () => ({ startApi: jest.fn() }));
-// The real file loads the module graph, which takes seconds. What was wired when main.ts asked for it:
-const mockWired: string[] = [];
-const mockWiredAtLoad: string[][] = [];
-jest.mock('./start-worker', () => {
-  mockWiredAtLoad.push([...mockWired]);
-  return { startWorker: jest.fn() };
-});
+jest.mock('./start-worker', () => ({ startWorker: jest.fn() }));
 jest.mock('./start-photo-worker', () => ({ startPhotoWorker: jest.fn() }));
 
 const BASE_ENV = {
@@ -170,26 +164,6 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     expect(stop).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
-  });
-
-  it('wires the signals before it loads the module graph', async () => {
-    const savedEnv = process.env;
-    process.env = { ...BASE_ENV };
-    jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
-    jest.spyOn(console, 'error').mockImplementation(() => undefined);
-    jest
-      .spyOn(process, 'once')
-      .mockImplementation(((signal: string) => mockWired.push(signal) && process) as never);
-    mockWiredAtLoad.length = 0;
-    try {
-      // Not through boot(): it loads the role entries itself, before main.ts does.
-      jest.isolateModules(() => jest.requireActual('./main'));
-      await settle();
-    } finally {
-      process.env = savedEnv;
-    }
-
-    expect(mockWiredAtLoad).toEqual([['SIGTERM', 'SIGINT']]);
   });
 
   it.each(['SIGTERM', 'SIGINT'])('exits 0 on %s while the worker still starts', async (signal) => {

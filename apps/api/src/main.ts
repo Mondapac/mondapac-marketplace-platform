@@ -37,7 +37,7 @@ async function bootstrap(): Promise<void> {
     return;
   }
 
-  releaseStopSignals();
+  await releaseStopSignals();
   const api = await startApi(config);
   if (api === undefined) process.exit(1);
 }

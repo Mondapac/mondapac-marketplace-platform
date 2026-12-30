@@ -38,7 +38,12 @@ export function stopWith(stopRole: () => Promise<void>): void {
   stop = stopRole;
 }
 
-/** Takes the listeners away again: the `api` role leaves its signals to Nest (`configureApp`). */
-export function releaseStopSignals(): void {
+/**
+ * Takes the listeners away again: the `api` role leaves its signals to Nest (`configureApp`). First
+ * it lets the event loop turn once, so a signal that came while the files were loading still ends
+ * the process instead of being lost with the listeners.
+ */
+export async function releaseStopSignals(): Promise<void> {
+  await new Promise((resolve) => setImmediate(resolve));
   for (const signal of STOP_SIGNALS) process.off(signal, onSignal);
 }
