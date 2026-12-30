@@ -54,7 +54,8 @@ export class PayoutAccountReviewOpen extends UseCase<
   ): Promise<Result<boolean, PayoutAccountReviewOpenFailure>> {
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const parsed = parseId<'Seller'>(input.sellerId);
-    if (!parsed.ok) return err({ code: 'validation.failed', fields: [{ path: 'sellerId', code: 'invalid' }] });
+    if (!parsed.ok)
+      return err({ code: 'validation.failed', fields: [{ path: 'sellerId', code: 'invalid' }] });
     const sellerId = parsed.value;
     const { market } = context;
     try {
