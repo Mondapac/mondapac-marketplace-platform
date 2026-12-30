@@ -50,6 +50,11 @@ export {
   type CommissionPayoutsGeneralRateFacade,
 } from './commission-payouts-general-rate.facade';
 export {
+  COMMISSION_PAYOUTS_OWN_RATES_FACADE,
+  type CommissionPayoutsOwnRatesFacade,
+  type OwnRatesFailure,
+} from './commission-payouts-own-rates.facade';
+export {
   COMMISSION_ANNOUNCEMENTS_FACADE,
   type AnnouncedChange,
   type CommissionAnnouncement,
@@ -129,3 +134,4 @@ export {
   SellerOrderDisputeDecided,
   SellerReinstatedHoldRemains,
 } from '../domain/events';
+export { SELLER_RATE_SETTING } from '../domain/seller-setting';

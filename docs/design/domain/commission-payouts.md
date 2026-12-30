@@ -192,7 +192,7 @@ A timeout or `payments.unavailable` never moves `INSTRUCTING` by itself, and `pa
 **As built (ADR-0077, wins over the points below where they differ).** The general rate and the rule for exclusive customers are dated versions in `market_commission_versions` (data 3.15). No version means the value of the Market file (`commissionPayouts.defaultRateBps`, `commissionPayouts.exclusiveCustomer`); there is no boot seed. The general rate of an order is the one in force at checkout; when another starts between the read and the write of the order (`validUntil`), checkout opens no order and the buyer tries again. The exclusive rule is the one of the day the customer joined the seller. `promotions` and `marketing` read the general rate through `COMMISSION_PAYOUTS_GENERAL_RATE_FACADE`, `tax` through `TAX_USUAL_COMMISSION`. A failed read is an error, never the file's value.
 
 - Market record mandatory for every hosted Market; its first value comes from Market config (`commissionPayouts.initialCommissionRate`, AU `"0.15"`, ZZ another value, e.g. `"0.12"`), seeded once by the boot seed (11) when the series is empty; afterwards only the admin changes it (Q7: "value in a record, not in code").
-- Seller override (COM-02, launch-required, Hadi): a seller-scope series; `source: 'seller'` when it answers.
+- Seller override (COM-02, launch-required, Hadi; as built: 4.18): a seller-scope series; `source: 'seller'` when it answers.
 - `CommissionRateSource.ratesFor(system, sellerIds ≤ 100, at)` (ORD 6.2): `at` must be in `[now − 5 min, now]` (the placement instant; same bound as `tax`'s `issuedAt`, so the port cannot be used to read history); per seller `{rate, rateRecordId, source}`; any seller without an answer fails the **whole** call (`commission-payouts.rate-unavailable`; ordering answers `checkout.unavailable`, ORD P1 step 9). Read-only, outside any unit (ADR-0025).
 - COM-04 is ordering's freeze; C-P **never re-resolves** a rate for an order: every assessment copies the rate and record id from ordering's facts. A test proves a rate change between placement and invoice does not change the commission (AC 1).
 
@@ -433,15 +433,14 @@ What each seller order gave a payout, for an admin and for the seller, on the pa
 - **Announcing:** audit and security event for schedule, cancel and start; `commission-payouts.market-commission-decided.v1` in
   the outbox. The start is recorded by a job every 5 minutes (`market_commission_starts`), which switches nothing: the rate
   in force is always worked out. Who is told: `docs/modules/notifications/commission-change-notices.md`.
-- **Not offered:** turning the lower commission off, and a filter for sellers with their own rate (14).
+- **Not offered:** turning the lower commission off (14).
 - **The lead days of a seller's dispute deadline (PR 4, as built):** setting `dispute-lead-days`, field `leadDays`, 1 to 14. Its field
   is neutral (`higherIsWorse` null): it moves no money, so it waits only for the next midnight of the Market and sellers are told
   in the panel once it holds. A dispute keeps the lead days in force when it was opened (`dispute_cases.seller_lead_days`, set on
   the first insert), so a change never moves a date a seller was given. The page of the admin is the only place that names the
   number: a seller who knew it could work out the bank's date. Checkout reads the two rate settings only, so a damaged row of
   another setting never stops it; a damaged value here leaves the case without lead days, and its money is held all the same.
-- **Before a seller's own rate uses this flow (PR 5):** one that is cleared while a rise of the general rate waits must count
-  30 days too: until then an admin should not clear one.
+- **One seller's own rate:** 4.18.
 
 ### 4.15 The platform's balance before a run (accounting 1.1, 2026-12-27)
 Stripe refuses a transfer the platform's available balance does not cover, and does not try it again. So the run reads the balance first and sends only what it covers. Code: `application/payout-funding.ts`.
@@ -489,6 +488,13 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 - **The other way round:** a change of the general value is judged against every waiting change of one seller. When a seller's change
   would then need a longer wait than it was given, the general one is refused with the sellers' names (the first five and the
   total): `commission-payouts.seller-changes-pending`. Known limit: two such changes scheduled in the same moment do not see each other.
+- **A cancel keeps the 30 days too:** while a seller's own change waits, the seller is not told of a planned change of the general value
+  that its own change keeps from it. Taking the own change away less than 30 days before that start is refused
+  (`exposesToMarket`: `market-change-pending` for a cancel, `system-requests.other-change-waits` for a reject or withdraw). A
+  general change decided more than an hour before the own one does not count: the seller was told of it, so a wrong low value can still
+  be rejected at any time. Accepted: a seller told of a higher own value may, after its cancel, meet a smaller planned rise with less
+  notice; it never pays more than it was told. Accepted too: "told" is worked out from the times, so a notice job
+  that stood still for over an hour, or an own change cancelled and replaced within one pass of it, can leave a seller untold. Cancel the general change first, or decide once the own change started: then it goes back with the waits above.
 - **Bound to what was seen:** the two-step code names the seller, the setting, both values, the start, what it follows and what the
   seller gets at each step. The order of the checks and the refusal of an acting-as session are those of 4.14.
 - **Reviewed:** every change for one seller opens a System request in the same unit (area money, high risk). A reject before the
@@ -509,7 +515,30 @@ Stripe refuses a transfer the platform's available balance does not cover, and d
 - **Read:** `PayoutTermsResolver` reads the seller's and the Market's versions once in the caller's unit and answers for an instant.
   Unusable terms answer nothing at all: no order is anchored and nothing is paid on them.
 
-### 4.18 Tax invoices for the commission (tax PR 3.5; ADR-0073, note of 30 December 2026)
+### 4.18 One seller's own commission rate as a dated setting (commission settings PR 5, ADR-0077)
+**As built.** On the seller's page, tab Money: `commission-payouts/admin/sellers/:id/commission-rate` (read, `preview`, `versions`,
+`versions/:id/cancel`). The flow, the table and the review are those of one seller's payout terms (4.17), with the setting
+`commission-rate`: `seller-setting-flow.ts` works on a `SellerSettingScope`, which names the settings, the permission, the step-up
+action and the review kind, so the routes of one group never reach a version of the other.
+
+- **Number:** basis points, 0 to 3000 (`MAX_RATE_BPS`); none gives the general rate back. A higher rate is worse for the seller (30 days),
+  a lower one better (72 hours). A change that leaves what the seller pays as it is, now and at every planned
+  start (15% of its own while the general rate is 15%), may start at once; it needs the code and is reviewed all the same.
+- **What the seller really pays counts:** a rate that is cleared while a rise of the general rate waits is judged at that rise too,
+  so it needs 30 days or is refused with `market-change-pending` while the rise can still be cancelled. The other way round, a change of
+  the general rate that would shorten the notice of a waiting own rate is refused with `seller-changes-pending`. The known limit
+  of 4.17 (two such changes scheduled in the same moment) holds here too.
+- **Checkout:** `rates` reads the versions of the sellers in the cart and answers with `validUntil` when a next one is planned: the
+  seller's own while it has one, or the next of its own and the general ones while it has not. An order keeps the rate it was placed with.
+- **Permissions:** read `settlement.view`, change `commission-rate.edit` with a two-step code bound to the change. The request in System
+  requests has the kind `commission-payouts.commission-rate`; one opened before the rates had dates can no longer be sent back.
+- **Told:** the seller, as for the general rate, with the numbers it pays before and after; admins who may edit rates get
+  `admin.seller-rate-change`.
+- **The Sellers list** shows and filters by an own rate in force now. `sellers` cannot import this module, so `SellerOwnRatesModule` binds
+  its port to `COMMISSION_PAYOUTS_OWN_RATES_FACADE`, which asks `settlement.view` of the caller. Without the key the list
+  opens without the column, and the filter is refused. More than 10,000 such sellers is `search.too-broad`, never a cut.
+
+### 4.19 Tax invoices for the commission (tax PR 3.5; ADR-0073, note of 30 December 2026)
 **As built, off by default** (`tax.commissionInvoice.enabled`). Replaces the tax document that 4.12 planned; the statement stays "not a tax invoice".
 
 - **When a payout is final** (`paid`, or settled by netting), its unit writes one invoice task. A refund that returns commission writes one return
@@ -551,7 +580,7 @@ Protected = admin second factor with recent confirmation (`identity.hasRecentCon
 | `view-earnings`, `view-seller-order-commission` (batch ≤ 100, BFF for ORD-02/03), `list-transactions`, `view-statement`, `view-own-payout-terms` | `permissions: [earnings.view]` | `sellerId` from `ActorContext` only; ids from input filtered by it; not-found byte-identical for another seller or Market (ID 5.2) |
 | `view-settlement`, `view-seller-ledger`, `list-payouts`, `list-holds`, `list-negative-balances`, `list-awaiting-approval` | `permissions: [settlement.view]` | Market from context; reads audited (`commission-payouts.financial-history.viewed`, ids only) |
 | `view-payout-funding` (accounting 1.1) | `permissions: [payout.view, settlement.view]` | Market from context; platform amounts only, no seller |
-| `set-market-rate`, `set-seller-rate`, `end-seller-rate` | `permissions: [commission-rate.edit]` | Seller id looked up in the context's Market (`sellers.sellerSummaries`, anonymous pair); unknown → `seller-not-found` |
+| `set-market-rate`, `set-seller-rate`, `end-seller-rate` (as built: 4.14 and 4.18) | `permissions: [commission-rate.edit]` | Seller id looked up in the context's Market (`sellers.sellerSummaries`, anonymous pair); unknown → `seller-not-found` |
 | `set-market-payout-terms`, `set-seller-payout-terms`, `end-seller-payout-terms` | `permissions: [payout-terms.edit]` | As above |
 | `place-hold` / `release-hold` | `permissions: [payout-hold.place]` / `[payout-hold.release]` | Sub-order ids validated against C-P's own assessments of the context's Market |
 | `approve-payouts` | `permissions: [payout.approve]` | Payout ids of the context's Market; each with its echoed amount |
@@ -738,7 +767,7 @@ None. `commission-payouts` publishes no AI tool, imports nothing of `platform/ai
 - **Hassan's conditions (2026-10-08; log at the end):** quarantine after `abandoned` and a `transferSendTimeout` shorter than the lease (slice 5); Q-S2 re-check: seller suspended between commit and call → `abandonTransfer` tombstone, `NOT_SENT` (slice 5); "this wasn't me" report → `ADMIN_REVIEW` hold, idempotent (slice 5); seller-visible hold mapping (slices 5, 7); reversal of another seller's transfer → not-found (slice 6); every admin write with another Market's id → byte-identical not-found (slices 5, 6); write-off and external collection by one admin refused, journal only after confirmation, evidence code required (slice 6); inquiry → chargeback → won / lost, funds-withdrawn event before and after open, duplicate events (slice 6); seller rate below Market rate alerts (COM-02 slice); every `23xxx` answered generically, no `DETAIL` to a client (HY2, slice 2 onward). **Hassan re-check (2026-10-08):** quarantine pass with a late transfer that `transferByKey` does not yet show → `already-sent`, never `NOT_SENT`, and `payments.unavailable` → still `INSTRUCTING` (slice 5); a support-channel report places the same single hold (slice 5); recall reversal refused without a report hold, posts `transfer-recalled` (slice 6); **Ali CP-R1 condition 7 (slice 6, both fixtures):** recall, then hold release before the old account is closed → `payments.transfer.account-under-review`, `NOT_SENT`; recall, then a replacement account inside its cooling-off → `payments.transfer.cooling-off`; recall with a receivable present → netted; a duplicate `transfer-reversed.v1` → one item only; a partial reversal → one item per reversal; after `NOT_SENT` the item is proposed again and paid once; the first payout with a recall item is `AWAITING_APPROVAL` under AUTO terms; release of a report-sourced `ADMIN_REVIEW` hold refused without the key, without recent confirmation and in acting-as (condition 6); daily `seller-payable` = Σ unpaid items holds after a recall; evidence code reused by a second external collection refused, confirmer's code differing refused, pattern constant equals the CHECK literal (slice 6).
 
 ## 14. Deferred
-From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`, `FE-20261226-sellers-list-own-rate-filter`.
+From 4.14: `FE-20261226-commission-exclusive-rule-off`, `FE-20261226-commission-change-cycle-limit`.
 
 PAY-12 plan profiles (SUB, P2); COM-03; PDF statements (P2); AIS-14 (needs an ADR); multi-currency settlement (ADR-0002); a seller-requested payout; automatic customer refunds for never-onboarded sellers (15 Q-O1: no automatic refund, owner answer staged 30/60/90).
 
@@ -819,7 +848,7 @@ Mohammad, from Hassan payments and commission-payouts review 2026-10-08 (verdict
 | HP-9 transfer ceiling | `payments` 4.7 (refusal `payments.transfer.amount-out-of-range`, mapped as given → `NOT_SENT`) | Payments slice 5 |
 | HP-15 Market scoping of admin writes | 5.2 | C-P slice 5 (`request-payout-retry`), slice 6 (others) |
 | HP-17 reverse AI import | 12; 13 | C-P slice 1 |
-| Q-S1 five protected keys; below-Market-rate alert | 5.1; 8 | Each key's slice; alert with `set-seller-rate` (COM-02) |
+| Q-S1 five protected keys; below-Market-rate alert | 5.1; 8 | Each key's slice; alert with `set-seller-rate` (COM-02): met by `admin.seller-rate-change`, sent for every change of a seller's rate (4.18) |
 | Q-S2 re-check before instruction; cursor lock | 4.7 step 5 and residual window | C-P slice 5 |
 | Q-S3 two-person write-off; none for `payout.approve` | 4.2; 4.11; 5.2 | C-P slice 6 |
 | Q-S4 seller-visible hold reasons | 5.4; 6.3 | C-P slice 5 (blocking reasons), slice 7 (seller view) |

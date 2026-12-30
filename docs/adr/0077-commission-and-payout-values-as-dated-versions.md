@@ -50,7 +50,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
    seller's savings page shows the rule for a customer who joins now.
    The days a seller's money is held: the instant the order was **placed** (PR 3). Payout days, payout time, the smallest
    payout and the approval: the instant of the payout's slot.
-3. A seller's own rate has no `validUntil`: the general rate does not touch it. This ends with PR 5, when own rates become dated.
+3. A seller's own rate: the instant of the checkout too. Its `validUntil` is the start of its own next version (PR 5); while the seller
+   has none, also the next start of the general rate.
 
 ### 4. Other modules ask, through one narrow facade
 1. `COMMISSION_PAYOUTS_GENERAL_RATE_FACADE` answers the general rate in force to an admin's use case of `promotions` or
@@ -83,5 +84,8 @@ project files). Reviewed on the pull request that carries this text (reviewers l
   `seller_setting_versions`, where a version without a number gives the seller the Market's value back. The sellers' own terms of
   before became first versions in the migration. Release: the migration, every API and worker node, and the panel; an admin changes
   payout terms only after that. From the first change on, only roll forward.
+- PR 5 is built (4.18 of the domain document): a seller's own rate is one more setting of `seller_setting_versions`. The rates of before became
+  first versions in the migration. The Sellers list reads who has one through a facade that is bound at start, because `sellers` cannot
+  import this module.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

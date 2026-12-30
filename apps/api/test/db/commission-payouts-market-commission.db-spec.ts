@@ -104,6 +104,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     );
     return id;
   };
+  const decidedAt: unknown = expect.any(Temporal.Instant);
   const decided = { scheduled_by: by, reason: REASON };
   /** A first version may only stand with a follower: here one that is cancelled again at once. */
   const first = async (value: Version = { setting: 'general-rate', rate_bps: 1500 }) => {
@@ -166,14 +167,14 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     expect(stored.generalRate).toHaveLength(2);
     expect(stored.generalRate).toEqual(
       expect.arrayContaining([
-        { startsAt: null, value: 1500 },
-        { startsAt: Temporal.Instant.from(FUTURE), value: 1700 },
+        { startsAt: null, value: 1500, decidedAt },
+        { startsAt: Temporal.Instant.from(FUTURE), value: 1700, decidedAt },
       ]),
     );
     expect(stored.exclusiveRule).toEqual(
       expect.arrayContaining([
-        { startsAt: null, value: { reductionBps: 5000, floorBps: 300, months: 12 } },
-        { startsAt: Temporal.Instant.from(FUTURE), value: null },
+        { startsAt: null, value: { reductionBps: 5000, floorBps: 300, months: 12 }, decidedAt },
+        { startsAt: Temporal.Instant.from(FUTURE), value: null, decidedAt },
       ]),
     );
     expect(await read(other)).toEqual({ generalRate: [], exclusiveRule: [] });
@@ -185,7 +186,7 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     expect(await codeOf(next(before))).toBe(UNIQUE);
     expect(await codeOf(next(waiting))).toBe(REFUSED);
     expect(await codeOf(cancel(waiting))).toBe('allowed');
-    expect((await read(market)).generalRate).toEqual([{ startsAt: null, value: 1500 }]);
+    expect((await read(market)).generalRate).toEqual([{ startsAt: null, value: 1500, decidedAt }]);
     expect(await codeOf(next(waiting))).toBe(REFUSED);
     expect(await codeOf(next(before))).toBe('allowed');
   });
@@ -294,14 +295,14 @@ describe.each(TEST_MARKETS)('market commission versions in market %s (database)'
     expect(stored.ok && stored.value).toHaveLength(2);
     expect(stored.ok && stored.value).toEqual(
       expect.arrayContaining([
-        { startsAt: null, value: 3 },
-        { startsAt: Temporal.Instant.from(FUTURE), value: 14 },
+        { startsAt: null, value: 3, decidedAt },
+        { startsAt: Temporal.Instant.from(FUTURE), value: 14, decidedAt },
       ]),
     );
     expect(await leadDays(other)).toEqual(ok([]));
     // What a checkout reads never touches them.
     expect(await read(market)).toEqual({
-      generalRate: [{ startsAt: null, value: 1500 }],
+      generalRate: [{ startsAt: null, value: 1500, decidedAt }],
       exclusiveRule: [],
     });
   });

@@ -5,6 +5,7 @@ import {
 import {
   MarketCommissionDecided,
   PayoutTermsChanged,
+  SELLER_RATE_SETTING,
   SellerReinstatedHoldRemains,
   SellerSettingDecided,
 } from '../../../commission-payouts';
@@ -13,6 +14,7 @@ import type { RecordSellerNotice } from '../../application/use-cases/record-sell
 import {
   ADMIN_COMMISSION_CHANGE,
   ADMIN_SELLER_REINSTATED_HOLD_REMAINS,
+  ADMIN_SELLER_RATE_CHANGE,
   ADMIN_SELLER_SETTING_CHANGE,
   SELLER_PAYOUT_TERMS_CHANGED,
 } from '../../domain/in-app-notice';
@@ -93,7 +95,10 @@ export function payoutNoticeSubscriptions(
         const { sellerId, setting, decision } = event.payload;
         const result = await adminNotice.execute(context, {
           delivery,
-          item: { kind: ADMIN_SELLER_SETTING_CHANGE, sellerId, setting, decision },
+          item:
+            setting === SELLER_RATE_SETTING
+              ? { kind: ADMIN_SELLER_RATE_CHANGE, sellerId, decision }
+              : { kind: ADMIN_SELLER_SETTING_CHANGE, sellerId, setting, decision },
         });
         if (!result.ok) {
           throw new Error(

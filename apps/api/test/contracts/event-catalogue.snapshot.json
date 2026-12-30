@@ -640,7 +640,7 @@
     "fields": {
       "versionId": "id",
       "sellerId": "id",
-      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval)",
+      "setting": "enumOf(payout-days|payout-time|payout-minimum|payout-hold-carrier|payout-hold-seller-click|payout-approval|commission-rate)",
       "decision": "enumOf(scheduled|cancelled|started)"
     }
   },

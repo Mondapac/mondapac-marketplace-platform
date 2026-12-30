@@ -26,9 +26,12 @@ import type { SellerSettingRepository } from '../../src/modules/commission-payou
 import {
   PAYOUT_SETTINGS,
   type DatedPayoutNumbers,
-  type PayoutSetting,
 } from '../../src/modules/commission-payouts/domain/payout-settings';
-import type { SellerSettingVersion } from '../../src/modules/commission-payouts/domain/seller-setting';
+import {
+  SELLER_RATE_SETTING,
+  type SellerSetting,
+  type SellerSettingVersion,
+} from '../../src/modules/commission-payouts/domain/seller-setting';
 import type { PayoutTermsPolicy } from '../../src/modules/commission-payouts/application/ports/payout-terms-policy';
 import type {
   CommissionRewardRepository,
@@ -63,10 +66,10 @@ export class MemorySellerSettings implements SellerSettingRepository {
   put(
     market: MarketContext,
     sellerId: Id<'Seller'>,
-    numbers: Partial<Record<PayoutSetting, number | null>>,
+    numbers: Partial<Record<SellerSetting, number | null>>,
     startsAt: Temporal.Instant | null = null,
   ) {
-    for (const [setting, number] of Object.entries(numbers) as [PayoutSetting, number | null][]) {
+    for (const [setting, number] of Object.entries(numbers) as [SellerSetting, number | null][]) {
       const last = this.#of(market, sellerId)
         .filter((row) => row.setting === setting && row.cancelled === null)
         .at(-1);
@@ -103,13 +106,36 @@ export class MemorySellerSettings implements SellerSettingRepository {
       ) as unknown as DatedPayoutNumbers<number | null>,
     );
   }
-  live(market: MarketContext, sellerId: Id<'Seller'>) {
+  ratesOf(market: MarketContext, sellerIds: readonly Id<'Seller'>[] | null) {
+    const rates = new Map<Id<'Seller'>, DatedValue<number | null>[]>();
+    for (const sellerId of sellerIds ?? new Set(this.rows.map((row) => row.sellerId))) {
+      const live = this.#of(market, sellerId).filter(
+        ({ setting, cancelled }) => setting === SELLER_RATE_SETTING && cancelled === null,
+      );
+      if (live.length === 0) continue;
+      rates.set(
+        sellerId,
+        live.map(({ startsAt, number }) => ({ startsAt, value: number })),
+      );
+    }
+    return Promise.resolve(rates);
+  }
+  live(market: MarketContext, sellerId: Id<'Seller'>, settings: readonly SellerSetting[]) {
     return Promise.resolve(
-      this.#of(market, sellerId).filter(({ cancelled }) => cancelled === null),
+      this.#of(market, sellerId).filter(
+        ({ setting, cancelled }) => cancelled === null && settings.includes(setting),
+      ),
     );
   }
-  history(market: MarketContext, sellerId: Id<'Seller'>, limit: number) {
-    const decided = this.#of(market, sellerId).filter(({ startsAt }) => startsAt !== null);
+  history(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    settings: readonly SellerSetting[],
+    limit: number,
+  ) {
+    const decided = this.#of(market, sellerId).filter(
+      ({ setting, startsAt }) => startsAt !== null && settings.includes(setting),
+    );
     return Promise.resolve(decided.reverse().slice(0, limit));
   }
   find(market: MarketContext, id: Id<'SellerSettingVersion'>) {
@@ -160,7 +186,7 @@ export class MemorySellerSettings implements SellerSettingRepository {
       ),
     );
   }
-  waiting(market: MarketContext, setting: PayoutSetting, now: Temporal.Instant) {
+  waiting(market: MarketContext, setting: SellerSetting, now: Temporal.Instant) {
     return Promise.resolve(
       this.rows
         .filter(
@@ -179,7 +205,16 @@ export class MemorySellerSettings implements SellerSettingRepository {
     );
   }
 
-  keepingOwn(market: MarketContext, setting: PayoutSetting, at: Temporal.Instant) {
+  async havingOwn(market: MarketContext, setting: SellerSetting, at: Temporal.Instant) {
+    const until = this.rows.filter(
+      (row) => row.startsAt === null || Temporal.Instant.compare(row.startsAt, at) <= 0,
+    );
+    const now = new MemorySellerSettings();
+    now.rows = until;
+    return now.keepingOwn(market, setting, at);
+  }
+
+  keepingOwn(market: MarketContext, setting: SellerSetting, at: Temporal.Instant) {
     const sellers = new Set(
       this.rows.filter(({ marketId }) => marketId === market.marketId).map((row) => row.sellerId),
     );
@@ -595,7 +630,7 @@ export class MemoryMarketCommission implements Pick<
   'versions' | 'payoutNumbers' | 'disputeLeadDays'
 > {
   stored: StoredMarketCommission = { generalRate: [], exclusiveRule: [] };
-  payout: Partial<Record<PayoutSetting, readonly DatedValue<number>[]>> = {};
+  payout: Partial<Record<keyof DatedPayoutNumbers<number>, readonly DatedValue<number>[]>> = {};
   leadDays: readonly DatedValue<number>[] = [];
 
   payoutNumbers() {

@@ -15,7 +15,7 @@ import {
 } from '../src/modules/commission-payouts';
 import { MARKET_COMMISSION_REPOSITORY } from '../src/modules/commission-payouts/application/ports/market-commission.repository';
 import { COMMISSION_TAX_RULES } from '../src/modules/commission-payouts/application/ports/commission-tax';
-import { SELLER_RATE_REPOSITORY } from '../src/modules/commission-payouts/application/ports/seller-rate.repository';
+import { SELLER_SETTING_REPOSITORY } from '../src/modules/commission-payouts/application/ports/seller-setting.repository';
 import { OWN_COMMISSION_SOURCE } from '../src/modules/pricing/application/ports/own-commission';
 import { FacadeOwnCommission } from '../src/modules/pricing/infrastructure/facade-own-commission';
 import type { TaxFacade } from '../src/modules/tax';
@@ -105,8 +105,8 @@ describe('seller receive estimates over HTTP (offer page PR 4)', () => {
           .useValue(new FakeUnitOfWork())
           .overrideProvider(PRICE_SERIES_REPOSITORY)
           .useValue(series)
-          .overrideProvider(SELLER_RATE_REPOSITORY)
-          .useValue({ findMany: () => Promise.resolve([]) })
+          .overrideProvider(SELLER_SETTING_REPOSITORY)
+          .useValue({ ratesOf: () => Promise.resolve(new Map()) })
           .overrideProvider(MARKET_COMMISSION_REPOSITORY)
           .useValue({ versions: () => Promise.resolve({ generalRate: [], exclusiveRule: [] }) })
           .overrideProvider(COMMISSION_TAX_RULES)

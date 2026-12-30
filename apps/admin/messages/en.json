@@ -3040,6 +3040,7 @@
         "due": "Answer due",
         "tax-check": "GST check",
         "changed": "Last change",
+        "commission-rate": "Commission rate",
         "seller-id": "Seller ID",
         "actions": "Actions"
       },
@@ -3119,6 +3120,7 @@
           "taxCheck": "GST check",
           "areaCode": "Service area",
           "activityId": "Business activity",
+          "ownRate": "Commission rate",
           "mapStatus": "Map status",
           "region": "Region",
           "postcode": "Postcode",
@@ -3139,6 +3141,7 @@
           "not-active": "Business number not active"
         },
         "activity-none": "No business activity",
+        "own-rate-yes": "Own rate",
         "map-status": {
           "any": "Any status",
           "approved": "Approved",
@@ -3219,6 +3222,8 @@
       },
       "loading": "Loading sellers...",
       "health-unavailable": "Seller health could not be loaded, so the Health column is empty. Everything else on this page is up to date.",
+      "rates-unavailable": "Commission rates could not be loaded, so that column is empty. Everything else on this page is up to date.",
+      "general-rate": "General rate",
       "error": {
         "too-broad": "That search matches too many sellers. Type more letters.",
         "unavailable": "We couldn't load the sellers. Try again.",
@@ -12439,33 +12444,40 @@
   },
   "commission": {
     "title": "Commission",
-    "intro": "The share of each sale the platform keeps. A change applies to orders placed after it; earlier orders keep the rate they were placed at.",
-    "current": "Current rate",
+    "intro": "The share of each sale, without GST, that Mondapac keeps. A change is for orders placed from its start; earlier orders keep their rate.",
+    "general-page": "See the general rate",
+    "name": "Commission rate",
+    "current": "This seller pays now",
     "source": {
-      "seller": "This seller's own rate",
-      "market": "Market default"
+      "seller": "Own rate",
+      "market": "General rate"
     },
-    "market-rate": "The Market rate is {rate}%.",
-    "field": "Commission rate (%)",
-    "field-help": "Between 0 and {max}, with up to 2 decimals.",
-    "invalid": "Enter a percentage between 0 and {max}, with up to 2 decimals.",
-    "saved-done": "Rate saved. It applies to orders placed from now on.",
-    "confirm-line": "Commission rate: {from}% to {to}%",
-    "reset-done": "This seller is back on the Market rate.",
-    "reset": "Reset to Market rate",
-    "reset-title": "Reset to the Market rate?",
-    "reset-body": "This seller's own rate is removed. Orders placed from now on use the Market rate of {rate}%.",
-    "reset-yes": "Yes, reset",
-    "cancel": "Cancel",
+    "without": "Without its own rate",
+    "general-value": "{value}, the general rate",
+    "general-next": "General rate: {value}, from {at}",
+    "exclusive": "For a new exclusive customer",
+    "exclusive-same": "The same rate",
+    "own-note": "Changes of the general rate do not reach this seller while it has its own rate.",
+    "view-next": "View the next change",
+    "give": "Set an own rate",
+    "change": "Change the rate",
+    "back": "Back to the general rate",
+    "change-title": "Commission rate for this seller",
+    "review-title": "Check the commission rate for this seller",
+    "notice": "A higher rate can start 30 days from now at the earliest, a lower one 3 days from now.",
+    "general": "The general rate",
+    "general-now": "The general rate ({value})",
+    "new-rate": "New rate",
+    "own-switch": "Own rate for this seller",
+    "own-switch-help": "Turn off to use the general rate again (now {value}).",
+    "steps": "Compared with the general rate and its planned change",
+    "waits-note": "Only one change can wait. To plan another one, cancel this change or wait until it starts.",
+    "history-title": "This seller’s commission history",
     "error": {
-      "not-found": "We could not find this seller.",
-      "not-set": "This seller has no rate of its own. It is already on the Market rate.",
-      "invalid": "That rate was refused. Check it and try again.",
-      "throttled": "Too many attempts. Wait a moment and try again.",
-      "csrf": "Your session needs a refresh. Reload the page and try again.",
-      "denied": "Your role cannot change commission rates.",
+      "denied": "You cannot change commission rates. Your role may not allow it, or you may be acting as a seller.",
       "unavailable": "Commission is not available right now. Try again shortly.",
-      "unknown": "Something went wrong. Try again."
+      "values-unavailable": "The commission rates in force cannot be read, so nothing was saved. Tell a developer.",
+      "general-pending": "A change of the general rate is waiting, and what this would do to the seller depends on it. Cancel that one first, or wait until it starts."
     },
     "ledger": {
       "title": "Ledger",
@@ -12608,8 +12620,7 @@
         }
       },
       "col": {}
-    },
-    "reset-hint": "Save or discard the typed rate first."
+    }
   },
   "catalog": {
     "review": {
@@ -18472,6 +18483,7 @@
       "mail-text-changed": "{action, select, reset {An <strong>email</strong> went back to its default text} all_reset {<strong>All edited emails</strong> went back to their default text} other {A new <strong>email text</strong> was published}}. The email sent to you says who did it. If nobody in your team meant it, check who can publish email texts",
       "commission-change": "{decision, select, cancelled {A change in Commission and payouts was <strong>cancelled</strong> before it started} started {A <strong>new value</strong> is in force in Commission and payouts} other {A change in <strong>Commission and payouts</strong> is scheduled}}: {setting, select, general_rate {the general rate} exclusive_customer {sellers’ exclusive customers} payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} dispute_lead_days {the seller’s dispute deadline} other {a setting}}. Check that it is right",
       "seller-setting-change": "{decision, select, cancelled {A change of <strong>one seller’s</strong> payout terms was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s payout terms</strong> is scheduled}}: {setting, select, payout_days {the payout days} payout_time {the payout time} payout_minimum {the smallest payout} payout_hold_carrier {the hold after courier delivery} payout_hold_seller_click {the hold when the seller marks it delivered} payout_approval {the approval of payouts} other {a setting}}. Check that it is right",
+      "seller-rate-change": "{decision, select, cancelled {A change of <strong>one seller’s commission rate</strong> was <strong>cancelled</strong> before it started} other {A change of <strong>one seller’s commission rate</strong> is scheduled}}. Check that it is right",
       "law-rule-risk": "{decision, select, cancelled {A change of a <strong>rule</strong> was cancelled before it started} hold_placed {Records are on <strong>legal hold</strong> and are not cleaned up} hold_ended {The <strong>legal hold</strong> on a rule ends in 30 days} proposed {A change of a <strong>rule</strong> waits for a second admin} other {A change of a <strong>rule</strong> that needs notice is scheduled}}: {rule, select, invoice_limits {the tax invoice limits} tax_year {the first month of the tax year} tax_status_evidence {how long GST evidence is kept} seller_applications {how long applications of sellers are kept} area_waiting_list {how long the seller waiting list is kept} email_mark {how long the email mark of a deleted account is kept} sign_in_records {how long sign-in records are kept} unverified_accounts {how long accounts without a verified email are kept} behaviour {how long browsing history is kept} diet_reports {how long reports of a wrong diet label are kept} platform_discount_tax {GST when Mondapac pays a discount} commission_tax {GST on commission} commission_returned {commission returned after a refund} was_price {when an earlier price may be shown} marketing_mail {the limits on marketing messages} points_notice {the notice of a change of points} plan_notice {the notice of a change of a membership plan} seller_registration_warning {the warning near the GST registration limit} other {a law or tax rule}}. Check that it is right",
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
@@ -20901,7 +20913,7 @@
           "unknown": "Something went wrong. Nothing was saved. Try again.",
           "general-pending": "A change of the general value is waiting, and what this would do to the seller depends on it. Cancel that one first, or wait until it starts.",
           "seller-not-found": "This seller no longer exists.",
-          "terms-unavailable": "The payout terms in force cannot be read, so nothing was saved. Tell a developer."
+          "values-unavailable": "The payout terms in force cannot be read, so nothing was saved. Tell a developer."
         },
         "history-title": "This seller’s payout history",
         "history-empty": "No change has been made for this seller."
@@ -32275,6 +32287,7 @@
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
       "change-starting": "This change starts in a few minutes, so it cannot be cancelled anymore. Nothing was changed. Reject the request again after it has started.",
+      "other-change-waits": "Nothing was changed. Without this change, a planned change of the general value would reach the seller with less than 30 days of notice. Cancel the planned general change first, or decide on this request after this change has started.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
       "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
@@ -32359,7 +32372,8 @@
         "role": "Role",
         "setting": "Setting",
         "value": "Value",
-        "start": "Starts"
+        "start": "Starts",
+        "rate": "Commission rate"
       }
     },
     "activity": {
@@ -39127,6 +39141,7 @@
       "mail-delivery-problem": "Something is wrong with email sending",
       "commission-change": "A setting in Commission and payouts was changed",
       "seller-setting-change": "The payout terms of one seller were changed",
+      "seller-rate-change": "The commission rate of one seller was changed",
       "law-rule-risk": "A risky change of a law or tax rule was scheduled",
       "wallet-limit-changed": "A store credit limit or time changed"
     }

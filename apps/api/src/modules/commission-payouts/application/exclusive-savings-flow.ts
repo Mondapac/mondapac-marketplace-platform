@@ -7,7 +7,7 @@ import {
 } from '../domain/commission';
 import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
-import { sellerIdOf } from './rate-flow';
+import { ownRateAt, sellerIdOf } from './rate-flow';
 
 // The seller's lower commission on its exclusive customers and what it saved (customers
 // management phase 4b, for the seller's Exclusive perks page). The rule is the Market's, applied
@@ -106,11 +106,11 @@ export async function viewOwnExclusiveCommission(
     async () => {
       const commission = await deps.marketCommission.read(context.market);
       if (commission === null) return err({ code: 'commission-payouts.rate-unavailable' });
-      const [[own], savings] = await Promise.all([
-        deps.rates.findMany(context.market, [sellerId]),
+      const [own, savings] = await Promise.all([
+        deps.sellerSettings.ratesOf(context.market, [sellerId]),
         deps.ledger.savingsBetween(context.market, sellerId, windows),
       ]);
-      const standard = own?.rateBps ?? valueAt(commission.generalRate, now);
+      const standard = ownRateAt(own.get(sellerId), now) ?? valueAt(commission.generalRate, now);
       // The rule for a customer who joins now: an earlier one keeps the rule of the day it joined.
       const rule = valueAt(commission.exclusiveRule, now);
       return ok({

@@ -34,7 +34,6 @@ import { ConfigCommissionPolicy } from '../infrastructure/config-commission-poli
 import { ConfigPayoutTermsPolicy } from '../infrastructure/config-payout-terms-policy';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import type { LedgerRepository } from './ports/ledger.repository';
-import type { SellerRateRepository } from './ports/seller-rate.repository';
 import { ListSellerPayoutHolds } from './use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './use-cases/place-payout-hold.use-case';
@@ -118,7 +117,6 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
     stores = payoutStores(policy);
     deps = {
       unitOfWork: new FakeUnitOfWork(),
-      rates: {} as SellerRateRepository,
       ledger: ledgerOf(new Map([[SELLER_ORDER, SELLER_A]])),
       documents: new RecordingDocumentTasks(),
       policy: new ConfigCommissionPolicy(markets, new FakeTaxTopics()),

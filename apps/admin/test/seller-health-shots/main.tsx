@@ -2,6 +2,7 @@ import { NextIntlClientProvider } from 'next-intl';
 import { createRoot } from 'react-dom/client';
 import messages from '../../messages/en.json';
 import '../../app/globals.css';
+import { prefsKey } from '@mondapac/ui';
 import { SellersList } from '../../src/sellers/sellers-list.tsx';
 
 const id = (n: number) => `0190a000-0000-7000-8000-${String(n).padStart(12, '0')}`;
@@ -11,6 +12,15 @@ const withHealth = scenario !== 'before';
 type Band = 'healthy' | 'at-risk' | 'unhealthy';
 const health = (kind: 'scored' | 'new' | 'no-data', band: Band | null, score: number | null) =>
   withHealth ? { day: '2026-11-10', kind, band, score, lowestMetric: null } : undefined;
+// `rates`: the own commission rates, opened from Commission and payouts with their filter.
+const rates = scenario === 'rates';
+if (rates) {
+  const chosen = ['status', 'area', 'commission-rate', 'changed'];
+  window.localStorage.setItem(
+    prefsKey('admin', 'AU', 'acc', 'sellers-columns'),
+    JSON.stringify(chosen),
+  );
+}
 const row = (n: number, storeName: string, h: ReturnType<typeof health> | null) => ({
   sellerId: id(n),
   storeName,
@@ -27,6 +37,7 @@ const row = (n: number, storeName: string, h: ReturnType<typeof health> | null) 
   lastChangedAt: '2026-11-08T01:00:00.000Z',
   actions: ['open'],
   ...(h === undefined ? {} : { health: h }),
+  ownRateBps: n % 3 === 0 ? null : 900 + n * 125,
 });
 const items = [
   row(1, 'Cedar Lane Halal Meats', health('scored', 'healthy', 91)),
@@ -48,6 +59,7 @@ const body = {
   areas: [{ code: 'greater-brisbane', name: 'Greater Brisbane' }],
   stateCounts: { changesNeeded: 0, notApproved: 0, approved: 6, suspended: 0 },
   healthUnavailable: scenario === 'unavailable',
+  ownRates: 'shown',
 };
 window.fetch = () =>
   Promise.resolve(
@@ -70,6 +82,7 @@ createRoot(document.getElementById('root')!).render(
         paging="pages"
         accountId="acc"
         marketId="AU"
+        canSeeRates={rates}
       />
     </main>
   </NextIntlClientProvider>,

@@ -78,7 +78,6 @@ import { PrismaSellerSettingRepository } from '../../src/modules/commission-payo
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
-import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import { RecordLedger } from '../../src/modules/ordering/application/use-cases/record-ledger.use-case';
 import { RecordRefundLedger } from '../../src/modules/ordering/application/use-cases/record-refund-ledger.use-case';
 import { DeliveredPaidGoodsQuery } from '../../src/modules/ordering/application/use-cases/delivered-paid-goods.use-case';
@@ -4024,7 +4023,6 @@ describe.each(TEST_MARKETS)('refunds in market %s (database)', (code) => {
       const marketNumbers = new PrismaMarketCommissionRepository(db.service);
       const ledgerDeps: CommissionPayoutsDependencies = {
         unitOfWork: db.unitOfWork,
-        rates: new PrismaSellerRateRepository(db.service),
         ledger,
         documents: new PrismaCommissionDocumentRepository(db.service),
         rewards: new PrismaCommissionRewardRepository(db.service),

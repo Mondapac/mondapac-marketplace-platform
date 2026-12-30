@@ -512,6 +512,8 @@ export const COMMISSION_SETTING_CODES = [
 export const COMMISSION_DECISION_CODES = ['scheduled', 'cancelled', 'started'] as const;
 /** The same for the terms of one seller (ADR-0077, PR 3), to every admin who may change them. */
 export const ADMIN_SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
+/** The same for the commission rate of one seller (PR 5): another permission sees it. */
+export const ADMIN_SELLER_RATE_CHANGE = 'admin.seller-rate-change';
 
 /** A review waits in the held tab of the moderation queue (buyer reviews, package 4b). */
 export const ADMIN_REVIEW_HELD = 'admin.review-held';
@@ -709,6 +711,7 @@ export type AdminNoticeKind =
   | typeof ADMIN_CONNECTION_CHANGED
   | typeof ADMIN_COMMISSION_CHANGE
   | typeof ADMIN_SELLER_SETTING_CHANGE
+  | typeof ADMIN_SELLER_RATE_CHANGE
   | typeof ADMIN_LAW_RULE_RISK
   | AdminSystemRequestOverdueKind;
 export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
@@ -741,6 +744,7 @@ export const ADMIN_NOTICE_KINDS: readonly AdminNoticeKind[] = [
   ADMIN_CONNECTION_CHANGED,
   ADMIN_COMMISSION_CHANGE,
   ADMIN_SELLER_SETTING_CHANGE,
+  ADMIN_SELLER_RATE_CHANGE,
   ADMIN_LAW_RULE_RISK,
   ...SYSTEM_REQUEST_AREAS.map((area) => ADMIN_SYSTEM_REQUEST_OVERDUE_KINDS[area]),
 ];
@@ -936,6 +940,10 @@ const PARAM_SHAPES: Readonly<
   [ADMIN_SELLER_SETTING_CHANGE]: {
     ids: ['sellerId'],
     enums: { setting: PAYOUT_SETTING_CODES, decision: COMMISSION_DECISION_CODES },
+  },
+  [ADMIN_SELLER_RATE_CHANGE]: {
+    ids: ['sellerId'],
+    enums: { decision: COMMISSION_DECISION_CODES },
   },
   [ADMIN_MAIL_TEXT_CHANGED]: {
     ids: ['textId'],

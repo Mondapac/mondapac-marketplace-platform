@@ -15,12 +15,14 @@ import {
 import { Client } from 'pg';
 import { AppModule } from '../../src/app.module';
 import type { CommissionPayoutsDependencies } from '../../src/modules/commission-payouts/application/commission-payouts-dependencies';
-import {
-  CommissionRateReverter,
-  PayoutTermsReverter,
-} from '../../src/modules/commission-payouts/application/money-reverters';
+import { SellerSettingReverter } from '../../src/modules/commission-payouts/application/money-reverters';
 import { PayoutTermsResolver } from '../../src/modules/commission-payouts/application/payout-terms-resolver';
-import { SetCommissionRate } from '../../src/modules/commission-payouts/application/use-cases/set-commission-rate.use-case';
+import {
+  COMMISSION_RATE_SCOPE,
+  PAYOUT_TERMS_SCOPE,
+} from '../../src/modules/commission-payouts/application/seller-setting-scope';
+import { ScheduleSellerRate } from '../../src/modules/commission-payouts/application/use-cases/schedule-seller-rate.use-case';
+import { SELLER_SETTINGS } from '../../src/modules/commission-payouts/domain/seller-setting';
 import { CancelSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/cancel-seller-setting.use-case';
 import { ScheduleSellerSetting } from '../../src/modules/commission-payouts/application/use-cases/schedule-seller-setting.use-case';
 import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/infrastructure/config-commission-policy';
@@ -31,7 +33,6 @@ import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/inf
 import { PrismaPayoutCursorRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-cursor.repository';
 import { PrismaPayoutHoldRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-payout-hold.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
-import { PrismaSellerRateRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-rate.repository';
 import {
   SYSTEM_REQUEST_RECORDER,
   SystemRequestsModule,
@@ -106,7 +107,6 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     const marketNumbers = new PrismaMarketCommissionRepository(prisma);
     deps = {
       unitOfWork: app.get<UnitOfWork>(UNIT_OF_WORK),
-      rates: new PrismaSellerRateRepository(prisma),
       ledger: new PrismaLedgerRepository(prisma),
       documents: new PrismaCommissionDocumentRepository(prisma),
       rewards: new PrismaCommissionRewardRepository(prisma),
@@ -164,57 +164,51 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     if (!result.ok) throw new Error('unit failed');
     return result.value;
   };
-  const rateRow = async (sellerId: Id<'Seller'>) =>
-    (
-      await sql.query<{ rate_bps: number }>(
-        'SELECT rate_bps FROM commission_payouts.seller_commission_rates WHERE market_id = $1 AND seller_id = $2',
-        [market.marketId, sellerId],
-      )
-    ).rows[0] ?? null;
-
-  it('keeps nothing of a rate change without a note, and reverts one with its request', async () => {
+  it('keeps nothing of a rate change without a reason, and takes one back with its request', async () => {
     const seller = ids.next<'Seller'>();
-    const author = admin('money-db-author');
-    const refused = await new SetCommissionRate(gate, deps).execute(author, {
-      sellerId: seller,
-      rateBps: 1100,
-    });
-    expect(!refused.ok && refused.error.code).toBe('validation.failed');
-    expect(await rateRow(seller)).toBeNull();
-
-    const saved = await new SetCommissionRate(gate, deps).execute(author, {
-      sellerId: seller,
-      rateBps: 1100,
-      note: 'Launch deal',
-    });
-    if (!saved.ok || saved.value.request === null) throw new Error('no request opened');
-    expect(await rateRow(seller)).toEqual({ rate_bps: 1100 });
-    const id = saved.value.request.id;
-    expect(await inUnit(() => requests.find(market, id))).toMatchObject({
-      status: 'open',
-      area: 'money',
-      risk: 'high',
-      subjectKind: 'commission-payouts.commission-rate',
-      subjectRef: seller,
-      before: { rateBps: null },
-      after: { rateBps: 1100 },
-    });
-
-    const reverter = new CommissionRateReverter(deps);
-    const request = {
-      requestId: id,
-      subjectRef: seller,
-      before: { rateBps: null },
-      after: { rateBps: 1100 },
+    // The guards of the table compare with the clock of the database.
+    const live = { ...deps, clock: { now: () => Temporal.Now.instant().round('millisecond') } };
+    const own = () => inUnit(() => deps.sellerSettings.live(market, seller, SELLER_SETTINGS));
+    const { timeZone } = deps.policy.settings(market)!;
+    const change = {
+      ...{ sellerId: seller, number: 1100, followsId: null },
+      startsOn: live.clock
+        .now()
+        .toZonedDateTimeISO(timeZone)
+        .toPlainDate()
+        .add({ days: 32 })
+        .toString(),
     };
-    const reviewer = admin('money-db-reviewer');
-    expect(await inUnit(() => reverter.revert(reviewer, request))).toBe('reverted');
-    expect(await rateRow(seller)).toBeNull();
-    expect(audit.at(-1)).toMatchObject({
-      action: 'commission-payouts.commission-rate.reverted',
-      after: { rateBps: null, requestId: id },
+    const save = (over: object) =>
+      new ScheduleSellerRate(gate, live).execute(admin('money-db-author'), { ...change, ...over });
+    const refused = await save({});
+    expect(!refused.ok && refused.error.code).toBe('validation.failed');
+    expect(await own()).toEqual([]);
+
+    const saved = await save({ reason: 'Launch deal' });
+    if (!saved.ok || saved.value.request === null) throw new Error('no request opened');
+    const { id, request } = saved.value;
+    const stored = await inUnit(() => requests.find(market, request.id));
+    expect(stored).toMatchObject({
+      ...{ status: 'open', area: 'money', risk: 'high' },
+      ...{ subjectKind: 'commission-payouts.commission-rate', subjectRef: seller },
+      ...{ before: { rateBps: null }, after: { rateBps: 1100, id } },
     });
-    expect(await inUnit(() => reverter.revert(reviewer, request))).toBe('changed-since');
+
+    const reverter = new SellerSettingReverter(
+      COMMISSION_RATE_SCOPE,
+      ScheduleSellerRate.access,
+      live,
+    );
+    const { subjectRef, before, after } = stored!;
+    const asked = { requestId: request.id, subjectRef, before, after };
+    const reviewer = admin('money-db-reviewer');
+    expect(await inUnit(() => reverter.revert(reviewer, asked))).toBe('reverted');
+    expect(await own()).toMatchObject([{ startsAt: null, number: null }]);
+    expect(audit.at(-1)).toMatchObject({
+      after: { setting: 'commission-rate', number: null, cancelled: true, requestId: request.id },
+    });
+    expect(await inUnit(() => reverter.revert(reviewer, asked))).toBe('changed-since');
   });
 
   /** Sets a waiting version back so that it is in force; the guards of the table stop everybody. */
@@ -240,7 +234,7 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
     const seller = ids.next<'Seller'>();
     // The guards of the table compare with the clock of the database.
     const live = { ...deps, clock: { now: () => Temporal.Now.instant().round('millisecond') } };
-    const own = () => inUnit(() => deps.sellerSettings.live(market, seller));
+    const own = () => inUnit(() => deps.sellerSettings.live(market, seller, SELLER_SETTINGS));
     const { timeZone } = deps.policy.settings(market)!;
     const schedule = async (number: number, followsId: string | null) => {
       const result = await new ScheduleSellerSetting(gate, live).execute(admin('money-db-terms'), {
@@ -265,7 +259,11 @@ describe.each(TEST_MARKETS)('money reviews in market %s (database)', (code) => {
       const { subjectRef, before, after } = stored!;
       return { id, request: { requestId: request.id, subjectRef, before, after } };
     };
-    const reverter = new PayoutTermsReverter(live);
+    const reverter = new SellerSettingReverter(
+      PAYOUT_TERMS_SCOPE,
+      ScheduleSellerSetting.access,
+      live,
+    );
     const reviewer = admin('money-db-terms-reviewer');
     const revert = (request: Parameters<typeof reverter.revert>[1]) =>
       inUnit(() => reverter.revert(reviewer, request));

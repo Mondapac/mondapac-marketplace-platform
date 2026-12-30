@@ -3,7 +3,9 @@ import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type {
   CommissionPreviewReader,
   MarketCommissionRepository,
+  StoredMarketCommission,
 } from '../../src/modules/commission-payouts/application/ports/market-commission.repository';
+import type { ExclusiveCommissionRule } from '../../src/modules/commission-payouts/domain/commission';
 import {
   PAYOUT_SETTINGS,
   type DatedPayoutNumbers,
@@ -22,8 +24,20 @@ export class MemoryCommissionVersions implements MarketCommissionRepository {
   /** Thrown by the next write, as the database would. */
   refusal: Error | null = null;
 
-  versions(): never {
-    throw new Error('not used here');
+  versions(): Promise<StoredMarketCommission> {
+    const live = this.rows.filter(({ cancelled }) => cancelled === null);
+    return Promise.resolve({
+      generalRate: live.flatMap(({ setting, value, startsAt }) =>
+        setting === 'general-rate' && value !== null && 'rateBps' in value
+          ? [{ startsAt, value: (value as { readonly rateBps: number }).rateBps }]
+          : [],
+      ),
+      exclusiveRule: live.flatMap(({ setting, value, startsAt }) =>
+        setting === 'exclusive-customer'
+          ? [{ startsAt, value: value as ExclusiveCommissionRule | null }]
+          : [],
+      ),
+    });
   }
   payoutNumbers() {
     const live = this.rows.filter(({ cancelled }) => cancelled === null);
@@ -86,7 +100,6 @@ export class MemoryCommissionVersions implements MarketCommissionRepository {
 
 export class MemoryPreview implements CommissionPreviewReader {
   sales: CommissionedSales[] = [];
-  ownRate: Id<'Seller'>[] = [];
   readonly asked: { readonly currency: string; readonly since: string }[] = [];
 
   salesSince(
@@ -95,8 +108,5 @@ export class MemoryPreview implements CommissionPreviewReader {
   ) {
     this.asked.push({ currency, since: since.toString() });
     return Promise.resolve(this.sales);
-  }
-  ownRateSellers() {
-    return Promise.resolve(this.ownRate);
   }
 }

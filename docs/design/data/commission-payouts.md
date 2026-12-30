@@ -468,6 +468,9 @@ One row per decision about a Market's commission value. Nothing here is in force
   Look again near 50,000 sellers.
 - The migration changes `market_commission_versions` last: every checkout reads that table and waits for the end of the transaction.
 - The migration back is refused once an admin decided anything with it.
+- **The seller's own rate (PR 5; migration 20261225191100):** one more setting, `commission-rate`, 0 to 3000 basis points. Every row of
+  `seller_commission_rates` became a first version, as above; that table stays as history and the application lost its right to write it.
+  No new index: checkout reads the sellers of a cart by the unique chain keys, which begin with the Market and the seller.
 
 ### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
 
@@ -504,7 +507,7 @@ the code back first. The older code does not know a slot that opened again: that
 
 ### 3.21 Tax documents for the commission (tax PR 3.5; migration 20261225193300)
 
-Domain: D 4.18. Five tables; nothing in them is ever deleted or changed, except a task's state and attempts, and the last number of a series.
+Domain: D 4.19. Five tables; nothing in them is ever deleted or changed, except a task's state and attempts, and the last number of a series.
 
 | Table | One row per | Rules |
 |---|---|---|

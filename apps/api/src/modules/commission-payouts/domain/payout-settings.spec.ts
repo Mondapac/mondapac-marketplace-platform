@@ -4,9 +4,9 @@ import {
   DatedPayoutTerms,
   effectiveSteps,
   payoutDirection,
-  sellerChangeDirection,
   type DatedPayoutNumbers,
 } from './payout-settings';
+import { sellerChangeDirection } from './seller-setting';
 
 // The payout terms as dated numbers (ADR-0077): which value holds when, and which way a change goes for a
 // seller, also when it means going back to a value of the Market that is about to change.

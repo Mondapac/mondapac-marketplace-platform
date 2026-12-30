@@ -3,8 +3,9 @@ import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
-import { ClearCommissionRate } from '../src/modules/commission-payouts/application/use-cases/clear-commission-rate.use-case';
-import { SetCommissionRate } from '../src/modules/commission-payouts/application/use-cases/set-commission-rate.use-case';
+import { CancelSellerRate } from '../src/modules/commission-payouts/application/use-cases/cancel-seller-rate.use-case';
+import { PreviewSellerRate } from '../src/modules/commission-payouts/application/use-cases/preview-seller-rate.use-case';
+import { ScheduleSellerRate } from '../src/modules/commission-payouts/application/use-cases/schedule-seller-rate.use-case';
 import { CancelSellerSetting } from '../src/modules/commission-payouts/application/use-cases/cancel-seller-setting.use-case';
 import { PreviewSellerSetting } from '../src/modules/commission-payouts/application/use-cases/preview-seller-setting.use-case';
 import { ListSellerPayoutHolds } from '../src/modules/commission-payouts/application/use-cases/list-seller-payout-holds.use-case';
@@ -139,9 +140,8 @@ it('maps every refusal code of the commission-payouts routes to its exact status
     'validation.failed': 400,
     'commission-payouts.seller-not-found': 404,
     'commission-payouts.commission-invoice-not-found': 404,
-    'commission-payouts.seller-changes-pending': 409,
-    'commission-payouts.rate-not-set': 404,
     'commission-payouts.rate-unavailable': 503,
+    'commission-payouts.seller-changes-pending': 409,
     'commission-payouts.terms-unavailable': 503,
     'commission-payouts.version-conflict': 409,
     'commission-payouts.seller-order-not-found': 404,
@@ -234,6 +234,8 @@ it('declares the payout terms view as unprotected and every change (the commissi
       defaultRequired: true,
       locked: true,
       audience: 'admin',
+      // The code is given for one change of one seller, or for the change to cancel.
+      subjectBound: true,
     },
     {
       key: 'commission-payouts.payout-terms.edit',
@@ -321,10 +323,12 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           .useValue(current(() => clock))
           .overrideProvider(ViewCommissionRate)
           .useValue(stub('view-rate'))
-          .overrideProvider(SetCommissionRate)
-          .useValue(stub('set-rate'))
-          .overrideProvider(ClearCommissionRate)
-          .useValue(stub('clear-rate'))
+          .overrideProvider(PreviewSellerRate)
+          .useValue(stub('preview-rate'))
+          .overrideProvider(ScheduleSellerRate)
+          .useValue(stub('schedule-rate'))
+          .overrideProvider(CancelSellerRate)
+          .useValue(stub('cancel-rate'))
           .overrideProvider(ViewMarketLedger)
           .useValue(stub('market-ledger'))
           .overrideProvider(ExportMarketLedger)
@@ -527,12 +531,30 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
   const REQUEST = id<'SystemRequest'>(0x5e07);
   const PAYOUTS = '/commission-payouts/admin/payouts';
   const APPROVE = `${PAYOUTS}/${PAYOUT}/approve`;
+  const RATE_VERSION = id<'SellerSettingVersion'>(0xa702);
+  const CANCEL_RATE = `${RATE}/versions/${RATE_VERSION}/cancel`;
+  const rateChange = { number: 1200, startsOn: '2026-12-20', followsId: null };
+  const reason = 'Agreed with the seller';
+  const rateSetting = {
+    setting: 'commission-rate',
+    own: 1200,
+    market: 1500,
+    since: START,
+    versionId: RATE_VERSION,
+    next: null,
+    marketNext: null,
+  };
   const rate = {
     sellerId: SELLER,
+    now: START,
+    currency,
+    timeZone: 'Australia/Brisbane',
     rateBps: 1200,
     source: 'seller',
     marketRateBps: 1500,
-    request: null,
+    exclusive: { rateBps: 600, reductionBps: 5000, floorBps: 300, months: 12 },
+    setting: { ...rateSetting, range: { min: 0, max: 3000 } },
+    versions: [],
   };
 
   const money = (amountMinor: bigint) => ({ amountMinor, currency });
@@ -569,82 +591,126 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
   });
   afterAll(() => apps.close());
 
-  it('lets an admin read, set and remove a seller rate, passing the input to the use case', async () => {
+  it("reads a seller's rate, no-store, and to a seller session as to no one", async () => {
     await boot();
-    const session = admin();
-    prove('commission-payouts.commission-rate.edit');
-
-    const read = await call('get', 'admin', RATE, session);
+    const read = await call('get', 'admin', RATE, admin());
     expect(read.status).toBe(200);
     expect(read.headers['cache-control']).toBe('no-store');
-    // The read shows the rate only; a change also names the System requests review it opened.
-    const shown = {
-      sellerId: rate.sellerId,
-      rateBps: rate.rateBps,
-      source: rate.source,
-      marketRateBps: rate.marketRateBps,
-    };
-    expect(read.body).toEqual(shown);
-    next = ok({ ...rate, request: { id: REQUEST, number: 7 } });
-    const set = await call('put', 'admin', RATE, session, { rateBps: 1200, note: 'Promo month' });
-    expect(set.status).toBe(200);
-    expect(set.body).toEqual({ ...shown, request: { id: REQUEST, number: 7 } });
-    next = ok(rate);
-    const cleared = await call('delete', 'admin', `${RATE}?note=Back%20to%20market`, session);
-    expect(cleared.status).toBe(200);
-    expect(cleared.body).toEqual(rate);
+    const at = START.toString();
+    const shown: Partial<typeof rate> = { ...rate };
+    delete shown.currency;
+    expect(read.body).toEqual({
+      ...shown,
+      now: at,
+      setting: { ...rateSetting, min: 0, max: 3000, since: at },
+    });
+    await call('get', 'admin', RATE, seller());
+    expect(actors).toEqual(['authenticated', 'anonymous']);
+  });
+
+  it("previews, schedules and cancels a change of a seller's rate, the ids from the path", async () => {
+    await boot();
+    const session = admin();
+    next = ok({
+      ...{ sellerId: SELLER, setting: 'commission-rate', before: null, after: 1200 },
+      steps: [{ startsAt: START, before: 1500, after: 1200 }],
+      ...{ direction: 'better', noticeHours: 72, startsAt: START, earliestDay: '2026-11-14' },
+      ...{ tooEarly: true, atOnce: false, subject: 'schedule:commission-rate:ab' },
+      ...{ currency, timeZone: 'Australia/Brisbane' },
+    });
+    const preview = await call('post', 'admin', `${RATE}/preview`, session, rateChange);
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({
+      ...{ setting: 'commission-rate', before: null, after: 1200, noticeHours: 72 },
+      subject: 'schedule:commission-rate:ab',
+    });
+    next = ok({ id: RATE_VERSION, request: { id: REQUEST, number: 7 } });
+    const scheduled = await call('post', 'admin', `${RATE}/versions`, session, {
+      ...rateChange,
+      reason,
+    });
+    expect(scheduled.status).toBe(201);
+    expect(scheduled.body).toEqual({ id: RATE_VERSION, request: { id: REQUEST, number: 7 } });
+    next = ok({ id: RATE_VERSION });
+    const cancelled = await call('post', 'admin', CANCEL_RATE, session, { reason });
+    expect([cancelled.status, cancelled.body]).toEqual([200, { id: RATE_VERSION }]);
     expect(calls).toEqual([
-      { name: 'view-rate', input: { sellerId: SELLER } },
-      { name: 'set-rate', input: { sellerId: SELLER, rateBps: 1200, note: 'Promo month' } },
-      { name: 'clear-rate', input: { sellerId: SELLER, note: 'Back to market' } },
+      { name: 'preview-rate', input: { ...rateChange, sellerId: SELLER } },
+      { name: 'schedule-rate', input: { ...rateChange, reason, sellerId: SELLER } },
+      { name: 'cancel-rate', input: { reason, sellerId: SELLER, versionId: RATE_VERSION } },
     ]);
   });
 
-  it('refuses a write without CSRF, with a stray field and not as JSON', async () => {
+  it('has no way left to change a rate at once', async () => {
     await boot();
     const session = admin();
-    prove('commission-payouts.commission-rate.edit');
-
-    expect(
-      (await call('put', 'admin', RATE, { cookie: session.cookie }, { rateBps: 1 })).status,
-    ).toBe(403);
-    expect((await call('delete', 'admin', RATE, { cookie: session.cookie })).status).toBe(403);
-    const extra = await call('put', 'admin', RATE, session, { rateBps: 1, source: 'market' });
-    expect(extra.status).toBe(400);
-    expect(extra.body).toMatchObject({
-      details: { fields: [{ path: 'source', code: 'unknown-field' }] },
-    });
-    const text = await http()
-      .put(RATE)
-      .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...session })
-      .set('content-type', 'text/plain')
-      .send('x');
-    expect(text.status).toBe(415);
+    proveAll();
+    expect((await call('put', 'admin', RATE, session, { rateBps: 1200, note: 'x' })).status).toBe(
+      404,
+    );
+    expect((await call('delete', 'admin', RATE, session)).status).toBe(404);
     expect(calls).toEqual([]);
   });
 
-  it('maps invalid, unknown seller, nothing to remove, unavailable and denied', async () => {
+  it('refuses a rate write without CSRF, with a stray field and not as JSON', async () => {
     await boot();
     const session = admin();
-    prove('commission-payouts.commission-rate.edit');
-    const put = () => call('put', 'admin', RATE, session, { rateBps: 1 });
+    proveAll();
+    for (const [path, body] of [
+      [`${RATE}/preview`, rateChange],
+      [`${RATE}/versions`, { ...rateChange, reason }],
+      [CANCEL_RATE, { reason }],
+    ] as const) {
+      expect((await call('post', 'admin', path, { cookie: session.cookie }, body)).status).toBe(
+        403,
+      );
+      // The setting is the route's, never the body's.
+      const extra = await call('post', 'admin', path, session, { ...body, setting: 'payout-days' });
+      expect(extra.status).toBe(400);
+      expect(extra.body).toMatchObject({
+        details: { fields: [{ path: 'setting', code: 'unknown-field' }] },
+      });
+      const text = await http()
+        .post(path)
+        .set({ 'x-market-id': code, ...panelHeaders(code, 'admin'), ...session })
+        .set('content-type', 'text/plain')
+        .send('x');
+      expect(text.status).toBe(415);
+    }
+    expect(calls).toEqual([]);
+  });
 
-    next = err({ code: 'validation.failed', fields: [{ path: 'rateBps', code: 'range' }] });
-    const invalid = await put();
+  it('maps the refusals of the rate routes', async () => {
+    await boot();
+    const session = admin();
+    const schedule = () =>
+      call('post', 'admin', `${RATE}/versions`, session, { ...rateChange, reason });
+    const cancel = () => call('post', 'admin', CANCEL_RATE, session, { reason });
+    next = err({ code: 'validation.failed', fields: [{ path: 'number', code: 'range' }] });
+    const invalid = await schedule();
     expect(invalid.status).toBe(400);
     expect(invalid.body).toEqual({
       statusCode: 400,
       code: 'validation.failed',
-      details: { fields: [{ path: 'rateBps', code: 'range' }] },
+      details: { fields: [{ path: 'number', code: 'range' }] },
     });
-    next = err({ code: 'commission-payouts.seller-not-found' });
-    expect((await put()).status).toBe(404);
-    next = err({ code: 'commission-payouts.unavailable' });
-    expect((await put()).status).toBe(503);
-    next = err({ code: 'access.denied' });
-    expect((await put()).status).toBe(403);
-    next = err({ code: 'commission-payouts.rate-not-set' });
-    expect((await call('delete', 'admin', RATE, session)).status).toBe(404);
+    const cases: [string, number, () => ReturnType<typeof call>][] = [
+      ['commission-payouts.version-conflict', 409, schedule],
+      ['commission-payouts.seller-setting-pending', 409, schedule],
+      ['commission-payouts.market-change-pending', 409, schedule],
+      ['commission-payouts.seller-not-found', 404, schedule],
+      ['second-factor.required', 403, schedule],
+      ['access.denied', 403, schedule],
+      ['commission-payouts.unavailable', 503, schedule],
+      ['commission-payouts.seller-setting-not-found', 404, cancel],
+      ['commission-payouts.seller-setting-started', 409, cancel],
+      ['commission-payouts.rate-unavailable', 503, () => call('get', 'admin', RATE, session)],
+    ];
+    for (const [refusal, status, run] of cases) {
+      next = err({ code: refusal });
+      const response = await run();
+      expect([refusal, response.status]).toEqual([refusal, status]);
+    }
   });
 
   it('serves the ledger to an admin and to the seller, with money as strings', async () => {
@@ -1115,7 +1181,6 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
     const HOLD = id<'PayoutHold'>(0xa501);
     const RELEASE = `/commission-payouts/admin/payout-holds/${HOLD}/release`;
     const VERSION = id<'SellerSettingVersion'>(0xa701);
-    const reason = 'Asked for by the seller';
     const CANCEL = `${TERMS}/versions/${VERSION}/cancel`;
     const change = {
       setting: 'payout-hold-carrier',
@@ -1378,9 +1443,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         expect((response.body as { code: string }).code).toBe(code);
       }
     });
-    const GUARDED: [string, 'put' | 'delete' | 'post', () => string, object | undefined][] = [
-      ['commission-payouts.commission-rate.edit', 'put', () => RATE, { rateBps: 1200 }],
-      ['commission-payouts.commission-rate.edit', 'delete', () => RATE, undefined],
+    const GUARDED: [string, 'post', () => string, object | undefined][] = [
       ['commission-payouts.payout-hold.place', 'post', () => HOLDS, { reason: 'admin-review' }],
       ['commission-payouts.payout-hold.release', 'post', () => RELEASE, { reason: 'resolved' }],
       ['commission-payouts.payout.approve', 'post', () => APPROVE, { amountMinor: '12500' }],
@@ -1392,7 +1455,7 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
       'answers second-factor.required to %s (%s) without a fresh proof, and a proof of another action does not do',
       async (action, method, path, body) => {
         await boot();
-        next = action.includes('rate') ? ok(rate) : ok(hold);
+        next = ok(hold);
         const session = admin();
         const refused = await call(method, 'admin', path(), session, body);
         expect(refused.status).toBe(403);
