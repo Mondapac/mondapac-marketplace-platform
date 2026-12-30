@@ -1,6 +1,8 @@
 import { localizedEntry } from '../format/index.ts';
 import { FOOD_FIELDS } from './food-facts-codes.ts';
 
+const languageOf = (tag: string) => tag.split('-')[0]!;
+
 const NAMED: ReadonlySet<string> = new Set([
   FOOD_FIELDS.diet,
   FOOD_FIELDS.contains,
@@ -27,7 +29,12 @@ export function withOriginalFoodNames<
       ? {
           ...field,
           options: field.options.map((option) => {
-            const original = localizedEntry(option.labels, defaultLocale)?.text ?? option.code;
+            // As the API: the default locale, else English, else the code; never a third language.
+            const found = localizedEntry(option.labels, defaultLocale);
+            const original =
+              found !== null && [languageOf(defaultLocale), 'en'].includes(languageOf(found.locale))
+                ? found.text
+                : option.code;
             return {
               ...option,
               labels: Object.fromEntries(

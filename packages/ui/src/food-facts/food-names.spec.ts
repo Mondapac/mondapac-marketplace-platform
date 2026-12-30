@@ -28,6 +28,14 @@ describe('withOriginalFoodNames', () => {
     });
   });
 
+  it('uses English, then the code, when the default locale has no name', () => {
+    expect(labelsOf('food-contains', { 'en-AU': 'Milk', fa: 'شیر' }, 'ja')).toEqual({
+      'en-AU': 'Milk',
+      fa: 'شیر / Milk',
+    });
+    expect(labelsOf('food-contains', { fa: 'شیر' })).toEqual({ fa: 'شیر / milk' });
+  });
+
   it('leaves the names of other fields and the field itself as they are', () => {
     const other = field('colour', { en: 'White', fa: 'سفید' });
     expect(withOriginalFoodNames([other], 'en')).toEqual([other]);
