@@ -5,6 +5,7 @@ export {
   AdminCreditGiven,
   AdminCreditTakenBack,
   CreditSettled,
+  CreditTakenBack,
   PointsCreditGiven,
   WalletBooksMismatched,
   WalletLimitChanged,
@@ -58,6 +59,7 @@ export {
   MAX_ADMIN_CREDIT_REPORT_PAGE,
   MAX_POINTS_CREDIT_WINDOW_DAYS,
   POINTS_CREDIT_REASON,
+  PROMOTION_CREDIT_REASON,
   WALLET_REPORTING_FACADE,
   type AdminCreditReportFailure,
   type AdminCreditReportPage,
@@ -78,6 +80,7 @@ export {
 export {
   WALLET_SETTLEMENT_FACADE,
   type SettledCreditView,
+  type TakenBackCreditView,
   type WalletSettlementFacade,
 } from './wallet-settlement.facade';
 export { WALLET_WORK_QUEUE_FACADE, type WalletWorkQueueFacade } from './wallet-work-queue.facade';

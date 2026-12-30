@@ -297,7 +297,14 @@ import { customerReviewNoticeSubscriptions } from './presentation/subscribers/cu
 import { payoutNoticeSubscriptions } from './presentation/subscribers/payout-notice.subscriptions';
 import { inAppNoticeSubscriptions } from './presentation/subscribers/in-app-notice.subscriptions';
 import { orderMailSubscriptions } from './presentation/subscribers/order-mail.subscriptions';
-import { creditSettledMailSubscriptions } from './presentation/subscribers/credit-settled-mail.subscriptions';
+import {
+  creditSettledMailSubscriptions,
+  creditTakenBackMailSubscriptions,
+} from './presentation/subscribers/credit-settled-mail.subscriptions';
+import {
+  SendCreditTakenBackMail,
+  type CreditTakenBackMailDependencies,
+} from './application/use-cases/send-credit-taken-back-mail.use-case';
 import { seoIndexingMailSubscriptions } from './presentation/subscribers/seo-indexing-mail.subscriptions';
 import { AdminSupportContactController } from './presentation/support-contact.controller';
 import { PublicSupportContactController } from './presentation/public-support-contact.controller';
@@ -967,6 +974,19 @@ const creditSettledMailProvider: FactoryProvider<SendCreditSettledMail> = {
     ),
 };
 
+/** The customer's mail about store credit that an admin took back; it reads the same ports. */
+const creditTakenBackMailProvider: FactoryProvider<SendCreditTakenBackMail> = {
+  provide: SendCreditTakenBackMail,
+  inject: [USE_CASE_GATE, ...CREDIT_SETTLED_MAIL_PORTS.map(([, token]) => token)],
+  useFactory: (gate: UseCaseGate, ...values: unknown[]) =>
+    new SendCreditTakenBackMail(
+      gate,
+      Object.fromEntries(
+        CREDIT_SETTLED_MAIL_PORTS.map(([name], index) => [name, values[index]]),
+      ) as unknown as CreditTakenBackMailDependencies,
+    ),
+};
+
 /** The senior admins' mail when the SEO indexing switch changes (SEO settings phase 3). */
 const seoIndexingMailProvider: FactoryProvider<SendSeoIndexingChangedMail> = {
   provide: SendSeoIndexingChangedMail,
@@ -1234,6 +1254,12 @@ const offerQueueBacklogProvider: FactoryProvider<RaiseOfferQueueBacklogAlert> = 
       'notifications',
       [SendCreditSettledMail],
       (mail: SendCreditSettledMail) => creditSettledMailSubscriptions(mail),
+    ),
+    creditTakenBackMailProvider,
+    registerSubscriptionsFrom(
+      'notifications',
+      [SendCreditTakenBackMail],
+      (mail: SendCreditTakenBackMail) => creditTakenBackMailSubscriptions(mail),
     ),
     ...[
       RecordSellerOrderNotices,

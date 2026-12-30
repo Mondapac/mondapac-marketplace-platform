@@ -21,7 +21,10 @@ import {
 } from '../src/modules/notifications/application/customer-order-mail';
 import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
-import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
+import {
+  creditSettledMail,
+  creditTakenBackMail,
+} from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import type { NoticeChange, NoticeReward } from '../src/modules/loyalty';
 import {
@@ -271,6 +274,15 @@ function mails(texts?: Record<string, string>): Readonly<Record<string, TypedMai
     'credit-settled': creditSettled('paid-back', translated),
     'credit-settled:given-up': creditSettled('given-up', translated),
     'credit-settled:promo-only': creditSettled(null, translated),
+    'credit-taken-back': creditTakenBackMail({
+      takenBack: {
+        amount: { amount: 500n, currency: 'AUD' },
+        available: { amount: 1200n, currency: 'AUD' },
+      },
+      locale: 'en-AU',
+      translated,
+      edited: NO_EDITED_TEXTS,
+    }),
     'points-ending': pointsEnding(12, translated),
     'points-ending:one-month': pointsEnding(1, translated),
     'terms-change': termsChangeMail({
@@ -387,11 +399,11 @@ describe.each(ENGLISH)('%s in English', (name, mail) => {
       expect(typed.html).toContain('href="https://t.example/x"');
       expect(read.html).not.toContain('href="https://t.example/x"');
     } else if (
-      mail.mail === 'notifications.credit-settled' ||
+      /^notifications\.credit-(settled|taken-back)$/.test(mail.mail) ||
       name === 'order-ready-pickup:deadline'
     ) {
-      // Made after the parts: a read text takes the last notice of the one for a side fact, not for a
-      // warning, and the pickup deadline of the other for a plain paragraph.
+      // Made after the parts: a read text takes the last notice of the credit mails for a side fact,
+      // not for a warning, and the pickup deadline of the other for a plain paragraph.
       const last = (found: typeof document) => found!.blocks.at(-1);
       const deadline = name === 'order-ready-pickup:deadline';
       expect(last(document)).toMatchObject({

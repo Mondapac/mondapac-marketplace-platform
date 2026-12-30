@@ -9,8 +9,8 @@ import type {
 import { takeBackCredit, type TakeBackCreditInput } from '../take-back-flow';
 
 /**
- * `wallet.take-back-credit`: takes back what is not spent of a wrong credit an admin gave, or a part of it:
- * at once within the Market's caps, else a pending request for a second admin. Spends the step-up
+ * `wallet.take-back-credit`: takes back what is not spent of a credit that an admin or a promotion gave, or a part
+ * of it: at once within the Market's caps, else a pending request for a second admin. Spends the step-up
  * `wallet.credit.settle` for exactly this credit and everything entered.
  */
 export class TakeBackCredit extends UseCase<

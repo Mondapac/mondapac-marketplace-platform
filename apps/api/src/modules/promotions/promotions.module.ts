@@ -119,6 +119,7 @@ import type {
 import { ApplyReferralCode } from './application/use-cases/apply-referral-code.use-case';
 import { CashbackOnDelivery } from './application/use-cases/cashback-on-delivery.use-case';
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
+import { RecordCreditTakeBack } from './application/use-cases/record-credit-take-back.use-case';
 import { DecideDueReferrals } from './application/use-cases/decide-due-referrals.use-case';
 import { GrantDueCredits } from './application/use-cases/grant-due-credits.use-case';
 import { decideDueReferralsJob } from './presentation/jobs/decide-due-referrals.job';
@@ -860,6 +861,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       DecideDueReferrals,
       GrantDueCredits,
       ClawBackOnRefund,
+      RecordCreditTakeBack,
       CountGroupSegmentUses,
       SumDiscountCost,
     ].map((type) => useCaseProvider(type as UseCaseClass<unknown>)),
@@ -1108,6 +1110,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
     QualifyReferralOnDelivery,
     CheckHeldReferral,
     ClawBackOnRefund,
+    RecordCreditTakeBack,
     ConfirmRedemptions,
     ReleaseCancelledRedemptions,
   ],

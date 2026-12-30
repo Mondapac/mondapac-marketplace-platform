@@ -292,6 +292,12 @@ export const MAILS = {
     sentWhen:
       'when an admin settled all the store credit of a customer before the account is deleted',
   }),
+  'notifications.credit-taken-back': typed(CREDIT_MAILS['notifications.credit-taken-back'], {
+    name: 'Store credit taken back',
+    topic: 'account',
+    paragraphs: 'fixed',
+    sentWhen: 'when an admin took back store credit from a customer, a mistake or after misuse',
+  }),
   'identity.mail.confirm-email.customer': typed(
     ACCOUNT_MAILS['identity.mail.confirm-email.customer'],
     {

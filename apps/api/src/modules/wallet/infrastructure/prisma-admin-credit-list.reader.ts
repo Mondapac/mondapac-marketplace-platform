@@ -14,7 +14,7 @@ import type {
   CreditStatusCounts,
 } from '../domain/admin-credit-list';
 import { toRecord } from './prisma-admin-credit.repository';
-import { takenBackOf } from './taken-back';
+import { takenBackOf, takenBackOfGrants } from './taken-back';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -155,6 +155,39 @@ export class PrismaAdminCreditListReader implements AdminCreditListReader {
   }
 
   /** Three reads for all the credits together: their lots, their take-backs, what waits. */
+  async grantStanding(
+    market: MarketContext,
+    grants: readonly Id<'WalletJournal'>[],
+    now: Temporal.Instant,
+  ) {
+    if (grants.length === 0) return new Map();
+    const tx = this.prisma.tx(market);
+    const lots = await tx.walletLot.findMany({
+      where: { marketId: market.marketId, journalId: { in: [...grants] } },
+      select: { journalId: true, originalMinor: true, remainingMinor: true, expiresAt: true },
+    });
+    const takenBack = await takenBackOfGrants(tx, market, grants);
+    return new Map(
+      lots.map((lot) => [
+        lot.journalId,
+        {
+          given: lot.originalMinor,
+          takenBack: takenBack.get(lot.journalId) ?? 0n,
+          left: leftOf(
+            {
+              remaining: lot.remainingMinor,
+              expiresAt:
+                lot.expiresAt === null
+                  ? null
+                  : Temporal.Instant.fromEpochMilliseconds(lot.expiresAt.getTime()),
+            },
+            now,
+          ),
+        },
+      ]),
+    );
+  }
+
   async standing(
     market: MarketContext,
     credits: readonly AdminCreditRecord[],

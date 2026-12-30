@@ -91,7 +91,7 @@ export interface CreditFlowOutput {
     | 'held'
     | 'rejected'
     | 'expired'
-    /** A refund took part of a credited cashback back (customers phase 4c-2). */
+    /** A refund took part of a credited cashback back, or an admin took a credit back. */
     | 'clawed-back';
 }
 

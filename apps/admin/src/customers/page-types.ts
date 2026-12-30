@@ -102,6 +102,10 @@ export interface PromotionCredits {
     readonly amountMinor: string;
     readonly currency: string;
     readonly status: string;
+    /** Taken back since, after a refund or by an admin; absent from an older API. */
+    readonly takenBackMinor?: string;
+    /** The wallet entry an admin takes the credit back by; null while it is not in the wallet. */
+    readonly walletGrantId?: string | null;
     readonly createdAt: string;
     readonly settledAt: string | null;
   }[];

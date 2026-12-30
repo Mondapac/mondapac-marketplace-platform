@@ -736,7 +736,7 @@ export function CreditRequestsList({
       )}
       {taking === null ? null : (
         <TakeBackDialog
-          row={taking}
+          row={{ ...taking, credits: 'credit-requests' }}
           csrfToken={csrfToken}
           zone={zone}
           onClose={(asked) => {

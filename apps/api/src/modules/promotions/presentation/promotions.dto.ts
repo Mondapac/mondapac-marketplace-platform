@@ -1488,6 +1488,16 @@ export class CreditBody {
   @ApiProperty({ format: 'uuid', nullable: true }) orderId!: string | null;
   @ApiProperty({ description: 'Minor units, digits only.' }) amountMinor!: string;
   @ApiProperty() currency!: string;
+  @ApiProperty({ description: 'Minor units taken back since, after a refund or by an admin.' })
+  takenBackMinor!: string;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description:
+      'The wallet grant that holds a GRANTED credit: an admin takes the credit back by it.',
+  })
+  walletGrantId!: string | null;
   @ApiProperty({ enum: ['PENDING', 'GRANTED', 'RECORDED', 'FAILED'] }) status!: string;
   @ApiProperty({ nullable: true }) failureCode!: string | null;
   @ApiProperty() createdAt!: string;
@@ -1515,6 +1525,8 @@ export function creditsBody(page: CreditPage): CreditsBody {
       orderId: credit.orderId,
       amountMinor: minor(credit.amountMinor),
       currency: credit.currency,
+      takenBackMinor: minor(credit.takenBackMinor),
+      walletGrantId: credit.walletJournalId,
       status: credit.status,
       failureCode: credit.failureCode,
       createdAt: iso(credit.createdAt),
