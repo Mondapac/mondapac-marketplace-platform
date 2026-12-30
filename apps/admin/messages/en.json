@@ -41218,7 +41218,7 @@
       "text-too-long": "The text is too long.",
       "text-control-character": "The text holds a control character.",
       "text-bidi-control": "The text holds a hidden direction mark. Remove it.",
-      "icu-syntax": "The braces do not match. Check every { and }.",
+      "icu-syntax": "The braces do not match. Check every '{' and '}'.",
       "icu-source-invalid": "The English text could not be read.",
       "icu-placeholder-missing": "Missing placeholder “{name}”.",
       "icu-placeholder-extra": "Unknown placeholder “{name}”.",

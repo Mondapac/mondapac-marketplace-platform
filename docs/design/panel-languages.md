@@ -68,7 +68,9 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   itself: `withPanelMessages(config, cwd, { isolateValues: true })` (`icu-messages-isolated.ts`; both
   panels use it). English and other left-to-right texts do not change. The result can hold invisible
   marks: never save it or compare it.
-  A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island.
+  A sentence that is all Latin ("Mondapac Australia", or an English fallback) is one island, also without values
+  ("7 days" would read "days 7", and a full stop would jump to the front) and with markup in it (`t.rich`). A text
+  without values that starts and ends with a letter ("Dashboard") needs no marks and gets none.
 - A message of values and signs alone (`{from} – {to}`) is one island in the direction of the page, so that it can stand in
   another sentence.
 - Use an inline `<bdi>` for a path, a code or a name in a table, not a block with `dir="ltr"`: the block moves the text to the

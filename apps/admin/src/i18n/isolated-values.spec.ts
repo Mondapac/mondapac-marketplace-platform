@@ -1,4 +1,5 @@
 import formatMessage from '@mondapac/ui/icu-messages-isolated';
+import { createElement, type ReactNode } from 'react';
 import { describe, expect, it } from 'vitest';
 import nextConfig from '../../next.config.ts';
 
@@ -35,6 +36,41 @@ describe('a text value inside a sentence of the admin panel', () => {
     expect(say('fa', 'Mondapac {name}', { name: 'Australia' })).toBe(
       '\u2068Mondapac \u2068Australia\u2069\u2069',
     );
+  });
+
+  it('keeps a text with no translation yet in its own order, also without values', () => {
+    const plain = (locale: string, message: string) =>
+      say(locale, message, undefined as unknown as Record<string, unknown>);
+    expect(plain('fa', '7 days')).toBe('\u20687 days\u2069');
+    expect(plain('fa', 'Nothing is saved yet.')).toBe('\u2068Nothing is saved yet.\u2069');
+    // Between letters nothing can change its place, so a name stays free of marks.
+    expect(plain('fa', 'Dashboard')).toBe('Dashboard');
+    expect(plain('fa', '7 روز')).toBe('7 روز');
+    expect(plain('en-AU', '7 days')).toBe('7 days');
+  });
+
+  it('keeps such a text whole with markup in it', () => {
+    const b = (chunks: unknown) => ({ props: { children: chunks } });
+    expect(say('fa', '<b>{n} orders</b> wait.', { n: 3, b })).toEqual([
+      '\u2066',
+      { props: { children: ['3 orders'] } },
+      ' wait.',
+      '\u2069',
+    ]);
+    expect(say('fa', '<b>{n} سفارش</b> منتظر است.', { n: 3, b })).toHaveLength(2);
+    expect(say('en-AU', '<b>{n} orders</b> wait.', { n: 3, b })).toHaveLength(2);
+    // One element alone, as React gives it.
+    const strong = (chunks: ReactNode) => createElement('b', { key: 'b' }, chunks);
+    expect(say('fa', '<b>{n} orders</b>', { n: 3, b: strong })).toHaveLength(3);
+  });
+
+  it('keeps an English sentence whole around a name in the script of the page', () => {
+    const b = (chunks: unknown) => ({ props: { children: chunks } });
+    expect(say('fa', '{name} was saved.', { name: 'علی' })).toBe('\u2066علی was saved.\u2069');
+    expect(say('fa', '<b>{name}</b> was saved.', { name: 'علی', b })).toHaveLength(4);
+    // A unit or a short name stays in a translation too.
+    expect(say('fa', '{name} (GST)', { name: 'علی' })).toBe('علی (GST)');
+    expect(say('fa', '{name} با Mondapac', { name: 'علی' })).toBe('علی با Mondapac');
   });
 
   it('turns an arrow round with the page, with values and without', () => {
