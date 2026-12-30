@@ -226,7 +226,7 @@ describe('the support message call', () => {
     fireEvent.change(email, { target: { value: 's@example.com' } });
     fireEvent.submit(send.closest('form')!);
     const alert = await screen.findByRole('alert');
-    expect(alert.nextElementSibling?.contains(send)).toBe(true);
+    expect(alert.nextElementSibling).toBe(send.parentElement);
     expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sara');
     expect(email.value).toBe('s@example.com');
   });
