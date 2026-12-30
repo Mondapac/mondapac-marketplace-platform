@@ -288,6 +288,63 @@ describe.each(TEST_MARKETS)("a seller's own commission rate in market %s", (code
     ]);
   });
 
+  it('may start at once when the seller pays the same, with its code and its review', async () => {
+    expect(await value(show({ number: general, startsOn: null }))).toMatchObject({
+      ...{ direction: 'same', noticeHours: 0, atOnce: true },
+    });
+    expect(await schedule({ number: general, startsOn: null })).toMatchObject({ ok: true });
+    expect(review.opened).toHaveLength(1);
+  });
+
+  describe('that keeps a planned rise of the general rate from the seller', () => {
+    const pending = err({ code: 'commission-payouts.market-change-pending' });
+    const revert = () => {
+      const { subjectRef, before, after } = review.opened.at(-1)!;
+      return new SellerSettingReverter(
+        COMMISSION_RATE_SCOPE,
+        ScheduleSellerRate.access,
+        deps,
+      ).revert(admin, { requestId: REQUEST, subjectRef, before, after });
+    };
+    const waiting = () => stores.sellerSettings.rows.at(-1)!.cancelled === null;
+
+    it('stays while the rise is less than 30 days away', async () => {
+      const id = await scheduled({ startsOn: dayIn(20) });
+      const rise = midnight(dayIn(31));
+      generalRises(general + 500, rise);
+      clock.set(rise.subtract({ hours: 719 }));
+      expect(await cancel(id)).toEqual(pending);
+      expect(await revert()).toBe('other-change-waits');
+      expect(waiting()).toBe(true);
+      expect(review.closed).toEqual([]);
+      // The rise is cancelled first: nothing holds the seller's change any more.
+      stores.marketNumbers.stored = {
+        generalRate: [{ startsAt: null, value: general }],
+        exclusiveRule: [],
+      };
+      expect(await cancel(id)).toEqual(ok({ id }));
+    });
+
+    it('may go with the whole notice left, or when the rise is no worse for the seller', async () => {
+      const id = await scheduled({ startsOn: dayIn(20) });
+      const rise = midnight(dayIn(31));
+      generalRises(general + 500, rise);
+      clock.set(rise.subtract({ hours: 720 }));
+      expect(await cancel(id)).toEqual(ok({ id }));
+
+      stores.sellerSettings.rows = [];
+      await scheduled({ startsOn: dayIn(20) });
+      generalRises(general - 100, midnight(dayIn(25)));
+      expect(await revert()).toBe('reverted');
+    });
+
+    it('may go when it starts after the rise, which the seller was told of', async () => {
+      const id = await scheduled({ startsOn: dayIn(20) });
+      generalRises(general + 500, midnight(dayIn(10)));
+      expect(await cancel(id)).toEqual(ok({ id }));
+    });
+  });
+
   describe('taken back in System requests', () => {
     const reverter = () =>
       new SellerSettingReverter(COMMISSION_RATE_SCOPE, ScheduleSellerRate.access, deps);

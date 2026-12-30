@@ -740,10 +740,11 @@ export function SellersList({
         ),
       }}
       notice={
-        healthDown && failure === null ? (
-          <Banner tone="info">{t('health-unavailable')}</Banner>
-        ) : ratesDown && failure === null ? (
-          <Banner tone="info">{t('rates-unavailable')}</Banner>
+        (healthDown || ratesDown) && failure === null ? (
+          <div className="flex flex-col gap-2">
+            {healthDown ? <Banner tone="info">{t('health-unavailable')}</Banner> : null}
+            {ratesDown ? <Banner tone="info">{t('rates-unavailable')}</Banner> : null}
+          </div>
         ) : beforeFirstOrder ? (
           <Banner tone="info">{t('before-first-order')}</Banner>
         ) : undefined

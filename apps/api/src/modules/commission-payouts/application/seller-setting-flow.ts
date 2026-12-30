@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result, Temporal } from '@mondapac/shared-kernel';
 import type { RecordedRequest, RecordFailure } from '../../system-requests';
 import { SellerSettingCancelled, SellerSettingScheduled } from '../domain/audit';
 import { exclusiveRateBps, type ExclusiveCommissionRule } from '../domain/commission';
@@ -21,6 +21,7 @@ import {
   type NumberRange,
 } from '../domain/payout-settings';
 import {
+  exposesToMarket,
   judgeSellerChange,
   type SellerSetting,
   type SellerSettingVersion,
@@ -69,7 +70,8 @@ export type SellerSettingFailure =
   | { readonly code: 'commission-payouts.seller-setting-pending' }
   /**
    * What this does to the seller depends on a waiting change of the Market's value that an admin may still
-   * cancel: a longer wait, or telling the seller, could turn out to have been needed.
+   * cancel: a longer wait, or telling the seller, could turn out to have been needed. Or, for a cancel: the
+   * seller would then meet that change with less than the 30 days of notice it is promised.
    */
   | { readonly code: 'commission-payouts.market-change-pending' }
   | { readonly code: 'commission-payouts.seller-setting-not-found' }
@@ -556,6 +558,23 @@ async function reviewWhatStays(
   return review.ok ? ok(null) : review;
 }
 
+/**
+ * Whether the seller would meet a planned change of the Market too soon without its own waiting change
+ * (`exposesToMarket`), in the open unit; null when the Market has no usable value.
+ */
+export async function wouldExpose(
+  deps: Pick<CommissionPayoutsDependencies, 'marketCommission' | 'terms' | 'sellerSettings'>,
+  market: MarketContext,
+  version: SellerSettingVersion,
+  now: Temporal.Instant,
+): Promise<boolean | null> {
+  const { sellerId, setting } = version;
+  const courses = await marketCourses(deps, market, [setting]);
+  if (courses === null) return null;
+  const { current } = chainAt(await deps.sellerSettings.live(market, sellerId, [setting]), now);
+  return exposesToMarket(version, numberOf(current), courses(setting).values, now);
+}
+
 /** An admin cancels a change for one seller before its start, with the two-step code given for it. */
 export async function cancelSellerSetting(
   deps: CommissionPayoutsDependencies,
@@ -586,6 +605,9 @@ export async function cancelSellerSetting(
       if (hasStarted(version.startsAt, now)) {
         return err({ code: 'commission-payouts.seller-setting-started' });
       }
+      const exposed = await wouldExpose(deps, market, version, now);
+      if (exposed === null) return err({ code: scope.unavailable });
+      if (exposed) return err({ code: 'commission-payouts.market-change-pending' });
       // The request before the version, in the order a reviewer's decision locks them.
       const closed = await deps.review.closeReview(context, {
         subjectKind: scope.subjectKind,

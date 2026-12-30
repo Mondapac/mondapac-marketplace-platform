@@ -155,7 +155,8 @@ export class AdminSellerRateController {
       'Needs commission-payouts.commission-rate.edit (protected), a reason and a fresh two-step code given ' +
       "for the preview's `subject` (action commission-payouts.commission-rate.edit); refused in an " +
       'acting-as session. A higher rate starts 30 days later at the earliest and the seller is told; a ' +
-      'lower one 72 hours later. Back to the general rate is a change like any other. For orders placed ' +
+      'lower one 72 hours later, and one that changes nothing the seller pays may start at once. Back to ' +
+      'the general rate is a change like any other. For orders placed ' +
       'from the start on. Opens a review in System requests. Audited.',
   })
   @ApiHeader(CSRF)
@@ -210,7 +211,10 @@ export class AdminSellerRateController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'commission-payouts.version-conflict or commission-payouts.seller-setting-started',
+    description:
+      'commission-payouts.version-conflict, commission-payouts.seller-setting-started or ' +
+      'commission-payouts.market-change-pending (the seller would meet a planned change of the general ' +
+      'value with less than 30 days of notice)',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   cancel(

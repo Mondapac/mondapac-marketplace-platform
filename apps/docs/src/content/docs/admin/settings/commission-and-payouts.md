@@ -1,7 +1,7 @@
 ---
 title: Commission and payouts
 description: Change what Mondapac keeps of each sale, when and how sellers are paid, and how long they have to answer a disputed payment.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/commission-payouts
 sources:
@@ -70,12 +70,12 @@ If one number is better and another is worse, the longer wait counts. If the day
 
 A seller can have a commission rate of its own. The general rate then no longer counts for this seller. Open the seller's page, then the tab **Money** and the card **Commission**.
 
-1. Select **Change the rate**, or **Give an own rate** when the seller is on the general rate.
+1. Select **Change the rate**, or **Set an own rate** when the seller is on the general rate.
 2. Write the rate, 0% to 30%, and choose the start day. To give a seller the general rate again, select **Back to the general rate** instead, and choose the day.
 3. Select **Check change**. You see what the seller pays from each day, also when a change of the general rate is already planned.
 4. Write a reason, select **Schedule** and enter your code.
 
-A higher rate for this seller waits 30 days and the seller gets an email. A lower one waits 3 days and the seller gets a notice in the panel. Going back to the general rate counts as a higher rate when the seller then pays more, also when the reason is a rise of the general rate that is still to come. An order keeps the rate it was placed with.
+A higher rate for this seller waits 30 days and the seller gets an email. A lower one waits 3 days and the seller gets a notice in the panel. Going back to the general rate counts as a higher rate when the seller then pays more, also when the reason is a rise of the general rate that is still to come. A change that leaves what the seller pays as it is may start at once. You cannot cancel a waiting change when a planned rise of the general rate would then reach the seller with less than 30 days of notice: cancel the planned rise first, or wait until the seller's own change starts. An order keeps the rate it was placed with.
 
 The change opens a request in **System requests**, in the same way as for payout terms, described below. This needs the permission to edit commission rates.
 

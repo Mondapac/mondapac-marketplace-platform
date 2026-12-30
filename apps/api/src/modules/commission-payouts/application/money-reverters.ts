@@ -22,7 +22,7 @@ import type { CommissionPayoutsDependencies } from './commission-payouts-depende
 import { movesPayoutSlots } from './market-commission-flow';
 import { sellerIdOf } from './rate-flow';
 import { isActingAs } from './step-up';
-import { announceSellerSetting, storeSellerChange } from './seller-setting-flow';
+import { announceSellerSetting, storeSellerChange, wouldExpose } from './seller-setting-flow';
 import { marketCourses, type SellerSettingScope } from './seller-setting-scope';
 
 // The reverter of area money (see money-review.ts), one instance for each kind: it restores the value
@@ -76,7 +76,8 @@ const splitSubject = (subjectRef: string) => subjectRef.split(':')[0] ?? '';
 /**
  * Takes one seller's payout term or commission rate back (ADR-0077), in the open unit of the
  * decision. Before its start the change is cancelled (`starting` in the last two minutes, when the
- * table lets nobody). After it the value before is scheduled again with the wait any such change has:
+ * table lets nobody; `other-change-waits` while it keeps a planned change of the Market from the seller that
+ * would come with too little notice). After it the value before is scheduled again with the wait any such change has:
  * 30 days when that is worse for the seller, 72 hours when it is better, else at once; a rejection is
  * no way round what sellers are promised. A request opened before the setting had dates is gone.
  */
@@ -161,6 +162,12 @@ export class SellerSettingReverter implements SystemChangeReverter {
     if (next?.id === version.id) {
       // The table stops a cancellation this near to the start, and nothing may follow a waiting change.
       if (hasStarted(startsAt, now)) return 'starting';
+      const exposed = await wouldExpose(deps, market, version, now);
+      if (exposed === null) {
+        throw new Error('commission-payouts: the Market has no usable value of this setting');
+      }
+      // The seller was not told of a planned change of the Market that this one keeps from it.
+      if (exposed) return 'other-change-waits';
       if (!(await deps.sellerSettings.cancel(market, version.id, { at: now, by, reason }))) {
         return 'changed-since';
       }

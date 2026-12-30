@@ -116,7 +116,8 @@ unit, so a reverter can keep a counted guard (identity's last Platform Administr
   new version with the usual waits (domain 4.17, 4.18). A request from before the
   dated terms or rates is `gone`. In the last two minutes before its start a change can be neither
   cancelled nor reverted: the reverter answers `starting`, the route `system-requests.change-starting` (409), and the request
-  stays open.
+  stays open. It stays open too with `other-change-waits` (409): without the change a planned general one would reach the seller with
+  less than 30 days of notice.
 - **A change that its own module cancels** (`SystemRequestRecorder.closeReview`): the module names the change (`changeId`, the
   `id` in the stored after) in its own unit. The open request is closed as `withdrawn` when its author cancelled and as
   `rejected` when somebody else did, and requests it had replaced are free again. The answer false means that nothing was open,

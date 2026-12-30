@@ -48,6 +48,12 @@ export interface SellerSubject {
     /** To what it applies, and how long it waits. */
     readonly who: string;
     readonly notice: string;
+    /** The general value, named as the setting names it. */
+    readonly general: (value: string) => string;
+    readonly newValue: string;
+    readonly ownSwitch: string;
+    readonly ownSwitchHelp: string;
+    readonly steps: string;
   };
   readonly problemOf: (failure: ApiFailure) => string;
   readonly errorText: (problem: string) => string;
@@ -109,7 +115,7 @@ export function SellerChangeDialog({
   const wrong = own && number === null;
   const same = !wrong && number === ownNow;
   const textOf = (value: number | null) =>
-    value === null ? t('general-now', { value: words(market) }) : words(value);
+    value === null ? text.general(words(market)) : words(value);
   const changeFrom = (startsOn: ChosenStart) => ({
     ...subject.names,
     number,
@@ -193,8 +199,8 @@ export function SellerChangeDialog({
           </dl>
           {ownNow === null ? null : (
             <SwitchRow
-              label={t('own-switch')}
-              help={t('own-switch-help', { value: words(market) })}
+              label={text.ownSwitch}
+              help={text.ownSwitchHelp}
               checked={own}
               onCheckedChange={setOwn}
             />
@@ -260,7 +266,7 @@ export function SellerChangeDialog({
         ) : null}
         <dl className="m-0 flex flex-col gap-3 wrap-anywhere">
           <Line label={shared('change.now')}>{textOf(preview.before)}</Line>
-          <Line label={shared('review.new')}>{textOf(preview.after)}</Line>
+          <Line label={text.newValue}>{textOf(preview.after)}</Line>
           {tooEarly ? null : (
             <Line label={shared('col.starts')}>
               {startsOn === null
@@ -275,7 +281,7 @@ export function SellerChangeDialog({
             </Line>
           )}
           {steps.length < 2 ? null : (
-            <Line label={t('steps')}>
+            <Line label={text.steps}>
               <ul className="m-0 flex list-disc flex-col gap-1 ps-5">
                 {steps.map((step) => (
                   <li key={step.startsAt}>
@@ -327,7 +333,7 @@ export function SellerCancelDialog({
   const { value, words, text } = subject;
   const { name } = text;
   const textOf = (own: number | null, market = value.market) =>
-    own === null ? t('general-now', { value: words(market) }) : words(own);
+    own === null ? text.general(words(market)) : words(own);
 
   async function confirm() {
     setTries((n) => n + 1);

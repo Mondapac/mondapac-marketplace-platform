@@ -45,13 +45,14 @@ export const sellerIdOf = (value: unknown): Id<'Seller'> | null => {
 const isAdmin = (context: CallContext): boolean =>
   context.actor.kind === 'authenticated' && context.actor.population === 'admin';
 
-/** The Market's general rate in force now, inside the open unit; null when the Market has none. */
-async function generalRateNow(
-  deps: Pick<CommissionPayoutsDependencies, 'marketCommission' | 'clock'>,
+/** The Market's general rate in force at `now`, inside the open unit; null when the Market has none. */
+async function generalRateAt(
+  deps: Pick<CommissionPayoutsDependencies, 'marketCommission'>,
   context: CallContext,
+  now: Temporal.Instant,
 ): Promise<number | null> {
   const commission = await deps.marketCommission.read(context.market);
-  return commission === null ? null : valueAt(commission.generalRate, deps.clock.now());
+  return commission === null ? null : valueAt(commission.generalRate, now);
 }
 
 /**
@@ -66,7 +67,7 @@ export async function readGeneralRate(
   return deps.unitOfWork.run<number, RatesFailure>(
     context.market,
     async () => {
-      const rateBps = await generalRateNow(deps, context);
+      const rateBps = await generalRateAt(deps, context, deps.clock.now());
       return rateBps === null ? err({ code: 'commission-payouts.rate-unavailable' }) : ok(rateBps);
     },
     { readOnly: true },
@@ -233,10 +234,12 @@ export async function ownCommissionsOn(
   return deps.unitOfWork.run<readonly OwnCommissionPreview[], RatesFailure>(
     context.market,
     async () => {
-      const marketRateBps = await generalRateNow(deps, context);
+      // One instant for both rates, as at checkout.
+      const now = deps.clock.now();
+      const marketRateBps = await generalRateAt(deps, context, now);
       if (marketRateBps === null) return err({ code: 'commission-payouts.rate-unavailable' });
       const own = await deps.sellerSettings.ratesOf(context.market, [sellerId]);
-      const ownRate = ownRateAt(own.get(sellerId), deps.clock.now());
+      const ownRate = ownRateAt(own.get(sellerId), now);
       const rateBps = ownRate ?? marketRateBps;
       return ok(
         amounts.filter(isAmount).map((amount): OwnCommissionPreview => {

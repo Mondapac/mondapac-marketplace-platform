@@ -1,7 +1,7 @@
-import type { Id, Temporal } from '@mondapac/shared-kernel';
+import { Temporal, type Id } from '@mondapac/shared-kernel';
 import { MAX_RATE_BPS } from './commission';
-import type { DatedValue } from './market-commission';
-import { noticeHoursOf } from './market-commission-change';
+import { nextStartAfter, valueAt, type DatedValue } from './market-commission';
+import { noticeHoursOf, WORSE_NOTICE_HOURS } from './market-commission-change';
 import {
   effectiveSteps,
   isPayoutSetting,
@@ -114,4 +114,28 @@ export function wouldNeedMore(
   return (
     judge(setting, { before, after: number }, startsAt, market, now).needs > (noticeHours ?? 0)
   );
+}
+
+/**
+ * Whether a seller would meet a planned change of the Market's value with less than the notice it is promised
+ * if its own waiting change were taken away now. While that one waits, the seller is not told of a change of
+ * the Market it would never have met.
+ */
+export function exposesToMarket(
+  { setting, number, startsAt }: Pick<SellerSettingVersion, 'setting' | 'number' | 'startsAt'>,
+  before: number | null,
+  market: readonly DatedValue<number>[],
+  now: Temporal.Instant,
+): boolean {
+  if (startsAt === null || number === null || before !== null) return false;
+  const present = valueAt(market, now);
+  const promised = now.add({ hours: WORSE_NOTICE_HOURS });
+  for (let at = nextStartAfter(market, now); at !== null; at = nextStartAfter(market, at)) {
+    if (Temporal.Instant.compare(at, promised) >= 0) return false;
+    const met = valueAt(market, at);
+    const worseThan = (value: number) => directionOf(setting, value, met) === 'worse';
+    const kept = Temporal.Instant.compare(startsAt, at) <= 0;
+    if (kept && worseThan(present) && worseThan(number)) return true;
+  }
+  return false;
 }

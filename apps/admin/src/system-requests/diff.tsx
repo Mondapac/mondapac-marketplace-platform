@@ -18,7 +18,7 @@ const SELLER_RATE = 'commission-payouts.commission-rate';
 type FieldKind = 'percent-bps' | 'text' | 'role-ref';
 
 /** A field title the registry words instead of the field's own name (`field.<title>`). */
-type FieldTitle = 'role' | 'setting' | 'value' | 'start';
+type FieldTitle = 'role' | 'setting' | 'value' | 'start' | 'rate';
 
 /**
  * The per-kind renderer registry: which fields hold something that needs more than its raw value
@@ -41,7 +41,7 @@ const REGISTRY: Readonly<
   >
 > = {
   [SELLER_RATE]: {
-    rateBps: { kind: 'percent-bps', empty: 'market-default' },
+    rateBps: { kind: 'percent-bps', empty: 'market-default', title: 'rate' },
     startsAt: { title: 'start' },
   },
   [PAYOUT_TERMS]: {

@@ -3,7 +3,7 @@
 import { ActionRow, Badge, Banner, Button, Card, TextField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import Link from 'next/link';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { DecisionHistory, Line, NextChangeDialog } from '../commission-settings/change-parts.tsx';
 import {
@@ -22,8 +22,10 @@ import { percentOf, startInMarket } from '../tax/rates.ts';
 import { RATE_EDIT_PERMISSION, type CommissionRate } from './types.ts';
 
 const RATE = 'rateBps';
-/** These two of the shared texts name payout terms. */
-const OWN_ERRORS: ReadonlySet<string> = new Set(['denied', 'unavailable', 'values-unavailable']);
+/** The shared texts of these name payout terms, or "the general value". */
+const OWN_ERRORS: ReadonlySet<string> = new Set([
+  ...['denied', 'unavailable', 'values-unavailable', 'general-pending'],
+]);
 
 /**
  * A seller's commission rate (COM-02, ADR-0077): what it pays now, what it would pay without a rate
@@ -58,6 +60,15 @@ export function CommissionRateCard({
     higherIsWorse: true,
   };
   const close = () => setOpen(null);
+  // A change swaps the buttons: the one that opened the dialog is gone, so the focus goes to what took its place.
+  const actions = useRef<HTMLDivElement>(null);
+  const read = useRef(initial);
+  useEffect(() => {
+    if (read.current === rate) return;
+    read.current = rate;
+    const lost = document.activeElement === null || document.activeElement === document.body;
+    if (lost) actions.current?.querySelector('button')?.focus();
+  }, [rate]);
 
   /** Reads the rate again; false when that failed and the card still shows the old answers. */
   async function reload(): Promise<boolean> {
@@ -72,7 +83,7 @@ export function CommissionRateCard({
   const words = (bps: number) => percentOf(bps, locale);
   const nextValue = ({ number, startsAt }: NextSellerValue) =>
     number === null
-      ? one('general-now', { value: words(marketAt(setting, startsAt)) })
+      ? t('general-now', { value: words(marketAt(setting, startsAt)) })
       : words(number);
   const generalNext =
     marketNext === null
@@ -106,6 +117,11 @@ export function CommissionRateCard({
       review: t('review-title'),
       who: shared('setting.general-rate.who'),
       notice: t('notice'),
+      general: (value) => t('general-now', { value }),
+      newValue: t('new-rate'),
+      ownSwitch: t('own-switch'),
+      ownSwitchHelp: t('own-switch-help', { value: words(market) }),
+      steps: t('steps'),
     },
     problemOf: sellerValueProblemOf,
     errorText: (problem) =>
@@ -135,9 +151,7 @@ export function CommissionRateCard({
           <Line label={t('current')}>
             <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
               <strong className="text-2xl tabular-nums">{words(rate.rateBps)}</strong>
-              <Badge tone={own === null ? 'neutral' : 'attention'}>
-                {t(`source.${rate.source}`)}
-              </Badge>
+              <Badge tone={own === null ? 'neutral' : 'info'}>{t(`source.${rate.source}`)}</Badge>
             </span>
           </Line>
           {own === null ? null : (
@@ -169,34 +183,39 @@ export function CommissionRateCard({
           </Line>
         </dl>
         {own === null ? null : <p className="m-0 text-sm text-fg-muted">{t('own-note')}</p>}
-        {next !== null ? (
-          <ActionRow>
-            <Button
-              variant="secondary"
-              aria-label={shared('view-label', { name: t('name') })}
-              onClick={() => setOpen('view')}
-            >
-              {t('view-next')}
-            </Button>
-          </ActionRow>
-        ) : canEdit ? (
-          <ActionRow>
-            <Button variant="secondary" onClick={() => setOpen('change')}>
-              {t(own === null ? 'give' : 'change')}
-            </Button>
-            {own === null ? null : (
-              <Button variant="secondary" onClick={() => setOpen('back')}>
-                {t('back')}
-              </Button>
-            )}
-          </ActionRow>
+        {next !== null && canEdit ? (
+          <p className="m-0 text-sm text-fg-muted">{t('waits-note')}</p>
         ) : null}
+        <div ref={actions}>
+          {next !== null ? (
+            <ActionRow>
+              <Button
+                variant="secondary"
+                aria-label={shared('view-label', { name: t('name') })}
+                onClick={() => setOpen('view')}
+              >
+                {t('view-next')}
+              </Button>
+            </ActionRow>
+          ) : canEdit ? (
+            <ActionRow>
+              <Button variant="secondary" onClick={() => setOpen('change')}>
+                {t(own === null ? 'give' : 'change')}
+              </Button>
+              {own === null ? null : (
+                <Button variant="secondary" onClick={() => setOpen('back')}>
+                  {t('back')}
+                </Button>
+              )}
+            </ActionRow>
+          ) : null}
+        </div>
       </div>
       <DecisionHistory
         decisions={versions.map(({ number, ...version }) => ({
           ...version,
           name: t('name'),
-          value: number === null ? one('general') : words(number),
+          value: number === null ? t('general') : words(number),
         }))}
         timeZone={timeZone}
         title={t('history-title')}

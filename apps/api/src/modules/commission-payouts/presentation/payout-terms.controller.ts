@@ -210,7 +210,10 @@ export class AdminPayoutTermsController {
   })
   @ApiConflictResponse({
     ...ERROR,
-    description: 'commission-payouts.version-conflict or commission-payouts.seller-setting-started',
+    description:
+      'commission-payouts.version-conflict, commission-payouts.seller-setting-started or ' +
+      'commission-payouts.market-change-pending (the seller would meet a planned change of the general ' +
+      'value with less than 30 days of notice)',
   })
   @ApiServiceUnavailableResponse(UNAVAILABLE)
   cancel(

@@ -83,7 +83,7 @@ describe("the card of a seller's commission rate", () => {
     expect(lineOf('Next change')).toBe('General rate: 16%, from 27 Jan 2027, 00:00 Brisbane');
     expect(screen.queryByText('Without its own rate')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Back to the general rate' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Give an own rate' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Set an own rate' })).toBeTruthy();
   });
 
   it('shows the whole chain of an own rate, zero too, and that the general one does not reach it', () => {
@@ -116,7 +116,7 @@ describe("the card of a seller's commission rate", () => {
 describe("a change of a seller's commission rate", () => {
   it('is checked, then scheduled for exactly the day and the rate that were shown', async () => {
     mount();
-    press('Give an own rate');
+    press('Set an own rate');
     for (const bad of ['', 'abc', '-1', '12.345', '30.01']) {
       type(/^New rate/, bad);
       press('Check change');
@@ -162,7 +162,7 @@ describe("a change of a seller's commission rate", () => {
       ...{ number: null, startsOn: null, followsId: 'v1' },
     });
     const text = plain(screen.getByRole('dialog').textContent);
-    expect(text).toContain('The general value (15%)');
+    expect(text).toContain('The general rate (15%)');
     expect(text).toContain(
       'From 1 Mar 2027, 00:00 Brisbane: 16% for this seller, 12.5% without this change',
     );
@@ -180,6 +180,10 @@ describe("a change of a seller's commission rate", () => {
     call.mockResolvedValueOnce(ok(sampleRate({ own: 1250, versionId: 'v1' })));
     press('Cancel change');
     await waitFor(() => expect(lineOf('Next change')).toBe('None'));
+    // The button that opened the dialog is gone: the focus is on what took its place.
+    await waitFor(() =>
+      expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Change the rate' })),
+    );
     expect(sent(`${PATH}/versions/v2/cancel`)[0]![2]).toEqual({ reason: 'Agreed otherwise now' });
   });
 
@@ -187,10 +191,10 @@ describe("a change of a seller's commission rate", () => {
     [403, 'access.denied', 'You cannot change commission rates.'],
     [503, 'commission-payouts.rate-unavailable', 'The commission rates in force cannot be read'],
     [503, 'commission-payouts.unavailable', 'Commission is not available right now.'],
-    [409, 'commission-payouts.market-change-pending', 'A change of the general value is waiting'],
+    [409, 'commission-payouts.market-change-pending', 'A change of the general rate is waiting'],
   ])('says in words why the server refused: %s %s', async (status, code, words) => {
     mount();
-    press('Give an own rate');
+    press('Set an own rate');
     type(/^New rate/, '12');
     call.mockResolvedValueOnce(refuse(status, code));
     press('Check change');

@@ -198,9 +198,12 @@ export const SYSTEM_ACTION_PROPOSER = Symbol('SYSTEM_ACTION_PROPOSER');
  *   example a revert that would switch AI back on without the AI setting's own key), nothing
  *   was written;
  * - `starting`: the change comes into force within minutes and can no longer be stopped before it,
- *   nothing was written: decide once it started.
+ *   nothing was written: decide once it started;
+ * - `other-change-waits`: without the change, another planned one would reach somebody with less notice than
+ *   promised, nothing was written: cancel that one first, or decide once this change started.
  */
-export type RevertOutcome = 'reverted' | 'changed-since' | 'gone' | 'not-permitted' | 'starting';
+export type RevertOutcome =
+  'reverted' | 'changed-since' | 'gone' | 'not-permitted' | 'starting' | 'other-change-waits';
 
 export interface RevertRequest {
   readonly requestId: Id<'SystemRequest'>;

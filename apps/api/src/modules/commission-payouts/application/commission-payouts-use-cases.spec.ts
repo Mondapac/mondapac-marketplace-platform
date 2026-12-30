@@ -745,6 +745,24 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
     };
     const provisional = config.commissionPayouts!.provisionalTaxRateBps;
 
+    it('reads both rates at one instant, also when a start passes meanwhile', async () => {
+      const ends = T0.add({ hours: 1 });
+      setRate(SELLER_A, 1000);
+      setRate(SELLER_A, null, ends);
+      let next = ends.subtract({ milliseconds: 1 });
+      const passing = {
+        now: () => {
+          const now = next;
+          next = ends;
+          return now;
+        },
+      };
+      const read = await new OwnCommissionOn(gate, { ...deps, clock: passing }).execute(sellerA, {
+        ...{ amounts: [2000n], taxInclusive: false, taxRateBps: 0 },
+      });
+      expect(read).toMatchObject(ok([{ rateBps: 1000, source: 'seller' }]));
+    });
+
     it('uses the Market rate, then the seller rate, and the ledger rules for base and rounding', async () => {
       const first = await own({ amount: 2000n, taxInclusive: true, taxRateBps: provisional });
       const base = commissionBase(2000n, true, provisional);

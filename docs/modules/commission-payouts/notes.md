@@ -244,11 +244,13 @@ Rules: docs/design/domain/commission-payouts.md 4.9b; tables: docs/design/data/c
 
 Rules: docs/design/domain/commission-payouts.md 4.18; tables: docs/design/data/commission-payouts.md 3.18.
 
-- **Before the migration:** decide every open System request of the kind `commission-payouts.commission-rate`. After it such a
+- **Before the migration:** decide every open System request of the kind `commission-payouts.commission-rate`, and check on
+  the System requests page that the count of open ones is 0. After it such a
   request can only be approved: what it changed has no version to take back.
 - **Release:** migration `20261225191100`, then every API and worker node, then the admin panel. Between the first two a node of
   the release before cannot save a seller's rate (the save fails) and reads the rates of before, which are still right:
-  schedule no own rate until every node is new. From the first change on, only roll forward.
+  schedule no own rate until every node is new (an old worker also drops the admin notice about one).
+  A node of before reads payout terms by their own setting names only, so the new rows do not reach them. From the first change on, only roll forward.
 - `PUT` and `DELETE commission-payouts/admin/sellers/:id/commission-rate` are gone; the panel of before cannot change a rate.
 - `COMMISSION_PAYOUTS_OWN_RATES_FACADE` answers which sellers have an own rate now, for the Sellers list.
 

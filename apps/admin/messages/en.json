@@ -12427,17 +12427,25 @@
     "exclusive-same": "The same rate",
     "own-note": "Changes of the general rate do not reach this seller while it has its own rate.",
     "view-next": "View the next change",
-    "give": "Give an own rate",
+    "give": "Set an own rate",
     "change": "Change the rate",
     "back": "Back to the general rate",
     "change-title": "Commission rate for this seller",
     "review-title": "Check the commission rate for this seller",
     "notice": "A higher rate can start 30 days from now at the earliest, a lower one 3 days from now.",
+    "general": "The general rate",
+    "general-now": "The general rate ({value})",
+    "new-rate": "New rate",
+    "own-switch": "Own rate for this seller",
+    "own-switch-help": "Turn off to use the general rate again (now {value}).",
+    "steps": "Compared with the general rate and its planned change",
+    "waits-note": "Only one change can wait. To plan another one, cancel this change or wait until it starts.",
     "history-title": "This seller’s commission history",
     "error": {
       "denied": "You cannot change commission rates. Your role may not allow it, or you may be acting as a seller.",
       "unavailable": "Commission is not available right now. Try again shortly.",
-      "values-unavailable": "The commission rates in force cannot be read, so nothing was saved. Tell a developer."
+      "values-unavailable": "The commission rates in force cannot be read, so nothing was saved. Tell a developer.",
+      "general-pending": "A change of the general rate is waiting, and what this would do to the seller depends on it. Cancel that one first, or wait until it starts."
     },
     "ledger": {
       "title": "Ledger",
@@ -32071,6 +32079,7 @@
     "refusal": {
       "changed-since": "The value was changed again after this request, so it was not reverted and nothing was put back. Review the newer request instead.",
       "change-starting": "This change starts in a few minutes, so it cannot be cancelled anymore. Nothing was changed. Reject the request again after it has started.",
+      "other-change-waits": "Nothing was changed. Without this change, a planned change of the general value would reach the seller with less than 30 days of notice. Cancel the planned general change first, or decide on this request after this change has started.",
       "subject-gone": "The item this change was about no longer exists, so there is nothing to put back. You can approve the request to close it.",
       "revert-not-permitted": "You are not allowed to make the change that reverting would make, so nothing was reverted. The request is still open. Ask an admin with that permission, or approve it. If it changes the tax of a category, move the category on its own page with a two-step code.",
       "own": "You made this change, so you cannot approve or reject it. Another admin must review it.",
@@ -32155,7 +32164,8 @@
         "role": "Role",
         "setting": "Setting",
         "value": "Value",
-        "start": "Starts"
+        "start": "Starts",
+        "rate": "Commission rate"
       }
     },
     "activity": {
