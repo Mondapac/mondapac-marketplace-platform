@@ -198,6 +198,8 @@ describe('Missing details list', () => {
     expect(rowOf('say "hi", ok')).toBe(line('"say ""hi"", ok"'));
     expect(rowOf('کش\u200Cبک')).toBe(line('کش\u200Cبک'));
     expect(rowOf(null)).toBe(line(''));
+    // The byte order mark, so a spreadsheet reads the file as UTF-8.
+    expect(csvOf([]).startsWith('\uFEFFProduct code,Name,')).toBe(true);
   });
 });
 

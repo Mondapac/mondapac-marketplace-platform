@@ -1,6 +1,6 @@
 'use client';
 
-import { csvLine } from '@mondapac/platform-import';
+import { CSV_BOM, csvLine } from '@mondapac/platform-import';
 import { Badge, Banner, toast, type MenuItem, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useMemo, useState } from 'react';
@@ -43,7 +43,8 @@ export const onlyFoodGaps = (row: MissingDetailsItem): boolean =>
 
 /**
  * The rows as CSV text (product code, name, seller, feature set, missing codes). A product name is
- * a seller's text: every cell goes through the platform's formula guard.
+ * a seller's text: every cell goes through the platform's formula guard, and the byte order mark
+ * makes a spreadsheet show a Persian or Arabic name as it is.
  */
 export function csvOf(rows: readonly MissingDetailsItem[]): string {
   const head = ['Product code', 'Name', 'Seller id', 'Attribute set', 'Missing'];
@@ -54,7 +55,7 @@ export function csvOf(rows: readonly MissingDetailsItem[]): string {
     row.featureSetCode,
     row.missing.join(' '),
   ]);
-  return [head, ...lines].map(csvLine).join('');
+  return `${CSV_BOM}${[head, ...lines].map(csvLine).join('')}`;
 }
 
 function downloadCsv(rows: readonly MissingDetailsItem[]) {
