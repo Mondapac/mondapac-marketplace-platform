@@ -40,7 +40,7 @@ const CARD_BRAND = /^[a-z_]{1,32}$/;
 /** The tag on every PaymentIntent this flow makes; the webhook worker acts on tagged ones only. */
 export const CARD_FLOW_TAG = 'card-intent';
 
-/** Stripe's PaymentIntent status, narrowed as {@link PaymentIntentState} (fail closed). */
+/** A status other than `succeeded`, narrowed as {@link PaymentIntentState} (fail closed). */
 function intentState(status: unknown): PaymentIntentState {
   switch (status) {
     case 'requires_payment_method':
@@ -49,11 +49,30 @@ function intentState(status: unknown): PaymentIntentState {
       return 'unpaid';
     case 'canceled':
       return 'cancelled';
-    case 'succeeded':
-      return 'taken';
     default:
       return 'money-moving';
   }
+}
+
+/**
+ * What is left of the money of a `succeeded` PaymentIntent, from its expanded charge; null when the
+ * answer does not say it (never guessed: such a payment may have been refunded).
+ */
+function takenState(received: unknown, charge: unknown): PaymentIntentState | null {
+  if (typeof charge !== 'object' || charge === null) return null;
+  const { object, amount_refunded: back, disputed } = charge as Record<string, unknown>;
+  if (
+    object !== 'charge' ||
+    typeof disputed !== 'boolean' ||
+    !Number.isSafeInteger(received) ||
+    !Number.isSafeInteger(back) ||
+    (received as number) <= 0 ||
+    (back as number) < 0
+  ) {
+    return null;
+  }
+  if ((back as number) >= (received as number)) return 'returned';
+  return back === 0 && !disputed ? 'taken' : 'part-returned';
 }
 
 /**
@@ -120,7 +139,7 @@ export class StripeCheckoutGateway implements CheckoutGateway {
   }
 
   /**
-   * `GET /v1/payment_intents/<id>`, narrowed to {@link PaymentIntentState}. An answer for another
+   * `GET /v1/payment_intents/<id>` with its charge, narrowed to {@link PaymentIntentState}. An answer for another
    * object or id is not an answer; a state Stripe adds later counts as `money-moving`, so an
    * expiry never cancels what it does not know (fail closed).
    */
@@ -128,11 +147,17 @@ export class StripeCheckoutGateway implements CheckoutGateway {
     paymentIntentId: string,
   ): Promise<Result<PaymentIntentState, GatewayFailure>> {
     if (!INTENT_ID.test(paymentIntentId)) return err(REJECTED);
-    const read = await this.post(`/v1/payment_intents/${paymentIntentId}`, null, null);
+    const read = await this.post(
+      `/v1/payment_intents/${paymentIntentId}?expand[]=latest_charge`,
+      null,
+      null,
+    );
     if (!read.ok) return read;
-    const { object, id, status } = read.value;
+    const { object, id, status, amount_received: received, latest_charge: charge } = read.value;
     if (object !== 'payment_intent' || id !== paymentIntentId) return err(UNAVAILABLE);
-    return ok(intentState(status));
+    if (status !== 'succeeded') return ok(intentState(status));
+    const taken = takenState(received, charge);
+    return taken === null ? err(UNAVAILABLE) : ok(taken);
   }
 
   async voidAuthorisation(paymentIntentId: string, idempotencyKey: string) {

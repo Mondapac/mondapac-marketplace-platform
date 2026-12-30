@@ -2,7 +2,8 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import { FixedClock, SequenceIdGenerator, testCallContext } from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
-import { applyStripeEvents, MAX_ATTEMPTS } from '../../src/modules/payments/application/apply-flow';
+import { applyStripeEvents } from '../../src/modules/payments/application/apply-flow';
+import { MAX_ATTEMPTS } from '../../src/modules/payments/application/ports/stripe-event-inbox';
 import type { PaymentsDependencies } from '../../src/modules/payments/application/payments-dependencies';
 import type { StripeEventInbox } from '../../src/modules/payments/application/ports/stripe-event-inbox';
 import { PrismaStripeEventInbox } from '../../src/modules/payments/infrastructure/prisma-stripe-event-inbox';
@@ -108,7 +109,7 @@ describe.each(TEST_MARKETS)('Stripe event inbox in market %s (database)', (code)
     );
     const due = await value(market, () => inbox.due(market, far, 500));
     expect(due.filter((e) => e.eventId === eventId)).toEqual([
-      { ...received(eventId, far), attempts: 0 },
+      { ...received(eventId, far), attempts: 0, attemptsBase: 0 },
     ]);
     // Another Market never sees it.
     expect(

@@ -62,10 +62,14 @@ export interface CheckoutGateway {
  * - `money-moving`: the card holds the money or it is being taken (`requires_capture`,
  *   `processing`), and any state Stripe adds later: never cancelled by an expiry, left to the
  *   payment events;
- * - `taken`: the money was taken (`succeeded`); never cancelled either;
+ * - `taken`: the money was taken (`succeeded`) and none of it went back; never cancelled either;
+ * - `returned`: it was taken and refunded in full since, for example by hand in Stripe: it pays for
+ *   nothing any more (Stripe keeps the PaymentIntent `succeeded` for ever);
+ * - `part-returned`: a part of it was refunded, or the bank disputes it: a person has to look;
  * - `cancelled`: Stripe's `canceled`.
  */
-export type PaymentIntentState = 'unpaid' | 'money-moving' | 'taken' | 'cancelled';
+export type PaymentIntentState =
+  'unpaid' | 'money-moving' | 'taken' | 'returned' | 'part-returned' | 'cancelled';
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {

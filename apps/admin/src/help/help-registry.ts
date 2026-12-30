@@ -51,6 +51,8 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/money-checks', slug: 'money-checks' },
     { route: '/money-checks/[differenceId]', slug: 'money-checks-differenceId' },
     { route: '/disputes/[disputeId]/evidence', slug: 'disputes-disputeId-evidence' },
+    { route: '/stripe-events', slug: 'stripe-events' },
+    { route: '/stripe-events/[eventId]', slug: 'stripe-events-eventId' },
     { route: '/memberships/programs', slug: 'memberships-programs' },
     { route: '/memberships/programs/[programId]', slug: 'memberships-programs-programId' },
     {

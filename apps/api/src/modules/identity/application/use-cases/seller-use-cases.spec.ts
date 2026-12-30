@@ -385,7 +385,10 @@ describe('the checked-in role seed (identity design 5.6)', () => {
     // sums behind a change of the commission (commission settings PR 2).
     // `commission-payouts.money-check.view` is left out as finance data and for the 40-key cap: it is in
     // no role at release, the people who watch the money are given it (accounting 1.4, module notes).
+    // `payments.stripe-event.view` is left out the same way: finance data, in no role at release
+    // (accounting 1.5, docs/modules/payments/notes.md).
     const DECRYPTING_VIEW_KEYS = [
+      'payments.stripe-event.view',
       'commission-payouts.money-check.view',
       'commission-payouts.market-commission.view',
       'notifications.mail-text.view',

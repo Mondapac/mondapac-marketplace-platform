@@ -229,6 +229,18 @@ const PHASE4_LISTS = [
     },
   },
   {
+    listKey: 'admin.payments.stripe-events',
+    viewKey: 'payments.stripe-event.view',
+    shareKey: 'payments.saved-filter.share',
+    payload: {
+      v: 1,
+      view: 'rerun',
+      filters: { kind: 'dispute', received: 'last-7-days' },
+      sort: 'received',
+      direction: 'asc',
+    },
+  },
+  {
     listKey: 'admin.shipping.courier-invoices',
     viewKey: 'shipping.courier-invoice.view',
     shareKey: 'shipping.saved-filter.share',

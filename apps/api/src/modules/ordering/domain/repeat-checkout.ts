@@ -56,12 +56,6 @@ export function oldestLineAddedAt(cart: readonly CartUnit[]): Temporal.Instant |
 }
 
 /**
- * How far back a confirmed order may have been placed and still be paid for the same cart as an
- * order being confirmed now: wider than any payment window.
- */
-export const SAME_CART_LOOKBACK = Temporal.Duration.from({ hours: 24 });
-
-/**
  * The other confirmed order of the customer that already paid for a unit of `order` while `order`
  * was waiting for its payment, or null (FE-20261128, Hassan M1). Such an order was confirmed after
  * `order` was placed, so the unit was still in the cart when `order` was placed: the two are one

@@ -56,7 +56,6 @@ describe('StripeCheckoutGateway', () => {
       ['canceled', 'cancelled'],
       ['requires_capture', 'money-moving'],
       ['processing', 'money-moving'],
-      ['succeeded', 'taken'],
       // A state Stripe adds later is never treated as safe to cancel.
       ['some_new_state', 'money-moving'],
     ])('reads %s as %s with one GET and no idempotency key', async (status, state) => {
@@ -65,8 +64,59 @@ describe('StripeCheckoutGateway', () => {
 
       expect(await gateway.paymentIntentState('pi_test_1')).toEqual({ ok: true, value: state });
       expect(calls.map((c) => [c.method, c.url, c.headers['Idempotency-Key']])).toEqual([
-        ['GET', 'https://api.stripe.com/v1/payment_intents/pi_test_1', undefined],
+        [
+          'GET',
+          'https://api.stripe.com/v1/payment_intents/pi_test_1?expand[]=latest_charge',
+          undefined,
+        ],
       ]);
+    });
+
+    const charge = (over: Record<string, unknown> = {}) => ({
+      object: 'charge',
+      amount_refunded: 0,
+      disputed: false,
+      ...over,
+    });
+    const succeeded = (latest: unknown, received: unknown = 1000) => ({
+      object: 'payment_intent',
+      id: 'pi_test_1',
+      status: 'succeeded',
+      amount_received: received,
+      latest_charge: latest,
+    });
+
+    it.each([
+      ['all of it is still here', charge(), 'taken'],
+      ['all of it was given back', charge({ amount_refunded: 1000 }), 'returned'],
+      ['a part was given back', charge({ amount_refunded: 1 }), 'part-returned'],
+      ['the buyer disputes it', charge({ disputed: true }), 'part-returned'],
+      [
+        'it was disputed and given back',
+        charge({ disputed: true, amount_refunded: 1000 }),
+        'returned',
+      ],
+    ])('reads money that was taken when %s', async (_label, latest, state) => {
+      const { fetchFn } = fake(200, succeeded(latest));
+      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
+      expect(await gateway.paymentIntentState('pi_test_1')).toEqual({ ok: true, value: state });
+    });
+
+    it.each([
+      ['no charge', succeeded(null)],
+      ['a charge that was not expanded', succeeded('ch_test_1')],
+      ['another object', succeeded(charge({ object: 'refund' }))],
+      ['no refunded amount', succeeded(charge({ amount_refunded: undefined }))],
+      ['no dispute flag', succeeded(charge({ disputed: null }))],
+      ['no received amount', { ...succeeded(charge()), amount_received: null }],
+      ['nothing received', succeeded(charge(), 0)],
+    ])('never reads money as taken from an answer with %s', async (_label, body) => {
+      const { fetchFn } = fake(200, body);
+      const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
+      expect(await gateway.paymentIntentState('pi_test_1')).toEqual({
+        ok: false,
+        error: { code: 'payment.provider-unavailable' },
+      });
     });
 
     it('refuses a malformed id without a call', async () => {

@@ -86,8 +86,8 @@ export const ADMIN_QUEUES: readonly AdminQueue[] = [
   },
   {
     key: 'payments.failed-webhooks',
-    requires: 'payments.customer-payment.view',
-    href: null,
+    requires: 'payments.stripe-event.view',
+    href: '/stripe-events',
     signal: 'age',
   },
   {

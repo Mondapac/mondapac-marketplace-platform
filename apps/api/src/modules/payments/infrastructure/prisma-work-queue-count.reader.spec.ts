@@ -54,7 +54,8 @@ describe.each(TEST_MARKETS)('payments count statements in market %s', (code) => 
       marketId: market.marketId,
       OR: [
         { processedAt: null, receivedAt: { lt: date(STALE) } },
-        { outcome: 'failed', receivedAt: { gte: date(NOW.subtract({ hours: 7 * 24 })) } },
+        // By when it was given up, not when it came: an event run again days later still counts.
+        { outcome: 'failed', processedAt: { gte: date(NOW.subtract({ hours: 7 * 24 })) } },
       ],
     };
     expect(calls).toEqual([

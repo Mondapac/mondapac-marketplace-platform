@@ -57,6 +57,7 @@ export const RULE_CODES = [
   'second-factor-locked',
   'admin-role-changes-burst',
   'money-movement-alert',
+  'stripe-event-not-applied',
   'retired-category-relaxing-policy',
   'admin-bulk-pii-reveal',
   'webhook-signature-failures',

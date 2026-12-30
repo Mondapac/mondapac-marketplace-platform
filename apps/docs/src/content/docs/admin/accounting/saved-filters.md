@@ -1,6 +1,6 @@
 ---
 title: Save a filter in the accounting lists
-description: Keep a filter of payouts, held money, disputes, seller accounts, money checks, credit requests or ledger rows as a tab, for you or for every admin.
+description: Keep a filter of payouts, held money, disputes, seller accounts, money checks, Stripe events, credit requests or ledger rows as a tab, for you or for every admin.
 reviewed: 2026-12-27
 sources:
   - apps/admin/messages/en.json#sales-lists.saved
@@ -12,7 +12,7 @@ sources:
 
 If you set the same filter every day, save it once. It becomes a tab of the list, after the tabs that are always there.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Held money**, **Seller accounts**, **Disputes**, **Money checks**, **Store credit** (the list of credit requests) and **Ledger**.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Payouts**, **Held money**, **Seller accounts**, **Disputes**, **Money checks**, **Stripe events**, **Store credit** (the list of credit requests) and **Ledger**.
 - <i class="i-users"></i> **Who can use it:** every admin who can see the list. Sharing a filter with everyone needs a permission of its own, see [Who can share](#who-can-share).
 
 ## Save a filter

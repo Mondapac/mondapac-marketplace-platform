@@ -48,6 +48,7 @@ export class PrismaStripeEventInbox implements StripeEventInbox {
       objectId: row.objectId,
       receivedAt: toInstant(row.receivedAt),
       attempts: row.attempts,
+      attemptsBase: row.attemptsBase,
     }));
   }
 

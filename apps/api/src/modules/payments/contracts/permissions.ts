@@ -48,9 +48,9 @@ export const PAYMENTS_CUSTOMER_PAYMENT_VIEW = definePermission('payments', {
 });
 
 /**
- * Share a saved filter of the Seller accounts (connected accounts) list with every admin of the
- * Market (and manage one that somebody else shared). Unprotected; also needs
- * `payments.connected-account.view`.
+ * Share a saved filter of the Seller accounts (connected accounts) list or of the Stripe events list
+ * with every admin of the Market (and manage one that somebody else shared). Unprotected; also needs
+ * the key that shows the list.
  */
 export const PAYMENTS_SAVED_FILTER_SHARE = definePermission('payments', {
   key: 'payments.saved-filter.share',
@@ -68,6 +68,23 @@ export const PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT = definePermission('payments',
   protected: true,
 });
 
+/** See the Stripe events of the Market that were not applied, or were run again (accounting 1.5). */
+export const PAYMENTS_STRIPE_EVENT_VIEW = definePermission('payments', {
+  key: 'payments.stripe-event.view',
+  scope: 'platform',
+  protected: false,
+});
+
+/**
+ * Put a failed Stripe event back in the queue, with a two-step code given for that event
+ * (accounting 1.5). It can finish or cancel a paid order, so it is protected.
+ */
+export const PAYMENTS_STRIPE_EVENT_RERUN = definePermission('payments', {
+  key: 'payments.stripe-event.rerun',
+  scope: 'platform',
+  protected: true,
+});
+
 export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
@@ -75,5 +92,7 @@ export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_PAYOUT_ACCOUNT_MANAGE,
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_SAVED_FILTER_SHARE,
+  PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_VIEW,
   PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT,
 ]);
