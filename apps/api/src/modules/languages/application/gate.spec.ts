@@ -484,7 +484,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
   });
 
   it('refuses the native sign-off of who published the language, also before it was added again', async () => {
-    const published = (changedBy: Id<'Account'>, surface: 'site' | 'admin') => ({
+    const published = (changedBy: Id<'Account'>, surface: 'site' | 'admin-panel') => ({
       id: id<'MarketLanguageChange'>(0x801),
       surface,
       languageId: id<'MarketLanguage'>(0x7ff),
@@ -502,7 +502,7 @@ describe.each([['AU'], ['ZZ']] as const)('publish gate of market %s', (code) => 
     // Another admin's publish, or one of a panel, is no reason.
     languages.historyRows.set(market.marketId, [
       published(ADMIN, 'site'),
-      published(REVIEWER, 'admin'),
+      published(REVIEWER, 'admin-panel'),
     ]);
     ok(await signNative());
   });

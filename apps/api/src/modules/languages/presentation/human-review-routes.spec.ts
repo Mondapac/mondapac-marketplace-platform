@@ -58,15 +58,15 @@ describe('the routes of the flag "Needs human review"', () => {
   });
 
   it('hands the choice to publish without a native review on, and says when it is missing', async () => {
-    const missing = err({ code: 'languages.native-review-missing' });
-    const { controller, inputs } = withUseCase(AdminLanguagesController, 3, missing);
+    const code = 'languages.native-review-missing';
+    const { controller, inputs } = withUseCase(AdminLanguagesController, 3, err({ code }));
     for (const sent of [
       { expectedVersion: 1 },
       { expectedVersion: 1, withoutNativeReview: true },
     ]) {
       await expect(
         controller.publishLanguage(context, 'fa', json, response, sent),
-      ).rejects.toMatchObject({ status: 409, response: { code: missing.error.code } });
+      ).rejects.toMatchObject({ status: 409, response: { code } });
     }
     expect(inputs).toEqual([
       { language: 'fa', expectedVersion: 1, withoutNativeReview: undefined },
