@@ -1,7 +1,7 @@
 ---
 title: Translations
 description: Translate the texts of the site, the emails and the panels, and approve the drafts that AI wrote.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - admin:/content/translations
 sources:

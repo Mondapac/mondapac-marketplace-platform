@@ -37,6 +37,29 @@ describe('a text value inside a sentence of the admin panel', () => {
     );
   });
 
+  it('keeps a text with no translation yet in its own order, also without values', () => {
+    const plain = (locale: string, message: string) =>
+      say(locale, message, undefined as unknown as Record<string, unknown>);
+    expect(plain('fa', '7 days')).toBe('\u20687 days\u2069');
+    expect(plain('fa', 'Nothing is saved yet.')).toBe('\u2068Nothing is saved yet.\u2069');
+    // Between letters nothing can change its place, so a name stays free of marks.
+    expect(plain('fa', 'Dashboard')).toBe('Dashboard');
+    expect(plain('fa', '7 روز')).toBe('7 روز');
+    expect(plain('en-AU', '7 days')).toBe('7 days');
+  });
+
+  it('keeps such a text whole with markup in it', () => {
+    const b = (chunks: unknown) => ({ props: { children: chunks } });
+    expect(say('fa', '<b>{n} orders</b> wait.', { n: 3, b })).toEqual([
+      '\u2066',
+      { props: { children: ['3 orders'] } },
+      ' wait.',
+      '\u2069',
+    ]);
+    expect(say('fa', '<b>{n} سفارش</b> منتظر است.', { n: 3, b })).toHaveLength(2);
+    expect(say('en-AU', '<b>{n} orders</b> wait.', { n: 3, b })).toHaveLength(2);
+  });
+
   it('turns an arrow round with the page, with values and without', () => {
     expect(say('fa', '{from} → {to}', { from: 'یک', to: 'دو' })).toBe('یک ← دو');
     expect(say('fa', 'اکنون → فایل', {})).toBe('اکنون ← فایل');
