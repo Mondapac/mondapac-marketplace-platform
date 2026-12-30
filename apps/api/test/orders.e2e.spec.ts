@@ -65,6 +65,7 @@ import { PICKUP_ADDRESSES } from '../src/modules/ordering/application/ports/pick
 import { SELLER_ZONES } from '../src/modules/ordering/application/ports/seller-zones';
 import { STORE_SCHEDULES } from '../src/modules/ordering/application/ports/store-schedules';
 import type { StoreSchedule } from '../src/modules/sellers';
+import { SellersFacadeImplementation } from '../src/modules/sellers/presentation/sellers.facade';
 import { OUTBOX_WRITER } from '../src/platform/events/outbox-writer';
 import { PLATFORM_TENANT_ID } from '../src/platform/market-context/tenant';
 import { UNIT_OF_WORK } from '../src/platform/unit-of-work/unit-of-work';
@@ -2769,6 +2770,16 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
         ],
       });
       expect(JSON.stringify(paid.body)).not.toMatch(/Maryam|Pty Ltd|51 824/);
+      // The yes of sellers (its key and its audit row: sellers' own specs) shows both.
+      const details = jest
+        .spyOn(SellersFacadeImplementation.prototype, 'reviewerBusinessDetails')
+        .mockResolvedValue(ok({} as never));
+      const named = await http().get(route).set(adminHeaders(ORDERS_ONLY, 37));
+      expect(named.body).toMatchObject({
+        invoices: [{ seller: { legalName: 'Al Noor Pty Ltd', taxNumber: { scheme: 'abn' } } }],
+      });
+      expect(details).toHaveBeenCalledTimes(1);
+      details.mockRestore();
       expect((await http().get(route).set(adminHeaders(NO_KEY, 35))).status).toBe(403);
       const unknown = `/ordering/admin/orders/${id<'Order'>(0xbeef)}/invoices`;
       expect((await http().get(unknown).set(adminHeaders(VIEWER, 36))).status).toBe(404);
