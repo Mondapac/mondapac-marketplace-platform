@@ -209,6 +209,18 @@ export const TypeRevisedAudit = defineAuditAction({
 });
 
 /**
+ * The system wrote the checked-in words of one language on a type (ADR-0068 decision 5), as a new
+ * published revision; which language is on the revision itself.
+ */
+export const TypeLanguageAddedAudit = defineAuditAction({
+  action: 'certification.type.language-added',
+  targetType: CERTIFICATION_TYPE_TARGET,
+  actors: ['system'],
+  before: { revisionId: auditField.id() },
+  after: { revisionId: auditField.id() },
+});
+
+/**
  * A reviewer rejected, or its author withdrew, a published type revision in Admin Inbox › System
  * requests, and the content before came back as a new published revision (`revisionId`) copied
  * from `restoredRevisionId`. Only a revert that relaxes nothing runs. `requestId` names the System
@@ -702,6 +714,7 @@ export const CERTIFICATION_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Obj
   IssuerRequestViewed,
   IssuerRequestDocumentDownloaded,
   TypeRevisedAudit,
+  TypeLanguageAddedAudit,
   TypeRevisionRevertedAudit,
   TypeRelaxationRequestedAudit,
   TypeRelaxationApprovedAudit,

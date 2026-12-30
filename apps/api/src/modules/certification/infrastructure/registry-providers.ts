@@ -49,6 +49,11 @@ import {
 } from '../application/registry/certification-review';
 import { TypeRevisionReverter } from '../application/registry/registry-reverters';
 import type { RegistryDependencies } from '../application/registry/registry.shared';
+import {
+  TYPE_LANGUAGE_WORDS,
+  type TypeLanguageWordsSource,
+} from '../application/ports/type-language-words';
+import { AddTypeLanguageSystem } from '../application/use-cases/add-type-language-system.use-case';
 import { IssuerActivate } from '../application/use-cases/issuer-activate.use-case';
 import { IssuerAddContact } from '../application/use-cases/issuer-add-contact.use-case';
 import { IssuerApproveReactivation } from '../application/use-cases/issuer-approve-reactivation.use-case';
@@ -82,6 +87,7 @@ import { TypeRequestReactivation } from '../application/use-cases/type-request-r
 import { TypeSaveRevision } from '../application/use-cases/type-save-revision.use-case';
 import { TypesList } from '../application/use-cases/types-list.use-case';
 import { PrismaCertificationRegistryRepository } from './prisma-certification-registry.repository';
+import { FileTypeLanguageWords } from './seed/file-type-language-words';
 import { SubjectKeyRegistryCipher } from './subject-key-registry-cipher';
 import { CERTIFICATION_SYSTEM_CHANGES } from './system-changes';
 
@@ -250,6 +256,13 @@ export const registryProviders: readonly Provider[] = [
         ...deps,
         reservedTypeCodes: (market: MarketContext) => seed.types(market).map((t) => t.code),
       }),
+  },
+  { provide: TYPE_LANGUAGE_WORDS, useFactory: () => new FileTypeLanguageWords() },
+  {
+    provide: AddTypeLanguageSystem,
+    inject: [USE_CASE_GATE, REGISTRY_DEPENDENCIES, TYPE_LANGUAGE_WORDS],
+    useFactory: (gate: UseCaseGate, deps: RegistryDependencies, words: TypeLanguageWordsSource) =>
+      new AddTypeLanguageSystem(gate, { ...deps, words }),
   },
   ...useCaseProviders,
 ];

@@ -8,6 +8,12 @@ import {
   SKELETON_MAP,
   numericOrIndicatorToAscii,
 } from './claim-text-data';
+import {
+  prepareNames,
+  readForNames,
+  type NameFolds,
+  type PreparedNames,
+} from './claim-name-matcher';
 import { UTS39_CONFUSABLES } from './generated/uts39-confusables';
 
 /**
@@ -26,11 +32,16 @@ export interface ClaimVocabularyEntry {
    * does not say treats no locale as covered (fail closed).
    */
   readonly termLocales?: readonly string[];
+  /** The published names of the type in every locale, looked for as whole words (`claim-name-matcher`). */
+  readonly names?: readonly string[];
 }
 
 export interface ClaimTermMatch {
   readonly typeCode: CertificationTypeCode;
-  /** `token`: whole-token phrase match. `compact`: found with separators removed (M8). */
+  /**
+   * `token`: whole-token phrase match. `compact`: found with separators removed (M8), or the bare name
+   * of the type.
+   */
   readonly pass: 'token' | 'compact';
   /** Token indexes in the number reading of the text; `null` for a compact match (no token span). */
   readonly span: { readonly fromToken: number; readonly toToken: number } | null;
@@ -47,6 +58,7 @@ export interface PreparedVocabulary {
      * `MIN_COLLAPSED_LENGTH` characters is left out, as it would match almost any text.
      */
     readonly collapsed: readonly string[];
+    readonly names: PreparedNames;
   }[];
 }
 
@@ -278,6 +290,12 @@ export function collapseRuns(compact: string): string {
   return out;
 }
 
+const NAME_FOLDS: NameFolds = {
+  normalise: (text) => normaliseClaimText(text),
+  compact: compactForm,
+  tokenise,
+};
+
 /** A term shorter than this once its runs are folded is not used in the stretch pass. */
 const MIN_COLLAPSED_LENGTH = 3;
 
@@ -300,7 +318,8 @@ export function prepareVocabulary(vocabulary: readonly ClaimVocabularyEntry[]): 
         const folded = collapseRuns(compact);
         if ([...folded].length >= MIN_COLLAPSED_LENGTH) collapsed.push(folded);
       }
-      return { typeCode: entry.typeCode, phrases, compacts, collapsed };
+      const names = prepareNames(entry.names ?? [], NAME_FOLDS);
+      return { typeCode: entry.typeCode, phrases, compacts, collapsed, names };
     }),
   };
 }
@@ -406,6 +425,7 @@ export function matchClaimTerms(
       collapsed: collapseRuns(compactForm(n)),
     }));
     const matches: ClaimTermMatch[] = [];
+    const holdsName = readForNames(text, NAME_FOLDS);
     let table: readonly PieceCount[] | null | undefined; // built lazily, once for this text
     for (const entry of vocabulary.entries) {
       let found: ClaimTermMatch | null = null;
@@ -427,11 +447,12 @@ export function matchClaimTerms(
       }
       if (
         found === null &&
-        readings.some(
+        (readings.some(
           ({ compact, collapsed }) =>
             entry.compacts.some((c) => compact.includes(c)) ||
             entry.collapsed.some((c) => collapsed.includes(c)),
-        )
+        ) ||
+          holdsName(entry.names))
       ) {
         found = { typeCode: entry.typeCode, pass: 'compact', span: null };
       }

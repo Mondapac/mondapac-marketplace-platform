@@ -789,6 +789,10 @@
     "rule": "system"
   },
   {
+    "name": "certification.add-type-language-system",
+    "rule": "system"
+  },
+  {
     "name": "certification.assert-categories-retirable",
     "rule": "anonymous"
   },
