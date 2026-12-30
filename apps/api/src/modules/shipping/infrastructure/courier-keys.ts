@@ -25,7 +25,7 @@ export const courierKeysFrom =
 
 /**
  * Whether the switches of a Market and the keys of each courier that is on there were read since this
- * server started. The store of the keys is read apart from the switches, so one can come first.
+ * server started, and no key waits for a store or key service that did not answer. The store of the keys is read apart from the switches, so one can come first.
  */
 export const couriersKnownFrom =
   (
@@ -37,7 +37,7 @@ export const couriersKnownFrom =
     switches.couriersOf(marketId).every((courier) => {
       if (!switches.isOn(marketId, courier)) return true;
       const state = connections.stateOf(marketId, courier);
-      return state.source !== 'none' || state.reason !== 'starting';
+      return state.source !== 'none' || (state.reason !== 'starting' && state.retrying !== true);
     });
 
 /** The secrets a courier signs its events with. */

@@ -15412,12 +15412,15 @@
           "not-booked": "The courier has no booking for it"
         },
         "not-booked-hint": "Choose this only after the courier has told you that it has no booking. The part will then need a courier, and you can book one. If the courier does have it, two couriers may come.",
+        "try-open": "{courier} is the courier to ask. We sent it this delivery on {time} and got no answer. Continue only if {courier} told you that it has no booking.",
+        "confirm-courier": "{courier} has no booking",
         "confirm": "Mark as checked",
         "keep": "Leave the flag",
         "done": "The delivery was marked as checked.",
         "done-not-booked": "Checked. This part needs a courier: use Book another courier.",
         "problem": {
           "ordering-fulfilment-conflict": "This part has no flag to check any more.",
+          "ordering-carrier-delivery-active": "A courier has this delivery and it is still under way. Choose another reason.",
           "ordering-order-not-found": "This order was not found.",
           "ordering-seller-order-not-found": "This seller's part of the order was not found.",
           "ordering-carrier-unavailable": "The check could not be saved. Nothing changed. Try again in a moment.",

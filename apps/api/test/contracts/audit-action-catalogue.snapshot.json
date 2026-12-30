@@ -7191,6 +7191,17 @@
     "after": null
   },
   {
+    "action": "shipping.carrier-attempt.clear",
+    "targetType": "shipping.carrier-attempt",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "askedAt": "instant",
+      "fleet": "enumOf(mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|fake-test)"
+    },
+    "after": null
+  },
+  {
     "action": "shipping.courier-invoice.added",
     "targetType": "shipping.courier-invoice",
     "targetId": "id",

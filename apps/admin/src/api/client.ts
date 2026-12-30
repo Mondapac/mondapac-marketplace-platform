@@ -65,6 +65,8 @@ export interface ApiFailure {
     readonly typeCodes?: readonly string[];
     /** `translations.rejected`: what the automatic checks found (codes and names, never the text). */
     readonly problems?: readonly { readonly code: string; readonly detail?: string }[];
+    /** `ordering.carrier-try-open`: the courier that never answered, and when it was asked. */
+    readonly openTry?: { readonly fleet: string; readonly askedAt: string };
     /** `memberships.plan-conflicts`: why the plans of a program cannot go live as they are. */
     readonly conflicts?: readonly {
       readonly code: string;

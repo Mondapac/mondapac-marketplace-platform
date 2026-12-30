@@ -167,6 +167,7 @@ import type {
 import type {
   CarrierBookingOutcome,
   CarrierDeliveryFailure,
+  ClearCarrierAttemptFailure,
   CarrierDeliveryRequest,
   CarrierShipment,
   ChargeFailure,
@@ -1498,7 +1499,7 @@ export class MemoryOrders implements OrderRepository {
       (current) =>
         current.deliveryAttention === expected &&
         (current.fulfilment === 'to-ship' || current.fulfilment === 'shipped') &&
-        current.cancelledAt === null,
+        (next === 'carrier-unknown' || current.cancelledAt === null),
       (current) => ({ ...current, deliveryAttention: next }),
     );
   }
@@ -2098,11 +2099,11 @@ export class FakeShipping implements ShippingFacade {
       this.carrierBookings.get(request.sellerOrderId) ?? ok('no-carrier' as const),
     );
   }
-  /** What `clearCarrierAttempt` answers, and the seller orders it was asked for. */
-  clearAttemptAnswer: Result<'cleared', CarrierDeliveryFailure> = ok('cleared' as const);
-  clearedAttempts: string[] = [];
-  clearCarrierAttempt(_c: CallContext, sellerOrderId: string) {
-    this.clearedAttempts.push(sellerOrderId);
+  /** What `clearCarrierAttempt` answers, and what it was asked for. */
+  clearAttemptAnswer: Result<'cleared', ClearCarrierAttemptFailure> = ok('cleared' as const);
+  clearedAttempts: (readonly [string, unknown])[] = [];
+  clearCarrierAttempt(_c: CallContext, sellerOrderId: string, asked: unknown) {
+    this.clearedAttempts.push([sellerOrderId, asked]);
     return Promise.resolve(this.clearAttemptAnswer);
   }
   /** What `rebookCarrierDelivery` answers per seller order id; `no-carrier` when absent. */

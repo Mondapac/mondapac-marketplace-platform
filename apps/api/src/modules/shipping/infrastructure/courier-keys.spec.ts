@@ -286,14 +286,21 @@ describe('couriersKnownFrom', () => {
   const marketId = TEST_MARKET_IDS[0]!;
   const starting = { source: 'none', revision: '', reason: 'starting' } as const;
   const notSet = { source: 'none', revision: '', reason: 'not-set' } as const;
-  const known = (switches: LiveCourierSwitches, state: typeof starting | typeof notSet) =>
-    couriersKnownFrom(switches, { stateOf: () => state })(marketId);
+  const retrying = { source: 'none', revision: '', reason: 'unreadable', retrying: true } as const;
+  const broken = { source: 'none', revision: '', reason: 'unreadable' } as const;
+  const known = (
+    switches: LiveCourierSwitches,
+    state: typeof starting | typeof notSet | typeof retrying | typeof broken,
+  ) => couriersKnownFrom(switches, { stateOf: () => state })(marketId);
 
   it('is false until the switches were read, and until the keys of a courier that is on were', () => {
     const switches = new LiveCourierSwitches(marketsWithDriveOn());
     expect(known(switches, notSet)).toBe(false);
     switches.publish(marketId, new Map([['mondapac-drive', true]]));
     expect(known(switches, starting)).toBe(false);
+    // A store or key service that did not answer is asked again; a set that cannot open is final.
+    expect(known(switches, retrying)).toBe(false);
+    expect(known(switches, broken)).toBe(true);
     expect(known(switches, notSet)).toBe(true);
     // All off: their keys do not matter.
     switches.publish(marketId, new Map(switches.couriersOf(marketId).map((c) => [c, false])));

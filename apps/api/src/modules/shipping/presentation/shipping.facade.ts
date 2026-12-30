@@ -182,8 +182,8 @@ export class ShippingFacadeImplementation implements ShippingFacade {
     return this.useCases.rebook.execute(context, request);
   }
 
-  clearCarrierAttempt(context: CallContext, sellerOrderId: string) {
-    return this.useCases.clearAttempt.execute(context, { sellerOrderId });
+  clearCarrierAttempt(context: CallContext, sellerOrderId: string, asked: unknown) {
+    return this.useCases.clearAttempt.execute(context, { sellerOrderId, asked });
   }
 
   cancelCarrierDelivery(context: CallContext, sellerOrderId: string) {

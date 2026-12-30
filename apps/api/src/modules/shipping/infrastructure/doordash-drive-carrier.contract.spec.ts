@@ -416,7 +416,7 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
 
   it('answers unavailable when the key is refused after a try that may have booked, never after a 429', async () => {
     carrier = build({ maxAttempts: 2 });
-    for (const status of [401, 403]) {
+    for (const status of [400, 401, 403, 422]) {
       dd.script.push('network', { status });
       expect(await carrier.book(market, request)).toEqual({
         ok: false,

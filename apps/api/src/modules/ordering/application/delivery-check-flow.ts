@@ -1,5 +1,6 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
+import type { UnansweredCourierTry } from '../../shipping';
 import { DELIVERY_CHECK_REASONS, DeliveryFlagChecked } from '../domain/audit';
 import { attentionWhenNotBooked, markDeliveryChecked } from '../domain/order';
 import type { SellerOrder } from '../domain/order';
@@ -10,7 +11,7 @@ import type { OrderingDependencies } from './checkout-flow';
 // Mark as checked (Fulfilment phase 6): an admin looked at a part whose carrier state or cancel the
 // system could not confirm (`carrier-unknown`, `cancel-unknown`) and clears the flag, with a
 // reason from a fixed list. With `not-booked` (the courier was asked and holds nothing) shipping also
-// forgets the unanswered try and the part becomes `no-carrier`, so another courier can be booked. It
+// forgets that courier's unanswered try and the part becomes `no-carrier`, so another courier can be booked. It
 // books and cancels nothing. Needs `ordering.order.delivery-check`;
 // audited with the flag it cleared and the reason. Never in an acting-as session.
 
@@ -31,6 +32,10 @@ export type DeliveryCheckFailure =
   | { readonly code: 'ordering.seller-order-not-found' }
   /** The part has no flag an admin can check (none, another reason, or cleared meanwhile). */
   | { readonly code: 'ordering.fulfilment-conflict' }
+  /** A courier has the part and the delivery still moves: nothing changed. */
+  | { readonly code: 'ordering.carrier-delivery-active' }
+  /** The courier to ask about is this one, not the one named (or none was): nothing changed. */
+  | { readonly code: 'ordering.carrier-try-open'; readonly openTry: UnansweredCourierTry }
   /** Shipping is out of reach: nothing changed. */
   | { readonly code: 'ordering.carrier-unavailable' };
 
@@ -42,7 +47,13 @@ export interface DeliveryCheckView {
 export async function markDeliveryFlagChecked(
   deps: DeliveryCheckDependencies,
   context: CallContext,
-  input: { readonly orderId: unknown; readonly sellerOrderId: unknown; readonly reason: unknown },
+  input: {
+    readonly orderId: unknown;
+    readonly sellerOrderId: unknown;
+    readonly reason: unknown;
+    /** With `not-booked`: the courier the admin asked and when it was tried. */
+    readonly attempt?: unknown;
+  },
 ): Promise<Result<DeliveryCheckView, DeliveryCheckFailure>> {
   const actor = context.actor;
   if (actor.kind !== 'authenticated' || actor.population !== 'admin' || isActingAsSession(actor)) {
@@ -71,7 +82,13 @@ export async function markDeliveryFlagChecked(
   const { market } = context;
   const notBooked = reason === 'not-booked';
   if (notBooked) {
-    const forgotten = await forgetUnansweredTry(deps, context, orderId.value, sellerOrderId.value);
+    const forgotten = await forgetUnansweredTry(
+      deps,
+      context,
+      orderId.value,
+      sellerOrderId.value,
+      input.attempt,
+    );
     if (!forgotten.ok) return forgotten;
   }
 
@@ -128,6 +145,7 @@ async function forgetUnansweredTry(
   context: CallContext,
   orderId: Id<'Order'>,
   sellerOrderId: Id<'SellerOrder'>,
+  attempt: unknown,
 ): Promise<Result<void, DeliveryCheckFailure>> {
   const found = await deps.unitOfWork.run(
     context.market,
@@ -138,13 +156,17 @@ async function forgetUnansweredTry(
   if (found.value.deliveryAttention !== 'carrier-unknown') {
     return err({ code: 'validation.failed', fields: [{ path: 'reason', code: 'enum' }] });
   }
-  const cleared = await deps.shipping.clearCarrierAttempt(context, sellerOrderId);
+  const cleared = await deps.shipping.clearCarrierAttempt(context, sellerOrderId, attempt);
   if (cleared.ok) return ok(undefined);
   switch (cleared.error.code) {
     case 'access.denied':
       return err({ code: 'access.denied' });
     case 'shipping.rebook-not-allowed':
-      return err({ code: 'ordering.fulfilment-conflict' });
+      return err({ code: 'ordering.carrier-delivery-active' });
+    case 'shipping.carrier-attempt-open':
+      return err({ code: 'ordering.carrier-try-open', openTry: cleared.error.openTry });
+    case 'validation.failed':
+      return err({ code: 'validation.failed', fields: [{ path: 'attempt', code: 'format' }] });
     default:
       return err({ code: 'ordering.carrier-unavailable' });
   }

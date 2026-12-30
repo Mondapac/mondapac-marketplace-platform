@@ -405,6 +405,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       await live.refresh();
       expect(seen()).toBe('unreadable');
       expect(seen()).not.toContain('server');
+      expect(live.stateOf(market.marketId, 'one')).toMatchObject({ retrying: true });
     });
   });
 
@@ -414,6 +415,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     live = make();
     await live.refresh();
     expect(seen()).toBe('unreadable');
+    expect(live.stateOf(market.marketId, 'one')).not.toHaveProperty('retrying');
     vault = new ConnectionVault(null, 'none');
     live = make();
     await live.refresh();

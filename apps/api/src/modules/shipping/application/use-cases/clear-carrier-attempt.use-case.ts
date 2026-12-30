@@ -5,7 +5,7 @@ import {
   type PermissionKey,
   type UseCaseGate,
 } from '../../../../platform/authz';
-import type { CarrierDeliveryFailure } from '../../contracts/shipping.facade';
+import type { ClearCarrierAttemptFailure } from '../../contracts/shipping.facade';
 import { clearCarrierAttempt } from '../carrier-flow';
 import type { ShippingDependencies } from '../shipping-dependencies';
 
@@ -21,9 +21,9 @@ export const ORDERING_DELIVERY_CHECK_KEY = 'ordering.order.delivery-check' as Pe
  * facade from ordering's "Mark as checked". Not exposed over HTTP.
  */
 export class ClearCarrierAttempt extends UseCase<
-  { readonly sellerOrderId: unknown },
+  { readonly sellerOrderId: unknown; readonly asked: unknown },
   'cleared',
-  CarrierDeliveryFailure
+  ClearCarrierAttemptFailure
 > {
   static override readonly access: AccessDeclaration = {
     name: 'shipping.clear-carrier-attempt',
@@ -37,7 +37,10 @@ export class ClearCarrierAttempt extends UseCase<
     super(gate);
   }
 
-  protected handle(context: CallContext, input: { readonly sellerOrderId: unknown }) {
+  protected handle(
+    context: CallContext,
+    input: { readonly sellerOrderId: unknown; readonly asked: unknown },
+  ) {
     return clearCarrierAttempt(this.deps, context, input);
   }
 }

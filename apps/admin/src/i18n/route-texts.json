@@ -44,7 +44,7 @@
     "theme",
     "work-queue"
   ],
-  "(shell)/orders": ["orders", "shipments"],
+  "(shell)/orders": ["delivery-costs.fleet", "orders", "shipments"],
   "(shell)/review": [
     "attributes.select",
     "bulk-decide",

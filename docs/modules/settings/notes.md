@@ -720,6 +720,9 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   409 whose delivery cannot be read back: the first try may have booked, so no other courier is asked.
 - **"The courier has no booking for it"** (Mark as checked on `carrier-unknown`, reason `not-booked`): shipping forgets the unanswered try
   (`shipping.clear-carrier-attempt`), then the part becomes `no-carrier` and an admin can book another courier.
+  The server first names the courier that never answered and when it was asked (`ordering.carrier-try-open`), and the
+  admin confirms for that one try; another try in its place is named again. The forgotten try is in the audit trail
+  (`shipping.carrier-attempt.clear`).
 - **On is not enough:** without keys a courier is still not offered (`courier-keys.ts`). A revert never turns one on.
 
 ### Stripe, test mode (PR 7, 2026-12-27)

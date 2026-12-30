@@ -14,6 +14,7 @@ type Input = {
   readonly orderId: unknown;
   readonly sellerOrderId: unknown;
   readonly reason: unknown;
+  readonly attempt?: unknown;
 };
 
 /**

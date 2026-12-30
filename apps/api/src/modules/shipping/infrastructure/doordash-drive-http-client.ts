@@ -31,7 +31,7 @@ export interface DoorDashDriveEndpoint {
 
 /**
  * `unauthorized`: DoorDash rejected the credentials (401, 403); nothing was booked (after a try of the
- * same booking that got no answer it is `unavailable`, as that try may have booked). `conflict`:
+ * same booking that got no answer every refusal is `unavailable`, as that try may have booked). `conflict`:
  * a 409, DoorDash already holds a delivery or quote with this `external_delivery_id`. `not-sent`:
  * nothing reached DoorDash (an open circuit). `unavailable`: the request may have left.
  */
@@ -111,6 +111,8 @@ export class DoorDashDriveHttpClient {
           return err(mayBeBooked ? 'unavailable' : 'unauthorized');
         }
         if (answer.status === 409) return err('conflict');
+        // DoorDash does not say that it looks for the earlier delivery before it checks the request.
+        if (answer.status >= 400 && mayBeBooked) return err('unavailable');
         return answer.status < 400
           ? ok({ status: answer.status, body: answer.body })
           : err('refused');

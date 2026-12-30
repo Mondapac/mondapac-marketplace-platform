@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, money, ok, parseId } from '@mondapac/shared-kernel';
+import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result } from '@mondapac/shared-kernel';
 import { OutboxWriteRefusedError } from '../../../platform/events/outbox-writer';
 import { CarrierWebhookSignatureFailed } from '../../../platform/security-events/security-event-catalogue';
@@ -7,6 +7,7 @@ import type {
   CarrierBookingOutcome,
   CarrierDeliveryFailure,
   CarrierShipment,
+  ClearCarrierAttemptFailure,
 } from '../contracts/shipping.facade';
 import {
   advanceBooking,
@@ -17,6 +18,7 @@ import {
 } from '../domain/carrier-booking';
 import { carrierModeOf, parseBookingService } from '../domain/booking-service';
 import { parseCarrierStop } from '../domain/carrier-stop';
+import { auditCode, CarrierAttemptCleared } from '../domain/audit';
 import { parseDriveWebhook, toFleetStatus } from '../domain/drive-webhook-event';
 import { assessFallback } from '../domain/delivery-fallback';
 import { CarrierDeliveryProgressed, DeliveryFallbackOverCap } from '../domain/events';
@@ -31,6 +33,7 @@ import {
   UNREADABLE,
 } from './fleet-router';
 import type { CarrierBookingRequest, CarrierGateway } from './ports/carrier-gateway';
+import type { OpenAttempt } from './ports/carrier-booking.repository';
 import type { DeliveryFallbackRecord } from './ports/fleet-ledger.repository';
 import type { ShippingDependencies } from './shipping-dependencies';
 
@@ -434,9 +437,12 @@ export async function bookCarrierDelivery(
     trackingUrl: routed.answer.trackingUrl,
     now: deps.clock.now(),
   });
+  // Set when another call stored another delivery first: this one is dropped at its fleet below.
+  let beaten = false;
   const stored = await deps.unitOfWork.run<CarrierBookingOutcome, CarrierDeliveryFailure>(
     market,
     async () => {
+      beaten = false;
       await deps.bookings.clearAttempt(market, sellerOrderId);
       // The old booking is closed in the same unit that stores the new one: a webhook of the old
       // delivery finds no live booking (and is refused), and one that moved it first makes this a
@@ -452,6 +458,10 @@ export async function bookCarrierDelivery(
       }
       // A concurrent call booked the same reference first: the fleet holds one delivery.
       if ((await deps.bookings.insert(market, booking)) === 'exists') {
+        const first = await deps.bookings.findBySellerOrder(market, sellerOrderId);
+        beaten =
+          first !== null &&
+          (first.fleet !== booking.fleet || first.carrierReference !== booking.carrierReference);
         // A rebook never answers already-booked: the unit would commit with the old booking closed
         // and no live one, so the whole unit is rolled back instead.
         return rebook ? err(UNAVAILABLE) : ok('already-booked');
@@ -491,42 +501,78 @@ export async function bookCarrierDelivery(
       : { fallbackFrom: fallback.chargedFleet, fallbackOverCap: fallback.overCap }),
   });
   // A rebook stored nothing (a concurrent change, or the unit failed) after the new fleet took the
-  // parcel: the new delivery is dropped at its fleet so no courier is left unrecorded.
-  if (rebook && !stored.ok) {
+  // parcel, or another call's delivery is the stored one: the new delivery is dropped at its fleet so no courier is left unrecorded.
+  if ((rebook && !stored.ok) || beaten) {
     await deps.fleets.get(routed.fleet)?.cancel(market, booking.carrierReference);
   }
   return stored;
 }
 
+/** The try an admin asked the courier about; null when none is named, undefined when malformed. */
+function askedOf(raw: unknown): OpenAttempt | null | undefined {
+  if (raw === undefined || raw === null) return null;
+  const { fleet, askedAt } = raw as { readonly fleet?: unknown; readonly askedAt?: unknown };
+  if (!isFleetCode(fleet) || typeof askedAt !== 'string' || askedAt.length > 40) return undefined;
+  try {
+    return { fleet, at: Temporal.Instant.from(askedAt) };
+  } catch {
+    return undefined;
+  }
+}
+
 /**
  * `clear-carrier-attempt`: an admin asked the courier and it holds nothing, so the note of the
- * unanswered try goes and the seller order may be booked again. Refused while a delivery still
- * moves. Repeating it changes nothing. Books and cancels nothing.
+ * unanswered try goes and the seller order may be booked again. Only the try the admin names is
+ * forgotten: another one is answered with its courier and time, and stays. Refused while a delivery
+ * still moves. Repeating it changes nothing. Books and cancels nothing.
  */
 export async function clearCarrierAttempt(
   deps: ShippingDependencies,
   context: CallContext,
-  input: { readonly sellerOrderId: unknown },
-): Promise<Result<'cleared', CarrierDeliveryFailure>> {
+  input: { readonly sellerOrderId: unknown; readonly asked: unknown },
+): Promise<Result<'cleared', ClearCarrierAttemptFailure>> {
   const sellerOrderId = idOf<'SellerOrder'>(input?.sellerOrderId);
-  if (sellerOrderId === null) {
-    return err({ code: 'validation.failed', fields: [{ path: 'sellerOrderId', code: 'format' }] });
+  const asked = askedOf(input?.asked);
+  if (sellerOrderId === null || asked === undefined) {
+    const path = sellerOrderId === null ? 'sellerOrderId' : 'attempt';
+    return err({ code: 'validation.failed', fields: [{ path, code: 'format' }] });
   }
   const { market } = context;
-  const done = await deps.unitOfWork.run<
-    'cleared',
-    { readonly code: 'shipping.rebook-not-allowed' }
-  >(market, async () => {
-    const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);
-    if (booking !== null && booking.progress !== 'exception' && booking.progress !== 'cancelled') {
-      return err({ code: 'shipping.rebook-not-allowed' } as const);
-    }
-    await deps.bookings.clearAttempt(market, sellerOrderId);
-    return ok('cleared' as const);
-  });
+  const done = await deps.unitOfWork.run<'cleared', ClearCarrierAttemptFailure>(
+    market,
+    async () => {
+      const booking = await deps.bookings.findBySellerOrder(market, sellerOrderId);
+      if (
+        booking !== null &&
+        booking.progress !== 'exception' &&
+        booking.progress !== 'cancelled'
+      ) {
+        return err({ code: 'shipping.rebook-not-allowed' } as const);
+      }
+      const open = await deps.bookings.openAttempt(market, sellerOrderId);
+      if (open === null) return ok('cleared' as const);
+      const named = asked !== null && asked.fleet === open.fleet && asked.at.equals(open.at);
+      if (!named) {
+        const openTry = { fleet: open.fleet, askedAt: open.at.toString() };
+        return err({ code: 'shipping.carrier-attempt-open', openTry } as const);
+      }
+      // A new try between the read and here keeps its note.
+      if (!(await deps.bookings.forgetAttempt(market, sellerOrderId, open))) {
+        return err(UNAVAILABLE);
+      }
+      await deps.audit.record(
+        context,
+        CarrierAttemptCleared.entry(sellerOrderId, {
+          before: { fleet: auditCode(open.fleet), askedAt: open.at },
+        }),
+      );
+      return ok('cleared' as const);
+    },
+  );
   log(context, 'shipping.carrier-attempt-clear', {
     outcome: done.ok ? done.value : done.error.code,
     sellerOrderId,
+    ...(asked === null ? {} : { fleet: asked.fleet }),
   });
   return done;
 }

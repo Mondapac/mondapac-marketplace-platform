@@ -1709,7 +1709,8 @@ export class PrismaOrderRepository implements OrderRepository {
         id: sellerOrderId,
         deliveryAttention: expected,
         fulfilment: { in: ['to-ship', 'shipped'] },
-        cancelledAt: null,
+        // A courier may hold a delivery of a part cancelled meanwhile: an admin must see that.
+        ...(next === 'carrier-unknown' ? {} : { cancelledAt: null }),
       },
       data: { deliveryAttention: next },
     });

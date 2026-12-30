@@ -403,7 +403,10 @@ function meanwhile(
         now.epochMilliseconds < record.updatedAt.add({ hours: OVERLAP_HOURS }).epochMilliseconds));
   return stored
     ? { ...known, version: 0, overlap: null }
-    : { version: 0, valueId: null, state: none(reason, revisionOf(record)), overlap: null };
+    : {
+        ...{ version: 0, valueId: null, overlap: null },
+        state: { ...none(reason, revisionOf(record)), retrying: true },
+      };
 }
 
 const none = (

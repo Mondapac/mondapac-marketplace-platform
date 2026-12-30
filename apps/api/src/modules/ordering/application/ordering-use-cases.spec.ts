@@ -4691,25 +4691,31 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
           shipping.carrierBookings.set(a, ok('unknown'));
           await readyAndBook(order, SELLER_A);
           const partOf = () => orders.rows.get(order.id)!.sellerOrders.find((s) => s.id === a)!;
+          const attempt = { fleet: 'zoom2u', askedAt: '2026-12-30T01:00:00Z' };
           const check = () =>
             new AdminMarkDeliveryChecked(gate, { ...deps, audit }).execute(adminContext, {
               orderId: order.id,
               sellerOrderId: a,
               reason: 'not-booked',
+              attempt,
             });
 
           // Shipping out of reach, or a delivery that moves after all: the flag stays.
           shipping.clearAttemptAnswer = err({ code: 'shipping.carrier-unavailable' });
           expect(await check()).toEqual(err({ code: 'ordering.carrier-unavailable' }));
           shipping.clearAttemptAnswer = err({ code: 'shipping.rebook-not-allowed' });
-          expect(await check()).toEqual(err({ code: 'ordering.fulfilment-conflict' }));
+          expect(await check()).toEqual(err({ code: 'ordering.carrier-delivery-active' }));
+          // Another courier is the one to ask: it is named, and nothing changes.
+          const openTry = { fleet: 'uber_direct', askedAt: '2026-12-30T02:00:00Z' };
+          shipping.clearAttemptAnswer = err({ code: 'shipping.carrier-attempt-open', openTry });
+          expect(await check()).toEqual(err({ code: 'ordering.carrier-try-open', openTry }));
           expect(partOf().deliveryAttention).toBe('carrier-unknown');
           expect(audit.rows).toEqual([]);
 
           shipping.clearAttemptAnswer = ok('cleared');
           shipping.clearedAttempts.length = 0;
           expect(await check()).toEqual(ok({ sellerOrderId: a, reason: 'not-booked' }));
-          expect(shipping.clearedAttempts).toEqual([a]);
+          expect(shipping.clearedAttempts).toEqual([[a, attempt]]);
           expect(partOf().deliveryAttention).toBe('no-carrier');
           expect(audit.rows[0]).toMatchObject({
             before: { attention: 'carrier-unknown' },
@@ -4729,7 +4735,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
             });
           flagAs('cancel-unknown');
           expect(await check()).toMatchObject({ error: { code: 'validation.failed' } });
-          expect(shipping.clearedAttempts).toEqual([a]);
+          expect(shipping.clearedAttempts).toEqual([[a, attempt]]);
 
           // A cancelled part needs no courier: the flag only goes away.
           flagAs('carrier-unknown', { cancelledAt: T0 });

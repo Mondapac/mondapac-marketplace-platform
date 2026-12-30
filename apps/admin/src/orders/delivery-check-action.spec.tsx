@@ -103,6 +103,35 @@ describe('DeliveryCheckButton', () => {
     expect(call.mock.calls[0]![2]).toEqual({ reason: 'not-booked' });
   });
 
+  it('names the courier to ask, and confirms for that try only', async () => {
+    const open = (fleet: string, askedAt: string) => ({
+      ok: false as const,
+      failure: {
+        status: 409,
+        code: 'ordering.carrier-try-open',
+        details: { openTry: { fleet, askedAt } },
+      },
+    });
+    call
+      .mockResolvedValueOnce(open('zoom2u', '2026-12-30T01:00:00Z'))
+      .mockResolvedValueOnce(open('uber_direct', '2026-12-30T02:00:00Z'))
+      .mockResolvedValue({ ok: true, status: 200, body: {} });
+    show();
+    fireEvent.click(screen.getByRole('button', { name: /mark as checked/i }));
+    fireEvent.change(screen.getByRole('combobox'), { target: { value: 'not-booked' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as checked' }));
+    expect(await screen.findByText(/Zoom2u is the courier to ask/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Zoom2u has no booking' }));
+    // Another try took its place meanwhile: the admin is asked about that one.
+    fireEvent.click(await screen.findByRole('button', { name: /^Uber.* has no booking$/ }));
+    expect(await screen.findByText(/use Book another courier/i)).toBeTruthy();
+    expect(call.mock.calls.map((args) => args[2])).toEqual([
+      { reason: 'not-booked' },
+      { reason: 'not-booked', attempt: { fleet: 'zoom2u', askedAt: '2026-12-30T01:00:00Z' } },
+      { reason: 'not-booked', attempt: { fleet: 'uber_direct', askedAt: '2026-12-30T02:00:00Z' } },
+    ]);
+  });
+
   it('explains a conflict and keeps the dialog open', async () => {
     call.mockResolvedValue({
       ok: false,

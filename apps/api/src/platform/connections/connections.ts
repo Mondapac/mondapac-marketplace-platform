@@ -32,6 +32,8 @@ export type ConnectionState =
       readonly source: 'none';
       readonly revision: string;
       readonly reason: ConnectionOffReason;
+      /** Set while the store or the key service did not answer: asked again within seconds. */
+      readonly retrying?: true;
     };
 
 /**

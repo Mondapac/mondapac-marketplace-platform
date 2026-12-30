@@ -692,7 +692,9 @@ export class AdminOrdersController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'ordering.fulfilment-conflict (no flag an admin can check on this part, or a courier has it)',
+      'ordering.fulfilment-conflict (no flag an admin can check on this part), ' +
+      'ordering.carrier-delivery-active (a courier has it) or, for not-booked without the right ' +
+      '`attempt`, ordering.carrier-try-open (details.openTry: the courier to ask, and when it was tried)',
   })
   @ApiServiceUnavailableResponse({
     ...ERROR,
@@ -713,6 +715,7 @@ export class AdminOrdersController {
       orderId,
       sellerOrderId,
       reason: (body as Record<string, unknown>).reason,
+      attempt: (body as Record<string, unknown>).attempt,
     });
     this.log(
       'ordering.admin-mark-delivery-checked-route',
