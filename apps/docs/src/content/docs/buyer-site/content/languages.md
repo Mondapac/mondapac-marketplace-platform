@@ -7,6 +7,7 @@ sidebar:
 covers:
   - web:/account/settings
 sources:
+  - apps/api/src/modules/catalog/domain/food-vocabulary.ts
   - apps/web/src/i18n/**
   - apps/web/src/shell/language-picker.tsx
   - docs/modules/languages/notes.md
@@ -36,6 +37,8 @@ If a language is turned off, its buyers see English again and a short notice say
 | Information pages, menus, sliders | The text of a product label, such as ingredients and allergens |
 | Names of categories | What buyers write in reviews |
 | | Terms, Privacy and the other legal pages: always English |
+
+Names of allergens and diets show the translated word and the English word together, for example "شیر / Milk". A wrong word there can hurt somebody, and the pack uses the English one.
 
 For Arabic and Persian the whole page turns: the menu stands on the right. Prices, order numbers and phone numbers keep their direction. Digits and dates are written in the same way in every language.
 

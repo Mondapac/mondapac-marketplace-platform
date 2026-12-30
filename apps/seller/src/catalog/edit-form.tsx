@@ -15,6 +15,7 @@ import {
   useUnsavedChangesGuard,
   PageHeader,
   useProductTax,
+  withOriginalFoodNames,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
@@ -214,7 +215,11 @@ export function EditForm({
   });
   const { form } = product;
   const configurable = product.variantModel === 'options';
-  const attributeFields = form.fields.filter((field) => !field.isVariantOption);
+  // Allergens and diets carry their default-locale name in every card and dialog below.
+  const attributeFields = withOriginalFoodNames(
+    form.fields.filter((field) => !field.isVariantOption),
+    defaultLocale,
+  );
   // The locked Food facts group has its own card (DA3); the rest stay in the details card. A set
   // without the allergen list is not a food set (the API reads it so too): no card then.
   const foodSet = attributeFields.some((field) => field.code === FOOD_FIELDS.contains);

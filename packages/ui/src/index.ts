@@ -806,6 +806,7 @@ export {
   isFoodFactsField,
 } from './food-facts/food-facts-codes.ts';
 export { FOOD_FACTS_COPY, type FoodFactsCopy } from './food-facts/food-facts-copy.ts';
+export { withOriginalFoodNames } from './food-facts/food-names.ts';
 export {
   type FoodChange,
   type FoodValue,
