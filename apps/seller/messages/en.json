@@ -449,7 +449,7 @@
         "behind": "Behind pace: {rate}",
         "retry": "Try again"
       },
-      "points": "{value} pts"
+      "percentage-points": "{value} pts"
     },
     "get-ready": {
       "title": "Get ready to sell",

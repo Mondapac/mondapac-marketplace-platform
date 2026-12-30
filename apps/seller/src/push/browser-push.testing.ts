@@ -31,6 +31,10 @@ export function browserPush() {
     },
   };
   const registration = {
+    update: () => {
+      state.order.push('update');
+      return state.fails ? Promise.reject(new Error('503')) : Promise.resolve();
+    },
     pushManager: {
       getSubscription: () => Promise.resolve(state.subscription),
       subscribe: ({ applicationServerKey }: { applicationServerKey: string }) => {

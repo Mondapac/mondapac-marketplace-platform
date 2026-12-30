@@ -120,6 +120,15 @@ describe('parseDraft', () => {
     expect(JSON.stringify(result.error)).not.toContain('12.5');
   });
 
+  it('takes the joiners of Persian and Hindi in a name, but no other hidden character', () => {
+    const cashback = 'کش\u200Cبک ویژه';
+    const parsed = parseDraft(rawSale({ name: cashback }));
+    expect(parsed.ok && parsed.value.name).toBe(cashback);
+    for (const name of ['\u200C', ' \u200D \u200C', 'Sale\u202E', 'Sale\u2068', 'Sale\u200B']) {
+      expect(parseDraft(rawSale({ name }))).toMatchObject({ ok: false });
+    }
+  });
+
   it('refuses a body that is not an object and an over-long name', () => {
     expect(parseDraft([])).toEqual({ ok: false, error: [{ path: '', code: 'type' }] });
     const long = parseDraft(rawSale({ name: 'x'.repeat(121) }));

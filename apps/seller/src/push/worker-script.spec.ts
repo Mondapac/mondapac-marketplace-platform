@@ -2,9 +2,10 @@ import { runInNewContext } from 'node:vm';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import english from '../../messages/en.json';
 
-const panel = vi.hoisted(() => ({ messages: {} }));
+const panel = vi.hoisted((): { messages: object | null } => ({ messages: {} }));
 vi.mock('../i18n/panel-language.ts', () => ({
-  readPanelLanguage: () => Promise.resolve({ messages: panel.messages }),
+  memberPanelLanguage: () =>
+    Promise.resolve(panel.messages === null ? null : { messages: panel.messages }),
 }));
 
 import { GET } from '../../app/sw.js/route.ts';
@@ -78,6 +79,14 @@ describe('the service worker of phone notifications', () => {
     };
     const { push } = await start();
     expect((await push(message({}))).title).toBe('سفارش تازه');
+  });
+
+  it('is an error while the member is not known, so that the phone keeps the worker it has', async () => {
+    panel.messages = null;
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('');
   });
 
   it('always shows one, also for a message it does not know', async () => {

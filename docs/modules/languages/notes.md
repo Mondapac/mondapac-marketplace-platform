@@ -786,8 +786,12 @@ there: the picker and the guest's cookie follow the published list. See
   default time zone or language. Fixed here with a test.
 - **Texts outside the pages** (30 December 2026). The manifest is the route `app/manifest.webmanifest`: a browser asks for it
   without cookies, so the page's link names the language (`?lang=fa`) and the route reads only the public sign-in texts
-  (`panel.app`). The words of the service worker (`app/sw.js`) are private texts: they follow the session, and the browser
-  asks for the script again when a page opens. A new exclusive cashback is saved under the name of the language it is made in.
+  (`panel.app`). The words of the service worker (`app/sw.js`) are private texts: they follow the session, and
+  without one the route is an error, so that a phone keeps its words (docs/modules/notifications/web-push.md). A new exclusive cashback is saved under the name of the language it is made in;
+  the API takes the two joiners (U+200C, U+200D) in a promotion's name, which Persian and Hindi spelling needs.
+- **An unknown address** is the not-found page inside the panel (`app/(shell)/[...missing]`). A missing build file or
+  `/favicon.ico` never reaches it: `MISSING_FILES` in `next.config.ts` makes it a plain 404, else a tab open during a release
+  would get HTML for its old script and wait without end.
 - **Stays in English or in the language of the data**: the licence and details statements a seller ticks when submitting (legal words of the
   API, recorded by version) and the Seller terms themselves, which the submit page says in another language (FE-20261225-seller-panel-english-leftovers); what staff and sellers typed; names in the
   catalogue and certificate types without a translation of their own. Errors go by their code; no page prints the

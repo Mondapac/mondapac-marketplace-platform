@@ -120,6 +120,16 @@ describe('confirmHere', () => {
     expect(browser.subscription).not.toBeNull();
   });
 
+  it('asks for the worker again, and confirms the device also when that fails', async () => {
+    browser.subscribed(KEY);
+    window.localStorage.setItem(STORED, 'one');
+    api({ devices: [device('one')] });
+    browser.fails = true;
+    await confirmHere('csrf');
+    expect(browser.order).toEqual(['update']);
+    expect(calls()).toEqual([`GET ${PUSH_PATH}`, `POST ${PUSH_DEVICES_PATH}`]);
+  });
+
   it('ends a subscription that was turned off elsewhere or is another member’s, and never turns it on again', async () => {
     browser.subscribed(KEY);
     window.localStorage.setItem(STORED, 'gone');

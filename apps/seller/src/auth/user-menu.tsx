@@ -13,7 +13,7 @@ import { useRouter } from 'next/navigation';
 import { useState, useTransition } from 'react';
 import { callApi } from '../api/client.ts';
 import { forgetInvite } from '../referrals/invite-code.ts';
-import { forgetAtSignOut } from '../push/this-device.ts';
+import { forgetAtSignOut, renewWorkerHere } from '../push/this-device.ts';
 import { resolveZone } from '../price/zone-time.ts';
 
 /** The topbar's account menu: who is signed in, their own pages, the theme and sign-out. */
@@ -90,6 +90,8 @@ export function UserMenu({
       rememberLanguage(next);
       setChanged(true);
       startRefresh(() => router.refresh());
+      // Phone notifications of this device follow too.
+      void renewWorkerHere();
       return;
     }
     if (saved.failure.status === 401) {

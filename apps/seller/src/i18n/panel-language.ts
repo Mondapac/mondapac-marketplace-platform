@@ -74,6 +74,26 @@ export async function publicPanelLanguage(asked: string | null): Promise<PanelLa
   return shown(language, await languageSource().signIn(market, language, publicRead));
 }
 
+/**
+ * The signed-in member's own language, for a script their device keeps. Null when it cannot be told
+ * now (no session, or the texts could not be read): the device then keeps the words it has, where a
+ * page would be shown in English.
+ */
+export async function memberPanelLanguage(): Promise<PanelLanguage | null> {
+  const market = await marketOf();
+  const read = market === null ? null : await readSession();
+  if (market === null || read?.kind !== 'signed-in') return null;
+  const language = await ownLanguage(read.session.locale);
+  if (language === null) return inEnglish();
+  const messages = await languageSource().own(market, language, sessionRead);
+  if (messages === null && (await offeredLanguages()).includes(language)) return null;
+  return shown(language, messages);
+}
+
+/** A member's own language, else the one this browser chose; null is English. */
+const ownLanguage = async (own: string | null): Promise<string | null> =>
+  panelLanguageCode(own ?? (await cookies()).get(LANGUAGE_COOKIE)?.value);
+
 const inEnglish = (): PanelLanguage => ({
   language: PANEL_ENGLISH,
   locale: panelConfig().locale,
@@ -121,8 +141,7 @@ export const readPanelLanguage = cache(async (): Promise<PanelLanguage> => {
   const hasSession = jar.getAll().some((entry) => entry.name.startsWith('__Host-session-seller-'));
   const read = hasSession ? await readSession() : null;
   if (read?.kind === 'signed-in') {
-    const { locale } = read.session;
-    const own = locale === null ? chosen : panelLanguageCode(locale);
+    const own = await ownLanguage(read.session.locale);
     return own === null ? inEnglish() : shown(own, await source.own(market, own, sessionRead));
   }
   return publicPanelLanguage(chosen);

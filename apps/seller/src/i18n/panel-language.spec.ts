@@ -57,7 +57,7 @@ vi.mock('../server/session.ts', () => ({
 }));
 
 import { GET as manifest } from '../../app/manifest.webmanifest/route.ts';
-import { languageChoice, readPanelLanguage } from './panel-language.ts';
+import { languageChoice, memberPanelLanguage, readPanelLanguage } from './panel-language.ts';
 import { manifestPath } from './web-manifest.ts';
 
 const SESSION = '__Host-session-seller-AU=secret';
@@ -97,6 +97,29 @@ afterEach(() => {
 });
 
 const english = { language: 'en', locale: 'en-AU', preview: false };
+
+describe('memberPanelLanguage', () => {
+  it("is the member's own language, or English for a member without another", async () => {
+    Object.assign(state, { cookie: SESSION, locale: 'fa' });
+    expect(await memberPanelLanguage()).toMatchObject({ language: 'fa', locale: 'fa-AU' });
+    state.locale = 'en';
+    expect(await memberPanelLanguage()).toMatchObject(english);
+  });
+
+  it('is unknown without a live session, whatever this browser chose', async () => {
+    Object.assign(state, { cookie: `${SESSION}; mp-language=fa`, signedIn: false });
+    expect(await memberPanelLanguage()).toBeNull();
+    expect(state.fetch).not.toHaveBeenCalled();
+  });
+
+  it('is unknown when the texts cannot be read, and English when the panel no longer has them', async () => {
+    Object.assign(state, { cookie: SESSION, locale: 'fa' });
+    delete answers['languages/seller/panel-texts/fa'];
+    expect(await memberPanelLanguage()).toBeNull();
+    state.locale = 'ko';
+    expect(await memberPanelLanguage()).toMatchObject(english);
+  });
+});
 
 describe('readPanelLanguage', () => {
   it("is English in the Market's locale without a choice, and asks the API nothing", async () => {

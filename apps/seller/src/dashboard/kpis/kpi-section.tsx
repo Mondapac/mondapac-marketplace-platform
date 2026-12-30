@@ -116,7 +116,7 @@ function SalesCard({
         };
         if (kpis === null) return <KpiCard {...common} error={stalled} />;
         const delta = deltasOf(kpis.current, kpis.previous, t(`compared.${period}`), (value) =>
-          t('points', { value }),
+          t('percentage-points', { value }),
         );
         return (
           <KpiCard
@@ -162,7 +162,7 @@ function OrdersCard({
         };
         if (kpis === null) return <KpiCard {...common} error={stalled} />;
         const delta = deltasOf(kpis.current, kpis.previous, t(`compared.${period}`), (value) =>
-          t('points', { value }),
+          t('percentage-points', { value }),
         );
         return (
           <KpiCard

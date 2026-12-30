@@ -478,7 +478,9 @@ const isIn = <T extends string>(list: readonly T[], value: unknown): value is T 
 function plainName(value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const text = value.trim();
-  if (text.length === 0 || /\p{C}/u.test(text)) return null;
+  // The two joiners are part of the spelling of Persian and Hindi words; alone they are no name.
+  const seen = text.replace(/[\u200C\u200D]/gu, '').trim();
+  if (seen.length === 0 || /\p{C}/u.test(seen)) return null;
   return text;
 }
 
