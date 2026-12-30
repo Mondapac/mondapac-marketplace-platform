@@ -4,6 +4,12 @@ description: Set what a buyer and an invited friend get, watch the cost, and dec
 reviewed: 2026-12-30
 sidebar:
   order: 4
+offByDefault:
+  switch: Buyer referral
+  where: Marketing, Buyer referral, New invites
+  before:
+    - The tax adviser's answer on gifts and credit is recorded. Until then only a test can be published
+    - The rewards and the monthly budget are published
 covers:
   - admin:/buyer-referral
 sources:

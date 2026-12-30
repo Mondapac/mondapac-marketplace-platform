@@ -36,6 +36,12 @@ Most pages have these parts:
 | Worker | The same program as the API, but for events and timed jobs |
 | Ledger | A list of money rows. A row is never changed, only answered by a new one |
 | Read model | A copy made for fast lists. It can be built again at any time |
+| Unit of work | Everything a use case writes, saved together or not at all |
+| Migration | A file that changes the tables of the database, with a way back |
+| Idempotency key | A key sent with a call. The same key twice does the work once |
+| Correlation id | A number for one request. It finds all its lines in the log |
+| BFF | The own server of a panel or the site. It passes the calls of the browser on to the API |
+| Step-up | A fresh two-step code that an important admin change asks for |
 
 ## The full lists
 
