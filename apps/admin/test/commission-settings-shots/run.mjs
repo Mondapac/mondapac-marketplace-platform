@@ -145,7 +145,9 @@ for (const [name, variant, act] of shots) {
       scheme,
     );
     await page
-      .getByRole('heading', { name: /^(Commission and payouts|Commission|Payout terms|What changed)$/ })
+      .getByRole('heading', {
+        name: /^(Commission and payouts|Commission|Payout terms|What changed)$/,
+      })
       .waitFor();
     await act?.(page);
     await page.waitForTimeout(150);

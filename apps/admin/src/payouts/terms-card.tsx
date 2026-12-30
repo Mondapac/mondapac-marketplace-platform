@@ -61,7 +61,10 @@ export function PayoutTermsCard({
 
   /** Reads the terms again; false when that failed and the card still shows the old answers. */
   async function reload(): Promise<boolean> {
-    const fresh = await callApi<PayoutTerms>('GET', path);
+    const fresh = await callApi<PayoutTerms>(
+      'GET',
+      `commission-payouts/admin/sellers/${encodeURIComponent(terms.sellerId)}/payout-terms`,
+    );
     if (fresh.ok) setTerms(fresh.body);
     else if (fresh.failure.status === 401) window.location.assign('/session-ended');
     setOutdated(!fresh.ok);
