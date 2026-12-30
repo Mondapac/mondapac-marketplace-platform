@@ -9,6 +9,7 @@ export interface FixedTextFlags {
    * Flags the names that the load has just written in the language: `category:<slug>`, `attribute:<code>`,
    * `value:<attribute>/<value>`, `tag:<slug>` or `certificate:<code>`. Once per load, right after it: a later
    * call would flag again what a person has reviewed. `unknown`: no active entry with a name in the language.
+   * On `languages.conflict` nothing was written: call again, else the names stay without a flag.
    */
   flag(
     context: CallContext,
