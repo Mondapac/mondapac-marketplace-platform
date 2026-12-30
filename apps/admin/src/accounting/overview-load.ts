@@ -35,7 +35,9 @@ export function startAccountingOverview(session: AdminSession): OverviewSources 
     queues: startWidget<WorkQueueAnswer>(
       ADMIN_QUEUES.some(({ key, requires }) => isMoneyQueue(key) && keys.has(requires)),
       () => get(WORK_QUEUE_PATH),
-      ({ queues }) => Array.isArray(queues) && queues.some((queue) => isMoneyQueue(queue?.key)),
+      ({ queues }) =>
+        Array.isArray(queues) &&
+        (queues as WorkQueueAnswer['queues']).some(({ key }) => isMoneyQueue(key)),
     ),
     owed: owed && startWidget<OwedToSellers>(true, () => owed),
     nextRun:

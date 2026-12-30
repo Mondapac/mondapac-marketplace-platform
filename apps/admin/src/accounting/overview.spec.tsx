@@ -327,7 +327,9 @@ describe('the reads of the accounting Overview', () => {
   const session = (...permissionKeys: string[]) => ({ permissionKeys }) as unknown as AdminSession;
   const settle = async (sources: OverviewSources) =>
     Object.fromEntries(
-      await Promise.all(Object.entries(sources).map(async ([id, read]) => [id, await read])),
+      await Promise.all(
+        Object.entries(sources).map(async ([id, read]) => [id, (await read) as unknown] as const),
+      ),
     ) as Record<keyof OverviewSources, unknown>;
   const asked = () => (mocks.get.mock.calls as [string][]).map(([path]) => path).sort();
 

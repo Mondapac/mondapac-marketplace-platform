@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { Prisma } from '../../src/generated/prisma/client';
-import {
-  heldRows,
-  type BlockedReason,
-} from '../../src/modules/commission-payouts/domain/held-money';
+import { heldRows } from '../../src/modules/commission-payouts/domain/held-money';
 import { LEDGER_KINDS, type LedgerKind } from '../../src/modules/commission-payouts/domain/ledger';
 import {
   isBlocked,
@@ -104,7 +100,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
             occurredAt: at(NOW),
             recordedAt: at(NOW),
             ...over,
-          } as Prisma.CommissionPayoutsLedgerEntryUncheckedCreateInput,
+          },
         }),
       );
     }
@@ -221,7 +217,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
           stateChangedAt: at(NOW),
           version: 1,
           ...over,
-        } as Prisma.CommissionPayoutsPayoutUncheckedCreateInput,
+        },
       });
       await tx.commissionPayoutsPayoutItem.createMany({
         data: items.map(([sellerOrderId, amountMinor]) => ({
@@ -342,7 +338,7 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s (database)',
       const shown = (kind: 'held' | 'blocked') =>
         heldRows({
           holds,
-          blocked: blocked as { sellerId: Id<'Seller'>; reason: BlockedReason }[],
+          blocked: blocked,
           sellers: new Map([[this.id, money]]),
           orders: new Map(),
           now: NOW,

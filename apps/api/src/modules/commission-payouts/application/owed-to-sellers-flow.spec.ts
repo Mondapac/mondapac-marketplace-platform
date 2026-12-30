@@ -1,5 +1,5 @@
-import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { MarketContext } from '@mondapac/shared-kernel';
+import { ok } from '@mondapac/shared-kernel';
+import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 import {
   AHEAD_NOW,
   aheadContext,
@@ -45,7 +45,11 @@ describe.each(TEST_MARKETS)('the money owed to sellers in market %s', (code) => 
     ];
     const deps = {
       unitOfWork: {
-        run: (_market: MarketContext, work: () => Promise<unknown>, options?: UnitOfWorkOptions) => {
+        run: (
+          _market: MarketContext,
+          work: () => Promise<unknown>,
+          options?: UnitOfWorkOptions,
+        ) => {
           units.push(options);
           return work();
         },

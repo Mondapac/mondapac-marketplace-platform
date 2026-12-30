@@ -1,7 +1,7 @@
 ---
 title: Payment disputes
 description: Follow the disputed payments of your market, collect the evidence and save it as one PDF for the bank.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/disputes
   - admin:/disputes/[disputeId]

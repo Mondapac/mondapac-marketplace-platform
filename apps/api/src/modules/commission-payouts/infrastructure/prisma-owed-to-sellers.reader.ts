@@ -13,7 +13,7 @@ export class PrismaOwedToSellersReader implements OwedToSellersReader {
       currency,
       now: now.toString(),
     });
-    return rows.map(({ nextSlotAt, sellerId: _sellerId, ...row }): SellerBooks => ({
+    return rows.map(({ nextSlotAt, ...row }): SellerBooks => ({
       ...row,
       nextSlotAt: Temporal.Instant.fromEpochMilliseconds(nextSlotAt.getTime()),
     }));
