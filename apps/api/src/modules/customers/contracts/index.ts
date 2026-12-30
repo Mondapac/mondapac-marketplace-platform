@@ -57,3 +57,7 @@ export {
   CUSTOMERS_WORK_QUEUE_FACADE,
   type CustomersWorkQueueFacade,
 } from './customers-work-queue.facade';
+export {
+  CUSTOMERS_PERSONAL_DATA_REVEAL_FACADE,
+  type CustomersPersonalDataRevealFacade,
+} from './personal-data-reveal.facade';

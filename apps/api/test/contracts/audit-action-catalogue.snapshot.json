@@ -2143,6 +2143,54 @@
     }
   },
   {
+    "action": "commission-payouts.dispute.evidence-open",
+    "targetType": "commission-payouts.dispute-case",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "orderId": "id",
+      "withBuyer": "boolean"
+    }
+  },
+  {
+    "action": "commission-payouts.dispute.note-add",
+    "targetType": "commission-payouts.dispute-case",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "kind": "enumOf(note|seller-answer)",
+      "length": "integer",
+      "noteId": "id",
+      "sellerOrderId": "optional(id)"
+    }
+  },
+  {
+    "action": "commission-payouts.dispute.owner-change",
+    "targetType": "commission-payouts.dispute-case",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": {
+      "ownerAccountId": "optional(id)"
+    },
+    "after": {
+      "ownerAccountId": "optional(id)"
+    }
+  },
+  {
+    "action": "commission-payouts.dispute.seller-remind",
+    "targetType": "commission-payouts.dispute-case",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "reminderId": "id",
+      "sellerId": "id",
+      "sellerOrderId": "id"
+    }
+  },
+  {
     "action": "commission-payouts.market-commission.cancel",
     "targetType": "commission-payouts.market-commission-version",
     "targetId": "id",

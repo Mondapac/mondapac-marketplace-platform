@@ -8,6 +8,7 @@ import type {
 import type { SendSellerOrderDisputedMail } from '../../application/use-cases/send-seller-order-disputed-mail.use-case';
 import {
   disputeNoticeSubscriptions,
+  SELLER_ORDER_DISPUTE_REMINDER_NOTICE_SUBSCRIBER,
   SELLER_ORDER_DISPUTED_MAIL_SUBSCRIBER,
   SELLER_ORDER_DISPUTED_NOTICE_SUBSCRIBER,
 } from './dispute-notice.subscriptions';
@@ -50,7 +51,11 @@ describe('seller-order-disputed subscriptions', () => {
   it('subscribes once per handler, under the names of the inbox', () => {
     const { all } = subscriptions();
     expect(all.map((item) => item.name).sort()).toEqual(
-      [SELLER_ORDER_DISPUTED_NOTICE_SUBSCRIBER, SELLER_ORDER_DISPUTED_MAIL_SUBSCRIBER].sort(),
+      [
+        SELLER_ORDER_DISPUTED_NOTICE_SUBSCRIBER,
+        SELLER_ORDER_DISPUTED_MAIL_SUBSCRIBER,
+        SELLER_ORDER_DISPUTE_REMINDER_NOTICE_SUBSCRIBER,
+      ].sort(),
     );
   });
 
@@ -71,6 +76,24 @@ describe('seller-order-disputed subscriptions', () => {
     expect(JSON.stringify(notices)).not.toContain(IDS.disputeId);
   });
 
+  it('turns an admin’s reminder into one more notice, and no mail', async () => {
+    const { mails, notices, named } = subscriptions();
+    await named(SELLER_ORDER_DISPUTE_REMINDER_NOTICE_SUBSCRIBER).handle(
+      { payload: IDS } as never,
+      delivery,
+      context,
+    );
+    expect(notices.map((n) => n.item)).toEqual([
+      {
+        kind: 'seller.order-dispute-reminder',
+        owner: { by: 'seller', sellerId: IDS.sellerId },
+        params: { sellerOrderId: IDS.sellerOrderId, orderId: IDS.orderId },
+      },
+    ]);
+    expect(JSON.stringify(notices)).not.toContain(IDS.disputeId);
+    expect(mails).toEqual([]);
+  });
+
   it('sends the mail for the order and seller of the event', async () => {
     const { mails, named } = subscriptions();
     await named(SELLER_ORDER_DISPUTED_MAIL_SUBSCRIBER).handle(
@@ -84,6 +107,7 @@ describe('seller-order-disputed subscriptions', () => {
   it('throws a refusal, so that the delivery is retried', async () => {
     const { named } = subscriptions({ ok: false, error: { code: 'notices.try-again' } });
     for (const name of [
+      SELLER_ORDER_DISPUTE_REMINDER_NOTICE_SUBSCRIBER,
       SELLER_ORDER_DISPUTED_NOTICE_SUBSCRIBER,
       SELLER_ORDER_DISPUTED_MAIL_SUBSCRIBER,
     ]) {

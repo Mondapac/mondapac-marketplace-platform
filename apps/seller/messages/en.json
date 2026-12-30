@@ -6119,6 +6119,8 @@
     "kind": {
       "order-paid": "<strong>New order</strong> with {items, plural, one {# item} other {# items}} is paid and ready to ship",
       "order-answer-soon": "<strong>Answer soon</strong>: a new order is still waiting for you to accept or reject it",
+      "order-disputed": "A buyer <strong>disputed the payment</strong> of an order with their bank. The money is on hold. Contact us about this order",
+      "order-dispute-reminder": "Reminder: <strong>we need your answer</strong> about a disputed payment. Contact us about this order",
       "order-paid-by": "<strong>New order</strong> from <strong>{name}</strong> with {items, plural, one {# item} other {# items}} is paid and ready to ship",
       "low-stock": "{left, plural, =0 {<strong>Out of stock</strong>: an offer has no units left} one {<strong>Low stock</strong>: # unit left of an offer} other {<strong>Low stock</strong>: # units left of an offer}}",
       "certificate-decided": "{outcome, select, approved {Your <strong>certificate</strong> was approved} changes_requested {Your <strong>certificate</strong> needs changes} declined {Your <strong>certificate</strong> was declined} other {Your <strong>certificate</strong> was reviewed}}",

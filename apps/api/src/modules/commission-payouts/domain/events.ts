@@ -21,6 +21,22 @@ export const SellerOrderDisputed = defineEvent({
 });
 
 /**
+ * An admin reminded a seller to help with a disputed seller order (accounting PR 3.1): the seller gets
+ * one more notice in its panel, no mail. Ids only. The aggregate is the reminder (version 1).
+ */
+export const SellerOrderDisputeReminded = defineEvent({
+  type: 'commission-payouts.seller-order-dispute-reminded.v1',
+  aggregateType: 'dispute-reminder',
+  payload: {
+    reminderId: eventField.id(),
+    sellerOrderId: eventField.id(),
+    sellerId: eventField.id(),
+    orderId: eventField.id(),
+    disputeId: eventField.id(),
+  },
+});
+
+/**
  * An admin set or removed a seller's own payout terms (package 6d, carried over from 6b). One event
  * per change; the aggregate is the change itself (a fresh id, version 1), so a seller can have any
  * number of them. Ids only: no schedule, minimum or approval mode reaches the event, and a
@@ -128,6 +144,7 @@ export const SellerSettingDecided = defineEvent({
 /** Every event type commission-payouts publishes, registered with the event catalogue at boot. */
 export const COMMISSION_PAYOUTS_EVENTS: readonly EventDefinition[] = [
   SellerOrderDisputed,
+  SellerOrderDisputeReminded,
   SellerOrderDisputeDecided,
   PayoutTermsChanged,
   SellerReinstatedHoldRemains,

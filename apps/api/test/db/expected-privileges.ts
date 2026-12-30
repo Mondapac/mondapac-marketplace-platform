@@ -993,6 +993,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       ],
     },
     'commission_payouts.dispute_decisions': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.dispute_notes': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    'commission_payouts.dispute_owners': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['changed_at', 'changed_by', 'owner_account_id', 'version'],
+    },
+    'commission_payouts.dispute_reminders': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     // Package 6d: a payout is inserted and moves through its states (a guard trigger allows the
     // transitions of the state machine and nothing else); an item is inserted and released once; a
@@ -2798,6 +2804,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'ordering.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Phase 6 package 1: the order emails. Ordering writes `ordering.order-paid.v1` (the relay marks
     // it published); notifications records each event it handled, once per handler.
+    'notifications.buyer_order_mails': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'notifications.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // Email texts PR 0.2 (ADR-0075): the module's own events; the edited texts, whose mail and state
     // never change and whose row is never deleted; and their append-only history.

@@ -655,6 +655,17 @@
     }
   },
   {
+    "type": "commission-payouts.seller-order-dispute-reminded.v1",
+    "aggregateType": "dispute-reminder",
+    "fields": {
+      "reminderId": "id",
+      "sellerOrderId": "id",
+      "sellerId": "id",
+      "orderId": "id",
+      "disputeId": "id"
+    }
+  },
+  {
     "type": "commission-payouts.seller-order-disputed.v1",
     "aggregateType": "seller-order",
     "fields": {

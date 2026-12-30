@@ -1168,6 +1168,11 @@
     "rule": "system"
   },
   {
+    "name": "customers.count-personal-data-reveal",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
+  },
+  {
     "name": "customers.create-address",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
@@ -1662,6 +1667,11 @@
   {
     "name": "identity.dismiss-one-tap",
     "rule": "anonymous"
+  },
+  {
+    "name": "identity.dispute-case-admins",
+    "rule": "own-resources",
+    "whenSellerNotApproved": "deny"
   },
   {
     "name": "identity.end-all-customer-sessions",

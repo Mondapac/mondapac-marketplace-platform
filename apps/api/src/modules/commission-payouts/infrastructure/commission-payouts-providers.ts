@@ -150,6 +150,11 @@ import {
   type SellerBusinessRecheckReader,
 } from '../../sellers/contracts/seller-business-recheck.contract';
 import { PrismaDisputeRepository } from './prisma-dispute.repository';
+import { PrismaDisputeCaseWorkRepository } from './prisma-dispute-case-work.repository';
+import {
+  DISPUTE_CASE_WORK_REPOSITORY,
+  type DisputeCaseWorkRepository,
+} from '../application/ports/dispute-case-work.repository';
 import { SellersSellerNames } from './sellers-seller-names';
 import {
   ADVISER_TOPICS_FACADE,
@@ -279,6 +284,12 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     provide: DISPUTE_REPOSITORY,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): DisputeRepository => new PrismaDisputeRepository(prisma),
+  },
+  {
+    provide: DISPUTE_CASE_WORK_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): DisputeCaseWorkRepository =>
+      new PrismaDisputeCaseWorkRepository(prisma),
   },
   {
     provide: SELLER_NAMES,

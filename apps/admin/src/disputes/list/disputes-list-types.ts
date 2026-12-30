@@ -48,7 +48,7 @@ export interface DisputeListPage {
   readonly searchCapped: boolean;
 }
 
-export const FILTER_FIELDS = ['status', 'money', 'evidenceDue', 'opened'] as const;
+export const FILTER_FIELDS = ['status', 'money', 'evidenceDue', 'owner', 'opened'] as const;
 export type FilterField = (typeof FILTER_FIELDS)[number];
 
 /** Stripe's status of a case (the API's `status`). */
@@ -81,11 +81,16 @@ const DUE_HOURS: Readonly<Record<DuePreset, number>> = {
 export const dueBeforeOf = (preset: DuePreset, now: Date): string =>
   new Date(now.getTime() + DUE_HOURS[preset] * 3_600_000).toISOString();
 
+/** Who looks after the case (the API's `owner`): the admin who asks, or nobody. */
+export const OWNERS = ['me', 'none'] as const;
+export type OwnerFilter = (typeof OWNERS)[number];
+
 /** The conditions of the filter panel; each is one value. */
 export interface Filters {
   readonly status?: StatusFilter;
   readonly money?: MoneyFilter;
   readonly evidenceDue?: DuePreset;
+  readonly owner?: OwnerFilter;
   readonly opened?: DatePreset;
 }
 
@@ -99,11 +104,13 @@ export function filtersOf(values: Readonly<Record<string, string | undefined>>):
   const status = pick(STATUSES, values['status']);
   const money = pick(MONEY_STATES, values['money']);
   const evidenceDue = pick(DUE_PRESETS, values['evidenceDue']);
+  const owner = pick(OWNERS, values['owner']);
   const opened = values['opened'];
   return {
     ...(status === undefined ? {} : { status }),
     ...(money === undefined ? {} : { money }),
     ...(evidenceDue === undefined ? {} : { evidenceDue }),
+    ...(owner === undefined ? {} : { owner }),
     ...(isDatePreset(opened) ? { opened } : {}),
   };
 }

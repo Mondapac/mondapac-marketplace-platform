@@ -489,6 +489,22 @@ No foreign key and no index beside the key: it is read and written by key. No DE
 owner too. The down drops the table: the next run writes it again, and only the pause and alert times are lost. Roll
 the code back first. The older code does not know a slot that opened again: that seller is paid at the next slot.
 
+### 3.20 `dispute_owners`, `dispute_notes`, `dispute_reminders` (accounting PR 3.1; migration 20261225193000)
+- **`dispute_owners`**: PK `(market_id, dispute_id)`; `owner_account_id` null once removed, `version` for optimistic saves, who and when.
+  The only one of the three that is updated. Index `(market_id, owner_account_id)` for the owner filter of the list.
+- **`dispute_notes`**: insert-only. `kind` is `note` or `seller-answer`; a CHECK ties a seller order to an answer and none to a note.
+  `body_ciphertext` is sealed under the buyer's subject key, and a CHECK of its shape refuses a text in clear. The erasure of the buyer
+  destroys the key, so the text is gone while the row, its author and its time stay.
+- **`dispute_reminders`**: insert-only; the latest row of a seller order gives the 24-hour wait, read and written under a lock on the case.
+- All three have a foreign key to `dispute_cases`, so a plain `TRUNCATE` of the cases is refused.
+- In the same migration `notifications.buyer_order_mails`: one row per order email handed to the mail provider (event id, order, seller
+  order, kind, instant; no address and no text), written in the same `runOnce` as the send. Older orders have no rows.
+- `buyer_order_mails` refuses an update for every role; only its owner role can delete, for a later clean-up. About 235 bytes a mail with
+  its indexes, so 2.4 GB for 10 million. It has no retention period yet (`FE-20261227-buyer-order-mails-retention`).
+- The totals read closed cases without an index on `closed_at`: 15 ms at 100,000 cases. Add a partial `(market_id, closed_at) WHERE closed`
+  when a Market comes near that.
+- The migration back is refused once any of the four tables has a row.
+
 ## 4. What is never stored
 
 | Never in the `commission_payouts` schema | Instead |
@@ -496,7 +512,7 @@ the code back first. The older code does not know a slot that opened again: that
 | Seller or customer names, emails, addresses, phone numbers | Ids only; the BFF composes names (PD12) |
 | Bank details, connected-account refs, provider refs | `payments` (ids only: `transferExecutionId`, `bankPayoutId`, fee and dispute ids) |
 | Seller tax numbers (ABN) | `sellers` / `ordering` invoices; only the issuer's own number on statements |
-| Free text, notes | Reason codes (W9) |
+| Free text, notes | Reason codes (W9). One exception: `dispute_notes` (3.20), sealed under the buyer's subject key |
 | A balance column or editable balance | Aggregation over `journal_entries` (PD2) |
 | An `eligible` flag | Derived from `eligible_at`, holds and state (D 4.5) |
 | Amounts in events | Facades and C-P's HTTP reads (Ali A-3) |
