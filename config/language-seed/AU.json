@@ -12,7 +12,19 @@
     "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only.",
     "beforeLegalPages": "On 2026-12-30T14:22:52Z the owner chose the option «همین حالا منتشر شود» on a card that asked whether the site's languages go live before the legal pages. The words are the option's label, he did not type them. The legal pages stay in English and unsigned."
   },
-  "releaseCheck": null,
+  "releaseCheck": {
+    "name": "release-check-2026-12-30",
+    "at": "2026-12-30T15:49:36Z",
+    "how": "No person opened these pages. The AI that built this opened the main pages in a build container with trial data and these texts: 15 pages of the seller panel in Persian, Arabic, Chinese and Hindi, and 16 pages of the admin panel in Persian and Arabic, in desktop width, and a few of them in phone width. An AI reviewer in the UI/UX role looked at the pictures and found nothing that stops the release. Words with a wrong meaning that the pictures showed were corrected in all four languages after that, and only some of the corrected pages were pictured again. What was left is in the register as FE-20261230-starting-languages-panel-looks and FE-20261230-starting-languages-release-check.",
+    "panels": [
+      { "language": "fa", "surface": "seller-panel" },
+      { "language": "ar", "surface": "seller-panel" },
+      { "language": "zh", "surface": "seller-panel" },
+      { "language": "hi", "surface": "seller-panel" },
+      { "language": "fa", "surface": "admin-panel" },
+      { "language": "ar", "surface": "admin-panel" }
+    ]
+  },
   "languages": [
     {
       "language": "fa",
