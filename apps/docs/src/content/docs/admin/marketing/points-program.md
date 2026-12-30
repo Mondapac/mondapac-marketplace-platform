@@ -97,5 +97,5 @@ A free delivery costs Mondapac more than before. Sara selects **Change** in the 
 | "Give the points a name first." | Nothing is published without a name | Select **Set the name** |
 | "Check the marked fields." | A value is missing or outside a limit | Correct the marked field, or change the limit |
 | "You asked for this change, so another Platform Administrator has to approve it." | Nobody approves their own request | Ask another Platform Administrator |
-| "The lowest value must stay below the highest value" | The month of one buyer would pass the month of one admin or the most in one correction | Choose another value, or raise the other limit first |
+| "This clashes with another limit here" | The month of one buyer would pass the month of one admin or the most in one correction | Choose another value, or raise the other limit first |
 | "The limits and times could not be loaded." | The values could not be read. The page never shows a guess | Select **Load again** |

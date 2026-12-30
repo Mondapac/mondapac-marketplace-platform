@@ -44342,7 +44342,7 @@
       "setting": {
         "max-reward": {
           "name": "Highest money value of one reward",
-          "help": "Checked when the program is published. Rewards buyers have now stay, but the next version of the program cannot have a higher one."
+          "help": "Checked when the program is published. Rewards buyers have now stay, but the next version of the program cannot include a reward worth more than this limit."
         },
         "max-return": {
           "name": "Largest share of a purchase points can give back",
@@ -47246,7 +47246,7 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
+      "order": "This clashes with another limit here, now or after a change that waits. Check the notes under each limit. Nothing was saved.",
       "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
       "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",
