@@ -11,7 +11,7 @@ import type {
 /**
  * One settlement of all the credit a customer had left, as an admin asked for it
  * (`wallet.credit_settlement_requests`). A settlement that was carried out has the same id in
- * `wallet.credit_settlements`, which its journals name. A take-back of a wrong admin credit is one too
+ * `wallet.credit_settlements`, which its journals name. A take-back of a given credit is one too
  * (`kind`): its amount is `promoMinor`, and its journal bears the key of `takeBackKeyOf`.
  */
 export interface SettlementRequestRecord {
@@ -26,8 +26,12 @@ export interface SettlementRequestRecord {
   /** Null only for a take-back without one. */
   readonly ticketRef: string | null;
   readonly kind: SettlementKind;
-  /** The credit a take-back takes from, and why; both null for a settlement. */
+  /**
+   * The credit a take-back takes from: an admin's by its request, a promotion's by the journal of its
+   * grant. Exactly one of the two, and why; all null for a settlement.
+   */
   readonly creditRequestId: Id<'WalletCreditRequest'> | null;
+  readonly grantJournalId: Id<'WalletJournal'> | null;
   readonly takeBackReason: TakeBackReason | null;
   readonly status: SettlementStatus;
   /** Null exactly when it was settled at once. */
@@ -43,6 +47,11 @@ export interface SettlementRequestRecord {
   readonly idempotencyKey: string;
   readonly fingerprint: string;
 }
+
+/** What names the credit of a take-back: see {@link SettlementRequestRecord.creditRequestId}. */
+export type TakeBackSource =
+  | { readonly creditRequestId: Id<'WalletCreditRequest'>; readonly grantJournalId: null }
+  | { readonly creditRequestId: null; readonly grantJournalId: Id<'WalletJournal'> };
 
 export interface SettlementDecision {
   readonly status: 'approved' | 'rejected' | 'expired';
@@ -75,7 +84,7 @@ export interface CreditSettlementRepository {
   /** Both parts of what the admin settled, or asked to settle, that day. */
   countedOnDay(market: MarketContext, admin: Id<'Account'>, localDay: string): Promise<bigint>;
   /** What was taken back of this credit so far; a pending request does not count. */
-  takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>): Promise<bigint>;
+  takenBack(market: MarketContext, source: TakeBackSource): Promise<bigint>;
   /** A new row: `settled` or `pending`. */
   create(market: MarketContext, request: SettlementRequestRecord): Promise<void>;
   /** Decides a pending row; false when it is no longer pending. */

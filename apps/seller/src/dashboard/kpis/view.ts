@@ -47,22 +47,26 @@ export function changeOf(
   };
 }
 
+/** Writes a number of percentage points with its unit ("+1.2 pts"), in the page's language. */
+export type PointsText = (figure: string) => string;
+
 /** The change of a rate in percentage points ("+1.2 pts"); `n/a` when either period has no rate. */
 export function pointsChange(
   current: number | null,
   previous: number | null,
   rule: Sentiment,
   comparedWith: string,
+  points: PointsText,
   previousBase: number = MIN_BASE_ORDERS,
 ): StatDeltaProps {
   if (current === null || previous === null || previousBase < MIN_BASE_ORDERS) {
     return { ...flat('neutral', 'n/a'), comparedWith };
   }
   const diff = current - previous;
-  if (Math.abs(diff) < 5) return { ...flat('neutral', '0.0 pts'), comparedWith };
+  if (Math.abs(diff) < 5) return { ...flat('neutral', points('0.0')), comparedWith };
   const rise = diff > 0;
   return {
-    value: `${rise ? '+' : '-'}${(Math.abs(diff) / 100).toFixed(1)} pts`,
+    value: points(`${rise ? '+' : '-'}${(Math.abs(diff) / 100).toFixed(1)}`),
     direction: rise ? 'up' : 'down',
     sentiment: judge(rise, rule),
     comparedWith,
@@ -92,6 +96,7 @@ export function deltasOf(
   current: KpiTotals,
   previous: KpiTotals,
   comparedWith: string,
+  points: PointsText,
 ): CardDeltas {
   const base = previous.orders;
   return {
@@ -128,6 +133,7 @@ export function deltasOf(
       previous.refundRateBps,
       'lower-is-better',
       comparedWith,
+      points,
       base,
     ),
     onTime: pointsChange(
@@ -135,6 +141,7 @@ export function deltasOf(
       previous.shippedOnTimeBps,
       'higher-is-better',
       comparedWith,
+      points,
       previous.ordersShipped,
     ),
     units: changeOf(

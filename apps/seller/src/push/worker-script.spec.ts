@@ -1,6 +1,18 @@
 import { runInNewContext } from 'node:vm';
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import english from '../../messages/en.json';
+
+const panel = vi.hoisted((): { messages: object | null } => ({ messages: {} }));
+vi.mock('../i18n/panel-language.ts', () => ({
+  memberPanelLanguage: () =>
+    Promise.resolve(panel.messages === null ? null : { messages: panel.messages }),
+}));
+
 import { GET } from '../../app/sw.js/route.ts';
+
+beforeEach(() => {
+  panel.messages = english;
+});
 
 type Handler = (event: Record<string, unknown>) => void;
 
@@ -9,7 +21,7 @@ async function start(tabs: readonly { url: string; focus: () => void }[] = []) {
   const handlers = new Map<string, Handler>();
   const showNotification = vi.fn(() => Promise.resolve());
   const openWindow = vi.fn(() => Promise.resolve());
-  const response = GET();
+  const response = await GET();
   const script = await response.text();
   runInNewContext(script, {
     URL,
@@ -60,6 +72,23 @@ describe('the service worker of phone notifications', () => {
     });
   });
 
+  it('speaks the language of the member who turned it on', async () => {
+    const words = english.push.worker;
+    panel.messages = {
+      push: { worker: { ...words, 'new-order': { ...words['new-order'], title: 'سفارش تازه' } } },
+    };
+    const { push } = await start();
+    expect((await push(message({}))).title).toBe('سفارش تازه');
+  });
+
+  it('is an error while the member is not known, so that the phone keeps the worker it has', async () => {
+    panel.messages = null;
+    const response = await GET();
+    expect(response.status).toBe(503);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+    expect(await response.text()).toBe('');
+  });
+
   it('always shows one, also for a message it does not know', async () => {
     const { push } = await start();
     for (const strange of [
@@ -94,7 +123,7 @@ describe('the service worker of phone notifications', () => {
   it('is a script that is asked for again each time, and never handles a request', async () => {
     const { response, handlers, script } = await start();
     expect(response.headers.get('content-type')).toMatch(/^text\/javascript/);
-    expect(response.headers.get('cache-control')).toBe('no-cache');
+    expect(response.headers.get('cache-control')).toBe('private, no-cache');
     expect([...handlers.keys()].sort()).toEqual(['install', 'notificationclick', 'push']);
     expect(script).not.toMatch(/fetch|caches|importScripts/);
   });

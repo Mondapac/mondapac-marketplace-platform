@@ -56,7 +56,11 @@ describe('turnOnHere', () => {
   it('asks for permission first, subscribes with the key and tells the API only what it takes', async () => {
     api();
     expect(await turnOnHere(KEY, 'csrf')).toEqual({ kind: 'on', device: device('one', true) });
-    expect(browser.order).toEqual(['permission', 'register /sw.js none', 'subscribe AQID']);
+    expect(browser.order.slice(0, 3)).toEqual([
+      'permission',
+      'register /sw.js none',
+      'subscribe AQID',
+    ]);
     expect(call).toHaveBeenCalledExactlyOnceWith(
       'POST',
       PUSH_DEVICES_PATH,
@@ -64,6 +68,8 @@ describe('turnOnHere', () => {
       'csrf',
     );
     expect(deviceIdHere()).toBe('one');
+    // The worker may be one of the member before: it is asked for again.
+    await vi.waitFor(() => expect(browser.order.at(-1)).toBe('update'));
   });
 
   it('stops at a refused or closed question', async () => {
@@ -118,6 +124,25 @@ describe('confirmHere', () => {
     await confirmHere('csrf');
     expect(calls()).toEqual([`GET ${PUSH_PATH}`, `POST ${PUSH_DEVICES_PATH}`]);
     expect(browser.subscription).not.toBeNull();
+  });
+
+  it('asks for the worker again, and confirms the device also when that fails', async () => {
+    browser.subscribed(KEY);
+    window.localStorage.setItem(STORED, 'one');
+    api({ devices: [device('one')] });
+    browser.fails = true;
+    await confirmHere('csrf');
+    expect(browser.order).toEqual(['update']);
+    expect(calls()).toEqual([`GET ${PUSH_PATH}`, `POST ${PUSH_DEVICES_PATH}`]);
+  });
+
+  it('does not wait for the worker', async () => {
+    browser.subscribed(KEY);
+    window.localStorage.setItem(STORED, 'one');
+    api({ devices: [device('one')] });
+    browser.hangs = true;
+    await confirmHere('csrf');
+    expect(calls()).toContain(`POST ${PUSH_DEVICES_PATH}`);
   });
 
   it('ends a subscription that was turned off elsewhere or is another member’s, and never turns it on again', async () => {

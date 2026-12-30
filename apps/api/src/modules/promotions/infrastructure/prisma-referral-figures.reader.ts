@@ -34,21 +34,28 @@ export class PrismaReferralFiguresReader implements ReferralFiguresReader {
   }
 
   async sumCredits(market: MarketContext, { window, currency }: DiscountCostRequest) {
-    // Only refunds of a cashback take a credit back, so a reward is never less than it was.
-    const { _count: count, _sum: sum } = await this.prisma
-      .tx(market)
-      .promotionsCreditIssuance.aggregate({
-        where: {
-          marketId: market.marketId,
-          kind: { in: ['REFERRER_REWARD', 'REFEREE_REWARD'] },
-          status: { in: ['PENDING', 'GRANTED'] },
-          currency,
-          createdAt: within(window),
-        },
-        _count: { _all: true },
-        _sum: { amountMinor: true },
-      });
-    return { count: count._all, amount: sum.amountMinor ?? 0n };
+    const tx = this.prisma.tx(market);
+    const where = {
+      marketId: market.marketId,
+      kind: { in: ['REFERRER_REWARD', 'REFEREE_REWARD'] },
+      status: { in: ['PENDING', 'GRANTED'] },
+      currency,
+      createdAt: within(window),
+    };
+    const { _count: count, _sum: sum } = await tx.promotionsCreditIssuance.aggregate({
+      where,
+      _count: { _all: true },
+      _sum: { amountMinor: true },
+    });
+    // What an admin took back after misuse was not a cost.
+    const { _sum: takenBack } = await tx.promotionsCreditClawback.aggregate({
+      where: { marketId: market.marketId, status: 'DONE', credit: { is: where } },
+      _sum: { clawedMinor: true },
+    });
+    return {
+      count: count._all,
+      amount: (sum.amountMinor ?? 0n) - (takenBack.clawedMinor ?? 0n),
+    };
   }
 
   inviteCouponUses(market: MarketContext, request: DiscountCostRequest) {

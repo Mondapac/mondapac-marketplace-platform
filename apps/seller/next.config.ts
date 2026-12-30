@@ -30,6 +30,12 @@ export const settingsRedirects = [
   { source: '/account-setup/web-address', destination: '/account-setup/store' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
+// Asked for only after the files that exist, and before the page for unknown addresses.
+export const MISSING_FILES = [
+  { source: '/_next/:path*', destination: '/missing-file' },
+  { source: '/favicon.ico', destination: '/missing-file' },
+];
+
 const config: NextConfig = {
   transpilePackages: [
     '@mondapac/ui',
@@ -44,6 +50,7 @@ const config: NextConfig = {
   // body (up to about 11.6 MB for the combined store-profile save) is never cloned by Next and
   // only the relay's own size cap buffers it.
   redirects: () => Promise.resolve(settingsRedirects),
+  rewrites: () => Promise.resolve({ beforeFiles: [], afterFiles: MISSING_FILES, fallback: [] }),
 };
 
 export default withNextIntl(withPanelMessages(config, process.cwd(), { isolateValues: true }));

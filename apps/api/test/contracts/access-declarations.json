@@ -2781,6 +2781,10 @@
     "rule": "system"
   },
   {
+    "name": "notifications.send-credit-taken-back-mail",
+    "rule": "system"
+  },
+  {
     "name": "notifications.send-first-product-live-mail",
     "rule": "system"
   },
@@ -3580,6 +3584,10 @@
     "name": "promotions.read-own-referral",
     "rule": "own-resources",
     "whenSellerNotApproved": "deny"
+  },
+  {
+    "name": "promotions.record-credit-take-back",
+    "rule": "system"
   },
   {
     "name": "promotions.redeem-discounts",
@@ -5186,6 +5194,14 @@
   },
   {
     "name": "wallet.settled-credit-of",
+    "rule": "system"
+  },
+  {
+    "name": "wallet.taken-back-credit-of",
+    "rule": "system"
+  },
+  {
+    "name": "wallet.taken-back-of-grant",
     "rule": "system"
   },
   {

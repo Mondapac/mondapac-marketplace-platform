@@ -3,7 +3,7 @@
 import { Badge, Button, Card, CheckboxRow, LinkButton } from '@mondapac/ui';
 import { useId } from 'react';
 import { useTranslations } from 'next-intl';
-import { readable } from './format.ts';
+import { typeName } from './code-names.ts';
 
 export type Blocker =
   'title' | 'type' | 'sku' | 'category' | 'tax' | 'tax-reason' | 'temperature' | 'details' | 'save';
@@ -122,6 +122,7 @@ export function OrganisationCard({
   readonly typeCode: string;
 }) {
   const t = useTranslations('catalog.edit.organisation');
+  const names = useTranslations();
   return (
     <Card title={t('title')}>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-sm">
@@ -130,7 +131,7 @@ export function OrganisationCard({
         <dt className="text-fg-muted">{t('scope')}</dt>
         <dd>{t('scope-own')}</dd>
         <dt className="text-fg-muted">{t('type')}</dt>
-        <dd>{typeCode === '' ? t('type-unset') : readable(typeCode)}</dd>
+        <dd>{typeCode === '' ? t('type-unset') : typeName(names, typeCode)}</dd>
       </dl>
     </Card>
   );

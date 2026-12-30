@@ -109,6 +109,31 @@ export class PrismaCreditRepository implements CreditRepository {
     return row === undefined ? null : toRecord(row);
   }
 
+  async findByWalletJournal(
+    market: MarketContext,
+    recipient: Id<'Account'>,
+    walletJournalId: string,
+  ): Promise<CreditRecord | null> {
+    // By the index of the recipient's credits; a wallet grant holds one credit.
+    const row = await this.prisma.tx(market).promotionsCreditIssuance.findFirst({
+      where: { marketId: market.marketId, recipientAccountId: recipient, walletJournalId },
+    });
+    return row === null ? null : toRecord(row);
+  }
+
+  async clawedBackOf(
+    market: MarketContext,
+    creditIds: readonly Id<'PromotionCredit'>[],
+  ): Promise<ReadonlyMap<string, bigint>> {
+    if (creditIds.length === 0) return new Map();
+    const groups = await this.prisma.tx(market).promotionsCreditClawback.groupBy({
+      by: ['creditId'],
+      where: { marketId: market.marketId, creditId: { in: [...creditIds] }, status: 'DONE' },
+      _sum: { clawedMinor: true },
+    });
+    return new Map(groups.map((group) => [group.creditId, group._sum.clawedMinor ?? 0n]));
+  }
+
   async settle(
     market: MarketContext,
     id: Id<'PromotionCredit'>,
@@ -181,7 +206,8 @@ export class PrismaCreditRepository implements CreditRepository {
     return rows.map((row) => ({
       id: row.id as Id<'CreditClawback'>,
       creditId: row.creditId as Id<'PromotionCredit'>,
-      refundId: row.refundId as Id<'Refund'>,
+      refundId: row.refundId as Id<'Refund'> | null,
+      takeBackId: row.takeBackId as Id<'WalletCreditSettlement'> | null,
       seq: row.seq,
       amountMinor: row.amountMinor,
       currency: row.currency,
@@ -200,7 +226,7 @@ export class PrismaCreditRepository implements CreditRepository {
     market: MarketContext,
     record: ClawbackRecord,
   ): Promise<'inserted' | 'duplicate'> {
-    // ON CONFLICT DO NOTHING: a clash on (credit, refund) or (credit, seq) does not abort the unit.
+    // ON CONFLICT DO NOTHING: a clash on (credit, refund), the take-back or (credit, seq) does not abort the unit.
     const created = await this.prisma.tx(market).promotionsCreditClawback.createMany({
       data: [
         {
@@ -209,6 +235,7 @@ export class PrismaCreditRepository implements CreditRepository {
           tenantId: market.tenantId,
           creditId: record.creditId,
           refundId: record.refundId,
+          takeBackId: record.takeBackId,
           seq: record.seq,
           amountMinor: record.amountMinor,
           currency: record.currency,
@@ -285,17 +312,23 @@ export class PrismaCreditRepository implements CreditRepository {
     promotionId: Id<'Promotion'>,
     referrerAccountId: Id<'Account'>,
   ): Promise<bigint> {
-    const sum = await this.prisma.tx(market).promotionsCreditIssuance.aggregate({
-      where: {
-        marketId: market.marketId,
-        promotionId,
-        recipientAccountId: referrerAccountId,
-        kind: 'REFERRER_REWARD',
-        status: 'GRANTED',
-      },
+    const tx = this.prisma.tx(market);
+    const where = {
+      marketId: market.marketId,
+      promotionId,
+      recipientAccountId: referrerAccountId,
+      kind: 'REFERRER_REWARD',
+      status: 'GRANTED',
+    };
+    const given = await tx.promotionsCreditIssuance.aggregate({
+      where,
       _sum: { amountMinor: true },
     });
-    return sum._sum.amountMinor ?? 0n;
+    const takenBack = await tx.promotionsCreditClawback.aggregate({
+      where: { marketId: market.marketId, status: 'DONE', credit: { is: where } },
+      _sum: { clawedMinor: true },
+    });
+    return (given._sum.amountMinor ?? 0n) - (takenBack._sum.clawedMinor ?? 0n);
   }
 
   async creditedForOrder(

@@ -1,7 +1,7 @@
 ---
 title: Order alerts
 description: Hear every new order, on the devices you choose.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/settings/order-alerts
 sources:
@@ -43,7 +43,7 @@ With phone notifications, you hear of a new order even when the panel is closed.
 2. Each person opens this page on their own phone and turns on **Notifications on this device**.
 3. On an iPhone or iPad, first select Share in the browser, then **Add to Home Screen**. Open the panel from the new icon and turn the notifications on there.
 
-They stop when you sign out. Under **Your devices with notifications** you can turn off a phone that you no longer use.
+Notifications are in the language that you chose for the panel. They stop when you sign out. Under **Your devices with notifications** you can turn off a phone that you no longer use.
 
 ## Use a tablet at the counter
 

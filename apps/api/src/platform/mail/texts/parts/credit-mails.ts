@@ -1,17 +1,18 @@
-// The mail about a settled store credit as typed parts. Data only: this file may import types and
+// The mails about store credit that was settled or taken back, as typed parts. Data only: this file may import types and
 // nothing else (mail-parts.ts says why). A text here changes only with the owner's OK.
 import type { MailTexts, ValuePart } from '../mail-parts';
 
-/** A line that stands only when it has an amount. */
-const amount = (id: string, text: string): ValuePart => ({
+/** A line with an amount. */
+const fact = (id: string, text: string): ValuePart => ({
   id,
   type: 'fact',
   name: text,
   text,
   value: id,
   lock: 'data',
-  optional: true,
 });
+/** A line that stands only when it has an amount. */
+const amount = (id: string, text: string): ValuePart => ({ ...fact(id, text), optional: true });
 
 export const MAIL_PARTS = {
   'notifications.credit-settled': {
@@ -56,5 +57,41 @@ export const MAIL_PARTS = {
       'given-up': '',
       left: '$0.00',
     },
+  },
+  'notifications.credit-taken-back': {
+    family: 'account',
+    parts: [
+      {
+        id: 'subject',
+        type: 'subject',
+        name: 'Subject',
+        text: 'We took back store credit from your account',
+        lock: 'safety',
+      },
+      {
+        id: 'heading',
+        type: 'heading',
+        name: 'Heading',
+        text: 'We took back store credit from your account',
+        lock: 'safety',
+      },
+      {
+        id: 'opening',
+        type: 'paragraph',
+        name: 'What happened',
+        text: 'We took back store credit from your Mondapac account because it was given by mistake or against our terms.',
+        lock: 'safety',
+      },
+      fact('taken-back', 'Taken back'),
+      fact('left', 'Your store credit now'),
+      {
+        id: 'look-again',
+        type: 'security',
+        name: 'If the customer does not agree',
+        text: 'If you think this is wrong, contact us and a person will look at it again. Our support address is at the end of this email.',
+        lock: 'safety',
+      },
+    ],
+    samples: { 'taken-back': '$5.00', left: '$0.00' },
   },
 } as const satisfies Readonly<Record<string, MailTexts>>;

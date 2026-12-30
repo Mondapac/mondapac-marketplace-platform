@@ -61,7 +61,9 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   spelled out in English; a courier's unknown status is shown as it was sent, and the raw one is always the hint.
 - `code-words.spec.tsx` reads the lists from the API's code: a new permission, Activity action or field, kind of
   system request, allergen or courier status fails there until it has a word.
-- Countries: `useCountries()` gives the names (`countries` in `messages/en.json`) and the options in their order.
+- The seller panel names conditions and product types the same way (`catalog/code-names.ts`, `catalog.condition-name` and
+  `catalog.type-name`); `code-names.spec.ts` compares them with the Market's configuration.
+- Countries: `useCountries()` (seller panel: `useCountryOptions()`) gives the names (`countries` in `messages/en.json`) and the options in their order.
   The English ones stay in `packages/ui/src/data/countries.ts`. Never `Intl.DisplayNames`.
 
 ### Words of the kit

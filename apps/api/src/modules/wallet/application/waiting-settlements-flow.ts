@@ -30,7 +30,7 @@ export interface WaitingSettlementsDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly settlements: CreditSettlementRepository;
   /** The credits that take-backs take from. */
-  readonly credits: Pick<AdminCreditListReader, 'byIds' | 'standing'>;
+  readonly credits: Pick<AdminCreditListReader, 'byIds' | 'standing' | 'grantStanding'>;
   readonly people: CreditPeople;
   readonly probes: Readonly<Record<string, PermissionProbe>>;
   readonly clock: Clock;
@@ -68,13 +68,15 @@ async function creditsInQuestion(
   { market }: CallContext,
   rows: readonly SettlementRequestRecord[],
 ): Promise<ReadonlyMap<string, CreditInQuestion>> {
+  const now = deps.clock.now();
   const ids = rows.flatMap((row) => row.creditRequestId ?? []);
-  if (ids.length === 0) return new Map();
-  const credits = await deps.credits.byIds(market, ids);
-  const standings = await deps.credits.standing(market, credits, deps.clock.now());
-  return new Map(
-    credits.map((credit) => {
-      const standing = standings.get(credit.id);
+  const grants = rows.flatMap((row) => row.grantJournalId ?? []);
+  const credits = ids.length === 0 ? [] : await deps.credits.byIds(market, ids);
+  const standings = credits.length === 0 ? null : await deps.credits.standing(market, credits, now);
+  // Two kinds of ids in one map: both are UUIDs, so none is in it twice.
+  return new Map<string, CreditInQuestion>([
+    ...credits.map((credit): [string, CreditInQuestion] => {
+      const standing = standings?.get(credit.id);
       return [
         credit.id,
         {
@@ -84,7 +86,8 @@ async function creditsInQuestion(
         },
       ];
     }),
-  );
+    ...(grants.length === 0 ? [] : await deps.credits.grantStanding(market, grants, now)),
+  ]);
 }
 
 export async function listWaitingSettlements(
@@ -131,7 +134,7 @@ export async function listWaitingSettlements(
       const own = row.requestedBy === admin;
       return {
         ...settlementViewOf(row),
-        credit: credits.get(row.creditRequestId ?? '') ?? null,
+        credit: credits.get(row.creditRequestId ?? row.grantJournalId ?? '') ?? null,
         customerName: customer?.displayName ?? null,
         customerEmail: customer?.email ?? null,
         requestedByName: admins.get(row.requestedBy) ?? null,
