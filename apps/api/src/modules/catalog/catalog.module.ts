@@ -129,6 +129,7 @@ import {
   type AttributeRepository,
 } from './application/ports/attribute.repository';
 import { ATTRIBUTE_SEED } from './application/ports/attribute-seed';
+import { NAMES_ONCE_GIVEN, STARTING_NAMES_SOURCE } from './application/ports/starting-names';
 import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
@@ -358,6 +359,7 @@ import { CATALOG_STEP_UP_ACTIONS } from './contracts/step-up';
 import { CATEGORY_SEED } from './application/ports/category-seed';
 import { PLATFORM_CATEGORY_REPOSITORY } from './application/ports/platform-category.repository';
 import { SeedAttributes } from './application/use-cases/seed-attributes.use-case';
+import { AddStartingNames } from './application/use-cases/add-starting-names.use-case';
 import { UpgradeCoreGroups } from './application/use-cases/upgrade-core-groups.use-case';
 import { OfferSearchFactsQuery } from './application/use-cases/offer-search-facts.use-case';
 import { PublishedOfferIdsQuery } from './application/use-cases/published-offer-ids.use-case';
@@ -912,6 +914,7 @@ import { PublicBrandController } from './presentation/public-brand.controller';
 import { catalogProviders } from './infrastructure/catalog-providers';
 import { assertCatalogConfigured } from './infrastructure/market-config-boot-check';
 import { seedAttributesJob } from './presentation/jobs/seed-attributes.job';
+import { addStartingNamesJob } from './presentation/jobs/add-starting-names.job';
 import { upgradeCoreGroupsJob } from './presentation/jobs/upgrade-core-groups.job';
 import { CatalogFacadeImplementation } from './presentation/catalog.facade';
 import { SearchIndexStampQuery } from './application/use-cases/search-index-stamp.use-case';
@@ -1023,6 +1026,8 @@ const PORT = {
   seed: CATEGORY_SEED,
   attributes: ATTRIBUTE_REPOSITORY,
   attributeSeed: ATTRIBUTE_SEED,
+  startingNames: STARTING_NAMES_SOURCE,
+  namesOnceGiven: NAMES_ONCE_GIVEN,
   outbox: OUTBOX_WRITER,
   clock: CLOCK,
   retention: RETENTION_PERIODS,
@@ -4806,6 +4811,21 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       clock: true,
       ids: true,
     }),
+    useCaseProvider(AddStartingNames, {
+      unitOfWork: true,
+      startingNames: true,
+      namesOnceGiven: true,
+      store: true,
+      attributeStore: true,
+      attributeAdminReader: true,
+      relaxations: true,
+      check: true,
+      policy: true,
+      audit: true,
+      outbox: true,
+      clock: true,
+      ids: true,
+    }),
     useCaseProvider(ReevaluateTags, {
       unitOfWork: true,
       requests: true,
@@ -4837,6 +4857,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         SeedCategoryTree,
         SeedAttributes,
         UpgradeCoreGroups,
+        AddStartingNames,
         SeedCultures,
         SweepOrphanImages,
         SweepOrphanImageFiles,
@@ -4865,6 +4886,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         categories: SeedCategoryTree,
         attributes: SeedAttributes,
         coreUpgrade: UpgradeCoreGroups,
+        startingNames: AddStartingNames,
         cultures: SeedCultures,
         sweep: SweepOrphanImages,
         sweepFiles: SweepOrphanImageFiles,
@@ -4892,6 +4914,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
         seedCategoryTreeJob(categories),
         seedAttributesJob(attributes, coreUpgrade),
         upgradeCoreGroupsJob(coreUpgrade),
+        addStartingNamesJob(startingNames),
         seedCulturesJob(cultures),
         sweepOrphanImagesJob(sweep),
         sweepOrphanImageFilesJob(sweepFiles),

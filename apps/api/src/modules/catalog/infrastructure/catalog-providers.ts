@@ -39,6 +39,14 @@ import {
 } from '../application/ports/attribute.repository';
 import { ATTRIBUTE_SEED, type AttributeSeed } from '../application/ports/attribute-seed';
 import {
+  NAMES_ONCE_GIVEN,
+  STARTING_NAMES_SOURCE,
+  type NamesOnceGiven,
+  type StartingNamesSource,
+} from '../application/ports/starting-names';
+import { PrismaNamesOnceGiven } from './prisma-names-once-given';
+import { FileStartingNamesSource } from './seed/file-starting-names';
+import {
   CATALOG_MARKET_POLICY,
   type CatalogMarketPolicy,
 } from '../application/ports/catalog-market-policy';
@@ -1543,6 +1551,15 @@ export const catalogProviders: readonly Provider[] = [
   {
     provide: ATTRIBUTE_SEED,
     useFactory: (): AttributeSeed => new CheckedInAttributeSeed(),
+  },
+  {
+    provide: STARTING_NAMES_SOURCE,
+    useFactory: (): StartingNamesSource => new FileStartingNamesSource(),
+  },
+  {
+    provide: NAMES_ONCE_GIVEN,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): NamesOnceGiven => new PrismaNamesOnceGiven(prisma),
   },
   {
     provide: CATEGORY_PRODUCT_MOVE_STORE,

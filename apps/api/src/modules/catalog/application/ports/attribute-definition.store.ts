@@ -72,6 +72,12 @@ export interface AttributeDefinitionStore {
    */
   saveSystemConversion(market: MarketContext, definition: AttributeDefinition): Promise<void>;
 
+  /**
+   * As {@link saveRevision}, for a revision that the release writes (the names of the starting
+   * languages): recorded with the author kind `seed` and no account.
+   */
+  saveSystemRevision(market: MarketContext, definition: AttributeDefinition): Promise<void>;
+
   /** Writes the status of `publish` or `discard`, if the stored version is the one before. */
   saveStatus(market: MarketContext, definition: AttributeDefinition): Promise<void>;
 
