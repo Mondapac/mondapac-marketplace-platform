@@ -167,9 +167,16 @@ jobs:
             sleep 1
           done
           grep -q '"msg":"worker.started"' "$log" || fail "Worker did not start within 60 s"
+          sleep 2 # a port that a job or a loop opens after the start counts too
           ports=$(ss -ltnp) || fail "Could not list the listening ports"
           if grep "pid=$worker," <<< "$ports"; then fail "Worker opened a listening port"; fi
-          kill -TERM "$worker"
+          kill -TERM "$worker" || fail "Worker exited before SIGTERM"
+          # The stop waits up to 10 s for the work in flight, then closes the graph.
+          for attempt in $(seq 1 30); do
+            kill -0 "$worker" 2>/dev/null || break
+            sleep 1
+          done
+          if kill -0 "$worker" 2>/dev/null; then fail "Worker still runs 30 s after SIGTERM"; fi
           wait "$worker" || fail "Worker did not stop cleanly on SIGTERM"
           grep -q '"msg":"worker.stopped"' "$log" || fail "Worker exited without stopping its work"
           cat "$log"
