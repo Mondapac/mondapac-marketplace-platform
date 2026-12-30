@@ -33,7 +33,8 @@ export const CONTACT_LIMITS = { name: 100, email: 254, orderReference: 40, messa
 
 /** The contact form's answer, kept by the form between sends (works without JavaScript). */
 export interface ContactFormState {
-  readonly kind: 'idle' | 'sent' | 'invalid' | 'throttled' | 'failed';
+  /** `outdated`: this tab is from before a release, so no send from it can work. */
+  readonly kind: 'idle' | 'sent' | 'invalid' | 'throttled' | 'failed' | 'outdated';
   /** Field name to error kind, for `invalid`. */
   readonly fields: Readonly<Record<string, 'required' | 'format' | 'length'>>;
   /** What the shopper typed, given back so nothing is lost when the page renders again. */

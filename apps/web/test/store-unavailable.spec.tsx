@@ -44,7 +44,7 @@ describe('when the sellers read is unavailable', () => {
     const reset = vi.fn();
     render(
       <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <SellersError reset={reset} />
+        <SellersError error={new Error('read failed')} reset={reset} />
       </NextIntlClientProvider>,
     );
     expect(screen.getByRole('alert')).toBeTruthy();

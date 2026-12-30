@@ -26,6 +26,12 @@ export const settingsRedirects = [
   { source: '/wallet/credit-requests', destination: '/store-credit' },
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
+// Asked for only after the files that exist, and before the page for unknown addresses.
+export const MISSING_FILES = [
+  { source: '/_next/:path*', destination: '/missing-file' },
+  { source: '/favicon.ico', destination: '/missing-file' },
+];
+
 const config: NextConfig = {
   transpilePackages: [
     '@mondapac/ui',
@@ -37,6 +43,7 @@ const config: NextConfig = {
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
   redirects: () => Promise.resolve(settingsRedirects),
+  rewrites: () => Promise.resolve({ beforeFiles: [], afterFiles: MISSING_FILES, fallback: [] }),
 };
 
 export default withNextIntl(withPanelMessages(config, process.cwd(), { isolateValues: true }));

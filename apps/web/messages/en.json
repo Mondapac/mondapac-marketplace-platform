@@ -3468,6 +3468,7 @@
     "sending": "Sending…",
     "sent": "Thanks, your message is on its way. We usually reply within one business day, to the email address you gave.",
     "failed": "Your message wasn't sent. Try again in a moment, or email {email}.",
+    "outdated": "Your message wasn't sent, because this page was updated after you opened it. Copy your message, reload the page and send it again, or email {email}.",
     "throttled": "Too many messages were sent from here. Wait a minute, then try again.",
     "order-help-title": "Help with order",
     "order-help-question": "What went wrong?",
