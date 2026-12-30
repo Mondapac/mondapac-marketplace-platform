@@ -48755,6 +48755,7 @@
       "refusal": "Refusal",
       "registered": "Registered",
       "reliability": "Reliability",
+      "reminder": "Reminder",
       "reminder-id": "Reminder ID",
       "repeat": "Repeat",
       "replaced-id": "Replaced ID",
@@ -48900,6 +48901,9 @@
         },
         "ai-access": {
           "changed": "AI access changed"
+        },
+        "application-reminder": {
+          "sent": "Application reminder sent"
         },
         "blog-access": {
           "change": "Blog access changed"
