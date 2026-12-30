@@ -8,11 +8,11 @@ import {
   type SettleCreditFailure,
 } from '../settle-credit-flow';
 
-type Input = { readonly settlementId: unknown };
+type Input = { readonly settlementId: unknown; readonly kind?: unknown };
 
 /**
- * `wallet.approve-settlement`: a second, different admin approves a pending settlement of a customer's credit
- * (maker-checker; step-up `wallet.credit.settle` for this request); the wallet is emptied in the same
+ * `wallet.approve-settlement`: a second, different admin approves a pending settlement or take-back of a customer's credit
+ * (maker-checker; step-up `wallet.credit.settle` for this request); it is carried out in the same
  * unit, every check made again.
  */
 export class ApproveSettlement extends UseCase<Input, CreditSettlementView, SettleCreditFailure> {

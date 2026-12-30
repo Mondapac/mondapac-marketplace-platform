@@ -170,6 +170,7 @@ export async function startHarness(
       markets,
       new FixedServiceAreaReader(serviceAreas),
       () => null,
+      () => false,
     ),
     quotes: undefined as never,
     ledger: undefined as never,

@@ -690,8 +690,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   the `file` driver of a pilot refuses them (409 `settings.connection-high-risk`, and `blockedBy` says it before).
   `shipping` reads them through `courier-keys.ts` at each use; the hosts and the DoorDash token are in `platform/couriers`, shared
   with the probes. A client that caches a token keeps it by the `revision` of the keys, so a change drops it.
-- **All couriers are off by default.** The switch is in the Market file (`enabled`; Mondapac Drive has one too since this PR).
-  Saving keys starts nothing: `connection-switches.spec` and `courier-keys.spec` prove it. A switch in the panel is the next PR.
+- **All couriers are off by default.** The switch is a setting of its own (next section); `enabled` in the Market file is only its start value.
+  Saving keys starts nothing: `connection-switches.spec` and `courier-keys.spec` prove it.
 - **Tests of the keys** ask for a record that does not exist. "Not found" would also be the answer of a service that does not look at the key,
   so the same question with a wrong key must be refused, else the outcome is `no-answer`.
 - **A field with `webhook: true`** counts for 24 hours more after a replace, a restore or the first save (ADR-0080 decision 6.4).
@@ -701,6 +701,22 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   process writes it in its next round (15 s), at most once; a write that fails is tried again. The first one written stays:
   another process may have seen an earlier one, and a process that stops before its round loses the one it saw.
 - **Words:** `useConnectionWords` gives each text the number of fields as `keys`, so one text says "key" or "keys".
+
+### The switches of the couriers (2026-12-27)
+
+- **Settings:** `courier-mondapac-drive`, `courier-uber-direct`, `courier-zoom2u`, `courier-doordash-drive`, `courier-auspost`,
+  each `on` or `off`, high risk, safe value `off`; until an admin changes one it is `enabled` of the Market file, `off` for all in AU. `GET`/`PUT settings/admin/couriers`, permissions
+  `settings.connections.view` and `.manage`, step-up `settings.couriers.change`. The panel shows them on Delivery fleets.
+- **Live value:** `LiveCourierSwitches` (`platform/market-config`), published in each process every 15 s (`FollowedSettings`, shared
+  with the switch of the ABN checks). `shipping` and `sellers` read it; neither imports `settings`.
+- **Off means no NEW work.** `SwitchedCarrier` refuses quotes and bookings. Status, cancelling, polling and webhooks go on
+  (`CarrierGateway.reachable`), so a parcel on its way is never lost.
+- **An earlier try stays open:** when a courier may hold a booking (a timeout) and is then switched off, the answer is `unknown`, never
+  `no-carrier`, and nobody else is asked, so no paid delivery is lost or doubled. A stored quote of a courier that is off is not used.
+- **Until the first read of the switches every courier is off**, whatever the file says.
+- **Before the first courier is turned on:** FE-20261227-carrier-unknown-not-booked, FE-20261227-carrier-book-retry-inside-call,
+  FE-20261227-couriers-off-before-first-read.
+- **On is not enough:** without keys a courier is still not offered (`courier-keys.ts`). A revert never turns one on.
 
 ### Stripe, test mode (PR 7, 2026-12-27)
 

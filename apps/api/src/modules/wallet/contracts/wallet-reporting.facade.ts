@@ -26,13 +26,15 @@ export type AdminCreditReportFailure = AccessDenied | { readonly code: 'validati
 
 /**
  * One credit that was given, as reporting records it (Net revenue PR 1.2). Id and money only: no
- * customer, admin, note or reason. The cost is always the platform's, belongs to no order, and never
- * changes once given.
+ * customer, admin, note or reason. The cost is always the platform's, belongs to no order, and is
+ * what was given less what was taken back since; only an admin credit is ever taken back.
  */
 export interface GivenCreditRow<K extends string> {
   readonly creditId: Id<K>;
   /** Minor units, above 0. */
   readonly amount: bigint;
+  /** Minor units taken back so far, at most `amount`. */
+  readonly takenBack: bigint;
   readonly currency: string;
   /** When the wallet was credited; an admin credit at the request when granted at once, else at the approval. */
   readonly givenAt: Temporal.Instant;

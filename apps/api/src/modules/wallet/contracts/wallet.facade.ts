@@ -125,7 +125,7 @@ export interface SpendableCredit {
  * `taken-back` (the order it came from was refunded) or `settled` (before the account is deleted).
  */
 export type CreditMovementKind =
-  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back' | 'settled';
+  'given' | 'refund' | 'used' | 'returned' | 'expired' | 'taken-back' | 'corrected' | 'settled';
 
 export interface CreditMovement {
   readonly id: Id<'WalletJournal'>;

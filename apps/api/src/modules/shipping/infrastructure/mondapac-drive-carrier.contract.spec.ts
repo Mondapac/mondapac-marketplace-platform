@@ -150,7 +150,7 @@ class LocalDrivePolicy extends ConfigCarrierPolicy {
       readonly 'webhook-secret': Readonly<Record<string, string>>;
     } = { 'api-key': { AU: KEY, ZZ: KEY }, 'webhook-secret': { AU: SECRET, ZZ: SECRET } },
   ) {
-    super(markets, new FixedServiceAreaReader(areas), courierKeys(secrets));
+    super(markets, new FixedServiceAreaReader(areas), courierKeys(secrets), () => true);
   }
   override config(marketId: MarketId): RealTimeCarrierConfig | null {
     const settings = super.config(marketId);

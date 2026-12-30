@@ -20,11 +20,15 @@ import {
   isTicketRef,
   partsOf,
   refundAnswer,
+  isSettlementKind,
+  rejectReasonFits,
   settlementApprovalNeeded,
   type RefundAnswer,
   type RefundOutcome,
+  type SettlementKind,
   type SettlementRejectReason,
   type SettlementStatus,
+  type TakeBackReason,
 } from '../domain/credit-settlement';
 import { CreditSettled } from '../domain/events';
 import type { Lot } from '../domain/lots';
@@ -40,6 +44,7 @@ import type {
   SettlementRequestRecord,
 } from './ports/credit-settlement.repository';
 import type { BalanceRecord, WalletAccountRecord } from './ports/wallet.repository';
+import { carryOutTakeBack, takeable } from './take-back-ledger';
 import type { AdminCreditDependencies } from './wallet-dependencies';
 import {
   accountGate,
@@ -69,6 +74,8 @@ import {
 // request: a second, different admin approves it, which settles the wallet then, with every check
 // made again, or rejects it. The daily cap is race-safe: the admin's day row is locked first, the
 // same row an issue of credit locks. The two totals are counted apart.
+//
+// A request of the kind `take-back` (take-back-flow.ts) waits, is decided and expires here too.
 
 export interface SettleCreditDependencies extends AdminCreditDependencies {
   readonly settlements: CreditSettlementRepository;
@@ -118,7 +125,12 @@ export interface CreditSettlementView {
   readonly refund: bigint;
   readonly refundOutcome: RefundOutcome | null;
   readonly paymentReference: string | null;
-  readonly ticketRef: string;
+  /** Null only for a take-back without one. */
+  readonly ticketRef: string | null;
+  readonly kind: SettlementKind;
+  /** The credit a take-back takes from, and why. */
+  readonly creditRequestId: Id<'WalletCreditRequest'> | null;
+  readonly takeBackReason: TakeBackReason | null;
   /** `pending`: nothing moved yet, a second admin decides. */
   readonly status: SettlementStatus;
   readonly approvalReason: ApprovalReason | null;
@@ -139,6 +151,9 @@ export const settlementViewOf = (record: SettlementRequestRecord): CreditSettlem
   refundOutcome: record.refundOutcome,
   paymentReference: record.paymentReference,
   ticketRef: record.ticketRef,
+  kind: record.kind,
+  creditRequestId: record.creditRequestId,
+  takeBackReason: record.takeBackReason,
   status: record.status,
   approvalReason: record.approvalReason,
   requestedBy: record.requestedBy,
@@ -170,7 +185,7 @@ const partOrNull = (amount: bigint, currency: string) =>
  * Spends the code given for exactly this: the customer and everything the admin entered, or one
  * decision on one request. The refusal names the subject, so the panel asks for the right code.
  */
-async function spend(
+export async function spend(
   deps: SettleCreditDependencies,
   context: CallContext,
   subject: string,
@@ -266,7 +281,14 @@ async function carryOut(
   ]);
 }
 
-/** What the audit rows of a settlement say of it; the ticket and the payment stay on the row. */
+/** What the audit rows of a request say of it; the ticket and the payment stay on the row. */
+export const requestedAudit = (request: SettlementRequestRecord, proof: ConsumedStepUp) => ({
+  kind: request.kind,
+  creditRequestId: request.creditRequestId,
+  takeBackReason: request.takeBackReason,
+  ...audited(request, proof),
+});
+
 const audited = (request: SettlementRequestRecord, proof: ConsumedStepUp) => ({
   customerAccountId: request.customerAccountId,
   promo: partOrNull(request.promoMinor, request.currency),
@@ -386,6 +408,9 @@ export async function settleCredit(
         refundOutcome: answer.outcome,
         paymentReference: answer.paymentReference,
         ticketRef,
+        kind: 'settle',
+        creditRequestId: null,
+        takeBackReason: null,
         status: approvalReason === null ? 'settled' : 'pending',
         approvalReason,
         requestedBy: admin,
@@ -413,7 +438,7 @@ export async function settleCredit(
           context,
           CreditSettlementRequested.entry(request.id, {
             after: {
-              ...audited(request, proof.value),
+              ...requestedAudit(request, proof.value),
               status: 'pending',
               approvalReason,
               expiresAt: request.expiresAt!,
@@ -430,7 +455,7 @@ export async function settleCredit(
  * Runs a write unit. When another settlement took the key or the payment, or an admin switched the
  * Market, between the check and the insert, it runs once more and now sees that.
  */
-async function retried<T>(
+export async function retried<T>(
   attempt: () => Promise<Result<T, SettleCreditFailure>>,
 ): Promise<Result<T, SettleCreditFailure>> {
   try {
@@ -457,11 +482,36 @@ async function decidable(
   return ok(row);
 }
 
+/** Checks a pending request again, by its kind; the answer carries it out once the code is spent. */
+async function carrying(
+  deps: SettleCreditDependencies,
+  context: CallContext,
+  row: SettlementRequestRecord,
+  wallet: WalletAccountRecord | null,
+  balance: BalanceRecord | null,
+  now: Temporal.Instant,
+): Promise<Result<() => Promise<void>, SettleCreditFailure>> {
+  if (row.kind === 'take-back') {
+    if (row.creditRequestId === null) throw new Error('wallet.take-back: no credit');
+    const credit = await deps.credits.find(context.market, row.creditRequestId);
+    const ready = await takeable(deps, context, credit, wallet, balance, row.promoMinor, now);
+    if (!ready.ok) return ready;
+    return ok(() => carryOutTakeBack(deps, context, row, ready.value, now));
+  }
+  const ready = await settleable(deps, context, wallet, balance, {
+    promo: row.promoMinor,
+    refund: row.refundMinor,
+    currency: row.currency,
+  });
+  if (!ready.ok) return ready;
+  return ok(() => carryOut(deps, context, row, ready.value, now));
+}
+
 /** `ApproveSettlement`: a second admin approves; the wallet is emptied in the same unit. */
 export async function approveSettlement(
   deps: SettleCreditDependencies,
   context: CallContext,
-  input: { readonly settlementId: unknown },
+  input: { readonly settlementId: unknown; readonly kind?: unknown },
 ): Promise<Result<CreditSettlementView, SettleCreditFailure>> {
   const admin = signedInAdmin(context);
   if (admin === null) return err({ code: 'access.denied' });
@@ -469,6 +519,14 @@ export async function approveSettlement(
   if (id === null) {
     return err({ code: 'validation.failed', fields: [{ path: 'settlementId', code: 'format' }] });
   }
+  // What the admin saw. A panel of the release before knows settlements only and sends nothing: a
+  // take-back that it shows as a settlement is refused.
+  const kind = input.kind ?? 'settle';
+  const otherKind: SettleCreditFailure = {
+    code: 'validation.failed',
+    fields: [{ path: 'kind', code: 'value' }],
+  };
+  if (!isSettlementKind(kind)) return err(otherKind);
   const now = deps.clock.now();
   // The customer again, before the unit (units do not nest); the customer of a request never
   // changes. A disabled account gets no email, so nobody would tell the customer that the credit is
@@ -481,7 +539,9 @@ export async function approveSettlement(
   if (!asked.ok) return asked;
   const seen = asked.value;
   if (seen === null) return err({ code: 'wallet.settlement-not-found' });
-  if (seen.status === 'pending') {
+  if (seen.kind !== kind) return err(otherKind);
+  // A take-back needs no active customer: a wrong credit is taken from a disabled account too.
+  if (seen.status === 'pending' && kind === 'settle') {
     const unknownCustomer = await customerCheck(deps, context, seen.customerAccountId);
     if (unknownCustomer !== null) return err(unknownCustomer);
   }
@@ -494,11 +554,7 @@ export async function approveSettlement(
       const found = await decidable(deps, context, admin, id, now);
       if (!found.ok) return found;
       const row = found.value;
-      const ready = await settleable(deps, context, wallet, balance, {
-        promo: row.promoMinor,
-        refund: row.refundMinor,
-        currency: row.currency,
-      });
+      const ready = await carrying(deps, context, row, wallet, balance, now);
       if (!ready.ok) return ready;
       const proof = await spend(deps, context, `approve:${id}`);
       if (!proof.ok) return proof;
@@ -511,12 +567,16 @@ export async function approveSettlement(
       if (!(await deps.settlements.decide(context.market, id, decision))) {
         throw new Error('wallet.settlement: a locked pending request changed');
       }
-      await carryOut(deps, context, row, ready.value, now);
+      await ready.value();
       await deps.audit.record(
         context,
         CreditSettlementApproved.entry(id, {
           before: { status: 'pending' },
-          after: { ...audited(row, proof.value), status: 'approved', requestedBy: row.requestedBy },
+          after: {
+            ...requestedAudit(row, proof.value),
+            status: 'approved',
+            requestedBy: row.requestedBy,
+          },
         }),
       );
       return ok(settlementViewOf({ ...row, ...decision }));
@@ -547,6 +607,9 @@ export async function rejectSettlement(
       const found = await decidable(deps, context, admin, id, now);
       if (!found.ok) return found;
       const row = found.value;
+      if (!rejectReasonFits(row.kind, reason)) {
+        return err({ code: 'validation.failed', fields: [{ path: 'reasonCode', code: 'value' }] });
+      }
       const proof = await spend(deps, context, `reject:${id}`);
       if (!proof.ok) return proof;
       const decision = {
@@ -564,6 +627,7 @@ export async function rejectSettlement(
           before: { status: 'pending' },
           after: {
             status: 'rejected',
+            kind: row.kind,
             requestedBy: row.requestedBy,
             reasonCode: reason,
             stepUpSessionId: proof.value.sessionId,
@@ -620,7 +684,7 @@ export async function expireSettlements(
           context,
           CreditSettlementExpired.entry(id, {
             before: { status: 'pending' },
-            after: { status: 'expired', requestedBy: row.requestedBy },
+            after: { status: 'expired', kind: row.kind, requestedBy: row.requestedBy },
           }),
         );
         return ok(true);

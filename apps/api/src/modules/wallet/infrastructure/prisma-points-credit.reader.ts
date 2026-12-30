@@ -28,6 +28,7 @@ const toReport = (row: {
 }): PointsCreditReportRow => ({
   creditId: row.journalId as Id<'WalletJournal'>,
   amount: row.originalMinor,
+  takenBack: 0n,
   currency: row.currency,
   givenAt: Temporal.Instant.fromEpochMilliseconds(row.createdAt.getTime()),
 });

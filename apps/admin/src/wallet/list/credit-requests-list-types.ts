@@ -25,7 +25,7 @@ export type Direction = 'asc' | 'desc';
 export const defaultDirection = (sort: Sort): Direction => (sort === 'expires' ? 'asc' : 'desc');
 
 /** The row actions the API names, in the order of the menu; one it does not know is ignored. */
-export const ROW_ACTIONS = ['open', 'approve', 'reject'] as const;
+export const ROW_ACTIONS = ['open', 'approve', 'reject', 'take-back'] as const;
 export type RowAction = (typeof ROW_ACTIONS)[number];
 
 export interface CreditListRow extends AdminCredit {
@@ -35,6 +35,10 @@ export interface CreditListRow extends AdminCredit {
   /** The admins' names; null when unknown. */
   readonly requestedByName?: string | null;
   readonly decidedByName?: string | null;
+  /** What is left of a credit that was given (not spent, on hold or expired); null before that. */
+  readonly left: string | null;
+  /** What admins took back of it; "0" when nothing. */
+  readonly takenBack: string;
   readonly actions: readonly string[];
 }
 

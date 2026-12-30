@@ -42,13 +42,112 @@ const entries = Array.from({ length: 25 }, (_, n) => n).map((n) => {
     decidedAt: decided ? `2026-11-${String(2 + (n % 15)).padStart(2, '0')}T03:00:00Z` : null,
     decisionReason: status === 'rejected' ? 'duplicate' : null,
     journalId: status === 'granted' || status === 'approved' ? id(5000 + n) : null,
-    actions: status === 'pending' && !mine ? ['open', 'approve', 'reject'] : ['open'],
+    left: status === 'granted' || status === 'approved' ? String(1250 + n * 9375) : null,
+    takenBack: status === 'approved' ? '1250' : '0',
+    actions:
+      status === 'pending' && !mine
+        ? ['open', 'approve', 'reject']
+        : status === 'granted' || status === 'approved'
+          ? ['open', 'take-back']
+          : ['open'],
   };
 });
+
+/** The queue of the second admin: a take-back, a settlement, and a take-back this admin asked for. */
+const waiting = {
+  customerAccountId: id(0xc000),
+  customerName: NAMES[0],
+  customerEmail: 'customer0@example.test',
+  requestedByName: 'Grace Hopper',
+  currency: 'AUD',
+  requestedBy: OTHER,
+  requestedAt: '2026-11-15T01:00:00Z',
+  expiresAt: '2026-11-24T01:00:00Z',
+  status: 'pending',
+  approvalReason: 'issue-cap',
+  decidedBy: null,
+  decidedAt: null,
+  decisionReason: null,
+  own: false,
+  canDecide: true,
+};
+const takeBack = {
+  ...waiting,
+  id: id(700),
+  kind: 'take-back',
+  creditRequestId: id(902),
+  takeBackReason: 'wrong-customer',
+  promo: '20000',
+  refund: '0',
+  refundOutcome: null,
+  paymentReference: null,
+  ticketRef: null,
+  credit: { given: '40000', takenBack: '1250', left: '20000' },
+};
+const WAITING = {
+  entries: [
+    takeBack,
+    {
+      ...waiting,
+      id: id(701),
+      customerAccountId: id(0xc002),
+      customerName: NAMES[2],
+      kind: 'settle',
+      creditRequestId: null,
+      takeBackReason: null,
+      promo: '500',
+      refund: '61200',
+      refundOutcome: 'paid-back',
+      paymentReference: 're_3Nx9',
+      ticketRef: 'SUP-1042',
+      credit: null,
+    },
+    {
+      ...takeBack,
+      id: id(702),
+      requestedBy: ME,
+      ticketRef: 'SUP-2042',
+      own: true,
+      canDecide: false,
+    },
+  ],
+  more: false,
+  names: 'shown',
+};
 
 const ok = (body: unknown) => Promise.resolve({ ok: true, status: 200, body });
 
 export function callApi(method: string, path: string, body?: { readonly amount?: string }) {
+  if (path === 'wallet/admin/credit-summary') {
+    if (window.location.search.includes('figures=fail')) {
+      return Promise.resolve({ ok: false, failure: { status: 503, code: 'wallet.unavailable' } });
+    }
+    return ok({
+      currency: 'AUD',
+      owed: '124000',
+      expiresSoon: '8500',
+      waiting: '5000',
+      waitingCount: 1,
+    });
+  }
+  if (path === 'wallet/admin/settlements/waiting') return ok(WAITING);
+  if (path.endsWith('/take-back')) {
+    if (method === 'GET') {
+      return ok({
+        creditRequestId: id(902),
+        currency: 'AUD',
+        amount: '40000',
+        takenBack: '1250',
+        left: '20000',
+        alone: '3750',
+        requestWaits: false,
+      });
+    }
+    return ok({
+      status: Number(body?.amount) > 3750 ? 'pending' : 'settled',
+      expiresAt: '2026-11-24T01:00:00Z',
+    });
+  }
   if (path === 'customers/admin/list') return ok({ items: customers });
   if (path.startsWith('wallet/admin/customers/')) {
     return ok({

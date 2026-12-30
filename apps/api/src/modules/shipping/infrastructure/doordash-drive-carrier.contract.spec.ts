@@ -1,3 +1,4 @@
+import { SwitchedCarrier } from './switched-carrier';
 import { createHmac } from 'node:crypto';
 import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { Temporal } from '@mondapac/shared-kernel';
@@ -27,7 +28,7 @@ import {
   type DoorDashFetch,
 } from './doordash-drive-http-client';
 import { MAX_ANSWER_BYTES } from './drive-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The DoorDash Drive adapter of the fleet port against a mocked `fetch` (no network at all), on
 // both Market fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of DoorDash's public Drive
@@ -622,21 +623,25 @@ describe.each([['AU'], ['ZZ']] as const)('DoorDashDriveCarrier in market %s', (c
     // Off as shipped.
     expect(configured.enabled).toBe(false);
     const http = new DoorDashDriveHttpClient(new CircuitBreaker(clock), clock, dd.fetch);
-    const shippedOff = new DoorDashDriveCarrier(
-      new ConfigDoorDashDrivePolicy(realMarkets, courierKeys(CREDENTIALS)),
-      http,
-      clock,
+    const shippedOff = new SwitchedCarrier(
+      new DoorDashDriveCarrier(
+        new ConfigDoorDashDrivePolicy(realMarkets, courierKeys(CREDENTIALS)),
+        http,
+        clock,
+      ),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'doordash-drive'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);
     expect(await shippedOff.quote(market, quote)).toEqual(notConfigured);
-    expect(await shippedOff.cancel(market, ID)).toEqual(notConfigured);
-    expect(await shippedOff.status(market, ID)).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but one credential short.
     for (const missing of ['developer-id', 'key-id', 'signing-secret'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
+      expect(await short.cancel(market, ID)).toEqual(notConfigured);
+      expect(await short.status(market, ID)).toEqual(notConfigured);
+      expect(short.reachable(market)).toBe(false);
       expect(short.capabilities(market)).toBeNull();
     }
     expect(dd.seen).toEqual([]);

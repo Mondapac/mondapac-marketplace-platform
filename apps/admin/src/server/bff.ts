@@ -17,6 +17,7 @@ import {
   EMAIL_TEST_PATH,
   RELEASE_ADDRESS_PATH,
 } from '../email-sending/types.ts';
+import { COURIERS_PATH } from '../fleet-selection/couriers.ts';
 import type { PanelConfig, PanelHost } from './config.ts';
 
 /**
@@ -227,7 +228,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // `limit`). The export of the list as a file: the chosen ids or the list's own query.
     'wallet/admin/credit-requests',
     'wallet/admin/credit-requests/export',
-    // The settlements of store credit that wait for a second admin (wallet), oldest first, no query.
+    // The three figures above that list (wallet), no query.
+    'wallet/admin/credit-summary',
+    // The settlements and take-backs of store credit that wait for a second admin (wallet), oldest first, no query.
     'wallet/admin/settlements/waiting',
     // The payment dispute cases (commission-payouts; the Disputes super list), read-only list
     // (query: `view` or the older `filter`, `status`, `money`, `q`, `search`, the filters, `sort`,
@@ -620,6 +623,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     CONNECTIONS_PATH,
     // The switch of email through Amazon SES (settings; keys settings.connections.view / .manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers (settings; same keys).
+    COURIERS_PATH,
     ...CONNECTION_SERVICES.map(({ code }) => connectionPath(code, 'history')),
     // The Buyer sign-in page (settings; keys settings.sign-in-methods.view / .manage).
     'settings/admin/sign-in-methods',
@@ -779,6 +784,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     'settings/admin/seller-sign-up',
     // The switch of email through Amazon SES; a fresh two-step code (key settings.connections.manage).
     EMAIL_SENDING_PATH,
+    // The switches of the couriers; a fresh two-step code each time (same key).
+    COURIERS_PATH,
     // The storefront Product listings tab (settings): every changed setting with its
     // `expectedVersion`, all or nothing; protected key settings.storefront-listing.manage.
     'settings/admin/storefront-listing',
@@ -1632,6 +1639,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Approve or reject another admin's credit request (wallet), behind a two-step code.
     'wallet/admin/credit-requests/:id/approve',
     'wallet/admin/credit-requests/:id/reject',
+    // Take back a wrong credit that an admin gave (wallet), behind a code for that take-back.
+    'wallet/admin/credit-requests/:id/take-back',
     // Settle a customer's store credit before the account is deleted (wallet), behind a two-step code.
     'wallet/admin/customers/:id/settlements',
     // A second admin's decision on a settlement above the caps, behind a code for that decision.
@@ -2032,6 +2041,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // One customer's wallet and the caller's credit caps (wallet), for the issue screen, and the
     // wallet journal of the customer page's Money tab (query: `cursor`, `limit`).
     'wallet/admin/customers/:id',
+    // What is left of a credit that an admin gave (wallet), for the Take back dialog; no query.
+    'wallet/admin/credit-requests/:id/take-back',
     'wallet/admin/customers/:id/history',
     // The customer page (customers): the overview, audited by the API.
     'customers/admin/customers/:id',
@@ -4762,7 +4773,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'wallet/admin/credit-requests/export': {
     format: /^(csv|xlsx)$/,
     columns:
-      /^(note|approval-reason|expires|decided-by|decided|decision-reason|journal)(,(note|approval-reason|expires|decided-by|decided|decision-reason|journal)){0,6}$/,
+      /^(note|approval-reason|expires|decided-by|decided|decision-reason|journal|left|taken-back)(,(note|approval-reason|expires|decided-by|decided|decision-reason|journal|left|taken-back)){0,8}$/,
     // At most 200 request ids, the cap of a selection.
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(pending|decided|granted|all)$/,

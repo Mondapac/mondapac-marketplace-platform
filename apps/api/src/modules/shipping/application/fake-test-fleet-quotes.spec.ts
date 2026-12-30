@@ -98,6 +98,7 @@ describe('checkout delivery quotes from the fake_test fleet in market ZZ', () =>
         declaredFleetAreas(() => deps.fleets),
       ),
       () => null,
+      () => false,
     );
     fleet = new FakeTestCarrier((m) => {
       const entry = carrierPolicy.fleetEntry(m.marketId, 'fake_test');

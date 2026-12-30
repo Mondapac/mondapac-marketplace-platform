@@ -7,6 +7,7 @@ import type {
   AdminCreditReportRow,
   AdminCreditReportWindow,
 } from '../contracts/wallet-reporting.facade';
+import { takenBackOf } from './taken-back';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 
@@ -29,13 +30,14 @@ interface Row {
   readonly decidedAt: Date | null;
 }
 
-function toReport(row: Row): AdminCreditReportRow {
+function toReport(row: Row, takenBack: bigint): AdminCreditReportRow {
   // Granted at once: at the request. Approved: at the decision, which it always has (CHECK).
   const given = row.status === 'granted' ? row.requestedAt : row.decidedAt;
   if (given === null) throw new Error('wallet: an approved admin credit without its decision');
   return {
     creditId: row.id as Id<'WalletCreditRequest'>,
     amount: row.amountMinor,
+    takenBack,
     currency: row.currency,
     givenAt: Temporal.Instant.fromEpochMilliseconds(given.getTime()),
   };
@@ -60,7 +62,7 @@ export class PrismaAdminCreditReportReader implements AdminCreditReportReader {
       select: SELECT,
       orderBy: { id: 'asc' },
     });
-    return rows.map(toReport);
+    return this.#withTakenBack(market, rows);
   }
 
   async creditsGiven(
@@ -86,8 +88,17 @@ export class PrismaAdminCreditReportReader implements AdminCreditReportReader {
       orderBy: { id: 'asc' },
       take: limit + 1,
     });
-    const credits = rows.slice(0, limit).map(toReport);
+    const credits = await this.#withTakenBack(market, rows.slice(0, limit));
     const last = credits[credits.length - 1];
     return { credits, next: rows.length > limit && last !== undefined ? last.creditId : null };
+  }
+
+  async #withTakenBack(market: MarketContext, rows: readonly Row[]) {
+    const taken = await takenBackOf(
+      this.prisma.tx(market),
+      market,
+      rows.map(({ id }) => id),
+    );
+    return rows.map((row) => toReport(row, taken.get(row.id) ?? 0n));
   }
 }

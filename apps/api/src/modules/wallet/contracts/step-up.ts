@@ -58,5 +58,6 @@ export const WALLET_CREDIT_APPROVE_STEP_UP = 'wallet.credit.approve';
  * Settling a customer's credit before their account is deleted, and a second admin's decision on it.
  * Spent in `SettleCredit` for the customer and everything the admin entered, in `ApproveSettlement`
  * for `approve:<id>` and in `RejectSettlement` for `reject:<id>`; the refusal names the subject.
+ * `TakeBackCredit` spends one for `take-back:<credit>:<everything entered>`.
  */
 export const WALLET_CREDIT_SETTLE_STEP_UP = 'wallet.credit.settle';

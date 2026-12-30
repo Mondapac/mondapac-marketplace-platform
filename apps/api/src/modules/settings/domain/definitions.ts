@@ -1224,6 +1224,20 @@ export const SELLER_ANSWER_DAYS_CODE = 'seller-application-answer-days';
  */
 export const SELLER_REGISTER_LOOKUP_CODE = 'seller-register-lookup';
 /**
+ * Whether a courier takes new orders (Settings › Delivery fleets, Connections PR 6b), one switch each. A
+ * Market without a row uses the `enabled` of its own config. It has no effect without the courier's
+ * keys. `shipping` reads it through the platform's `LiveCourierSwitches`.
+ */
+const COURIER_SWITCHES = {
+  'courier-mondapac-drive': 'Mondapac Drive takes new orders',
+  'courier-uber-direct': 'Uber Direct takes new orders',
+  'courier-zoom2u': 'Zoom2u takes new orders',
+  'courier-doordash-drive': 'DoorDash Drive takes new orders',
+  'courier-auspost': 'Australia Post takes new orders',
+} as const;
+export const courierSwitchCode = (courier: string): string => `courier-${courier}`;
+export const COURIER_SWITCH_CODES: readonly string[] = Object.freeze(Object.keys(COURIER_SWITCHES));
+/**
  * Whether the Market's email goes out through Amazon SES (Connections PR 9). Off: it goes the way it
  * went before there was a switch. `platform/mail` reads it through `LiveMailSendingSwitch`.
  */
@@ -2549,6 +2563,13 @@ export const SETTING_DEFINITIONS: readonly SettingDefinition[] = Object.freeze([
     defaultValue: 'off',
     safeValue: 'off',
   },
+  ...Object.entries(COURIER_SWITCHES).map(([code, label]): SettingDefinition => ({
+    code,
+    label,
+    values: SELLER_SIGN_UP_VALUES,
+    defaultValue: 'off',
+    safeValue: 'off',
+  })),
 ]);
 
 export const SETTING_CODES: readonly string[] = SETTING_DEFINITIONS.map((d) => d.code);

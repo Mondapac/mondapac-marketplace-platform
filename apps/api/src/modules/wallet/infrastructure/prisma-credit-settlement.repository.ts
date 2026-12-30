@@ -11,9 +11,12 @@ import {
   COUNTED_SETTLEMENT_STATUSES,
   paymentReferenceKey,
   type RefundOutcome,
+  type SettlementKind,
   type SettlementRejectReason,
   type SettlementStatus,
+  type TakeBackReason,
 } from '../domain/credit-settlement';
+import { takenBackOf } from './taken-back';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -30,7 +33,10 @@ export interface SettlementRow {
   readonly refundMinor: bigint;
   readonly refundOutcome: string | null;
   readonly paymentReference: string | null;
-  readonly ticketRef: string;
+  readonly ticketRef: string | null;
+  readonly kind: string;
+  readonly creditRequestId: string | null;
+  readonly takeBackReason: string | null;
   readonly status: string;
   readonly approvalReason: string | null;
   readonly requestedByAccountId: string;
@@ -54,6 +60,9 @@ export const toSettlementRecord = (row: SettlementRow): SettlementRequestRecord 
   refundOutcome: row.refundOutcome as RefundOutcome | null,
   paymentReference: row.paymentReference,
   ticketRef: row.ticketRef,
+  kind: row.kind as SettlementKind,
+  creditRequestId: row.creditRequestId as Id<'WalletCreditRequest'> | null,
+  takeBackReason: row.takeBackReason as TakeBackReason | null,
   status: row.status as SettlementStatus,
   approvalReason: row.approvalReason as ApprovalReason | null,
   requestedBy: row.requestedByAccountId as Id<'Account'>,
@@ -131,6 +140,11 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
     return (sum._sum.promoMinor ?? 0n) + (sum._sum.refundMinor ?? 0n);
   }
 
+  async takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>) {
+    const sums = await takenBackOf(this.prisma.tx(market), market, [credit]);
+    return sums.get(credit) ?? 0n;
+  }
+
   async create(market: MarketContext, request: SettlementRequestRecord) {
     const { requestedBy, requestedAt, localDay, expiresAt, decidedBy, decidedAt, ...columns } =
       request;
@@ -194,6 +208,7 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
     request: SettlementRequestRecord,
     settledAt: Temporal.Instant,
   ) {
+    if (request.ticketRef === null) throw new Error('wallet: a settlement without its ticket');
     await this.prisma.tx(market).walletCreditSettlement.create({
       data: {
         id: request.id,

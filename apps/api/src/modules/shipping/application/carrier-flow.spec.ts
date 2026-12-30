@@ -82,6 +82,14 @@ class FakeCarrier implements CarrierGateway {
   cancelAnswer: Result<{ readonly carrierStatus: string }, CarrierFailure> = ok({
     carrierStatus: 'CANCELLED',
   });
+  reachable(market: MarketContext): boolean {
+    return this.capabilities(market) !== null;
+  }
+
+  dedupes(): boolean {
+    return true;
+  }
+
   capabilities(m: MarketContext) {
     return this.policy().driveCapabilities(m.marketId);
   }
@@ -154,6 +162,7 @@ describe.each([
           declaredFleetAreas(() => deps.fleets),
         ),
         courierKeys({ 'api-key': secrets.apiKeys, 'webhook-secret': secrets.webhookSecrets }),
+        () => true,
       ),
       webhookSignature: new DriveWebhookSignature(
         fixedWebhookSecrets(secrets.webhookSecrets),
