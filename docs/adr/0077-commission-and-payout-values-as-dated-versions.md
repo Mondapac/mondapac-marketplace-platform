@@ -87,5 +87,7 @@ project files). Reviewed on the pull request that carries this text (reviewers l
 - PR 5 is built (4.18 of the domain document): a seller's own rate is one more setting of `seller_setting_versions`. The rates of before became
   first versions in the migration. The Sellers list reads who has one through a facade that is bound at start, because `sellers` cannot
   import this module.
+- PR 8 is built (4.19): a difference in points per category, in `category_difference_versions`, a third table with the same rules, because its
+  versions belong to a category. A rate is therefore asked per Offer and no longer per seller. The order line and its ledger row keep the points beside the rate.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

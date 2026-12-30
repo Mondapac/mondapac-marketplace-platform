@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-category-move-commission-notice",
+  "area": "catalog",
+  "title": "Moving a product or category: say what it does to the commission",
+  "desc": "A product that moves to another category, a merge or a new parent changes the commission of new orders at once, without the 30 days of notice a higher commission needs. Before such a move show the old and new rate, and hold a move that costs sellers more until they were told.",
+  "src": "docs/design/domain/commission-payouts.md 4.19 (commission settings PR 8)",
+  "date": "2026-12-30",
+  "trig": "The first difference on a real Market",
+  "prio": "بالا",
+  "status": "موکول"
+}
