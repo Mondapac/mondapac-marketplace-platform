@@ -538,6 +538,12 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       const asked = categories().asked.length;
       expect(await read()).toMatchObject({ lines: [plain, plain] });
       expect(categories().asked).toHaveLength(asked);
+      // Nor once the last difference has ended.
+      versions.differences = new Map([
+        [FOOD, [...always(300), { startsAt: T0.subtract({ hours: 1 }), value: null }]],
+      ]);
+      expect(await read()).toMatchObject({ lines: [plain, plain] });
+      expect(categories().asked).toHaveLength(asked);
       // An Offer without a published category.
       categories().down = false;
       categories().paths.delete(PLAIN);
@@ -1255,6 +1261,7 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       expect(answer.value.rule).toEqual({
         standardRateBps: marketRate,
         exclusiveRateBps: lowered,
+        categoriesDiffer: false,
         months: rule.months,
         commissionTaxRateBps: null,
         commissionTaxIncluded: false,
@@ -1276,6 +1283,14 @@ describe.each([['AU'], ['ZZ']] as const)('commission and seller ledger in market
       });
       expect(answer.value.months.slice(0, -1).every((m) => m.saved.length === 0)).toBe(true);
       expect(answer.value.months[0]!.month).toBe(thisMonth.subtract({ months: 11 }).toString());
+    });
+
+    it('says that some categories have another rate, not to a seller with a rate of its own', async () => {
+      expect(await view()).toMatchObject(ok({ rule: { categoriesDiffer: false } }));
+      versions.differences = new Map([[id<'Category'>(0xc8), [{ startsAt: null, value: 300 }]]]);
+      expect(await view()).toMatchObject(ok({ rule: { categoriesDiffer: true } }));
+      setRate(SELLER_A, 2000);
+      expect(await view()).toMatchObject(ok({ rule: { categoriesDiffer: false } }));
     });
 
     it('applies the rule to the seller’s own rate, and is null in a Market without it', async () => {

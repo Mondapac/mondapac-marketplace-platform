@@ -578,8 +578,14 @@ waits and dated versions of 4.14.
   tomorrow must know): `docs/modules/notifications/commission-change-notices.md`. A seller who only waits for an own rate is told too.
 - **Event:** `commission-payouts.category-difference-decided.v1` (`versionId`, `decision`). Its own event, because the shape of
   `market-commission-decided.v1` names a setting of the Market.
-- **Known limits:** a product that moves to another category, a merge of two categories or a new parent changes the commission of new orders at
-  once, without a wait or a notice (FE-20261230-category-move-commission-notice). The public plan calculator does not count differences
+- **An archived or merged category** carries no product. Its difference can only be taken away, at once; until then it still counts when
+  the wait of a seller's own rate is judged.
+- **Exclusive customers' page** of a seller on the general rate says that some categories have another commission (`categoriesDiffer`).
+- **Known limits:** a product that moves to another category, a merge of two categories, a new parent, or archiving the primary category of a
+  product (it then has none, so the general rate counts) changes the commission of new orders at once, without a wait or a notice
+  (FE-20261230-category-move-commission-notice, due before the first real difference). A change of one seller's rate does not take the lock of
+  this section, so the two scheduled in the same moment may miss each other's check, as in 4.17. The preview of a promotion's draft and the cost
+  check of the referral rewards count with the general rate. A hidden category is named "Hidden category" in the mail. The public plan calculator does not count differences
   (FE-20261230-plan-calculator-category-commission). A seller sees the rate of an Offer, but no list of the categories
   (FE-20261230-seller-commission-by-category).
 

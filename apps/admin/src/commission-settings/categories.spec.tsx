@@ -79,17 +79,18 @@ describe('commission by category', () => {
     mount();
     expect(rowOf('Meat and poultry')).toContain('3 points lower (12%)');
     expect(rowOf('Pantry > Dates')).toMatch(
-      /No difference of its own.*2\.5 points higher, from 1 Mar 2027, 00:00 Brisbane/,
+      /No difference of its own \(15%\).*2\.5 points higher, from 1 Mar 2027, 00:00 Brisbane/,
     );
     expect(rowOf('Toys')).toContain('Not in use');
-    expect(rowOf('Toys')).toContain('1 point higher (16%)');
+    // No product pays a rate with it.
+    expect(rowOf('Toys')).toContain('1 point higher');
+    expect(rowOf('Toys')).not.toContain('16%');
     // Taken away again.
     expect(screen.queryByText('Meat and poultry > Lamb')).toBeNull();
     const text = plain(document.body.textContent);
     expect(text).toContain('The general rate changes to 16% from 1 Apr 2027, 00:00 Brisbane');
     expect(text).toContain('14 sellers have their own rate');
-    // Nothing can be changed for a category that is not in use.
-    expect(screen.queryByRole('button', { name: 'Change Toys' })).toBeNull();
+    expect(text).toContain('The rate never goes below 0% or above 30%.');
   });
 
   it('says so when no category has one, and lets a reader without the manage key only look', () => {
@@ -117,7 +118,7 @@ describe('commission by category', () => {
       );
     expect(kinds()).toEqual(['', 'higher', 'lower']);
     type('Commission of this category', 'higher');
-    type('Points', '31');
+    type('Percentage points', '31');
     expect(
       dialog().getByText('Enter points from 0.01 to 30, with at most two decimals.'),
     ).toBeTruthy();
@@ -138,12 +139,12 @@ describe('commission by category', () => {
     press('Add category');
     await choose('Pantry > Dates');
     type('Commission of this category', 'higher');
-    type('Points', '2,5');
+    type('Percentage points', '2,5');
     expect(said()).toContain('With the general rate of 15% now, that makes 17.5%.');
     press('Check change');
     await waitFor(() => expect(said()).toContain('17.5% instead of 15%'));
-    expect(said()).toContain('186 of 200 sellers have no rate of their own');
-    expect(said()).toContain('3 categories below it change with it.');
+    expect(said()).toContain('This reaches 186 of 200 sellers: the ones without their own rate');
+    expect(said()).toContain('3 categories inside it change too.');
     expect(said()).toContain('told by email');
     const change = { categoryId: 'dates', differenceBps: 250, followsId: null };
     expect(sent(PREVIEWS).map((args) => args[2])).toEqual([
@@ -167,9 +168,11 @@ describe('commission by category', () => {
     answers({ ...after, after: null, rateBefore: 1200, rateAfter: 1500 });
     mount();
     press('Change Meat and poultry');
-    expect(dialog().getByLabelText<HTMLInputElement>('Points').value).toBe('3');
+    expect(dialog().getByLabelText<HTMLInputElement>('Percentage points').value).toBe('3');
     press('Check change');
-    expect(dialog().getByText(/^This is already the difference/)).toBeTruthy();
+    const same = dialog().getByText(/^This is already the difference/);
+    // On a phone it would stay out of sight otherwise.
+    expect(document.activeElement?.contains(same)).toBe(true);
     type('Commission of this category', 'none');
     expect(dialog().getByText('No difference: the general rate')).toBeTruthy();
     press('Check change');
@@ -177,6 +180,30 @@ describe('commission by category', () => {
     expect(sent(PREVIEWS)[0]![2]).toEqual({
       ...{ categoryId: 'meat', differenceBps: null, startsOn: null, followsId: 'm1' },
     });
+  });
+
+  it('lets a category that is not in use only lose its difference', async () => {
+    answers({ categoryId: 'toys', categoryPath: 'Toys', before: 100, after: null });
+    mount();
+    press('Change Toys');
+    const kinds = dialog().getByLabelText<HTMLSelectElement>('Commission of this category');
+    expect([...kinds.options].map(({ value }) => value)).toEqual(['', 'none']);
+    press('Check change');
+    await waitFor(() => expect(sent(PREVIEWS)).toHaveLength(1));
+    expect(sent(PREVIEWS)[0]![2]).toEqual({
+      ...{ categoryId: 'toys', differenceBps: null, startsOn: null, followsId: 't1' },
+    });
+  });
+
+  it('says so when the points go past the lowest or highest rate', async () => {
+    mount(NO_DIFFERENCES);
+    press('Add category');
+    await choose('Pantry');
+    type('Commission of this category', 'higher');
+    type('Percentage points', '25');
+    expect(said()).toContain('15% plus 25 points is above the limit. Sellers pay 30%');
+    type('Commission of this category', 'lower');
+    expect(said()).toContain('15% minus 25 points is below zero. Sellers pay 0%.');
   });
 
   it('names the category whose waiting change is in the way', async () => {
@@ -187,7 +214,7 @@ describe('commission by category', () => {
     );
     mount();
     press('Change Meat and poultry');
-    type('Points', '4');
+    type('Percentage points', '4');
     press('Check change');
     await waitFor(() =>
       expect(said()).toContain('A change of “Pantry > Dates” already waits, and this one depends'),

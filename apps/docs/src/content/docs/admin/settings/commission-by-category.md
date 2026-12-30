@@ -27,7 +27,7 @@ At the start no category has a difference, and every category costs the same.
 
 Differences are never added together. If **Pantry** is 2 points lower and **Pantry > Dates** is 1 point higher, dates cost 1 point more than the general rate.
 
-The points stay when the general rate changes. If the general rate goes from 15% to 16%, a category with 3 points lower goes from 12% to 13%. The result is never below 0% or above 30%.
+The points stay when the general rate changes. If the general rate goes from 15% to 16%, a category with 3 points lower goes from 12% to 13%. The result is never below 0% or above 30%, and the window tells you when your points go past that.
 
 ## Give a category a difference
 
@@ -57,7 +57,7 @@ Every seller without a rate of its own is told, also one that sells nothing in t
 Select **View** in the row, then **Cancel change…**. Write a reason and enter your code. This works until 2 minutes before the start. Sellers who were told get an email and a notice that it is cancelled. **History** shows every change, who made it, and why.
 
 :::caution
-Moving a product to another category, or a category to another place, changes the commission of new orders at once. Sellers get no notice of that. Look at this page before you move many products.
+Moving a product to another category, moving or joining categories, and archiving a category all change the commission of new orders at once. After its main category is archived, a product costs the general rate until it has a new one. Sellers get no notice of that. Look at this page before you do it.
 :::
 
 ## Example
@@ -71,4 +71,4 @@ Fresh meat has thin margins. On 30 December you add **Meat and poultry**, 3 poin
 | "A change of “Pantry” already waits, and this one depends on it" | A change of the same category, or of one above or below it, has not started yet | Cancel that one first, or wait until it starts |
 | "2 sellers have a planned change that would get too little notice…" | A seller goes back to the general rate soon, and would then pay more in this category than was checked | Cancel the change on the seller's page, under **Money**, or wait until it starts |
 | "This category is no longer in use" | It was archived or joined with another one | Choose the category that took its place |
-| **Not in use** beside a category in the list | The same. Its difference counts for no product | Nothing to do |
+| **Not in use** beside a category in the list | The same. Its difference counts for no product | Select **Change** and take the difference away. It can start at once |

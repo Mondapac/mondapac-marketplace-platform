@@ -391,10 +391,15 @@ async function prepareDifference(
   const start = askedStart(input.startsOn, settings.timeZone, now);
   if (!start.ok) return invalid('startsOn', start.error.code);
   const startsAt = start.value;
-  const node = nodes.find(({ id }) => id === categoryId);
-  if (node === undefined) return err({ code: 'commission-payouts.category-not-found' });
 
   const live = await deps.differences.live(market);
+  const known = nodes.find(({ id }) => id === categoryId);
+  const mine = live.filter((version) => version.categoryId === categoryId);
+  // An archived or merged category carries no product: its difference can only be taken away.
+  if (known === undefined && (after !== null || mine.length === 0)) {
+    return err({ code: 'commission-payouts.category-not-found' });
+  }
+  const node = known ?? { id: categoryId, path: [categoryId], name: null };
   const labels = labelsOf(nodes);
   const below = nodes.filter(({ id, path }) => id !== categoryId && path.includes(categoryId));
   for (const id of [...node.path, ...below.map((category) => category.id)]) {
@@ -420,7 +425,8 @@ async function prepareDifference(
   const differences = differencesOf(live);
   // Nothing waits along the path, so what is above holds at the start as it holds now.
   const above = differenceAt(differences, node.path.slice(1), now);
-  const [beforeBps, afterBps] = [before ?? above ?? 0, after ?? above ?? 0];
+  const [beforeBps, afterBps] =
+    known === undefined ? [0, 0] : [before ?? above ?? 0, after ?? above ?? 0];
   const direction = differenceDirection(beforeBps, afterBps);
   const noticeHours = noticeHoursOf(direction);
   const earliest = earliestDay(noticeHours, now, settings.timeZone).toString();
@@ -446,7 +452,7 @@ async function prepareDifference(
       startsAt,
       current,
     },
-    categoryPath: labels.get(categoryId)!,
+    categoryPath: labels.get(categoryId) ?? current?.decided?.categoryPath ?? HIDDEN,
     rateBefore: withDifference(general, beforeBps),
     rateAfter: withDifference(general, afterBps),
     categoriesBelow: below.filter(follows).length,

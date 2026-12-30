@@ -125,9 +125,16 @@ const offerIdOf = (value: unknown): Id<'Offer'> | null => {
 
 type OfferPaths = ReadonlyMap<Id<'Offer'>, CategoryPath>;
 
-/** Whether any category has, or will have, points of its own. */
-const isUsed = (differences: CategoryDifferences): boolean =>
-  [...differences.values()].some((versions) => versions.some(({ value }) => value !== null));
+/** Whether any category has points of its own at `now`, or will have. One that ended counts no more. */
+const isUsed = (differences: CategoryDifferences, now: Temporal.Instant): boolean =>
+  [...differences.values()].some(
+    (versions) =>
+      valueAt(versions, now) !== null ||
+      versions.some(
+        ({ startsAt, value }) =>
+          value !== null && startsAt !== null && startsAt.epochMilliseconds > now.epochMilliseconds,
+      ),
+  );
 
 /**
  * The categories of these Offers, asked before the unit because catalog opens its own. Null while no
@@ -135,14 +142,18 @@ const isUsed = (differences: CategoryDifferences): boolean =>
  * cannot answer.
  */
 async function offerPaths(
-  deps: Pick<CommissionPayoutsDependencies, 'unitOfWork' | 'marketCommission' | 'categories'>,
+  deps: Pick<
+    CommissionPayoutsDependencies,
+    'unitOfWork' | 'marketCommission' | 'categories' | 'clock'
+  >,
   context: CallContext,
   offerIds: readonly Id<'Offer'>[],
 ): Promise<OfferPaths | null> {
   if (offerIds.length === 0) return null;
   const used = await deps.unitOfWork.run<boolean, never>(
     context.market,
-    async () => ok(isUsed(await deps.marketCommission.differences(context.market))),
+    async () =>
+      ok(isUsed(await deps.marketCommission.differences(context.market), deps.clock.now())),
     { readOnly: true },
   );
   if (!used.ok || !used.value) return null;
@@ -157,7 +168,8 @@ const pathOf = (
   differences: CategoryDifferences,
   paths: OfferPaths | null,
   offerId: Id<'Offer'>,
-): CategoryPath | undefined => (isUsed(differences) ? paths?.get(offerId) : []);
+  now: Temporal.Instant,
+): CategoryPath | undefined => (isUsed(differences, now) ? paths?.get(offerId) : []);
 
 /** The system read behind the facade: the rates in force for the Offers of up to 100 distinct sellers. */
 export async function readCommissionRates(
@@ -232,7 +244,7 @@ export async function readCommissionRates(
           let categoryDifferenceBps: number | null = null;
           // While its own rate holds, neither the general one nor a category touches the seller.
           if (ownRate === null) {
-            const path = pathOf(differences, paths, offerId);
+            const path = pathOf(differences, paths, offerId, now);
             if (path === undefined) return unreadable(context, new Error('no-category'));
             categoryDifferenceBps = differenceAt(differences, path, now);
             starts.push(nextDifferenceStart(differences, path, now));
@@ -357,7 +369,7 @@ export async function ownCommissionsOn(
       let differenceBps: number | null = null;
       if (ownRate === null && offerId !== null) {
         const differences = await deps.marketCommission.differences(context.market);
-        const path = pathOf(differences, paths, offerId);
+        const path = pathOf(differences, paths, offerId, now);
         if (path === undefined) return unreadable(context, new Error('no-category'));
         differenceBps = differenceAt(differences, path, now);
       }

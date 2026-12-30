@@ -308,6 +308,27 @@ describe.each(TEST_MARKETS)('the category differences of market %s', (code) => {
     );
   });
 
+  it('lets the difference of an archived category only be taken away, at once', async () => {
+    await inForce(DATES, -300);
+    categories.nodes = categories.nodes.filter(({ path }) => !path.includes(DATES));
+    const [row] = (await viewed()).differences;
+    expect(row).toMatchObject({ categoryId: DATES, inUse: false, differenceBps: -300 });
+    const followsId = row!.versionId;
+    expect(await schedule({ differenceBps: 200, followsId })).toEqual(
+      err({ code: 'commission-payouts.category-not-found' }),
+    );
+    const away = { differenceBps: null, startsOn: null, followsId };
+    expect(await shown(away)).toMatchObject({
+      ...{ categoryPath: 'Pantry > Dates', direction: 'same', atOnce: true },
+      ...{ rateBefore: rate, rateAfter: rate, categoriesBelow: 0 },
+    });
+    const taken = await scheduled(away);
+    clock.set(clock.now().add({ minutes: 10 }));
+    expect((await viewed()).differences[0]).toMatchObject({ differenceBps: null, next: null });
+    // Only the start of the difference itself is told, not that it is gone.
+    expect((await due()).map(({ versionId }) => versionId)).not.toContain(taken);
+  });
+
   it('refuses what is not a change it can do', async () => {
     for (const [over, path, issue] of [
       [{ categoryId: 'x' }, 'categoryId', 'format'],

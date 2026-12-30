@@ -14,12 +14,7 @@ import { useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { startInMarket } from '../tax/rates.ts';
 import { CategoryCancelDialog, CategoryChangeDialog } from './category-dialogs.tsx';
-import {
-  CATEGORIES_PATH,
-  type CategoriesPage,
-  type CategoryDifference,
-  type Difference,
-} from './category-types.ts';
+import { CATEGORIES_PATH, type CategoriesPage, type CategoryDifference } from './category-types.ts';
 import { rateWith, useDifferenceWords } from './category-values.ts';
 import { DecisionHistory, NextChangeDialog } from './change-parts.tsx';
 
@@ -71,14 +66,16 @@ export function CategoriesPanel({
       : page.differences.find(({ categoryId }) => categoryId === open.categoryId);
   const next = row?.next ?? null;
   const dialog = { page, csrfToken, onClose: close, onReload: reload };
-  /** "3 points higher (18%)": the rate only for what holds now. */
-  const inForce = (difference: Difference) =>
-    difference === null
-      ? differenceText(null)
+  /** "3 points higher (18%)": with the rate its products carry now; none does once it is out of use. */
+  const inForce = ({ categoryId, differenceBps }: CategoryDifference) => {
+    const category = page.categories.find(({ id }) => id === categoryId);
+    return category === undefined
+      ? differenceText(differenceBps)
       : t('with-rate', {
-          value: differenceText(difference),
-          rate: percent(rateWith(page, difference)),
+          value: differenceText(differenceBps),
+          rate: percent(rateWith(page, category.effectiveBps)),
         });
+  };
   const banners = [
     canManage ? null : (
       <Banner key="read-only" tone="info">
@@ -151,7 +148,12 @@ export function CategoriesPanel({
     >
       <SettingsSection title={t('list-title')}>
         <div className="flex flex-col gap-1 px-5 pt-3 pb-4 text-sm text-fg-muted">
-          <p className="m-0 max-w-prose">{t('about', { rate: percent(page.generalRateBps) })}</p>
+          <p className="m-0 max-w-prose">
+            {t('about', {
+              rate: percent(page.generalRateBps),
+              max: percent(page.maxDifferenceBps),
+            })}
+          </p>
           {page.generalNext === null ? null : (
             <p className="m-0 max-w-prose">
               {t('general-next', {
@@ -194,7 +196,7 @@ export function CategoriesPanel({
                     key={each.categoryId}
                     row={each}
                     canManage={canManage}
-                    inForce={inForce(each.differenceBps)}
+                    inForce={inForce(each)}
                     at={at}
                     onOpen={(kind) => setOpen({ kind, categoryId: each.categoryId })}
                   />
@@ -250,7 +252,7 @@ function CategoryRow({
         </span>
       </td>
       <td className={CARD_TABLE.actions}>
-        {kind === 'change' && (!canManage || !row.inUse) ? null : (
+        {kind === 'change' && !canManage ? null : (
           <Button
             variant="secondary"
             aria-label={shared(`${kind}-label`, { name: row.path })}

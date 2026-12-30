@@ -66,7 +66,7 @@ const addCategory = async (page) => {
   await page.getByRole('combobox', { name: /^Category/ }).click();
   await page.getByRole('option', { name: 'Pantry > Dates' }).click();
   await page.getByLabel('Commission of this category').selectOption('higher');
-  await page.getByLabel(/^Points/).fill('2.5');
+  await page.getByLabel(/^Percentage points/).fill('2.5');
 };
 /** Each picture: its name, the case of main.tsx and what is opened first. */
 const shots = [

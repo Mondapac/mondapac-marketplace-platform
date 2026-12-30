@@ -1,7 +1,7 @@
 ---
 title: Exclusive perks
 description: Give a discount or cashback to customers who joined through your invite link.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/exclusive-perks
 sources:
@@ -27,7 +27,7 @@ Exclusive customers are the people who joined Mondapac through [your invite link
 | ---------------------------------------------------------------- | ------------------- | ---------------------------------------------------------------------------- |
 | <i class="i-tag"></i> **Discount for exclusive customers**       | You                 | They pay less on your products at checkout                                   |
 | <i class="i-wallet"></i> **Cashback for exclusive customers**    | You                 | They get store credit after each delivered order                             |
-| <i class="i-receipt"></i> **Special commission rate**            | Mondapac            | You pay a lower commission on their orders for a time. It is applied for you |
+| <i class="i-receipt"></i> **Special commission rate**            | Mondapac            | You pay a lower commission on their orders for a time. It is applied for you. Where a category has another commission, it is lower there too |
 
 ## Give a discount
 

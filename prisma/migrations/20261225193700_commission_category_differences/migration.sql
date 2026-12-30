@@ -156,18 +156,19 @@ GRANT SELECT, INSERT ON TABLE "commission_payouts"."category_difference_starts" 
 
 -- AlterTable: new, empty columns, no default: no row is rewritten. Null: no difference counted, as on every
 -- line placed before. Hand-written CHECKs, NOT VALID and then validated: every row is null and passes; the
--- validation still holds the lock of the ADD (accepted while the tables are small). Last, because checkouts wait.
+-- validation still holds the lock of the ADD (accepted while the tables are small). The order lines come last: a
+-- wait for the ledger must not hold them, because checkouts write there.
+ALTER TABLE "commission_payouts"."ledger_entries" ADD COLUMN "category_difference_bps" INTEGER;
+ALTER TABLE "commission_payouts"."ledger_entries" ADD CONSTRAINT "ledger_entries_category_difference_check" CHECK (
+  "category_difference_bps" IS NULL
+  OR ("kind" = 'commission' AND "category_difference_bps" BETWEEN -3000 AND 3000)) NOT VALID;
+ALTER TABLE "commission_payouts"."ledger_entries" VALIDATE CONSTRAINT "ledger_entries_category_difference_check";
+
 ALTER TABLE "ordering"."order_lines" ADD COLUMN "commission_category_difference_bps" INTEGER;
 ALTER TABLE "ordering"."order_lines" ADD CONSTRAINT "order_lines_commission_category_difference_check" CHECK (
   "commission_category_difference_bps" IS NULL
   OR ("commission_rate_bps" IS NOT NULL
     AND "commission_category_difference_bps" BETWEEN -3000 AND 3000)) NOT VALID;
 ALTER TABLE "ordering"."order_lines" VALIDATE CONSTRAINT "order_lines_commission_category_difference_check";
-
-ALTER TABLE "commission_payouts"."ledger_entries" ADD COLUMN "category_difference_bps" INTEGER;
-ALTER TABLE "commission_payouts"."ledger_entries" ADD CONSTRAINT "ledger_entries_category_difference_check" CHECK (
-  "category_difference_bps" IS NULL
-  OR ("kind" = 'commission' AND "category_difference_bps" BETWEEN -3000 AND 3000)) NOT VALID;
-ALTER TABLE "commission_payouts"."ledger_entries" VALIDATE CONSTRAINT "ledger_entries_category_difference_check";
 
 COMMIT;

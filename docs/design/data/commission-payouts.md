@@ -480,8 +480,9 @@ One row per decision about a Market's commission value. Nothing here is in force
   `notice_hours` (0, 72 or 720) to the two effects, and the start to `notice_hours`.
 - Unique: one first version per Market and category; one uncancelled follower per version. The foreign key of `supersedes_id` holds the Market and
   the category. Index (`market_id`, `created_at` DESC, `id` DESC) serves the history.
-- **Lock:** the rule "one waiting change along a path" is about several rows, so each write first takes a transaction advisory lock per Market
-  (class 1717, named statement `commission-payouts.lock-category-differences`), then reads.
+- **Lock:** the rule "one waiting change along a path" is about several rows, so each schedule first takes a transaction advisory lock per Market
+  (class 1717, named statement `commission-payouts.lock-category-differences`), then reads. A cancel (one conditional update) and a
+  start (one row per version) need none.
 - Every checkout reads all uncancelled versions of the Market. That is a row per decision, tens in a year; look again near 2,000.
 - `ordering.order_lines.commission_category_difference_bps` and `ledger_entries.category_difference_bps`: the points inside the frozen rate. Null: none
   counted, as on every row of before. Only on a line with a rate, and on `commission` rows.

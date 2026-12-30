@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ApiFailure } from '../api/client.ts';
 import { useSelectLabels } from '../attributes/select-labels.ts';
 import { ReasonField, useFirstProblem } from '../dated-settings/reason-field.tsx';
-import { reasonProblem, startInMarket } from '../tax/rates.ts';
+import { percentInput, reasonProblem, startInMarket } from '../tax/rates.ts';
 import { useTaxCall } from '../tax/use-tax-call.ts';
 import {
   CATEGORIES_PREVIEW_PATH,
@@ -75,6 +75,8 @@ export function CategoryChangeDialog({
   const [categoryId, setCategoryId] = useState(opened);
   const [kind, setKind] = useState<DifferenceKind | ''>(() => {
     const own = known(opened)?.differenceBps ?? null;
+    // No product counts in it any more: its difference can only be taken away.
+    if (known(opened)?.inUse === false) return 'none';
     return own === null ? '' : kindOf(own);
   });
   const [points, setPoints] = useState(() => pointsInput(known(opened)?.differenceBps ?? null));
@@ -96,6 +98,10 @@ export function CategoryChangeDialog({
     if (checked !== null) top.current?.focus();
   }, [checked]);
 
+  // Nothing else on the form moves then: on a phone the message would stay out of sight.
+  const sameNote = useRef<HTMLDivElement>(null);
+  useEffect(() => sameNote.current?.focus(), [tries]);
+
   const options = useMemo(() => {
     const waiting = new Set(
       page.differences.filter(({ next }) => next !== null).map(({ categoryId: id }) => id),
@@ -116,11 +122,24 @@ export function CategoryChangeDialog({
   const same = categoryId !== null && difference !== undefined && difference === own;
   const kinds: readonly DifferenceKind[] = (['higher', 'lower', 'general', 'none'] as const).filter(
     (one) => {
+      if (row?.inUse === false) return one === 'none';
       // At the top of the tree nothing is above: "the general rate" and "no difference" are one thing.
       if (one === 'general') return own === 0 || (path !== null && hasParent(path));
       return one !== 'none' || own !== null;
     },
   );
+
+  /** What the points make of the general rate, and when the limit of a rate stops them. */
+  const makes = (points: number) => {
+    const rate = rateWith(page, points);
+    const asked = page.generalRateBps + points;
+    const key = asked > rate ? 'points-over' : asked < rate ? 'points-under' : 'points-make';
+    return t(key, {
+      general: percent(page.generalRateBps),
+      points: percentInput(Math.abs(points)),
+      rate: percent(rate),
+    });
+  };
 
   const changeFrom = (startsOn: ChosenStart) => ({
     categoryId,
@@ -209,7 +228,11 @@ export function CategoryChangeDialog({
       >
         <div ref={form} className="flex flex-col gap-4">
           {refusal}
-          {tried && same ? <Banner tone="attention">{t('same')}</Banner> : null}
+          {tried && same ? (
+            <div ref={sameNote} tabIndex={-1} className="outline-none">
+              <Banner tone="attention">{t('same')}</Banner>
+            </div>
+          ) : null}
           {opened === null ? (
             <SearchSelect
               label={t('category')}
@@ -266,10 +289,7 @@ export function CategoryChangeDialog({
               help={
                 difference === undefined || difference === null
                   ? t('points-help')
-                  : t('points-make', {
-                      general: percent(page.generalRateBps),
-                      rate: percent(rateWith(page, difference)),
-                    })
+                  : makes(difference)
               }
               inputMode="decimal"
               autoComplete="off"

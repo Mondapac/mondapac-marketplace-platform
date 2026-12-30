@@ -1,7 +1,7 @@
 ---
 title: Customers
 description: See who buys from you, how often, and who follows your store.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - seller:/customers
   - seller:/customers/[code]

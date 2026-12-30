@@ -5,6 +5,7 @@ import {
   exclusiveRateBps,
   type CommissionTaxWords,
 } from '../domain/commission';
+import { differencesInUse } from '../domain/category-difference';
 import { valueAt } from '../domain/market-commission';
 import type { CommissionPayoutsDependencies } from './commission-payouts-dependencies';
 import { ownRateAt, sellerIdOf } from './rate-flow';
@@ -25,6 +26,8 @@ export interface ExclusiveCommissionRuleView extends CommissionTaxWords {
   readonly standardRateBps: number;
   /** The rate the lines of a customer who joins it now carry (never above `standardRateBps`). */
   readonly exclusiveRateBps: number;
+  /** The general rate holds, and some categories have more or less: the lines there start from that. */
+  readonly categoriesDiffer: boolean;
   /** How many months after a customer joined the lower rate applies. */
   readonly months: number;
 }
@@ -110,7 +113,11 @@ export async function viewOwnExclusiveCommission(
         deps.sellerSettings.ratesOf(context.market, [sellerId]),
         deps.ledger.savingsBetween(context.market, sellerId, windows),
       ]);
-      const standard = ownRateAt(own.get(sellerId), now) ?? valueAt(commission.generalRate, now);
+      const ownRate = ownRateAt(own.get(sellerId), now);
+      const standard = ownRate ?? valueAt(commission.generalRate, now);
+      const categoriesDiffer =
+        ownRate === null &&
+        differencesInUse(await deps.marketCommission.differences(context.market), now).length > 0;
       // The rule for a customer who joins now: an earlier one keeps the rule of the day it joined.
       const rule = valueAt(commission.exclusiveRule, now);
       return ok({
@@ -120,6 +127,7 @@ export async function viewOwnExclusiveCommission(
             : {
                 standardRateBps: standard,
                 exclusiveRateBps: exclusiveRateBps(standard, rule),
+                categoriesDiffer,
                 months: rule.months,
                 ...commissionTaxWords(terms),
               },
