@@ -2,6 +2,7 @@
 // small rules the page keeps about them. A row's slug is a valid slug or empty (the API never
 // echoes a cell); text of the file is never shown.
 
+import { CSV_BOM, csvLine } from '@mondapac/platform-import';
 import type { ApiFailure } from '../../api/client.ts';
 
 export const IMPORT_PERMISSION = 'catalog.category-tree.import';
@@ -58,18 +59,6 @@ export function canApply(body: DryRunBody): boolean {
   return body.counts.error === 0 && body.counts.create + body.counts.update > 0;
 }
 
-/** The byte order mark that makes a spreadsheet read the file as UTF-8. */
-const BOM = String.fromCharCode(0xfeff);
-
-/** A spreadsheet reads a cell that starts like this as a formula. */
-const FORMULA_START = /^\s*[=+\-@\t\r＝＋－＠]/u;
-
-function cell(value: string | number): string {
-  const text = String(value);
-  const safe = FORMULA_START.test(text) ? `'${text}` : text;
-  return /[",\r\n]/.test(safe) ? `"${safe.replace(/"/g, '""')}"` : safe;
-}
-
 /**
  * The error report of a check, one line per problem: the row number a spreadsheet shows, the
  * category's slug, the column and the code. It holds codes only, never a cell of the file.
@@ -82,7 +71,7 @@ export function errorReportCsv(rows: readonly RowResult[]): string {
       row.issues.length > 0 ? row.issues : [{ path: '', code: row.code ?? 'row.invalid' }];
     for (const issue of issues) lines.push([row.rowNumber, row.slug, issue.path, issue.code]);
   }
-  return `${BOM}${lines.map((line) => line.map(cell).join(',')).join('\r\n')}\r\n`;
+  return `${CSV_BOM}${lines.map(csvLine).join('')}`;
 }
 
 /** The page's own words for a refusal of the file or of the apply. */

@@ -3,9 +3,9 @@
 #
 # server.mjs (ADR-0037 decision 9) always runs, never `next start`/the standalone server.js: it
 # starts Next programmatically, so this image ships the full pruned node_modules tree rather
-# than a `next build` standalone output. `@mondapac/ui` and `@mondapac/panel-server` are
-# consumed as source (transpilePackages in next.config.ts), so their packages/ source must stay
-# on disk at runtime, not just their node_modules entry - the whole pruned /repo is copied for
+# than a `next build` standalone output. `@mondapac/ui`, `@mondapac/panel-server` and
+# `@mondapac/platform-import` are consumed as source (transpilePackages in next.config.ts), so
+# their packages/ source must stay on disk at runtime - the whole pruned /repo is copied for
 # that reason, same as the API image.
 #
 # PORT defaults to 3002 (server.mjs); CLIENT_ADDRESS_SOURCE must be set for a reverse proxy or
@@ -21,7 +21,8 @@ RUN pnpm fetch
 FROM fetch AS build
 COPY . .
 RUN pnpm install --frozen-lockfile --offline
-# Builds the admin app and the workspace packages it imports (@mondapac/ui, @mondapac/panel-server).
+# Builds the admin app and the workspace packages it imports (@mondapac/ui,
+# @mondapac/panel-server, @mondapac/platform-import).
 RUN pnpm --filter @mondapac/admin... run build
 RUN CI=true pnpm install --prod --frozen-lockfile --offline --ignore-scripts
 

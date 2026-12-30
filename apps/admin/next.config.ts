@@ -27,7 +27,12 @@ export const settingsRedirects = [
 ].map((redirect) => ({ ...redirect, permanent: true as const }));
 
 const config: NextConfig = {
-  transpilePackages: ['@mondapac/ui', '@mondapac/panel-server', '@mondapac/translation-kit'],
+  transpilePackages: [
+    '@mondapac/ui',
+    '@mondapac/panel-server',
+    '@mondapac/platform-import',
+    '@mondapac/translation-kit',
+  ],
   poweredByHeader: false,
   // `next dev` writes an AGENTS.md into the app folder; the repository keeps its agent rules elsewhere.
   agentRules: false,
