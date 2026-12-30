@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-refresh-reloads-old-tabs",
+  "area": "admin",
+  "title": "A refresh in a tab from before a release loads the whole page again",
+  "desc": "Next.js compares build ids on each navigation and router.refresh(); after a release a refresh becomes a full page load. Text typed elsewhere on the page is lost unless useUnsavedChangesGuard covers it. Check pages with several forms (panels) and refreshes nobody pressed: apps/admin/src/month-end/month-end-parts.tsx, apps/seller/src/setup/refresh-on-focus.tsx, apps/web/src/home/showcase-timer.tsx. See docs/design/open-tabs-during-a-release.md.",
+  "src": "Review of PR 2718 (Sajad)",
+  "date": "2026-12-30",
+  "trig": "before the first release with real sellers",
+  "prio": "بالا",
+  "status": "موکول"
+}

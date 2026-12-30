@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-try-again-reads-the-server-again",
+  "area": "admin",
+  "title": "Try again on an error page reads the server again",
+  "desc": "When a server read failed, Try again only renders the same failed result: on /sellers of the buyer site it sent no request (browser, 30 Dec 2026). The panels use the same reset and were not tried. Fix in one place, packages/ui/src/shell/retry-route.ts: router.refresh() with reset() in one transition.",
+  "src": "Review of PR 2718 (Reza)",
+  "date": "2026-12-30",
+  "trig": "next work on the error pages",
+  "prio": "بالا",
+  "status": "موکول"
+}
