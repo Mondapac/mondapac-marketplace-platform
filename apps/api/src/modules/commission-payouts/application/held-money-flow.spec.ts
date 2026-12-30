@@ -111,7 +111,7 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
         sellerMoney: (_m, ids, asked) => {
           expect(asked).toBe(currency);
           return Promise.resolve(
-            new Map(ids.map((one) => [one, money.get(one) ?? { open: [], receivable: 0n }])),
+            new Map(ids.map((one) => [one, money.get(one) ?? { open: [], balance: 0n }])),
           );
         },
         orderMoney: (_m, ids) =>
@@ -159,14 +159,14 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
     holds.push(one);
     return one;
   };
-  const owns = (sellerId: Id<'Seller'>, open: [number, bigint, number | null][], receivable = 0n) =>
+  const owns = (sellerId: Id<'Seller'>, open: [number, bigint, number | null][], balance = 0n) =>
     money.set(sellerId, {
       open: open.map(([n, net, days]): OpenMoney => ({
         sellerOrderId: order(n),
         net,
         eligibleAt: days === null ? null : daysAgo(days),
       })),
-      receivable,
+      balance,
     });
   const block = (sellerId: Id<'Seller'>, reason: BlockedReason) =>
     blocked.push({ sellerId, reason });

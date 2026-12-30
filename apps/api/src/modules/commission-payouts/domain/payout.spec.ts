@@ -14,6 +14,7 @@ import {
   LIVE_STATES,
   moveTo,
   openPayout,
+  owesInvoice,
   openSplit,
   PAYOUT_STATES,
   splitItems,
@@ -99,10 +100,18 @@ describe('openPayout', () => {
     });
   });
 
+  it('adds what the platform owes the seller, also without a seller order', () => {
+    expect(openPayout({ ...base, netted: -500n })).toMatchObject({ gross: 7000n, transfer: 7500n });
+    const alone = openPayout({ ...base, items: [], netted: -500n });
+    expect(alone).toMatchObject({ gross: 0n, netted: -500n, transfer: 500n, state: 'instructing' });
+    expect(owesInvoice({ ...alone, state: 'paid' })).toBe(false);
+    expect(owesInvoice({ ...openPayout(base), state: 'paid' })).toBe(true);
+  });
+
   it('refuses amounts that do not add up', () => {
     expect(() => openPayout({ ...base, netted: 7001n })).toThrow(RangeError);
-    expect(() => openPayout({ ...base, netted: -1n })).toThrow(RangeError);
-    expect(() => openPayout({ ...base, items: [] })).toThrow(RangeError);
+    expect(() => openPayout({ ...base, items: [], netted: 0n })).toThrow(RangeError);
+    expect(() => openPayout({ ...base, items: [], netted: 1n })).toThrow(RangeError);
     expect(() => openPayout({ ...base, items: [{ sellerOrderId: order(1), amount: 0n }] })).toThrow(
       RangeError,
     );
@@ -231,6 +240,19 @@ describe('more money than one transfer may carry', () => {
     const parts = amounts(items, netted);
     expect(parts.map((part) => part.items)).toEqual(expected);
     expect(parts.map((part) => part.netted)).toEqual([netted, ...expected.slice(1).map(() => 0n)]);
+  });
+
+  it('gives back first, cut at the limit, and only then takes orders', () => {
+    expect(amounts([4000n, 4000n], -11000n)).toEqual([
+      { items: [], netted: -5000n },
+      { items: [], netted: -5000n },
+      { items: [4000n], netted: -1000n },
+      { items: [4000n], netted: 0n },
+    ]);
+    expect(amounts([], -10000n)).toEqual([
+      { items: [], netted: -5000n },
+      { items: [], netted: -5000n },
+    ]);
   });
 
   it('refuses a payout that transfers nothing', () => {

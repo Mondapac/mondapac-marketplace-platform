@@ -85,6 +85,7 @@ export interface PayoutPartView {
   readonly payoutId: Id<'Payout'>;
   readonly partNo: number;
   readonly state: PayoutState;
+  readonly netted: MoneyView;
   readonly transfer: MoneyView;
   readonly orderCount: number;
   /** One seller order worth more than the limit: this transfer needs the admin's reason. */
@@ -287,6 +288,7 @@ export async function viewPayout(
       payoutId: part.id,
       partNo: part.split!.partNo,
       state: part.state,
+      netted: moneyOf(part.netted, currency),
       transfer: moneyOf(part.transfer, currency),
       orderCount: partItems.length,
       aboveLimit: isAboveLimit(part),

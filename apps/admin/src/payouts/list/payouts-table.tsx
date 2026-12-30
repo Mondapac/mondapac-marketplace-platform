@@ -11,6 +11,7 @@ import { StateBadge } from '../state-badge.tsx';
 import type { PayoutMoney } from '../types.ts';
 import type { OptionalColumn } from './payouts-columns.ts';
 import type { PayoutListRow } from './payouts-list-types.ts';
+import { isGivenBack, givenBack } from '../types.ts';
 
 /**
  * The payouts of one page, from one column definition (`SuperTable`): a box to select the row, the
@@ -48,7 +49,13 @@ export function PayoutsTable({
       case 'gross':
         return <span className="tabular-nums">{money(row.gross)}</span>;
       case 'netted':
-        return <span className="tabular-nums">{money(row.netted)}</span>;
+        return (
+          <span className="tabular-nums">
+            {isGivenBack(row.netted.amountMinor)
+              ? tl('given-back', { amount: money(givenBack(row.netted)) })
+              : money(row.netted)}
+          </span>
+        );
       case 'approval-mode':
         return tl(`filter.mode.${row.approvalMode === 'MANUAL' ? 'MANUAL' : 'AUTO'}`);
       case 'approval-reason':

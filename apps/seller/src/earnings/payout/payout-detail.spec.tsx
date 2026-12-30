@@ -66,6 +66,14 @@ describe('own payout', () => {
     expect(screen.getByRole('link', { name: 'Earnings' }).getAttribute('href')).toBe('/earnings');
   });
 
+  it('shows money from earlier payouts as added', () => {
+    mount(payout({ netted: aud('-4000'), transfer: aud('37000') }));
+    const label = screen.getByText('Added: we owed you this from earlier payouts');
+    expect(label.parentElement!.textContent).toMatch(/\$40\.00/);
+    expect(label.parentElement!.textContent).not.toMatch(/[-−]/);
+    expect(screen.getByText('$370.00')).toBeTruthy();
+  });
+
   it('links to the tax invoice only when there is one', () => {
     mount(payout());
     expect(screen.queryByRole('link', { name: 'Tax invoice' })).toBeNull();
