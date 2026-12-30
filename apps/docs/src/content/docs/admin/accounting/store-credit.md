@@ -1,7 +1,7 @@
 ---
 title: Give store credit and approve requests
-description: Put store credit in a customer's wallet, take back a wrong credit, approve or reject requests, and settle what is left before an account is deleted.
-reviewed: 2026-12-27
+description: Put store credit in a customer's wallet, take back a wrong credit or a reward, approve or reject requests, and settle what is left before an account is deleted.
+reviewed: 2026-12-30
 covers:
   - admin:/store-credit
   - admin:/store-credit/settlements
@@ -72,11 +72,26 @@ Use this when a credit went to the wrong customer, had the wrong amount, was giv
 
 The credit leaves the wallet at once. Nothing is deleted: the record of the credit stays, the row says how much was taken back, and **Details…** shows **Taken back** and **Left**.
 
-- **What you cannot take back:** credit the customer spent, credit on hold for an order, credit that ended, and credit an admin did not give, such as cashback.
+- **What you cannot take back:** credit the customer spent, credit on hold for an order, and credit that ended. Cashback and invite rewards have [their own steps](#take-back-cashback-or-an-invite-reward). Store credit from the points program cannot be taken back yet.
 - **Above your limit:** the button says **Ask to take back**, and a second admin must approve. Until then the customer can still spend the credit. The limits are the two for [giving credit](/admin/settings/customer-wallet/). Several parts of one credit count together, so splitting it does not avoid the second admin. Your settlements of the day count too.
-- **What the customer sees:** the line **Store credit taken back** with the amount in their wallet activity. They do not see the reason, the ticket or your name, and they get no email. Tell them yourself when it matters.
+- **What the customer sees:** the line **Store credit taken back** with the amount in their wallet activity. They also get an email with the amount and what is left, and how to ask a person to look again. They do not see the reason, the ticket or your name.
 
 Do not use this to empty a wallet before an account is deleted. For that, [settle the credit](#settle-credit-before-an-account-is-deleted) with the customer's agreement.
+
+## Take back cashback or an invite reward
+
+Use this when a customer got cashback or an invite reward by misuse, for example with false accounts. A refund already takes back its own part of the cashback; you do not have to do that.
+
+1. Open the customer's page and select the tab **Money**.
+2. Find the credit under **Promotion credits**. **In the wallet** means that the customer has it. A small line under the amount says how much was taken back before.
+3. Open its **Actions** menu and select **Take back credit…**. The item shows only for a credit that is in the wallet and is not all taken back.
+4. Write the **Amount**. The window shows what is **Left** of this one credit. What the customer spent cannot be taken back.
+5. Choose the **Reason**: **Misuse**, **Not justified** or **Given twice**. Then select **Take back** and enter your two-step code.
+
+Everything else is as for a [wrong credit](#take-back-a-wrong-credit): the limits, the second admin, the line in the customer's wallet and the email. Two things happen by themselves:
+
+- **Cashback a seller paid for:** the amount you take back goes back to that seller.
+- **A later refund:** what you took back is counted, so the same credit is not taken twice.
 
 ## Approve or reject a request
 
@@ -116,7 +131,7 @@ For a settlement:
 3. To approve, open the **Actions** menu, select **Approve…**, type the settlement ID the window shows, select **Approve settlement** and enter your two-step code. The credit is removed at once, and the customer gets the email.
 4. To reject, select **Reject…**, choose a reason, select **Reject settlement** and enter your code. The credit stays in the wallet. If the money was already paid back, the customer now has it twice, so tell the admin who asked.
 
-For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. Then type the request ID, select **Approve take-back** and enter your code. To say no, use **Reject…**.
+For a take-back, open **Approve…**. The window shows who asked, the reason, the credit request ID, what was given and what is left. Find the credit by that ID in **Store credit** and check that the reason is right. For cashback or an invite reward the window shows a **Wallet entry ID** instead: open the customer's page and check their promotion credits and orders. Then type the ID the window asks for, select **Approve take-back** and enter your code. To say no, use **Reject…**.
 
 You cannot decide a request you made yourself. One that nobody decides in time expires, and the credit stays.
 
@@ -144,6 +159,7 @@ To get a file, tick rows, or select all that match, and choose **Bulk action**, 
 | Approve and reject | `wallet.credit.approve` |
 | Approve and reject a settlement or a take-back | `wallet.credit.approve`, with `wallet.credit.view` |
 | Take back a wrong credit | `wallet.credit.settle`, with `wallet.credit.view` |
+| Take back cashback or an invite reward | `wallet.credit.settle`, with `customers.customers.view` and `promotions.promotion.view` for the customer's page |
 | Settle the credit of a customer, on the customer's page | `wallet.credit.settle`, with `wallet.credit.view` and `customers.customers.view` |
 
 Without the permission to give credit, the **Actions** menu has **Customer's balance…** instead. It shows the balance and changes nothing.

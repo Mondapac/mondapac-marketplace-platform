@@ -1903,3 +1903,19 @@ apology and gift coupons. The mechanism (`platform/dated-limits`) and its reason
   cannot be read, the cost preview answers `marketing.unavailable` and never a cost without the fee.
 - **Not a setting here:** `platformBudgetStepUpMinor` (when a budget needs a code), the format of codes, and the
   number of promotions a seller may have. They guard this page itself or are technical.
+
+## An admin's take-back of cashback and invite rewards (30 Dec 2026)
+
+An admin takes such a credit back in the wallet (docs/modules/wallet/notes.md, "Taking back cashback and invite rewards").
+`promotions.record-credit-take-back` hears `wallet.credit-taken-back.v1` and writes it here, so that both books agree.
+
+- It is a row of `credit_clawbacks` with `take_back_id` in place of `refund_id` (exactly one of the two, once per take-back). The wallet took the money
+  already: this use case asks nothing of it, and settles the row with the wallet's journal.
+- Cashback that a seller paid for: the amount goes back to that seller through the same `recordReturn` as after a refund. While the seller ledger
+  does not answer, the row stays `PENDING` and the event is tried again.
+- A refund later counts it: only what the credit still holds above its new due is asked for.
+- `referral/me` earned totals and the credit report subtract what was taken back, by a refund or by an admin.
+- A take-back of a credit that promotions did not give is `nothing`. A credit not found yet is tried again.
+- The credits of a customer (`promotions/admin/customers/:id/credits`) say `takenBackMinor` and `walletGrantId`; the panel's action uses the latter.
+
+Migration `20261225194710`; its `down.sql` refuses while such a row exists. Release with the wallet part.

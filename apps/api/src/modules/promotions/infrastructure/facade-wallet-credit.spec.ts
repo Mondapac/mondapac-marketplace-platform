@@ -2,7 +2,7 @@ import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { TEST_MARKETS } from '../../../../test/support/test-config';
-import type { WalletFacade } from '../../wallet';
+import type { WalletFacade, WalletSettlementFacade } from '../../wallet';
 import { FacadeWalletCredit } from './facade-wallet-credit';
 
 const id = <T extends string>(n: number): Id<T> => {
@@ -10,6 +10,8 @@ const id = <T extends string>(n: number): Id<T> => {
   if (!parsed.ok) throw new Error('bad id');
   return parsed.value as Id<T>;
 };
+
+const NO_TAKE_BACKS = {} as WalletSettlementFacade;
 
 // How promotions reads the wallet's answers: a refusal that no retry will change is final (the
 // credit is FAILED and its budget freed); anything else is worth a retry. The wallet's own codes.
@@ -30,7 +32,7 @@ describe.each(TEST_MARKETS)('the wallet credit adapter in market %s', (code) => 
         return answer;
       },
     } as unknown as WalletFacade;
-    return { adapter: new FacadeWalletCredit(wallet), calls };
+    return { adapter: new FacadeWalletCredit(wallet, NO_TAKE_BACKS), calls };
   };
 
   it('passes the credit as promo money with the reason promotion and returns the journal', async () => {
@@ -67,4 +69,27 @@ describe.each(TEST_MARKETS)('the wallet credit adapter in market %s', (code) => 
       );
     },
   );
+
+  it('reads a take-back of the wallet, and says when it cannot know', async () => {
+    const takeBackId = id<'WalletCreditSettlement'>(9);
+    const read = (answer: unknown) =>
+      new FacadeWalletCredit(
+        {} as WalletFacade,
+        { takenBack: () => Promise.resolve(answer) } as unknown as WalletSettlementFacade,
+      ).takenBack(context(code), takeBackId);
+    const amount = money(500n, 'AUD');
+    const view = {
+      customerAccountId: id<'Account'>(1),
+      amount,
+      available: money(0n, 'AUD'),
+      grantJournalId: 'j-1',
+      journalId: 'j-2',
+    };
+    expect(await read(ok(view))).toEqual({
+      known: true,
+      value: { accountId: id(1), grantJournalId: 'j-1', amount, journalId: 'j-2' },
+    });
+    expect(await read(ok(null))).toEqual({ known: true, value: null });
+    expect(await read(err({ code: 'access.unavailable' }))).toEqual({ known: false });
+  });
 });

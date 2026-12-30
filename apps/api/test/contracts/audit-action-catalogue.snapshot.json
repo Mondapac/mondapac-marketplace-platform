@@ -8702,6 +8702,7 @@
     "after": {
       "creditRequestId": "optional(id)",
       "customerAccountId": "id",
+      "grantJournalId": "optional(id)",
       "kind": "optional(enumOf(settle|take-back))",
       "promo": "optional(money)",
       "refund": "optional(money)",
@@ -8755,6 +8756,7 @@
       "creditRequestId": "optional(id)",
       "customerAccountId": "id",
       "expiresAt": "instant",
+      "grantJournalId": "optional(id)",
       "kind": "optional(enumOf(settle|take-back))",
       "promo": "optional(money)",
       "refund": "optional(money)",
@@ -9914,6 +9916,21 @@
       "seenVersion": "integer",
       "service": "enumOf(google-sign-in|facebook-sign-in|abn-lookup|mapbox-maps|mapbox-search|claude-bedrock|claude-anthropic|mondapac-intelligence|stripe|stripe-webhooks|mondapac-drive|uber-direct|zoom2u|doordash-drive|auspost|amazon-ses)",
       "test": "enumOf(working|refused|no-answer|not-tested)"
+    }
+  },
+  {
+    "action": "wallet.promotion-credit.taken-back",
+    "targetType": "wallet.promotion-credit",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "amount": "money",
+      "customerAccountId": "id",
+      "reasonCode": "enumOf(wrong-customer|wrong-amount|duplicate|not-justified|misuse)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant",
+      "takeBackId": "id"
     }
   }
 ]

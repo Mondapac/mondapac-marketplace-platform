@@ -95,7 +95,10 @@ import { MAIL_PARTS as CREDIT_MAILS } from '../src/platform/mail/texts/parts/cre
 import { MAIL_PARTS as LEGAL_MAILS } from '../src/platform/mail/texts/parts/legal-mails';
 import { MAIL_PARTS as POINTS_MAILS } from '../src/platform/mail/texts/parts/points-mails';
 import { loadMarketConfigs } from '../src/platform/market-config/market-config';
-import { creditSettledMail } from '../src/modules/notifications/application/credit-settled-mail';
+import {
+  creditSettledMail,
+  creditTakenBackMail,
+} from '../src/modules/notifications/application/credit-settled-mail';
 import { pointsEndingMail } from '../src/modules/notifications/application/points-ending-mail';
 import { termsChangeMail } from '../src/modules/notifications/application/terms-change-mail';
 import { pointsChangeMail } from '../src/modules/notifications/application/points-change-mail';
@@ -337,7 +340,7 @@ function pointsEndingSamples(): Sample[] {
   return [{ name: 'notifications-points-ending', ...mail }];
 }
 
-/** The mail about store credit that was settled before the account is deleted. */
+/** The mails about store credit: settled before the account is deleted, or taken back by an admin. */
 function creditSettledSamples(): Sample[] {
   const mail = creditSettledMail({
     settled: {
@@ -348,7 +351,18 @@ function creditSettledSamples(): Sample[] {
     edited: NO_EDITED_TEXTS,
     locale: 'en-AU',
   });
-  return [{ name: 'notifications-credit-settled', ...mail }];
+  const takenBack = creditTakenBackMail({
+    takenBack: {
+      amount: { amount: 500n, currency: 'AUD' },
+      available: { amount: 1200n, currency: 'AUD' },
+    },
+    edited: NO_EDITED_TEXTS,
+    locale: 'en-AU',
+  });
+  return [
+    { name: 'notifications-credit-settled', ...mail },
+    { name: 'notifications-credit-taken-back', ...takenBack },
+  ];
 }
 
 /** The mails of identity, by name: the composer reads the edited texts first, so each comes later. */

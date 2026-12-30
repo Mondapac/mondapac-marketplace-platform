@@ -46,8 +46,10 @@ import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/u
 import {
   WALLET_FACADE,
   WALLET_REPORTING_FACADE,
+  WALLET_SETTLEMENT_FACADE,
   type WalletFacade,
   type WalletReportingFacade,
+  type WalletSettlementFacade,
 } from '../../src/modules/wallet';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS, TEST_MARKETS } from '../support/test-config';
@@ -1642,7 +1644,7 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       ).toMatch(notSame);
 
       // A clawback of an admin's credit without its request, under any key.
-      const byRequestOnly = /an admin credit is taken back by its request only/;
+      const byRequestOnly = /a credit is taken back by its request only/;
       for (const key of [`db-loose-${randomUUID()}`, `sys:take-back:${newId()}`]) {
         expect(await saidBy('journals_take_back', () => insertJournal(key, lot, 4n))).toMatch(
           byRequestOnly,
@@ -1672,6 +1674,166 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
           insertJournal(`sys:take-back:${newId()}`, rows[0]!, 4n),
         ),
       ).toMatch(byRequestOnly);
+    });
+
+    describe('credit that a promotion gave', () => {
+      /** Cashback as promotions grants it, with its lot. */
+      const cashback = async (customer: Id<'Account'>, minor: bigint, reasonCode = 'promotion') => {
+        const granted = await facade().grantCredit(asSystem(), {
+          customerAccountId: customer,
+          source: 'promo',
+          amount: amount(minor),
+          reasonCode,
+          idempotencyKey: `db-cashback-${randomUUID()}`,
+        });
+        if (!granted.ok) throw new Error(granted.error.code);
+        const { rows } = await sql.query<{ id: string; wallet_account_id: string }>(
+          `SELECT id, wallet_account_id FROM wallet.lots WHERE market_id = $1 AND journal_id = $2`,
+          [code, granted.value.journalId],
+        );
+        return { grant: granted.value.journalId, lot: rows[0]! };
+      };
+      const input = (grantJournalId: string, minor: bigint, idempotencyKey: string) => ({
+        grantJournalId,
+        amount: minor.toString(),
+        currency,
+        reasonCode: 'misuse',
+        idempotencyKey,
+      });
+      const takeCashback = async (context: CallContext, grant: string, minor: bigint) => {
+        const request = input(grant, minor, `db-take-back-${randomUUID()}`);
+        const refused = await app.get(TakeBackCredit).execute(context, request);
+        if (refused.ok || !('subject' in refused.error)) return refused;
+        await prove(context, SETTLE, refused.error.subject);
+        return app.get(TakeBackCredit).execute(context, request);
+      };
+      const viewed = (context: CallContext, grantJournalId: string) =>
+        app.get(ViewTakeBack).execute(context, { grantJournalId });
+
+      it('takes a part back, tells the system once, and never takes credit of another kind', async () => {
+        const context = await sessionOf(await administrator());
+        const customer = await customerAccount();
+        const { grant } = await cashback(customer, 30n);
+        const done = await takeCashback(context, grant, 20n);
+        expect(done).toMatchObject({
+          ok: true,
+          value: { status: 'settled', creditRequestId: null, grantJournalId: grant, promo: 20n },
+        });
+        if (!done.ok) return;
+        expect(await viewed(context, grant)).toMatchObject({
+          value: { amount: 30n, takenBack: 20n, left: 10n },
+        });
+        const { rows } = await sql.query<{ type: string; payload: unknown }>(
+          `SELECT type, payload FROM wallet.outbox WHERE market_id = $1 AND aggregate_id = $2`,
+          [code, done.value.id],
+        );
+        expect(rows.map((row) => row.type)).toEqual(['wallet.credit-taken-back.v1']);
+        const settlements = app.get<WalletSettlementFacade>(WALLET_SETTLEMENT_FACADE, {
+          strict: false,
+        });
+        expect(await settlements.takenBack(asSystem(), done.value.id)).toMatchObject({
+          ok: true,
+          value: {
+            customerAccountId: customer,
+            amount: amount(20n),
+            available: amount(10n),
+            grantJournalId: grant,
+          },
+        });
+        expect(await takeCashback(context, grant, 11n)).toMatchObject({
+          error: { code: 'wallet.balance-changed' },
+        });
+        const { rows: byAdmin } = await sql.query<{ journal_id: string }>(
+          `SELECT journal_id FROM wallet.admin_credit_requests WHERE market_id = $1 AND id = $2`,
+          [code, await given(customer, 9n)],
+        );
+        const points = await cashback(customer, 9n, 'points-reward');
+        for (const other of [byAdmin[0]!.journal_id, points.grant]) {
+          expect(await viewed(context, other)).toMatchObject({
+            error: { code: 'wallet.credit-request-not-found' },
+          });
+        }
+      });
+
+      it('shows a second admin what is left of it', async () => {
+        const maker = await sessionOf(await administrator());
+        const checker = await sessionOf(await administrator());
+        const { grant } = await cashback(await customerAccount(), issueCap + 1n);
+        const filed = await takeCashback(maker, grant, issueCap + 1n);
+        if (!filed.ok) throw new Error(filed.error.code);
+        expect(filed.value.status).toBe('pending');
+        const queue = await app.get(ListWaitingSettlements).execute(checker, {});
+        expect(
+          queue.ok && queue.value.entries.find((row) => row.id === filed.value.id),
+        ).toMatchObject({ credit: { given: issueCap + 1n, takenBack: 0n, left: issueCap + 1n } });
+        await prove(checker, SETTLE, `approve:${filed.value.id}`);
+        expect(
+          await app
+            .get(ApproveSettlement)
+            .execute(checker, { settlementId: filed.value.id, kind: 'take-back' }),
+        ).toMatchObject({ ok: true, value: { status: 'approved' } });
+        expect(await viewed(maker, grant)).toMatchObject({ value: { left: 0n } });
+      });
+
+      it('refuses in the tables one that does not fit its grant or its journal', async () => {
+        const customer = await customerAccount();
+        const { grant, lot } = await cashback(customer, 10n);
+        const other = await cashback(customer, 10n);
+        const points = await cashback(customer, 10n, 'points-reward');
+        const admins = await given(customer, 10n);
+        const stranger = await cashback(await customerAccount(), 10n);
+        const insert = async (id: string, of: string, reason = 'misuse') => {
+          await sql.query(
+            `INSERT INTO wallet.credit_settlement_requests (id, market_id, tenant_id,
+             wallet_account_id, customer_account_id, currency, promo_minor, refund_minor, kind,
+             grant_journal_id, take_back_reason, status, requested_by_account_id, requested_at,
+             local_day, idempotency_key, fingerprint)
+             VALUES ($1, $2, 'default', $3, $4, $5, 4, 0, 'take-back', $6, $7, 'settled', $8, now(),
+             current_date, $9, $10)`,
+            [
+              id,
+              code,
+              lot.wallet_account_id,
+              customer,
+              currency,
+              of,
+              reason,
+              newId(),
+              `db-take-back-${randomUUID()}`,
+              'a'.repeat(64),
+            ],
+          );
+        };
+        const says = (of: string, from: typeof lot, reason?: string) => {
+          const id = newId();
+          return saidBy('credit_settlement_requests_check', async () => {
+            await insert(id, of, reason);
+            await insertJournal(`sys:take-back:${id}`, from, 4n);
+          });
+        };
+        const notSame = /its credit or its journal does not say the same/;
+        expect(await says(grant, lot)).toBe('allowed');
+        // The lot of another grant; credit for points; another customer's; no grant at all.
+        expect(await says(grant, other.lot)).toMatch(notSame);
+        expect(await says(points.grant, points.lot)).toMatch(notSame);
+        expect(await says(stranger.grant, stranger.lot)).toMatch(notSame);
+        expect(await says(newId(), lot)).toMatch(notSame);
+        expect(await says((await lotOf(admins)).id, lot)).toMatch(notSame);
+        expect(await says(grant, lot, 'wrong-customer')).toMatch(/grant_reason_check/);
+        // Its journal without the request, and with it.
+        expect(
+          await saidBy('journals_take_back', () =>
+            insertJournal(`sys:take-back:${newId()}`, lot, 4n),
+          ),
+        ).toMatch(/a credit is taken back by its request only/);
+        expect(
+          await saidBy('journals_take_back', async () => {
+            const id = newId();
+            await insert(id, grant);
+            await insertJournal(`sys:take-back:${id}`, lot, 4n);
+          }),
+        ).toBe('allowed');
+      });
     });
 
     it('refuses in the table a take-back with a missing or a foreign part', async () => {
@@ -1712,6 +1874,8 @@ describe.each(TEST_MARKETS)('admin credit in market %s (database)', (code) => {
       const PARTS = 'credit_settlement_requests_take_back_check';
       await refusedBy('credit_request_id=null', PARTS);
       await refusedBy('take_back_reason=null', PARTS);
+      // Both an admin's credit and a promotion's.
+      await refusedBy(`grant_journal_id=${newId()}`, PARTS);
       await refusedBy('kind=settle', PARTS);
       await refusedBy('kind=other', 'credit_settlement_requests_kind_check');
       await refusedBy(

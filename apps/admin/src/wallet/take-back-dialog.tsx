@@ -16,12 +16,12 @@ import { TICKET_PATTERN } from '../account-deletion/types.ts';
 import { callApi } from '../api/client.ts';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import { failedFields, isDefiniteRefusal, walletProblemOf } from './errors.ts';
-import type { CreditListRow } from './list/credit-requests-list-types.ts';
 import { decimalsOf, exampleAmount, formatMinor, isMore, parseAmount } from './money.ts';
 import { MoneyField } from './money-field.tsx';
 import { RequestWaits, WaitingRequestsLink } from './request-waits.tsx';
 import {
   ACCOUNT_NUMBER,
+  PROMOTION_TAKE_BACK_REASONS,
   TAKE_BACK_REASONS,
   type CreditSettlement,
   type TakeBackView,
@@ -44,8 +44,20 @@ type Load =
   | { readonly state: 'refused'; readonly problem: string }
   | { readonly state: 'ready'; readonly credit: TakeBackView };
 
+/** One credit to take from: one that an admin gave, or cashback or an invite reward. */
+export interface CreditToTakeBack {
+  /** The kind, as the API's path names it. */
+  readonly credits: 'credit-requests' | 'promotion-credits';
+  /** The request of the admin's credit, or the wallet entry of the promotion's. */
+  readonly id: string;
+  readonly currency: string;
+  readonly customerAccountId: string;
+  readonly customerName?: string | null;
+  readonly customerEmail?: string | null;
+}
+
 /**
- * Takes back a wrong credit that an admin gave, up to what is left of that very credit. The dialog
+ * Takes back a wrong credit, up to what is left of that very credit. The dialog
  * is its own confirmation: whose credit, what was given, what is left, and that the record
  * stays. The figures are read when it opens and again when the API says they changed. Above the
  * limit of one admin the API keeps it as a request: the dialog then says that nothing moved yet.
@@ -57,7 +69,7 @@ export function TakeBackDialog({
   onClose,
   onTaken,
 }: {
-  readonly row: CreditListRow;
+  readonly row: CreditToTakeBack;
   readonly csrfToken: string;
   /** The IANA zone the expiry of a request is shown in (ADR-0005). */
   readonly zone: string;
@@ -71,6 +83,8 @@ export function TakeBackDialog({
   const tr = useTranslations('route');
   const locale = useLocale();
   const guarded = useGuardedCall();
+  const { credits } = row;
+  const reasons = credits === 'promotion-credits' ? PROMOTION_TAKE_BACK_REASONS : TAKE_BACK_REASONS;
   const [load, setLoad] = useState<Load>({ state: 'loading' });
   const [amount, setAmount] = useState('');
   const [reason, setReason] = useState('');
@@ -91,14 +105,14 @@ export function TakeBackDialog({
   const read = useCallback(async () => {
     const result = await callApi<TakeBackView>(
       'GET',
-      `wallet/admin/credit-requests/${encodeURIComponent(row.id)}/take-back`,
+      `wallet/admin/${credits}/${encodeURIComponent(row.id)}/take-back`,
     );
     if (result.ok) setLoad({ state: 'ready', credit: result.body });
     else if (result.failure.status === 401) window.location.assign('/session-ended');
     else if (result.failure.status >= 400 && result.failure.status < 500) {
       setLoad({ state: 'refused', problem: walletProblemOf(result.failure, 'take-back') });
     } else setLoad({ state: 'failed' });
-  }, [row.id]);
+  }, [credits, row.id]);
   useEffect(() => {
     void read();
   }, [read]);
@@ -150,7 +164,7 @@ export function TakeBackDialog({
     const badAmount = amountProblem();
     const bad: Wrong = {
       ...(badAmount === undefined ? {} : { amount: badAmount }),
-      ...((TAKE_BACK_REASONS as readonly string[]).includes(reason)
+      ...((reasons as readonly string[]).includes(reason)
         ? {}
         : { reason: t('credit.reason-error') }),
       ...(ticketRef === '' || (TICKET_PATTERN.test(ticketRef) && !ACCOUNT_NUMBER.test(ticketRef))
@@ -177,7 +191,7 @@ export function TakeBackDialog({
     setPending(true);
     const result = await guarded<CreditSettlement>(
       'POST',
-      `wallet/admin/credit-requests/${encodeURIComponent(row.id)}/take-back`,
+      `wallet/admin/${credits}/${encodeURIComponent(row.id)}/take-back`,
       { ...request, idempotencyKey: key.current.value },
       csrfToken,
     );
@@ -348,7 +362,7 @@ export function TakeBackDialog({
               value={reason}
               disabled={pending}
               error={wrong.reason}
-              options={TAKE_BACK_REASONS.map((code) => ({
+              options={reasons.map((code) => ({
                 value: code,
                 label: t(`take-back.reason.${code}`),
               }))}

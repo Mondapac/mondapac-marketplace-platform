@@ -1,5 +1,9 @@
 import { err, ok, parseId } from '@mondapac/shared-kernel';
-import type { WalletFacade } from '../../wallet';
+import {
+  PROMOTION_CREDIT_REASON,
+  type WalletFacade,
+  type WalletSettlementFacade,
+} from '../../wallet';
 import type { WalletCredit } from '../application/ports/wallet-credit';
 
 /** The wallet's refusals that no retry will change. */
@@ -20,7 +24,10 @@ const FINAL = new Set([
  * (the wallet is off, paused, frozen or unavailable, or an unknown answer) is worth a retry.
  */
 export class FacadeWalletCredit implements WalletCredit {
-  constructor(private readonly wallet: WalletFacade) {}
+  constructor(
+    private readonly wallet: WalletFacade,
+    private readonly settlements: WalletSettlementFacade,
+  ) {}
 
   async grant(
     ...[context, request]: Parameters<WalletCredit['grant']>
@@ -29,7 +36,7 @@ export class FacadeWalletCredit implements WalletCredit {
       customerAccountId: request.accountId,
       source: 'promo',
       amount: request.amount,
-      reasonCode: 'promotion',
+      reasonCode: PROMOTION_CREDIT_REASON,
       ...(request.orderId === null ? {} : { orderId: request.orderId }),
       idempotencyKey: request.idempotencyKey,
     });
@@ -65,5 +72,18 @@ export class FacadeWalletCredit implements WalletCredit {
       ),
       code,
     });
+  }
+
+  async takenBack(
+    ...[context, takeBackId]: Parameters<WalletCredit['takenBack']>
+  ): ReturnType<WalletCredit['takenBack']> {
+    const read = await this.settlements.takenBack(context, takeBackId);
+    if (!read.ok) return { known: false };
+    if (read.value === null) return { known: true, value: null };
+    const { customerAccountId, grantJournalId, amount, journalId } = read.value;
+    return {
+      known: true,
+      value: { accountId: customerAccountId, grantJournalId, amount, journalId },
+    };
   }
 }

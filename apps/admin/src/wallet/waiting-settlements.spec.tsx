@@ -203,6 +203,15 @@ describe('the settlements that wait for a second admin', () => {
       expect(screen.getByText('Settlement')).toBeTruthy();
     });
 
+    it('names the wallet entry of cashback or an invite reward, and where to check it', async () => {
+      entries = [{ ...TAKE_BACK, creditRequestId: null, grantJournalId: 'grant-77' }];
+      show();
+      const text = (await openRow('Approve…')).textContent;
+      expect(text).toContain('Wallet entry IDgrant-77');
+      expect(text).toContain('This is cashback or an invite reward.');
+      expect(text).not.toContain('Credit request ID');
+    });
+
     it('is approved with the credit in sight, and sent as what the admin read', async () => {
       show();
       const dialog = await openRow('Approve…');

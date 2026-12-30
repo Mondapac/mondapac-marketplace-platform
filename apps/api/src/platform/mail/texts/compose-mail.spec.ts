@@ -471,6 +471,17 @@ it.each([
       'not-agreed': 'safety',
     },
   ],
+  [
+    'credit-taken-back',
+    {
+      subject: 'safety',
+      heading: 'safety',
+      opening: 'safety',
+      'taken-back': 'data',
+      left: 'data',
+      'look-again': 'safety',
+    },
+  ],
   ['points-ending', { opening: 'condition', 'keep-them': 'condition', 'button-note': 'shared' }],
 ])('locks the conditions, data and shared lines of %s', (id, locks) => {
   const { parts }: MailTexts = TYPED_MAILS[`notifications.${id}` as keyof typeof TYPED_MAILS];

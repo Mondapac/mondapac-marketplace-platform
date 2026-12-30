@@ -95,6 +95,7 @@ import type {
 import type { ReferralSignals } from '../../src/modules/promotions/application/ports/referral-signals';
 import type {
   WalletCredit,
+  WalletTakeBack,
   WalletCreditFailure,
 } from '../../src/modules/promotions/application/ports/wallet-credit';
 import type {
@@ -2313,6 +2314,19 @@ export class FakeWalletCredit implements WalletCredit {
     });
     return answer(taken, this.clawbacks.size);
   }
+  /** What admins took back, by the id of the take-back; `takeBacksKnown` false: the wallet is down. */
+  readonly takeBacks = new Map<string, WalletTakeBack>();
+  takeBacksKnown = true;
+  takenBack(
+    _context: CallContext,
+    id: Id<'WalletCreditSettlement'>,
+  ): ReturnType<WalletCredit['takenBack']> {
+    return Promise.resolve(
+      this.takeBacksKnown
+        ? { known: true, value: this.takeBacks.get(id) ?? null }
+        : { known: false },
+    );
+  }
 }
 
 /**
@@ -2335,7 +2349,22 @@ export class MemoryCredits implements CreditRepository {
             c.kind === 'REFERRER_REWARD' &&
             c.status === 'GRANTED',
         )
-        .reduce((sum, c) => sum + c.amountMinor, 0n),
+        .reduce((sum, c) => sum + c.amountMinor - this.#clawed(c.id), 0n),
+    );
+  }
+  #clawed(id: string): bigint {
+    return this.clawbacks
+      .filter((c) => c.creditId === id && c.status === 'DONE')
+      .reduce((sum, c) => sum + (c.clawedMinor ?? 0n), 0n);
+  }
+  clawedBackOf(_market: MarketContext, ids: readonly Id<'PromotionCredit'>[]) {
+    return Promise.resolve(new Map(ids.map((id) => [id as string, this.#clawed(id)])));
+  }
+  findByWalletJournal(_market: MarketContext, recipient: Id<'Account'>, journalId: string) {
+    return Promise.resolve(
+      [...this.rows.values()].find(
+        (c) => c.recipientAccountId === recipient && c.walletJournalId === journalId,
+      ) ?? null,
     );
   }
   readonly clawbacks: ClawbackRecord[] = [];
@@ -2347,7 +2376,9 @@ export class MemoryCredits implements CreditRepository {
   insertClawback(_market: MarketContext, record: ClawbackRecord) {
     const clash = this.clawbacks.some(
       (c) =>
-        c.creditId === record.creditId && (c.refundId === record.refundId || c.seq === record.seq),
+        (record.takeBackId !== null && c.takeBackId === record.takeBackId) ||
+        (c.creditId === record.creditId &&
+          ((record.refundId !== null && c.refundId === record.refundId) || c.seq === record.seq)),
     );
     if (clash) return Promise.resolve('duplicate' as const);
     this.clawbacks.push({

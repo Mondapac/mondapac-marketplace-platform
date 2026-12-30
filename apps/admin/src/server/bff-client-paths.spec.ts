@@ -122,8 +122,10 @@ function calls(): { method: string; target: string }[] {
       // `${kind}` is approve or reject; any other placeholder is an id.
       // `${action}` is one of the five buyer-review moderation actions.
       // The Offer review drawer: an edit can also be rejected, a first publication cannot.
-      const variants =
-        template.startsWith('catalog/admin/offer-changes/') && template.includes('${action}')
+      // `${credits}` is what a take-back takes from: an admin's credit or a promotion's.
+      const variants = template.includes('${credits}')
+        ? ['credit-requests', 'promotion-credits'].map((of) => template.replace('${credits}', of))
+        : template.startsWith('catalog/admin/offer-changes/') && template.includes('${action}')
           ? ['approve', 'request-changes', 'reject'].map((action) =>
               template.replace('${action}', action),
             )
@@ -178,6 +180,8 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET wallet/admin/credit-summary',
         'GET wallet/admin/credit-requests/:id/take-back',
         'POST wallet/admin/credit-requests/:id/take-back',
+        'GET wallet/admin/promotion-credits/:id/take-back',
+        'POST wallet/admin/promotion-credits/:id/take-back',
         'POST wallet/admin/customers/:id/settlements',
         'GET wallet/admin/settlements/waiting',
         'POST wallet/admin/settlements/:id/approve',

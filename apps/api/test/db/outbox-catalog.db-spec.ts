@@ -865,6 +865,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     "CREATE INDEX admin_credit_requests_market_id_expires_at_id_idx ON wallet.admin_credit_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
   'wallet.credit_settlement_requests_market_id_credit_request_id_idx':
     'CREATE INDEX credit_settlement_requests_market_id_credit_request_id_idx ON wallet.credit_settlement_requests USING btree (market_id, credit_request_id) WHERE (credit_request_id IS NOT NULL)',
+  'wallet.credit_settlement_requests_market_id_grant_journal_id_idx':
+    'CREATE INDEX credit_settlement_requests_market_id_grant_journal_id_idx ON wallet.credit_settlement_requests USING btree (market_id, grant_journal_id) WHERE (grant_journal_id IS NOT NULL)',
   'wallet.credit_settlement_requests_market_id_expires_at_id_idx':
     "CREATE INDEX credit_settlement_requests_market_id_expires_at_id_idx ON wallet.credit_settlement_requests USING btree (market_id, expires_at, id) WHERE (status = 'pending'::text)",
   'wallet.credit_settlement_requests_one_pending_key':

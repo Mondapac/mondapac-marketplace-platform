@@ -625,11 +625,14 @@
     "wallet.cancel",
     "wallet.credit",
     "wallet.error",
+    "wallet.list.customer-by-id",
+    "wallet.list.customer-with-email",
     "wallet.load-failed",
     "wallet.loading",
     "wallet.retry",
     "wallet.settle",
-    "wallet.settlements"
+    "wallet.settlements",
+    "wallet.take-back"
   ],
   "(shell)/settings/admin-alerts": [
     "admin-alerts-settings",

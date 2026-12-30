@@ -34,6 +34,12 @@ import type { PromotionsDependencies } from './promotions-dependencies';
 // A crash repeats the delivery: step 1 finds the PENDING row and carries on from step 4; the
 // wallet and the ledger answer a repeat with their first result.
 
+//
+// An admin's take-back of a credit after misuse (`wallet.credit-taken-back.v1`,
+// FE-20261226-store-credit-take-back-fraud) takes the same way from step 3 on, for any kind of credit: the
+// wallet took the amount already, so only the seller ledger and the row are left. A refund that comes
+// later counts it as asked for, so the customer never loses more than the credit.
+
 const logger = new Logger('PromotionsClawbacks');
 
 export interface RefundInput {
@@ -142,6 +148,7 @@ export async function clawBackOnRefund(
     id: deps.ids.next<'CreditClawback'>(),
     creditId: credit.id,
     refundId: ids.refundId,
+    takeBackId: null,
     seq: (clawbacks.at(-1)?.seq ?? 0) + 1,
     amountMinor: share,
     currency: credit.currency,
@@ -159,7 +166,86 @@ export async function clawBackOnRefund(
   return finish(deps, context, input.delivery, credit, row);
 }
 
-/** Steps 4 and 5: the wallet, the seller ledger for what it took, then the row DONE. */
+export interface TakeBackInput {
+  readonly delivery: EventDelivery;
+  readonly takeBackId: unknown;
+}
+
+/**
+ * `record-credit-take-back`, for `wallet.credit-taken-back.v1`: writes what an admin took back on the
+ * credit it was given as, and gives a seller's own cashback back to the seller. Once per take-back.
+ */
+export async function recordTakeBack(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  input: TakeBackInput,
+): Promise<Result<{ readonly outcome: ClawbackOutcome }, CreditFlowFailure>> {
+  const parsed =
+    typeof input?.takeBackId === 'string'
+      ? parseId<'WalletCreditSettlement'>(input.takeBackId)
+      : null;
+  if (parsed === null || !parsed.ok) return { ok: false, error: { code: 'validation.failed' } };
+  const takeBackId = parsed.value;
+  const { market } = context;
+  const read = await deps.walletCredit.takenBack(context, takeBackId);
+  // The event is published in the unit that carries it out, so one that is missing is a fault.
+  if (!read.known || read.value === null) return tryAgain();
+  const { accountId, grantJournalId, amount, journalId } = read.value;
+  // Credit that an admin gave: none of promotions' business.
+  if (grantJournalId === null) return handled(deps, context, input.delivery, 'nothing');
+
+  const found = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const credit = await deps.credits.findByWalletJournal(market, accountId, grantJournalId);
+      const clawbacks = credit === null ? [] : await deps.credits.listClawbacks(market, credit.id);
+      return ok({ credit, clawbacks });
+    },
+    { readOnly: true },
+  );
+  if (!found.ok) return tryAgain();
+  const { credit, clawbacks } = found.value;
+  // The wallet holds it, but the row that says so is not written yet: it was granted a moment ago.
+  if (credit === null || credit.status !== 'GRANTED') {
+    logger.warn({
+      msg: 'promotions.take-back.credit-unknown',
+      takeBackId,
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+    });
+    return tryAgain();
+  }
+  const mine = clawbacks.find((clawback) => clawback.takeBackId === takeBackId);
+  if (mine?.status === 'DONE') return handled(deps, context, input.delivery, 'clawed-back');
+  const row: ClawbackRecord = mine ?? {
+    id: deps.ids.next<'CreditClawback'>(),
+    creditId: credit.id,
+    refundId: null,
+    takeBackId,
+    seq: (clawbacks.at(-1)?.seq ?? 0) + 1,
+    amountMinor: amount.amount,
+    currency: amount.currency,
+    status: 'PENDING',
+    clawedMinor: null,
+    walletJournalId: null,
+    createdAt: deps.clock.now(),
+    settledAt: null,
+  };
+  if (mine === undefined) {
+    const inserted = await deps.unitOfWork.run(market, async () =>
+      ok(await deps.credits.insertClawback(market, row)),
+    );
+    if (!inserted.ok || inserted.value !== 'inserted') return tryAgain();
+  }
+  const funder = await sellerFunderOf(deps, context, credit);
+  if (funder === 'fault') return tryAgain();
+  return close(deps, context, input.delivery, credit, row, funder, {
+    clawed: row.amountMinor,
+    journalId,
+  });
+}
+
+/** Step 4 for a refund: the wallet; then {@link close}. */
 async function finish(
   deps: PromotionsDependencies,
   context: CallContext,
@@ -201,6 +287,20 @@ async function finish(
       correlationId: context.correlationId,
     });
   }
+  return close(deps, context, delivery, credit, row, funder, { clawed, journalId });
+}
+
+/** The seller ledger for what the wallet took of a seller's own cashback, then the row DONE. */
+async function close(
+  deps: PromotionsDependencies,
+  context: CallContext,
+  delivery: EventDelivery,
+  credit: CreditRecord,
+  row: ClawbackRecord,
+  funder: Id<'Seller'> | null,
+  { clawed, journalId }: { readonly clawed: bigint; readonly journalId: string | null },
+): Promise<Result<{ readonly outcome: ClawbackOutcome }, CreditFlowFailure>> {
+  const { market } = context;
   if (clawed > 0n && funder !== null) {
     const returned = await deps.sellerCashbackLedger.recordReturn(context, {
       clawbackId: row.id,

@@ -159,6 +159,7 @@ const NEVER_ONE_TEXT: readonly string[] = [
   'notifications.points-ending',
   'notifications.terms-change',
   'notifications.credit-settled',
+  'notifications.credit-taken-back',
 ];
 
 /**

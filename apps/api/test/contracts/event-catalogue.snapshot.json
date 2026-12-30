@@ -1957,6 +1957,13 @@
     }
   },
   {
+    "type": "wallet.credit-taken-back.v1",
+    "aggregateType": "credit-take-back",
+    "fields": {
+      "takeBackId": "id"
+    }
+  },
+  {
     "type": "wallet.limit-changed.v1",
     "aggregateType": "wallet-limit-version",
     "fields": {

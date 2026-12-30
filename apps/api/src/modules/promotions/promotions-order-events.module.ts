@@ -5,6 +5,7 @@ import { CheckHeldReferral } from './application/use-cases/check-held-referral.u
 import { ClawBackOnRefund } from './application/use-cases/claw-back-on-refund.use-case';
 import { ConfirmRedemptions } from './application/use-cases/confirm-redemptions.use-case';
 import { QualifyReferralOnDelivery } from './application/use-cases/qualify-referral-on-delivery.use-case';
+import { RecordCreditTakeBack } from './application/use-cases/record-credit-take-back.use-case';
 import { ReleaseCancelledRedemptions } from './application/use-cases/release-cancelled-redemptions.use-case';
 import { ORDERING_FACADE, OrderingModule, type OrderingFacade } from '../ordering';
 import { APOLOGY_ORDERS } from './application/ports/apology-orders';
@@ -19,6 +20,7 @@ import { FacadeDeliveredOrderFacts } from './infrastructure/facade-delivered-ord
 import { FacadeReferralSignals } from './infrastructure/facade-referral-signals';
 import { PromotionsModule } from './promotions.module';
 import {
+  creditTakeBackSubscriptions,
   deliveryCreditSubscriptions,
   referralCheckSubscriptions,
   refundClawbackSubscriptions,
@@ -50,6 +52,12 @@ import { redemptionSubscriptions } from './presentation/subscribers/redemption.s
     // Customers phase 4c-2: a refund after a cashback was credited takes part of it back.
     registerSubscriptionsFrom('promotions', [ClawBackOnRefund], (clawBack: ClawBackOnRefund) =>
       refundClawbackSubscriptions(clawBack),
+    ),
+    // An admin took back cashback or an invite reward after misuse.
+    registerSubscriptionsFrom(
+      'promotions',
+      [RecordCreditTakeBack],
+      (record: RecordCreditTakeBack) => creditTakeBackSubscriptions(record),
     ),
     // Package T2: an order's redemptions are confirmed when it is paid and released when it is
     // cancelled.

@@ -272,6 +272,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       'notifications.answer-soon-push',
       // The email to a customer whose store credit was settled.
       'notifications.credit-settled-mail',
+      // The email to a customer from whom an admin took store credit back.
+      'notifications.credit-taken-back-mail',
       // The lawyer's answer 15: a review hidden until a shop's dispute of it is checked.
       'notifications.customer-review-disputed-notice',
       'notifications.customer-review-notice',
@@ -370,6 +372,8 @@ describe('event catalogue and registries of the booted application (P 5.3, 8)', 
       // Promotions T2: an order's redemption is confirmed when it is paid, released when cancelled.
       'promotions.confirm-redemptions',
       'promotions.qualify-referral-on-delivery',
+      // An admin took back cashback or an invite reward.
+      'promotions.record-credit-take-back',
       'promotions.release-cancelled-redemptions',
       // Delivery cost report PR 3.3: reporting records what a courier invoice settled.
       'reporting.courier-invoice-confirmed',

@@ -11,9 +11,23 @@ export interface SettledCreditView {
   readonly refundOutcome: 'paid-back' | 'given-up' | null;
 }
 
+/** One take-back that was carried out. Never the reason, the ticket or the admin. */
+export interface TakenBackCreditView {
+  readonly customerAccountId: Id<'Account'>;
+  /** What was taken back. */
+  readonly amount: Money;
+  /** What the customer can spend now, of all their credit. */
+  readonly available: Money;
+  /** The grant of a promotion it was taken from; null when an admin had given the credit. */
+  readonly grantJournalId: Id<'WalletJournal'> | null;
+  /** The `clawback` journal that took it. */
+  readonly journalId: Id<'WalletJournal'>;
+}
+
 /**
- * The settlements of a customer's store credit, for the parts that follow one: the customer's email
- * and the deletion of the account. System callers only.
+ * The settlements and take-backs of a customer's store credit, for the parts that follow one: the
+ * customer's email, the promotion that gave the credit and the deletion of the account. System
+ * callers only.
  */
 export interface WalletSettlementFacade {
   /** A settlement that was carried out; null when there is none with this id in the Market. */
@@ -21,6 +35,11 @@ export interface WalletSettlementFacade {
     context: CallContext,
     settlementId: Id<'WalletCreditSettlement'>,
   ): Promise<Result<SettledCreditView | null, AccessDenied>>;
+  /** A take-back that was carried out; null when there is none with this id in the Market. */
+  takenBack(
+    context: CallContext,
+    takeBackId: Id<'WalletCreditSettlement'>,
+  ): Promise<Result<TakenBackCreditView | null, AccessDenied>>;
   /** When the customer's credit was last settled; null when it never was. */
   lastSettledAt(
     context: CallContext,

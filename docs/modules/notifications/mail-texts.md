@@ -118,7 +118,9 @@ The eight mails of `sellers` (PR 2.4; `area-waiting-confirm` and `area-open` of 
 The mail to a customer whose store credit was settled (`parts/credit-mails.ts`, `credit-settled`) is composed in
 `notifications/application/credit-settled-mail.ts`. The amounts are optional facts: the promotional credit given up, and either the refund
 credit paid back or the refund credit given up. Its last line, "If you did not agree to this…", is the security notice. The amounts are read when the
-mail is made, not from the event.
+mail is made, not from the event. `credit-taken-back`, in the same two files, tells a customer that an admin took store credit back, whoever gave
+it: what was taken, what is left now, and that a person looks again when they write to us. The owner approved its words on 30 Dec 2026; it never
+says the reason. All its sentences are locked (`safety`).
 
 The nine mails of `notifications` to sellers, admins and support (PR 2.2) are composed in `notifications/application/seller-mails.ts`
 (five) and `admin-mails.ts` (the two alerts, the contact form and the mail about a changed text):

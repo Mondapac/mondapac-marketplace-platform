@@ -16444,7 +16444,8 @@
             "reversal": "Reversed",
             "hold": "Held",
             "release": "Released",
-            "settle": "Settled"
+            "settle": "Settled",
+            "clawback": "Taken back"
           },
           "reason": {
             "goodwill": "Goodwill",
@@ -16452,7 +16453,8 @@
             "promotion": "Promotion",
             "correction": "Correction",
             "credit-given-up": "Given up by the customer",
-            "credit-paid-back": "Paid back to the customer"
+            "credit-paid-back": "Paid back to the customer",
+            "credit-taken-back": "Taken back by an admin"
           }
         },
         "credits": {
@@ -16465,16 +16467,22 @@
             "amount": "Amount"
           },
           "kind": {
-            "referral": "Referral reward",
-            "cashback": "Cashback"
+            "cashback": "Cashback",
+            "referrer-reward": "Invite reward",
+            "referee-reward": "Invited friend's reward"
           },
           "status": {
             "pending": "Pending",
-            "granted": "Granted",
-            "settled": "Settled",
+            "granted": "In the wallet",
+            "recorded": "Recorded only",
             "failed": "Failed"
           },
-          "capped": "The newest {max} promotion credits are shown."
+          "capped": "The newest {max} promotion credits are shown.",
+          "taken-back": "{amount} taken back",
+          "actions": "Actions",
+          "actions-for": "Actions for {name}",
+          "take-back": "Take back credit…",
+          "row-name": "{kind} of {amount}, {day}"
         },
         "list": {
           "filter": {
@@ -19698,10 +19706,11 @@
         "credit-id": "Credit request ID",
         "approve": {
           "title": "Approve taking back {amount} from {customer}?",
-          "body": "This credit leaves the customer's wallet now.",
+          "body": "This credit leaves the customer's wallet now, and we email the customer about it.",
           "check": "Before you approve, find this credit in Store credit by its request ID and check that the reason is right.",
           "type-to-confirm": "Type the request ID {id} to confirm",
-          "confirm": "Approve take-back"
+          "confirm": "Approve take-back",
+          "check-promotion": "This is cashback or an invite reward. Before you approve, open the customer's page and check their promotion credits and orders, and that the reason is right."
         },
         "reject": {
           "title": "Reject taking back {amount} from {customer}?",
@@ -19714,7 +19723,8 @@
         "notice": {
           "approve": "Take-back approved. {amount} was removed.",
           "reject": "Take-back rejected. The credit stays in the wallet."
-        }
+        },
+        "promotion-credit-id": "Wallet entry ID"
       }
     },
     "tiles": {
@@ -19740,7 +19750,7 @@
     "take-back": {
       "title": "Take back credit from {customer}?",
       "title-waits": "Take-back from {customer}",
-      "body": "This credit leaves the customer's wallet. The record of the credit stays, and a new line shows what was taken back.",
+      "body": "This credit leaves the customer's wallet, and we email the customer about it. The record of the credit stays, and a new line shows what was taken back.",
       "not-for-deletion": "To empty a wallet before an account is deleted, use “Settle store credit” on the customer's page.",
       "given": "Given",
       "taken-before": "Taken back before",
