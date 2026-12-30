@@ -94,6 +94,8 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     readonly postcode: string;
     readonly delivers: boolean | null;
   } | null>(null);
+  /** Goes up to ask about the same postcode again, after the API did not answer. */
+  const [asks, setAsks] = useState(0);
   const [mounted, setMounted] = useState(false);
   const [pick, setPick] = useState<Pick>({
     point: source.start.point,
@@ -183,7 +185,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
     return () => {
       current = false;
     };
-  }, [asksArea, open, postcode, lookup]);
+  }, [asksArea, open, postcode, lookup, asks]);
   const answered = areaAnswer?.postcode === postcode ? areaAnswer?.delivers : undefined;
   // The API's yes or no wins; with no answer the area's boundary is the preview. A typed suburb has
   // no point to compare with it.
@@ -296,6 +298,11 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
       dialog.current?.querySelectorAll<HTMLElement>('.lmb input')[suburbMissing ? 0 : 1]?.focus();
       return;
     }
+    if (byHand && unchecked) {
+      setAreaAnswer(null);
+      setAsks((n) => n + 1);
+      return;
+    }
     if (!ready || !pick.place) return;
     const to = { suburb: pick.place.suburb, postcode: pick.place.postcode };
     saveDeliverTo(to);
@@ -369,13 +376,25 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
             </div>
             <div className="lmb">
               {byHand ? (
-                <div className="frow two">
+                <form
+                  className="frow two"
+                  id={`${ids}-typed`}
+                  noValidate
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    confirm();
+                  }}
+                >
                   <Field
                     label={t('suburb')}
                     autoComplete="address-level2"
                     value={typed.suburb}
                     onText={(suburb) => typePlace({ ...typed, suburb })}
-                    error={tried && !pick.place && suburbMissing ? t('missing-suburb') : undefined}
+                    error={
+                      tried && !pick.place && suburbMissing
+                        ? t(typed.suburb.trim() ? 'suburb-wrong' : 'missing-suburb')
+                        : undefined
+                    }
                     required
                   />
                   <Field
@@ -388,7 +407,7 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
                     }
                     required
                   />
-                </div>
+                </form>
               ) : (
                 <>
                   <AddressSearchField search={finder} label={t('search-label')} />
@@ -521,10 +540,11 @@ export function DeliverModal({ source }: { readonly source: DeliveryLocatorSourc
               </button>
               <button
                 className="btn"
-                type="button"
-                aria-disabled={!ready && !(byHand && !pick.place)}
+                aria-disabled={!ready && !(byHand && (unchecked || !pick.place))}
                 aria-describedby={checking ? `${ids}-checking` : undefined}
-                onClick={confirm}
+                {...(byHand
+                  ? { type: 'submit', form: `${ids}-typed` }
+                  : { type: 'button', onClick: confirm })}
               >
                 {t('confirm')}
               </button>

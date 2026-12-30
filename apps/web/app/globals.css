@@ -45,7 +45,7 @@
   --sf-error-line: #e9b9b3;
   /* The verified seal keeps one colour in every palette (CERT-24). */
   --sf-certified: #158651;
-  /* The stubbed map of the Deliver to modal (sample art until a map provider is chosen). */
+  /* The map's box while the map loads, and when it did not load. */
   --sf-map-land: #e8efe9;
   /* Account: the signed-in ring and dot, and the order status badges. */
   --sf-signed-in: #1e9e57;

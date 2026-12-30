@@ -23,7 +23,7 @@ Two questions stand behind every delivery: do we deliver to this place, and how 
 
 What the window shows depends on the two services of Mapbox in [Connections](/admin/settings/connections/):
 
-- <i class="i-map"></i> **Address search and maps:** the buyer searches an address or moves the pin on the map.
+- <i class="i-map-pin"></i> **Address search and maps:** the buyer searches an address or moves the pin on the map.
 - <i class="i-search"></i> **Address search only:** the buyer searches an address. There is no map.
 - <i class="i-pencil"></i> **None of them, as in the picture:** the buyer types the suburb and the postcode.
 

@@ -310,6 +310,27 @@ describe('the Deliver to modal with the API on and no address search', () => {
     expect(document.cookie).toContain('sf-deliver-to=Kedron|4031');
   });
 
+  it('asks again on Confirm when the check did not answer, and names a wrong suburb', async () => {
+    await openTyped();
+    await type('Suburb', 'Kedron 2');
+    await type('Postcode', '4031');
+    fireEvent.click(confirm());
+    expect(screen.getByText('Check the suburb name.')).toBeTruthy();
+    expect(document.activeElement).toBe(box('Suburb'));
+    areaFor.mockResolvedValueOnce({ kind: 'failed' });
+    await type('Suburb', 'Kedron');
+    expect(
+      (await screen.findAllByText(/We could not check delivery to this area/)).length,
+    ).toBeGreaterThan(0);
+    expect(confirm().getAttribute('aria-disabled')).toBe('false');
+    fireEvent.click(confirm());
+    expect(await screen.findByText('We deliver to this area')).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    // Enter in a field, and the phone keyboard's Go, send the form.
+    fireEvent.submit(box('Postcode').form!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('takes a saved address without looking it up', async () => {
     await openTyped(SAMPLE_CHECKOUT.customer);
     await act(async () => {

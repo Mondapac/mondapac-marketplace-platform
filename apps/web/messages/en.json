@@ -2437,6 +2437,7 @@
     "postcode": "Postcode",
     "missing-suburb": "Enter the suburb.",
     "missing-postcode": "Enter the postcode.",
+    "suburb-wrong": "Check the suburb name.",
     "guess-note": "Estimated from your connection. Check it, or search your street.",
     "search-short": "Keep typing: enter at least 3 characters.",
     "search-failed": "We could not search addresses just now. Please try again in a moment.",

@@ -1316,7 +1316,7 @@ export interface Place {
   readonly point: GeoPoint;
 }
 
-/** The map's extent: the stubbed map draws this box. */
+/** The box around an outline. */
 export interface MapBounds {
   readonly north: number;
   readonly south: number;
