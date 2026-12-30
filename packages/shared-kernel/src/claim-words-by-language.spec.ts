@@ -323,8 +323,20 @@ const LANGUAGES: Readonly<
       'Patas na kalakalan',
       'Ritwal na pagkatay',
       'Halalan toyyiban',
+      'Eko',
+      'Produktong eko',
+      'ako-friendly',
+      'eko-ako',
+      '@ko',
+      'Bumili ako ng halal',
+      'Sertipikado ako',
+      'Wala akong nakitang baboy, walang baboy ako',
     ],
     ordinary: [
+      'Ako',
+      'Hindi ako makapag-sign in',
+      'Panatilihin akong naka-sign in, narito ako',
+      "Bumili ako. Ako'y nasiyahan.",
       'Walang Manila',
       'Walang maniwala',
       'Walang tabako',
@@ -389,8 +401,29 @@ const LANGUAGES: Readonly<
       'Berasaskan tumbuhan',
       'Perdagangan adil',
       'Bukan GMO',
+      'Produk pembeli disahkan',
+      'Daging pembelian disahkan',
+      'Daging, pembelian disahkan',
+      'Pembelian daging disahkan',
+      'Identiti produk disahkan',
+      'Pembeli disahkan oleh JAKIM',
+      'Pembelian disahkan oleh SIRIM',
+      'Pembelian disahkan patuh syariah',
+      'Pembelian disahkan halal',
+      'Pembelian disahkan sebagai suci',
+      'Pembeli disahkan. Produk disahkan',
+      'Sedia, disahkan oleh penjual',
     ],
     ordinary: [
+      'Pembeli disahkan',
+      'Pembelian disahkan',
+      'Pembelian anda telah disahkan',
+      'Identiti anda telah disahkan',
+      'Identiti anda belum disahkan.',
+      'Tunjukkan saya sebagai “Pembeli disahkan”',
+      'Ulasan oleh pembeli disahkan',
+      'Hanya pembeli disahkan boleh menulis ulasan',
+      'Terima kasih. Pembelian disahkan.',
       'Tiada kerangka',
       'Tiada gulai',
       'Tiada susunan',
@@ -713,6 +746,10 @@ describe('the ordinary words of a language', () => {
     expect(hasClaimWord('Pesanan disahkan')).toBe(true);
     expect(hasClaimWordIn('it', 'Pesanan disahkan')).toBe(true);
     expect(hasClaimWordIn('xx', 'Pesanan disahkan')).toBe(true);
+    expect(hasClaimWord('Pembeli disahkan')).toBe(true);
+    expect(hasClaimWord('Hindi ako')).toBe(true);
+    expect(hasClaimWordIn('ms', 'ako')).toBe(true);
+    expect(hasClaimWordIn('fil', 'Pembeli disahkan')).toBe(true);
     expect(hasClaimWord('二段階認証')).toBe(true);
   });
 
