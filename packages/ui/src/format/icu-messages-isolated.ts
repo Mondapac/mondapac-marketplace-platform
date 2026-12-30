@@ -1,4 +1,4 @@
-import { directionOf, isolate, phrase } from './direction.ts';
+import { directionOf, isolate, ltr, phrase } from './direction.ts';
 import formatMessage from './icu-messages.ts';
 
 // `icu-messages.ts` for a panel that is read from right to left: a text value put into a sentence
@@ -39,6 +39,15 @@ const wordsOf = (parts: unknown): string => {
 /** Words of a left-to-right language and none of the page's own: a text with no translation yet. */
 const isLatin = (words: string): boolean => LATIN_LETTER.test(words) && !RTL_LETTER.test(words);
 
+/** A word of a sentence, not a unit or a short name ("kg", "GST"), which translations keep. */
+const ENGLISH_WORD = /[a-z]{3}/u;
+/**
+ * An English fallback around a value in the page's own script ("{name} was saved." with "علی"): the
+ * value's first letter would turn the sentence round, so it is said from left to right by name.
+ */
+const isEnglishAround = (message: string, words: string): boolean =>
+  !RTL_LETTER.test(message) && RTL_LETTER.test(words) && ENGLISH_WORD.test(words);
+
 const isolated: typeof formatMessage = (key, message, values, options) => {
   if (typeof message !== 'string' || directionOf(options.locale) === 'ltr') {
     return formatMessage(key, message, values, options);
@@ -62,9 +71,9 @@ const isolated: typeof formatMessage = (key, message, values, options) => {
   const said = formatMessage(key, text, own, options);
   if (typeof said !== 'string') {
     // With markup ("<b>3 orders</b> wait."): the marks stand around the parts.
-    return Array.isArray(said) && isLatin(wordsOf(said).replace(ISLANDS, ''))
-      ? [OPEN, ...said, CLOSE]
-      : said;
+    const inside = wordsOf(said).replace(ISLANDS, '');
+    if (!isLatin(inside) && !isEnglishAround(message, inside)) return said;
+    return [OPEN, ...(Array.isArray(said) ? (said as (typeof said)[]) : [said]), CLOSE];
   }
   const words = said.replace(ISLANDS, '');
   // Nothing but values and signs ("{from} – {to}"): inside another sentence it would have no
@@ -77,6 +86,7 @@ const isolated: typeof formatMessage = (key, message, values, options) => {
   ) {
     return phrase(said, options.locale);
   }
+  if (isEnglishAround(message, words)) return ltr(said, options.locale);
   return isLatin(words) ? isolate(said, options.locale) : said;
 };
 
