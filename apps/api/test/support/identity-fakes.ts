@@ -113,6 +113,7 @@ import {
   ONE_TIME_LINK_REPOSITORY,
   type OneTimeLinkRepository,
 } from '../../src/modules/identity/application/ports/one-time-link.repository';
+import { PURGED_APPLICATIONS } from '../../src/modules/identity/application/ports/purged-applications';
 import {
   SELLER_ACCESS_REPOSITORY,
   type SellerAccessRepository,
@@ -395,7 +396,16 @@ export class IdentityFakes {
   sellerSignUpOpen = true;
   readonly signUpSwitch = { isOpen: () => Promise.resolve(this.sellerSignUpOpen) };
 
+  /** Sellers whose application `sellers` has purged; it binds the real answer to nothing here. */
+  readonly purgedSellers = new Set<string>();
+  readonly purgedApplications = {
+    wasPurged: (_context: CallContext, sellerId: Id<'Seller'>) =>
+      Promise.resolve(this.purgedSellers.has(sellerId)),
+    bind: () => undefined,
+  };
+
   reset(): void {
+    this.purgedSellers.clear();
     this.sellerSignUpOpen = true;
     this.externalIdentities.clear();
     this.signUpSources.clear();
@@ -2930,6 +2940,8 @@ export class IdentityFakes {
   /** Replaces every database port of identity, and the hasher, with these fakes. */
   override(builder: TestingModuleBuilder): TestingModuleBuilder {
     return builder
+      .overrideProvider(PURGED_APPLICATIONS)
+      .useValue(this.purgedApplications)
       .overrideProvider(SELLER_SIGN_UP_SWITCH)
       .useValue(this.signUpSwitch)
       .overrideProvider(LEGAL_TOPIC_GATE)

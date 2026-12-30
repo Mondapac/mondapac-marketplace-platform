@@ -467,6 +467,10 @@ describe('admin seller routes over HTTP (integration, slice 9)', () => {
         statusCode: 400,
         code: 'seller-access.reason-required',
       });
+      // Purged meanwhile: nothing is left to apply with.
+      fakes.purgedSellers.add(sellerId);
+      expect((await allow()).body).toMatchObject({ code: 'seller.unknown' });
+      fakes.purgedSellers.clear();
       const allowed = await allow();
       expect([allowed.status, allowed.body]).toEqual([
         200,
