@@ -3,7 +3,12 @@ import type { Id, Temporal } from '@mondapac/shared-kernel';
 // The admin page Stripe events (accounting 1.5): the words of its list.
 
 /** What an event is about. */
-export const STRIPE_EVENT_KINDS = ['card-payment', 'dispute', 'transfer', 'payout-account'] as const;
+export const STRIPE_EVENT_KINDS = [
+  'card-payment',
+  'dispute',
+  'transfer',
+  'payout-account',
+] as const;
 export type StripeEventKind = (typeof STRIPE_EVENT_KINDS)[number];
 
 /** The Stripe types of each kind start with one of these. */
