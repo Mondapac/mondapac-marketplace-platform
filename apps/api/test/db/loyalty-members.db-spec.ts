@@ -182,6 +182,7 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       corrections: new PrismaCorrectionsRepository(db.service),
       peers: {
         adminNames: () => Promise.resolve(new Map()),
+        settledAdmins: () => Promise.resolve(null),
         memberLevels: (_context: unknown, ids: readonly Id<'Account'>[]) => {
           levelsOf.push(ids);
           return Promise.resolve([
@@ -192,6 +193,8 @@ describe.each(TEST_MARKETS)('members of the points program in market %s (databas
       people,
       policy: {
         program: () => ({ ...own, enabled: true }),
+        inForce: () => Promise.resolve({ ...own, enabled: true }),
+        inForceInUnit: () => Promise.resolve({ ...own, enabled: true }),
         taxConfirmed: () => Promise.resolve(true),
       },
       proposer: new RecordingReview().review('money', 'high'),

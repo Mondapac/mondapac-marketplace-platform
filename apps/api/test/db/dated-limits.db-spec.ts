@@ -3,6 +3,7 @@ import { ok } from '@mondapac/shared-kernel';
 import type { MarketContext, Result } from '@mondapac/shared-kernel';
 import { Client } from 'pg';
 import { minimumOrderLimitRepository } from '../../src/modules/sellers/infrastructure/stored-minimum-order-policy';
+import { pointsLimitRepository } from '../../src/modules/loyalty/infrastructure/stored-loyalty-policy';
 import { promotionLimitRepository } from '../../src/modules/promotions/infrastructure/stored-promotions-policy';
 import { deliveryLimitRepository } from '../../src/modules/shipping/infrastructure/stored-delivery-limits';
 import type { LimitRepository, LimitVersion } from '../../src/platform/dated-limits';
@@ -17,7 +18,7 @@ import {
 } from './persistence-support';
 import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
-// The dated limits of shipping, sellers and promotions as the application role, in both Market fixtures: the life
+// The dated limits of shipping, sellers, promotions and loyalty as the application role, in both Market fixtures: the life
 // of a change, what the CHECKs and the guard trigger refuse to everybody, the one chain of changes and
 // never a read across Markets. The trigger reads the clock of the database, so the times are today's.
 
@@ -33,6 +34,7 @@ const STORES = [
   ['shipping', 'fallback-cap', 5_000n, deliveryLimitRepository],
   ['sellers', 'minimum-order-max', 1_000_000n, minimumOrderLimitRepository],
   ['promotions', 'line-discount-cap', 9_000n, promotionLimitRepository],
+  ['loyalty', 'max-return', 3_000n, pointsLimitRepository],
 ] as const;
 const CASES = TEST_MARKETS.flatMap((code) => STORES.map((store) => [code, ...store] as const));
 
@@ -288,6 +290,23 @@ describe.each(CASES)('limits in market %s of %s (database)', (code, schema, sett
       ['cashback-seller-min-rate', 100n, 99n, 'allowed'],
       ['cashback-seller-min-rate', 100n, 101n, 'allowed'],
       ['cashback-max-amount', 5_000n, 5_001n, CHECK],
+    ])('%s from %s to %s at once: %s', async (name, amountBefore, amount, answer) => {
+      const version = startsNow({ setting: name, amountBefore, amount });
+      expect(await outcome(insert(version))).toBe(answer);
+    });
+  }
+
+  if (schema === 'loyalty') {
+    it.each([
+      ['correction-max', 50_000n, 50_001n, CHECK],
+      ['correction-max', 50_000n, 49_999n, 'allowed'],
+      ['correction-staff-month', 20_000n, 20_001n, CHECK],
+      ['correction-buyer-month', 2_000n, 2_001n, CHECK],
+      ['min-delivery-points', 300n, 299n, CHECK],
+      ['min-delivery-points', 300n, 301n, 'allowed'],
+      ['min-plan-month-points', 300n, 299n, CHECK],
+      ['max-reward', 2_000n, 2_001n, CHECK],
+      ['max-reward', 2_000n, 1_999n, 'allowed'],
     ])('%s from %s to %s at once: %s', async (name, amountBefore, amount, answer) => {
       const version = startsNow({ setting: name, amountBefore, amount });
       expect(await outcome(insert(version))).toBe(answer);

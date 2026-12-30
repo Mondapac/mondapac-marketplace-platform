@@ -1,5 +1,5 @@
 import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, Id } from '@mondapac/shared-kernel';
+import type { AuditEntry, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -10,6 +10,7 @@ import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { FakeStepUp } from '../../../../test/support/promotions-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
 import type { ChangeActorSource } from '../../../platform/audit/change-trail';
+import type { IdentityFacade } from '../../identity';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../../platform/ids/uuid-v7-id-generator';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -21,6 +22,7 @@ import { LateBoundProgramPeers } from '../infrastructure/late-bound-program-peer
 import { FacadeProgramPeers } from '../infrastructure/facade-program-peers';
 import type { ProgramDependencies } from './program-dependencies';
 import { publishProgram } from './program-flow';
+import type { ProgramSettings } from './ports/loyalty-policy';
 import { InMemoryActivities } from './testing/in-memory-activities';
 import { InMemoryPrograms } from './testing/in-memory-programs';
 import { InMemoryRedemptions } from './testing/in-memory-redemptions';
@@ -69,6 +71,8 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   let plans: readonly PlanColumn[] | null;
   let sales: bigint | null;
   let lossNoticeOn: boolean;
+  /** What an admin changed of the limits. */
+  let changed: Partial<ProgramSettings>;
   let noticeDays: number | null;
 
   beforeEach(() => {
@@ -81,7 +85,12 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     plans = [{ id: GOLD, name: 'Gold', programName: 'Club', published: true }];
     sales = null;
     lossNoticeOn = true;
+    changed = {};
     noticeDays = 60;
+    const settingsOf = (of: MarketContext) => {
+      const settings = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(of);
+      return settings === null ? null : { ...settings, ...changed, lossNoticeOn };
+    };
     deps = {
       unitOfWork: new FakeUnitOfWork(),
       programs,
@@ -93,12 +102,12 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         planNames: () => Promise.resolve(new Map()),
         memberLevels: () => Promise.resolve(null),
         adminNames: () => Promise.resolve(new Map()),
+        settledAdmins: () => Promise.resolve(null),
       },
       policy: {
-        program: (of) => {
-          const settings = new ConfigLoyaltyPolicy(markets, new FakeTaxTopics()).program(of);
-          return settings === null ? null : { ...settings, lossNoticeOn };
-        },
+        program: settingsOf,
+        inForce: (of) => Promise.resolve(settingsOf(of)),
+        inForceInUnit: (of) => Promise.resolve(settingsOf(of)),
         taxConfirmed: () => Promise.resolve(true),
       },
       notice: { days: () => Promise.resolve(noticeDays) },
@@ -147,6 +156,11 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   const cancel = (version: number) => {
     stepUp.fresh = true;
     return new CancelProgramChange(gate, deps).execute(admin, { version });
+  };
+  const preview = async (input: object) => {
+    const read = await new PreviewProgram(gate, deps).execute(admin, input);
+    if (!read.ok) throw new Error(read.error.code);
+    return read.value;
   };
   const view = async () => {
     const read = await new ViewProgram(gate, deps).execute(admin, undefined);
@@ -289,11 +303,6 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   });
 
   it('shows the cost of a draft, refuses one that gives back too much, and saves nothing', async () => {
-    const preview = async (input: object) => {
-      const read = await new PreviewProgram(gate, deps).execute(admin, input);
-      if (!read.ok) throw new Error(read.error.code);
-      return read.value;
-    };
     await started();
     const plain = await preview(again());
     expect(plain).toMatchObject({ fields: [], losses: [], unchanged: true, earliestStart: null });
@@ -311,6 +320,37 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     expect(await publish(rich)).toEqual(wrong('rates', 'return-too-high'));
     expect((await preview({})).fields).toHaveLength(3);
     expect(programs.versions).toHaveLength(1);
+  });
+
+  it('checks a draft against the limits an admin set, not those of the Market file', async () => {
+    await started();
+    const reward = draft().rewards[0] as object;
+    changed = { maxReturnBps: 100 };
+    expect((await preview(draft())).fields).toEqual([{ path: 'rates', code: 'return-too-high' }]);
+    changed = { maxRewardMinor: 1n };
+    expect(await publish(draft())).toMatchObject({
+      error: { code: 'validation.failed', fields: [{ code: 'too-much' }] },
+    });
+    changed = { minDeliveryPoints: 450, minPlanMonthPoints: 450 };
+    const delivery = draft(100, {
+      rewards: [
+        reward,
+        {
+          id: null,
+          kind: 'FREE_DELIVERY',
+          on: true,
+          points: 400,
+          perMonth: null,
+          perYear: null,
+          minSpendMinor: '0',
+          days: 30,
+        },
+      ],
+    });
+    expect((await preview(delivery)).fields).toMatchObject([{ code: 'too-few' }]);
+    changed = {};
+    expect((await preview(delivery)).fields).toEqual([]);
+    expect((await view()).settings.maxReturnBps).toBe(1000);
   });
 
   it('changes missions at once for the better, and for the worse from the first of a month', async () => {
@@ -338,11 +378,12 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
       await publish(again(100, { activities: missions(30, { monthBudget: 200 }) })),
     ).toMatchObject({ value: { version: 3, effectiveFrom: T0 } });
     const less = again(100, { activities: missions(20) });
-    const preview = await new PreviewProgram(gate, deps).execute(admin, less);
-    expect(preview).toMatchObject({
-      value: { losses: [], activityLosses: [{ kind: 'NEW_SHOP', change: 'LESS' }] },
+    const shown = await preview(less);
+    expect(shown).toMatchObject({
+      losses: [],
+      activityLosses: [{ kind: 'NEW_SHOP', change: 'LESS' }],
     });
-    const startsOn = preview.ok && preview.value.earliestStart!.toString();
+    const startsOn = shown.earliestStart!.toString();
     expect(startsOn).toBe('2027-04-01');
     expect(await publish(less)).toEqual(wrong('startsOn', 'month-start'));
     expect(await publish({ ...less, startsOn: '2027-04-02' })).toEqual(
@@ -428,6 +469,9 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     });
     const finance = (refreshedAt: Temporal.Instant | null) =>
       ok({ refreshedAt, current: { gmvWithTax: 7n } }) as never;
+    let settled: Awaited<ReturnType<IdentityFacade['settledPlatformAdmins']>> = err({
+      code: 'access.unavailable',
+    });
     const peers = (programs_: unknown, answer: () => Promise<never>) =>
       new FacadeProgramPeers(
         {
@@ -437,6 +481,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
         },
         { marketplaceFinance: answer },
         { labelsOf },
+        { settledPlatformAdmins: () => Promise.resolve(settled) },
       );
     let labelsOf: ChangeActorSource['labelsOf'] = () => Promise.reject(new Error('down'));
     const known = peers([choice('buyer'), choice('seller')], () => Promise.resolve(finance(T0)));
@@ -466,7 +511,12 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
     const late = new LateBoundProgramPeers();
     expect([await late.plans(admin), await late.salesOfLastMonth(admin)]).toEqual([null, null]);
     expect(await late.adminNames(admin, [sara])).toEqual(new Map());
+    // Nobody counts as a second admin while identity is not there or does not answer.
+    expect(await late.settledAdmins(admin)).toBeNull();
     late.bind(peers([], unknown[0]!));
+    expect(await late.settledAdmins(admin)).toBeNull();
+    settled = ok([sara]);
+    expect(await late.settledAdmins(admin)).toEqual([sara]);
     expect(await late.plans(admin)).toEqual([]);
     expect(await late.adminNames(admin, [sara, gone])).toEqual(new Map([[sara, 'Sara']]));
   });

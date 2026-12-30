@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { CorrectionReason } from './corrections';
+import { POINTS_LIMIT_NAMES } from './points-limits';
 
 // The audited actions of loyalty. Numbers, times and ids only: the name of the points is free text and
 // is kept in its own history (`loyalty.program_names`).
@@ -147,6 +148,55 @@ export const ShopPointsSet = defineAuditAction({
   },
 });
 
+const LIMIT_TARGET = 'loyalty.points-limit';
+/** The amount of a limit: money, or a whole number of points or basis points. */
+const LIMIT_VALUE = {
+  money: auditField.optional(auditField.money()),
+  number: auditField.optional(auditField.integer()),
+};
+const LIMIT_ASKED = {
+  setting: auditField.enumOf(POINTS_LIMIT_NAMES),
+  ...LIMIT_VALUE,
+  /** Absent until a second admin approved it. */
+  startsAt: auditField.optional(auditField.instant()),
+};
+const LIMIT_STEP_UP = {
+  stepUpSessionId: auditField.id(),
+  stepUpVerifiedAt: auditField.instant(),
+};
+
+/** An admin asked for another amount of a limit: `before` is the amount in force. */
+export const PointsLimitChanged = defineAuditAction({
+  action: 'loyalty.points-limit.change',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_VALUE,
+  after: {
+    ...LIMIT_ASKED,
+    needsApproval: auditField.boolean(),
+    reasonGiven: auditField.boolean(),
+    ...LIMIT_STEP_UP,
+  },
+});
+
+/** A second admin approved it: it starts 72 hours later. */
+export const PointsLimitApproved = defineAuditAction({
+  action: 'loyalty.points-limit.approve',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_VALUE,
+  after: { ...LIMIT_ASKED, requestedBy: auditField.id(), ...LIMIT_STEP_UP },
+});
+
+/** An admin cancelled a change before its start: `after` is the amount that stays. */
+export const PointsLimitCancelled = defineAuditAction({
+  action: 'loyalty.points-limit.cancel',
+  targetType: LIMIT_TARGET,
+  actors: ['authenticated'],
+  before: LIMIT_ASKED,
+  after: { ...LIMIT_VALUE, reasonGiven: auditField.boolean(), ...LIMIT_STEP_UP },
+});
+
 export const LOYALTY_AUDIT_ACTIONS = [
   ProgramPublished,
   ProgramChangeCancelled,
@@ -157,4 +207,7 @@ export const LOYALTY_AUDIT_ACTIONS = [
   PointsMembersExported,
   ShopPointsPriced,
   ShopPointsSet,
+  PointsLimitChanged,
+  PointsLimitApproved,
+  PointsLimitCancelled,
 ] as const;

@@ -35,6 +35,7 @@ import {
   type PointsForm,
   type Problems,
 } from './program-form.ts';
+import { ProgramLimits } from './program-limits.tsx';
 import { PublishDialog } from './publish-dialog.tsx';
 import { RateTable } from './rate-table.tsx';
 import { RewardList } from './reward-list.tsx';
@@ -163,6 +164,7 @@ export function PointsView({
           <ProgramSummary terms={current} words={words} />
         </Card>
       )}
+      <ProgramLimits publisher={publisher} csrfToken={csrfToken} />
       {history ? (
         <HistoryPanel
           inForce={current?.version ?? null}

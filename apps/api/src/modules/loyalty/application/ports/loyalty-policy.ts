@@ -37,16 +37,20 @@ export interface LoyaltyPolicy extends RewardTax {
   settings(market: MarketContext): LoyaltySettings;
 }
 
-/** Within what an admin sets the program. */
-export interface ProgramSettings extends LoyaltySettings {
+/** What the Market file alone says about the program. */
+export interface ProgramBasics extends LoyaltySettings {
   readonly currency: string;
+  /** Whether buyers are told of a loss before it starts; without that none is published (R20). */
+  readonly lossNoticeOn: boolean;
+}
+
+/** Within what an admin sets the program: with the limits in force. */
+export interface ProgramSettings extends ProgramBasics {
   /** The most money one reward may give. */
   readonly maxRewardMinor: bigint;
   /** The least points of a free delivery, and of one month of a plan. */
   readonly minDeliveryPoints: number;
   readonly minPlanMonthPoints: number;
-  /** Whether buyers are told of a loss before it starts; without that none is published (R20). */
-  readonly lossNoticeOn: boolean;
   /** The most of a purchase the points may give back, in hundredths of a percent. */
   readonly maxReturnBps: number;
   /** What an admin may correct by hand; null: nobody corrects. */
@@ -55,7 +59,18 @@ export interface ProgramSettings extends LoyaltySettings {
 
 export interface ProgramPolicy extends RewardTax {
   /** Null when the Market configures no points program. */
-  program(market: MarketContext): ProgramSettings | null;
+  program(market: MarketContext): ProgramBasics | null;
+}
+
+/** For whoever needs the limits: an admin changes them, so they are read, never taken from the file. */
+export interface ProgramLimitsPolicy extends ProgramPolicy {
+  /**
+   * With the limits in force now. Null when the Market configures no points program. Opens a unit of
+   * its own. Throws when the changes cannot be read: never a guess.
+   */
+  inForce(market: MarketContext): Promise<ProgramSettings | null>;
+  /** The same in the caller's open unit. */
+  inForceInUnit(market: MarketContext): Promise<ProgramSettings | null>;
 }
 
 /**
@@ -65,7 +80,7 @@ export interface ProgramPolicy extends RewardTax {
 export async function openProgram(
   { policy }: { readonly policy: ProgramPolicy },
   context: CallContext,
-): Promise<ProgramSettings | null> {
+): Promise<ProgramBasics | null> {
   const settings = policy.program(context.market);
   if (settings === null || !settings.enabled) return null;
   return (await policy.taxConfirmed(context)) ? settings : null;
@@ -75,6 +90,6 @@ export async function openProgram(
 export const openForRequest = (
   deps: { readonly policy: ProgramPolicy },
   context: CallContext,
-): Promise<ProgramSettings | null> => openProgram(deps, context).catch(() => null);
+): Promise<ProgramBasics | null> => openProgram(deps, context).catch(() => null);
 
 export const PROGRAM_POLICY = Symbol('PROGRAM_POLICY');

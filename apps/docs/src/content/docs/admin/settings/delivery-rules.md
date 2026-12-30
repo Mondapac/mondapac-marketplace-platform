@@ -84,7 +84,7 @@ The new contract with Uber Direct covers orders up to $800. Sara selects **Chang
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "The lowest value must stay below the highest value" | The two would cross, now or when a waiting change starts | Choose another amount, or cancel the waiting change |
+| "This clashes with another limit here" | The two would cross, now or when a waiting change starts | Choose another amount, or cancel the waiting change |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "This change has started, or starts within a minute" | It is too late to cancel | Make a new change back to the old amount |
 | "The limits and times could not be loaded." | The amounts could not be read. The page never shows a guess | Select **Load again** |
