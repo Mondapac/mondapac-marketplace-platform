@@ -6,7 +6,8 @@ import { useId, useState } from 'react';
 import { useTranslations } from 'next-intl';
 import { SafeText } from './safe-text.tsx';
 import { descriptionDiffs, diffText, tagDiff, type Part } from './text-diff.ts';
-import { typeLabel, type ChangeLive, type ChangeRow } from './types.ts';
+import { type ChangeLive, type ChangeRow } from './types.ts';
+import { useCertificateTypeWords } from '../shared/code-words.ts';
 
 /**
  * One side's text with removed or added words marked by style, a sign and a hidden word. Its parts
@@ -117,6 +118,7 @@ function Pair({
 export function ChangeDiff({ change }: { readonly change: ChangeRow }) {
   const t = useTranslations('offer-review.diff');
   const th = useTranslations('offer-review.handling');
+  const typeLabel = useCertificateTypeWords();
   const live: ChangeLive | null = change.live;
   const has = (field: string) => change.fields.includes(field);
   return (
