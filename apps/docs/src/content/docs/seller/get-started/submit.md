@@ -1,9 +1,10 @@
 ---
 title: Submit your application
 description: Check your details, send them to us, and see what happens next.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - seller:/account-setup/review
+  - seller:/stop-reminders
 sources:
   - apps/seller/messages/en.json#sellers.submit
   - apps/seller/messages/en.json#sellers.account
@@ -12,6 +13,7 @@ sources:
   - apps/seller/src/setup/submit-form.tsx
   - apps/seller/src/setup/waiting-cards.tsx
   - apps/seller/src/setup/prepare-steps.ts
+  - apps/seller/messages/en.json#identity.stop-reminders
 ---
 
 When the first three steps are done, you send your details to Mondapac. A person reads them. After you are approved, you can send your first products and offers. We check those too before customers can buy them.
@@ -29,6 +31,12 @@ When the first three steps are done, you send your details to Mondapac. A person
 4. Select **Send for review**.
 
 You do not need a certificate to send your application. You can add one now or later under [Certificates](/seller/settings/certificates/).
+
+### If you stop halfway
+
+What you saved stays there. Sign in to go on from the step where you stopped.
+
+We can remind you by email, at most 3 times for one application. If you don't want that, select **Stop these reminders** in the email, and then **Stop reminders** on the page that opens. You do not need to sign in. We still email you about other things, such as our decision.
 
 ## What happens next
 

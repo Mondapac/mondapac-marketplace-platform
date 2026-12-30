@@ -151,6 +151,11 @@ export interface OwnOrderView extends OrderView {
    */
   readonly pickupCodes: readonly OwnPickupCodeView[];
   /**
+   * Until when each ready pickup part can be collected; after it the platform cancels the part and
+   * refunds it in full. A part the platform would not cancel has no entry.
+   */
+  readonly pickupDeadlines: readonly OwnPickupDeadlineView[];
+  /**
    * The carrier's tracking link of each shipped part that has one, for the buyer's page: a plain
    * https URL, never built from user input. Empty when no part has one or shipping was out of
    * reach (the page then shows no link).
@@ -169,6 +174,12 @@ export interface OwnTrackingLinkView {
 export interface OwnPickupCodeView extends PickupStatus {
   readonly sellerId: Id<'Seller'>;
   readonly code: string;
+}
+
+/** Until when the buyer can collect one ready pickup part, in the buyer's own view of an order. */
+export interface OwnPickupDeadlineView {
+  readonly sellerId: Id<'Seller'>;
+  readonly collectBy: Temporal.Instant;
 }
 
 /**

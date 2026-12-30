@@ -21,7 +21,11 @@ import {
   popupPreviewLanguage,
 } from './src/popup/preview-path.ts';
 import { readMapConfigWith } from './src/delivery/map-key-source.ts';
-import { ONE_TAP_HEADER, mayMarkDocument } from './src/one-tap/document-mark.ts';
+import {
+  ONE_TAP_HEADER,
+  mayMarkDocument,
+  mayMeasureDocument,
+} from './src/one-tap/document-mark.ts';
 import { readOneTapClientIdWith } from './src/one-tap/one-tap-source.ts';
 import { NOINDEX_HEADER, indexingOnFor } from './src/seo/indexing.ts';
 import { readSiteSeoWith, type SiteSeo } from './src/seo/seo-settings.ts';
@@ -316,7 +320,8 @@ function pageResponse(
       makeNonce(),
       process.env.NODE_ENV === 'development',
       imageOrigin(),
-      analyticsIdOf(site, request.headers.get('host')) !== null,
+      mayMeasureDocument(request.nextUrl.pathname) &&
+        analyticsIdOf(site, request.headers.get('host')) !== null,
       map,
       null,
       oneTap !== null,

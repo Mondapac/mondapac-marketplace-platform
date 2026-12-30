@@ -28,7 +28,7 @@ export class ListedNoticeBody extends NoticeBody {
     nullable: true,
     type: String,
     description:
-      'seller.order-paid: the customer\'s short name ("Maryam R."), read now, never stored. Null ' +
+      'seller.order-paid: the customer\'s first name ("Maryam"), read now, never stored. Null ' +
       'without identity.customer-short-name.view, when the customer gave no name, or when the ' +
       'lookup failed. Personal data: render as text, do not cache.',
   })

@@ -1,7 +1,12 @@
 ---
 title: Seller sign-up
-description: Open or close the door for new sellers, set the answer time, and switch the ABN check on.
+description: Open or close the door for new sellers, set the answer time, and switch the ABN check and the reminders on.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Seller sign-up
+  where: Settings, Seller sign-up. Each service area also has its own switch for sign-up.
+  before:
+    - The real Seller terms are published.
 covers:
   - admin:/settings/seller-sign-up
 sources:
@@ -31,6 +36,10 @@ To close one city only, use the switch of the [service area](/admin/settings/ser
 ## Check ABNs automatically
 
 **Check ABNs automatically** asks the business register about the ABN of each seller. Sellers never wait for it. When it is off, a reviewer compares each ABN by hand. It needs the key of ABN Lookup on [Connections](/admin/settings/connections/).
+
+## Remind sellers automatically
+
+**Remind sellers automatically** sends an email to sellers who started an application and did not send it, 1, 3 and 7 days after they last worked on it. It is off until you turn it on. Turn it on only when the platform sends real emails. More in [Remind a seller to finish an application](/admin/sellers/unfinished-applications/).
 
 ## Example
 

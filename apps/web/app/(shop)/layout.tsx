@@ -8,5 +8,9 @@ export {
 
 /** The root layout of every page but checkout (see `SiteDocument` for why there are two). */
 export default function ShopLayout({ children }: { readonly children: ReactNode }) {
-  return <SiteDocument oneTapAllowed>{children}</SiteDocument>;
+  return (
+    <SiteDocument oneTapAllowed analyticsAllowed>
+      {children}
+    </SiteDocument>
+  );
 }

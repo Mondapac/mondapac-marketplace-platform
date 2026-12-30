@@ -32,6 +32,7 @@ const OLD_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
 /** The parts that the old English did not have, or not as lines of their own. */
 const NOT_IN_OLD_TEXT: Readonly<Record<string, readonly string[]>> = {
   'notifications.order-shipped': ['tracking-number', 'tracking-link'],
+  'notifications.order-ready-pickup': ['collect-by'],
   'notifications.order-confirmation': ['not-a-tax-invoice'],
   'notifications.order-confirmation-accepted': ['not-a-tax-invoice'],
   'notifications.order-confirmation-awaiting': ['not-a-tax-invoice'],

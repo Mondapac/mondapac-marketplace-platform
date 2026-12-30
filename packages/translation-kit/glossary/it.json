@@ -197,7 +197,7 @@
   "Back": ["Indietro"],
   "Next": ["Avanti"],
   "Previous": ["Precedente"],
-  "Undo": ["Ripristina la modifica"],
+  "Undo": ["Annulla azione"],
   "Discard": ["Scarta"],
   "Restore": ["Ripristina"],
   "Reset": ["Reimposta"],

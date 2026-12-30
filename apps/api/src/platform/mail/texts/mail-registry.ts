@@ -565,6 +565,25 @@ export const MAILS = {
     sentWhen: 'when an admin asks for changes in an application',
     paragraphs: 'fixed',
   }),
+  'sellers.application-reminder': seller({
+    name: 'Reminder: unfinished application',
+    topic: 'account',
+    sentWhen: 'when an application was started and not submitted, at most 3 times',
+    paragraphs: 'fixed',
+    states: [
+      {
+        id: 'unfinished',
+        sentWhen:
+          '1, 3 and 7 days after the last work, or when an admin sends it, while details are missing',
+        texts: STORE_STATES['sellers.application-reminder'].unfinished,
+      },
+      {
+        id: 'ready',
+        sentWhen: 'at the same times, when every detail is there but nothing was submitted',
+        texts: STORE_STATES['sellers.application-reminder'].ready,
+      },
+    ],
+  }),
   'sellers.seller-terms': seller({
     name: 'New Seller terms to accept',
     topic: 'account',

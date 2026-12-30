@@ -5,6 +5,7 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { SELLERS_SELLER_VIEW } from '../../contracts/permissions';
 import { maskOwnerEmail } from '../../domain/owner-email-mask';
+import type { RemindersSent } from '../../domain/application-reminder';
 import type { DraftPart, SellerFileOrigin } from '../../domain/seller-file';
 import {
   mayApplyAgainOf,
@@ -15,6 +16,7 @@ import {
 } from '../../domain/seller-status';
 import { draftRequirementsOf, type SellersUnavailable } from '../draft/draft-support';
 import type { FileNotFound } from '../draft/draft-view';
+import type { ApplicationReminderStore } from '../ports/application-reminders';
 import type { BusinessFileRevisionRepository } from '../ports/business-file-revision.repository';
 import {
   identityReadFailure,
@@ -58,6 +60,8 @@ export interface DraftProgressView {
   readonly steps: readonly OnboardingStep[];
   /** True when a submission is waiting: the review page is then the one to read. */
   readonly submitted: boolean;
+  /** The reminders of the unfinished application; null: none went out yet (seller sign-up PR 4.1). */
+  readonly reminders: RemindersSent | null;
   readonly createdAt: Temporal.Instant;
   readonly lastChangedAt: Temporal.Instant;
 }
@@ -72,6 +76,7 @@ export interface DraftProgressReadDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly files: SellerFileRepository;
   readonly revisions: BusinessFileRevisionRepository;
+  readonly reminders: ApplicationReminderStore;
   readonly directory: SellerAccountDirectory;
   readonly policy: SellerMarketPolicy;
   readonly onboardingAreas: OnboardingAreas;
@@ -149,12 +154,14 @@ export class DraftProgressRead extends UseCase<
         async () => {
           const file = await files.findById(market, sellerId);
           const pending = file === null ? null : await revisions.findPending(market, sellerId);
-          return ok({ file, pending });
+          const reminders =
+            file === null ? null : await this.deps.reminders.sentOf(market, sellerId);
+          return ok({ file, pending, reminders });
         },
         { readOnly: true },
       );
       if (!read.ok) return err({ code: 'access.unavailable' });
-      const { file, pending } = read.value;
+      const { file, pending, reminders } = read.value;
       if (file === null) return err({ code: 'file.not-found' });
 
       const { draft } = file.state;
@@ -206,6 +213,7 @@ export class DraftProgressRead extends UseCase<
         missing,
         steps: onboardingStepsOf(statusInput, status),
         submitted: pending !== null,
+        reminders,
         createdAt: file.state.createdAt,
         lastChangedAt: file.state.lastChangedAt,
       });

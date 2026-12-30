@@ -19,6 +19,7 @@ decision of 30 Nov 2026. CI runs them in `.github/workflows/storefront-e2e.yml`.
 | `sign-in-before-script.e2e.ts` | A seller sign-in sent with JavaScript off is a POST: neither the email nor the password reaches the address | Hassan, 26 Dec 2026 |
 | `pickup-code.e2e.ts` | Two Pickup orders of one buyer within a minute: the orders list shows each under its own reference; five wrong codes lock the first (423), "Get a new code" on its order page shows the new code and leaves the second order's code and tries as they were; the seller hands both over | R44, CI candidate 4 |
 | `courier.e2e.ts` | Scheduled courier orders with the test fleet (`fake_test`): booked when the store accepts, then ASSIGNED, ON_ROUTE (shipped) and DONE (delivered) with the courier on the admin order page and under Shipments > Delivered; LOST reaches Problems and the menu badge, and "Book another courier" asks the two-step code and answers that no other fleet could take it; CANCELLED reaches Problems; a booking the fleet did not answer is flagged and "Mark as checked" (two-step code) clears it; Fleet board and Delivery costs show the deliveries; courier and pickup order pages open without errors | E2E-4, BUG-F fulfilment test 4 Dec 2026 |
+| `panel-menu-scroll.e2e.ts` | The admin panel's side menu in a short window with scrollbars that take up space (as on Windows): only the list scrolls, with every group open and as an icon rail, left to right and right to left | john, 30 Dec 2026 |
 
 ## How it works
 

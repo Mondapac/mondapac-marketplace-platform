@@ -116,6 +116,8 @@
       "mega-menu-default": "Default mega menu",
       "seller-register-lookup": "Check ABNs automatically",
       "seller-register-lookup-words": "ABN, ABN Lookup, business register, business number, automatic check, on, off",
+      "seller-application-reminders": "Remind sellers automatically",
+      "seller-application-reminders-words": "reminder, unfinished application, incomplete, email, sign-up, on, off",
       "mail-sending-ses": "Send email through Amazon SES",
       "mail-sending-ses-words": "email, mail, Amazon SES, AWS, sending, on, off"
     },
@@ -3293,6 +3295,27 @@
         "slug": "Shop address",
         "started": "Started",
         "last-change": "Last change"
+      },
+      "reminder": {
+        "title": "Reminder",
+        "body": "Emails the owner that the application is not finished or not submitted. Goes only to a confirmed email address.",
+        "none-sent": "No reminder sent yet.",
+        "sent": "{count} of 3 reminders sent. Last one: {date}.",
+        "stopped": "The seller stopped the reminders.",
+        "send": "Send reminder",
+        "done": "The reminder is on its way.",
+        "error": {
+          "not-needed": "This seller can't be reminded now: they have submitted, or you're not accepting new sellers.",
+          "stopped": "The seller stopped the reminders.",
+          "limit-reached": "All 3 reminders were sent.",
+          "too-soon": "A reminder went out in the last 24 hours. Try again tomorrow.",
+          "changed": "Another reminder was sent meanwhile.",
+          "not-found": "This seller no longer exists.",
+          "denied": "You don't have access to remind sellers.",
+          "csrf": "Your session could not be checked. Reload the page and try again.",
+          "unavailable": "The reminder could not be sent. Try again later.",
+          "unknown": "Something went wrong. Try again."
+        }
       }
     },
     "review": {
@@ -32092,6 +32115,12 @@
       "help": "Sellers are given an answer date, based on this number, when they send their application.",
       "invalid": "Enter a whole number from {min} to {max}."
     },
+    "reminders": {
+      "section": "Reminders",
+      "intro": "Sellers can stop the reminders from the email itself.",
+      "label": "Remind sellers automatically",
+      "help": "Emails sellers who left their application unfinished: 1, 3 and 7 days after they last worked on it, at most 3 in total. Nothing goes out while new sellers are not accepted. You can also remind a seller yourself on the seller's page."
+    },
     "register": {
       "section": "ABN checks",
       "intro": "Sellers never wait for this check.",
@@ -48748,6 +48777,7 @@
       "refusal": "Refusal",
       "registered": "Registered",
       "reliability": "Reliability",
+      "reminder": "Reminder",
       "reminder-id": "Reminder ID",
       "repeat": "Repeat",
       "replaced-id": "Replaced ID",
@@ -48893,6 +48923,9 @@
         },
         "ai-access": {
           "changed": "AI access changed"
+        },
+        "application-reminder": {
+          "sent": "Application reminder sent"
         },
         "blog-access": {
           "change": "Blog access changed"

@@ -305,9 +305,10 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
 
   describe('with the switch off', () => {
     it.each([true, false])(
-      'reads no schedule and stores no new deadline (seller step %s)',
+      'reads no schedule and stores only until when the buyer can collect (seller step %s)',
       async (enabled) => {
         use('unreadable', { enabled, storeHoursEnabled: false });
+        const { readyGraceHours } = await rules();
         const orderId = await paid(PICKUP);
         expect((await accept(orderId)).ok).toBe(true);
         expect((await ready(orderId)).ok).toBe(true);
@@ -316,7 +317,7 @@ describe.each(TEST_MARKETS)('deadlines by the store hours in market %s', (code) 
           acceptedAt: T0,
           readyAt: T0,
           readyDeadlineAt: null,
-          collectDeadlineAt: null,
+          collectDeadlineAt: T0.add({ hours: readyGraceHours }),
         });
         expect(schedules.calls).toEqual([]);
       },

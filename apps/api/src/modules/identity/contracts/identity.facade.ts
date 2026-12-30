@@ -107,7 +107,8 @@ export interface CustomerDirectoryRecord {
 }
 
 /**
- * One customer of {@link IdentityFacade.customerShortNames}: the short name only ("Maryam R.").
+ * One customer of {@link IdentityFacade.customerShortNames}: the first name only ("Maryam"), or of
+ * {@link IdentityFacade.reviewerShortNames}: the public short form ("Maryam R.").
  * PERSONAL DATA for the seller who asked: no module logs it or puts it in an event, an audit row,
  * a cache, an outbox, a stored notice or an error body, and it is rendered as escaped text only.
  */
@@ -525,7 +526,7 @@ export interface IdentityFacade {
   >;
 
   /**
-   * The short name ("Maryam R.") of each requested customer account, for the seller's own order
+   * The first name ("Maryam") of each requested customer account, for the seller's own order
    * notices. Rule `permissions [identity.customer-short-name.view]`, seller scope, denied while
    * the seller is not approved; checked by the gate and again in the read. The system actor, an
    * admin, a customer and an acting-as session are refused. The caller passes only customers of

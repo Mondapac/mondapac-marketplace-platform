@@ -59,6 +59,7 @@
     "notifications.order-confirmation-awaiting.not-a-tax-invoice": "این یک فاکتور مالیاتی نیست.",
     "notifications.order-ready-pickup.how-to-collect": "کد تحویل شما در صفحهٔ سفارش است. وارد شوید، سفارش را باز کنید و هنگام تحویل گرفتن، کد را به فروشنده نشان دهید.",
     "notifications.order-ready-pickup.safety": "این کد را با هیچ‌کس دیگری به اشتراک نگذارید.",
+    "notifications.order-ready-pickup.collect-by": "لطفاً آن را تا {collectBy} تحویل بگیرید. پس از آن این بخش را لغو می‌کنیم و همهٔ مبلغ را برمی‌گردانیم.",
     "notifications.part-rejected.refund-note": "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",
     "notifications.part-rejected.other-sellers": "اگر سفارش شما فروشندگان دیگری هم دارد، بخش‌های آن‌ها مثل قبل ادامه می‌یابد.",
     "notifications.part-expired.refund-note": "مبلغ بازپرداخت به کارتی که با آن پرداخت کرده‌اید برمی‌گردد. ممکن است چند روز طول بکشد تا بانک شما آن را نشان دهد.",

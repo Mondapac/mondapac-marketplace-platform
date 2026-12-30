@@ -165,6 +165,8 @@ export const SETTING_TARGET_IDS = [
   'seller-sign-up',
   // Whether the business register is asked (Connections PR 2).
   'seller-register-lookup',
+  // Whether unfinished applications are reminded (seller sign-up journey PR 4.1).
+  'seller-application-reminders',
   // Whether a courier takes new orders (Connections PR 6b).
   'courier-mondapac-drive',
   'courier-uber-direct',

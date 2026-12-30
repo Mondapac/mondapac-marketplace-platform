@@ -23,6 +23,8 @@ import { MarketRegistry } from '../../../../platform/market-config/market-regist
 import { newPendingRevision } from '../../domain/business-file-revision';
 import { SellerFile, type SellerFileDraft } from '../../domain/seller-file';
 import { SellerAccountAccessRefused } from '../ports/seller-account-directory';
+import type { RemindersSent } from '../../domain/application-reminder';
+import type { ApplicationReminderStore } from '../ports/application-reminders';
 import type { SellerMarketPolicy } from '../ports/seller-market-policy';
 import { DraftProgressRead } from './draft-progress-read.use-case';
 import { TEST_AGREEMENT } from '../../../../../test/support/seller-agreement';
@@ -50,6 +52,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
   let access: FakeAccess;
   let directory: FakeDirectory;
   let sellerId: Id<'Seller'>;
+  let reminded: RemindersSent | null = null;
 
   const policy = {
     businessIdentifier: () => ({ required: true, scheme }),
@@ -74,6 +77,7 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
         configured: () => Promise.resolve([]),
       },
       areaNames: { edited: () => Promise.resolve(new Map()), forget: () => undefined },
+      reminders: { sentOf: () => Promise.resolve(reminded) } as unknown as ApplicationReminderStore,
     });
   const admin = (): CallContext =>
     testCallContext(
@@ -111,6 +115,17 @@ describe.each(['AU', 'ZZ'] as const)('draft-progress.read in Market %s', (code) 
     directory.owners.set(sellerId, { displayName: 'Ibrahim Osman', email: 'ib@example.test' });
   });
   afterEach(() => jest.restoreAllMocks());
+
+  it('tells how many reminders went out', async () => {
+    expect(await useCase().execute(admin(), { sellerId })).toMatchObject({
+      value: { reminders: null },
+    });
+    reminded = { sentCount: 2, lastSentAt: START, stoppedAt: null };
+    expect(await useCase().execute(admin(), { sellerId })).toMatchObject({
+      value: { reminders: reminded },
+    });
+    reminded = null;
+  });
 
   it('answers an empty draft as details incomplete, every part missing, with the owner', async () => {
     const result = await useCase().execute(admin(), { sellerId });

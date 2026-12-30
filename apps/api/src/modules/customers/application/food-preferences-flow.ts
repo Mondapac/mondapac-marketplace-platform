@@ -6,10 +6,12 @@ import { FoodPreferencesRemoved, FoodPreferencesSaved } from '../domain/audit';
 import type { FieldProblem } from '../domain/address';
 import {
   FOOD_CONSENT_VERSION,
+  consentCovers,
   parseFoodConsent,
   parseFoodPreferences,
   type AvoidedAllergen,
   type FoodConsentSource,
+  type FoodProfilePurpose,
 } from '../domain/food-preferences';
 import type { OwnFoodPreferences } from '../contracts/customers-read.facade';
 import type {
@@ -88,6 +90,8 @@ const NOT_SAVED: FoodPreferencesAnswer = { saved: false, consentVersion: FOOD_CO
 type Opened =
   | { readonly kind: 'none' }
   | { readonly kind: 'unreadable' }
+  /** The kept consent does not cover the purpose: the content was never opened. */
+  | { readonly kind: 'consent-outdated' }
   | {
       readonly kind: 'saved';
       readonly answer: FoodPreferencesAnswer & { readonly saved: true };
@@ -98,6 +102,8 @@ async function readOwn(
   deps: FoodPreferencesDependencies,
   context: CallContext,
   accountId: Id<'Account'>,
+  /** Set when another module asks; the owner's own view needs no purpose. */
+  purpose: FoodProfilePurpose | null = null,
 ): Promise<Result<Opened, FoodPreferencesFailure>> {
   const record = await deps.unitOfWork.run<FoodPreferencesRecord | null, FoodPreferencesFailure>(
     context.market,
@@ -107,6 +113,9 @@ async function readOwn(
   if (!record.ok) return record;
   if (record.value === null) return ok({ kind: 'none' });
   const row = record.value;
+  if (purpose !== null && !consentCovers(row.consentVersion, purpose)) {
+    return ok({ kind: 'consent-outdated' });
+  }
   const opened = await deps.foodCipher.open(context.market, row.accountId, row.sealed);
   if (!opened.ok) return ok({ kind: 'unreadable' });
   return ok({
@@ -223,20 +232,22 @@ export async function removeFoodPreferences(
 }
 
 /**
- * The signed-in customer's own profile for another module (cart warning, assistant; DA4 and
- * later): `none` when there is none. Any failure is refused and the caller fails closed (it says
- * it cannot check, never "no clash").
+ * The signed-in customer's own profile for another module, for one named purpose: `none` when
+ * there is none, and `consent-outdated`, with no code and before anything is opened, when the
+ * buyer agreed to a text that does not name this purpose. Any failure is refused and the caller
+ * fails closed (it says it cannot check, never "no clash").
  */
 export async function ownFoodPreferences(
   deps: FoodPreferencesDependencies,
   context: CallContext,
+  purpose: FoodProfilePurpose,
 ): Promise<Result<OwnFoodPreferences, OwnFoodPreferencesRefusal>> {
   const accountId = customerOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
   const unavailable = err({ code: 'customers.unavailable' } as const);
   let opened: Result<Opened, FoodPreferencesFailure>;
   try {
-    opened = await readOwn(deps, context, accountId);
+    opened = await readOwn(deps, context, accountId, purpose);
   } catch {
     // A store or key failure is never "no profile": the caller cannot check, and says so.
     return unavailable;
@@ -244,6 +255,7 @@ export async function ownFoodPreferences(
   if (!opened.ok) return unavailable;
   const found = opened.value;
   if (found.kind === 'none') return ok({ status: 'none' });
+  if (found.kind === 'consent-outdated') return ok({ status: 'consent-outdated' });
   // An unreadable profile or one that lost a code would hide an allergy: fail closed.
   if (found.kind === 'unreadable' || !found.intact) return unavailable;
   return ok({ status: 'saved', allergens: found.answer.allergens, diets: found.answer.diets });

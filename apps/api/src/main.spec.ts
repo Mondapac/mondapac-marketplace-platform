@@ -32,7 +32,7 @@ async function boot(
   env: Record<string, string>,
   started: {
     api?: unknown;
-    worker?: Partial<StartedWorker>;
+    worker?: Partial<StartedWorker> | Promise<Partial<StartedWorker>>;
     photoWorker?: { stop: jest.Mock };
   } = {},
 ): Promise<Booted> {
@@ -46,6 +46,12 @@ async function boot(
     .mockImplementation(
       ((signal: string, listener: () => void) =>
         listeners.set(signal, listener) && process) as never,
+    );
+  jest
+    .spyOn(process, 'off')
+    .mockImplementation(
+      ((signal: string, listener: () => void) =>
+        listeners.get(signal) === listener && listeners.delete(signal) && process) as never,
     );
   let startApi!: jest.Mock;
   let startWorker!: jest.Mock;
@@ -89,7 +95,7 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     expect(startWorker).not.toHaveBeenCalled();
   });
 
-  it('starts the api role and only it, wiring no signal', async () => {
+  it('starts the api role and only it, leaving its signals to Nest', async () => {
     const { exit, listeners, startApi, startWorker } = await boot(
       { ...BASE_ENV, APP_ROLE: 'api' },
       { api: {} },
@@ -156,6 +162,20 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     await settle();
 
     expect(stop).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  it.each(['SIGTERM', 'SIGINT'])('exits 0 on %s while the worker still starts', async (signal) => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { exit, listeners } = await boot(
+      { ...BASE_ENV, APP_ROLE: 'worker' },
+      { worker: new Promise<never>(() => undefined) },
+    );
+    expect(exit).not.toHaveBeenCalled();
+
+    listeners.get(signal)!();
+
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
   });

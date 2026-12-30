@@ -182,6 +182,7 @@ export class PrismaAbandonedApplicationStore implements AbandonedApplicationStor
     await tx.sellersSellerHealthSnapshot.deleteMany({ where: own });
     await tx.sellersSellerHealthRequest.deleteMany({ where: own });
     await tx.sellersBuyingGateState.deleteMany({ where: own });
+    await tx.sellersApplicationReminders.deleteMany({ where: own });
     await tx.sellersStoreImage.deleteMany({ where: { ...own, createdAt: { lt: cutoff } } });
     await tx.sellersStoreProfile.updateMany({ where: own, data: { publishedRevisionId: null } });
     await tx.sellersStoreProfileRevision.deleteMany({

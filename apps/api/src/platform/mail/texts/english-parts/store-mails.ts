@@ -181,6 +181,55 @@ const sellerTerms = (words: {
     },
   );
 };
+/**
+ * The reminder of an unfinished application (seller sign-up journey PR 4.1). How many we send is a promise
+ * and the way to stop them is a duty, so both are locked. The second button is quieter: the layout shows
+ * the first one as the main action.
+ */
+const applicationReminder = (
+  words: {
+    readonly subject: string;
+    readonly heading: string;
+    readonly standing: string;
+    readonly next: string;
+    readonly button: string;
+  },
+  samples: Readonly<Record<string, string>> = {},
+): MailTexts => ({
+  ...account(
+    [
+      subject(words.subject),
+      heading(words.heading),
+      paragraph(
+        'standing',
+        'Where the application stands',
+        words.standing,
+        ...(Object.keys(samples).length === 0 ? [] : [kept(...Object.keys(samples))]),
+      ),
+      nextStep(words.next),
+      { ...pageButton(words.button, 'signInPage') },
+      {
+        ...pageButton('Stop these reminders', 'stopPage'),
+        id: 'stop',
+        name: 'Stop the reminders',
+        lock: 'condition',
+      },
+      condition(
+        paragraph(
+          'limit',
+          'How often we write',
+          'We send at most 3 reminders about this application.',
+        ),
+      ),
+      ...applicationEnd,
+    ],
+    {
+      ...SIGN_IN,
+      stopPage: 'https://seller.mondapac.com.au/stop-reminders#r1.sample',
+      ...samples,
+    },
+  ),
+});
 const ORDERS_GO_ON = 'Orders you already have go on as usual, and you are still paid for them.';
 
 export const MAIL_PARTS = {
@@ -353,6 +402,27 @@ export const MAIL_PARTS = {
 
 /** The mails that say something else in each of their states, by mail and state id. */
 export const STATE_PARTS = {
+  'sellers.application-reminder': {
+    unfinished: applicationReminder(
+      {
+        subject: 'Finish your Mondapac seller application',
+        heading: "Your application isn't finished yet",
+        standing:
+          "You started an application to sell on Mondapac. You're on step {step} of {steps}, and the details you saved are still there.",
+        next: 'Sign in to go on from where you stopped.',
+        button: 'Continue your application',
+      },
+      { step: '3', steps: '4' },
+    ),
+    ready: applicationReminder({
+      subject: 'Your Mondapac seller application is ready to submit',
+      heading: 'Your application is ready to submit',
+      standing:
+        "You've filled in all the details of your seller application, but you haven't submitted it yet. We can only review it after you submit it.",
+      next: 'Sign in, check your details and submit your application.',
+      button: 'Check and submit',
+    }),
+  },
   'sellers.tax-difference': {
     warns: taxDifference(
       'Buyers can still buy from your store. The GST on your orders follows the status you gave us. If that status is wrong, the GST is wrong too.',
