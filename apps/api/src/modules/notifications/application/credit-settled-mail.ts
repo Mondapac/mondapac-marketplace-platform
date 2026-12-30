@@ -1,7 +1,7 @@
 import { money } from '@mondapac/shared-kernel';
 import type { FollowedTexts } from '../../../platform/mail/texts/compose-mail';
 import type { EditedMailTexts } from '../../../platform/mail/texts/mail-texts-in-force';
-import type { SettledCreditView } from '../../wallet';
+import type { SettledCreditView, TakenBackCreditView } from '../../wallet';
 import { mailAmount } from '../domain/order-mail';
 import { renderMail, type TypedMail } from './typed-mail';
 
@@ -31,6 +31,27 @@ export function creditSettledMail(input: {
       'given-up': refundOutcome === 'given-up' ? refundText : '',
       // A settlement always empties the wallet.
       left: mailAmount(money(0n, currency), input.locale),
+    },
+    input.translated,
+    input.edited,
+  );
+}
+
+/**
+ * The mail that tells a customer that an admin took store credit back, a mistake or after misuse. It names
+ * what was taken and what is left now: never the reason, the ticket or the admin.
+ */
+export function creditTakenBackMail(input: {
+  readonly takenBack: Pick<TakenBackCreditView, 'amount' | 'available'>;
+  readonly locale: string;
+  readonly translated?: FollowedTexts | undefined;
+  readonly edited: EditedMailTexts;
+}): TypedMail {
+  return renderMail(
+    'notifications.credit-taken-back',
+    {
+      'taken-back': mailAmount(input.takenBack.amount, input.locale),
+      left: mailAmount(input.takenBack.available, input.locale),
     },
     input.translated,
     input.edited,

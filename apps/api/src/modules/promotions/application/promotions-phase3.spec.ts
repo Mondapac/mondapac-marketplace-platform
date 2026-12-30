@@ -57,6 +57,7 @@ import { PromotionsFacadeImplementation } from '../presentation/promotions.facad
 import type { PromotionsDependencies } from './promotions-dependencies';
 import { ApplyReferralCode } from './use-cases/apply-referral-code.use-case';
 import { ClawBackOnRefund } from './use-cases/claw-back-on-refund.use-case';
+import { RecordCreditTakeBack } from './use-cases/record-credit-take-back.use-case';
 import { GrantDueCredits } from './use-cases/grant-due-credits.use-case';
 import { CashbackOnDelivery } from './use-cases/cashback-on-delivery.use-case';
 import { DescribeOffer } from './use-cases/describe-offer.use-case';
@@ -2184,6 +2185,93 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
                 refundId: 'x',
               }),
             ).toEqual({ ok: false, error: { code: 'validation.failed' } });
+          });
+
+          describe('after an admin took it back in the wallet', () => {
+            const TAKE_BACK = id<'WalletCreditSettlement'>(0xfb01);
+            const JOURNAL = id<'WalletJournal'>(0xfb02);
+            const takenBack = (minor: bigint, grantJournalId: string | null) =>
+              p3.walletCredit.takeBacks.set(TAKE_BACK, {
+                accountId: REFERRER,
+                grantJournalId,
+                amount: money(minor, currency),
+                journalId: JOURNAL,
+              });
+            const record = (d = delivery(), takeBackId: unknown = TAKE_BACK) =>
+              make(RecordCreditTakeBack).execute(system, { delivery: d, takeBackId });
+
+            it('writes it on the credit and gives the seller back what was taken, once', async () => {
+              const facts = await credited();
+              takenBack(300n, credits()[0]!.walletJournalId);
+              const d = delivery();
+              p3.sellerCashbackLedger.fails = true;
+              expect((await record(d)).ok).toBe(false);
+              expect(clawbacks()).toMatchObject([{ status: 'PENDING', amountMinor: 300n }]);
+              p3.sellerCashbackLedger.fails = false;
+              expect(await record(d)).toEqual({ ok: true, value: { outcome: 'clawed-back' } });
+              expect(clawbacks()).toMatchObject([
+                {
+                  refundId: null,
+                  takeBackId: TAKE_BACK,
+                  status: 'DONE',
+                  clawedMinor: 300n,
+                  walletJournalId: JOURNAL,
+                },
+              ]);
+              expect(p3.sellerCashbackLedger.returns).toMatchObject([
+                { clawbackId: clawbacks()[0]!.id, amount: 300n, sellerId: SELLER },
+              ]);
+              // The wallet took it already: nothing is asked of it again.
+              expect(p3.walletCredit.clawbacks.size).toBe(0);
+              expect(published().at(-1)).toBe('cashback clawed-back');
+              expect(await record(d)).toMatchObject({ value: { outcome: 'already-handled' } });
+              expect(await record()).toMatchObject({ value: { outcome: 'clawed-back' } });
+              expect(clawbacks()).toHaveLength(1);
+
+              // All goods come back later: only what is left of the credit is asked for.
+              p3.orderFacts.add({ ...facts, goodsPaid: money(0n, currency) });
+              expect((await refund(facts, REFUND_1)).ok).toBe(true);
+              expect(clawbacks().map((c) => c.amountMinor)).toEqual([300n, 100n]);
+            });
+
+            it('ends the same when the refund is handled before it', async () => {
+              const facts = await credited();
+              takenBack(300n, credits()[0]!.walletJournalId);
+              p3.orderFacts.add({ ...facts, goodsPaid: money(0n, currency) });
+              p3.walletCredit.takeBacksKnown = false;
+              expect((await refund(facts, REFUND_1)).ok).toBe(false);
+              p3.walletCredit.takeBacksKnown = true;
+              expect((await refund(facts, REFUND_1)).ok).toBe(true);
+              expect(clawbacks().map((c) => c.amountMinor)).toEqual([100n]);
+              expect(await record()).toEqual({ ok: true, value: { outcome: 'clawed-back' } });
+              expect(clawbacks().map((c) => c.amountMinor)).toEqual([100n, 300n]);
+            });
+
+            it('tries again while the wallet or the credit cannot be read', async () => {
+              const again = { ok: false, error: { code: 'promotions.try-again' } };
+              await credited();
+              expect(await record()).toEqual(again);
+              takenBack(300n, id(0xfb03));
+              expect(await record()).toEqual(again);
+              takenBack(300n, credits()[0]!.walletJournalId);
+              p3.walletCredit.takeBacksKnown = false;
+              expect(await record()).toEqual(again);
+              expect(clawbacks()).toHaveLength(0);
+            });
+
+            it('leaves credit that an admin gave alone, and refuses a malformed id', async () => {
+              takenBack(300n, null);
+              expect(await record()).toEqual({ ok: true, value: { outcome: 'nothing' } });
+              expect(await record(delivery(), 'x')).toMatchObject({
+                error: { code: 'validation.failed' },
+              });
+              const byAdmin = await make(RecordCreditTakeBack).execute(admin(), {
+                delivery: delivery(),
+                takeBackId: TAKE_BACK,
+              });
+              expect(byAdmin.ok).toBe(false);
+              expect(clawbacks()).toHaveLength(0);
+            });
           });
 
           it('is for the system only', async () => {

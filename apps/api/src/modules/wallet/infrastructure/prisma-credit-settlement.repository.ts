@@ -5,6 +5,7 @@ import type {
   CreditSettlementRepository,
   SettlementDecision,
   SettlementRequestRecord,
+  TakeBackSource,
 } from '../application/ports/credit-settlement.repository';
 import type { ApprovalReason } from '../domain/admin-credit';
 import {
@@ -16,7 +17,7 @@ import {
   type SettlementStatus,
   type TakeBackReason,
 } from '../domain/credit-settlement';
-import { takenBackOf } from './taken-back';
+import { takenBackOf, takenBackOfGrants } from './taken-back';
 
 const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMilliseconds);
 const toInstant = (date: Date): Temporal.Instant =>
@@ -36,6 +37,7 @@ export interface SettlementRow {
   readonly ticketRef: string | null;
   readonly kind: string;
   readonly creditRequestId: string | null;
+  readonly grantJournalId: string | null;
   readonly takeBackReason: string | null;
   readonly status: string;
   readonly approvalReason: string | null;
@@ -62,6 +64,7 @@ export const toSettlementRecord = (row: SettlementRow): SettlementRequestRecord 
   ticketRef: row.ticketRef,
   kind: row.kind as SettlementKind,
   creditRequestId: row.creditRequestId as Id<'WalletCreditRequest'> | null,
+  grantJournalId: row.grantJournalId as Id<'WalletJournal'> | null,
   takeBackReason: row.takeBackReason as TakeBackReason | null,
   status: row.status as SettlementStatus,
   approvalReason: row.approvalReason as ApprovalReason | null,
@@ -140,9 +143,14 @@ export class PrismaCreditSettlementRepository implements CreditSettlementReposit
     return (sum._sum.promoMinor ?? 0n) + (sum._sum.refundMinor ?? 0n);
   }
 
-  async takenBack(market: MarketContext, credit: Id<'WalletCreditRequest'>) {
-    const sums = await takenBackOf(this.prisma.tx(market), market, [credit]);
-    return sums.get(credit) ?? 0n;
+  async takenBack(market: MarketContext, source: TakeBackSource) {
+    const tx = this.prisma.tx(market);
+    if (source.grantJournalId === null) {
+      const sums = await takenBackOf(tx, market, [source.creditRequestId]);
+      return sums.get(source.creditRequestId) ?? 0n;
+    }
+    const sums = await takenBackOfGrants(tx, market, [source.grantJournalId]);
+    return sums.get(source.grantJournalId) ?? 0n;
   }
 
   async create(market: MarketContext, request: SettlementRequestRecord) {

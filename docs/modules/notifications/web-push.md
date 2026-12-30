@@ -197,7 +197,7 @@ Three levels, and a phone gets a notification only when all three are on:
 ## The seller panel
 
 Code in `apps/seller/src/push/`; the service worker is the route `app/sw.js`, the manifest
-`app/manifest.ts`.
+the route `app/manifest.webmanifest`.
 
 - **Turning on** happens on a click only: permission, service worker, `pushManager.subscribe`, `POST`. A
   refusal of the API ends the browser's subscription again. The browser remembers only the device's id
@@ -210,7 +210,9 @@ Code in `apps/seller/src/push/`; the service worker is the route `app/sw.js`, th
   the server removes its side by itself.
 - **The service worker** always shows a notification for a push (browsers require it), with one `tag`, so
   a new one replaces the last and sounds again. Its words are inside the script, from `push.worker` of
-  `messages/en.json`; an unknown `v` or `kind` reads as a plain "New order". It has no `fetch` handler and
+  the panel's texts in the member's language. The panel asks for the script again when it opens and after a change of
+  language. The browser also asks by itself, at times with nobody signed in: `/sw.js` is then an error (503), as it
+  is when the texts cannot be read, and the phone keeps the script and the words it has. An unknown `v` or `kind` reads as a plain "New order". It has no `fetch` handler and
   no cache, and asks the server for nothing. A click opens `/orders`, or the tab already there; a tab on
   another page may hold unsaved work and is left alone.
 - **iPhone and iPad** can do this only in a panel added to the Home Screen (iOS 16.4). In the browser the

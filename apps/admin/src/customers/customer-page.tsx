@@ -182,6 +182,8 @@ export function CustomerPage({
   const [settling, setSettling] = useState(false);
   // Bumped when the store credit was settled: what was read about it before is out of date.
   const [creditSettled, setCreditSettled] = useState(0);
+  // Reads the balance again after credit was taken back.
+  const [walletReads, setWalletReads] = useState(0);
   const [deleteSignal, setDeleteSignal] = useState(0);
   const [pendingDeletion, setPendingDeletion] = useState(false);
   const [editing, setEditing] = useState(false);
@@ -268,7 +270,7 @@ export function CustomerPage({
       live = false;
     };
     // The key set is fixed for the page's life.
-  }, [id]);
+  }, [id, walletReads]);
 
   // The points (Overview tile), from the points program, under its own key.
   useEffect(() => {
@@ -771,6 +773,7 @@ export function CustomerPage({
             zone={zone}
             paging={paging}
             walletBalance={walletShown}
+            onCreditTaken={() => setWalletReads((value) => value + 1)}
           />
         )}
       </div>

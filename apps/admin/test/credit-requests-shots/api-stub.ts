@@ -148,6 +148,32 @@ export function callApi(method: string, path: string, body?: { readonly amount?:
       expiresAt: '2026-11-24T01:00:00Z',
     });
   }
+  if (path.includes('/usages')) return ok({ items: [], nextCursor: null });
+  if (path.startsWith('promotions/admin/customers/')) {
+    const credit = (n: number, over: object) => ({
+      id: id(980 + n),
+      promotionId: id(990),
+      kind: 'CASHBACK',
+      orderId: id(991),
+      amountMinor: '1000',
+      currency: 'AUD',
+      status: 'GRANTED',
+      takenBackMinor: '0',
+      walletGrantId: id(970 + n),
+      createdAt: `2026-11-0${n}T01:00:00Z`,
+      settledAt: null,
+      ...over,
+    });
+    return ok({
+      items: [
+        credit(5, { status: 'PENDING', walletGrantId: null }),
+        credit(4, { kind: 'REFERRER_REWARD', amountMinor: '40000', takenBackMinor: '1250' }),
+        credit(3, { kind: 'REFEREE_REWARD', takenBackMinor: '1000' }),
+        credit(2, {}),
+      ],
+      nextCursor: null,
+    });
+  }
   if (path === 'customers/admin/list') return ok({ items: customers });
   if (path.startsWith('wallet/admin/customers/')) {
     return ok({

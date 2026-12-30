@@ -108,7 +108,10 @@ export function PeriodSwitch({
     refusedInAddress.length > 0 || unchanged
       ? null
       : selection.id === 'custom'
-        ? `${longDay(selection.from, locale)} to ${longDay(selection.to, locale)}`
+        ? t('between', {
+            from: longDay(selection.from, locale),
+            to: longDay(selection.to, locale),
+          })
         : tp(selection.id);
 
   const apply = () => {

@@ -8,8 +8,10 @@ import messages from '../../messages/en.json';
 const router = { refresh: vi.fn() };
 vi.mock('next/navigation', () => ({ useRouter: () => router }));
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
+vi.mock('../push/this-device.ts', () => ({ renewWorkerHere: vi.fn(() => Promise.resolve()) }));
 
 import { callApi } from '../api/client.ts';
+import { renewWorkerHere } from '../push/this-device.ts';
 import { nameProblemOf, passwordProblemOf, preferencesProblemOf } from './errors.ts';
 import { PasswordCard } from './password-card.tsx';
 import { ProfileEditor } from './profile-editor.tsx';
@@ -474,6 +476,7 @@ describe('ProfileEditor: language', () => {
     expect(call.mock.calls[0]![2]).toEqual({ timezone: 'UTC', locale: 'fa' });
     // The sign-in page of this browser follows.
     expect(document.cookie).toBe('mp-language=fa');
+    expect(renewWorkerHere).toHaveBeenCalledTimes(1);
   });
 
   it('keeps a language that left the panel, so that saving a time zone does not drop it', async () => {

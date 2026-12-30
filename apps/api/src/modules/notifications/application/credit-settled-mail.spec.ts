@@ -9,12 +9,13 @@ import type { MailMessage } from '../../../platform/mail/mail-transport';
 import { NO_EDITED_TEXTS } from '../../../platform/mail/texts/mail-texts-in-force';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { SettledCreditView } from '../../wallet';
+import type { SettledCreditView, TakenBackCreditView } from '../../wallet';
 import { ConfigNotificationsPolicy } from '../infrastructure/config-notifications-policy';
 import {
   SendCreditSettledMail,
   type CreditSettledMailDependencies,
 } from './use-cases/send-credit-settled-mail.use-case';
+import { SendCreditTakenBackMail } from './use-cases/send-credit-taken-back-mail.use-case';
 
 // The mail about a settled store credit, on both Market fixtures: the amounts and nothing else, once
 // for each delivery, retried when it cannot be sent.
@@ -121,5 +122,49 @@ describe.each([['AU'], ['ZZ']] as const)('the credit settled mail in market %s',
       },
     };
     await expect(run()).rejects.toThrow(/could not be read/);
+  });
+
+  describe('when an admin took credit back', () => {
+    let takenBack: TakenBackCreditView | null;
+    const tell = () =>
+      new SendCreditTakenBackMail(gate, {
+        ...deps,
+        settlements: { takenBack: () => Promise.resolve(ok(takenBack)) },
+      }).execute(system, { delivery, takeBackId: SETTLEMENT });
+
+    beforeEach(() => {
+      takenBack = {
+        customerAccountId: CUSTOMER,
+        amount: money(500n, currency),
+        available: money(1200n, currency),
+        grantJournalId: null,
+        journalId: id(0xf1),
+      };
+    });
+
+    it('tells the customer what was taken and what is left, once', async () => {
+      expect(await tell()).toEqual(ok({ code: 'credit-taken-back-mail.sent' }));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        to: 'sara@example.test',
+        subject: 'We took back store credit from your account',
+        family: 'account',
+      });
+      expect(sent[0]!.text).toMatch(/Taken back: \S*5/);
+      expect(sent[0]!.text).toMatch(/Your store credit now: \S*1/);
+      expect(sent[0]!.text).toContain('a person will look at it again');
+    });
+
+    it('sends nothing without an address or a take-back, and tries again when the sending fails', async () => {
+      down = true;
+      await expect(tell()).rejects.toThrow('smtp down');
+      address = null;
+      expect(await tell()).toEqual(ok({ code: 'credit-taken-back-mail.skipped' }));
+      expect(await tell()).toEqual(ok({ code: 'credit-taken-back-mail.already-handled' }));
+      takenBack = null;
+      unitOfWork.handled.clear();
+      expect(await tell()).toEqual(ok({ code: 'credit-taken-back-mail.skipped' }));
+      expect(sent).toEqual([]);
+    });
   });
 });

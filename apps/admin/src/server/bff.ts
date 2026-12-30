@@ -1657,6 +1657,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/credit-requests/:id/reject',
     // Take back a wrong credit that an admin gave (wallet), behind a code for that take-back.
     'wallet/admin/credit-requests/:id/take-back',
+    // The same for cashback or an invite reward, by the wallet entry that gave it.
+    'wallet/admin/promotion-credits/:id/take-back',
     // Settle a customer's store credit before the account is deleted (wallet), behind a two-step code.
     'wallet/admin/customers/:id/settlements',
     // A second admin's decision on a settlement above the caps, behind a code for that decision.
@@ -2061,6 +2063,7 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'wallet/admin/customers/:id',
     // What is left of a credit that an admin gave (wallet), for the Take back dialog; no query.
     'wallet/admin/credit-requests/:id/take-back',
+    'wallet/admin/promotion-credits/:id/take-back',
     'wallet/admin/customers/:id/history',
     // The customer page (customers): the overview, audited by the API.
     'customers/admin/customers/:id',

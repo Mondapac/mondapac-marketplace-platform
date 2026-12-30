@@ -4,7 +4,7 @@ description: "The folder apps/seller: what is special about the panel of the sto
 reviewed: 2026-12-30
 sources:
   - apps/seller/src/nav.ts
-  - apps/seller/app/manifest.ts
+  - apps/seller/app/manifest.webmanifest/**
   - apps/seller/app/sw.js/**
   - apps/seller/package.json
 ---
@@ -24,7 +24,7 @@ Open `http://seller.localhost:3001`. The sample data has stores you can sign in 
 - <i class="i-store"></i> **It knows one store.** Which store it is comes from the session. No page and no form sends the id of the store.
 - <i class="i-clock"></i> **A store has a state.** Not approved, approved, paused, suspended. Many pages look different in each. Before the approval a store can prepare things but not sell.
 - <i class="i-users"></i> **Members have roles.** A store can have several people. What each may do comes from the role, as in the admin panel.
-- <i class="i-bell"></i> **It works on a phone at a counter.** A new order rings and shows on the screen. The panel can be installed like an app and can send push notices.
+- <i class="i-bell"></i> **It works on a phone at a counter.** A new order rings and shows on the screen. The panel can be installed like an app and can send push notices, both in the language of the member.
 - <i class="i-sliders"></i> **Some pages depend on a switch.** An admin turns features on for the Market or for one store. The panel asks the API what is on.
 
 ## The order screen

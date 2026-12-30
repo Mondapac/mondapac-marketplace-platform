@@ -121,13 +121,34 @@ Object.assign(steps, {
     await page.getByRole('button', { name: /^Ask to take back/ }).click();
     await page.getByText('Sent for approval').waitFor();
   },
+  customer: async () => {},
+  'customer-take-back': async (page) => {
+    await page.getByRole('button', { name: /^Actions for Invite reward/ }).click();
+    await page.getByRole('menuitem', { name: 'Take back credit…' }).click();
+    await page.getByRole('dialog', { name: /^Take back credit/ }).waitFor();
+    await page.getByLabel(/^Amount/).fill('25');
+    await page.getByLabel('Reason').selectOption('misuse');
+  },
+  'customer-waits': async (page) => {
+    await steps['customer-take-back'](page);
+    await page.getByLabel(/^Amount/).fill('120');
+    await page.getByRole('button', { name: /^Ask to take back/ }).click();
+    await page.getByText('Sent for approval').waitFor();
+    await page.getByRole('button', { name: 'Close' }).click();
+  },
   queue: async () => {},
   'queue-approve': (page) => queueAsk(page, 'Approve…'),
   'queue-reject': (page) => queueAsk(page, 'Reject…'),
 });
 /** The address of a shot: the queue is a page of its own. */
 const addressOf = (name) =>
-  name.startsWith('queue') ? '?queue' : name === 'figures-failed' ? '?figures=fail' : '';
+  name.startsWith('queue')
+    ? '?queue'
+    : name.startsWith('customer')
+      ? '?customer'
+      : name === 'figures-failed'
+        ? '?figures=fail'
+        : '';
 const everywhere = [
   'list',
   'give',
@@ -136,6 +157,8 @@ const everywhere = [
   'take-back-over',
   'queue',
   'queue-approve',
+  'customer',
+  'customer-take-back',
 ];
 // SHOTS=give,list WIDTHS=360 SCHEMES=light takes a part of them.
 const part = (name, all) => process.env[name]?.split(',') ?? all;
@@ -157,7 +180,7 @@ for (const scheme of part('SCHEMES', ['light', 'dark'])) {
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
       );
-      await page.getByRole('table').waitFor();
+      await page.getByRole('table').first().waitFor();
       await steps[name](page);
       await page.waitForTimeout(300);
       const over = await page.evaluate(

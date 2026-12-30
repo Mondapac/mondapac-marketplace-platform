@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-country-search-other-keyboards",
+  "area": "seller",
+  "title": "Search in a list finds words typed on another keyboard",
+  "desc": "The search of a long choice list (filterOptions and normalizeForSearch in packages/ui/src/select/search-select-logic.ts) does not find a Persian word typed with the Arabic letters ي and ك, an Arabic word typed with ه for ة, or a country typed by its English name in a translated panel. Treat these letters as the same, and let an option carry hidden search words such as the English name.",
+  "src": "Review of PR 2715 (Reza)",
+  "date": "2026-12-30",
+  "trig": "before Persian or Arabic is published on a panel",
+  "prio": "متوسط",
+  "status": "موکول"
+}

@@ -3,7 +3,6 @@
 import {
   Banner,
   Button,
-  COUNTRY_OPTIONS,
   Dialog,
   SearchSelect,
   SwitchRow,
@@ -14,6 +13,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
+import { useCountryOptions } from '../shared/countries.ts';
 
 /** One brand the seller proposed (`GET catalog/seller/brands`, brands v2 phase 4). */
 export interface OwnProposal {
@@ -79,6 +79,7 @@ export function OwnBrandProposal({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState('');
   const [summary, setSummary] = useState('');
+  const countries = useCountryOptions();
   const [country, setCountry] = useState<SearchSelectOption | null>(null);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<{ key: string; brands: string[] } | null>(null);
@@ -260,7 +261,7 @@ export function OwnBrandProposal({
           <SearchSelect
             name="brand-origin"
             label={`${t('dialog.origin')} (${t('dialog.optional')})`}
-            options={COUNTRY_OPTIONS}
+            options={countries}
             value={country}
             clearLabel={t('dialog.origin-none')}
             placeholder={t('dialog.origin-none')}

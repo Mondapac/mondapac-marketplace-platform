@@ -2,10 +2,10 @@
   "id": "FE-20261226-store-credit-take-back-fraud",
   "area": "admin",
   "title": "Take back unused store credit that was got by fraud",
-  "desc": "Section 10 of the AU Terms of use draft (Misuse) says that we may take back store credit a buyer got by fraud, and that this is not in use yet. Since accounting PR 2.6 an admin can take back what is left of a credit that an ADMIN gave (wallet.take-back-credit, reason Misuse). Left: cashback and rewards for invited friends (promotions grants), points credit (FE-20261226-points-credit-take-back) and a message to the buyer (FE-20261227-store-credit-taken-back-email).",
+  "desc": "Section 10 of the AU Terms of use draft (Misuse) says that we may take back store credit a buyer got by fraud, and that this is not in use yet. Since accounting PR 2.6 an admin can take back what is left of a credit that an ADMIN gave (wallet.take-back-credit, reason Misuse). Left: cashback and rewards for invited friends (promotions grants), points credit (FE-20261226-points-credit-take-back) and a message to the buyer (FE-20261227-store-credit-taken-back-email). Done 30 Dec 2026: an admin takes back cashback and invite rewards from the customer page, and the buyer gets an email. Points credit stays its own item.",
   "src": "PR of the legal drafts after the advisers' answers, 26 Dec 2026",
   "date": "2026-12-26",
   "trig": "Before rewards for invited friends or cashback go on for real buyers",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

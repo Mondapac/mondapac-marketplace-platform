@@ -946,7 +946,8 @@ model PromotionsRedemptionSellerShare {
 /// (credit already spent stays with the customer). `amount_minor` is this refund's share of what
 /// is to be taken back in all (the sum of a credit's rows); `clawed_minor` what the wallet actually
 /// took, set once when the row is DONE (with the wallet journal, null when nothing was left). One
-/// row per refund; `seq` numbers a credit's rows from 1, so two refunds of one credit cannot both
+/// row per refund. A take-back by an admin after misuse has a row too (any kind of credit): what the
+/// wallet took is known then, so `amount_minor` is the same. `seq` numbers a credit's rows from 1, so two refunds of one credit cannot both
 /// count from the same total (the second insert clashes and is retried). Never deleted; only the
 /// settle columns change, once (trigger).
 model PromotionsCreditClawback {
@@ -954,8 +955,10 @@ model PromotionsCreditClawback {
   marketId        String                   @map("market_id") @db.VarChar(8)
   tenantId        String                   @map("tenant_id")
   creditId        String                   @map("credit_id") @db.Uuid
-  /// ordering's refund (a plain id, no foreign key across schemas).
-  refundId        String                   @map("refund_id") @db.Uuid
+  /// ordering's refund, or the wallet's take-back by an admin; exactly one of the two (CHECK). Plain
+  /// ids, no foreign key across schemas.
+  refundId        String?                  @map("refund_id") @db.Uuid
+  takeBackId      String?                  @map("take_back_id") @db.Uuid
   seq             Int
   amountMinor     BigInt                   @map("amount_minor")
   currency        String                   @db.VarChar(3)
@@ -968,6 +971,7 @@ model PromotionsCreditClawback {
   credit          PromotionsCreditIssuance @relation(fields: [marketId, creditId], references: [marketId, id], onDelete: Restrict, onUpdate: Restrict)
 
   @@unique([marketId, creditId, refundId])
+  @@unique([marketId, takeBackId])
   @@unique([marketId, creditId, seq])
   @@map("credit_clawbacks")
   @@schema("promotions")

@@ -17,6 +17,7 @@ import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
+import { renewWorkerHere } from '../push/this-device.ts';
 import { callApi } from '../api/client.ts';
 import { nameProblemOf, preferencesProblemOf, type Problem } from './errors.ts';
 
@@ -141,6 +142,8 @@ export function ProfileEditor({
       // The sign-in page of this browser follows the choice.
       if (language !== savedPrefs.language) {
         rememberLanguage(language === '' ? null : language);
+        // So do the phone notifications of this device.
+        void renewWorkerHere();
         // Another tab may have saved the same choice first: this page is still in the old one.
         outcome.current.language = true;
       }

@@ -6,6 +6,7 @@ import type {
   CreditCustomerName,
   CreditPeople,
 } from '../../src/modules/wallet/application/ports/credit-people';
+import type { CreditInQuestion } from '../../src/modules/wallet/application/waiting-settlements-flow';
 import {
   ADMIN_CREDIT_STATUSES,
   type AdminCreditStatus,
@@ -127,6 +128,12 @@ export class MemoryAdminCreditList implements AdminCreditListReader {
     return Promise.resolve(
       new Map([...this.standings].filter(([id]) => credits.some((credit) => credit.id === id))),
     );
+  }
+
+  /** The same of a promotion's credit, by the journal of its grant. */
+  readonly grantStandings = new Map<string, CreditInQuestion>();
+  grantStanding(_market: MarketContext, grants: readonly string[]) {
+    return Promise.resolve(new Map([...this.grantStandings].filter(([id]) => grants.includes(id))));
   }
 
   summary(_market: MarketContext, now: Temporal.Instant, soon: Temporal.Instant) {

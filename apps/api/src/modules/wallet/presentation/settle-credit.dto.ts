@@ -55,11 +55,18 @@ export class CreditSettlementBody {
   ticketRef!: string | null;
   @ApiProperty({
     enum: [...SETTLEMENT_KINDS],
-    description: '`settle`: all the credit of a customer. `take-back`: of one wrong admin credit.',
+    description: '`settle`: all the credit of a customer. `take-back`: of one credit.',
   })
   kind!: string;
   @ApiProperty({ format: 'uuid', nullable: true, type: String })
   creditRequestId!: string | null;
+  @ApiProperty({
+    format: 'uuid',
+    nullable: true,
+    type: String,
+    description: 'The grant a take-back takes from when a promotion gave the credit.',
+  })
+  grantJournalId!: string | null;
   @ApiProperty({ enum: [...TAKE_BACK_REASONS], nullable: true, type: String })
   takeBackReason!: string | null;
   @ApiProperty({
@@ -131,6 +138,7 @@ export const creditSettlementBody = (view: CreditSettlementView): CreditSettleme
   ticketRef: view.ticketRef,
   kind: view.kind,
   creditRequestId: view.creditRequestId,
+  grantJournalId: view.grantJournalId,
   takeBackReason: view.takeBackReason,
   status: view.status,
   approvalReason: view.approvalReason,
