@@ -14,7 +14,7 @@ export const admin = groupsWithPages([
   { label: 'Marketing', icon: 'tag', folder: 'admin/marketing' },
   { label: 'Accounting', icon: 'wallet', folder: 'admin/accounting' },
   { label: 'Memberships', icon: 'star', folder: 'admin/memberships' },
-  { label: 'Content', icon: 'layout', folder: 'admin/content' },
+  { label: 'CMS', icon: 'layout', folder: 'admin/content' },
   { label: 'Audit Logs', icon: 'lock', folder: 'admin/audit-logs' },
   { label: 'Settings', icon: 'sliders', folder: 'admin/settings' },
 ]);

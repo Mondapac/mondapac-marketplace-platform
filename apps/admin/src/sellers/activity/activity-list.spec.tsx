@@ -13,7 +13,6 @@ import { queryString, searchText } from './activity-query.ts';
 import {
   actionWords,
   DEFAULT_QUERY,
-  fieldWords,
   filtersOf,
   type ActivityPage,
   type ActivityRow,
@@ -102,7 +101,7 @@ describe('seller Activity tab', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Sara Admin')).toBeTruthy();
     expect(within(table).getByText('Commission rate set')).toBeTruthy();
-    expect(within(table).getByText('rate bps')).toBeTruthy();
+    expect(within(table).getByText('commission rate')).toBeTruthy();
     expect(within(table).getByText('Seller access suspended')).toBeTruthy();
     expect(within(table).getAllByText('System').length).toBeGreaterThan(0);
     const first = new URL(`http://x/${listUrls()[0]!}`).searchParams;
@@ -195,11 +194,10 @@ describe('seller Activity query', () => {
     });
   });
 
-  it('reads action codes and field names as words', () => {
+  it('reads action codes as words', () => {
     expect(actionWords('sellers.seller.store-details-changed')).toBe(
       'Seller store details changed',
     );
-    expect(fieldWords('holdDaysCarrier')).toBe('hold days carrier');
   });
 });
 

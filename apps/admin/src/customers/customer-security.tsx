@@ -1,7 +1,8 @@
 'use client';
 
-import { Badge, Button, Select, countryName, useMediaQuery } from '@mondapac/ui';
+import { Badge, Button, Select, useMediaQuery } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import { useCountries } from '../shared/code-words.ts';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { CustomerConsentHistory } from './customer-consent-history.tsx';
@@ -358,6 +359,7 @@ function AddressesSection({
   readonly onHidden: () => void;
 }) {
   const t = useTranslations('customers.security');
+  const countries = useCountries();
   const locale = useLocale();
   const id = encodeURIComponent(accountId);
   const [target, setTarget] = useState<string | null>(null);
@@ -384,7 +386,7 @@ function AddressesSection({
                 const place =
                   address.suburb === null
                     ? t('addresses.erased')
-                    : `${address.suburb}, ${countryName(address.countryCode)}`;
+                    : `${address.suburb}, ${countries.nameOf(address.countryCode)}`;
                 return (
                   <li key={address.addressId} className="flex flex-col gap-2 py-3 first:pt-0">
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -458,6 +460,7 @@ function AddressesSection({
 
 function FullAddress({ address }: { readonly address: AddressFull }) {
   const t = useTranslations('customers.security.addresses.field');
+  const countries = useCountries();
   const rows: readonly (readonly [AddressField, string])[] = [
     ['recipient', `${address.recipientFirstName} ${address.recipientLastName}`],
     ['phone', address.phone],
@@ -466,7 +469,7 @@ function FullAddress({ address }: { readonly address: AddressFull }) {
       'place',
       [
         [address.suburb, address.region, address.postcode].filter(Boolean).join(' '),
-        countryName(address.countryCode),
+        countries.nameOf(address.countryCode),
       ].join(', '),
     ],
     ...(address.deliveryNotes === null ? [] : [['notes', address.deliveryNotes] as const]),

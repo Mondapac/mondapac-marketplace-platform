@@ -1,7 +1,8 @@
 'use client';
 
-import { COUNTRY_OPTIONS, Select, TextField } from '@mondapac/ui';
+import { Select, TextField } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
+import { useCountries } from '../shared/code-words.ts';
 import type { BrandTabProps } from './brand-page-fields.ts';
 import { NAME_MAX } from './types.ts';
 
@@ -24,6 +25,7 @@ export function BrandDetailsTab({
 }) {
   const t = useTranslations('brands.page');
   const tf = useTranslations('brands.form');
+  const countries = useCountries();
   return (
     <div className="flex max-w-2xl flex-col gap-4">
       <TextField
@@ -60,7 +62,7 @@ export function BrandDetailsTab({
         value={form.originCountry}
         disabled={!editable}
         error={errorOf('originCountry')}
-        options={[{ value: '', label: t('origin-none') }, ...COUNTRY_OPTIONS]}
+        options={[{ value: '', label: t('origin-none') }, ...countries.options]}
         onChange={(event) => set('originCountry', event.target.value)}
       />
     </div>

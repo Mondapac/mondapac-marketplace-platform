@@ -5,8 +5,9 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import type { OptionalColumn } from './activity-columns.ts';
-import { actionWords, fieldWords, type ActivityRow } from './activity-types.ts';
-import { listText } from '../../shared/intl.ts';
+import { actionWords, type ActivityRow } from './activity-types.ts';
+import { listText, midSentenceStart } from '../../shared/intl.ts';
+import { useFieldWords } from '../../shared/code-words.ts';
 
 /**
  * The rows of one page, from one column definition (`SuperTable`): a box to select the row, when,
@@ -31,6 +32,13 @@ export function ActivityTable({
 }) {
   const pageLocale = useLocale();
   const t = useTranslations('sellers.activity');
+  const ta = useTranslations('code-words.action');
+  const fieldOf = useFieldWords();
+  /** What was done in the panel's words; an action without them by its own code. */
+  const actionOf = (action: string) =>
+    ta.has(action as 'sellers.store-hours.changed')
+      ? ta(action as 'sellers.store-hours.changed')
+      : actionWords(action);
 
   const who = (row: ActivityRow): ReactNode => (
     <>
@@ -61,7 +69,7 @@ export function ActivityTable({
       primary: true,
       cell: (row) => (
         <>
-          <span className="font-medium">{actionWords(row.action)}</span>
+          <span className="font-medium">{actionOf(row.action)}</span>
           <div className="font-mono text-xs text-fg-muted wrap-anywhere">{row.action}</div>
         </>
       ),
@@ -81,7 +89,12 @@ export function ActivityTable({
         row.fields.length === 0 ? (
           <span className="text-fg-muted">{t('no-fields')}</span>
         ) : (
-          <span className="wrap-anywhere">{listText(row.fields.map(fieldWords), pageLocale)}</span>
+          <span className="wrap-anywhere">
+            {listText(
+              row.fields.map((field) => midSentenceStart(fieldOf(field), pageLocale)),
+              pageLocale,
+            )}
+          </span>
         ),
     },
     ...columns.map((column): SuperColumn<ActivityRow> => ({
@@ -96,7 +109,7 @@ export function ActivityTable({
       caption={t('title')}
       rows={rows}
       rowId={(row) => row.id}
-      rowName={(row) => actionWords(row.action)}
+      rowName={(row) => actionOf(row.action)}
       columns={defs}
       selection={{
         state: selection,

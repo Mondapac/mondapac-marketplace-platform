@@ -100,6 +100,17 @@ To stop the apps, run `bash apps/docs/pictures/stack.sh down`. To start them aga
 
 The sample stores may stand in a real street. No picture shows its name: in the local database, change the first line of the address of Kedron's stock location to 1 Example Street.
 
+## Samples for the Admin guide
+
+The pictures of the Admin guide, from Analytics to Settings, need promotions, a campaign, referral rewards, popups and some settings that `stack.sh up` does not make.
+
+1. In `.local/markets/AU.json`, under `marketing`, set `sellerReferral` and `campaignLinks` to `{ "enabled": true }`, and `campaignDisplay` to `true`.
+2. Write `.local/on-call.json` with invented names, `example.com` addresses and no real phone number, in the shape of `config/security/on-call.example.json`.
+3. Start the apps again: `SECURITY_ON_CALL_FILE=$PWD/.local/on-call.json bash apps/docs/pictures/stack.sh apps`.
+4. Make the samples: `node apps/docs/pictures/admin-samples.mjs`. A second run changes nothing. Run it only on the picture stack of this machine, never through a tunnel.
+
+`shoot.mjs` and `admin-samples.mjs` sign in as the same admin, and a two-step code works once. Wait half a minute between them.
+
 ## What stays off
 
 - **Paying with store credit at checkout.** The API refuses to start with it until it has been tried in full. Explain it without a picture of the checkout.
