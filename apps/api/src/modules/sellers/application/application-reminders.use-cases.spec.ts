@@ -227,10 +227,11 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
       clock,
     });
     const run = () => job.execute(testCallContext(market, 'system'), undefined);
-    const deliver = (sellerId: string, eventId = ids.next<'event'>()) =>
+    const deliver = (sellerId: string, eventId = ids.next<'event'>(), automatic = true) =>
       mailer.execute(testCallContext(market, 'system'), {
         delivery: { eventId, subscriber: 'sellers.application-reminder-mail', attempt: 1 },
         sellerId,
+        automatic,
       });
     const admin = (): CallContext =>
       testCallContext(
@@ -267,7 +268,10 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
       expect(counted).toEqual([1, 3, 7]);
       expect(t.reminders.rows.get(sellerId)).toMatchObject({ sentCount: 3 });
       expect(t.outbox.events.map((event) => [event.type, event.payload])).toEqual(
-        Array.from({ length: 3 }, () => ['sellers.application-reminder-due.v1', { sellerId }]),
+        Array.from({ length: 3 }, () => [
+          'sellers.application-reminder-due.v1',
+          { sellerId, automatic: true },
+        ]),
       );
     });
 
@@ -365,6 +369,19 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
       );
     });
 
+    it('drops what the job counted once the switch is off, never what an admin sent', async () => {
+      const t = setUp();
+      const sellerId = await reminded(t);
+      t.switches.automatic = false;
+      expect(await t.deliver(sellerId)).toEqual(
+        ok({ code: 'application-reminder.skipped', reason: 'reminders.off' }),
+      );
+      expect(t.sent).toEqual([]);
+      expect(await t.deliver(sellerId, undefined, false)).toEqual(
+        ok({ code: 'application-reminder.sent' }),
+      );
+    });
+
     it.each<[string, string, (t: SetUp, sellerId: Id<'Seller'>) => void]>([
       ['submitted', 'application.not-unfinished', (t, id) => t.reminders.submitted.add(id)],
       ['was decided', 'application.not-unfinished', (t, id) => t.access.set(id, 'rejected')],
@@ -394,7 +411,9 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
       const sellerId = t.add();
       const send = () => t.byHand().execute(t.admin(), { sellerId });
       expect(await send()).toEqual(ok({ sentCount: 1, lastSentAt: START }));
-      expect(t.outbox.events).toHaveLength(1);
+      expect(t.outbox.events.map((event) => event.payload)).toEqual([
+        { sellerId, automatic: false },
+      ]);
       expect(t.audited).toMatchObject([
         {
           action: 'sellers.application-reminder.sent',
@@ -463,7 +482,7 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
   describe('"Stop these reminders"', () => {
     const anonymous = () => testCallContext(market, 'anonymous');
 
-    it('stops the ones of its own application, and answers the same for any other token', async () => {
+    it('stops the ones of its own application, and refuses a token nobody made', async () => {
       const t = setUp();
       const [mine, other] = [t.add(), t.add()];
       days(t, 1);
@@ -481,11 +500,14 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
         { token: 1 },
         `${bad}${'A'.repeat(200)}`,
       ]) {
-        expect(await t.stop.execute(anonymous(), { token })).toEqual(ok({ stopped: true }));
+        expect(await t.stop.execute(anonymous(), { token })).toMatchObject({
+          error: { code: 'link.rejected' },
+        });
       }
       expect([...t.reminders.rows.values()].every((row) => row.stoppedAt === null)).toBe(true);
 
       const token = tokens.tokenOf(market, mine);
+      expect(await t.stop.execute(anonymous(), { token })).toEqual(ok({ stopped: true }));
       expect(await t.stop.execute(anonymous(), { token })).toEqual(ok({ stopped: true }));
       expect(t.reminders.rows.get(mine)!.stoppedAt).toEqual(t.clock.now());
       expect(t.reminders.rows.get(other)!.stoppedAt).toBeNull();
@@ -501,6 +523,7 @@ describe.each(['AU', 'ZZ'] as const)('reminders of unfinished applications in %s
     const input = {
       delivery: { eventId: sellerId as unknown as Id<'event'>, subscriber: 'x', attempt: 1 },
       sellerId,
+      automatic: true,
     };
     expect((await t.mailer.execute(t.admin(), input)).ok).toBe(false);
   });

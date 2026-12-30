@@ -90,7 +90,7 @@ export class RemindUnfinishedApplications extends UseCase<
           const facts = await reminderFactsOf(this.deps, context, sellerId);
           if (facts.kind !== 'unfinished') continue;
           const counted = await unitOfWork.run<boolean, never>(market, async () =>
-            ok(await countReminder(this.deps, context, sellerId, sent, now)),
+            ok(await countReminder(this.deps, context, sellerId, sent, now, true)),
           );
           if (counted.ok && counted.value) counts.reminded += 1;
         } catch (error) {

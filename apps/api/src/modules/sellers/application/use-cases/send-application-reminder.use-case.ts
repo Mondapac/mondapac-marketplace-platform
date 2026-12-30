@@ -123,7 +123,7 @@ export class SendApplicationReminder extends UseCase<
     return deps.unitOfWork.run<ApplicationReminderSentView, SendApplicationReminderFailure>(
       context.market,
       async () => {
-        if (!(await countReminder(deps, context, sellerId, facts.sent, now))) {
+        if (!(await countReminder(deps, context, sellerId, facts.sent, now, false))) {
           return err({ code: 'conflict.stale' });
         }
         const sentCount = (facts.sent?.sentCount ?? 0) + 1;

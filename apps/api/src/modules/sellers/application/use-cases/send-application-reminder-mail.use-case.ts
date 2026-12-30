@@ -12,7 +12,7 @@ import type { SellerAccessReader } from '../ports/seller-access-reader';
 import { applicationReminderMail } from '../seller-mails';
 
 export interface SendApplicationReminderMailDependencies extends ReminderReadDependencies {
-  readonly reminderPolicy: Pick<ApplicationReminderPolicy, 'signUpOpen'>;
+  readonly reminderPolicy: ApplicationReminderPolicy;
   readonly accessReader: Pick<SellerAccessReader, 'accessOfMany'>;
   readonly stopTokens: ReminderStopTokens;
   readonly contacts: SellerOwnerContact;
@@ -21,15 +21,17 @@ export interface SendApplicationReminderMailDependencies extends ReminderReadDep
   readonly mailPolicy: SellerMailPolicy;
 }
 
-/** One delivery of `sellers.application-reminder-due.v1`: the id only. */
+/** One delivery of `sellers.application-reminder-due.v1`. */
 export interface SendApplicationReminderMailInput {
   readonly delivery: EventDelivery;
   readonly sellerId: string;
+  readonly automatic: boolean;
 }
 
 export type ApplicationReminderSkipped =
   | 'application.not-unfinished'
   | 'reminders.stopped'
+  | 'reminders.off'
   | 'sign-up.closed'
   | 'panel.none'
   | 'recipient.none';
@@ -51,7 +53,7 @@ export const STOP_REMINDERS_PATH = '/stop-reminders';
  * `sellers.send-application-reminder-mail` (seller sign-up journey PR 4.1), rule `system`, from its own
  * subscription: mails the Seller Owner that the application is not finished or not submitted. It reads
  * everything again, so a seller that submitted, stopped the reminders or was decided meanwhile gets no
- * mail. `identity` gives the address of a verified account only. As the other mail handlers: the send is
+ * mail, and neither does one the job counted before the switch went off. `identity` gives the address of a verified account only. As the other mail handlers: the send is
  * outside any unit, then `runOnce` marks the delivery, so a repeated delivery sends nothing and only a
  * crash in between sends twice. Neither the address nor the link reaches a log line.
  */
@@ -78,7 +80,7 @@ export class SendApplicationReminderMail extends UseCase<
   ): Promise<Result<SendApplicationReminderMailOutput, { readonly code: 'access.denied' }>> {
     if (context.actor.kind !== 'system') return err({ code: 'access.denied' });
     const { market } = context;
-    const skipped = await this.#send(context, input.sellerId);
+    const skipped = await this.#send(context, input);
     const marked = await this.deps.unitOfWork.runOnce(market, input.delivery, () =>
       Promise.resolve(ok(undefined)),
     );
@@ -101,7 +103,10 @@ export class SendApplicationReminderMail extends UseCase<
   }
 
   /** Sends the mail, or answers why there is none to send. */
-  async #send(context: CallContext, rawId: string): Promise<ApplicationReminderSkipped | null> {
+  async #send(
+    context: CallContext,
+    { sellerId: rawId, automatic }: SendApplicationReminderMailInput,
+  ): Promise<ApplicationReminderSkipped | null> {
     const { deps } = this;
     const { market } = context;
     const parsed = parseId<'Seller'>(rawId);
@@ -109,6 +114,7 @@ export class SendApplicationReminderMail extends UseCase<
     const sellerId = parsed.value;
     const signInPage = deps.mailPolicy.signInPage(market);
     if (signInPage === null) return 'panel.none';
+    if (automatic && !(await deps.reminderPolicy.automatic(context))) return 'reminders.off';
     if (!(await deps.reminderPolicy.signUpOpen(context))) return 'sign-up.closed';
     const facts = await reminderFactsOf(deps, context, sellerId);
     if (facts.kind !== 'unfinished') return 'application.not-unfinished';

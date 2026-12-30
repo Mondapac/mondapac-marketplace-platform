@@ -131,13 +131,13 @@ export class StopApplicationRemindersController {
   @HttpCode(200)
   @ApiOperation({
     summary: 'Stop the reminders of the application of the link (public)',
-    description: 'The answer is the same for a link that was never made.',
+    description: 'A link that is cut off or was never made is link.rejected.',
   })
   @ApiBody({ type: StopRemindersRequest })
   @ApiOkResponse({ type: RemindersStoppedBody })
   @ApiBadRequestResponse({
     type: SellersErrorBody,
-    description: 'validation.failed (details.fields)',
+    description: 'validation.failed (details.fields) or link.rejected',
   })
   @ApiForbiddenResponse({
     type: SellersErrorBody,
@@ -167,7 +167,10 @@ export class StopApplicationRemindersController {
       marketId: context.market.marketId,
       correlationId: context.correlationId,
     });
-    if (!result.ok) throw errorOf(result.error, response);
+    if (!result.ok) {
+      if (result.error.code === 'link.rejected') throw fail(400, 'link.rejected');
+      throw errorOf(result.error, response);
+    }
     return result.value;
   }
 }

@@ -617,7 +617,7 @@
   {
     "name": "sellers.stop-application-reminders",
     "rule": "anonymous",
-    "reason": "The seller stops the reminders of their unfinished application with the token of the mail (POST sellers/application-reminders/stop, seller sign-up journey PR 4.1). The token, a MAC over the Market and the seller under a key of the sellers secret, is the proof and can do nothing else. A wrong token gets the same answer and changes nothing."
+    "reason": "The seller stops the reminders of their unfinished application with the token of the mail (POST sellers/application-reminders/stop, seller sign-up journey PR 4.1). The token, a MAC over the Market and the seller under a key of the sellers secret, is the proof and can do nothing else. A token that is cut off or was never made is link.rejected and changes nothing; every token we made gets the same answer."
   },
   {
     "name": "sellers.store-openings",

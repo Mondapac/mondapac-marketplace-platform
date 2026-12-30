@@ -1695,7 +1695,8 @@
     "type": "sellers.application-reminder-due.v1",
     "aggregateType": "seller-application-reminders",
     "fields": {
-      "sellerId": "id"
+      "sellerId": "id",
+      "automatic": "boolean"
     }
   },
   {

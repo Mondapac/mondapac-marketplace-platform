@@ -531,17 +531,19 @@ design 3.17.
 - **Who.** A file that was never submitted, of a seller whose access is `pending`, while sellers can sign up in the Market. Not when the
   address is outside every area that takes sellers: finishing would lead nowhere.
 - **How.** The hourly job `sellers.remind-unfinished-applications` counts the reminder and records
-  `sellers.application-reminder-due.v1` (the seller id only) in one unit. The mail handler reads everything again, so a seller who
-  submitted or stopped them meanwhile gets nothing. A reminder counted and then not mailed still counts: at most three, never more.
+  `sellers.application-reminder-due.v1` (the seller id, and whether the job counted it) in one unit. The mail handler reads everything again, so a seller who
+  submitted or stopped them meanwhile gets nothing, and what the job counted is dropped once the switch is off. A reminder counted and then not mailed still counts: at most three, never more.
 - **The mail** `sellers.application-reminder` has two states: `unfinished` with "step 3 of 4", as the panel numbers the steps, and
   `ready`. It holds nothing else of the file. The owner approved both texts (30 Dec 2026).
 - **"Stop these reminders"** opens `/stop-reminders` of the seller panel, without a sign-in. The token `r1.<seller id>.<HMAC>` stands after the
   `#`, is never stored or logged, and can only stop the reminders of that application. A press stops them, not the opening (mail
-  scanners open links). The answer is the same for a token nobody made. It has no end: the row goes with the file.
+  scanners open links). A link that is cut off or was never made is `link.rejected`; every link we made
+  gets one answer. It has no end: the row goes with the file.
 - **By hand.** `POST sellers/admin/:sellerId/reminder` (key `sellers.seller-file.review`, audited) sends the same mail, also while the switch
   is off. It is one of the three and at most one in 24 hours; after a stop there is none.
 - **Release.** Migration, then API and worker, then both panels. The link of a mail needs the new seller panel, so switch it on last. Before
-  that: real mail sending is on. Rolling back: switch it off first; the table can stay.
+  that: real mail sending is on. Rolling back: switch it off first; the table stays
+  (`down.sql` refuses once a reminder went out).
 
 ## Asking a seller for changes (ADR-0071 decision 1; seller sign-up PR 2.3, 2026-12-25)
 

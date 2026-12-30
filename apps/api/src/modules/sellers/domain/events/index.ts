@@ -246,14 +246,15 @@ export const AreaWaitingRequested = defineEvent({
 });
 
 /**
- * One more reminder of an unfinished application was counted (seller sign-up journey PR 4.1). The seller
- * id only: the handler reads the application again before it mails. The aggregate id is derived from the
+ * One more reminder of an unfinished application was counted (seller sign-up journey PR 4.1). It
+ * says whether the job or an admin counted it: the job's are not mailed once the switch is off. The
+ * handler reads the application again before it mails. The aggregate id is derived from the
  * seller id and its version is the number of the reminder. Consumer: sellers (the mail).
  */
 export const ApplicationReminderDue = defineEvent({
   type: 'sellers.application-reminder-due.v1',
   aggregateType: 'seller-application-reminders',
-  payload: { sellerId: eventField.id() },
+  payload: { sellerId: eventField.id(), automatic: eventField.boolean() },
 });
 
 /**

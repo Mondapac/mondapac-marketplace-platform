@@ -17,7 +17,7 @@ export function applicationReminderMailSubscriptions(
       name: APPLICATION_REMINDER_MAIL_SUBSCRIBER,
       event: ApplicationReminderDue,
       async handle(event, delivery, context) {
-        const result = await mail.execute(context, { delivery, sellerId: event.payload.sellerId });
+        const result = await mail.execute(context, { delivery, ...event.payload });
         if (!result.ok) {
           throw new Error(`${APPLICATION_REMINDER_MAIL_SUBSCRIBER} refused: ${result.error.code}`);
         }

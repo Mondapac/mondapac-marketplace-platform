@@ -76,6 +76,24 @@ describe('reminding a seller of an unfinished application', () => {
     expect(router.refresh).not.toHaveBeenCalled();
   });
 
+  it('reads the page again when it was out of date, and keeps the focus when the button goes', async () => {
+    call.mockResolvedValue({ ok: false, failure: { status: 409, code: 'reminder.stopped' } });
+    const card = (reminders: SellerReminders) => (
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <ReminderCard sellerId={SELLER} reminders={reminders} lastSent="30 Nov" csrfToken="csrf" />
+      </NextIntlClientProvider>
+    );
+    const { rerender } = render(card(sent(1)));
+    fireEvent.click(button()!);
+    fireEvent.click(button()!);
+    await waitFor(() => expect(router.refresh).toHaveBeenCalledOnce());
+    expect(call).toHaveBeenCalledOnce();
+    await expectToast(/stopped the reminders/, 'error');
+    rerender(card(sent(1, true)));
+    expect(button()).toBeNull();
+    expect(document.activeElement?.textContent).toMatch(/1 of 3 reminders sent/);
+  });
+
   it('has words for every refusal', () => {
     const { error } = messages.sellers.progress.reminder;
     for (const code of [

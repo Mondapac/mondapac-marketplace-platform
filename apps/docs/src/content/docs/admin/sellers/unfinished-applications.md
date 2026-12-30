@@ -7,11 +7,16 @@ sources:
   - apps/admin/messages/en.json#seller-sign-up-setting.reminders
   - apps/admin/src/sellers/reminder-card.tsx
   - apps/api/src/modules/sellers/domain/application-reminder.ts
+offByDefault:
+  switch: The automatic reminders, Remind sellers automatically
+  where: 'Settings, Seller sign-up. Sending one yourself always works'
+  before:
+    - The platform sends real emails
 ---
 
 Many sellers start an application and do not send it. You can remind a seller by email, or switch on reminders that go out automatically.
 
-- <i class="i-layout"></i> **Where:** open **Sellers** and select a seller that has not submitted anything yet. The card **Reminder** is on the right.
+- <i class="i-layout"></i> **Where:** open **Sellers** and select a seller that has not submitted anything yet. The card **Reminder** is below **Application progress**.
 - <i class="i-users"></i> **Who can use it:** everyone who can see the seller sees the card. To send a reminder you need the permission to review sellers' business files.
 
 ## Send one yourself
@@ -22,9 +27,7 @@ This also works while the automatic reminders are off.
 
 ## Automatic reminders
 
-:::note[Off by default]
-Automatic reminders are off. To switch them on, open **Settings › Seller sign-up** and turn on **Remind sellers automatically**. You need your two-step code.
-:::
+Open **Settings › Seller sign-up** and turn on **Remind sellers automatically**. You need your two-step code. Reminders that wait to go out are dropped when you turn it off again.
 
 When they are on, a seller gets a reminder 1, 3 and 7 days after they last worked on the application.
 
@@ -44,8 +47,8 @@ Leila filled in her business and stopped at the address on Monday. On Tuesday sh
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| There is no **Send reminder** button | All 3 were sent, the seller stopped them, or your role cannot review sellers | The card says which. Phone the seller if it is important |
-| There is no **Reminder** card | The seller cannot finish alone: the address is outside your areas, or there is no owner yet | Open the area, or send the invitation again |
+| There is no **Send reminder** button | All 3 were sent or the seller stopped them: the card says which. If it says neither, your role cannot review sellers | Phone the seller if it is important, or ask an admin who can |
+| There is no **Reminder** card | The seller has already submitted or was refused, the address is outside your areas, or there is no owner yet | Nothing, or open the area, or send the invitation again |
 | "A reminder went out in the last 24 hours. Try again tomorrow." | You or the automatic reminders were faster | Wait a day |
-| "There's nothing to remind this seller of now. Reload the page." | The seller has just submitted, or you do not accept new sellers now | Reload the page |
-| The seller says no email came | It goes only to the owner's sign-in address, and only when that address is confirmed | Check the address in the card **Seller** |
+| "This seller can't be reminded now: they have submitted, or you're not accepting new sellers." | One of the two happened after you opened the page | Nothing. The page shows the seller as they are now |
+| The seller says no email came | It goes only to the owner's sign-in address, and only when that address is confirmed | Ask the seller which address they sign in with, and whether they confirmed it |

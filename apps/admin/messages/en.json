@@ -3298,18 +3298,18 @@
       },
       "reminder": {
         "title": "Reminder",
-        "body": "Emails the owner that the application is not finished or not submitted.",
+        "body": "Emails the owner that the application is not finished or not submitted. Goes only to a confirmed email address.",
         "none-sent": "No reminder sent yet.",
         "sent": "{count} of 3 reminders sent. Last one: {date}.",
         "stopped": "The seller stopped the reminders.",
         "send": "Send reminder",
         "done": "The reminder is on its way.",
         "error": {
-          "not-needed": "There's nothing to remind this seller of now. Reload the page.",
+          "not-needed": "This seller can't be reminded now: they have submitted, or you're not accepting new sellers.",
           "stopped": "The seller stopped the reminders.",
           "limit-reached": "All 3 reminders were sent.",
           "too-soon": "A reminder went out in the last 24 hours. Try again tomorrow.",
-          "changed": "Another reminder was sent meanwhile. Reload the page.",
+          "changed": "Another reminder was sent meanwhile.",
           "not-found": "This seller no longer exists.",
           "denied": "You don't have access to remind sellers.",
           "csrf": "Your session could not be checked. Reload the page and try again.",
@@ -32097,7 +32097,7 @@
       "section": "Reminders",
       "intro": "Sellers can stop the reminders from the email itself.",
       "label": "Remind sellers automatically",
-      "help": "Emails sellers who left their application unfinished: 1, 3 and 7 days after they last worked on it, at most 3 in total. You can also remind a seller yourself on the seller's page."
+      "help": "Emails sellers who left their application unfinished: 1, 3 and 7 days after they last worked on it, at most 3 in total. Nothing goes out while new sellers are not accepted. You can also remind a seller yourself on the seller's page."
     },
     "register": {
       "section": "ABN checks",

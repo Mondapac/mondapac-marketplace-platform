@@ -12,7 +12,7 @@ import { useThrottle } from './use-throttle.ts';
 /**
  * Stops the reminders of an unfinished application (seller sign-up journey PR 4.1), without a sign-in.
  * The token comes from the link's fragment and stays in memory. A press and not the opening stops them,
- * so a mail scanner that opens the link changes nothing. The API answers the same for every token.
+ * so a mail scanner that opens the link changes nothing. A link that is cut off is said to be so.
  */
 export function StopRemindersForm() {
   const t = useTranslations('identity');
@@ -20,25 +20,29 @@ export function StopRemindersForm() {
   const throttle = useThrottle();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<ErrorKey>(null);
-  const [done, setDone] = useState(false);
+  const [result, setResult] = useState<'done' | 'rejected' | null>(null);
 
   async function stop(event: FormEvent) {
     event.preventDefault();
     if (link.state !== 'present' || pending || throttle.blocked) return;
     setPending(true);
     setError(null);
-    const result = await callApi('POST', 'sellers/application-reminders/stop', {
+    const answer = await callApi('POST', 'sellers/application-reminders/stop', {
       token: link.token,
     });
     setPending(false);
-    if (result.ok) {
-      setDone(true);
+    if (answer.ok) {
+      setResult('done');
       return;
     }
-    if (result.failure.code === 'request.throttled') {
-      throttle.start(result.failure.details?.retryAfterSeconds ?? 60);
+    if (answer.failure.code === 'link.rejected' || answer.failure.code === 'validation.failed') {
+      setResult('rejected');
+      return;
     }
-    setError(formErrorKey(result.failure));
+    if (answer.failure.code === 'request.throttled') {
+      throttle.start(answer.failure.details?.retryAfterSeconds ?? 60);
+    }
+    setError(formErrorKey(answer.failure));
   }
 
   if (link.state === 'checking') {
@@ -48,8 +52,8 @@ export function StopRemindersForm() {
       </p>
     );
   }
-  if (link.state === 'missing' || done) {
-    const part = done ? 'done' : 'rejected';
+  if (link.state === 'missing' || result !== null) {
+    const part = result ?? 'rejected';
     return (
       <div className="flex flex-col gap-5">
         <FocusHeading>{t(`stop-reminders.${part}.title`)}</FocusHeading>

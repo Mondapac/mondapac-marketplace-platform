@@ -83,6 +83,8 @@ export async function countReminder(
   sellerId: Id<'Seller'>,
   sent: RemindersSent | null,
   now: Temporal.Instant,
+  /** Counted by the job, and not by an admin. */
+  automatic: boolean,
 ): Promise<boolean> {
   if (!(await deps.reminders.count(context.market, sellerId, sent, now))) return false;
   await deps.outbox.append(context, [
@@ -90,7 +92,7 @@ export async function countReminder(
       aggregateId: derivedId(REMINDERS_NAMESPACE, sellerId),
       aggregateVersion: (sent?.sentCount ?? 0) + 1,
       occurredAt: now,
-      payload: { sellerId },
+      payload: { sellerId, automatic },
     }),
   ]);
   return true;

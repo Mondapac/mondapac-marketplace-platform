@@ -4117,6 +4117,22 @@ describe.each([['AU'], ['ZZ']] as const)('settings store in market %s', (code) =
         ]);
       });
 
+      it('is never switched on by a withdrawn change; switching it off goes ahead', async () => {
+        const revert = (before: string, after: string) =>
+          new SettingsReverter(deps).revert(adminCtx(), {
+            requestId: id<'SystemRequest'>(1),
+            subjectRef: CODE,
+            before: { value: before },
+            after: { value: after },
+          });
+        await change('on', 0);
+        await change('off', 1);
+        expect(await revert('on', 'off')).toBe('not-permitted');
+        await change('on', 2);
+        expect(await revert('off', 'on')).toBe('reverted');
+        expect(await read()).toEqual(ok(false));
+      });
+
       it('is for the system actor only, and never guesses', async () => {
         expect(await read('anonymous')).toMatchObject({ error: { code: 'access.denied' } });
         store.rows.set(`${code}/${CODE}`, {

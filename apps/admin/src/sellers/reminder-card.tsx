@@ -3,7 +3,7 @@
 import { ActionRow, Banner, Button, Card, toast } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { callApi, type ApiFailure } from '../api/client.ts';
 import { reminderPath, REMINDERS_MAX, type SellerReminders } from './progress-types.ts';
 
@@ -18,6 +18,9 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'access.denied': 'denied',
   'request.csrf': 'csrf',
 };
+
+/** What the page shows is out of date, so it is read again; the toast outlives the button. */
+const RELOAD = ['not-needed', 'stopped', 'limit-reached', 'changed', 'not-found'];
 
 export function reminderErrorOf(failure: ApiFailure): string {
   return (
@@ -48,11 +51,19 @@ export function ReminderCard({
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const busy = useRef(false);
+  const status = useRef<HTMLParagraphElement>(null);
   const over = reminders !== null && (reminders.stopped || reminders.sentCount >= REMINDERS_MAX);
+
+  // The button leaves with the last reminder or a stop, and the focus on it would be lost.
+  const pressed = useRef(false);
+  useEffect(() => {
+    if (over && pressed.current) status.current?.focus();
+  }, [over]);
 
   async function send(token: string): Promise<void> {
     if (busy.current) return;
     busy.current = true;
+    pressed.current = true;
     setPending(true);
     setError(null);
     const result = await callApi('POST', reminderPath(sellerId), {}, token);
@@ -67,13 +78,17 @@ export function ReminderCard({
       window.location.assign('/session-ended');
       return;
     }
-    setError(t(`error.${reminderErrorOf(result.failure)}`));
+    const key = reminderErrorOf(result.failure);
+    if (RELOAD.includes(key)) {
+      toast.error(t(`error.${key}`));
+      router.refresh();
+    } else setError(t(`error.${key}`));
   }
 
   return (
     <Card title={t('title')}>
       <p className="text-sm text-fg-muted">{t('body')}</p>
-      <p className="text-sm text-fg">
+      <p ref={status} tabIndex={-1} className="text-sm text-fg">
         {reminders === null
           ? t('none-sent')
           : t('sent', { count: reminders.sentCount, date: lastSent })}

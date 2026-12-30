@@ -272,6 +272,17 @@ describe('Business days to answer an application', () => {
     });
     await waitFor(() => expect(reminders().getAttribute('aria-checked')).toBe('true'));
     cleanup();
+    render(
+      <NextIntlClientProvider locale="en-AU" messages={messages}>
+        <SellerSignUpPanel
+          initial={sellerSignUpAnswerOf(all('on', 1))!}
+          canManage={false}
+          csrfToken="csrf"
+        />
+      </NextIntlClientProvider>,
+    );
+    expect((reminders() as HTMLButtonElement).disabled).toBe(true);
+    cleanup();
     mountDays();
     expect(screen.queryByRole('switch', { name: 'Remind sellers automatically' })).toBeNull();
   });

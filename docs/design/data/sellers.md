@@ -663,10 +663,12 @@ How many reminders of an unfinished application went out, and whether the seller
 
 - No row: nothing went out yet. The first reminder inserts it (`ON CONFLICT DO NOTHING`), the next ones update it from the count they
   read, so two runs at once count one.
-- The job reads the files left between 1 and 30 days ago by the partial index of A4, `(market_id, last_changed_at, seller_id)` where never
-  approved, 100 a page.
+- The job reads the files left between 1 and 30 days ago, 100 a page in the order of `seller_id`: by the partial index of A4 or the primary
+  key, whichever is cheaper (7 ms at most for a page of 100,000 files). Every run starts again and reads each due file in a unit of its own, also those outside the
+  open areas, which stay due for 29 days. Look at it again above 10⁴ unfinished files in a Market, or when a run nears its 300 seconds.
 - Grants: SELECT, INSERT, DELETE, and UPDATE of `sent_count`, `last_sent_at` and `stopped_at`. The purge deletes the row before its file;
-  a trigger refuses every other delete, which would start the count again.
+  a trigger refuses every other delete of `mondapac_app`, which would start the count again.
+- `down.sql` refuses once a row exists: `sellers.outbox` keeps the number of each reminder.
 - One row a seller at most; the outbox holds one event for each reminder.
 
 ## 4. Encryption at rest and the keyed index
@@ -1109,7 +1111,7 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 | Trigger | Refuses | For |
 |---|---|---|
 | `purged_applications_never_approved` | A mark without a file, or for one with an approved revision, a decision intent or a pending, approved or superseded revision. It locks the file (`FOR NO KEY UPDATE`), so an approval or a submission cannot run beside it | Every role |
-| `<table>_delete_only_when_purged` (18 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`. A repair by hand runs as `mondapac_migrator`: a superuser counts as a member of `mondapac_app`, so it is refused too |
+| `<table>_delete_only_when_purged` (22 tables) | A `DELETE` of a seller without the mark in that Market | `mondapac_app`. A repair by hand runs as `mondapac_migrator`: a superuser counts as a member of `mondapac_app`, so it is refused too |
 | `seller_files_never_after_purge` | A new file of a marked seller. AFTER, not BEFORE: an insert that waited for the purge sees the mark only then | Every role |
 
 **Then the rows**, in foreign-key order, each statement with `market_id` and `seller_id` at the top level (P 4):
@@ -1117,7 +1119,7 @@ reads everything of 10.1 and the last work again and gives up, rolling the claim
 `register_check_log`; `tax_registration_drafts`, `tax_registration_standings`, `tax_evidence_files`,
 `tax_registration_periods`, `seller_tax_profiles`; `admin_flags`; the activities, their history and requests;
 `seller_cultures`; `seller_order_alerts`; special days, hours and status; the health tables;
-`buying_gate_states`; `store_images` (renditions by cascade), `store_profile_revisions`, `store_profiles`;
+`buying_gate_states`; `application_reminders`; `store_images` (renditions by cascade), `store_profile_revisions`, `store_profiles`;
 `seller_admin_settings`; the **held** `shop_slugs` row, which frees the address;
 `seller_files` where `version = $v + 1`. A row of the seller's own work that does not raise the file's
 version goes only when it is older than the cut-off: one written meanwhile stays, holds the file by its foreign

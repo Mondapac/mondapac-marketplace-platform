@@ -26,11 +26,11 @@ describe('the reminders of an unfinished application over HTTP', () => {
   beforeEach(() => counters.reset());
   afterAll(() => app.close());
 
-  it.each(TEST_MARKETS)('%s: answers a token nobody made as any other', async (market) => {
+  it.each(TEST_MARKETS)('%s: refuses a token nobody made', async (market) => {
     for (const token of ['x', `r1.${SELLER}.${'A'.repeat(43)}`]) {
       const response = await stop({ token }, market);
-      expect(response.status).toBe(200);
-      expect(response.body).toEqual({ stopped: true });
+      expect(response.status).toBe(400);
+      expect(response.body).toMatchObject({ code: 'link.rejected' });
       expect(response.headers['cache-control']).toBe('no-store');
       expect(response.headers['set-cookie']).toBeUndefined();
     }
