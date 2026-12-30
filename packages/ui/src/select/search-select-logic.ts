@@ -6,6 +6,8 @@ export interface SearchSelectOption {
   readonly label: string;
   /** A second line: a category's full path, an owner, a code. Searched as well. */
   readonly description?: string;
+  /** Words the search finds and nobody sees, for example the English name of a country. */
+  readonly keywords?: string;
   /** A small picture before the label: its URL, or null for the package tile. Left out: no picture. */
   readonly image?: string | null;
   /** `contain` shows the whole picture (a logo) instead of filling the square. */
@@ -15,24 +17,62 @@ export interface SearchSelectOption {
   readonly disabled?: boolean;
 }
 
-/** Lower case, accents and combining marks removed, so "café" is found by "cafe". */
+/** Letters that look the same and come from different keyboards: Arabic, Persian and Urdu. */
+const SAME_LETTERS: Readonly<Record<string, string>> = {
+  ى: 'ي',
+  ی: 'ي',
+  ک: 'ك',
+  ة: 'ه',
+  ہ: 'ه',
+  '\u06D5': 'ه',
+};
+
+/**
+ * Accents, Arabic vowel signs, and the Hindi dot that many people leave out. Not every mark: in Hindi
+ * most of them are the vowels.
+ */
+const ACCENTS =
+  /[\u0300-\u036F\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED\u093C]/gu;
+
+/**
+ * Lower case and without accents, so "café" is found by "cafe"; the same for the joiners, the Arabic
+ * stretch, and letters and digits that differ only by keyboard.
+ */
 export function normalizeForSearch(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/\p{M}+/gu, '')
+    .replace(ACCENTS, '')
+    .replace(/[\u0640\u200C\u200D]/gu, '')
+    .replace(/[ىیکةہ\u06D5]/gu, (letter) => SAME_LETTERS[letter] ?? letter)
+    .replace(/[٠-٩۰-۹]/gu, (digit) => String((digit.codePointAt(0) ?? 0) & 0xf))
     .toLowerCase()
     .trim();
 }
 
-/** Options whose label or description contains every word of the query. All for an empty query. */
+/** Whether a text holds a typed phrase; a joiner in either counts as a space or as nothing. */
+export function holdsPhrase(text: string, phrase: string): boolean {
+  const forms = (value: string) =>
+    [value, value.replace(/[\u200C\u200D]/gu, ' ')].map(normalizeForSearch);
+  const sought = forms(phrase);
+  return forms(text).some((held) => sought.some((form) => held.includes(form)));
+}
+
+/** The words of a typed search. A joiner parts two words, as the space many people type does. */
+export const searchWords = (query: string): readonly string[] =>
+  query
+    .split(/[\s\u200C\u200D]+/u)
+    .map(normalizeForSearch)
+    .filter((word) => word !== '');
+
+/** Options whose label, description or keywords hold every word of the query. All for an empty query. */
 export function filterOptions(
   options: readonly SearchSelectOption[],
   query: string,
 ): readonly SearchSelectOption[] {
-  const words = normalizeForSearch(query).split(/\s+/u).filter(Boolean);
+  const words = searchWords(query);
   if (words.length === 0) return options;
-  return options.filter((option) => {
-    const haystack = normalizeForSearch(`${option.label} ${option.description ?? ''}`);
+  return options.filter(({ label, description = '', keywords = '' }) => {
+    const haystack = normalizeForSearch(`${label} ${description} ${keywords}`);
     return words.every((word) => haystack.includes(word));
   });
 }

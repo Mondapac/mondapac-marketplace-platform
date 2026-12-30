@@ -1,4 +1,4 @@
-import { err, ok, parseId } from '@mondapac/shared-kernel';
+import { err, ok, parseId, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { parseExportIds } from '../../../../platform/list-export';
@@ -431,8 +431,8 @@ export function parseOfferListQuery(
     if (typeof value !== 'string' || Array.from(value).length > SEARCH_MAX_LENGTH) {
       return invalid('q', 'length');
     }
-    // Control characters are never part of a name, a SKU or a code.
-    if (/\p{C}/u.test(value)) return invalid('q', 'format');
+    // Hidden characters are never part of a name, a SKU or a code.
+    if (hasHiddenCharacter(value)) return invalid('q', 'format');
     text = value.trim() === '' ? null : value.trim();
   }
   if (!absent(record['pageSize'])) {

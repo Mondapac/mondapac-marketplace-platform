@@ -1,4 +1,4 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, hasHiddenCharacter } from '@mondapac/shared-kernel';
 import type { Id, Result, Temporal } from '@mondapac/shared-kernel';
 
 // Pure rules of a saved filter that hold for every list: the name, who can see one and who may
@@ -19,14 +19,14 @@ export const SAVED_FILTER_NAME_MAX = 60;
 
 export type SavedFilterNameFailure = 'required' | 'type' | 'length' | 'format';
 
-/** A name as it is shown and stored: trimmed, 1 to 60 characters, no control character. */
+/** A name as it is shown and stored: trimmed, 1 to 60 characters, no hidden character. */
 export function parseSavedFilterName(value: unknown): Result<string, SavedFilterNameFailure> {
   if (value === undefined || value === null) return err('required');
   if (typeof value !== 'string') return err('type');
   const name = value.trim();
   if (name === '') return err('required');
   if (Array.from(name).length > SAVED_FILTER_NAME_MAX) return err('length');
-  if (/\p{C}/u.test(name)) return err('format');
+  if (hasHiddenCharacter(name)) return err('format');
   return ok(name);
 }
 
