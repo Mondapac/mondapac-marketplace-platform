@@ -401,12 +401,18 @@ function meanwhile(
     (known.valueId === record.currentValueId ||
       (known.valueId === record.previousValueId &&
         now.epochMilliseconds < record.updatedAt.add({ hours: OVERLAP_HOURS }).epochMilliseconds));
-  return stored
-    ? { ...known, version: 0, overlap: null }
-    : {
-        ...{ version: 0, valueId: null, overlap: null },
-        state: { ...none(reason, revisionOf(record)), retrying: true },
-      };
+  if (stored) {
+    // A held set that cannot be opened says nothing about the one that could not be read now.
+    const { state } = known;
+    return {
+      ...{ ...known, version: 0, overlap: null },
+      state: state.source === 'none' ? { ...state, retrying: true } : state,
+    };
+  }
+  return {
+    ...{ version: 0, valueId: null, overlap: null },
+    state: { ...none(reason, revisionOf(record)), retrying: true },
+  };
 }
 
 const none = (

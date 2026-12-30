@@ -401,6 +401,15 @@ describe.each([
       carrier.meanwhile = stores(DELIVERY);
       expect(await book()).toEqual(ok('already-booked'));
       expect(carrier.cancelled).toEqual([]);
+
+      // Two admins send it again at once: the one that came second never cancels the stored delivery.
+      bookings.rows.clear();
+      expect(await book({ rebook: true })).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.cancelled).toEqual([]);
+      bookings.rows.clear();
+      carrier.meanwhile = stores(other);
+      expect(await book({ rebook: true })).toEqual(err({ code: 'shipping.carrier-unavailable' }));
+      expect(carrier.cancelled).toEqual([DELIVERY]);
     });
 
     it('forgets an unanswered try for an admin with the key, unless a delivery still moves', async () => {

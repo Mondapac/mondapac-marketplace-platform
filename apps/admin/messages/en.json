@@ -15413,6 +15413,7 @@
         },
         "not-booked-hint": "Choose this only after the courier has told you that it has no booking. The part will then need a courier, and you can book one. If the courier does have it, two couriers may come.",
         "try-open": "{courier} is the courier to ask. We sent it this delivery on {time} and got no answer. Continue only if {courier} told you that it has no booking.",
+        "try-newer": "This delivery was sent again in the meantime: {courier}, {time}, no answer. Ask {courier} about this one before you continue.",
         "confirm-courier": "{courier} has no booking",
         "confirm": "Mark as checked",
         "keep": "Leave the flag",

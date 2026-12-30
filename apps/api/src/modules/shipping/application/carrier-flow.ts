@@ -501,11 +501,41 @@ export async function bookCarrierDelivery(
       : { fallbackFrom: fallback.chargedFleet, fallbackOverCap: fallback.overCap }),
   });
   // A rebook stored nothing (a concurrent change, or the unit failed) after the new fleet took the
-  // parcel, or another call's delivery is the stored one: the new delivery is dropped at its fleet so no courier is left unrecorded.
-  if ((rebook && !stored.ok) || beaten) {
-    await deps.fleets.get(routed.fleet)?.cancel(market, booking.carrierReference);
-  }
+  // parcel, or another call's delivery is the stored one: the new delivery is dropped at its fleet.
+  if ((rebook && !stored.ok) || beaten) await dropUnstored(deps, context, booking);
   return stored;
+}
+
+/**
+ * Drops a delivery that this call booked and could not store, unless it is the stored one: a fleet
+ * that dedupes gives two calls the same delivery. When the store does not answer nothing is dropped,
+ * as it may be the live one.
+ */
+async function dropUnstored(
+  deps: ShippingDependencies,
+  context: CallContext,
+  { sellerOrderId, fleet, carrierReference }: CarrierBooking,
+): Promise<void> {
+  const { market } = context;
+  const live = await deps.unitOfWork.run(
+    market,
+    async () => ok(await deps.bookings.findBySellerOrder(market, sellerOrderId)),
+    { readOnly: true },
+  );
+  if (live.ok && live.value?.fleet === fleet && live.value.carrierReference === carrierReference) {
+    return;
+  }
+  const dropped = live.ok ? await deps.fleets.get(fleet)?.cancel(market, carrierReference) : null;
+  if (dropped?.ok === true) return;
+  // The courier may still come: an operator must cancel it there.
+  logger.error({
+    msg: 'shipping.unstored-delivery-not-cancelled',
+    fleet,
+    carrierReference,
+    sellerOrderId,
+    marketId: market.marketId,
+    correlationId: context.correlationId,
+  });
 }
 
 /** The try an admin asked the courier about; null when none is named, undefined when malformed. */

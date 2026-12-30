@@ -123,7 +123,8 @@ describe('DeliveryCheckButton', () => {
     expect(await screen.findByText(/Zoom2u is the courier to ask/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Zoom2u has no booking' }));
     // Another try took its place meanwhile: the admin is asked about that one.
-    fireEvent.click(await screen.findByRole('button', { name: /^Uber.* has no booking$/ }));
+    expect(await screen.findByText(/sent again in the meantime: Uber/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Uber.* has no booking$/ }));
     expect(await screen.findByText(/use Book another courier/i)).toBeTruthy();
     expect(call.mock.calls.map((args) => args[2])).toEqual([
       { reason: 'not-booked' },

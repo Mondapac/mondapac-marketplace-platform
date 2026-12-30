@@ -66,6 +66,7 @@ export function DeliveryCheckButton({
   const [problem, setProblem] = useState<string | null>(null);
   // The admin confirms for this one try: when another took its place, the server names that one.
   const [asked, setAsked] = useState<CourierTry | null>(null);
+  const [newer, setNewer] = useState(false);
   const fleetName = useFleetName();
   const when = useShortInstant();
   const flagged = hasCheckableFlag(part);
@@ -98,6 +99,7 @@ export function DeliveryCheckButton({
     const code = result.failure.code;
     const openTry =
       code === 'ordering.carrier-try-open' ? (result.failure.details?.openTry ?? null) : null;
+    setNewer(asked !== null);
     setAsked(openTry);
     if (openTry !== null) return;
     setProblem((PROBLEMS as readonly string[]).includes(code) ? code : 'unknown');
@@ -162,13 +164,14 @@ export function DeliveryCheckButton({
               }}
             />
             {reason === NOT_BOOKED ? <p>{t('not-booked-hint')}</p> : null}
-            <div role="status">
-              {asked === null ? null : (
-                <Banner tone="attention">
-                  {t('try-open', { courier: fleetName(asked.fleet), time: when(asked.askedAt) })}
-                </Banner>
-              )}
-            </div>
+            {asked === null ? null : (
+              <Banner tone="attention">
+                {t(newer ? 'try-newer' : 'try-open', {
+                  courier: fleetName(asked.fleet),
+                  time: when(asked.askedAt),
+                })}
+              </Banner>
+            )}
             {problem === null ? null : (
               <Banner tone="critical">{t(`problem.${problem.replace(/\./g, '-')}`)}</Banner>
             )}
