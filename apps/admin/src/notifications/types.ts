@@ -89,7 +89,8 @@ export function ringsOf({ urgent, rings }: AdminAlertsInForce): readonly RingGro
 
 /**
  * The permission behind each kind: the API lists a notice only to an admin who holds it, and
- * the bell is shown to an admin who holds at least one.
+ * the bell is shown to an admin who holds at least one. test/notice-bell-permissions.spec.ts compares
+ * this list with the API.
  */
 export const NOTICES_PERMISSIONS: readonly string[] = [
   'certification.seller-certificate.review',
@@ -111,6 +112,11 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'wallet.settings.view',
   'commission-payouts.market-commission.manage',
   'commission-payouts.payout-terms.edit',
+  'commission-payouts.commission-rate.edit',
+  'commission-payouts.payout-hold.release',
+  'notifications.mail-text.publish',
+  'settings.sign-in-methods.view',
+  'storefront.slide.edit',
   'settings.order-alerts.view',
   'settings.order-acceptance.view',
   'system-requests.people.review',

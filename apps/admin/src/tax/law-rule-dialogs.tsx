@@ -1,17 +1,9 @@
 'use client';
 
-import {
-  Banner,
-  Button,
-  Dialog,
-  RadioGroup,
-  Select,
-  TextAreaField,
-  TextField,
-  toast,
-} from '@mondapac/ui';
+import { Banner, Button, Dialog, RadioGroup, Select, TextField, toast } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useRef, useState } from 'react';
+import { ReasonField, useFirstProblem } from '../dated-settings/reason-field.tsx';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { isOutdated } from './errors.ts';
 import { wordsOf, inputText, kindOf, monthName, typedValue, useRuleWords } from './law-rules.ts';
@@ -31,51 +23,10 @@ import {
 import { waitsForCount } from './buying-gate-impact.tsx';
 import { LawRuleReview, useDayText } from './law-rule-review.tsx';
 import { firstStartDay, placeOf, reasonProblem, startInMarket } from './rates.ts';
-import { REASON_MAX, REASON_MIN } from './types.ts';
 import { useTaxCall } from './use-tax-call.ts';
 
 /** Brings what just appeared into view, on a phone too. */
 const scrollTo = (element: HTMLElement | null) => element?.scrollIntoView?.({ block: 'nearest' });
-
-/** Moves to the first field at fault after each try. */
-function useFirstProblem(tries: number) {
-  const form = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (tries > 0) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
-  }, [tries]);
-  return form;
-}
-
-function ReasonField({
-  value,
-  tried,
-  help,
-  onChange,
-}: {
-  readonly value: string;
-  readonly tried: boolean;
-  readonly help: string;
-  readonly onChange: (value: string) => void;
-}) {
-  const t = useTranslations('tax.decision');
-  const wrong = reasonProblem(value);
-  return (
-    <TextAreaField
-      label={t('reason')}
-      help={help}
-      rows={3}
-      value={value}
-      required
-      autoComplete="off"
-      error={
-        wrong === 'long' || (tried && wrong !== null)
-          ? t(`reason-${wrong}`, { min: REASON_MIN, max: REASON_MAX })
-          : undefined
-      }
-      onChange={(event) => onChange(event.target.value)}
-    />
-  );
-}
 
 /**
  * Changes a rule in two steps: the new values and their start, then what that does, a reason and a
