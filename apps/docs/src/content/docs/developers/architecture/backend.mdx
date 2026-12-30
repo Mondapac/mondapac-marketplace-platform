@@ -1,8 +1,9 @@
 ---
 title: Backend
 description: The layers inside a module, the way of a request, events and the worker, with a diagram of each.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 sources:
+  - apps/api/src/stop-signals.ts
   - apps/api/src/main.ts
   - apps/api/src/platform/worker/worker-runtime.ts
   - docs/adr/0006-*.md
@@ -46,6 +47,8 @@ The same build starts in one of three roles. The variable `APP_ROLE` chooses it,
     },
   ]}
 />
+
+A new release stops the old process with the signal `SIGTERM`. Both workers then finish what they have in hand, for a limited time, and exit with code 0. This also works while they are still starting.
 
 ## The layers of a module
 
