@@ -2,6 +2,11 @@
 title: Order address retention
 description: Delete the delivery addresses of old orders for good, after a number of months.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Delete delivery addresses
+  where: Settings, Order address retention
+  before:
+    - The number of months is longer than the time for complaints and disputed payments
 covers:
   - admin:/settings/ship-to-retention
 sources:

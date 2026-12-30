@@ -2,6 +2,12 @@
 title: Food data
 description: Show diet and allergen facts to buyers, set how sellers enter them, and set the limits of the low labels.
 reviewed: 2026-12-30
+offByDefault:
+  switch: Show diet and allergen data to buyers
+  where: Settings, Food data
+  before:
+    - The food facts of the products are complete enough and were checked
+    - The limits of Low sugar, Low salt and Low carb were compared with the food standards of the country
 covers:
   - admin:/settings/food-data
 sources:
