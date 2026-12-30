@@ -221,6 +221,10 @@
     "rule": "system"
   },
   {
+    "name": "catalog.add-starting-names",
+    "rule": "system"
+  },
+  {
     "name": "catalog.brand-image-view",
     "rule": "anonymous"
   },
@@ -2250,6 +2254,10 @@
   {
     "name": "languages.redeem-language-preview",
     "rule": "anonymous"
+  },
+  {
+    "name": "languages.seed-starting-languages",
+    "rule": "system"
   },
   {
     "name": "languages.sync-mail-text",
