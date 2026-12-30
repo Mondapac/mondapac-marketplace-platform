@@ -146,7 +146,9 @@ Rows, values and SQL are never logged.
   would end it otherwise).
 - `APP_ROLE` (`api` or `worker`) is required, with no default. `main.ts` reads it and calls
   `startApi` or `startWorker`; both build the same module graph. The worker has no HTTP
-  listener; SIGTERM stops the relay and the scheduler (up to 10 s), then closes the graph.
+  listener; SIGTERM stops the relay and the scheduler (up to 10 s), then closes the graph. While it
+  still starts nothing is in flight, so SIGTERM exits 0 without waiting for work (`stop-signals.ts`, which `main.ts`
+  imports first).
 
 ## Audit writer (identity slice 6a; docs/design/domain/platform-audit.md 3, 13)
 

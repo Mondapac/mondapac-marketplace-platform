@@ -6,7 +6,13 @@ import type { StartedWorker } from './start-worker';
 
 jest.mock('./load-env-file', () => ({ loadEnvFile: jest.fn() }));
 jest.mock('./start-api', () => ({ startApi: jest.fn() }));
-jest.mock('./start-worker', () => ({ startWorker: jest.fn() }));
+// The real file loads the module graph, which takes seconds. What was wired when main.ts asked for it:
+const mockWired: string[] = [];
+const mockWiredAtLoad: string[][] = [];
+jest.mock('./start-worker', () => {
+  mockWiredAtLoad.push([...mockWired]);
+  return { startWorker: jest.fn() };
+});
 jest.mock('./start-photo-worker', () => ({ startPhotoWorker: jest.fn() }));
 
 const BASE_ENV = {
@@ -32,7 +38,7 @@ async function boot(
   env: Record<string, string>,
   started: {
     api?: unknown;
-    worker?: Partial<StartedWorker>;
+    worker?: Partial<StartedWorker> | Promise<Partial<StartedWorker>>;
     photoWorker?: { stop: jest.Mock };
   } = {},
 ): Promise<Booted> {
@@ -46,6 +52,12 @@ async function boot(
     .mockImplementation(
       ((signal: string, listener: () => void) =>
         listeners.set(signal, listener) && process) as never,
+    );
+  jest
+    .spyOn(process, 'off')
+    .mockImplementation(
+      ((signal: string, listener: () => void) =>
+        listeners.get(signal) === listener && listeners.delete(signal) && process) as never,
     );
   let startApi!: jest.Mock;
   let startWorker!: jest.Mock;
@@ -89,7 +101,7 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     expect(startWorker).not.toHaveBeenCalled();
   });
 
-  it('starts the api role and only it, wiring no signal', async () => {
+  it('starts the api role and only it, leaving its signals to Nest', async () => {
     const { exit, listeners, startApi, startWorker } = await boot(
       { ...BASE_ENV, APP_ROLE: 'api' },
       { api: {} },
@@ -156,6 +168,40 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     await settle();
 
     expect(stop).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledTimes(1);
+    expect(exit).toHaveBeenCalledWith(0);
+  });
+
+  it('wires the signals before it loads the module graph', async () => {
+    const savedEnv = process.env;
+    process.env = { ...BASE_ENV };
+    jest.spyOn(process, 'exit').mockImplementation((() => undefined) as never);
+    jest.spyOn(console, 'error').mockImplementation(() => undefined);
+    jest
+      .spyOn(process, 'once')
+      .mockImplementation(((signal: string) => mockWired.push(signal) && process) as never);
+    mockWiredAtLoad.length = 0;
+    try {
+      // Not through boot(): it loads the role entries itself, before main.ts does.
+      jest.isolateModules(() => jest.requireActual('./main'));
+      await settle();
+    } finally {
+      process.env = savedEnv;
+    }
+
+    expect(mockWiredAtLoad).toEqual([['SIGTERM', 'SIGINT']]);
+  });
+
+  it.each(['SIGTERM', 'SIGINT'])('exits 0 on %s while the worker still starts', async (signal) => {
+    jest.spyOn(console, 'log').mockImplementation(() => undefined);
+    const { exit, listeners } = await boot(
+      { ...BASE_ENV, APP_ROLE: 'worker' },
+      { worker: new Promise<never>(() => undefined) },
+    );
+    expect(exit).not.toHaveBeenCalled();
+
+    listeners.get(signal)!();
+
     expect(exit).toHaveBeenCalledTimes(1);
     expect(exit).toHaveBeenCalledWith(0);
   });
