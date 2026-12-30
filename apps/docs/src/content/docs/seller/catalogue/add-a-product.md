@@ -106,5 +106,5 @@ If your brand is not in the list, type it as it is written on the pack. If you m
 | "This category isn't part of your business activity."                | Your store is approved for other kinds of goods                   | Choose another category, or select **Request a change…**          |
 | "Your market does not let sellers add products yet."                 | Mondapac has switched this off                                    | Sell products that are already in the catalogue                   |
 | "Product … already carries one of your barcodes."                    | The product is already on Mondapac                                | Add your offer to that product instead of making a new one        |
-| "A brand with a similar name is already waiting for review…" | You or another store proposed it, and we have not decided yet | Wait for the answer. If it is your brand, contact us |
+| "A brand with a similar name is already waiting for review…" | You or another store proposed it, and we have not decided yet | Wait for our answer. If you did not propose it and it is your brand, contact us |
 | The **Submit for review** button does not work                       | Something is missing                                              | Read the list under **Status**. Save the draft first if it says so |

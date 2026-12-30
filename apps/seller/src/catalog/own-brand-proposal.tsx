@@ -40,7 +40,6 @@ const ERRORS: Readonly<Record<string, string>> = {
   'validation.failed': 'invalid',
   'brand.slug-invalid': 'invalid',
   'brand.near-duplicate': 'near-duplicate',
-  'brand.slug-taken': 'near-duplicate',
   'brand.proposal-limit': 'limit',
   'brand.own-brand-required': 'own-brand-required',
   'seller.not-eligible': 'not-eligible',
