@@ -73,10 +73,10 @@ async function limitsOf(
   deps: Pick<MembersDependencies, 'policy'>,
   context: CallContext,
 ): Promise<Result<ProgramSettings & { readonly corrections: CorrectionLimits }, MembersFailure>> {
-  const settings = await openForRequest(deps, context);
-  if (settings === null) return err({ code: 'loyalty.disabled' });
-  const { corrections } = settings;
-  return corrections === null
+  if ((await openForRequest(deps, context)) === null) return err({ code: 'loyalty.disabled' });
+  const settings = await deps.policy.inForce(context.market);
+  const corrections = settings?.corrections ?? null;
+  return settings === null || corrections === null
     ? err({ code: 'loyalty.unavailable' })
     : ok({ ...settings, corrections });
 }
@@ -297,7 +297,7 @@ export async function applyFiledCorrection(
 ): Promise<ApplyOutcome> {
   const adminId = adminOf(context);
   const { market } = context;
-  const settings = deps.policy.program(market);
+  const settings = await deps.policy.inForceInUnit(market);
   if (adminId === null || settings?.enabled !== true || settings.corrections === null) {
     return 'not-permitted';
   }

@@ -31,6 +31,7 @@ export {
   type PointsLevel,
   type PointsOfBuyers,
 } from './loyalty-report.facade';
+export { POINTS_REWARD_HARD_MAX_MINOR } from '../domain/points-limits';
 export {
   LOYALTY_MEMBER_EXPORT,
   LOYALTY_MEMBER_VIEW,

@@ -5,7 +5,7 @@
   "desc": "With One Tap on, an admin who saves a Google client of their own could collect a buyer's Google credential on another website and use it to sign in here as that buyer. The redirect sign-in is safe, because its code is bound to our own address. Before One Tap is on in any Market, pin the Google project number on the server or ask a second admin for a new Client ID.",
   "src": "Connections PR 3, security review",
   "date": "2026-12-27",
-  "trig": "Before identity.socialSignIn.google.oneTap becomes true in any Market",
+  "trig": "Before the topic google-one-tap is taken off TOPICS_ON_HOLD (it holds One Tap closed until then)",
   "prio": "بالا",
   "status": "موکول"
 }

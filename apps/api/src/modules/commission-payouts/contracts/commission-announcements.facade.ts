@@ -9,16 +9,18 @@ export type {
   MarketCommissionSetting,
   MarketCommissionValue,
 } from '../domain/market-commission-change';
+import type { SELLER_RATE_SETTING } from '../domain/seller-setting';
 
-/** What a change of the Market is told apart by when it is asked whom it reaches. */
+/** What a change is told apart by when it is asked whom it reaches. */
 export interface AnnouncedChange {
-  readonly setting: MarketCommissionSetting;
+  /** `commission-rate`: one seller's own rate, with a value of the form of the general rate. */
+  readonly setting: MarketCommissionSetting | typeof SELLER_RATE_SETTING;
   readonly startsAt: Temporal.Instant;
 }
 
 /**
  * One thing sellers have to be told about the Market's commission and payout terms, or one seller about
- * its own payout terms (ADR-0077, commission settings PR 2 and 3).
+ * its own payout terms or rate (ADR-0077, commission settings PR 2, 3 and 5).
  */
 export interface CommissionAnnouncement extends AnnouncedChange {
   readonly versionId: Id<'MarketCommissionVersion'> | Id<'SellerSettingVersion'>;

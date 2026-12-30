@@ -8,6 +8,7 @@ import { PointsMemberPage } from '../../src/points-program/members/member-view.t
 import { PointsMembersList } from '../../src/points-program/members/members-list.tsx';
 import { PointsSections } from '../../src/points-program/points-sections.tsx';
 import { PointsReport } from '../../src/points-program/report/report-view.tsx';
+import type { Limit } from '../../src/limits/types.ts';
 import { PointsView } from '../../src/points-program/points-view.tsx';
 import type { PointsMember, PointsMemberView } from '../../src/points-program/members/types.ts';
 import type { PointsLiability } from '../../src/points-program/report/types.ts';
@@ -299,7 +300,7 @@ const CUSTOMERS = {
   credit: { state: 'shown', currency: 'AUD' },
   points: { state: 'shown' },
 };
-const ANSWERS: Readonly<Record<string, unknown>> = {
+const ANSWERS: Record<string, unknown> = {
   'loyalty/admin/program/preview': PREVIEW,
   'loyalty/admin/program': PROGRAM,
   'loyalty/admin/members': {
@@ -337,6 +338,47 @@ const ANSWERS: Readonly<Record<string, unknown>> = {
     ],
     next: 1,
   },
+};
+const limit = (
+  setting: string,
+  unit: Limit['unit'],
+  amount: string,
+  over: Partial<Limit> = {},
+) => ({
+  setting,
+  unit,
+  amount,
+  min: '100',
+  max: '200000',
+  waits: setting.startsWith('min') ? ('lower' as const) : ('raise' as const),
+  secondAdmin: setting.startsWith('correction'),
+  since: null,
+  followsId: null,
+  pending: null,
+  ...over,
+});
+const waits = (startsAt: string | null, amount: string) => ({
+  id: id(95),
+  amount,
+  reason: 'More room for the summer campaign.',
+  requestedAt: '2026-12-27T01:00:00Z',
+  requestedBy: 'Sara Karimi',
+  approvedBy: null,
+  startsAt,
+  cancellable: true,
+  blockedBy: null,
+});
+ANSWERS['loyalty/admin/limits'] = {
+  currency: 'AUD',
+  limits: [
+    limit('max-reward', 'money', '2000', { pending: waits('2026-12-30T01:00:00Z', '3000') }),
+    limit('max-return', 'bps', '1000'),
+    limit('min-delivery-points', 'points', '300', { since: '2026-12-26T01:00:00Z' }),
+    limit('min-plan-month-points', 'points', '300'),
+    limit('correction-buyer-month', 'points', '2000'),
+    limit('correction-staff-month', 'points', '20000', { pending: waits(null, '30000') }),
+    limit('correction-max', 'points', '50000'),
+  ],
 };
 globalThis.fetch = (input: RequestInfo | URL) => {
   const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;

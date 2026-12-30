@@ -67,7 +67,7 @@ export function PopupReviewDialog({
   const own = popup.ownDraft;
   const draft = draftToApprove(popup);
   const signUp = draft?.content?.layout === 'sign-up';
-  // The Market's switch (config `guestSignUpForms`): the API refuses the approval while it is off.
+  // The topic Sign-up forms for guests of Adviser answers: the API refuses the approval while it is off.
   const off = signUp && popup.signUpForms === false;
   const art = draft?.content?.art ?? null;
   // Only a person can see that a picture sent without its words has none.

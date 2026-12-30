@@ -6,6 +6,10 @@ import { PrismaReviewHelpfulNoticeRepository } from './prisma-review-helpful-not
 import type { FactoryProvider } from '@nestjs/common';
 import type { AppConfig } from '../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../platform/config/config.module';
+import {
+  LEGAL_TOPIC_GATE,
+  type LegalTopicGate,
+} from '../../../platform/market-config/legal-topics';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
@@ -311,9 +315,9 @@ export const notificationsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: NOTIFICATIONS_POLICY,
-    inject: [MarketRegistry],
-    useFactory: (markets: MarketRegistry): NotificationsPolicy =>
-      new ConfigNotificationsPolicy(markets),
+    inject: [MarketRegistry, LEGAL_TOPIC_GATE],
+    useFactory: (markets: MarketRegistry, legalTopics: LegalTopicGate): NotificationsPolicy =>
+      new ConfigNotificationsPolicy(markets, legalTopics),
   },
   {
     // The local stand-in of the notifications stack secret refuses production (K1).

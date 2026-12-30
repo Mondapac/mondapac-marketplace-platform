@@ -36,6 +36,7 @@ import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
 import { MAIL_TRANSPORT } from '../../platform/mail/mail-transport';
 import { MarketRegistry } from '../../platform/market-config/market-registry';
+import { LEGAL_TOPIC_GATE } from '../../platform/market-config/legal-topics';
 import { SELLER_SIGN_UP_SWITCH } from '../../platform/market-config/seller-sign-up-switch';
 import { RETENTION_PERIODS } from '../../platform/retention/retention-periods';
 import { identityRetentionCountersProvider } from './infrastructure/identity-retention-counters';
@@ -505,6 +506,7 @@ const PORT = {
   stepUpConsumer: STEP_UP_CONSUMER_SOURCE,
   signInProviders: SIGN_IN_PROVIDERS_PORT,
   signInSwitches: SIGN_IN_METHOD_SWITCHES_PORT,
+  legalTopics: LEGAL_TOPIC_GATE,
   flowSecrets: SIGN_IN_PROVIDER_FLOW_SECRETS,
   externalIdentities: EXTERNAL_IDENTITY_REPOSITORY,
   oneTapTokens: ONE_TAP_TOKEN_REPOSITORY,
@@ -928,6 +930,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(DescribeSocialSignIn, {
       signInProviders: true,
       signInSwitches: true,
+      legalTopics: true,
       targets: true,
     }),
     useCaseProvider(StartSocialSignIn, {
@@ -958,6 +961,7 @@ function useCaseProvider<D, U>(
     useCaseProvider(StartOneTap, {
       signInProviders: true,
       signInSwitches: true,
+      legalTopics: true,
       flowSecrets: true,
     }),
     useCaseProvider(SignInWithOneTap, {
@@ -971,6 +975,7 @@ function useCaseProvider<D, U>(
       outbox: true,
       signInProviders: true,
       signInSwitches: true,
+      legalTopics: true,
       flowSecrets: true,
       oneTapTokens: true,
       policy: true,
@@ -989,6 +994,7 @@ function useCaseProvider<D, U>(
       outbox: true,
       signInProviders: true,
       signInSwitches: true,
+      legalTopics: true,
       flowSecrets: true,
       oneTapTokens: true,
       policy: true,
@@ -1001,6 +1007,7 @@ function useCaseProvider<D, U>(
       unitOfWork: true,
       signInProviders: true,
       signInSwitches: true,
+      legalTopics: true,
       flowSecrets: true,
       oneTapTokens: true,
     }),

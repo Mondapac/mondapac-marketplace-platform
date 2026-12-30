@@ -27,4 +27,18 @@ export const LOYALTY_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     locked: true,
     audience: 'admin',
   },
+  // One code is for one change of one limit: the limit, the amount and what it follows, or the id.
+  ...['change', 'approve', 'cancel'].map((verb) => ({
+    key: `loyalty.points-limit.${verb}`,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin' as const,
+    subjectBound: true as const,
+  })),
 ];
+
+export const LOYALTY_LIMIT_STEP_UPS = {
+  change: 'loyalty.points-limit.change',
+  approve: 'loyalty.points-limit.approve',
+  cancel: 'loyalty.points-limit.cancel',
+} as const;

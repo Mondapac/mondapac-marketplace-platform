@@ -67,8 +67,10 @@ import type {
 } from './ports/market-commission.repository';
 import type { PayoutCursorRepository } from './ports/payout-cursor.repository';
 import type { PayoutTermsPolicy } from './ports/payout-terms-policy';
-import { wouldNeedMore } from '../domain/seller-setting';
+import { SELLER_RATE_SETTING, wouldNeedMore, type SellerSetting } from '../domain/seller-setting';
 import type { SellerSettingRepository } from './ports/seller-setting.repository';
+import type { MarketCommissionReader } from './market-commission-reader';
+import { marketCourses } from './seller-setting-scope';
 import type { SafetyLimits, SafetyLimitsReader } from './ports/safety-limits';
 import type { ApprovedSellers } from './ports/seller-directory';
 import { isActingAs, spendStepUp, type StepUpFailure } from './step-up';
@@ -88,7 +90,12 @@ export interface MarketCommissionDependencies {
   readonly payoutTerms: PayoutTermsPolicy;
   /** The payout terms through time. */
   readonly terms: Pick<PayoutTermsResolver, 'marketNumbers'>;
-  readonly sellerSettings: Pick<SellerSettingRepository, 'keepingOwn' | 'waiting' | 'find'>;
+  /** The general rate through time. */
+  readonly marketCommission: Pick<MarketCommissionReader, 'read'>;
+  readonly sellerSettings: Pick<
+    SellerSettingRepository,
+    'keepingOwn' | 'havingOwn' | 'waiting' | 'find'
+  >;
   readonly cursors: Pick<PayoutCursorRepository, 'lookAgainAt'>;
   readonly preview: CommissionPreviewReader;
   readonly safety: SafetyLimitsReader;
@@ -148,6 +155,12 @@ export function adminOf(context: CallContext): Id<'Account'> | null {
     ? actor.accountId
     : null;
 }
+
+/** What one seller may have in place of a value of the Market; null: that value holds for every seller. */
+export const sellerSettingOf = (setting: MarketCommissionSetting): SellerSetting | null => {
+  if (setting === 'general-rate') return SELLER_RATE_SETTING;
+  return isPayoutSetting(setting) ? setting : null;
+};
 
 /** What the Market file says of a Market: the first value of each setting, and the cap of a minimum. */
 interface FirstValues extends FirstCommissionValues {
@@ -282,7 +295,7 @@ export async function viewMarketCommission(
         ok({
           live: await deps.versions.live(market),
           history: await deps.versions.history(market, HISTORY_LIMIT),
-          ownRate: (await deps.preview.ownRateSellers(market)).length,
+          ownRate: (await deps.sellerSettings.havingOwn(market, SELLER_RATE_SETTING, now)).size,
         }),
       { readOnly: true },
     );
@@ -437,8 +450,9 @@ export const isTooEarly = (startsOn: unknown, earliest: string, noticeHours: num
   typeof startsOn === 'string' ? startsOn < earliest : noticeHours > 0;
 
 /**
- * The sellers with a waiting payout term of their own whose wait was right only for the Market's value as it
- * was planned until now. A change of that value must not shorten what they, or another admin, were promised.
+ * The sellers with a waiting change of their own payout term or rate whose wait was right only for
+ * the Market's value as it was planned until now. A change of that value must not shorten what they,
+ * or another admin, were promised.
  */
 async function sellersHeldUp(
   deps: MarketCommissionDependencies,
@@ -446,13 +460,14 @@ async function sellersHeldUp(
   change: Pick<PreparedChange, 'setting' | 'after' | 'startsAt'>,
   now: Temporal.Instant,
 ): Promise<readonly Id<'Seller'>[]> {
-  const { setting, after, startsAt } = change;
-  if (!isPayoutSetting(setting) || !('number' in after)) return [];
-  const waiting = await deps.sellerSettings.waiting(market, setting, now);
+  const own = sellerSettingOf(change.setting);
+  if (own === null) return [];
+  const waiting = await deps.sellerSettings.waiting(market, own, now);
   if (waiting.length === 0) return [];
-  const numbers = await deps.terms.marketNumbers(market);
-  if (numbers === null) throw new Error('commission-payouts.terms-unavailable');
-  const course = [...numbers.general[setting], { startsAt, value: after.number }];
+  const courses = await marketCourses(deps, market, [own]);
+  const value = fieldOf(change.after, own === SELLER_RATE_SETTING ? 'rateBps' : 'number');
+  if (courses === null || value === null) throw new Error('commission-payouts.rate-unavailable');
+  const course = [...courses(own).values, { startsAt: change.startsAt, value }];
   const held: Id<'Seller'>[] = [];
   for (const { version, before } of waiting) {
     if (wouldNeedMore(version, before, course, now)) held.push(version.sellerId);
@@ -563,17 +578,15 @@ export async function previewMarketCommission(
         const change = await prepareChange(deps, context, input, now);
         if (!change.ok) return change;
         const { setting, startsAt, ...values } = change.value;
-        if (!touchesSales(setting)) {
-          const own = isPayoutSetting(setting)
-            ? await deps.sellerSettings.keepingOwn(market, setting, startsAt)
-            : new Set<Id<'Seller'>>();
-          return ok({ change: change.value, own, sales: null });
-        }
-        const ownRate = await deps.preview.ownRateSellers(market);
-        const since = now.subtract({ hours: PREVIEW_DAYS * 24 });
-        const rows = await deps.preview.salesSince(market, { currency, since, ownRate });
+        const kind = sellerSettingOf(setting);
         // The rule for exclusive customers also holds for a seller with a rate of its own.
-        const own = new Set(setting === 'general-rate' ? ownRate : []);
+        const own =
+          kind === null
+            ? new Set<Id<'Seller'>>()
+            : await deps.sellerSettings.keepingOwn(market, kind, startsAt);
+        if (!touchesSales(setting)) return ok({ change: change.value, own, sales: null });
+        const since = now.subtract({ hours: PREVIEW_DAYS * 24 });
+        const rows = await deps.preview.salesSince(market, { currency, since, ownRate: [...own] });
         return ok({ change: change.value, own, sales: previewSales(setting, values, rows) });
       },
       { readOnly: true },
@@ -650,7 +663,7 @@ export const announce = (
   ]);
 
 /** Another day or time moves the next payout of a seller; the other terms are read at its slot. */
-export const movesPayoutSlots = (setting: MarketCommissionSetting): boolean =>
+export const movesPayoutSlots = (setting: MarketCommissionSetting | SellerSetting): boolean =>
   setting === 'payout-days' || setting === 'payout-time';
 
 /** An admin schedules a change, with the two-step code given for exactly this one. */

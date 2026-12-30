@@ -121,7 +121,7 @@ describe('RequestDetail', () => {
     const card = screen
       .getByRole('heading', { name: 'What changed' })
       .closest('section') as HTMLElement;
-    expect(within(card).getByText('Rate bps')).toBeTruthy();
+    expect(within(card).getByText('Commission rate')).toBeTruthy();
     expect(within(card).getByText('15%')).toBeTruthy();
     expect(within(card).getByText('12%')).toBeTruthy();
     expect(within(card).getAllByText('changed', { exact: false }).length).toBeGreaterThan(0);

@@ -1,5 +1,5 @@
 import { HttpException, type Logger } from '@nestjs/common';
-import type { CallContext } from '@mondapac/shared-kernel';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request } from 'express';
 import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 
@@ -9,7 +9,6 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const COMMISSION_PAYOUTS_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'commission-payouts.seller-not-found': 404,
-  'commission-payouts.rate-not-set': 404,
   'commission-payouts.rate-unavailable': 503,
   'commission-payouts.terms-unavailable': 503,
   'commission-payouts.version-conflict': 409,
@@ -128,4 +127,27 @@ export function refusal(
     return fail(status, error.code, { retryAfterSeconds: error.retryAfterSeconds });
   }
   return fail(status, error.code);
+}
+
+/**
+ * Runs a use case for a route: refuses an unusable body first, writes one log line with the outcome's
+ * code, never a value or a reason, and turns a refusal into its HTTP error.
+ */
+export async function answered<T, E extends { readonly code: string }>(
+  logger: Logger,
+  route: string,
+  context: CallContext,
+  unusable: HttpException | null,
+  run: () => Promise<Result<T, E>>,
+): Promise<T> {
+  if (unusable !== null) throw unusable;
+  const result = await run();
+  logger.log({
+    msg: `commission-payouts.${route}`,
+    outcome: result.ok ? 'done' : result.error.code,
+    marketId: context.market.marketId,
+    correlationId: context.correlationId,
+  });
+  if (!result.ok) throw refusal(result.error, context, logger);
+  return result.value;
 }

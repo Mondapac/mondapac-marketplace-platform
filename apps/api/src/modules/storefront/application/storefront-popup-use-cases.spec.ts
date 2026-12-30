@@ -256,6 +256,7 @@ describe.each([
   let statsAsked: [readonly string[], string][];
   beforeEach(() => {
     areasDown = false;
+    const units = new FakeUnitOfWork();
     formsOn = new Set([code]);
     tree = [
       { id: MEAT, parentId: null, slug: 'meat', name: 'Meat' },
@@ -280,7 +281,7 @@ describe.each([
     slideImages = new MemorySlideImageStore();
     for (const m of [market, otherMarket]) targets.add(m.marketId, 'category', CATEGORY);
     deps = {
-      unitOfWork: new FakeUnitOfWork(),
+      unitOfWork: units,
       popups,
       popupSettings,
       showcases: new InMemoryShowcases(),
@@ -325,7 +326,13 @@ describe.each([
       offers,
       terms: new IntlPopupTerms(markets),
       blockedWords: { termsFor: () => blockedTerms },
-      guestSignUpForms: { enabledIn: (marketId) => formsOn.has(marketId) },
+      guestSignUpForms: {
+        // The real answer is read in a unit of its own, and units do not nest.
+        openIn: ({ market: { marketId } }) => {
+          if (units.open > 0) throw new Error('asked inside a unit of work');
+          return Promise.resolve(formsOn.has(marketId));
+        },
+      },
       slides: undefined as never,
       links: {
         categories: () =>

@@ -71,7 +71,11 @@ export function CommissionPanel({
   const { safety } = page;
 
   const sources: readonly (readonly [string, string, string])[] = [
-    ['own-rate', t('other.own-rate-now', { count: page.sellersWithOwnRate }), '/sellers'],
+    [
+      'own-rate',
+      t('other.own-rate-now', { count: page.sellersWithOwnRate }),
+      '/sellers?ownRate=true',
+    ],
     ['plans', t('other.plans-now'), '/memberships/plans'],
     [
       'referral',

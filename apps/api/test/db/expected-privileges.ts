@@ -914,13 +914,10 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'tracking_ref',
       ],
     },
-    // Commission-payouts (Phase 5 package 5): a seller's own commission rate is set, changed and
-    // removed (back to the Market rate); the ledger is insert-only (a trigger also refuses UPDATE,
-    // DELETE and TRUNCATE for every role).
-    'commission_payouts.seller_commission_rates': {
-      table: ['DELETE', 'INSERT', 'SELECT'],
-      columnUpdate: ['rate_bps', 'updated_at', 'updated_by'],
-    },
+    // Commission-payouts (Phase 5 package 5): the sellers' own rates of before they had dates, history
+    // only (ADR-0077); the ledger is insert-only (a trigger also refuses UPDATE, DELETE and TRUNCATE
+    // for every role).
+    'commission_payouts.seller_commission_rates': { table: ['SELECT'], columnUpdate: [] },
     'commission_payouts.ledger_entries': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // The Market's dated commission values (ADR-0077): a version is only ever cancelled.
     'commission_payouts.market_commission_versions': {
@@ -961,7 +958,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // three release columns, once, and refuses DELETE).
     'commission_payouts.inbox': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'commission_payouts.payout_terms_overrides': { table: ['SELECT'], columnUpdate: [] },
-    // ADR-0077: a seller's own payout term is a version, inserted and only ever cancelled.
+    // ADR-0077: a seller's own payout term or commission rate is a version, inserted and only ever
+    // cancelled.
     'commission_payouts.seller_setting_versions': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['cancel_reason', 'cancelled_at', 'cancelled_by'],
@@ -2509,6 +2507,18 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['reversed', 'settled_at', 'state'],
     },
     'loyalty.shop_charges': { table: ['INSERT', 'SELECT'], columnUpdate: ['posted_at'] },
+    'loyalty.limit_locks': { table: ['INSERT', 'SELECT'], columnUpdate: ['touched_at'] },
+    'loyalty.limit_versions': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: [
+        'approved_at',
+        'approved_by',
+        'cancel_reason',
+        'cancelled_at',
+        'cancelled_by',
+        'starts_at',
+      ],
+    },
     'loyalty.outbox': { table: ['INSERT', 'SELECT'], columnUpdate: ['published_at'] },
     'marketing.seller_referral_terms': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'marketing.seller_referral_links': {

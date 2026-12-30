@@ -346,6 +346,18 @@
       "severity": "s3"
     },
     {
+      "action": "loyalty.points-limit.approve",
+      "severity": "s3"
+    },
+    {
+      "action": "loyalty.points-limit.cancel",
+      "severity": "s3"
+    },
+    {
+      "action": "loyalty.points-limit.change",
+      "severity": "s3"
+    },
+    {
       "action": "notifications.support-contact.changed",
       "severity": "s3"
     },

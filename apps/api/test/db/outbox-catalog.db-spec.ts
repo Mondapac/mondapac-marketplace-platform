@@ -954,6 +954,8 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'promotions.referrals_held_idx':
     "CREATE INDEX referrals_held_idx ON promotions.referrals USING btree (market_id, held_at, id) WHERE (status = 'HELD'::text)",
   // The changes of a dated limit that are not cancelled are one chain.
+  'loyalty.limit_versions_chain_key':
+    'CREATE UNIQUE INDEX limit_versions_chain_key ON loyalty.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
   'promotions.limit_versions_chain_key':
     'CREATE UNIQUE INDEX limit_versions_chain_key ON promotions.limit_versions USING btree (market_id, setting, supersedes_id) NULLS NOT DISTINCT WHERE (cancelled_at IS NULL)',
   // The changes of a dated limit that are not cancelled are one chain (delivery and order limits).

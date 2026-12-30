@@ -5,9 +5,9 @@ import type { CommissionAnnouncement, MarketCommissionValue } from '../../commis
 import type { PAYOUT_SETTING_CODES } from '../domain/in-app-notice';
 import { mailAmount } from '../domain/order-mail';
 
-// What sellers are told about a change of the Market's commission, or of the payout terms of the Market or
-// their own (ADR-0077): the values and the start, never the admin or the reason. The words around them are in
-// english-parts/notification-mails.ts.
+// What sellers are told about a change of the Market's commission, or of their own rate or the payout
+// terms, the Market's or their own (ADR-0077): the values and the start, never the admin or the
+// reason. The words around them are in english-parts/notification-mails.ts.
 
 type PayoutSettingCode = (typeof PAYOUT_SETTING_CODES)[number];
 
@@ -110,8 +110,12 @@ export function commissionChangeMail(
   const start = `${day}, ${timeOf(change)}`;
   const signInPage = to.signInPage ?? '';
   const isChange = change.moment === 'scheduled';
-  if (setting === 'general-rate' || setting === 'exclusive-customer') {
-    const about = setting === 'general-rate' ? 'commission-rate' : 'exclusive-commission';
+  if (
+    setting === 'general-rate' ||
+    setting === 'commission-rate' ||
+    setting === 'exclusive-customer'
+  ) {
+    const about = setting === 'exclusive-customer' ? 'exclusive-commission' : 'commission-rate';
     return isChange
       ? englishMail(
           `notifications.seller-${about}-change`,

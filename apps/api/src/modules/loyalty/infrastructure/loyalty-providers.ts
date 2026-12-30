@@ -1,9 +1,11 @@
 import type { FactoryProvider } from '@nestjs/common';
-import type { IdGenerator } from '@mondapac/shared-kernel';
+import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
+import { CLOCK } from '../../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../../platform/ids/ids.module';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../../platform/list-export';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
+import { UNIT_OF_WORK, type UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { PROGRAM_POLICY } from '../application/ports/loyalty-policy';
 import { NOTICE_PERIOD, type NoticePeriod } from '../application/ports/notice-period';
 import { SETTINGS_FACADE, type SettingsFacade } from '../../settings';
@@ -39,6 +41,7 @@ import { PrismaPointsRepository } from './prisma-points.repository';
 import { PrismaProgramRepository } from './prisma-program.repository';
 import { PrismaRedemptionRepository } from './prisma-redemption.repository';
 import { PrismaShopPointsRepository } from './prisma-shop-points.repository';
+import { pointsLimitRepository, StoredLoyaltyPolicy } from './stored-loyalty-policy';
 
 /** The adapters of `LoyaltyModule`. */
 export const loyaltyInfrastructure: readonly FactoryProvider[] = [
@@ -60,9 +63,21 @@ export const loyaltyInfrastructure: readonly FactoryProvider[] = [
   },
   {
     provide: PROGRAM_POLICY,
-    inject: [MarketRegistry, ADVISER_TOPICS_FACADE],
-    useFactory: (markets: MarketRegistry, tax: AdviserTopicsFacade) =>
-      new ConfigLoyaltyPolicy(markets, tax),
+    inject: [MarketRegistry, ADVISER_TOPICS_FACADE, PrismaService, UNIT_OF_WORK, CLOCK],
+    useFactory: (
+      markets: MarketRegistry,
+      tax: AdviserTopicsFacade,
+      prisma: PrismaService,
+      unitOfWork: UnitOfWork,
+      clock: Clock,
+    ) =>
+      new StoredLoyaltyPolicy(
+        markets,
+        new ConfigLoyaltyPolicy(markets, tax),
+        pointsLimitRepository(prisma),
+        unitOfWork,
+        clock,
+      ),
   },
   {
     provide: REDEMPTION_REPOSITORY,

@@ -244,6 +244,10 @@ import {
 } from '../../src/platform/mail/mail-transport';
 import { StaleAggregateError } from '../../src/platform/unit-of-work/errors';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
+import {
+  LEGAL_TOPIC_GATE,
+  type LegalTopicGate,
+} from '../../src/platform/market-config/legal-topics';
 import { SELLER_SIGN_UP_SWITCH } from '../../src/platform/market-config/seller-sign-up-switch';
 import { SYSTEM_REQUEST_RECORDER } from '../../src/platform/change-review/change-review';
 import { fakeRunOnce } from './fake-run-once';
@@ -371,7 +375,7 @@ export class IdentityFakes {
     /** Runs during an exchange: what happens while the provider answers. */
     onExchange: (() => void) | null;
     readonly exchanges: { code: string; codeVerifier: string; nonce: string }[];
-    /** The Market's One Tap switch; off unless a test turns it on. */
+    /** The recorded legal answer on One Tap; closed unless a test opens it. */
     oneTap: boolean;
     /** Every One Tap credential the fake was asked to verify, with the nonce it had to carry. */
     readonly credentials: { credential: string; nonce: string }[];
@@ -2077,7 +2081,7 @@ export class IdentityFakes {
       );
     },
     oneTapClientId: (_market, provider) =>
-      this.provider.configured && this.provider.oneTap && provider === 'google'
+      this.provider.configured && provider === 'google'
         ? 'client-123.apps.googleusercontent.com'
         : null,
     verifyCredential: (_market, _provider, credential, nonce) => {
@@ -2917,11 +2921,19 @@ export class IdentityFakes {
     },
   };
 
+  /** The recorded legal answers: only the one on Google One Tap, by `provider.oneTap`. */
+  readonly legalTopics: LegalTopicGate = {
+    isOpen: (_context, topic) =>
+      Promise.resolve(topic === 'google-one-tap' && this.provider.oneTap),
+  };
+
   /** Replaces every database port of identity, and the hasher, with these fakes. */
   override(builder: TestingModuleBuilder): TestingModuleBuilder {
     return builder
       .overrideProvider(SELLER_SIGN_UP_SWITCH)
       .useValue(this.signUpSwitch)
+      .overrideProvider(LEGAL_TOPIC_GATE)
+      .useValue(this.legalTopics)
       .overrideProvider(UNIT_OF_WORK)
       .useValue(this.unitOfWork)
       .overrideProvider(SYSTEM_REQUEST_RECORDER)

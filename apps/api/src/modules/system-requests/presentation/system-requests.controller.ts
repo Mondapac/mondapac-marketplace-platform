@@ -530,8 +530,9 @@ export class SystemRequestsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'system-requests.decided, system-requests.changed-since, system-requests.subject-gone or ' +
-      'system-requests.change-starting (it comes into force within minutes: decide after that)',
+      'system-requests.decided, system-requests.changed-since, system-requests.subject-gone, ' +
+      'system-requests.change-starting (it comes into force within minutes: decide after that) or ' +
+      'system-requests.other-change-waits (without it another planned change would come with too little notice)',
   })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'system-requests.revert-unavailable' })
   async rejectRequest(
@@ -582,8 +583,9 @@ export class SystemRequestsController {
   @ApiConflictResponse({
     ...ERROR,
     description:
-      'system-requests.decided, system-requests.changed-since, system-requests.subject-gone or ' +
-      'system-requests.change-starting (it comes into force within minutes: decide after that)',
+      'system-requests.decided, system-requests.changed-since, system-requests.subject-gone, ' +
+      'system-requests.change-starting (it comes into force within minutes: decide after that) or ' +
+      'system-requests.other-change-waits (without it another planned change would come with too little notice)',
   })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'system-requests.revert-unavailable' })
   async withdrawRequest(

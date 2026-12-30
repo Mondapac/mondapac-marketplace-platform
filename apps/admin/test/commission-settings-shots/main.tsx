@@ -6,13 +6,16 @@ import { GENERAL_TERMS } from '../payout-terms-sample.ts';
 import { CommissionPanel } from '../../src/commission-settings/commission-panel.tsx';
 import type { CommissionPage, CommissionPreview } from '../../src/commission-settings/types.ts';
 import { PayoutTermsCard } from '../../src/payouts/terms-card.tsx';
-import type { SellerTermPreview } from '../../src/payouts/seller-types.ts';
+import { CommissionRateCard } from '../../src/commission/rate-card.tsx';
+import type { SellerValuePreview } from '../../src/commission-settings/seller-values.ts';
+import { sampleRate } from '../commission-rate-sample.ts';
 import { ChangeDiff } from '../../src/system-requests/diff.tsx';
 import { StepUpProvider } from '../../src/step-up/step-up.tsx';
 
 // A throwaway page: Commission and payouts with a mocked relay. `?v=` picks the case: open, read (no
 // manage key), pending (a change waits), early (the start is too near), seller (the card on a seller's page),
-// held (sellers' own planned changes stand in the way), diff (the request of a seller's change).
+// held (sellers' own planned changes stand in the way), diff (the request of a seller's change),
+// rate, rate-general and rate-waits (the commission rate on a seller's page).
 const variant = new URLSearchParams(location.search).get('v') ?? 'open';
 const pending = variant === 'pending' || variant === 'read';
 const value = { rateBps: 1600 };
@@ -133,7 +136,7 @@ const payoutDays: CommissionPreview = {
   ...preview,
   ...{ setting: 'payout-days', before: { number: 2 }, after: { number: 16 }, sales: null },
 };
-const sellerPreview: SellerTermPreview = {
+const sellerPreview: SellerValuePreview = {
   ...{ setting: 'payout-hold-carrier', before: null, after: 21 },
   steps: [
     { startsAt, before: 7, after: 21 },
@@ -160,19 +163,50 @@ window.fetch = (input, init) => {
   }
   const body = typeof init?.body === 'string' ? init.body : '';
   const url = input instanceof Request ? input.url : input.toString();
-  const answer = url.includes('/sellers/')
-    ? sellerPreview
-    : body.includes('leadDays')
-      ? deadline
-      : body.includes('payout-days')
-        ? payoutDays
-        : preview;
+  const answer = url.includes('/commission-rate/')
+    ? ratePreview
+    : url.includes('/sellers/')
+      ? sellerPreview
+      : body.includes('leadDays')
+        ? deadline
+        : body.includes('payout-days')
+          ? payoutDays
+          : preview;
   // What has to wait cannot start at once: the dialog then asks for its first day.
   const tooEarly = answer !== deadline && body.includes('"startsOn":null');
   return Promise.resolve(
     new Response(JSON.stringify(tooEarly ? { ...answer, tooEarly } : answer), { status: 200 }),
   );
 };
+
+const ratePreview: SellerValuePreview = {
+  ...{ setting: 'commission-rate', before: 1200, after: null },
+  steps: [
+    { startsAt, before: 1200, after: 1500 },
+    { startsAt: '2027-03-31T14:00:00Z', before: 1200, after: 1600 },
+  ],
+  ...{ direction: 'worse', noticeHours: 720, startsAt, earliestDay: '2027-01-27' },
+  ...{ tooEarly: false, subject: 's' },
+};
+const marketNext = { number: 1600, startsAt: '2027-03-31T14:00:00Z' };
+const waits = { id: 'r1', number: 1000, startsAt, cancellable: true, sellerTold: false };
+const rates = {
+  rate: sampleRate({ own: 1200, versionId: 'r0', marketNext }),
+  'rate-general': sampleRate(),
+  'rate-waits': sampleRate(
+    { own: 1200, versionId: 'r0', next: waits },
+    {
+      versions: [
+        {
+          ...{ id: 'r1', number: 1000, startsAt, state: 'scheduled' as const },
+          ...{ reason: 'Moves its whole range to us', scheduledAt: '2026-12-27T01:00:00Z' },
+          ...{ scheduledBy: 'Sara Karimi', cancelled: null },
+        },
+      ],
+    },
+  ),
+};
+const rate = rates[variant as keyof typeof rates] as (typeof rates)['rate'] | undefined;
 
 const sellerVersions = [
   {
@@ -211,7 +245,9 @@ createRoot(document.getElementById('root')!).render(
   <NextIntlClientProvider locale="en-AU" timeZone="Australia/Brisbane" messages={messages}>
     <StepUpProvider>
       <div className="p-4">
-        {variant === 'seller' ? (
+        {rate !== undefined ? (
+          <CommissionRateCard initial={rate} canEdit csrfToken="tok" />
+        ) : variant === 'seller' ? (
           seller
         ) : variant === 'diff' ? (
           <ChangeDiff

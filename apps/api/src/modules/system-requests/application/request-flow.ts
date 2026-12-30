@@ -112,6 +112,7 @@ export type SystemRequestsFailure =
   | { readonly code: 'system-requests.revert-not-permitted' }
   /** The change comes into force within minutes: it is too late to stop it and too early to take it back. */
   | { readonly code: 'system-requests.change-starting' }
+  | { readonly code: 'system-requests.other-change-waits' }
   /** Bulk approve takes low-risk requests only. */
   | { readonly code: 'system-requests.not-low-risk' }
   /** Bulk approve takes no proposal: a proposal is applied when approved, one by one. */
@@ -1352,6 +1353,9 @@ async function revertRequest(
           return err({ code: 'system-requests.revert-not-permitted' });
         }
         if (outcome === 'starting') return err({ code: 'system-requests.change-starting' });
+        if (outcome === 'other-change-waits') {
+          return err({ code: 'system-requests.other-change-waits' });
+        }
         if (outcome !== 'reverted') throw new Error('system-requests: unknown revert outcome');
       }
       const closed = await closeReverted(deps, context, {

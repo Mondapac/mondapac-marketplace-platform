@@ -8,6 +8,7 @@ import {
   type SellerSettingScheduleInput,
   type SellerSettingRef,
 } from '../seller-setting-flow';
+import { PAYOUT_TERMS_SCOPE } from '../seller-setting-scope';
 
 export type { SellerSettingRef };
 
@@ -30,6 +31,6 @@ export class ScheduleSellerSetting extends UseCase<
   }
 
   protected handle(context: CallContext, input: SellerSettingScheduleInput) {
-    return scheduleSellerSetting(this.deps, context, input);
+    return scheduleSellerSetting(this.deps, context, PAYOUT_TERMS_SCOPE, input);
   }
 }

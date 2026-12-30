@@ -82,12 +82,14 @@ import { TaxModule } from '../tax';
 import { loyaltyMembersProviders } from './infrastructure/loyalty-members-providers';
 import { invitePointsProviders } from './infrastructure/invite-points-providers';
 import { pointsEndProviders } from './infrastructure/points-end-providers';
+import { pointsLimitProviders } from './infrastructure/points-limit-providers';
 import { shopPointsProviders } from './infrastructure/shop-points-providers';
 import { AdminPointsMembersController } from './presentation/admin-members.controller';
 import { AdminProgramController } from './presentation/admin-program.controller';
 import { endUnusedPointsJob } from './presentation/jobs/end-unused-points.job';
 import { MyPointsController } from './presentation/my-points.controller';
 import { AdminShopPointsController } from './presentation/admin-shop-points.controller';
+import { PointsLimitsController } from './presentation/points-limits.controller';
 import { SellerShopPointsController } from './presentation/seller-shop-points.controller';
 
 const PROGRAM_PORTS: readonly [keyof ProgramDependencies, InjectionToken][] = [
@@ -146,6 +148,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     MyPointsController,
     AdminShopPointsController,
     SellerShopPointsController,
+    PointsLimitsController,
   ],
   providers: [
     PersistenceModule.auditWriterFor('loyalty'),
@@ -159,6 +162,7 @@ const REDEEM_PORTS: readonly [keyof RedeemDependencies, InjectionToken][] = [
     ...pointsEndProviders,
     ...invitePointsProviders,
     ...shopPointsProviders,
+    ...pointsLimitProviders,
     registerJobsFrom('loyalty', [EndUnusedPoints], (end: EndUnusedPoints) => [
       endUnusedPointsJob(end),
     ]),

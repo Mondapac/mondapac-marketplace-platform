@@ -1,7 +1,7 @@
 ---
 title: Emails that go out by themselves
 description: Switch on the welcome, the coupon reminder and the email to a customer who has been away, and set when each one goes out.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 covers:
   - admin:/automatic-emails
 offByDefault:

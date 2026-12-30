@@ -1,25 +1,41 @@
 import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
-import type { DatedPayoutNumbers, PayoutSetting } from '../../domain/payout-settings';
-import type { SellerSettingVersion } from '../../domain/seller-setting';
+import type { DatedValue } from '../../domain/market-commission';
+import type { DatedPayoutNumbers } from '../../domain/payout-settings';
+import type { SellerSetting, SellerSettingVersion } from '../../domain/seller-setting';
 
 /**
  * The sellers' own values as dated versions (`commission_payouts.seller_setting_versions`, ADR-0077). Every
  * method runs inside the caller's open unit and is scoped by the Market.
  */
 export interface SellerSettingRepository {
-  /** The uncancelled numbers of one seller; an empty list: never a value of its own. */
+  /** The uncancelled payout terms of one seller; an empty list: never a value of its own. */
   numbersOf(
     market: MarketContext,
     sellerId: Id<'Seller'>,
   ): Promise<DatedPayoutNumbers<number | null>>;
 
-  /** Every uncancelled version of one seller. */
-  live(market: MarketContext, sellerId: Id<'Seller'>): Promise<readonly SellerSettingVersion[]>;
+  /**
+   * The uncancelled commission rates of up to 100 sellers, or of every seller of the Market with
+   * `null`; a null value is "the general rate from then on". A seller that never had a rate of its own is
+   * not in the answer.
+   */
+  ratesOf(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[] | null,
+  ): Promise<ReadonlyMap<Id<'Seller'>, readonly DatedValue<number | null>[]>>;
 
-  /** The newest decisions about one seller first, cancelled ones included. */
+  /** Every uncancelled version of these settings of one seller. */
+  live(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    settings: readonly SellerSetting[],
+  ): Promise<readonly SellerSettingVersion[]>;
+
+  /** The newest decisions about these settings of one seller first, cancelled ones included. */
   history(
     market: MarketContext,
     sellerId: Id<'Seller'>,
+    settings: readonly SellerSetting[],
     limit: number,
   ): Promise<readonly SellerSettingVersion[]>;
 
@@ -51,7 +67,7 @@ export interface SellerSettingRepository {
    */
   waiting(
     market: MarketContext,
-    setting: PayoutSetting,
+    setting: SellerSetting,
     now: Temporal.Instant,
   ): Promise<readonly { readonly version: SellerSettingVersion; readonly before: number | null }[]>;
 
@@ -71,7 +87,14 @@ export interface SellerSettingRepository {
    */
   keepingOwn(
     market: MarketContext,
-    setting: PayoutSetting,
+    setting: SellerSetting,
+    at: Temporal.Instant,
+  ): Promise<ReadonlySet<Id<'Seller'>>>;
+
+  /** The sellers that have a value of their own for a setting at an instant. */
+  havingOwn(
+    market: MarketContext,
+    setting: SellerSetting,
     at: Temporal.Instant,
   ): Promise<ReadonlySet<Id<'Seller'>>>;
 }

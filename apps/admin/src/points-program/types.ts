@@ -22,6 +22,13 @@ export interface ShopPointsPriceView extends ShopPointsPrice {
   /** What 100 points give a buyer at most; null: no reward gives money. */
   readonly worthPer100Minor: string | null;
 }
+export const POINTS_LIMITS_PATH = 'loyalty/admin/limits';
+export const POINTS_LIMIT_ACTIONS = {
+  change: 'loyalty.points-limit.change',
+  approve: 'loyalty.points-limit.approve',
+  cancel: 'loyalty.points-limit.cancel',
+} as const;
+
 export const POINTS_TABS = ['earning', 'rewards'] as const;
 export type PointsTab = (typeof POINTS_TABS)[number];
 
