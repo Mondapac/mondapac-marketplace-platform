@@ -279,6 +279,21 @@ const page: LawRules = {
       hold: null,
     },
     {
+      rule: 'seller-payout-account',
+      fields: [
+        { name: 'whenMissing', options: ['nothing', 'remind-only', 'stop-sales'] },
+        { name: 'stopDays', min: 30, max: 365 },
+        { name: 'reminderDays', min: 1, max: 29 },
+        { name: 'reviewDays', min: 60, max: 730 },
+      ],
+      inForce: {
+        ...starting,
+        values: { whenMissing: 'nothing', stopDays: 30, reminderDays: 7, reviewDays: 60 },
+      },
+      lastId: null,
+      hold: null,
+    },
+    {
       rule: 'buyer-terms-notice',
       fields: [
         { name: 'whenTermsChange', options: ['not-told', 'email'] },

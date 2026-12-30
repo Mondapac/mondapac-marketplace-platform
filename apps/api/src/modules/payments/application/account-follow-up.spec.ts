@@ -32,12 +32,13 @@ import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/suppo
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import { followUpState, type FollowUpFacts } from '../domain/account-follow-up';
+import { accountStandingOf, followUpState, type FollowUpFacts } from '../domain/account-follow-up';
 import type { AccountSnapshot } from '../domain/connected-account';
 import { SubjectFollowUpLimits } from '../infrastructure/subject-follow-up-limits';
 import type { AccountFollowUpDependencies } from './account-follow-up-flow';
 import type { PayoutAccountReminder } from './ports/payout-account-reminder-store';
 import { AccountFollowUps } from './use-cases/account-follow-ups.use-case';
+import { AccountStandings } from './use-cases/account-standings.use-case';
 import { CheckConnectedAccount } from './use-cases/check-connected-account.use-case';
 import { RemindPayoutAccount } from './use-cases/remind-payout-account.use-case';
 
@@ -74,6 +75,22 @@ describe('what an admin can do about an account', () => {
     expect(followUpState(facts, false, T0)).toBe(state);
     // A reminder of today changes only what could be reminded.
     expect(followUpState(facts, true, T0)).toBe(state === 'remindable' ? 'reminded-today' : state);
+  });
+});
+
+describe('whether a seller has a payout account', () => {
+  it.each([
+    [null, 'missing'],
+    [{ status: 'not-started' }, 'missing'],
+    [{ requirementsDue: 2 }, 'missing'],
+    [{ status: 'restricted', requirementsPastDue: true }, 'missing'],
+    [{ status: 'rejected' }, 'missing'],
+    [{}, 'checking'],
+    [{ status: 'restricted' }, 'checking'],
+    [{ status: 'enabled', requirementsDue: 2 }, 'present'],
+    [{ status: 'enabled', coolingOffUntil: T0.add({ hours: 1 }) }, 'present'],
+  ] as const)('%j is %s', (fields, standing) => {
+    expect(accountStandingOf(fields === null ? null : { ...FACTS, ...fields })).toBe(standing);
   });
 });
 
@@ -201,6 +218,34 @@ describe.each(['AU', 'ZZ'] as const)('following up a payout account in market %s
     audit.rows
       .filter((row) => row.action === 'payments.connected-account.checked')
       .map((row) => [row.actorKind, row.targetId, (row.after as { outcome: string }).outcome]);
+
+  describe('payments.account-standings', () => {
+    const system = testCallContext(market, 'system');
+    const standingsOf = (sellerIds: Id<'Seller'>[], context = system) =>
+      new AccountStandings(gate, deps).execute(context, { sellerIds });
+
+    it('answers every seller asked, without a Stripe call', async () => {
+      expect(await standingsOf([SELLER])).toEqual(ok(new Map([[SELLER, 'missing']])));
+      await linked();
+      await accounts.applyRead(market, SELLER, snapshot(), 'enabled', T0);
+      expect(await standingsOf([SELLER, OTHER])).toEqual(
+        ok(
+          new Map([
+            [SELLER, 'present'],
+            [OTHER, 'missing'],
+          ]),
+        ),
+      );
+      expect(connect.reads).toEqual([]);
+    });
+
+    it('answers only the system, at most 100 real ids', async () => {
+      expect(await standingsOf([SELLER], admin)).toEqual(err({ code: 'access.denied' }));
+      for (const ids of [['x' as Id<'Seller'>], Array.from({ length: 101 }, () => SELLER)]) {
+        expect(await standingsOf(ids)).toEqual(err({ code: 'validation.failed' }));
+      }
+    });
+  });
 
   describe('Check now', () => {
     it('keeps what Stripe shows and says who asked', async () => {

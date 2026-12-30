@@ -37,6 +37,8 @@ import type { LedgerRepository } from './ports/ledger.repository';
 import { ListSellerPayoutHolds } from './use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './use-cases/place-payout-hold.use-case';
+import { payoutReviewSubscriptions } from '../presentation/subscribers/payout-review.subscriptions';
+import { PlacePayoutReviewHold } from './use-cases/place-payout-review-hold.use-case';
 import { PlaceSellerSuspendedHold } from './use-cases/place-seller-suspended-hold.use-case';
 import { RecordSellerOrderDelivered } from './use-cases/record-seller-order-delivered.use-case';
 import { ReleasePayoutHold } from './use-cases/release-payout-hold.use-case';
@@ -128,6 +130,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       ...stores,
       authorisation: { check: () => Promise.resolve({ allowed: true }) },
       sellers: {
+        inPayoutReview: () => Promise.resolve(inReview),
         exists: (_c: CallContext, sellerId: Id<'Seller'>) =>
           Promise.resolve(sellerId === SELLER_A || sellerId === SELLER_B),
       },
@@ -139,6 +142,7 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
     };
   };
 
+  let inReview: boolean | 'unavailable' = true;
   beforeEach(() => {
     audit = new RecordingAudit();
     build(new ConfigPayoutTermsPolicy(markets));
@@ -326,6 +330,75 @@ describe.each([['AU'], ['ZZ']] as const)('payout terms and holds in market %s', 
       expect(stores.holds.rows.get(`${market.marketId}:${hold!.id}`)).toMatchObject({
         releasedBy: ADMIN,
       });
+    });
+  });
+
+  describe('the hold of the review of a seller without a payout account', () => {
+    const CASE = id<'SellerPayoutAccountCase'>(0xe1);
+    const review = (n: number, caseId: string = CASE, context = system) =>
+      new PlacePayoutReviewHold(gate, deps).execute(context, {
+        delivery: delivery(n, 'commission-payouts.place-payout-review-hold'),
+        sellerId: SELLER_A,
+        caseId,
+      });
+
+    beforeEach(() => {
+      inReview = true;
+    });
+
+    it('holds nothing when the review is over, and tries again when nobody can say', async () => {
+      inReview = false;
+      expect(await review(8)).toEqual(ok('not-in-review'));
+      inReview = 'unavailable';
+      expect(await review(9)).toEqual(err({ code: 'commission-payouts.unavailable' }));
+      expect(stores.holds.rows.size).toBe(0);
+      inReview = true;
+      expect(await review(9)).toEqual(ok('placed'));
+    });
+
+    it('places one system hold on the whole seller, once per case', async () => {
+      expect(await review(1)).toEqual(ok('placed'));
+      expect(await review(1)).toEqual(ok('already-placed'));
+      expect(await review(2)).toEqual(ok('already-placed'));
+      expect([...stores.holds.rows.values()]).toMatchObject([
+        {
+          ...{ sellerId: SELLER_A, sellerOrderId: null, reason: 'admin-review' },
+          ...{ origin: 'system', sourceRef: CASE, placedBy: null, releasedAt: null },
+        },
+      ]);
+      expect(audit.entries.map((e) => e.action)).toEqual(['commission-payouts.payout-hold.place']);
+    });
+
+    it('refuses a malformed event and every caller but the system', async () => {
+      expect(await review(3, 'nope')).toEqual(err({ code: 'validation.failed' }));
+      expect(await review(4, CASE, admin)).toEqual(err({ code: 'access.denied' }));
+      expect(stores.holds.rows.size).toBe(0);
+    });
+
+    it('is released by an admin, by hand', async () => {
+      await review(1);
+      const [hold] = [...stores.holds.rows.values()];
+      const released = await new ReleasePayoutHold(gate, deps).execute(admin, {
+        holdId: hold!.id,
+        reason: 'review-complete',
+      });
+      expect(released).toMatchObject({ ok: true, value: { active: false } });
+      // A late second delivery does not place it again.
+      expect(await review(5)).toEqual(ok('already-placed'));
+    });
+
+    it('answers only the notice of the review', async () => {
+      const [entry] = payoutReviewSubscriptions(new PlacePayoutReviewHold(gate, deps));
+      const tell = (notice: string, n: number) =>
+        entry!.handle(
+          { payload: { caseId: CASE, sellerId: SELLER_A, notice } } as never,
+          delivery(n, entry!.name),
+          system as never,
+        );
+      for (const notice of ['asked', 'reminder', 'stopped']) await tell(notice, 6);
+      expect(stores.holds.rows.size).toBe(0);
+      await tell('review', 7);
+      expect(stores.holds.rows.size).toBe(1);
     });
   });
 

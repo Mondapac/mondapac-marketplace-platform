@@ -528,6 +528,12 @@ export interface OrderRepository {
     spans: readonly { readonly from: Temporal.Instant; readonly to: Temporal.Instant }[],
   ): Promise<number>;
 
+  /** When the first paid seller order that was not cancelled was paid; a seller without one is absent. */
+  firstPaidAt(
+    market: MarketContext,
+    sellerIds: readonly Id<'Seller'>[],
+  ): Promise<ReadonlyMap<string, Temporal.Instant>>;
+
   /** How many paid orders of the Market were placed in the half-open spans. */
   countOrdersPlacedIn(
     market: MarketContext,

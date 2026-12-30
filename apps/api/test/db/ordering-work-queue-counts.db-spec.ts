@@ -522,6 +522,19 @@ describe.each(TEST_MARKETS)('ordering work-queue counts in market %s (database)'
     expect(await count(unpaid.sellerId, ['2000-01-01T00:00:00Z', '2001-01-01T00:00:00Z'])).toBe(0);
   });
 
+  it('finds the first paid order that was not cancelled, per seller (lawyer`s answer 8)', async () => {
+    const at = Temporal.Instant.from('2002-02-01T00:00:00Z');
+    const paid = await sellerOrder(at, {});
+    const unpaid = await sellerOrder(at, {}, undefined, true);
+    const cancelled = await sellerOrder(at, {
+      ...{ cancelledAt: date(at), cancelKind: 'admin' },
+    });
+    const first = await read(() =>
+      orders.firstPaidAt(market, [paid.sellerId, unpaid.sellerId, cancelled.sellerId]),
+    );
+    expect(first).toEqual(new Map([[paid.sellerId, at]]));
+  });
+
   it('counts the paid orders of the whole Market placed in some spans of time (tax section PR 1.8)', async () => {
     const at = Temporal.Instant.from('2001-02-01T00:00:00Z');
     await sellerOrder(at, {});

@@ -1227,6 +1227,186 @@ C
 }
 `;
 
+exports[`store.payout-account:asked is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "70748c14b44ad418c9a7d85c95b2eca6629579231da93b5d0215d03364275fee",
+  "subject": "Set up your payout account on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Set up your payout account
+
+You have paid orders, but your payout account is not ready, so we can't pay you yet.
+
+Please finish it by the end of Tuesday 26 January (AEST).
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.payout-account:asked-stops is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "9139504be04151700d9df966681de6d58e09becbcecc50dcf9f9abb4c6e4d6d1",
+  "subject": "Set up your payout account on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Set up your payout account
+
+You have paid orders, but your payout account is not ready, so we can't pay you yet.
+
+Please finish it by the end of Tuesday 26 January (AEST). After that, buyers can't buy your products until your payout account is ready. The orders you already have go on.
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.payout-account:reminder is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "48e2c04f7919cfa5d0164d34032de001466144f795cd6747590e16843861921a",
+  "subject": "Reminder: set up your payout account on Mondapac",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your payout account is still not ready
+
+Your payout account is still not ready, so we can't pay you yet.
+
+Please finish it by the end of Tuesday 26 January (AEST).
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.payout-account:reminder-stops is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "58008c0e38b6b70680d8439fd2c86b1b3c41e8c1d7d4b62bfa203d6b7cc9141d",
+  "subject": "Your Mondapac sales will stop soon: set up your payout account",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Set up your payout account to keep selling
+
+Your payout account is still not ready, so we can't pay you yet.
+
+Please finish it by the end of Tuesday 26 January (AEST). After that, buyers can't buy your products until your payout account is ready. The orders you already have go on.
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.payout-account:review is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "70f785bc09a45782431ec9eae5fe1da9c6080c02ef43d6154a0edd00d0fd696e",
+  "subject": "We are reviewing your Mondapac payouts",
+  "text": "MONDAPAC
+--------------------------------------------
+
+We are reviewing your payouts
+
+Your payout account is still not ready, so a person on our team is reviewing your case.
+
+Your payouts stay on hold during the review. Please set up your payout account now. Your sales stay stopped until it is ready.
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
+exports[`store.payout-account:stopped is what the seller got before, byte by byte 1`] = `
+{
+  "htmlSha256": "edee8057ff2405f4a307eed3a066abed7838dc07e40f945346825ca7a3c21827",
+  "subject": "Your Mondapac sales have stopped",
+  "text": "MONDAPAC
+--------------------------------------------
+
+Your sales have stopped
+
+Buyers can't buy your products now, because your payout account was not ready in time.
+
+Your sales start again soon after your payout account is ready. The orders you already have go on.
+
+We hold your money for you until we can pay it.
+
+We never ask for your bank details by email.
+
+Open your payout account (you will be asked to sign in):
+https://seller.au.mondapac.test/sign-in
+
+This email is about your seller account. A customer account with the same email is separate.
+
+--------------------------------------------
+This is an automatic message from Mondapac. Replies are not read.
+Need help? s@x.test
+C
+",
+}
+`;
+
 exports[`store.seller-terms:asked is what the seller got before, byte by byte 1`] = `
 {
   "htmlSha256": "3f8ae63b116b0b4e137161446fe31581f2e8d2bab85f2588c36e732223fb9a71",

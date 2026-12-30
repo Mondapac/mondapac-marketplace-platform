@@ -170,3 +170,8 @@ orders and 500 seller orders (`orderLabels`), and the order of a typed reference
 has none; a seller part must exist on the order). Key `ordering.order.view`, platform admins only, the caller's Market
 only. The first user is commission-payouts, which gets it late-bound because ordering imports that module. The typed text
 is never logged.
+
+## The first paid order of a seller (lawyer's answer 8, 2026-12-30)
+
+`firstPaidOrders` of the facade answers the system actor when the first paid seller order that was not cancelled was paid, at most 100 sellers
+a call. One instant a seller: no order, customer or amount. Sellers counts the days without a payout account from it.

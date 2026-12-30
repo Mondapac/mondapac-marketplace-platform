@@ -72,6 +72,7 @@ import { FOLLOW_UP_LIMITS_PORT } from './application/ports/follow-up-limits';
 import { PAYOUT_ACCOUNT_REMINDER_STORE } from './application/ports/payout-account-reminder-store';
 import { SELLER_STANDING } from './application/ports/seller-standing';
 import type { AccountFollowUpDependencies } from './application/account-follow-up-flow';
+import { AccountStandings } from './application/use-cases/account-standings.use-case';
 import { AccountFollowUps } from './application/use-cases/account-follow-ups.use-case';
 import { CheckConnectedAccount } from './application/use-cases/check-connected-account.use-case';
 import { RemindPayoutAccount } from './application/use-cases/remind-payout-account.use-case';
@@ -478,11 +479,16 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     followUpUseCaseProvider(CheckConnectedAccount),
     followUpUseCaseProvider(RemindPayoutAccount),
     followUpUseCaseProvider(AccountFollowUps),
+    useCaseProvider(AccountStandings),
     {
       provide: PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE,
-      inject: [AccountFollowUps],
-      useFactory: (followUps: AccountFollowUps): PaymentsAccountFollowUpFacade => ({
+      inject: [AccountFollowUps, AccountStandings],
+      useFactory: (
+        followUps: AccountFollowUps,
+        standings: AccountStandings,
+      ): PaymentsAccountFollowUpFacade => ({
         accountFollowUps: (context, sellerIds) => followUps.execute(context, { sellerIds }),
+        accountStandings: (context, sellerIds) => standings.execute(context, { sellerIds }),
       }),
     },
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },

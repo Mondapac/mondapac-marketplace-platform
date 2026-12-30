@@ -1,7 +1,7 @@
 ---
 title: Your GST status and buying
 description: Why buyers cannot buy from your store until your GST status is settled, what the warning about the business register means, and how to settle both.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 sources:
   - apps/seller/messages/en.json#buying
   - apps/seller/src/buying/**
