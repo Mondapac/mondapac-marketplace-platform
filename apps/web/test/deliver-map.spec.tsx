@@ -181,6 +181,7 @@ describe('the Mapbox map', () => {
     ],
   ];
   const onMove = vi.fn<(point: GeoPoint) => void>();
+  const onFail = vi.fn();
 
   function draw(
     point = start,
@@ -194,12 +195,11 @@ describe('the Mapbox map', () => {
           areaName="Greater Brisbane"
           boundary={boundary}
           credit={extra.credit}
-          bounds={{ north: -27, south: -28, west: 152.5, east: 153.5 }}
-          labels={[]}
           point={point}
           outside={extra.outside ?? false}
           accuracy={extra.accuracy ?? false}
           onMove={onMove}
+          onFail={onFail}
         />
       </NextIntlClientProvider>
     );
@@ -214,7 +214,10 @@ describe('the Mapbox map', () => {
     return view;
   }
 
-  beforeEach(() => onMove.mockReset());
+  beforeEach(() => {
+    onMove.mockReset();
+    onFail.mockReset();
+  });
   afterEach(() => cleanup());
 
   it('starts at the pin with the public token and style, and serves its worker from this site', async () => {
@@ -338,98 +341,88 @@ describe('the Mapbox map', () => {
     expect(map.removed).toBe(true);
   });
 
-  it('gives way to the drawn map when its style or token fails, but not after it loads', async () => {
+  it('says it failed when its style or token fails, but not after it loads', async () => {
     await open();
     const failing = gl.FakeMap.last!;
     const remove = vi.spyOn(failing, 'remove');
     act(() => failing.fire('error'));
-    expect(screen.getByRole('img', { name: /Map of Greater Brisbane/ })).toBeTruthy();
     expect(failing.removed).toBe(true);
     // A second error before load (the style and a tile) removes it only once.
     act(() => failing.fire('error'));
     expect(remove).toHaveBeenCalledTimes(1);
+    expect(onFail).toHaveBeenCalledTimes(1);
     cleanup();
     await open();
     const map = gl.FakeMap.last!;
     act(() => map.fire('load'));
     act(() => map.fire('error'));
-    expect(screen.queryByRole('img', { name: /Map of Greater Brisbane/ })).toBeNull();
+    expect(onFail).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('group', { name: /Map of Greater Brisbane/ })).toBeTruthy();
   });
 });
 
-describe('the Mapbox map without WebGL', () => {
+describe('the box around the map', () => {
   afterEach(() => {
     cleanup();
     gl.module.Map = gl.FakeMap;
   });
+  const onFailed = vi.fn();
+  beforeEach(() => onFailed.mockReset());
 
-  it('falls back to the drawn map', async () => {
+  const show = () =>
+    render(
+      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
+        <DeliveryMap
+          map={{ token: PUBLIC, style: DEFAULT_MAP_STYLE }}
+          areaName="Greater Brisbane"
+          boundary={[]}
+          point={{ lat: -27.47, lng: 153.02 }}
+          outside={false}
+          accuracy={false}
+          onMove={() => undefined}
+          onFailed={onFailed}
+        >
+          <button type="button">Close</button>
+        </DeliveryMap>
+      </NextIntlClientProvider>,
+    );
+  const close = () => screen.getByRole('button', { name: 'Close' });
+
+  it('keeps the focus on the close button while the map loads and when it is there', async () => {
+    show();
+    expect(screen.getByRole('status').textContent).toBe('Loading map…');
+    const before = close();
+    before.focus();
+    expect(await screen.findByRole('group', { name: /Map of Greater Brisbane/ })).toBeTruthy();
+    expect(close()).toBe(before);
+    expect(document.activeElement).toBe(before);
+    expect(onFailed).not.toHaveBeenCalled();
+  });
+
+  it('says in words that there is no map without WebGL, and the focus stays', async () => {
     gl.module.Map = class {
       constructor() {
         throw new Error('WebGL is not supported');
       }
     } as unknown as typeof gl.FakeMap;
-    render(
-      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <MapboxMap
-          token={PUBLIC}
-          style={DEFAULT_MAP_STYLE}
-          areaName="Greater Brisbane"
-          boundary={[]}
-          bounds={{ north: -27, south: -28, west: 152.5, east: 153.5 }}
-          labels={[]}
-          point={{ lat: -27.47, lng: 153.02 }}
-          outside={false}
-          accuracy={false}
-          onMove={() => undefined}
-        />
-      </NextIntlClientProvider>,
-    );
-    await act(async () => {
-      await Promise.resolve();
-      await Promise.resolve();
-    });
-    // The stub map draws an image of the area.
-    expect(screen.getByRole('img', { name: /Map of Greater Brisbane/ })).toBeTruthy();
-  });
-});
-
-describe('choosing the map', () => {
-  afterEach(() => cleanup());
-  const props = {
-    areaName: 'Greater Brisbane',
-    boundary: [],
-    bounds: { north: -27, south: -28, west: 152.5, east: 153.5 },
-    labels: [],
-    point: { lat: -27.47, lng: 153.02 },
-    outside: false,
-    accuracy: false,
-    onMove: () => undefined,
-  };
-  const show = (map?: { token: string; style: string }) =>
-    render(
-      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <DeliveryMap {...props} map={map} />
-      </NextIntlClientProvider>,
-    );
-
-  it('keeps the drawn map without a map token', () => {
     show();
-    expect(screen.getByRole('img', { name: /Map of Greater Brisbane/ })).toBeTruthy();
+    const before = close();
+    before.focus();
+    expect(
+      await screen.findByText('The map did not load. You can carry on without it.'),
+    ).toBeTruthy();
+    expect(document.activeElement).toBe(before);
+    expect(screen.queryByRole('group', { name: /Map of/ })).toBeNull();
+    expect(onFailed).toHaveBeenCalledTimes(1);
   });
 
-  it('loads the Mapbox map with one, keeping the close button and a status while it loads', async () => {
-    render(
-      <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
-        <DeliveryMap {...props} map={{ token: PUBLIC, style: DEFAULT_MAP_STYLE }}>
-          <button type="button">Close</button>
-        </DeliveryMap>
-      </NextIntlClientProvider>,
-    );
-    expect(screen.getByRole('status').textContent).toBe('Loading map…');
-    expect(screen.getByRole('button', { name: 'Close' })).toBeTruthy();
-    expect(await screen.findByRole('group', { name: /Map of Greater Brisbane/ })).toBeTruthy();
-    expect(screen.queryByRole('img', { name: /Map of Greater Brisbane/ })).toBeNull();
+  it('takes the focus from a zoom button or the pin to those words when the map goes away', async () => {
+    gl.FakeMap.last = undefined;
+    show();
+    await screen.findByRole('group', { name: /Map of/ });
+    await act(() => Promise.resolve());
+    screen.getByRole('button', { name: 'Zoom in' }).focus();
+    act(() => gl.FakeMap.last!.fire('error'));
+    expect(document.activeElement).toBe(screen.getByRole('status'));
   });
 });

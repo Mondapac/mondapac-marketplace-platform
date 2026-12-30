@@ -172,15 +172,3 @@ export function fetchAreaOutline(read: typeof fetch = fetch): Promise<AreaOutlin
 export function forgetAreaOutline(): void {
   pending = undefined;
 }
-
-/** A box a little larger than the outline, so the drawn map shows its edge. */
-export function paddedBounds(bounds: MapBounds): MapBounds {
-  const dy = (bounds.north - bounds.south) * 0.05;
-  const dx = (bounds.east - bounds.west) * 0.05;
-  return {
-    north: bounds.north + dy,
-    south: bounds.south - dy,
-    west: bounds.west - dx,
-    east: bounds.east + dx,
-  };
-}

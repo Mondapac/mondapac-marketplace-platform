@@ -13,8 +13,10 @@ import { StoreProvider, useStore } from '../src/shell/store-context.tsx';
 import { SAMPLE_CHECKOUT } from '../src/storefront/sample-cart.ts';
 import { SAMPLE_DELIVERY_LOCATOR as SOURCE } from '../src/storefront/sample-delivery.ts';
 import type { DeliverTo } from '../src/delivery/deliver-to.ts';
+import { MAP } from './fake-delivery-map.tsx';
 
 const refresh = vi.fn();
+vi.mock('../src/delivery/mapbox-map.tsx', () => import('./fake-delivery-map.tsx'));
 vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
@@ -55,13 +57,14 @@ function LoginProbe() {
 function renderHeader({
   signedIn = false,
   deliverTo = null,
-}: { signedIn?: boolean; deliverTo?: DeliverTo | null } = {}) {
+  map = true,
+}: { signedIn?: boolean; deliverTo?: DeliverTo | null; map?: boolean } = {}) {
   return render(
     <NextIntlClientProvider locale="en" messages={messages} timeZone="UTC">
       <StoreProvider initialDeliverTo={deliverTo}>
         {signedIn ? <SignIn /> : null}
         <Header delivery={{ label: 'Brisbane 4000' }} />
-        <DeliverModal source={SOURCE} />
+        <DeliverModal source={map ? { ...SOURCE, map: MAP } : SOURCE} />
         <LoginProbe />
       </StoreProvider>
     </NextIntlClientProvider>,
@@ -80,6 +83,7 @@ const deliverButton = () => screen.getByRole('button', { name: /^Delivery area/ 
 
 async function openModal() {
   await settle(() => fireEvent.click(deliverButton()));
+  if (document.querySelector('.lmmap')) await screen.findByTestId('map');
   return screen.getByRole('dialog', { name: 'Choose where to deliver' });
 }
 
@@ -158,6 +162,21 @@ describe('Deliver to modal', () => {
     expect(document.activeElement).toBe(dialog.querySelector('.lmx'));
   });
 
+  it('has no map, and no word about one, while none is connected', async () => {
+    narrow = true;
+    renderHeader({ map: false });
+    const dialog = await openModal();
+    expect(dialog.classList.contains('nomap')).toBe(true);
+    expect(dialog.querySelector('.lmmap')).toBeNull();
+    expect(dialog.textContent).not.toMatch(/\bmap\b|\bpin\b/i);
+    // The title row's own close button: the one over the map is not there.
+    expect(document.activeElement).toBe(within(dialog).getByRole('button', { name: 'Close' }));
+    await type('kedron');
+    await settle(() => fireEvent.click(within(dialog).getAllByRole('option')[0]!));
+    await settle(() => fireEvent.click(confirmButton()));
+    expect(deliverButton().textContent).toContain('Kedron 4031');
+  });
+
   it('picks a suggestion with the keyboard and confirms it into the header', async () => {
     renderHeader();
     const dialog = await openModal();
@@ -210,22 +229,20 @@ describe('Deliver to modal', () => {
     expect(summary(dialog).textContent).toContain(
       'We do not deliver here yet. We currently deliver to Greater Brisbane.',
     );
-    expect(dialog.querySelector('.lmpin')?.classList.contains('out')).toBe(true);
+    expect(screen.getByTestId('map').dataset['outside']).toBe('true');
     expect(confirmButton().getAttribute('aria-disabled')).toBe('true');
     await settle(() => fireEvent.click(confirmButton()));
     expect(screen.getByRole('dialog')).not.toBeNull();
     expect(deliverButton().textContent).toContain('Brisbane 4000');
   });
 
-  it('moves the pin with the arrow keys', async () => {
+  it('follows the pin on the map', async () => {
     renderHeader();
     const dialog = await openModal();
-    const pin = within(dialog).getByRole('button', {
-      name: 'Delivery pin. Use arrow keys to move it.',
-    });
-    await settle(() => fireEvent.keyDown(pin, { key: 'ArrowUp' }));
+    const map = screen.getByTestId('map');
+    await settle(() => fireEvent.click(map, { clientX: 1, clientY: 1 }));
     expect(summary(dialog).textContent).toContain('Dropped pin near Brisbane City QLD 4000');
-    for (let i = 0; i < 40; i++) await settle(() => fireEvent.keyDown(pin, { key: 'ArrowUp' }));
+    await settle(() => fireEvent.click(map, { clientX: 1, clientY: 900 }));
     expect(summary(dialog).textContent).toContain('Dropped pin outside Greater Brisbane');
     expect(confirmButton().getAttribute('aria-disabled')).toBe('true');
   });
@@ -243,7 +260,7 @@ describe('Deliver to modal', () => {
     );
     expect(summary(dialog).textContent).toContain('Near Kedron QLD 4031');
     expect(summary(dialog).textContent).toContain('Based on your device location.');
-    expect(dialog.querySelector('.mring')).not.toBeNull();
+    expect(screen.getByTestId('map').dataset['accuracy']).toBe('true');
   });
 
   it('shows the busy state while the device location is found', async () => {

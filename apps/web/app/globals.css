@@ -45,9 +45,8 @@
   --sf-error-line: #e9b9b3;
   /* The verified seal keeps one colour in every palette (CERT-24). */
   --sf-certified: #158651;
-  /* The stubbed map of the Deliver to modal (sample art until a map provider is chosen). */
+  /* The map's box while the map loads, and when it did not load. */
   --sf-map-land: #e8efe9;
-  --sf-map-water: #bcdcec;
   /* Account: the signed-in ring and dot, and the order status badges. */
   --sf-signed-in: #1e9e57;
   --sf-ok-soft: #e2f1e5;
@@ -7922,51 +7921,11 @@ p.csave {
   min-height: 0;
   overflow: hidden;
   background: var(--sf-map-land);
-  touch-action: none;
-  cursor: crosshair;
-}
-.lmmap svg.m {
-  position: absolute;
-  inset: 0;
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-.lmmap .mland {
-  fill: var(--sf-map-land);
-}
-.lmmap .mwater {
-  fill: var(--sf-map-water);
-}
-.lmmap .mroad {
-  fill: none;
-  stroke: var(--sf-white);
-  stroke-width: 5;
-}
-.lmmap .marea {
-  fill: color-mix(in srgb, var(--sf-teal) 12%, transparent);
-  stroke: var(--sf-teal);
-  stroke-width: 2;
-  stroke-dasharray: 6 5;
-}
-.lmmap .mlabel {
-  fill: var(--sf-slate);
-  pointer-events: none;
-}
-.lmmap .marea,
-.lmmap .mring {
-  vector-effect: non-scaling-stroke;
-}
-.lmmap .mring {
-  fill: color-mix(in srgb, var(--sf-teal) 18%, transparent);
-  stroke: var(--sf-teal);
-  stroke-width: 1;
 }
 .lmpin {
-  position: absolute;
   width: 44px;
   height: 44px;
-  margin: -44px 0 0 -22px;
+  margin: 0;
   padding: 0;
   border: 0;
   background: none;
@@ -7975,10 +7934,11 @@ p.csave {
   cursor: grab;
   touch-action: none;
 }
-/* The Mapbox map (ADR-0048): the canvas fills the box; the pin is the same button, placed by the
+/* The Mapbox map (ADR-0048): the canvas fills the box; the pin is our own button, placed by the
    map at its tip (anchor bottom); Mapbox's own logo and attribution stay visible, as its terms ask. */
-.lmmap.gl {
-  cursor: default;
+.lmreal {
+  position: absolute;
+  inset: 0;
 }
 /* Two classes so it outranks Mapbox's own .mapboxgl-map { position: relative }, whose stylesheet
    loads after this one; with one class the box kept a ~50px height and the map showed as a strip. */
@@ -7989,28 +7949,21 @@ p.csave {
   inset: 0;
   direction: ltr;
 }
-.lmpin.gl {
-  position: static;
-  margin: 0;
-}
-/* Above Mapbox's attribution, which sits in the bottom corner (Reza, PR #823). */
-.lmmap.gl .lmlegend {
-  bottom: 40px;
-}
 .lmload {
   position: absolute;
   inset: 0;
   display: grid;
   place-items: center;
   margin: 0;
+  padding: 20px;
   color: var(--sf-slate);
   font-size: calc(13px * var(--fs));
+  text-align: center;
 }
 .lmpin[hidden] {
   display: none;
 }
-.lmpin:disabled,
-.lmmap.still {
+.lmpin:disabled {
   cursor: default;
 }
 .lmpin svg {
@@ -8079,11 +8032,11 @@ p.csave {
 .lmlegend {
   position: absolute;
   inset-inline-end: 12px;
-  bottom: 12px;
+  /* Above Mapbox's attribution, which sits in the bottom corner (Reza, PR #823). */
+  bottom: 40px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 2px;
+  align-items: center;
+  gap: 6px;
   max-width: calc(100% - 24px);
   padding: 6px 10px;
   border-radius: 8px;
@@ -8092,33 +8045,12 @@ p.csave {
   font-size: calc(12px * var(--fs));
   pointer-events: none;
 }
-.lmkey {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-/* The outline's source credit (CC BY): small, under the key. */
-.lmcredit {
-  color: var(--sf-slate);
-  font-size: calc(11px * var(--fs));
-}
 .lmlegend i {
   width: 14px;
   height: 14px;
   border: 2px dashed var(--sf-teal);
   border-radius: 3px;
   background: color-mix(in srgb, var(--sf-teal) 14%, transparent);
-}
-.lmatt {
-  position: absolute;
-  inset-inline-start: 8px;
-  bottom: 6px;
-  padding: 2px 6px;
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--sf-white) 85%, transparent);
-  color: var(--sf-slate);
-  font-size: 11px;
-  pointer-events: none;
 }
 .lmx {
   display: none;
@@ -8158,8 +8090,17 @@ p.csave {
   .lmx:hover {
     background: var(--sf-white);
   }
-  .lmatt {
-    max-width: calc(100% - 150px);
+  /* No map: one line beside the close button, and the rest of the screen for the controls. */
+  .lmw .lmdlg:has(> .lmmap.off) {
+    grid-template-rows: auto minmax(0, 1fr);
+  }
+  .lmmap.off .lmload {
+    position: static;
+    min-height: 60px;
+    padding: 8px 12px;
+    padding-inline-start: 64px;
+    place-items: center start;
+    text-align: start;
   }
 }
 /* A phone held sideways: a shorter map leaves room for the controls (Reza, PR #426). */
@@ -16709,11 +16650,11 @@ button.login {
   grid-template-columns: minmax(0, 400px) minmax(0, 1fr);
   width: min(940px, 100%);
 }
-.adm .lmdlg.nomap {
+.lmw .lmdlg.nomap {
   grid-template-columns: minmax(0, 1fr);
   width: min(480px, 100%);
 }
-.adm .lmdlg.nomap .lmside {
+.lmw .lmdlg.nomap .lmside {
   border-inline-end: 0;
 }
 /* The same line in Deliver to is justified; in this narrow box that leaves wide gaps. */
@@ -16799,11 +16740,11 @@ button.login {
   .adm .lmdlg.find {
     grid-template-rows: 230px minmax(0, 1fr);
   }
-  .adm .lmdlg.nomap {
+  .lmw .lmdlg.nomap {
     grid-template-rows: minmax(0, 1fr);
     width: 100%;
   }
-  .adm .lmdlg.nomap .lmh .iconbtn {
+  .lmw .lmdlg.nomap .lmh .iconbtn {
     display: grid;
   }
   /* The map is a low strip here: the key stands beside the zoom buttons, not over them. */
@@ -16820,7 +16761,7 @@ button.login {
   .adm .lmdlg.find {
     grid-template-rows: 110px minmax(0, 1fr);
   }
-  .adm .lmdlg.nomap {
+  .lmw .lmdlg.nomap {
     grid-template-rows: minmax(0, 1fr);
   }
 }

@@ -97,9 +97,5 @@ export const shots = [
   alex('deliver-to', '/', async (page) => {
     await page.getByRole('banner').getByText('Deliver to').click();
     await page.getByRole('dialog').waitFor();
-    // Without a map key a note about the map lies over the source of the outline.
-    await page.getByText('Map provider and data to be chosen').evaluateAll((notes) => {
-      for (const note of notes) note.style.visibility = 'hidden';
-    });
   }),
 ];
