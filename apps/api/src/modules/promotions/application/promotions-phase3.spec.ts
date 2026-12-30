@@ -420,6 +420,19 @@ describe.each([['AU'], ['ZZ']] as const)('promotions phase 3 types in market %s'
       expect(await buyersRead()).toEqual(['For followers']);
     });
 
+    it('has the same rule for a code, which the cart names back to the buyer', async () => {
+      const code = (text: string) => follower({ type: 'CART_CODE', name: 'Spring', code: text });
+      const create = (text: string) => make(CreateOwnPromotion).execute(seller(), code(text));
+
+      expect(fields(await create('HALAL-CERTIFIED'))).toEqual(['code:claim-term']);
+      const { id: promotionId } = await sellerCreate(code('SPRING10'));
+      p3.nameClaims.broken = true;
+      expect(await create('SUMMER10')).toMatchObject({ error: { code: 'promotions.unavailable' } });
+      // The code never changes, so an edit does not depend on certification.
+      const edit = { ...code('SPRING10'), name: 'Late spring', promotionId };
+      expect((await make(EditOwnPromotion).execute(seller(), edit)).ok).toBe(true);
+    });
+
     it('is the only name checked: buyers never read the others', async () => {
       p3.nameClaims.broken = true;
       const made = await make(CreateOwnPromotion).execute(

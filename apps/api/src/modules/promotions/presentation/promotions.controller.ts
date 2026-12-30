@@ -1221,8 +1221,9 @@ export class SellerPromotionsController {
       'Seller-funded. A new seller (inside the Market new-seller days) and a discount above the ' +
       'Market threshold go to an admin before they apply: the answer is status ' +
       '`PENDING_REVIEW`. Test mode, a special campaign and platform funding are not available ' +
-      'to a seller. Buyers read the name of a STORE_FOLLOWER promotion, so a certification, ' +
-      'religious or diet claim in it is refused (field `name`, code `claim-term`).',
+      'to a seller. Buyers read the name of a STORE_FOLLOWER promotion and any discount code, so ' +
+      'a certification, religious or diet claim in one is refused (field `name` or `code`, code ' +
+      '`claim-term`).',
   })
   @ApiHeader(CSRF)
   @ApiBody({ type: PromotionRequest })
