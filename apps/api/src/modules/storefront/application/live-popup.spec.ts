@@ -71,7 +71,7 @@ describe.each(['AU', 'ZZ'] as const)('the popup engagement may count in market %
   };
   let signUpForms: boolean;
   const read = async (popupId: string = POPUP) => {
-    const guestSignUpForms = { enabledIn: () => signUpForms };
+    const guestSignUpForms = { openIn: () => Promise.resolve(signUpForms) };
     const result = await livePopup(
       { unitOfWork, popups, clock, guestSignUpForms },
       testCallContext(market, 'anonymous'),

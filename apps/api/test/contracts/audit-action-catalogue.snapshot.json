@@ -8281,7 +8281,7 @@
     "before": null,
     "after": {
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
     }
@@ -8293,7 +8293,7 @@
     "actors": ["authenticated"],
     "before": {
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
     },
@@ -8315,7 +8315,7 @@
       "reasonGiven": "boolean",
       "stepUpSessionId": "id",
       "stepUpVerifiedAt": "instant",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "topicOpen": "boolean",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"
@@ -8329,7 +8329,7 @@
     "before": {
       "inForceAnswerId": "optional(id)",
       "letterId": "optional(id)",
-      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points)",
+      "topic": "enumOf(own-registration|unregistered-sellers|tax-invoice|adjustment-document|commission|delivery|platform-discounts|platform-free-delivery|gifts-and-credit|costs|accounting-method|seller-points|guest-sign-up-forms|push-marketing|google-one-tap)",
       "topicOpen": "boolean",
       "verdict": "enumOf(confirmed|must-change)",
       "version": "integer"

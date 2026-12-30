@@ -736,12 +736,10 @@ const identitySchema = z
      * Social sign-in for customers: per provider, the redirect URI registered with the provider
      * (the callback route, `.../identity/customer/social/<provider>/callback`, as the browser
      * reaches it). Absent, or no client credentials on the server: the provider is off.
-     * `google.oneTap` switches Google's One Tap window on for guests (guest sign-up phase 4);
-     * missing means off.
      */
     socialSignIn: z
       .strictObject({
-        google: z.strictObject({ redirectUri: pageUrl, oneTap: z.boolean().optional() }).optional(),
+        google: z.strictObject({ redirectUri: pageUrl }).optional(),
         facebook: z.strictObject({ redirectUri: pageUrl }).optional(),
       })
       .optional(),
@@ -2766,8 +2764,8 @@ const marketSchema = z
      * (staff test accounts); `live` mails every customer who agreed to the kind. More recipients
      * than `approvalAbove` need a second admin. `holdOutBps`: the part of the recipients, in basis
      * points, that gets nothing. `pushMode` (PR 5.5): the same for the phone notifications of
-     * campaigns, off when absent; they need `notifications.customerPush` too. `linkOrigin`: the buyer site the button opens, one of
-     * `mailLayout.linkOrigins`.
+     * campaigns, off when absent; they need the legal topic `push-marketing` too.
+     * `linkOrigin`: the buyer site the button opens, one of `mailLayout.linkOrigins`.
      * `sellerReferral.enabled` (PR 3.5): a shop can invite another shop; off (false or absent) no
      * link, code or terms are offered, and referrals that exist finish on their own terms.
      */
@@ -2813,13 +2811,6 @@ const marketSchema = z
           ),
       })
       .optional(),
-    /**
-     * Sign-up forms for guests (guest sign-up phase 1), owned by `storefront`. Only `enabled: true`
-     * lets one be approved, resumed or shown; without this section, or with false, none is (fail
-     * closed). Turn it on after bot control, the hourly cap of code mails and the Privacy and Cookie
-     * policy texts are ready (docs/modules/storefront/storefront.md, "Guest sign-up PR 1.3").
-     */
-    guestSignUpForms: z.strictObject({ enabled: z.boolean() }).optional(),
     /**
      * Tax settings, owned by `tax`: the built-in strategy, used while an admin has not activated a
      * strategy of their own. `categoryRatesBps`: the rate of each tax category of
@@ -2932,11 +2923,6 @@ const marketSchema = z
          * already chose are respected either way.
          */
         emailKinds: z.strictObject({ enabled: z.boolean() }).optional(),
-        /**
-         * Whether a customer can turn marketing notifications on for a phone or computer (marketing
-         * plan PR 5.5). Off or absent: no device is added; turning one off always works.
-         */
-        customerPush: z.strictObject({ enabled: z.boolean() }).optional(),
         /**
          * The daily quiet hours of every marketing mail (marketing plan PR 5.3), `HH:mm` in the
          * Market's time zone; the window may pass midnight. No marketing mail leaves from

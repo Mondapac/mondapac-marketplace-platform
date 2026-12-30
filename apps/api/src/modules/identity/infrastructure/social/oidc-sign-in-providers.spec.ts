@@ -46,11 +46,11 @@ const clock = { now: () => NOW };
 const nowSeconds = NOW.epochMilliseconds / 1000;
 
 /** The test Markets, with Google sign-in configured for AU only, or for both with `zz`. */
-function registry(oneTap?: boolean, zz = false): MarketRegistry {
+function registry(zz = false): MarketRegistry {
   const configs = new Map<MarketId, MarketConfig>(
     loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS),
   );
-  const google = { redirectUri: REDIRECT, ...(oneTap === undefined ? {} : { oneTap }) };
+  const google = { redirectUri: REDIRECT };
   for (const { marketId } of [AU, ZZ]) {
     const config = configs.get(marketId)!;
     const on = marketId === AU.marketId || zz;
@@ -299,7 +299,7 @@ describe('OidcSignInProviders (Google One Tap)', () => {
     ...change,
   });
   /** Google with its key set; the token endpoint answers `idTokenOfCode`. */
-  const providersOf = (idTokenOfCode = '', markets = registry(true)) => {
+  const providersOf = (idTokenOfCode = '', markets = registry()) => {
     const urls: string[] = [];
     const fetchImpl: FetchLike = (url) => {
       urls.push(url);
@@ -312,13 +312,14 @@ describe('OidcSignInProviders (Google One Tap)', () => {
   const verify = (token: string) =>
     providersOf().providers.verifyCredential(AU, 'google', token, nonce);
 
-  it('gives the client id only with the keys, the redirect URI and the Market switch', () => {
-    const clientId = (markets: MarketRegistry, client: Client | null = CLIENT) =>
-      new OidcSignInProviders(markets, connectionsOf(client), clock).oneTapClientId(AU, 'google');
-    expect(clientId(registry(true))).toBe(CLIENT.clientId);
-    expect(clientId(registry(false))).toBeNull();
-    expect(clientId(registry())).toBeNull();
-    expect(clientId(registry(true), null)).toBeNull();
+  it('gives the client id only with the keys, the redirect URI and for Google', () => {
+    const clientId = (client: Client | null) =>
+      new OidcSignInProviders(registry(), connectionsOf(client), clock).oneTapClientId(
+        AU,
+        'google',
+      );
+    expect(clientId(CLIENT)).toBe(CLIENT.clientId);
+    expect(clientId(null)).toBeNull();
     const { providers } = providersOf();
     expect(providers.oneTapClientId(ZZ, 'google')).toBeNull();
     expect(providers.oneTapClientId(AU, 'facebook')).toBeNull();
@@ -338,9 +339,9 @@ describe('OidcSignInProviders (Google One Tap)', () => {
     expect(urls).not.toContain(GOOGLE_OIDC.tokenEndpoint);
   });
 
-  it('refuses every credential while the switch is off', async () => {
-    const { providers, urls } = providersOf('', registry(false));
-    const result = await providers.verifyCredential(AU, 'google', idToken(claims()), nonce);
+  it('refuses every credential in a Market without Google sign-in', async () => {
+    const { providers, urls } = providersOf();
+    const result = await providers.verifyCredential(ZZ, 'google', idToken(claims()), nonce);
     expect(result.ok).toBe(false);
     expect(urls).toEqual([]);
   });
@@ -413,7 +414,7 @@ describe('OidcSignInProviders (Google One Tap)', () => {
     let up = false;
     let fetches = 0;
     const providers = new OidcSignInProviders(
-      registry(true),
+      registry(),
       connectionsOf(CLIENT),
       { now: () => now },
       () => {
@@ -443,7 +444,7 @@ describe('OidcSignInProviders (Google One Tap)', () => {
   });
 
   it('answers unavailable while the key set cannot be read', async () => {
-    const down = new OidcSignInProviders(registry(true), connectionsOf(CLIENT), clock, () =>
+    const down = new OidcSignInProviders(registry(), connectionsOf(CLIENT), clock, () =>
       Promise.reject(new Error('ECONNRESET')),
     );
     expect(await down.verifyCredential(AU, 'google', idToken(claims()), nonce)).toEqual({

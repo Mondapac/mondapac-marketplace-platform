@@ -104,8 +104,8 @@ export interface SignInProviders {
     flow: SignInProviderFlow,
   ): Promise<Result<ProviderIdentity, ProviderExchangeFailure>>;
   /**
-   * The public client id for the provider's One Tap window, or null: the provider is not configured,
-   * has no such window, or the Market does not switch it on (`oneTap`; missing means off).
+   * The public client id for the provider's One Tap window, or null: the provider is not configured
+   * or has no such window. Whether it may open is asked apart (legal topic `google-one-tap`).
    */
   oneTapClientId(market: MarketContext, provider: SignInProviderName): string | null;
   /**

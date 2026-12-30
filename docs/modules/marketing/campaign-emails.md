@@ -40,7 +40,7 @@ page holds for it, but:
 - **The sample** is an email with the texts and the page.
 - **Sent** by notifications through `CAMPAIGN_PUSH_REGISTRY`; rules in
   [customer-push.md](../notifications/customer-push.md). `sender-unconfigured` means that this server
-  has no Web Push key or the Market's `notifications.customerPush` is off.
+  has no Web Push key or the legal topic `push-marketing` (Adviser answers) is closed.
 
 `pushMode` stays `off` until **every** API and worker node runs this version: an older one takes a
 notification for an email. Then `test`, and before `live` the switch on the buyer site and a try with real phones of staff

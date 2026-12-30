@@ -1,7 +1,7 @@
 ---
 title: Take the pictures
 description: How to make the pictures of the guides, always with the same sample data.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
 sources:
   - apps/docs/pictures/*
 ---
