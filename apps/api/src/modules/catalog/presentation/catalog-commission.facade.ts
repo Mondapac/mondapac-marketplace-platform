@@ -1,5 +1,6 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
 import type { CommissionCategoriesQuery } from '../application/use-cases/commission-categories.use-case';
+import type { CommissionOffersQuery } from '../application/use-cases/commission-offers.use-case';
 import type { OfferCategoryPathsQuery } from '../application/use-cases/offer-category-paths.use-case';
 import type { CatalogCommissionFacade } from '../contracts/catalog-commission.facade';
 
@@ -8,6 +9,7 @@ export class CatalogCommissionFacadeImplementation implements CatalogCommissionF
   constructor(
     private readonly paths: OfferCategoryPathsQuery,
     private readonly categories: CommissionCategoriesQuery,
+    private readonly offers: CommissionOffersQuery,
   ) {}
 
   offerCategoryPaths(context: CallContext, offerIds: readonly Id<'Offer'>[]) {
@@ -16,5 +18,9 @@ export class CatalogCommissionFacadeImplementation implements CatalogCommissionF
 
   commissionCategories(context: CallContext) {
     return this.categories.execute(context, {});
+  }
+
+  commissionOffers(context: CallContext, after: Id<'Offer'> | null) {
+    return this.offers.execute(context, { after });
   }
 }

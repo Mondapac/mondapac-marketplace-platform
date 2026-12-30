@@ -19,6 +19,7 @@ import { ConfigCommissionPolicy } from '../../src/modules/commission-payouts/inf
 import { ConfigPayoutTermsPolicy } from '../../src/modules/commission-payouts/infrastructure/config-payout-terms-policy';
 import { PrismaCategoryDifferenceRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-category-difference.repository';
 import { PrismaMarketCommissionRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-market-commission.repository';
+import { PrismaOfferCategoryRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-offer-category.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -113,6 +114,7 @@ describe.each(TEST_MARKETS)('category differences in market %s (database)', (cod
     deps = {
       ...{ policy, sellerSettings, differences, categories, ids, clock },
       unitOfWork: db.unitOfWork,
+      offerCategories: new PrismaOfferCategoryRepository(db.service),
       versions: numbers,
       marketCommission: new MarketCommissionReader(policy, numbers),
       terms: new PayoutTermsResolver(new ConfigPayoutTermsPolicy(markets), numbers, sellerSettings),

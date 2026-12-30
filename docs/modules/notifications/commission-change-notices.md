@@ -18,6 +18,9 @@
 - **One category** (PR 8): `seller.category-commission-changed` with the category's names, and the rate before and after, to approved sellers
   without a rate of their own now and at the start, also when they sell nothing in it today. Mails: `notifications.seller-category-commission-change` and `-kept`. A name longer
   than 160 characters keeps its end in the panel.
+- **Moved products:** `seller.moved-products-commission-changed` with how many, the new category, the rate before and after, and the day, only to the
+  seller whose products were moved to a category with a higher commission. Mails: `notifications.seller-moved-products-commission-change` and `-kept`.
+  A lower commission is not told. When another move takes its place, only that one is told.
 - **General rate while categories differ:** its mail says "(different in some categories)" after the rates. When a seller's own rate
   begins or ends at the same general number, the panel says that the commission changes in some categories.
 - **Panel notice:** `seller.commission-rate-changed` and `seller.exclusive-commission-changed`, listed to members who hold

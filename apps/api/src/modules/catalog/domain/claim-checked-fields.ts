@@ -782,6 +782,8 @@ export const CONTENT_TYPE_CLASSIFICATION: Readonly<
   OfferReviewQueueFailure: { noCustomerText: 'a failure code of the queue read: no text' },
   CatalogSellerOffersFacade: { noCustomerText: 'a facade interface of counts per seller: no text' },
   CatalogCommissionFacade: { noCustomerText: 'interface of methods' },
+  CommissionOffer: { noCustomerText: 'ids and a flag for the commission job: no text' },
+  CommissionOffersPage: { noCustomerText: 'a page of ids for the commission job: no text' },
   CommissionCategory: {
     noCustomerText:
       'read copy for the commission settings: ids and the published CategoryName, already claim-checked when written',

@@ -56,7 +56,7 @@ const RATE: CommissionAnnouncement = {
   after: { rateBps: 1650 },
   startsAt: Temporal.Instant.from('2027-02-28T14:00:00Z'),
   timeZone: 'Australia/Brisbane',
-  category: null,
+  ...{ category: null, moved: null },
   byCategory: { before: false, after: false },
 };
 const RULE: CommissionAnnouncement = {
@@ -304,6 +304,33 @@ describe.each(TEST_MARKETS)('what sellers of market %s hear about the commission
     expect((params as { category: string }).category).toMatch(/^….*> Dates$/);
     expect(parseNoticeParams(kind, params)).toEqual(params);
     expect(Buffer.byteLength(JSON.stringify(params))).toBeLessThan(1024);
+  });
+
+  it('tells one seller of products that were moved, in the panel and by mail', async () => {
+    const moved = { from: 'Pantry > Dates', to: 'Pantry > Sweets', products: 3 };
+    announced = [{ ...RATE, setting: 'category-move', sellerId: ANNA, moved }];
+    await run();
+    expect(told()).toEqual([ANNA]);
+    const [notice] = notices;
+    expect(notice).toMatchObject({
+      kind: 'seller.moved-products-commission-changed',
+      params: {
+        ...{ moment: 'scheduled', fromBps: 1500, toBps: 1650, startsOn: 20270301 },
+        ...{ products: 3, category: 'Pantry > Sweets' },
+      },
+    });
+    expect(parseNoticeParams(notice!.kind, notice!.params)).toEqual(notice!.params);
+    expect(mails[0]!.subject).toMatch(/^Commission for some of your products changes on /);
+    expect(mails[0]!.text.replaceAll('\u00a0', ' ')).toMatch(
+      /We moved 3 of your products from Pantry > Dates to Pantry > Sweets\. .* goes from 15\s?% to 16[.,]5\s?%/,
+    );
+
+    announced = [{ ...announced[0]!, moment: 'cancelled' }];
+    await run();
+    expect(mails).toHaveLength(2);
+    expect(mails[1]!.text.replaceAll('\u00a0', ' ')).toMatch(
+      /commission on 3 of your products in Pantry > Dates does not change on .* It stays 15\s?%/,
+    );
   });
 
   it('says that a general rate is another one in some categories', async () => {

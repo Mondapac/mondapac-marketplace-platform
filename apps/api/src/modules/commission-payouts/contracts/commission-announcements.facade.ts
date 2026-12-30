@@ -14,10 +14,11 @@ import type { SELLER_RATE_SETTING } from '../domain/seller-setting';
 /** What a change is told apart by when it is asked whom it reaches. */
 export interface AnnouncedChange {
   /**
-   * `commission-rate`: one seller's own rate; `category-difference`: the commission in one category. Both
-   * with a value of the form of the general rate.
+   * `commission-rate`: one seller's own rate; `category-difference`: the commission in one category;
+   * `category-move`: of one seller's products that were moved to another category. Each with a value of the form of the general rate.
    */
-  readonly setting: MarketCommissionSetting | typeof SELLER_RATE_SETTING | 'category-difference';
+  readonly setting:
+    MarketCommissionSetting | typeof SELLER_RATE_SETTING | 'category-difference' | 'category-move';
   readonly startsAt: Temporal.Instant;
 }
 
@@ -27,7 +28,10 @@ export interface AnnouncedChange {
  */
 export interface CommissionAnnouncement extends AnnouncedChange {
   readonly versionId:
-    Id<'MarketCommissionVersion'> | Id<'SellerSettingVersion'> | Id<'CategoryDifferenceVersion'>;
+    | Id<'MarketCommissionVersion'>
+    | Id<'SellerSettingVersion'>
+    | Id<'CategoryDifferenceVersion'>
+    | Id<'CategoryMove'>;
   /** The one seller it is for; null: every seller the Market's value reaches. */
   readonly sellerId: Id<'Seller'> | null;
   /**
@@ -44,6 +48,12 @@ export interface CommissionAnnouncement extends AnnouncedChange {
   } | null;
   /** The category a `category-difference` is for, with the names from the root to it; else null. */
   readonly category: { readonly id: Id<'Category'>; readonly path: string } | null;
+  /** The products a `category-move` is for: how many, and the names of where they were and are; else null. */
+  readonly moved: {
+    readonly from: string;
+    readonly to: string;
+    readonly products: number;
+  } | null;
   /** Whether the value is a general rate that is another one in some categories. */
   readonly byCategory: { readonly before: boolean; readonly after: boolean };
   /** The Market's currency, of a payout minimum. */

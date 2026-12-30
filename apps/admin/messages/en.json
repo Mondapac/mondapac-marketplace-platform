@@ -22247,6 +22247,11 @@
     }
   },
   "categories": {
+    "commission-effect": {
+      "higher": "Commission on these products goes from {before} to {after}. Sellers without a rate of their own get an email, and pay the higher rate for orders placed at least 30 days after the move. Until then they pay {before}.",
+      "lower": "Commission on these products goes from {before} to {after} for new orders, as soon as they move. Sellers with a rate of their own keep it.",
+      "unknown": "We couldn't check whether the commission changes. If it goes up, sellers without a rate of their own get an email and pay the higher rate at least 30 days after the move."
+    },
     "page": {
       "page-name": "Category page",
       "tab": {

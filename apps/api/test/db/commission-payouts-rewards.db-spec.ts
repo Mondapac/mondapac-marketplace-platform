@@ -33,6 +33,7 @@ import { PrismaCommissionDocumentRepository } from '../../src/modules/commission
 import { PrismaCommissionRewardRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-commission-reward.repository';
 import { PrismaMoneyBooksReader } from '../../src/modules/commission-payouts/infrastructure/prisma-money-books.reader';
 import { PrismaLedgerReportReader } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger-report.reader';
+import { PrismaOfferCategoryRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-offer-category.repository';
 import { PrismaSellerSettingRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-seller-setting.repository';
 import { PrismaLedgerRepository } from '../../src/modules/commission-payouts/infrastructure/prisma-ledger.repository';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
@@ -107,6 +108,7 @@ describe.each(TEST_MARKETS)('commission rewards in market %s (database)', (code)
         new PrismaMarketCommissionRepository(db.service),
       ),
       sellerSettings: new PrismaSellerSettingRepository(db.service),
+      offerCategories: new PrismaOfferCategoryRepository(db.service),
       rewards,
       ledger,
       documents: new PrismaCommissionDocumentRepository(db.service),

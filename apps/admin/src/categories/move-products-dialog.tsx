@@ -6,6 +6,7 @@ import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 're
 import { callApi } from '../api/client.ts';
 import { useApprovalAction, useSentForApproval } from '../shared/review-note.tsx';
 import { CategoryProblemBanner } from './category-problem.tsx';
+import { CommissionEffect } from './commission-effect.tsx';
 import {
   MAX_MISSES,
   POLL_MS,
@@ -413,6 +414,9 @@ export function MoveProductsDialog({
                     ? t('count-to', { n: count.products, name, target: targetPath })
                     : t('count-at-least-to', { n: count.products, name, target: targetPath })}
               </p>
+            )}
+            {target === null || noProducts ? null : (
+              <CommissionEffect from={categoryId} to={target} />
             )}
           </section>
           <TextAreaField

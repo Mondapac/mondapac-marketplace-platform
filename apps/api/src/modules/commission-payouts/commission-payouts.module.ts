@@ -241,6 +241,9 @@ import { PreviewMarketCommission } from './application/use-cases/preview-market-
 import { ScheduleMarketCommission } from './application/use-cases/schedule-market-commission.use-case';
 import { CancelMarketCommission } from './application/use-cases/cancel-market-commission.use-case';
 import { RecordMarketCommissionStarts } from './application/use-cases/record-market-commission-starts.use-case';
+import { FollowCategoryMoves } from './application/use-cases/follow-category-moves.use-case';
+import { OFFER_CATEGORY_REPOSITORY } from './application/ports/offer-category.repository';
+import { categoryMovesJob } from './presentation/jobs/category-moves.job';
 import { DueCommissionAnnouncements } from './application/use-cases/due-commission-announcements.use-case';
 import { UntouchedSellers } from './application/use-cases/untouched-sellers.use-case';
 import { PreviewSellerSetting } from './application/use-cases/preview-seller-setting.use-case';
@@ -361,6 +364,7 @@ const PORTS: readonly [keyof CommissionPayoutsDependencies, InjectionToken][] = 
   ['policy', COMMISSION_POLICY],
   ['marketCommission', MARKET_COMMISSION_READER],
   ['categories', COMMISSION_CATEGORIES],
+  ['offerCategories', OFFER_CATEGORY_REPOSITORY],
   ['commissionTax', COMMISSION_TAX_RULES],
   ['sellerSettings', SELLER_SETTING_REPOSITORY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -819,6 +823,7 @@ const MARKET_COMMISSION_PORTS: readonly [
   ['marketCommission', MARKET_COMMISSION_READER],
   ['differences', CATEGORY_DIFFERENCE_REPOSITORY],
   ['categories', COMMISSION_CATEGORIES],
+  ['offerCategories', OFFER_CATEGORY_REPOSITORY],
   ['policy', COMMISSION_POLICY],
   ['payoutTerms', PAYOUT_TERMS_POLICY],
   ['terms', PAYOUT_TERMS_RESOLVER],
@@ -1219,6 +1224,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       ScheduleCategoryDifference,
       CancelCategoryDifference,
       RecordMarketCommissionStarts,
+      FollowCategoryMoves,
       DueCommissionAnnouncements,
       UntouchedSellers,
     ].map((type) => marketCommissionProvider(type as MarketCommissionUseCaseClass<unknown>)),
@@ -1356,11 +1362,17 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // transfers (every 5 minutes), once per Market under the scheduler's advisory lock.
     registerJobsFrom(
       'commission-payouts',
-      [RunPayouts, ReconcileInstructions, RecordMarketCommissionStarts],
-      (run: RunPayouts, reconcile: ReconcileInstructions, starts: RecordMarketCommissionStarts) => [
+      [RunPayouts, ReconcileInstructions, RecordMarketCommissionStarts, FollowCategoryMoves],
+      (
+        run: RunPayouts,
+        reconcile: ReconcileInstructions,
+        starts: RecordMarketCommissionStarts,
+        moves: FollowCategoryMoves,
+      ) => [
         payoutRunJob(run),
         reconcileInstructionsJob(reconcile),
         marketCommissionStartsJob(starts),
+        categoryMovesJob(moves),
       ],
     ),
     // Tax 3.5: the commission invoices and their notes, once a minute per Market.

@@ -29,6 +29,7 @@ import {
   CERTIFICATE_EXPIRING,
   COMMISSION_RATE_CHANGED,
   DISPUTE_DEADLINE_CHANGED,
+  MOVED_PRODUCTS_COMMISSION_CHANGED,
   PAYOUT_SETTING_CHANGED,
   EXCLUSIVE_COMMISSION_CHANGED,
   IMAGE_TAKEN_DOWN,
@@ -127,6 +128,7 @@ function lookOf(notice: ListedNotice): Look {
       return { icon: 'key', tone: 'neutral', category: 'account' };
     case COMMISSION_RATE_CHANGED:
     case CATEGORY_COMMISSION_CHANGED:
+    case MOVED_PRODUCTS_COMMISSION_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
     case PAYOUT_SETTING_CHANGED:
       return {
@@ -191,6 +193,7 @@ function hrefOf(notice: ListedNotice): string | null {
       return '/products';
     case COMMISSION_RATE_CHANGED:
     case CATEGORY_COMMISSION_CHANGED:
+    case MOVED_PRODUCTS_COMMISSION_CHANGED:
     case EXCLUSIVE_COMMISSION_CHANGED:
     case DISPUTE_DEADLINE_CHANGED:
     case PAYOUT_SETTING_CHANGED:
@@ -352,6 +355,16 @@ export function SellerNotifications({
         return t.rich('kind.brand-proposal-decided', { strong, outcome: key(p.outcome) });
       case BRAND_PROPOSAL_REOPENED:
         return t.rich('kind.brand-proposal-reopened', { strong });
+      case MOVED_PRODUCTS_COMMISSION_CHANGED:
+        return t.rich('kind.moved-products-commission-changed', {
+          strong,
+          moment: key(p.moment),
+          day: dayOf(p.startsOn),
+          count: p.products ?? 0,
+          category: isolate(p.category ?? '', locale),
+          from: percent(p.fromBps),
+          to: percent(p.toBps),
+        });
       case CATEGORY_COMMISSION_CHANGED:
         return t.rich('kind.category-commission-changed', {
           strong,

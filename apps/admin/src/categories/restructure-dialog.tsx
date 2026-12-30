@@ -7,6 +7,7 @@ import { callApi } from '../api/client.ts';
 import { useApprovalAction, useSentForApproval, useSentForReview } from '../shared/review-note.tsx';
 import { restructureBlockerOf } from './category-errors.ts';
 import { CategoryProblemBanner } from './category-problem.tsx';
+import { CommissionEffect } from './commission-effect.tsx';
 import { useCloseGuard } from './close-guard.tsx';
 import {
   TOP,
@@ -534,6 +535,15 @@ export function RestructureDialog({
               {t('impact-title')}
             </h3>
             <WhatWillChange state={impact} />
+            {picks &&
+            target !== null &&
+            !(impact.kind === 'ready' && impact.body.complete && impact.body.products === 0) ? (
+              <CommissionEffect
+                from={body.category.id}
+                to={target === TOP ? null : target}
+                keepsOwn={kind === 'move'}
+              />
+            ) : null}
             {tax === undefined ? null : (
               <TaxWillChange
                 effect={tax}

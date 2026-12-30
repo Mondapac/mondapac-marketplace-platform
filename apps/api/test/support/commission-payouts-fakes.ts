@@ -2,9 +2,15 @@ import type {
   CategoryDifferences,
   CategoryPath,
 } from '../../src/modules/commission-payouts/domain/category-difference';
+import type { OfferCategoryRepository } from '../../src/modules/commission-payouts/application/ports/offer-category.repository';
+import type {
+  CategoryMove,
+  OfferCategory,
+} from '../../src/modules/commission-payouts/domain/offer-category';
 import type {
   CommissionCategories,
   CommissionCategoryNode,
+  CommissionOffer,
 } from '../../src/modules/commission-payouts/application/ports/commission-categories';
 import type {
   MarketCommissionRepository,
@@ -661,10 +667,71 @@ export class MemoryMarketCommission implements Pick<
   }
 }
 
+/** What Offers pay by, and the changes sellers were told of, for one Market. */
+export class MemoryOfferCategories implements OfferCategoryRepository {
+  readonly rows = new Map<Id<'Offer'>, OfferCategory>();
+  moves: CategoryMove[] = [];
+
+  of(_market: MarketContext, offerIds: readonly Id<'Offer'>[]) {
+    return Promise.resolve(new Map([...this.rows].filter(([id]) => offerIds.includes(id))));
+  }
+  between(_market: MarketContext, after: Id<'Offer'> | null, upTo: Id<'Offer'> | null) {
+    return Promise.resolve(
+      [...this.rows.keys()].filter(
+        (id) => (after === null || id > after) && (upTo === null || id <= upTo),
+      ),
+    );
+  }
+  replace(_market: MarketContext, offers: readonly OfferCategory[]) {
+    for (const offer of offers) this.rows.set(offer.offerId, offer);
+    return Promise.resolve();
+  }
+  remove(_market: MarketContext, offerIds: readonly Id<'Offer'>[]) {
+    for (const id of offerIds) this.rows.delete(id);
+    return Promise.resolve();
+  }
+  clear() {
+    const { size } = this.rows;
+    this.rows.clear();
+    return Promise.resolve(size);
+  }
+  addMove(_market: MarketContext, move: CategoryMove) {
+    this.moves.push(move);
+    return Promise.resolve();
+  }
+  withoutOffers(_market: MarketContext, after: Temporal.Instant) {
+    const waited = new Set([...this.rows.values()].map(({ move }) => move?.id));
+    return Promise.resolve(
+      this.moves
+        .filter(({ id, startsAt, cancelled }) => {
+          const waits = Temporal.Instant.compare(startsAt, after) > 0;
+          return waits && cancelled === null && !waited.has(id);
+        })
+        .map(({ id, beforeBps, products }) => ({ id, beforeBps, products })),
+    );
+  }
+  cancelMove(
+    _market: MarketContext,
+    id: Id<'CategoryMove'>,
+    cancelled: NonNullable<CategoryMove['cancelled']>,
+  ) {
+    this.moves = this.moves.map((move) => (move.id === id ? { ...move, cancelled } : move));
+    return Promise.resolve();
+  }
+  waitingMoves(_market: MarketContext, after: Temporal.Instant) {
+    return Promise.resolve(
+      this.moves.filter(({ startsAt }) => Temporal.Instant.compare(startsAt, after) > 0),
+    );
+  }
+}
+
 /** The categories of each Offer, nearest first, and the whole tree; `down`: catalog cannot answer. */
 export class FakeCommissionCategories implements CommissionCategories {
   readonly paths = new Map<Id<'Offer'>, CategoryPath>();
   nodes: readonly CommissionCategoryNode[] = [];
+  /** The Offers of the Market as the job reads them, with `pageSize` on a page. */
+  offers: CommissionOffer[] = [];
+  pageSize = 200;
   down = false;
   /** The Offers of each call. */
   readonly asked: (readonly Id<'Offer'>[])[] = [];
@@ -679,6 +746,17 @@ export class FakeCommissionCategories implements CommissionCategories {
   all() {
     if (this.down) return Promise.reject(new Error('catalog down'));
     return Promise.resolve(this.nodes);
+  }
+  offersAfter(_context: CallContext, after: Id<'Offer'> | null) {
+    if (this.down) return Promise.reject(new Error('catalog down'));
+    const rest = this.offers
+      .filter(({ offerId }) => after === null || offerId > after)
+      .sort((a, b) => (a.offerId < b.offerId ? -1 : 1));
+    const offers = rest.slice(0, this.pageSize);
+    return Promise.resolve({
+      offers,
+      next: rest.length > this.pageSize ? offers.at(-1)!.offerId : null,
+    });
   }
 }
 
@@ -697,5 +775,6 @@ export function payoutStores(policy: PayoutTermsPolicy) {
     outbox: new RecordingCpOutbox(),
     stepUp: new AllowingStepUp(),
     categories: new FakeCommissionCategories(),
+    offerCategories: new MemoryOfferCategories(),
   };
 }

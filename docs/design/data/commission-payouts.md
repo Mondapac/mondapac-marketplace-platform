@@ -484,10 +484,24 @@ One row per decision about a Market's commission value. Nothing here is in force
   (class 1717, named statement `commission-payouts.lock-category-differences`), then reads. A cancel (one conditional update) and a
   start (one row per version) need none.
 - Every checkout reads all uncancelled versions of the Market. That is a row per decision, tens in a year; look again near 2,000.
+
 - `ordering.order_lines.commission_category_difference_bps` and `ledger_entries.category_difference_bps`: the points inside the frozen rate. Null: none
   counted, as on every row of before. Only on a line with a rate, and on `commission` rows.
 - The migration adds the two columns last: checkouts wait only for that. The migration back drops both and the tables; it is
   refused once a difference was decided.
+
+### 3.18.2 `offer_categories`, `category_moves` (domain 4.21; migration 20261225194200)
+- `offer_categories`: one row per Offer of the Market while a category has a difference, else none. `path` (category ids, nearest first) with `names` beside it: a
+  category that was merged or archived has no name left when the mail is written. `move_id` with `moved_path`: the change that waits, and where to. Ids of
+  `catalog`, no foreign key. A changed row is deleted and inserted: the application has no UPDATE on it.
+  `category_since`: the product's revision that brought it into its category, as last seen; a later one is a new choice.
+- `category_moves`: one row per change a seller is told of, with the points before and after at its start. CHECK: `starts_at` at least 720 hours after
+  `created_at`. A trigger lets a row only be cancelled, once; `cancelled_told` true means every product went back, and the seller hears of it. Rows are kept as the proof of the notice.
+- Reads: checkout by the primary key (`market_id`, `offer_id`) of the cart; the job by ranges of it; the notices by (`market_id`, `starts_at`). (`market_id`,
+  `move_id`) finds the changes nobody waits for. One job writes; each of its units takes the lock of 3.18.1 and looks again,
+  because a long run may overlap the next one.
+- Size: one small row per Offer. The job reads all Offers twice an hour, 200 at a time; look again near 200,000 Offers.
+- The migration back is refused while a seller who was told waits for a start.
 
 ### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
 
