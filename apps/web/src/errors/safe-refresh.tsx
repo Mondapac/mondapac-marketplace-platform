@@ -26,7 +26,13 @@ export function SafeRefresh({ children }: { readonly children: ReactNode }) {
       }}
     >
       {/* Always there and before the page: a screen reader hears the notice arrive, and Tab finds it. */}
-      <div role="status" className="er-old">
+      <div
+        role="status"
+        className="er-old"
+        onFocus={({ currentTarget, relatedTarget }) => {
+          if (relatedTarget && !currentTarget.contains(relatedTarget)) from.current = relatedTarget;
+        }}
+      >
         {held ? (
           <div className="er-ban">
             <Icon name="warn" />

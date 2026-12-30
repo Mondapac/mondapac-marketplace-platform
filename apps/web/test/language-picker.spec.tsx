@@ -10,6 +10,11 @@ vi.mock('next/navigation', () => ({
   usePathname: () => '/',
   useSearchParams: () => new URLSearchParams(),
 }));
+const old = vi.hoisted(() => ({ held: false }));
+vi.mock('@mondapac/ui/safe-refresh', async (original) => ({
+  ...(await original<object>()),
+  isRefreshHeld: () => old.held,
+}));
 vi.mock('../src/account/customer-api.ts', async (original) => ({
   ...(await original<object>()),
   saveLanguage: vi.fn(),
@@ -51,6 +56,7 @@ const row = (name: RegExp) => within(list()).getByRole('button', { name });
 
 beforeEach(() => {
   vi.clearAllMocks();
+  old.held = false;
   keep.mockReturnValue(true);
   save.mockResolvedValue({ kind: 'ok', value: true });
 });
@@ -116,6 +122,17 @@ describe('the language picker of the header', () => {
     expect(save).not.toHaveBeenCalled();
     view.rerender(tree('fa'));
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Site language' })).toBeNull());
+  });
+
+  it('keeps the choice, with no failure, when an old tab could not read the page again', async () => {
+    old.held = true;
+    render(tree());
+    fireEvent.click(button());
+    fireEvent.click(row(/Persian/u));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Site language' })).toBeNull());
+    expect(nav.refresh).toHaveBeenCalledTimes(1);
+    expect(keep.mock.calls).toEqual([['fa', 'en']]);
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('saves a signed-in choice on the account, English as no choice, and marks the row busy', async () => {

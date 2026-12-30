@@ -18,6 +18,8 @@ const TIMEOUT_MS = 3_000;
 const ASK_AGAIN_MS = 10_000;
 /** A page that refreshes by a timer does not repeat the notice each time; a press always shows it. */
 const NOTICE_GAP_MS = 60_000;
+/** A refresh this soon after a click (a key press on a button or in a form clicks too) is the reader's own. */
+const PRESS_MS = 5_000;
 
 type Build = 'same' | 'other' | 'unknown';
 
@@ -27,6 +29,8 @@ async function serverBuild(buildId: string): Promise<Build> {
       cache: 'no-store',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
+    // This build has the path, so a server without it runs another one (an older release put back).
+    if (answer.status === 404) return 'other';
     if (!answer.ok) return 'unknown';
     return (await answer.text()) === buildId ? 'same' : 'other';
   } catch {
@@ -68,10 +72,20 @@ export function SafeRefresh<Router extends { refresh: () => void }>({
     latest.current = onHeld;
   });
   useEffect(() => noteTypedText(), []);
+  const pressedAt = useRef(-Infinity);
+  useEffect(() => {
+    const press = () => {
+      pressedAt.current = Date.now();
+    };
+    document.addEventListener('click', press, true);
+    return () => document.removeEventListener('click', press, true);
+  }, []);
   const { safe, stop } = useMemo(() => {
     let toldAt = -Infinity;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let stops = 0;
     const stop = () => {
+      stops += 1;
       clearTimeout(timer);
       window.removeEventListener('online', askAgain);
       held = false;
@@ -81,8 +95,11 @@ export function SafeRefresh<Router extends { refresh: () => void }>({
       startTransition(() => router?.refresh());
     };
     const ask = async () => {
+      const before = stops;
       const build = await serverBuild(buildId);
       if (build === 'same') return run();
+      // Refreshed or gone while it asked: nothing waits any more.
+      if (stops !== before) return;
       held = true;
       clearTimeout(timer);
       if (build === 'unknown') {
@@ -91,7 +108,7 @@ export function SafeRefresh<Router extends { refresh: () => void }>({
         return;
       }
       window.removeEventListener('online', askAgain);
-      const pressed = navigator.userActivation?.isActive === true;
+      const pressed = Date.now() - pressedAt.current < PRESS_MS;
       if (!pressed && Date.now() - toldAt < NOTICE_GAP_MS) return;
       toldAt = Date.now();
       latest.current();

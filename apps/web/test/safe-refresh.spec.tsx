@@ -15,6 +15,7 @@ function Page() {
   return (
     <>
       <textarea aria-label="Message" />
+      <input aria-label="Order number" />
       <button onClick={() => inside?.refresh()}>Refresh</button>
     </>
   );
@@ -45,9 +46,14 @@ it('keeps the typed message in a tab of an older build, says so, and can be hidd
   expect(region.textContent).toBe('');
   expect(await screen.findByRole('button', { name: 'Reload page' })).toBeTruthy();
   expect(region.textContent).toContain('This page is out of date');
-  fireEvent.click(screen.getByRole('button', { name: 'Hide' }));
+  // The buyer went on in another field before Hide.
+  const order = screen.getByLabelText('Order number');
+  order.focus();
+  const hide = screen.getByRole('button', { name: 'Hide' });
+  hide.focus();
+  fireEvent.click(hide);
   expect(region.textContent).toBe('');
-  expect(document.activeElement).toBe(message);
+  expect(document.activeElement).toBe(order);
   expect(message.value).toBe('My order is late.');
   expect(refresh).not.toHaveBeenCalled();
 });

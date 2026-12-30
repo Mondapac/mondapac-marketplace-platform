@@ -21,7 +21,7 @@ build no longer has. Rules for the panels and the buyer site:
   (`packages/ui/src/release/safe-refresh.tsx`), around every signed-in panel page and the whole buyer site,
   asks `/api/build` first when a form has unsaved changes or a changed field is still on the page. On another
   build the page stays and a notice offers Reload page (and Hide on the buyer site). While the server does not
-  answer, the refresh waits quietly and runs when it does. Code goes on calling `router.refresh()` as always.
+  answer, the refresh waits quietly and runs when it does; a 404 there counts as another build. Code goes on calling `router.refresh()` as always.
 - **Try again reads the server again.** An `error.tsx` hands Next's `retry` to `retryRoute`, not `reset`, which
   only draws the same failed answer again.
 

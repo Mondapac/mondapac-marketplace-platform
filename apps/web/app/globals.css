@@ -12931,7 +12931,7 @@ button.login {
   margin: 0;
   box-shadow: 0 8px 24px var(--sf-shadow-pop);
 }
-.er-old .btn {
+.er-old .er-ban .btn {
   min-height: 44px;
 }
 .er-ban > .ico {

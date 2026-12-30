@@ -3,16 +3,25 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { createContext, useContext, useState, useTransition } from 'react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { isRefreshHeld, SafeRefresh } from './safe-refresh.tsx';
+import { hasTypedText, noteTypedText } from './typed-text.ts';
 
 const Router = createContext<{ refresh: () => void } | null>(null);
 const refresh = vi.fn();
 const onHeld = vi.fn();
 const fetched = vi.fn<() => Promise<Response>>();
 
+let refreshNow: () => void = () => undefined;
+const byTimer = () =>
+  act(async () => {
+    refreshNow();
+    await Promise.resolve();
+  });
+
 function Page() {
   const router = useContext(Router);
   const [open, setOpen] = useState(true);
   const [pending, start] = useTransition();
+  refreshNow = () => router?.refresh();
   return (
     <>
       <button onClick={() => router?.refresh()}>Refresh</button>
@@ -62,6 +71,18 @@ it('refreshes at once, with no question to the server, when nothing is typed', a
   expect(fetched).not.toHaveBeenCalled();
 });
 
+it('counts text that was typed before the script of the page had started', () => {
+  cleanup();
+  const field = document.createElement('textarea');
+  document.body.append(field);
+  field.value = 'half a sentence';
+  const stop = noteTypedText();
+  expect(hasTypedText()).toBe(true);
+  field.remove();
+  expect(hasTypedText()).toBe(false);
+  stop();
+});
+
 it('refreshes a page with typed text while the server runs the same build', async () => {
   fetched.mockResolvedValue(new Response('a'));
   type('Note', 'half a sentence');
@@ -73,13 +94,13 @@ it('refreshes a page with typed text while the server runs the same build', asyn
 it('keeps the page on another build, and says so once unless the reader presses again', async () => {
   fetched.mockImplementation(() => Promise.resolve(new Response('b')));
   type('Note', 'half a sentence');
-  await press('Refresh');
+  await byTimer();
   await vi.waitFor(() => expect(onHeld).toHaveBeenCalledTimes(1));
   expect(isRefreshHeld()).toBe(true);
-  await press('Refresh');
+  fireEvent.keyDown(screen.getByLabelText('Note'), { key: 'a' });
+  await byTimer();
   await vi.waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
   expect(onHeld).toHaveBeenCalledTimes(1);
-  vi.stubGlobal('navigator', { userActivation: { isActive: true } });
   await press('Refresh');
   await vi.waitFor(() => expect(onHeld).toHaveBeenCalledTimes(2));
   expect(refresh).not.toHaveBeenCalled();
@@ -99,6 +120,27 @@ it.each([
   await vi.waitFor(() => expect(refresh).toHaveBeenCalledTimes(1));
   expect(isRefreshHeld()).toBe(false);
   expect(onHeld).not.toHaveBeenCalled();
+});
+
+it('takes a server without the build path for another release', async () => {
+  fetched.mockResolvedValue(new Response('', { status: 404 }));
+  type('Note', 'half a sentence');
+  await press('Refresh');
+  await vi.waitFor(() => expect(onHeld).toHaveBeenCalledTimes(1));
+  expect(refresh).not.toHaveBeenCalled();
+});
+
+it('stops asking when it leaves the page while the server has not answered', async () => {
+  let fail: () => void = () => undefined;
+  fetched.mockImplementation(() => new Promise((_, reject) => (fail = () => reject(new Error()))));
+  type('Note', 'half a sentence');
+  await press('Refresh');
+  cleanup();
+  fail();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  window.dispatchEvent(new Event('online'));
+  expect(fetched).toHaveBeenCalledTimes(1);
+  expect(isRefreshHeld()).toBe(false);
 });
 
 it("keeps a caller's own pending state while it asks", async () => {

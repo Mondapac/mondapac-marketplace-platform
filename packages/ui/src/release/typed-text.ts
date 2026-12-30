@@ -5,15 +5,23 @@ import { hasUnsavedChanges } from '../settings/unsaved-changes-guard.tsx';
 const NOT_WORK = new Set(['search', 'password', 'hidden', 'submit', 'button']);
 const edited = new Set<Element>();
 
-function onInput(event: Event): void {
-  const field = event.target;
+function note(field: EventTarget | null): void {
   if (!(field instanceof HTMLElement)) return;
   if (field instanceof HTMLInputElement && NOT_WORK.has(field.type)) return;
   edited.add(field);
 }
 
+function onInput(event: Event): void {
+  note(event.target);
+}
+
 /** Starts noting changed fields; returns the way to stop. */
 export function noteTypedText(): () => void {
+  // Typed while the page's script was still loading.
+  const fields = document.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+    'input, textarea',
+  );
+  for (const field of fields) if (field.value !== field.defaultValue) note(field);
   document.addEventListener('input', onInput, true);
   return () => {
     document.removeEventListener('input', onInput, true);
