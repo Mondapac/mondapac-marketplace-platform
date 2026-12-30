@@ -1,3 +1,4 @@
+import { SwitchedCarrier } from './switched-carrier';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -19,7 +20,7 @@ import {
 } from './auspost-carrier';
 import { AUSPOST_API_PREFIX, AUSPOST_API_URLS } from '../../../platform/couriers/courier-apis';
 import { AusPostHttpClient, type AusPostFetch } from './auspost-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The Australia Post adapter against a mocked `fetch` (no network at all), on both Market
 // fixtures (AU: AUD, ZZ: JPY). The fake speaks the shape of the Shipping and Tracking API
@@ -703,22 +704,26 @@ describe.each([['AU'], ['ZZ']] as const)('AusPostCarrier in market %s', (code) =
     // Off as shipped.
     expect(configured.enabled).toBe(false);
     const http = new AusPostHttpClient(new CircuitBreaker(clock), post.fetch);
-    const shippedOff = new AusPostCarrier(
-      new ConfigAusPostPolicy(realMarkets, courierKeys(CREDENTIALS)),
-      http,
-      clock,
+    const shippedOff = new SwitchedCarrier(
+      new AusPostCarrier(
+        new ConfigAusPostPolicy(realMarkets, courierKeys(CREDENTIALS)),
+        http,
+        clock,
+      ),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'auspost'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);
     expect(await shippedOff.quote(market, quote)).toEqual(notConfigured);
-    expect(await shippedOff.cancel(market, 'SHIP000001')).toEqual(notConfigured);
-    expect(await shippedOff.status(market, REF)).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without one of the three credentials.
     for (const missing of ['api-key', 'api-password', 'account-number'] as const) {
       const short = build({}, { ...CREDENTIALS, [missing]: {} });
       expect(await short.book(market, request)).toEqual(notConfigured);
       expect(await short.quote(market, quote)).toEqual(notConfigured);
+      expect(await short.cancel(market, 'SHIP000001')).toEqual(notConfigured);
+      expect(await short.status(market, REF)).toEqual(notConfigured);
+      expect(short.reachable(market)).toBe(false);
       expect(short.capabilities(market)).toBeNull();
     }
     expect(post.seen).toEqual([]);

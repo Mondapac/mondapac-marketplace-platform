@@ -13,8 +13,6 @@ export interface ConnectionServiceInfo {
    * there is warned about and confirmed first (`service.<code>.pinned`).
    */
   readonly pinnedField?: string;
-  /** The page of the switch only shows it; a developer moves it, and the words say so (`switch-help`). */
-  readonly developerSwitch?: true;
   /** Our own model server: nobody outside can cancel its key, the team that runs it does. */
   readonly ownModel?: true;
   /** The server also refuses values for a reason of its own; the words say which (`refused-why`). */
@@ -61,29 +59,25 @@ export const CONNECTION_SERVICES = [
   { code: 'mondapac-intelligence', switchHref: '/settings/ai-gateway', ownModel: true },
   { code: 'stripe', refusedWhy: true, providerUrl: 'https://dashboard.stripe.com/test/apikeys' },
   { code: 'stripe-webhooks', providerUrl: 'https://dashboard.stripe.com/test/webhooks' },
-  { code: 'mondapac-drive', switchHref: '/settings/fleets', developerSwitch: true },
+  { code: 'mondapac-drive', switchHref: '/settings/fleets#setting-courier-mondapac-drive' },
   {
     code: 'uber-direct',
-    switchHref: '/settings/fleets',
-    developerSwitch: true,
+    switchHref: '/settings/fleets#setting-courier-uber-direct',
     providerUrl: 'https://direct.uber.com/',
   },
   {
     code: 'zoom2u',
-    switchHref: '/settings/fleets',
-    developerSwitch: true,
+    switchHref: '/settings/fleets#setting-courier-zoom2u',
     providerUrl: 'https://www.zoom2u.com.au/',
   },
   {
     code: 'doordash-drive',
-    switchHref: '/settings/fleets',
-    developerSwitch: true,
+    switchHref: '/settings/fleets#setting-courier-doordash-drive',
     providerUrl: 'https://developer.doordash.com/portal/',
   },
   {
     code: 'auspost',
-    switchHref: '/settings/fleets',
-    developerSwitch: true,
+    switchHref: '/settings/fleets#setting-courier-auspost',
     providerUrl: 'https://developers.auspost.com.au/',
   },
   {

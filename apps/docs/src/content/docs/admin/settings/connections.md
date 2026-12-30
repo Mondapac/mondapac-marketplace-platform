@@ -9,6 +9,7 @@ sources:
   - apps/admin/messages/en.json#connections
   - apps/admin/src/connections/connection-panel.tsx
   - apps/admin/src/connections/connection-dialogs.tsx
+  - apps/admin/src/fleet-selection/couriers-card.tsx
   - apps/api/src/modules/settings/application/connections.ts
   - apps/api/src/platform/connections/services/mapbox-maps.ts
   - apps/api/src/platform/connections/services/mapbox-search.ts
@@ -47,7 +48,7 @@ Some features ask an outside service for information. The service gives us a key
 A service shows only in the countries that use it.
 
 :::note
-**Every courier is off by default.** You can save its keys before that; no order goes to it. Today a developer switches a courier on for a country.
+**Every courier is off by default.** You can save its keys before that; no order goes to it. You turn it on yourself: see [Turn a courier on or off](#turn-a-courier-on-or-off).
 :::
 
 :::note
@@ -101,7 +102,7 @@ Google and Facebook sign-in have their switches in **Settings**, **Buyer sign-in
 
 The other way round works too: a service can be on without a key. Then it does nothing until you add one, and it starts when the key is saved.
 
-For a courier the column **On or off** shows whether a developer switched it on; **Delivery fleets** in **Settings** shows the same.
+For a courier the switch is on **Delivery fleets** in **Settings**. The column **On or off** shows it.
 
 ## Stripe
 
@@ -154,6 +155,21 @@ This token stays on our server. No browser, no buyer and no seller ever sees it,
 The search looks only in the country of your market. Mapbox gets what is typed, a buyer's saved or guessed suburb, and the place of the pin, or of the device if the buyer shares it. It never gets a name or an account.
 
 Without a token, buyers can't search or move the pin under **Deliver to**, and its map has no streets. In address forms, buyers and sellers type the whole address.
+
+## Turn a courier on or off
+
+The part **Couriers** on **Delivery fleets** in **Settings** has one switch for each courier. You see it when you may see both this page and **Delivery fleets**, and you can use it when you may change the keys.
+
+1. Save the keys of the courier first, on this page.
+2. Open **Settings**, **Delivery fleets**, and go to **Couriers**.
+3. Select the switch, read what will happen, and select **Turn on** or **Turn off**.
+4. Enter your two-step code. The change counts within a minute.
+
+**When you turn a courier on**, new orders can go to it. Its deliveries can be real and cost money. Which courier gets an order is still decided by the other settings on that page.
+
+**When you turn a courier off**, no new order goes to it. Deliveries on their way go on: we still follow them, and you can still cancel them. Keep the keys until the last one has arrived.
+
+A courier that is on but has no usable keys gets no orders. The page says so and links to its keys. The switch stays where you put it when you remove the keys: if you add keys again later, orders start again. Turn the courier off first if you do not want that.
 
 ## What each status means
 

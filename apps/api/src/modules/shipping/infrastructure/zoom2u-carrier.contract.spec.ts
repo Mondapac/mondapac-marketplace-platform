@@ -1,3 +1,4 @@
+import { SwitchedCarrier } from './switched-carrier';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FLEET_ORDER_VALUE_HARD_MAX } from '../domain/delivery-limits';
 import { FixedClock, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -14,7 +15,7 @@ import { ConfigZoom2uPolicy, type Zoom2uConfig } from './config-zoom2u-policy';
 import { QUOTE_CACHE_MS, toFleetStatus, Zoom2uCarrier } from './zoom2u-carrier';
 import { ZOOM2U_API_PREFIX, ZOOM2U_API_URLS } from '../../../platform/couriers/courier-apis';
 import { Zoom2uHttpClient, type Zoom2uFetch } from './zoom2u-http-client';
-import { courierKeys } from '../../../../test/support/courier-keys';
+import { courierKeys, switchesOfFile } from '../../../../test/support/courier-keys';
 
 // The Zoom2u adapter against a mocked `fetch` (no network at all), on both Market fixtures
 // (AU: AUD, ZZ: JPY). The fake speaks the shape of Zoom2u's public API (developer.zoom2u.com):
@@ -693,21 +694,21 @@ describe.each([['AU'], ['ZZ']] as const)('Zoom2uCarrier in market %s', (code) =>
     // Off as shipped.
     expect(configured.enabled).toBe(false);
     const http = new Zoom2uHttpClient(new CircuitBreaker(clock), zoom.fetch);
-    const shippedOff = new Zoom2uCarrier(
-      new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)),
-      http,
-      clock,
+    const shippedOff = new SwitchedCarrier(
+      new Zoom2uCarrier(new ConfigZoom2uPolicy(realMarkets, courierKeys(CREDENTIALS)), http, clock),
+      ({ marketId }) => switchesOfFile(realMarkets).isOn(marketId, 'zoom2u'),
     );
     const notConfigured = { ok: false, error: { code: 'carrier.not-configured' } };
     expect(await shippedOff.book(market, request)).toEqual(notConfigured);
     expect(await shippedOff.quote(market, quote)).toEqual(notConfigured);
-    expect(await shippedOff.cancel(market, 'T20261024000001')).toEqual(notConfigured);
-    expect(await shippedOff.status(market, 'T20261024000001')).toEqual(notConfigured);
     expect(shippedOff.capabilities(market)).toBeNull();
     // On, but without the key.
     const short = build({}, { 'api-key': {} });
     expect(await short.book(market, request)).toEqual(notConfigured);
     expect(await short.quote(market, quote)).toEqual(notConfigured);
+    expect(await short.cancel(market, 'T20261024000001')).toEqual(notConfigured);
+    expect(await short.status(market, 'T20261024000001')).toEqual(notConfigured);
+    expect(short.reachable(market)).toBe(false);
     expect(short.capabilities(market)).toBeNull();
     expect(zoom.seen).toEqual([]);
   });

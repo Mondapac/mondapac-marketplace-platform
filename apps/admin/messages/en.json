@@ -12329,18 +12329,50 @@
       "add": "Add {fleet}",
       "moved": "{fleet} moved to position {position}",
       "removed": "{fleet} removed from the list",
-      "add-off": "Add {fleet} (off in this Market)",
+      "add-off": "Add {fleet} (takes no orders now)",
       "add-group": "Fleets that can be added"
+    },
+    "couriers": {
+      "title": "Couriers",
+      "intro": "Which couriers can get new orders. Each switch saves on its own, not with Save. A courier also needs its keys, on the Connections page.",
+      "on-help": "New orders can go to it.",
+      "off-help": "No new order goes to it.",
+      "on-without-keys": "On, but it cannot take orders yet. Check its keys.",
+      "open-keys": "Open the keys of {courier}",
+      "on-title": "Turn on {courier}?",
+      "on-body": "If its keys are saved, new orders can go to {courier} within a minute. Its deliveries can be real and cost money.",
+      "off-title": "Turn off {courier}?",
+      "off-body": "No new order goes to {courier}. Deliveries on their way go on, and you can still cancel them. Keep its keys until the last one has arrived.",
+      "turn-on": "Turn on",
+      "turn-off": "Turn off",
+      "cancel": "Cancel",
+      "saving": "Saving…",
+      "code-next": "Next, we ask for your two-step code.",
+      "done-on": "{courier} is on.",
+      "done-off": "{courier} is off.",
+      "error": {
+        "conflict": "Someone changed this first. Check it and try again.",
+        "denied": "Your role cannot turn couriers on or off.",
+        "unavailable": "This is not available right now. Try again shortly.",
+        "unknown": "Something went wrong. Try again.",
+        "csrf": "Your session needs a refresh. Reload the page and try again.",
+        "acting-as": "You cannot change settings while acting as someone else.",
+        "throttled": "Too many attempts. Wait a moment and try again."
+      },
+      "view-only": "Your role can see this switch but not change it.",
+      "only-couriers": "Your role can turn couriers on or off, but not change the other settings here.",
+      "already-on": "Someone else already turned {courier} on.",
+      "already-off": "Someone else already turned {courier} off."
     },
     "fleets": {
       "title": "Fleets",
       "intro": "Reliability is a score from 0 to 100 that you set for now. A score worked out from delivery history will replace it later."
     },
     "fleet": {
-      "on": "On in this Market",
-      "off": "Off in this Market",
+      "on": "Can take orders",
+      "off": "Takes no orders now",
       "methods": "Serves: {methods}",
-      "no-methods": "Not used in this Market"
+      "no-methods": "No delivery methods now"
     },
     "reliability": {
       "label": "Reliability (0 to 100)",
@@ -18793,6 +18825,9 @@
         },
         "connections": {
           "change": "change the key of an outside service"
+        },
+        "couriers": {
+          "change": "turn a courier on or off"
         },
         "mail-sending": {
           "change": "change how email is sent"
@@ -47316,7 +47351,6 @@
             "inline": "the webhook secret"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "uber-direct": {
@@ -47355,7 +47389,6 @@
             "inline": "the webhook signing key"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "zoom2u": {
@@ -47375,7 +47408,6 @@
             "placeholder": "Paste the API key"
           }
         },
-        "switch-help": "Saving the key does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "doordash-drive": {
@@ -47407,7 +47439,6 @@
             "placeholder": "Paste the signing secret"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "auspost": {
@@ -47439,7 +47470,6 @@
             "placeholder": "Paste the account number"
           }
         },
-        "switch-help": "Saving the keys does not turn this on. A developer turns a courier on.",
         "high-risk": "You can't save the {service} {keys, plural, one {key} other {keys}} from this page on this trial installation, because {keys, plural, one {it} other {they}} can book real deliveries. Ask a developer to set {keys, plural, one {it} other {them}} on the server."
       },
       "amazon-ses": {

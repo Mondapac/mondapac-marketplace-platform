@@ -281,6 +281,10 @@ async function askFleets(
   return 'failed';
 }
 
+/** Whether the fleet of a stored quote can still get the order: an admin may have switched it off. */
+const stillOffered = (deps: ShippingDependencies, { market }: CallContext, quote: DeliveryQuote) =>
+  (deps.fleets.get(quote.fleet)?.capabilities(market) ?? null) !== null;
+
 /** The stored quotes still fresh for each (seller, method) of the request. */
 async function freshQuotes(
   deps: ShippingDependencies,
@@ -294,7 +298,8 @@ async function freshQuotes(
       const quotes = new Map<string, DeliveryQuote>();
       for (const scope of scopes) {
         const quote = await deps.quotes.findFresh(context.market, scope, ask.now);
-        if (quote !== null) quotes.set(`${scope.sellerId}/${scope.method}`, quote);
+        if (quote !== null && stillOffered(deps, context, quote))
+          quotes.set(`${scope.sellerId}/${scope.method}`, quote);
       }
       return ok(quotes);
     },
@@ -501,7 +506,7 @@ export async function chargeDelivery(
       return err({ code: 'shipping.quote-not-found' });
     }
     seen = found.value;
-    if (isFresh(seen, now)) return ok(toQuotedDelivery(seen));
+    if (isFresh(seen, now) && stillOffered(deps, context, seen)) return ok(toQuotedDelivery(seen));
   }
 
   const read = await readAvailability(deps, context, [seller.sellerId]);

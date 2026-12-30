@@ -1406,6 +1406,11 @@ describe('relay allowlist for seller decisions', () => {
     expect((await call('PUT', 'settings/admin/ai')).status).toBe(200);
     expect((await call('POST', 'settings/admin/ai')).status).toBe(404);
     expect((await call('DELETE', 'settings/admin/ai')).status).toBe(404);
+    // The switches of the couriers: read and saved, nothing else.
+    expect((await read('settings/admin/couriers')).status).toBe(200);
+    expect((await call('PUT', 'settings/admin/couriers')).status).toBe(200);
+    expect((await call('POST', 'settings/admin/couriers')).status).toBe(404);
+    expect((await call('DELETE', 'settings/admin/couriers')).status).toBe(404);
     expect((await call('PUT', `sellers/admin/${ID}/ai-access`)).status).toBe(200);
     expect((await call('PUT', 'sellers/admin/nope/ai-access')).status).toBe(404);
     expect((await call('POST', `sellers/admin/${ID}/ai-access`)).status).toBe(404);

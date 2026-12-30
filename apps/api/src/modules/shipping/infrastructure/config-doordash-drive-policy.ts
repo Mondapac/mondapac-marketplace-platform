@@ -32,12 +32,12 @@ export class ConfigDoorDashDrivePolicy {
     private readonly keysOf: CourierKeysOf,
   ) {}
 
-  /** The settings for a call, or null when DoorDash Drive is off for the Market. */
+  /** The settings for a call, or null when DoorDash Drive has no settings or keys in the Market. */
   settings(marketId: MarketId): DoorDashDriveMarketSettings | null {
     const market = this.markets.get(marketId);
     const config = market.shipping?.doordashDrive;
     const country = market.customers?.address.countryCode;
-    if (config === undefined || !config.enabled || country === undefined) return null;
+    if (config === undefined || country === undefined) return null;
     const keys = this.keysOf(marketId);
     if (keys === null) return null;
     return {

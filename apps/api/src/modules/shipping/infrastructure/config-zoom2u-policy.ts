@@ -27,12 +27,12 @@ export class ConfigZoom2uPolicy {
     private readonly keysOf: CourierKeysOf,
   ) {}
 
-  /** The settings for a call, or null when Zoom2u is off for the Market. */
+  /** The settings for a call, or null when Zoom2u has no settings or keys in the Market. */
   settings(marketId: MarketId): Zoom2uMarketSettings | null {
     const market = this.markets.get(marketId);
     const config = market.shipping?.zoom2u;
     const country = market.customers?.address.countryCode;
-    if (config === undefined || !config.enabled || country === undefined) return null;
+    if (config === undefined || country === undefined) return null;
     const keys = this.keysOf(marketId);
     if (keys === null) return null;
     return { config, country, currency: market.defaultCurrency, apiKey: keys.get('api-key') };

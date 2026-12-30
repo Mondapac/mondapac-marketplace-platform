@@ -211,12 +211,7 @@ export function ConnectionPanel({
   const canRemove = canManage && !sharedOnServer && (has || holdsUnusedKey(connection));
   const inUseHelp =
     connection.inUse === 'off'
-      ? t(
-          connectionService(connection.service)?.developerSwitch
-            ? `${words}.switch-help`
-            : 'in-use-help',
-          { keys },
-        )
+      ? t('in-use-help', { keys })
       : connection.callback?.address === null && t.has(`${words}.on-without-callback`)
         ? t(`${words}.on-without-callback`)
         : waits

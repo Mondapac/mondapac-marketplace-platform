@@ -27,11 +27,11 @@ export class ConfigAusPostPolicy {
     private readonly keysOf: CourierKeysOf,
   ) {}
 
-  /** The settings for a call, or null when Australia Post is off for the Market. */
+  /** The settings for a call, or null when Australia Post has no settings or keys in the Market. */
   settings(marketId: MarketId): AusPostMarketSettings | null {
     const market = this.markets.get(marketId);
     const config = market.shipping?.auspost;
-    if (config === undefined || !config.enabled) return null;
+    if (config === undefined) return null;
     const keys = this.keysOf(marketId);
     if (keys === null) return null;
     return {

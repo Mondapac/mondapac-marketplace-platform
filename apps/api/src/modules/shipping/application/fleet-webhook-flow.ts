@@ -47,7 +47,7 @@ export interface ReceiveUberWebhookInput {
 export type ReceiveUberWebhookFailure =
   | { readonly code: 'validation.failed' }
   /**
-   * Uber Direct is off for the Market, or has no signing secret there: the route does not exist
+   * Uber Direct has no settings, keys or signing secret in the Market: the route does not exist
    * (404), so an unsigned caller cannot tell the two apart.
    */
   | { readonly code: 'shipping.fleet-off' }
@@ -80,8 +80,9 @@ async function applyReport(
 }
 
 /**
- * `receive-uber-webhook`: Uber Direct's delivery status event. Off for the Market, or without a signing
- * secret there, is 404 before anything else. The signature (HMAC-SHA256 of the raw bytes under the Market's secret) is
+ * `receive-uber-webhook`: Uber Direct's delivery status event. Without settings, keys or a signing
+ * secret in the Market it is 404 before anything else; switched off for new orders it still counts, for
+ * the deliveries on their way. The signature (HMAC-SHA256 of the raw bytes under the Market's secret) is
  * checked before the body is read; the Market is the route's, never the body's. The booking is
  * found by Uber's delivery id within that Market and fleet, so an event cannot move another
  * fleet's or Market's booking. An event is taken once by its id. A proof of delivery is kept as
@@ -94,7 +95,7 @@ export async function receiveUberWebhook(
 ): Promise<Result<FleetWebhookOutcome, ReceiveUberWebhookFailure>> {
   const { market } = context;
   if (
-    deps.fleets.get('uber_direct')?.capabilities(market) == null ||
+    deps.fleets.get('uber_direct')?.reachable(market) !== true ||
     !deps.uberWebhookSignature.configuredFor(market.marketId)
   ) {
     return err({ code: 'shipping.fleet-off' });
@@ -168,7 +169,7 @@ export async function receiveFakeTestWebhook(
 ): Promise<Result<FleetWebhookOutcome, ReceiveFakeTestWebhookFailure>> {
   const { market } = context;
   if (
-    deps.fleets.get('fake_test')?.capabilities(market) == null ||
+    deps.fleets.get('fake_test')?.reachable(market) !== true ||
     !deps.fakeTestWebhookSignature.configuredFor(market.marketId)
   ) {
     return err({ code: 'shipping.fleet-off' });
@@ -226,7 +227,7 @@ export interface PollSummary {
 export type PollFailure = { readonly code: 'shipping.carrier-unavailable' };
 
 /**
- * `poll-fleet-status`: for each fleet that is on for the Market and has no verifiable webhook
+ * `poll-fleet-status`: for each fleet with settings and keys in the Market and no verifiable webhook
  * ({@link POLLED_FLEETS}), asks the fleet about its open bookings (booked or picked up), the ones
  * asked least recently first, at most {@link POLL_BATCH} per fleet per run. The fleet is called
  * outside every unit; each booking is then stored in its own unit, so one failure costs one
@@ -245,7 +246,7 @@ export async function pollFleetStatus(
   let failed = 0;
   for (const fleet of POLLED_FLEETS) {
     const gateway = deps.fleets.get(fleet);
-    if (gateway === undefined || gateway.capabilities(market) === null) continue;
+    if (gateway?.reachable(market) !== true) continue;
     fleets += 1;
     const open = await deps.unitOfWork.run(
       market,
