@@ -174,6 +174,14 @@ export function isApprovedStatement(request: RawStatementRequest, market: Market
         withinLimit(values.at(-1), MAX_BOOK_FAULTS)
       );
     }
+    if (sql === OWED_TO_SELLERS_TEXT) {
+      // By its place: a Market id may look like a currency.
+      const currency: unknown = values[2];
+      const now: unknown = values.find(isInstantText);
+      if (!isCurrency(currency) || !isInstantText(now)) return false;
+      const expected = owedToSellersStatement(market, currency, now).values;
+      return values.length === expected.length && values.every((value, n) => value === expected[n]);
+    }
     if (sql === COMMISSION_OUTSIDE_TEXT) {
       const [sellerId, currency, limit] = [values[2], values[3], values.at(-1)] as unknown[];
       if (typeof sellerId !== 'string' || !UUID.test(sellerId) || !isCurrency(currency)) {
@@ -248,6 +256,10 @@ const isCurrency = (value: unknown): value is string =>
 /** A calendar day, `YYYY-MM-DD`. The database refuses one that does not exist. */
 const isDay = (value: unknown): value is string =>
   typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+
+/** An instant as `Temporal.Instant` writes it: always UTC, with no, some or all of its fraction. */
+const isInstantText = (value: unknown): value is string =>
+  typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,9})?Z$/.test(value);
 
 /** An integer from 1 to `max`: a bound LIMIT. */
 const withinLimit = (value: unknown, max: number): value is number =>
@@ -412,6 +424,36 @@ export const MAX_WALLET_JOURNAL_PAGE = 10_000;
 export const MAX_BOOK_FAULTS_PAGE = 5000;
 /** The most faults one of those calls answers. */
 export const MAX_BOOK_FAULTS = 501;
+
+/**
+ * One seller's money that is not paid out, minor units, as the database counts it. What is on hold,
+ * what is blocked and what the seller owes is told apart by commission-payouts
+ * (domain/owed-to-sellers.ts).
+ */
+export interface OwedToSellerRow {
+  readonly sellerId: string;
+  /** Why the last payout run did not pay the seller; null when it did, or never looked. */
+  readonly blockReason: string | null;
+  /** When the run looks at the seller next, never before `now`. */
+  readonly nextSlotAt: Date;
+  /** An active hold over the whole seller. */
+  readonly sellerHeld: boolean;
+  /** Open seller orders (worth something, in no payout) with a hold of their own. */
+  readonly heldOrders: bigint;
+  /** Every other open seller order: eligible now, by the next slot, and later or not delivered. */
+  readonly dueNow: bigint;
+  readonly dueBySlot: bigint;
+  readonly later: bigint;
+  /** What the seller owes less what payouts kept back; below zero, they kept back too much. */
+  readonly balance: bigint;
+  /** What paid seller orders are worth more now than what was paid for them. */
+  readonly underpaid: bigint;
+  /** What payouts not sent yet will keep back. */
+  readonly liveNetted: bigint;
+  /** The transfers of the payouts not sent yet, and of those that need no approval any more. */
+  readonly unsent: bigint;
+  readonly toSend: bigint;
+}
 
 /**
  * One row of `commission-payouts.payout-book-faults`. Every row says where the page ended (`lastId`
@@ -840,6 +882,17 @@ export interface NamedStatements {
   readonly 'commission-payouts.payout-book-faults': {
     readonly params: { readonly after: string; readonly page: number; readonly limit: number };
     readonly row: PayoutBookFault;
+  };
+
+  /**
+   * One row per seller with money that is not paid out, in one currency, at `now` (accounting 2.1):
+   * the seller ledger per seller order against the payouts, with the holds, the eligibility and the
+   * seller's next slot. It reads the Market's whole ledger, so one snapshot of all of them needs the
+   * database to add up. Reads only; takes no lock.
+   */
+  readonly 'commission-payouts.owed-to-sellers': {
+    readonly params: { readonly currency: string; readonly now: string };
+    readonly row: OwedToSellerRow;
   };
 
   /**
@@ -2002,6 +2055,15 @@ const WALLET_UNBALANCED_JOURNALS_TEXT = walletUnbalancedJournalsStatement(
   1,
 ).sql;
 
+/**
+ * A seller ledger row `l` as what it adds to the seller's balance: the debit kinds of
+ * commission-payouts (domain/ledger.ts) take from it. That module's spec keeps the two lists equal.
+ */
+export const SIGNED_LEDGER_AMOUNT = Prisma.raw(`CASE WHEN l.kind IN (
+                 'commission', 'refund-sale', 'refund-shipping', 'dispute-debit', 'cashback-seller',
+                 'commission-tax', 'seller-points', 'seller-points-tax')
+               THEN -l.amount ELSE l.amount END`);
+
 /** The statement of `commission-payouts.payout-book-faults`: the page, then its two comparisons. */
 export function payoutBookFaultsStatement(
   market: MarketContext,
@@ -2038,10 +2100,7 @@ export function payoutBookFaultsStatement(
        GROUP BY j.payout_id
     ), worth AS (
       SELECT i.payout_id, i.seller_order_id,
-             SUM(CASE WHEN l.kind IN ('commission', 'refund-sale', 'refund-shipping', 'dispute-debit',
-                                      'cashback-seller', 'commission-tax', 'seller-points',
-                                      'seller-points-tax')
-                      THEN -l.amount ELSE l.amount END)
+             SUM(${SIGNED_LEDGER_AMOUNT})
                OVER (PARTITION BY i.payout_id, i.seller_order_id ORDER BY l.recorded_at) AS total
         FROM items AS i
         JOIN "commission_payouts"."ledger_entries" AS l
@@ -2439,6 +2498,173 @@ const OWN_TAX_SUPPLIES_TEXT = ownTaxSuppliesStatement(
   '',
 ).sql;
 
+/**
+ * The statement of `commission-payouts.owed-to-sellers`. `item` leaves out at once the seller orders
+ * a payout took at what they are still worth: they are paid or on their way, and nearly all of the
+ * ledger. What is left is open (in no payout), or worth something else than was paid.
+ */
+export function owedToSellersStatement(
+  market: MarketContext,
+  currency: string,
+  now: string,
+): Prisma.Sql {
+  const { marketId, tenantId } = market;
+  return Prisma.sql`
+    WITH worth AS (
+      SELECT l.seller_order_id, l.seller_id, SUM(${SIGNED_LEDGER_AMOUNT}) AS net
+        FROM "commission_payouts"."ledger_entries" AS l
+       WHERE l.market_id = ${marketId} AND l.tenant_id = ${tenantId} AND l.currency = ${currency}
+       GROUP BY l.seller_order_id, l.seller_id
+    ), item AS (
+      SELECT w.seller_order_id, w.seller_id, w.net, i.payout_id, i.amount_minor
+        FROM worth AS w
+        LEFT JOIN "commission_payouts"."payout_items" AS i
+          ON i.market_id = ${marketId} AND i.tenant_id = ${tenantId}
+         AND i.seller_order_id = w.seller_order_id AND i.freed_at IS NULL
+       WHERE i.payout_id IS NULL OR i.amount_minor <> w.net
+    ), looks AS (
+      SELECT c.seller_id, c.block_reason, c.next_slot_at
+        FROM "commission_payouts"."payout_schedule_cursors" AS c
+       WHERE c.market_id = ${marketId} AND c.tenant_id = ${tenantId}
+    ), stops AS (
+      SELECT DISTINCT h.seller_id, h.seller_order_id
+        FROM "commission_payouts"."payout_holds" AS h
+       WHERE h.market_id = ${marketId} AND h.tenant_id = ${tenantId} AND h.released_at IS NULL
+    ), open_orders AS (
+      SELECT o.seller_id, o.net, s.seller_order_id IS NOT NULL AS held, a.eligible_at,
+             GREATEST(k.next_slot_at, ${now}::timestamptz) AS slot_at
+        FROM item AS o
+        LEFT JOIN "commission_payouts"."eligibility_anchors" AS a
+          ON a.market_id = ${marketId} AND a.tenant_id = ${tenantId}
+         AND a.seller_order_id = o.seller_order_id
+        LEFT JOIN stops AS s ON s.seller_order_id = o.seller_order_id
+        LEFT JOIN looks AS k ON k.seller_id = o.seller_id
+       WHERE o.payout_id IS NULL AND o.net > 0
+    ), owed AS (
+      SELECT o.seller_id, COALESCE(SUM(o.net) FILTER (WHERE o.held), 0) AS held_orders,
+             COALESCE(SUM(o.net) FILTER (
+               WHERE NOT o.held AND o.eligible_at <= ${now}::timestamptz), 0) AS due_now,
+             COALESCE(SUM(o.net) FILTER (
+               WHERE NOT o.held AND o.eligible_at > ${now}::timestamptz
+                 AND o.eligible_at <= o.slot_at), 0) AS due_by_slot,
+             COALESCE(SUM(o.net) FILTER (
+               WHERE NOT o.held AND (o.eligible_at IS NULL OR o.eligible_at > o.slot_at)), 0) AS later
+        FROM open_orders AS o
+       GROUP BY o.seller_id
+    ), changed AS (
+      SELECT d.seller_id, SUM(GREATEST(d.taken - d.net, 0)) AS shortfall,
+             SUM(CASE WHEN d.counted THEN GREATEST(d.net - d.taken, 0) ELSE 0 END) AS underpaid
+        FROM (
+          SELECT t.seller_id, t.net, p.id IS NOT NULL AS counted,
+                 CASE WHEN p.id IS NULL THEN 0 ELSE t.amount_minor END AS taken
+            FROM item AS t
+            LEFT JOIN "commission_payouts"."payouts" AS p
+              ON p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.id = t.payout_id
+             AND p.state IN ('instructing', 'instructed', 'paid', 'settled-by-netting')
+           WHERE t.payout_id IS NOT NULL OR t.net < 0
+        ) AS d
+       GROUP BY d.seller_id
+    ), pay AS (
+      SELECT p.seller_id,
+             COALESCE(SUM(p.netted_minor) FILTER (WHERE p.state IN
+               ('instructing', 'instructed', 'paid', 'settled-by-netting')), 0) AS netted,
+             COALESCE(SUM(p.netted_minor) FILTER (WHERE p.state IN
+               ('pending', 'awaiting-approval', 'queued', 'approved')), 0) AS live_netted,
+             COALESCE(SUM(p.transfer_minor) FILTER (WHERE p.state IN
+               ('pending', 'awaiting-approval', 'queued', 'approved', 'instructing')), 0) AS unsent,
+             COALESCE(SUM(p.transfer_minor) FILTER (WHERE
+               p.state IN ('pending', 'approved', 'instructing')
+               OR (p.state = 'queued' AND p.approved_at IS NOT NULL)), 0) AS to_send
+        FROM "commission_payouts"."payouts" AS p
+       WHERE p.market_id = ${marketId} AND p.tenant_id = ${tenantId} AND p.currency = ${currency}
+         AND p.state NOT IN ('failed', 'not-sent', 'voided')
+       GROUP BY p.seller_id
+    ), late AS (
+      SELECT j.seller_id, SUM(j.receivable_minor) AS total
+        FROM "commission_payouts"."payout_postings" AS j
+       WHERE j.market_id = ${marketId} AND j.tenant_id = ${tenantId} AND j.currency = ${currency}
+         AND j.kind IN ('transfer-after-abandon', 'late-transfer-returned')
+       GROUP BY j.seller_id
+    ), found AS (
+      SELECT u.seller_id, SUM(u.held_orders) AS held_orders, SUM(u.due_now) AS due_now,
+             SUM(u.due_by_slot) AS due_by_slot, SUM(u.later) AS later, SUM(u.balance) AS balance,
+             SUM(u.underpaid) AS underpaid, SUM(u.live_netted) AS live_netted,
+             SUM(u.unsent) AS unsent, SUM(u.to_send) AS to_send
+        FROM (
+          SELECT o.seller_id, o.held_orders, o.due_now, o.due_by_slot, o.later, 0 AS balance,
+                 0 AS underpaid, 0 AS live_netted, 0 AS unsent, 0 AS to_send
+            FROM owed AS o
+          UNION ALL
+          SELECT d.seller_id, 0, 0, 0, 0, d.shortfall, d.underpaid, 0, 0, 0 FROM changed AS d
+          UNION ALL
+          SELECT p.seller_id, 0, 0, 0, 0, -p.netted, 0, p.live_netted, p.unsent, p.to_send
+            FROM pay AS p
+          UNION ALL
+          SELECT j.seller_id, 0, 0, 0, 0, j.total, 0, 0, 0, 0 FROM late AS j
+        ) AS u
+       GROUP BY u.seller_id
+    )
+    SELECT f.seller_id, k.block_reason,
+           GREATEST(k.next_slot_at, ${now}::timestamptz) AS next_slot_at,
+           EXISTS (SELECT 1 FROM stops AS s
+                    WHERE s.seller_id = f.seller_id AND s.seller_order_id IS NULL) AS seller_held,
+           f.held_orders::text AS held_orders, f.due_now::text AS due_now,
+           f.due_by_slot::text AS due_by_slot, f.later::text AS later, f.balance::text AS balance,
+           f.underpaid::text AS underpaid, f.live_netted::text AS live_netted,
+           f.unsent::text AS unsent, f.to_send::text AS to_send
+      FROM found AS f
+      LEFT JOIN looks AS k ON k.seller_id = f.seller_id
+     WHERE f.held_orders <> 0 OR f.due_now <> 0 OR f.due_by_slot <> 0 OR f.later <> 0
+        OR f.balance <> 0 OR f.underpaid <> 0 OR f.live_netted <> 0 OR f.unsent <> 0`;
+}
+
+async function owedToSellers(
+  runner: RawRunner,
+  market: MarketContext,
+  { currency, now }: NamedStatementParams<'commission-payouts.owed-to-sellers'>,
+): Promise<OwedToSellerRow[]> {
+  if (!isCurrency(currency) || !isInstantText(now)) {
+    throw new RangeError('commission-payouts.owed-to-sellers: currency or instant out of range');
+  }
+  const rows = (await runner.query(owedToSellersStatement(market, currency, now))) as {
+    seller_id: string;
+    block_reason: string | null;
+    next_slot_at: Date;
+    seller_held: boolean;
+    held_orders: string;
+    due_now: string;
+    due_by_slot: string;
+    later: string;
+    balance: string;
+    underpaid: string;
+    live_netted: string;
+    unsent: string;
+    to_send: string;
+  }[];
+  return rows.map((row) => ({
+    sellerId: row.seller_id,
+    blockReason: row.block_reason,
+    nextSlotAt: row.next_slot_at,
+    sellerHeld: row.seller_held,
+    heldOrders: BigInt(row.held_orders),
+    dueNow: BigInt(row.due_now),
+    dueBySlot: BigInt(row.due_by_slot),
+    later: BigInt(row.later),
+    balance: BigInt(row.balance),
+    underpaid: BigInt(row.underpaid),
+    liveNetted: BigInt(row.live_netted),
+    unsent: BigInt(row.unsent),
+    toSend: BigInt(row.to_send),
+  }));
+}
+
+/** The text the guard recognises for `commission-payouts.owed-to-sellers`. */
+const OWED_TO_SELLERS_TEXT = owedToSellersStatement(
+  { marketId: 'XX', tenantId: 'x' } as MarketContext,
+  '',
+  '',
+).sql;
+
 /** Runs one named statement on the open read-write unit's transaction. */
 export async function runNamedStatement<K extends NamedStatementName>(
   runner: RawRunner,
@@ -2624,6 +2850,12 @@ export async function runNamedStatement<K extends NamedStatementName>(
         runner,
         market,
         params as NamedStatementParams<'commission-payouts.reward-book-faults'>,
+      );
+    case 'commission-payouts.owed-to-sellers':
+      return await owedToSellers(
+        runner,
+        market,
+        params as NamedStatementParams<'commission-payouts.owed-to-sellers'>,
       );
     default:
       throw new Error('Unknown named statement');

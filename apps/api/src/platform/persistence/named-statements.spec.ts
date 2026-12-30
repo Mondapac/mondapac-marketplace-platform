@@ -2,6 +2,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { Prisma } from '../../generated/prisma/client';
 import { NamedStatementRefusedError } from '../unit-of-work/errors';
 import {
+  owedToSellersStatement,
   isApprovedStatement,
   lockStockItemsStatement,
   lockTimeoutStatement,
@@ -1295,4 +1296,81 @@ describe.each(['AU', 'ZZ'] as const)('reporting.own-tax-supplies in market %s', 
     ).rejects.toBeInstanceOf(RangeError);
     expect(seen).toHaveLength(0);
   });
+});
+
+describe.each(['AU', 'ZZ'] as const)('commission-payouts.owed-to-sellers in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+  const NAME = 'commission-payouts.owed-to-sellers';
+  const params = { currency: 'AUD', now: '2032-05-01T00:00:00.123Z' };
+  const approved = (args: unknown, target = market, operation = '$queryRaw') =>
+    isApprovedStatement({ operation, args }, target);
+  const sums = {
+    held_orders: '1',
+    due_now: '2',
+    due_by_slot: '3',
+    later: '4',
+    balance: '-5',
+    underpaid: '6',
+    live_netted: '7',
+    unsent: '8',
+    to_send: '9',
+  };
+
+  it('is not misled by a Market id that looks like a currency', () => {
+    const nzl = { ...market, marketId: 'NZL' as typeof market.marketId };
+    const own = owedToSellersStatement(nzl, params.currency, params.now);
+    expect(approved(own, nzl)).toBe(true);
+    expect(approved(own)).toBe(false);
+  });
+
+  it('binds the unit Market and tenant to every table, and only reads', async () => {
+    const { runner, seen } = runnerAnswering([
+      { seller_id: 's', block_reason: null, next_slot_at: new Date(0), seller_held: true, ...sums },
+    ]);
+    expect(await runNamedStatement(runner, market, NAME, params)).toEqual([
+      {
+        sellerId: 's',
+        blockReason: null,
+        nextSlotAt: new Date(0),
+        sellerHeld: true,
+        heldOrders: 1n,
+        dueNow: 2n,
+        dueBySlot: 3n,
+        later: 4n,
+        balance: -5n,
+        underpaid: 6n,
+        liveNetted: 7n,
+        unsent: 8n,
+        toSend: 9n,
+      },
+    ]);
+    const { sql, values } = seen[0]!;
+    const tables = sql.match(/(FROM|JOIN) "commission_payouts"/gu)!.length;
+    expect(tables).toBe(8);
+    expect(values.filter((value) => value === market.marketId)).toHaveLength(tables);
+    expect(values.filter((value) => value === market.tenantId)).toHaveLength(tables);
+    expect(sql).not.toMatch(/\bFOR (UPDATE|SHARE|NO KEY)/u);
+    expect(approved(seen[0])).toBe(true);
+    expect(approved(seen[0], other)).toBe(false);
+    expect(approved(seen[0], market, '$executeRaw')).toBe(false);
+    for (let n = 0; n < values.length; n += 1) {
+      const forged = [...values];
+      forged[n] = 'other';
+      expect(approved({ sql, values: forged })).toBe(false);
+    }
+    expect(approved({ sql, values: [...values, 1] })).toBe(false);
+    expect(approved({ sql, values: values.slice(0, -1) })).toBe(false);
+  });
+
+  it.each([{ currency: 'aud' }, { now: '2032-05-01' }, { now: "2032-05-01T00:00:00Z' OR '1" }])(
+    'refuses %j before any query',
+    async (over) => {
+      const { runner, seen } = runnerAnswering([]);
+      await expect(
+        runNamedStatement(runner, market, NAME, { ...params, ...over }),
+      ).rejects.toBeInstanceOf(RangeError);
+      expect(seen).toHaveLength(0);
+    },
+  );
 });

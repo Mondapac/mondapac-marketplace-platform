@@ -28,6 +28,7 @@ import { RecordSellerAnswer } from '../application/use-cases/record-seller-answe
 import { RemindDisputeSeller } from '../application/use-cases/remind-dispute-seller.use-case';
 import { SetDisputeOwner } from '../application/use-cases/set-dispute-owner.use-case';
 import { ViewDisputeCaseWork } from '../application/use-cases/view-dispute-case-work.use-case';
+import { ViewOpenDisputes } from '../application/use-cases/view-open-disputes.use-case';
 import { ViewDisputeTotals } from '../application/use-cases/view-dispute-totals.use-case';
 import { LateBoundDisputeCaseSources } from './late-bound-dispute-case-sources';
 import { SubjectKeyDisputeTextCipher } from './subject-key-dispute-text-cipher';
@@ -74,6 +75,7 @@ export const disputeCaseProviders: readonly Provider[] = [
   },
   ...[
     ViewDisputeTotals,
+    ViewOpenDisputes,
     ListDisputeOwnerCandidates,
     ViewDisputeCaseWork,
     SetDisputeOwner,

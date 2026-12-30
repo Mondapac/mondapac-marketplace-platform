@@ -584,7 +584,7 @@ Meaning: `docs/design/domain/commission-payouts.md` 4.17; tables: `docs/design/d
 
 ## A commission difference per category (commission settings PR 8, 2026-12-30)
 
-Meaning: `docs/design/domain/commission-payouts.md` 4.20; tables: `docs/design/data/commission-payouts.md` 3.18.1; ADR-0077.
+Meaning: `docs/design/domain/commission-payouts.md` 4.21; tables: `docs/design/data/commission-payouts.md` 3.18.1; ADR-0077.
 
 - **Release:** the migration, then every API and worker node, then both panels. Plan no difference until all of them run it: an older node would
   charge the general rate. From the first one on, only roll forward.
@@ -649,3 +649,17 @@ apps/docs, "Payment disputes".
 - **Release order:** migrations, every API and worker node, then the panels. Record Mondapac's registration only after every
   node runs this version: a node of the release before pays without writing a task, and that payout gets no invoice.
 - **Going back:** the `down.sql` refuses once a task or a document exists.
+
+## The accounting Overview (accounting PR 2.1, 2026-12-30)
+
+Panel page `/accounting`, the first item under Accounting. Domain: docs/design/domain/commission-payouts.md 4.20; speed: docs/design/data/commission-payouts.md
+6.3; page for admins: apps/docs, "Accounting overview".
+
+- **Two new routes**, both read only: `owed-to-sellers` (`settlement.view`) and `open-disputes` (`dispute.view`). The rest of the page reads
+  routes that were there: `payout-funding`, the work queue and the store credit summary. No new permission, no migration.
+- **Each part needs the key of its own read** and is left out without it. The next payout run needs `payout.view` and `settlement.view`.
+- **A failed read never shows as zero**, and "Nothing needs you right now" is said only when every queue was read.
+- **The Stripe balance is the one of the last automatic check (every 15 minutes).** Older than 30 minutes, unreadable or never read: it is not shown and not compared.
+- **The test of the total** (`test/db/commission-payouts-owed-to-sellers.db-spec.ts`) checks it seller by seller against the payout planner
+  and Held money, for two Markets. A new ledger kind or payout state must keep it green.
+- **Release:** every API node, then the panel. Against an older API two parts say they could not be loaded.

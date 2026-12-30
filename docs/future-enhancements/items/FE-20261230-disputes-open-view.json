@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-disputes-open-view",
+  "area": "admin",
+  "title": "Give the Disputes list a view of all open disputes",
+  "desc": "The Open disputes figure of the accounting Overview counts three tabs of the list (needs response, decision needed, under review), so it can not link to one list with exactly these. Add an Open view and link the figure to it.",
+  "src": "Accounting PR 2.1, design review",
+  "date": "2026-12-30",
+  "trig": "when the Disputes list is changed next",
+  "prio": "متوسط",
+  "status": "موکول"
+}

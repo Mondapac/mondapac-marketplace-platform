@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261230-owed-to-sellers-snapshot",
+  "area": "orders",
+  "title": "Keep a stored total of the money owed to sellers",
+  "desc": "The accounting Overview adds up the whole seller ledger on demand and shares one answer for a minute. Measured: about 0.4 s at 244,000 ledger rows, 5 to 6 s at 2.5 million. Store a snapshot (a job, or totals kept per seller) before that.",
+  "src": "Accounting PR 2.1, database review",
+  "date": "2026-12-30",
+  "trig": "at 500,000 ledger rows in one Market, or when the read takes longer than 1.5 s",
+  "prio": "متوسط",
+  "status": "موکول"
+}

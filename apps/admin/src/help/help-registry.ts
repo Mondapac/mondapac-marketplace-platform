@@ -64,6 +64,7 @@ export const HELP_REGISTRY: HelpRegistry = {
     { route: '/memberships/library', slug: 'memberships-library' },
     { route: '/delivery-costs/invoices/new', slug: 'delivery-costs-invoices-new' },
     { route: '/delivery-costs/invoices/[invoiceId]', slug: 'delivery-costs-invoices-invoiceId' },
+    { route: '/accounting', slug: 'accounting' },
     { route: '/payouts', slug: 'payouts' },
     { route: '/payouts/[payoutId]', slug: 'payouts-payoutId' },
     { route: '/payouts/[payoutId]/invoice', slug: 'payouts-payoutId-invoice' },

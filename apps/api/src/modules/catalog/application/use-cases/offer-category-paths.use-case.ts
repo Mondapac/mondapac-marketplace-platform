@@ -20,8 +20,9 @@ type Paths = ReadonlyMap<Id<'Offer'>, readonly Id<'Category'>[]>;
 
 /**
  * `offerCategoryPaths`: the primary platform category of each Offer's published product and every
- * category above it, for the commission difference of a category (ADR-0077). Rule `anonymous`: category
- * ids of published products are public. The paths are those of the claim rules ({@link CategoryPathsReader}),
+ * category above it, for the commission difference of a category (ADR-0077). Rule `anonymous`: a buyer's
+ * checkout and a seller's estimate ask, inside the server only. It also answers for Offers that are not on sale and
+ * names hidden categories by id, so another caller needs its own security review. The paths are those of the claim rules ({@link CategoryPathsReader}),
  * nearest first; one that cannot be built fails the call. An Offer without a published primary category
  * is absent. One read-only unit.
  */

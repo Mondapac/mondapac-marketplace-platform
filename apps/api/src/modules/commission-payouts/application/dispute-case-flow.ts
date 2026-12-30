@@ -698,3 +698,30 @@ export async function viewDisputeTotals(
     amountLost: totals.amountLost.length > 0 ? totals.amountLost : [{ amount: 0n, currency }],
   });
 }
+
+export interface OpenDisputesView {
+  readonly count: number;
+  /** The money in dispute per currency; zero of the Market's own when nothing is open. */
+  readonly amounts: readonly Money[];
+}
+
+/** The disputes that have not ended (accounting PR 2.1): their number and the money in them. */
+export async function viewOpenDisputes(
+  deps: DisputeCaseDependencies,
+  context: CallContext,
+): Promise<Result<OpenDisputesView, DisputeCaseFailure>> {
+  if (adminOf(context) === null) return err({ code: 'access.denied' });
+  const { market } = context;
+  const settings = deps.policy.settings(market);
+  if (settings === null) return err({ code: 'commission-payouts.unavailable' });
+  const groups = await deps.unitOfWork.run<
+    Awaited<ReturnType<DisputeCaseWorkRepository['openTotals']>>,
+    DisputeCaseFailure
+  >(market, async () => ok(await deps.work.openTotals(market)), { readOnly: true });
+  if (!groups.ok) return groups;
+  const amounts = groups.value.map((group) => group.amount);
+  return ok({
+    count: groups.value.reduce((sum, group) => sum + group.count, 0),
+    amounts: amounts.length > 0 ? amounts : [{ amount: 0n, currency: settings.currency }],
+  });
+}

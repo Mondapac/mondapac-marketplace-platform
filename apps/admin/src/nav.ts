@@ -368,6 +368,21 @@ export const adminNav: NavConfig = {
       anyOf: ['notifications.automatic-mail.view'],
     },
     {
+      // Accounting PR 2.1: the keys of `src/accounting/types.ts`; each part needs its own.
+      id: 'accounting-overview',
+      icon: 'chart',
+      labelKey: 'nav.accounting-overview',
+      href: '/accounting',
+      group: 'accounting',
+      anyOf: [
+        'commission-payouts.payout.view',
+        'commission-payouts.settlement.view',
+        'commission-payouts.dispute.view',
+        'commission-payouts.money-check.view',
+        'wallet.credit.view',
+      ],
+    },
+    {
       id: 'payouts',
       icon: 'receipt',
       labelKey: 'nav.payouts',

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { err, money, ok, parseId, Temporal } from '@mondapac/shared-kernel';
-import type { AuditEntry, CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext, Money } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   testAuthenticatedActor,
@@ -41,6 +41,7 @@ import { RecordSellerAnswer } from './use-cases/record-seller-answer.use-case';
 import { RemindDisputeSeller } from './use-cases/remind-dispute-seller.use-case';
 import { SetDisputeOwner } from './use-cases/set-dispute-owner.use-case';
 import { ViewDisputeCaseWork } from './use-cases/view-dispute-case-work.use-case';
+import { ViewOpenDisputes } from './use-cases/view-open-disputes.use-case';
 import { ViewDisputeTotals } from './use-cases/view-dispute-totals.use-case';
 
 type DisputedOrderReceiptPart = DisputedOrderReceipt['parts'][number];
@@ -77,6 +78,10 @@ class MemoryCaseWork implements DisputeCaseWorkRepository {
   readonly notes: StoredDisputeNote[] = [];
   readonly reminders: DisputeReminder[] = [];
   groups: readonly ClosedCaseGroup[] = [];
+  openCases: { count: number; amount: Money }[] = [];
+  openTotals() {
+    return Promise.resolve(this.openCases);
+  }
   readonly asked: (string | null)[] = [];
   ownerOf(_market: MarketContext, disputeId: Id<'Dispute'>) {
     return Promise.resolve(this.owners.get(disputeId) ?? { accountId: null, version: 0 });
@@ -409,6 +414,7 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
       const outcomes = [
         await new ViewDisputeCaseWork(gate, deps).execute(context, { disputeId: DISPUTE }),
         await new ViewDisputeTotals(gate, deps).execute(context, {}),
+        await new ViewOpenDisputes(gate, deps).execute(context),
         await new ListDisputeOwnerCandidates(gate, deps).execute(context, {}),
         await setOwner('me', 0, context),
         await note('Hello', context),
@@ -765,6 +771,19 @@ describe.each([['AU'], ['ZZ']] as const)('the work on a dispute in market %s', (
       expect(must(await totals({ period: '30d' }))).toMatchObject({
         winRateBps: null,
         amountLost: [money(0n, currency)],
+      });
+    });
+
+    it('adds up the open disputes, with a zero while there is none', async () => {
+      const open = async () => must(await new ViewOpenDisputes(gate, deps).execute(admin));
+      expect(await open()).toEqual({ count: 0, amounts: [money(0n, currency)] });
+      work.openCases = [
+        { count: 2, amount: money(500n, currency) },
+        { count: 1, amount: money(70n, 'USD') },
+      ];
+      expect(await open()).toEqual({
+        count: 3,
+        amounts: [money(500n, currency), money(70n, 'USD')],
       });
     });
   });

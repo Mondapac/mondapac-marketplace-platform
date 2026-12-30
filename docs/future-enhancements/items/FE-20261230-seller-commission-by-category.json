@@ -3,7 +3,7 @@
   "area": "seller",
   "title": "Seller panel: list the commission of each category",
   "desc": "A seller sees the commission of one offer only, and the Exclusive perks page and the example of an own promotion show the general rate. Show the categories with another commission in one list, and use it on those pages.",
-  "src": "docs/design/domain/commission-payouts.md 4.20 (commission settings PR 8)",
+  "src": "docs/design/domain/commission-payouts.md 4.21 (commission settings PR 8)",
   "date": "2026-12-30",
   "trig": "The first difference on a real Market",
   "prio": "متوسط",

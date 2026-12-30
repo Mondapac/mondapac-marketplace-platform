@@ -3,7 +3,7 @@
   "area": "admin",
   "title": "Commission history: load more, and Market time",
   "desc": "The history drawers of the commission pages load up to 200 decisions at once and show when a change was scheduled in UTC, while the start is in the time of the Market. Load them in parts, and show every time in the zone of the Market.",
-  "src": "docs/design/domain/commission-payouts.md 4.20 (review by Reza, PR 2686)",
+  "src": "docs/design/domain/commission-payouts.md 4.21 (review by Reza, PR 2686)",
   "date": "2026-12-30",
   "trig": "About 50 decisions on one Market",
   "prio": "پایین",
