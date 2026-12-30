@@ -1,7 +1,7 @@
 ---
 title: Tax settings and Mondapac's GST registration
 description: See what tax still needs before real sales, and record from which day Mondapac is registered for GST.
-reviewed: 2026-12-27
+reviewed: 2026-12-30
 covers:
   - admin:/settings/tax
 sources:

@@ -74,6 +74,9 @@ export function wiredLimits(
     {
       changeActors: () => Promise.resolve(ok([{ accountId: SARA, displayName: 'Sara' }])),
       settledPlatformAdmins: () => Promise.resolve(ok(settled)),
+      // Loyalty asks its own port for both.
+      adminNames: () => Promise.resolve(new Map([[SARA, 'Sara']])),
+      settledAdmins: () => Promise.resolve(settled),
     },
   ) as LimitDependencies<string>;
   return { ...wired, repository: new MemoryLimits() };

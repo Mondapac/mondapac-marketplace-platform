@@ -8752,7 +8752,7 @@
           "sign-up-first-title": "Guests see this form as soon as it starts",
           "sign-up-first-body": "Check that bot protection is on, that the hourly limit of code emails fits your traffic, and that the Privacy and Cookie policies describe the form and its comparison group.",
           "sign-up-off-title": "Sign-up forms are turned off in this Market",
-          "sign-up-off-body": "This form cannot be approved yet. First bot protection, the hourly limit of code emails, and the Privacy and Cookie policy texts must be ready. Then the technical team turns sign-up forms on. The draft keeps waiting here.",
+          "sign-up-off-body": "This form cannot be approved yet. First bot protection, the hourly limit of code emails, and the Privacy and Cookie policy texts must be ready. Then an admin records the lawyer's answer on Sign-up forms for guests, in Settings › Adviser answers. The draft keeps waiting here.",
           "sign-up-off-note": "Approve is off because sign-up forms are turned off in this Market.",
           "window-no-end": "It would run from {from}, with no end date ({zone})."
         },
@@ -9089,8 +9089,8 @@
         },
         "preview": "Preview",
         "sign-up-off-title": "Sign-up forms are turned off in this Market",
-        "sign-up-off-body": "You can write, preview and send this form for approval. It can be approved after the technical team turns sign-up forms on.",
-        "sign-up-off-live": "Guests do not see this form now, and it cannot be resumed after a pause, until the technical team turns sign-up forms on.",
+        "sign-up-off-body": "You can write, preview and send this form for approval. It can be approved after the lawyer's answer on Sign-up forms for guests is recorded, in Settings › Adviser answers.",
+        "sign-up-off-live": "Guests do not see this form now, and it cannot be resumed after a pause, until the lawyer's answer on Sign-up forms for guests is recorded, in Settings › Adviser answers.",
         "not-served-title": "Buyers do not see this popup everywhere it is aimed",
         "not-served-body": "The live version is aimed at a delivery area saved in an old form, which the buyer site cannot use. It cannot be resumed after a pause. Pick the area again by name and send a new version for approval.",
         "offer-missing-title": "Buyers do not see this popup: its offer no longer exists",
@@ -11910,7 +11910,7 @@
         "connections": "integrations,API keys,keys,secrets,outside services,Google,Facebook,client ID,client secret,app ID,app secret,ABN Lookup,GUID,AI,Claude,Bedrock,Anthropic,Amazon SES,AWS,access key,test connection",
         "email-sending": "email,mail,Amazon SES,AWS,sender,bounce,spam complaint,blocked address,test email",
         "law-rules": "law,legal,tax invoice,tax year,GST evidence,retention,limits,legal hold,how long,clean-up,delete,sign-in records,discount,earlier price,was price,marketing,emails,notifications,quiet hours,points,membership,plan,notice,seller warning,registration limit,75000,Seller terms,accept terms,stop sales",
-        "tax-answers": "GST,tax adviser,accountant,letter,question list"
+        "tax-answers": "GST,tax adviser,accountant,lawyer,legal,letter,question list,sign-up form,push,Google"
       },
       "about": {
         "support": "The help address customers and sellers see",
@@ -11924,7 +11924,7 @@
         "tax-rates": "The tax rates in force, and the ones that start later",
         "commission-payouts": "What Mondapac keeps of each sale, and when a change starts",
         "law-rules": "The numbers the law sets, and when a change of them starts",
-        "tax-answers": "What the tax adviser confirmed, and what it opens",
+        "tax-answers": "What the tax adviser and the lawyer confirmed, and what it opens",
         "wallet": "Store credit on or off, and its limits and times",
         "refund-limits": "How much a seller may refund in 24 hours",
         "promotions": "Discount switch, first-order discount, free delivery and limits",
@@ -18669,11 +18669,11 @@
         },
         "quote-min": {
           "name": "Lowest price a fleet may quote",
-          "help": "A price below it is treated as a mistake of the fleet and is never charged."
+          "help": "A price below it is treated as a mistake of the fleet and is never charged. It must stay below the highest price a fleet may quote."
         },
         "quote-max": {
           "name": "Highest price a fleet may quote",
-          "help": "A price above it is treated as a mistake of the fleet and is never charged."
+          "help": "A price above it is treated as a mistake of the fleet and is never charged. It must stay above the lowest price a fleet may quote."
         },
         "uber-direct-max-order": {
           "name": "Most valuable order for Uber Direct",
@@ -18890,8 +18890,8 @@
       },
       "tax": {
         "adviser-answer": {
-          "record": "record an answer of the tax adviser",
-          "withdraw": "withdraw an answer of the tax adviser"
+          "record": "record an answer of an adviser",
+          "withdraw": "withdraw an answer of an adviser"
         },
         "own-registration": {
           "record": "record Mondapac's GST status",
@@ -18979,6 +18979,11 @@
         },
         "program": {
           "publish": "change the points program"
+        },
+        "points-limit": {
+          "change": "change a limit of the points program",
+          "approve": "approve a change of a points program limit",
+          "cancel": "cancel a change of a points program limit"
         }
       },
       "marketing": {
@@ -28715,10 +28720,10 @@
   },
   "tax-answers": {
     "title": "Adviser answers",
-    "permission-view": "Tax adviser's answers: view",
+    "permission-view": "Adviser answers (tax and legal): view",
     "unavailable": "The adviser's answers could not be loaded. Try again.",
     "reload-failed": "The answers could not be read again. Reload the page to see how they are now.",
-    "read-only": "You can see the answers and print the questions. Changing them needs the permission to manage the tax adviser's answers.",
+    "read-only": "You can see the answers and print the questions. Changing them needs the permission to manage the adviser answers.",
     "print": "Print question list",
     "new": "Record answer",
     "prepared": "Prepared",
@@ -28726,6 +28731,10 @@
     "no-letter": "None yet",
     "unknown-admin": "Unknown admin",
     "actions-for": "Actions for {name}",
+    "group": {
+      "tax": "Tax adviser",
+      "legal": "Lawyer"
+    },
     "col": {
       "topic": "Topic",
       "status": "Status",
@@ -28753,7 +28762,10 @@
       "gifts-and-credit": "Gifts, cashback and points",
       "costs": "Mondapac's own costs",
       "accounting-method": "Rounding and accounting method",
-      "seller-points": "Extra points that shops pay for"
+      "seller-points": "Extra points that shops pay for",
+      "guest-sign-up-forms": "Sign-up forms for guests",
+      "push-marketing": "Marketing notifications on devices",
+      "google-one-tap": "Quick sign-in with Google"
     },
     "unlocks": {
       "own-registration": "GST on commission, once Mondapac is registered and the GST on commission question below is also answered.",
@@ -28767,7 +28779,10 @@
       "gifts-and-credit": "Cashback, referral rewards and points turned into store credit. Gifts, and points turned into a coupon, also need Discounts Mondapac pays. A free delivery for points and a membership also need Free delivery Mondapac pays.",
       "costs": "Nothing yet. Reports of net revenue will need it.",
       "accounting-method": "Nothing yet. GST reports will need it.",
-      "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it."
+      "seller-points": "Nothing yet. Extra loyalty points that a shop gives and pays for will need it.",
+      "guest-sign-up-forms": "Popups in which a guest makes an account. Each form still needs its own approval in Popups. Bot protection and the policy texts must be ready first.",
+      "push-marketing": "Customers can turn on offers and news as notifications on a phone or computer. On hold until a new release keeps with each consent which limits the customer saw. It also needs the notification keys on the server.",
+      "google-one-tap": "The small Google window for guests who agreed to it in the cookie choice. On hold until a new release pins the Google client. After that it starts at once where Google sign-in is on, so these must be ready first: Google's keys with this site as an allowed address, the Privacy and Cookie policies, the PCI adviser's confirmation, and a trial with a real Google account."
     },
     "state": {
       "waiting": "Waiting",
@@ -28781,7 +28796,7 @@
       "must-change": "The adviser said the plan is not right, so the topic is closed.",
       "on-hold": "The adviser confirmed this, but part of it is not settled in Mondapac yet. The topic stays closed until a new release changes it, and then opens.",
       "answered": "The topic is open, but nothing changes yet: the feature's own setting is off, or the feature is not built.",
-      "in-use": "The topic is open, and its feature follows it."
+      "in-use": "The topic is open, and its feature follows it. A key or another setting may still hold it."
     },
     "verdict": {
       "confirmed": "The plan is right",
@@ -28836,6 +28851,7 @@
       "name-required": "Enter the adviser's name.",
       "number": "Registration number",
       "number-help": "The adviser's number in the register of tax advisers.",
+      "number-help-legal": "The number of the lawyer's practising certificate.",
       "number-required": "Enter the registration number.",
       "day": "Date of the answer",
       "day-required": "Choose the date of the answer.",
@@ -28896,7 +28912,7 @@
     "moved-body": "Another admin recorded, discarded or withdrew it. The page shows how it is now.",
     "moved-ok": "Close",
     "view": {
-      "none": "The tax adviser has not answered this topic yet.",
+      "none": "The adviser has not answered this topic yet.",
       "recorded": "Recorded answer",
       "prepared": "Prepared answer",
       "replaced": "Earlier answer, replaced",
@@ -29138,7 +29154,7 @@
         "open": "{open} of {total} topics are closed.",
         "done": "All {total} topics are confirmed.",
         "link": "Open adviser answers",
-        "permission": "Tax adviser's answers: view"
+        "permission": "Adviser answers (tax and legal): view"
       }
     },
     "own": {
@@ -36826,12 +36842,13 @@
       },
       "settings-tax-answers": {
         "title": "Adviser answers",
-        "about": "What the tax adviser answered on each topic, with the letter, and what each answer opens.",
+        "about": "What the tax adviser and the lawyer answered on each topic, with the letter, and what each answer opens.",
         "good": [
           "Every topic starts closed. Only a recorded answer that says the plan is right opens one.",
           "Record only what the adviser answered. The name, registration number and date are required, the letter is optional.",
           "On hold means the topic stays closed until a new release changes it. Answered means the topic is open, but its feature is still off or not built. In use means its feature follows it.",
           "Withdrawing an answer closes its topic for what is new. Earlier orders do not change.",
+          "The lawyer's topics have no part in the question list, and sales do not wait for them.",
           "An answer is never edited. Record a new one and it replaces the old one."
         ],
         "related": [
@@ -44836,6 +44853,44 @@
       "way-monthly": "Once a month",
       "ways-most": "At most {cap} points a month for one buyer, {budget} for all buyers"
     },
+    "limits": {
+      "title": "Limits of the points program",
+      "description": "A change that can cost more starts 72 hours later, and other changes start at once. A higher limit for points given by hand also needs a second admin, and the 72 hours start when they approve. Each limit is changed on its own.",
+      "group": {
+        "rewards": "Rewards",
+        "corrections": "Points given or taken by hand"
+      },
+      "setting": {
+        "max-reward": {
+          "name": "Highest money value of one reward",
+          "help": "Checked when the program is published. Rewards buyers have now stay, but the next version of the program cannot include a reward worth more than this limit."
+        },
+        "max-return": {
+          "name": "Largest share of a purchase points can give back",
+          "help": "Checked when the program is published. It counts the best rate and the best reward together."
+        },
+        "min-delivery-points": {
+          "name": "Fewest points for a free delivery",
+          "help": "Checked when the program is published. Fewer points give a free delivery for less spending."
+        },
+        "min-plan-month-points": {
+          "name": "Fewest points for one month of a plan",
+          "help": "Checked when the program is published. A reward of several months needs this many for each month."
+        },
+        "correction-buyer-month": {
+          "name": "Points by hand for one buyer a month",
+          "help": "All admins together, given and taken added up. Going above this needs a second admin. It cannot be above the two limits below."
+        },
+        "correction-staff-month": {
+          "name": "Points by hand from one admin a month",
+          "help": "All buyers together, given and taken added up. Going above this needs a second admin."
+        },
+        "correction-max": {
+          "name": "Most points in one correction",
+          "help": "Nobody can correct more at once, also not with a second admin."
+        }
+      }
+    },
     "problem": {
       "network": "The connection failed. Check it and try again.",
       "unavailable": "The points program can’t be reached right now. Try again in a minute.",
@@ -47707,7 +47762,7 @@
     },
     "error": {
       "invalid": "The change was refused. Check the value and the reason, then try again.",
-      "order": "The lowest value must stay below the highest value, also after a change that waits. Nothing was saved.",
+      "order": "This clashes with another limit here, now or after a change that waits. Check the notes under each limit. Nothing was saved.",
       "changed": "Another admin changed this meanwhile. Nothing was saved. Load again to see it.",
       "started": "This change has started, or starts within a minute, so it cannot be cancelled. Make a new change instead.",
       "reload-failed": "The latest values could not be loaded. Nothing was saved. Try to load them again.",

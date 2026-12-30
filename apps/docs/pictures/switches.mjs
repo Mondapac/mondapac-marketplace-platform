@@ -21,7 +21,6 @@ const MARKET = 'AU';
  */
 export const CONFIG_SWITCHES = [
   'loyalty.enabled',
-  'guestSignUpForms.enabled',
   'tax.invoice.enabled',
   'notifications.emailKinds.enabled',
   'notifications.mailTexts.editing',

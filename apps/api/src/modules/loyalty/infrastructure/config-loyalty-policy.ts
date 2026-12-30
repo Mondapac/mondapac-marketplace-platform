@@ -13,7 +13,10 @@ import type {
   ShopPointsSettings,
 } from '../application/ports/loyalty-policy';
 
-/** The policies of loyalty from Market config; what is not configured is off. */
+/**
+ * The policies of loyalty from Market config; what is not configured is off. The limits here are the
+ * starting values: `StoredLoyaltyPolicy` puts what an admin set in their place.
+ */
 export class ConfigLoyaltyPolicy implements LoyaltyPolicy, ProgramPolicy, ShopPointsPolicy {
   constructor(
     private readonly markets: MarketRegistry,

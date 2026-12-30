@@ -113,9 +113,12 @@ describe.each(TEST_MARKETS)('the points program with the settings of market %s',
         planNames: () => Promise.resolve(new Map()),
         memberLevels: () => Promise.resolve(null),
         adminNames: () => Promise.resolve(new Map()),
+        settledAdmins: () => Promise.resolve(null),
       },
       policy: {
         program: () => ({ ...settings, lossNoticeOn: true }),
+        inForce: () => Promise.resolve({ ...settings, lossNoticeOn: true }),
+        inForceInUnit: () => Promise.resolve({ ...settings, lossNoticeOn: true }),
         taxConfirmed: () => Promise.resolve(true),
       },
       // The shortest notice the rule allows: the table takes it.

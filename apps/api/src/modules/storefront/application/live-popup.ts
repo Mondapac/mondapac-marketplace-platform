@@ -3,7 +3,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { LivePopup } from '../contracts/storefront.facade';
 import { isStoredSignUp, popupStatusOf } from '../domain/popups';
 import { campaignShowings, popupRef } from './campaign-display';
-import { signUpFormsOn } from './guest-sign-up-forms';
+import { signUpFormsOn, withSignUpForms } from './guest-sign-up-forms';
 import type { StorefrontDependencies } from './storefront-dependencies';
 
 type Deps = Pick<
@@ -20,12 +20,13 @@ type Deps = Pick<
  * moment ago may still be counted. One read-only unit, two reads by key.
  */
 export async function livePopup(
-  deps: Deps,
+  ports: Deps,
   context: CallContext,
   input: { readonly id: string },
 ): Promise<Result<LivePopup | null, never>> {
   const parsed = parseId<'StorefrontPopup'>(input?.id);
   if (!parsed.ok) return ok(null);
+  const deps = await withSignUpForms(ports, context);
   const { market } = context;
   const now = deps.clock.now();
   const read = await deps.unitOfWork.run<LivePopup | null, never>(
@@ -37,7 +38,7 @@ export async function livePopup(
       const [version] = await deps.popups.versionsByIds(market, [popup.liveVersionId]);
       if (version === undefined) return ok(null);
       const signUpForm = isStoredSignUp(version.content);
-      if (signUpForm && !signUpFormsOn(deps, context)) return ok(null);
+      if (signUpForm && !signUpFormsOn(deps)) return ok(null);
       return ok({ id: popup.id, versionNo: version.versionNo, signUpForm });
     },
     { readOnly: true },

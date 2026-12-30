@@ -4,7 +4,7 @@ description: Invite guests to make an account with a popup, with or without the 
 reviewed: 2026-12-26
 offByDefault:
   switch: Guest sign-up forms, and the first-order discount in them
-  where: guestSignUpForms.enabled in config/markets/AU.json, and the topic Discounts Mondapac pays in Settings, Adviser answers
+  where: the topics Sign-up forms for guests and Discounts Mondapac pays in Settings, Adviser answers
   before:
     - Bot protection is on, and the hourly limit of code emails fits the traffic
     - The Privacy policy and the Cookie policy describe the form and its comparison group
@@ -13,7 +13,6 @@ sources:
   - apps/admin/messages/en.json#content.popups.offer.sign-up
   - apps/admin/messages/en.json#content.popups.editor.look-help
   - apps/api/src/modules/storefront/application/popup-sign-up-offer.ts
-  - config/markets/AU.json#guestSignUpForms
 ---
 
 A guest sign-up form is a popup in which a guest makes an account with an email address and a code. You write the words above the form. The form itself belongs to the site. You can promise the first-order discount in it.
@@ -65,4 +64,4 @@ The discount is $8 off a first order from $30. The designed picture says "$8 off
 | "The first-order discount is not running" | The discount or promotions are off | Turn it on in **Settings › Promotions**, or choose **None** |
 | "The monthly budget of the first-order discount is less than one discount" | No order could get the whole discount | Raise the budget in **Settings › Promotions**, or choose **None** |
 | "A percentage needs a cap before a form can promise it" | Without a cap the last orders of a month could get less than the form says | Set a cap in **Settings › Promotions**, or choose **None** |
-| "Sign-up forms are turned off in this Market" | The switch of the forms is off | You can write and send the form. It can be approved after the switch is on |
+| "Sign-up forms are turned off in this Market" | The lawyer's answer on **Sign-up forms for guests** is not recorded | You can write and send the form. It can be approved after an admin records the answer in **Settings**, **Adviser answers** |

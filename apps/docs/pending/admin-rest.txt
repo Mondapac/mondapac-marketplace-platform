@@ -58,7 +58,6 @@ admin:/memberships/programs/[programId]
 admin:/memberships/programs/[programId]/plans/[planId]
 admin:/payouts
 admin:/payouts/[payoutId]
-admin:/points-program
 admin:/promotions
 admin:/promotions/[promotionId]
 admin:/promotions/[promotionId]/edit

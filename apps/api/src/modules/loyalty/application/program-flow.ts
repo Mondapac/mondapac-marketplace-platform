@@ -54,14 +54,14 @@ interface Opened {
   readonly noticeDays: number;
 }
 
-/** Outside the unit: memberships and settings answer in their own. */
+/** Outside the unit: memberships, settings and the limits in force answer in their own. */
 async function opened(
   deps: ProgramDependencies,
   context: CallContext,
 ): Promise<Result<Opened, ProgramFailure>> {
   const accountId = adminOf(context);
   if (accountId === null) return err({ code: 'access.denied' });
-  const settings = deps.policy.program(context.market);
+  const settings = await deps.policy.inForce(context.market);
   const plans = settings === null ? null : await deps.peers.plans(context);
   const noticeDays = plans === null ? null : await deps.notice.days(context);
   if (settings === null || plans === null || noticeDays === null) {
