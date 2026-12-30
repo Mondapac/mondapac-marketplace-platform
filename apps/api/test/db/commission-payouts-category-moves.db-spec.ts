@@ -69,7 +69,7 @@ describe.each(TEST_MARKETS)('moved products in market %s (database)', (code) => 
   };
   const offer = (over: Partial<OfferCategory> = {}): OfferCategory => ({
     ...{ offerId: ids.next<'Offer'>(), sellerId: ids.next<'Seller'>() },
-    ...{ path: [from, root], names: ['Dates', 'Pantry'], move: null },
+    ...{ path: [from, root], names: ['Dates', 'Pantry'], since: null, move: null },
     ...over,
   });
   const move = (over: Partial<CategoryMove> = {}): CategoryMove => ({
@@ -87,7 +87,7 @@ describe.each(TEST_MARKETS)('moved products in market %s (database)', (code) => 
       OfferCategory,
       OfferCategory,
     ];
-    const theirs = offer();
+    const theirs = offer({ since: ids.next<'ProductRevision'>() });
     await inUnit(() => store.replace(market, [first, second]));
     await inUnit(() => store.replace(other, [theirs]), other);
     const change = move();
@@ -106,7 +106,7 @@ describe.each(TEST_MARKETS)('moved products in market %s (database)', (code) => 
     expect(await inUnit(() => store.between(market, null, first.offerId))).toEqual([first.offerId]);
     await inUnit(() => store.remove(market, [first.offerId]));
     expect(await inUnit(() => store.clear(market))).toBe(1);
-    expect((await inUnit(() => store.of(other, all), other)).size).toBe(1);
+    expect([...(await inUnit(() => store.of(other, all), other)).values()]).toEqual([theirs]);
   });
 
   it('finds the changes no Offer waits for, and cancels one once', async () => {
@@ -118,7 +118,9 @@ describe.each(TEST_MARKETS)('moved products in market %s (database)', (code) => 
         offer({ move: { id: waited.id, path: [to, root], startsAt: START } }),
       ]);
     });
-    expect(await inUnit(() => store.withoutOffers(market, now))).toEqual([left.id]);
+    expect(await inUnit(() => store.withoutOffers(market, now))).toEqual([
+      { id: left.id, beforeBps: -200, products: 3 },
+    ]);
     expect(await inUnit(() => store.withoutOffers(other, now), other)).toEqual([]);
     const cancelled = { at: now, told: true };
     await inUnit(() => store.cancelMove(market, left.id, cancelled));
@@ -144,6 +146,7 @@ describe.each(TEST_MARKETS)('moved products in market %s (database)', (code) => 
     await refusedWith(update('after_bps = 0', sql), DENIED);
     await refusedWith(update('cancelled_at = starts_at, cancelled_told = true'), CHECK);
     await refusedWith(update('cancelled_at = created_at'), CHECK);
+    await refusedWith(update("cancelled_at = '-infinity', cancelled_told = false"), CHECK);
     await refusedWith(
       owner.query('DELETE FROM commission_payouts.category_moves WHERE id = $1', [change.id]),
       REFUSED,

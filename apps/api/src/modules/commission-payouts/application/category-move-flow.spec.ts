@@ -114,6 +114,7 @@ describe.each(TEST_MARKETS)('the commission of moved products in market %s', (co
       ...categories.offers.filter((offer) => offer.offerId !== offerId),
       {
         ...{ offerId, path, productId: id<'Product'>(0x200 + n), sellerId: SELLER },
+        categorySince: id<'ProductRevision'>(0x300 + n),
         ...{ chosenBySeller: false, ...over },
       },
     ];
@@ -236,7 +237,6 @@ describe.each(TEST_MARKETS)('the commission of moved products in market %s', (co
     await follow();
     const [change] = await told();
     put(1, [CHEAP, ROOT]);
-    expect(await follow()).toMatchObject({ cancelled: 0 });
     put(2, [CHEAP, ROOT]);
     expect(await follow()).toMatchObject({ scheduled: 0, cancelled: 1 });
     expect(await told()).toEqual([{ ...change, moment: 'cancelled' }]);
@@ -298,16 +298,118 @@ describe.each(TEST_MARKETS)('the commission of moved products in market %s', (co
     const chosen = put(2, [CHEAP, ROOT]);
     await follow();
     put(1, [DEAR, ROOT], { sellerId: OTHER });
-    put(2, [DEAR, ROOT], { chosenBySeller: true });
+    const byItself = { chosenBySeller: true, categorySince: id<'ProductRevision'>(0x400) };
+    put(2, [DEAR, ROOT], byItself);
     expect(await follow()).toMatchObject({ scheduled: 0 });
     expect(await paid(chosen)).toMatchObject({ points: 300 });
     // Its category itself moves later: that was not the seller.
-    put(2, [DEAR, DEARER, ROOT], { chosenBySeller: true });
+    put(2, [DEAR, DEARER, ROOT], byItself);
     versions.differences = new Map([
       [CHEAP, always(-200)],
       [DEARER, always(500)],
     ]);
     expect(await follow()).toMatchObject({ scheduled: 1 });
+  });
+
+  it('does not take a merge, or a merge undone, for the choice the seller made before', async () => {
+    const byItself = { chosenBySeller: true, categorySince: id<'ProductRevision'>(0x400) };
+    const offer = put(1, [ROOT]);
+    await follow();
+    put(1, [CHEAP, ROOT], byItself);
+    await follow();
+    // The admin merges "Dates" into "Sweets": the product still names "Dates".
+    put(1, [DEAR, ROOT], { ...byItself, chosenBySeller: false });
+    expect(await follow()).toMatchObject({ scheduled: 1 });
+    expect(await paid(offer)).toMatchObject({ points: -200 });
+
+    // The other way round: a merge into a cheaper category counts at once; undone, the seller is told.
+    const second = put(2, [ROOT]);
+    await follow();
+    const dear = { chosenBySeller: true, categorySince: id<'ProductRevision'>(0x401) };
+    put(2, [DEAR, ROOT], dear);
+    await follow();
+    put(2, [CHEAP, ROOT], { ...dear, chosenBySeller: false });
+    expect(await follow()).toMatchObject({ scheduled: 0 });
+    put(2, [DEAR, ROOT], dear);
+    expect(await follow()).toMatchObject({ scheduled: 1 });
+    expect(await paid(second)).toMatchObject({ points: -200 });
+  });
+
+  it('tells a seller once when two runs overlap', async () => {
+    const offers = [put(1, [CHEAP, ROOT]), put(2, [CHEAP, ROOT])];
+    await follow();
+    for (const n of [1, 2]) put(n, [DEAR, ROOT]);
+    // One unit after the other, as the lock of the Market has it.
+    const units = deps.unitOfWork;
+    let last: Promise<unknown> = Promise.resolve();
+    const run = (...args: Parameters<typeof units.run>) =>
+      (last = last.then(() => units.run(...args)));
+    deps = { ...deps, unitOfWork: { run } as typeof units };
+    const runs = await Promise.all([follow(), follow()]);
+    expect(runs.map(({ scheduled }) => scheduled).sort()).toEqual([0, 1]);
+    expect(runs.every(({ cancelled }) => cancelled === 0)).toBe(true);
+    expect(await told()).toHaveLength(1);
+    // The same for a change that takes the place of another one: that one is not told as cancelled.
+    for (const n of [1, 2]) put(n, [DEARER, ROOT]);
+    await Promise.all([follow(), follow()]);
+    expect(await told()).toMatchObject([
+      { moment: 'scheduled', moved: { to: 'Pantry > Hidden category', products: 2 } },
+    ]);
+    expect(await paid(offers[0]!)).toMatchObject({ points: -200 });
+  });
+
+  it('does not say that the commission stays when that is not so', async () => {
+    const start = async () => {
+      offerCategories.rows.clear();
+      offerCategories.moves = [];
+      put(1, [CHEAP, ROOT]);
+      put(2, [CHEAP, ROOT]);
+      await follow();
+      put(1, [DEAR, ROOT]);
+      put(2, [DEAR, ROOT]);
+      expect(await follow()).toMatchObject({ scheduled: 1 });
+    };
+    // One goes back, the other one is put in a dearer category by its seller.
+    await start();
+    put(1, [CHEAP, ROOT]);
+    put(2, [DEARER, ROOT], { chosenBySeller: true, categorySince: id<'ProductRevision'>(0x400) });
+    expect(await follow()).toMatchObject({ scheduled: 0, cancelled: 1 });
+    expect(await told()).toEqual([]);
+    // They go back one run after the other: known limit, no notice rather than a wrong one.
+    await start();
+    put(1, [CHEAP, ROOT]);
+    expect(await follow()).toMatchObject({ cancelled: 0 });
+    put(2, [CHEAP, ROOT]);
+    expect(await follow()).toMatchObject({ cancelled: 1 });
+    expect(await told()).toEqual([]);
+    // One goes back, the other one is deleted.
+    await start();
+    put(1, [CHEAP, ROOT]);
+    categories.offers = categories.offers.slice(1);
+    expect(await follow()).toMatchObject({ cancelled: 1 });
+    expect(await told()).toEqual([]);
+    // Both go to a category that costs less than the first one.
+    versions.differences = new Map([...versions.differences, [LEAF, always(-300)]]);
+    await start();
+    put(1, [LEAF, CHEAP, ROOT]);
+    put(2, [LEAF, CHEAP, ROOT]);
+    expect(await follow()).toMatchObject({ cancelled: 1 });
+    expect(await told()).toEqual([]);
+  });
+
+  it('shortens the name of a place that is very deep', async () => {
+    const deep = Array.from({ length: 9 }, (_, n) => id<'Category'>(0xe0 + n));
+    categories.nodes = [
+      ...categories.nodes,
+      ...deep.map((node, n) => ({ id: node, path: deep.slice(n), name: `${n}`.repeat(120) })),
+    ];
+    versions.differences = new Map([[deep[0]!, always(300)]]);
+    put(1, [CHEAP, ROOT]);
+    await follow();
+    put(1, deep);
+    await follow();
+    const to = (await told())[0]!.moved!.to;
+    expect(to).toBe(`… > ${'1'.repeat(120)} > ${'0'.repeat(120)}`);
   });
 
   it('looks ahead: a category that gets dearer within the 30 days is told, too', async () => {
@@ -332,7 +434,8 @@ describe.each(TEST_MARKETS)('the commission of moved products in market %s', (co
     versions.differences = new Map();
     expect(await follow()).toEqual({ offers: 0, scheduled: 0, cancelled: 1 });
     expect(offerCategories.rows.size).toBe(0);
-    expect(await told()).toMatchObject([{ moment: 'cancelled' }]);
+    // The end of a difference has a notice of its own.
+    expect(await told()).toEqual([]);
   });
 
   it('forgets an Offer that is deleted, and keeps one that is in no category for now', async () => {

@@ -3,6 +3,9 @@ import type { CategoryMove, OfferCategory } from '../../domain/offer-category';
 
 type MoveId = Id<'CategoryMove'>;
 
+/** A change that no Offer waits for. */
+export type LeftMove = Pick<CategoryMove, 'id' | 'beforeBps' | 'products'>;
+
 /** What each Offer pays its commission by, and the changes sellers were told of. In the caller's open unit. */
 export interface OfferCategoryRepository {
   /** Of these Offers the ones that are written down. */
@@ -29,7 +32,7 @@ export interface OfferCategoryRepository {
   addMove(market: MarketContext, move: CategoryMove): Promise<void>;
 
   /** The uncancelled changes that start after `after` and that no Offer waits for. */
-  withoutOffers(market: MarketContext, after: Temporal.Instant): Promise<readonly MoveId[]>;
+  withoutOffers(market: MarketContext, after: Temporal.Instant): Promise<readonly LeftMove[]>;
 
   /** Cancels a change once, before its start. */
   cancelMove(

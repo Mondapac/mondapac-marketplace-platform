@@ -707,7 +707,7 @@ export class MemoryOfferCategories implements OfferCategoryRepository {
           const waits = Temporal.Instant.compare(startsAt, after) > 0;
           return waits && cancelled === null && !waited.has(id);
         })
-        .map(({ id }) => id),
+        .map(({ id, beforeBps, products }) => ({ id, beforeBps, products })),
     );
   }
   cancelMove(

@@ -198,6 +198,8 @@ model CommissionPayoutsOfferCategory {
   path      String[] @db.Uuid
   /// The name of each category of `path` as it was read then, for the mail about a move out of it.
   names     String[]
+  /// The product's revision that brought it into its category, as last seen; an id of `catalog`.
+  categorySince String? @map("category_since") @db.Uuid
   /// The change its seller was told of; from its start on `moved_path` holds instead of `path`.
   moveId    String?  @map("move_id") @db.Uuid
   /// Empty without a change.

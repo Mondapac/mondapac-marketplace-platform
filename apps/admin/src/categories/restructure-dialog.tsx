@@ -535,7 +535,9 @@ export function RestructureDialog({
               {t('impact-title')}
             </h3>
             <WhatWillChange state={impact} />
-            {picks && target !== null ? (
+            {picks &&
+            target !== null &&
+            !(impact.kind === 'ready' && impact.body.complete && impact.body.products === 0) ? (
               <CommissionEffect
                 from={body.category.id}
                 to={target === TOP ? null : target}

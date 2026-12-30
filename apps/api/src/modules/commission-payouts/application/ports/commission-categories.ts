@@ -15,7 +15,9 @@ export interface CommissionOffer {
   readonly productId: Id<'Product'>;
   readonly sellerId: Id<'Seller'>;
   readonly path: CategoryPath;
-  /** The seller itself chose this category. */
+  /** The product's revision that brought it into this category; null: none, or too long ago. */
+  readonly categorySince: Id<'ProductRevision'> | null;
+  /** The seller itself chose this category with that revision. */
   readonly chosenBySeller: boolean;
 }
 

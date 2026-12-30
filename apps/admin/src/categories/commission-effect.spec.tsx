@@ -41,13 +41,13 @@ describe('CommissionEffect', () => {
   it('says that a higher commission waits for 30 days, and a lower one does not', async () => {
     show('cheap', 'dear', {});
     expect((await screen.findByTestId('commission-effect')).textContent).toMatch(
-      /goes from 13% to 18%.* from 30 days later\. Until then they pay 13%/,
+      /goes from 13% to 18%.* at least 30 days after the move\. Until then they pay 13%/,
     );
     cleanup();
     // The top of the tree has no points.
     show('dear', null, {});
     expect((await screen.findByTestId('commission-effect')).textContent).toMatch(
-      /goes from 18% to 15%, for new orders at once/,
+      /goes from 18% to 15% for new orders, as soon as they move/,
     );
   });
 
@@ -59,6 +59,14 @@ describe('CommissionEffect', () => {
     await waitFor(() => expect(call).toHaveBeenCalledTimes(2));
     expect(container.textContent).toBe('');
     expect(moved.container.textContent).toBe('');
+  });
+
+  it('announces the answer in a region that was there before it', async () => {
+    const { container } = show('cheap', 'dear', {});
+    const region = container.querySelector('[role="status"]');
+    expect(region?.textContent).toBe('');
+    const effect = await screen.findByTestId('commission-effect');
+    expect(region?.contains(effect)).toBe(true);
   });
 
   it('asks nothing for an admin who may not see the commission', () => {

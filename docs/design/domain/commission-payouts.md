@@ -595,21 +595,25 @@ waits and dated versions of 4.14.
   happens at once, and so does a lower commission. A higher one starts on the first midnight at least 30 days after its seller is told.
   - **How it is seen:** the job `commission-payouts.category-moves` (every 30 minutes) reads every Offer that is not deleted from `catalog` with its path
     and compares it with the one written down in `offer_categories`. So `catalog` announces nothing, and no way of moving can be forgotten. While no
-    category has a difference in force or planned, nothing is written down and what there was is cleared.
+    category has a difference in force or planned, nothing is written down and what there was is cleared. A run that outlives its ten minutes may
+    overlap the next one: every unit takes the Market's lock (class 1717) and skips an Offer that another run wrote down since.
   - **What an order pays:** the lower of the points in the categories of now and in those the seller was told of (`offerDifferenceAt`). That holds
     from the move on, also before the job ran. `validUntil` counts the start of the change. A change of a difference itself has its own notice, so
     the old categories are read as they are now, not frozen.
   - **Told:** `category_moves`, one per seller, way and effect. A category that moved with everything in it is one change. "Higher" is judged from now until the
     start; what gets higher after that is told as a change of that category. A seller with a rate of its own now is followed at once and told nothing.
-  - **Moved again while it waits:** back, or to no more than before: the waiting change is off, and told as cancelled once none of its Offers waits. To a
+  - **Moved again while it waits:** back, or to no more than before: the waiting change is off once none of its Offers waits. Its seller is told that the
+    commission stays only when every product went back, in one run, to exactly the points of before; in every other case nothing is said, never something wrong. To a
     category with no more than was told: the same start. To a higher one: a new change with its own 30 days takes its place.
-  - **The seller's own choice** of another category (it wrote the published revision, not an admin for it) counts at once, without a mail: it sees the
-    estimate. Up to 30 minutes the lower one still counts.
+  - **The seller's own choice** of another category counts at once, without a mail: it sees the estimate. Up to 30 minutes the lower one still
+    counts. `catalog` answers the revision that brought the product into its category (`categorySince`), however often it was edited since; merged
+    categories count as one. A choice is new when that revision is another one than was written down, this seller wrote it (not an admin for it), and
+    no merge changed the category it names. So a merge months after the seller's choice has its 30 days. More than 20 revisions back: not a choice.
   - **In no category** (the primary one was archived): the Offer goes on with the lower of the general rate and what it paid.
 - **Before a move** the admin's dialogs (move, merge, move all products) show the commission before and after to who holds
   `commission-payouts.market-commission.view`. A category that keeps a difference of its own shows nothing. The import of a tree does not show it.
-- **Known limits:** an Offer that was not seen by the job yet (made and moved within 30 minutes) pays the rate of its categories of now. The
-  start of such a change is in no audit row and no admin alert; its record is `category_moves`. A change of one seller's rate does not take the lock of
+- **Known limits:** an Offer that no successful run has seen yet (normally made and moved within 30 minutes) pays the rate of its categories of now. Products that go
+  back in two runs are not told of it. The start of such a change is in no audit row and no admin alert; its record is `category_moves`. A change of one seller's rate does not take the lock of
   this section, so the two scheduled in the same moment may miss each other's check, as in 4.17. The preview of a promotion's draft and the cost
   check of the referral rewards count with the general rate. A hidden category is named "Hidden category" in the mail. The public plan calculator does not count differences
   (FE-20261230-plan-calculator-category-commission). A seller sees the rate of an Offer, but no list of the categories

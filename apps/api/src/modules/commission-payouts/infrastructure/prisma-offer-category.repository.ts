@@ -23,13 +23,14 @@ export class PrismaOfferCategoryRepository implements OfferCategoryRepository {
       include: { move: { select: { startsAt: true } } },
     });
     return new Map(
-      rows.map(({ offerId, sellerId, path, names, moveId, movedPath, move }) => [
+      rows.map(({ offerId, sellerId, path, names, categorySince, moveId, movedPath, move }) => [
         offerId as Id<'Offer'>,
         {
           offerId: offerId as Id<'Offer'>,
           sellerId: sellerId as Id<'Seller'>,
           path: path as unknown as CategoryPath,
           names,
+          since: categorySince as Id<'ProductRevision'> | null,
           move:
             moveId === null || move === null
               ? null
@@ -63,9 +64,9 @@ export class PrismaOfferCategoryRepository implements OfferCategoryRepository {
     );
     const { marketId, tenantId } = market;
     await this.#offers(market).createMany({
-      data: offers.map(({ offerId, sellerId, path, names, move }) => ({
+      data: offers.map(({ offerId, sellerId, path, names, since, move }) => ({
         ...{ marketId, tenantId, offerId, sellerId },
-        ...{ path: [...path], names: [...names] },
+        ...{ path: [...path], names: [...names], categorySince: since },
         ...{ moveId: move?.id ?? null, movedPath: [...(move?.path ?? [])] },
       })),
     });
@@ -100,10 +101,10 @@ export class PrismaOfferCategoryRepository implements OfferCategoryRepository {
   async withoutOffers(market: MarketContext, after: Temporal.Instant) {
     const rows = await this.#moves(market).findMany({
       where: { ...this.#startsAfter(market, after), cancelledAt: null, offers: { none: {} } },
-      select: { id: true },
+      select: { id: true, beforeBps: true, products: true },
       orderBy: { id: 'asc' },
     });
-    return rows.map((row) => row.id as MoveId);
+    return rows.map((row) => ({ ...row, id: row.id as MoveId }));
   }
 
   async cancelMove(

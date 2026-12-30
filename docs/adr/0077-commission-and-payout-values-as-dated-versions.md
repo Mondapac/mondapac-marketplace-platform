@@ -89,5 +89,11 @@ project files). Reviewed on the pull request that carries this text (reviewers l
   import this module.
 - PR 8 is built (4.21): a difference in points per category, in `category_difference_versions`, a third table with the same rules, because its
   versions belong to a category. A rate is therefore asked per Offer and no longer per seller. The order line and its ledger row keep the points beside the rate.
+- **Amendment to decision 1.2, products that move** (owner, 30 Dec 2026; 4.21): what holds is still worked out when it is asked for, with one
+  exception. An Offer pays the lower of the points in its categories of now and in those its seller was told of; the latter are stored
+  (`offer_categories`) and followed by a job, and a higher commission starts 30 days after the notice. The job compares every Offer with that
+  baseline instead of listening to `catalog`: a product move, a tree move, a merge and an import all end in the same comparison, and events would
+  still need it as a safety net. Checkout does not wait for the job. Look at this again when a run comes near its ten minutes, or when `catalog`
+  becomes a service: then an event starts a check of the Offers it names, and the full comparison runs less often.
 - A migration back is refused once a version exists: it would lose the decisions.
 - After the first change, the value in the Market file is only history for that Market. The page has to say which of the two holds.

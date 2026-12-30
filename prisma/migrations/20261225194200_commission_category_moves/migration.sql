@@ -13,6 +13,7 @@ CREATE TABLE "commission_payouts"."offer_categories" (
     "seller_id" UUID NOT NULL,
     "path" UUID[],
     "names" TEXT[],
+    "category_since" UUID,
     "move_id" UUID,
     "moved_path" UUID[],
 
@@ -73,7 +74,7 @@ ALTER TABLE "commission_payouts"."category_moves"
     AND "starts_at" >= "created_at" + make_interval(hours => 720)),
   ADD CONSTRAINT "category_moves_cancelled_check" CHECK (
     ("cancelled_at" IS NULL) = ("cancelled_told" IS NULL)
-    AND ("cancelled_at" IS NULL OR "cancelled_at" < "starts_at"));
+    AND ("cancelled_at" IS NULL OR ("cancelled_at" >= "created_at" AND "cancelled_at" < "starts_at")));
 
 -- Hand-written: what a seller was told is never written again; a change is cancelled once.
 CREATE FUNCTION "commission_payouts"."guard_category_move"() RETURNS trigger LANGUAGE plpgsql

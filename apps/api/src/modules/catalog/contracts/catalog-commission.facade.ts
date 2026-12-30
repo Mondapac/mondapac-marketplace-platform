@@ -17,7 +17,12 @@ export interface CommissionOffer {
   readonly productId: Id<'Product'>;
   readonly sellerId: Id<'Seller'>;
   readonly path: readonly Id<'Category'>[];
-  /** The seller itself chose this category with the product's published revision. */
+  /**
+   * The published revision that brought the product into this category, however often it was edited since;
+   * categories merged with each other count as one. Null: none, or too long ago to look for.
+   */
+  readonly categorySince: Id<'ProductRevision'> | null;
+  /** The seller itself wrote that revision, and the category is still the one it named. */
   readonly chosenBySeller: boolean;
 }
 
@@ -30,8 +35,9 @@ export interface CommissionOffersPage {
 
 /**
  * What `commission-payouts` asks about categories, to count a commission difference per category (ADR-0077).
- * Ids and the names a buyer sees; no price, seller or Offer data. Rule `anonymous`: a buyer's checkout, a
- * seller's estimate and an admin's page ask with their own context. Not exposed over HTTP.
+ * Ids and the names a buyer sees, no price. Rule `anonymous`: a buyer's checkout, a seller's estimate and an
+ * admin's page ask with their own context; `commissionOffers` alone names sellers and has the rule `system`.
+ * Not exposed over HTTP.
  */
 export interface CatalogCommissionFacade {
   /**

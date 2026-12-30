@@ -54,8 +54,8 @@ export class CommissionOffersQuery extends UseCase<
           rows.map(({ categoryId }) => (categoryId === null ? [] : [categoryId])),
         );
         return ok({
-          offers: rows.map(({ offerId, productId, sellerId, chosenBySeller }, index) => ({
-            ...{ offerId, productId, sellerId, chosenBySeller },
+          offers: rows.map(({ categoryId: _, ...row }, index) => ({
+            ...row,
             path: [...(paths[index]![0] ?? [])].reverse(),
           })),
           next: rows.length < COMMISSION_OFFERS_PAGE_SIZE ? null : rows.at(-1)!.offerId,

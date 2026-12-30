@@ -15,6 +15,9 @@ export function categoryMovesJob(follow: FollowCategoryMoves): JobDefinition {
   return {
     name: CATEGORY_MOVES_JOB,
     every: Temporal.Duration.from({ minutes: 30 }),
+    runAtStart: true,
+    // A run that takes longer goes on; the next one beside it does no harm (`followCategoryMoves`).
+    maxRunMs: 10 * 60_000,
     async run(context: JobContext): Promise<void> {
       const result = await follow.execute(context, {});
       if (!result.ok) throw new Error(`${CATEGORY_MOVES_JOB} refused: ${result.error.code}`);

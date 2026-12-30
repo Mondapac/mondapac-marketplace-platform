@@ -56,21 +56,33 @@ export function CommissionEffect({
       current = false;
     };
   }, [mayView]);
-  if (!mayView || read === 'loading') return null;
-  if (read === 'failed') return <Banner tone="attention">{t('unknown')}</Banner>;
-  const own = read.differences.find(({ categoryId }) => categoryId === from)?.differenceBps ?? null;
-  if (keepsOwn && own !== null) return null;
-  const pointsOf = (id: string | null) =>
-    read.categories.find((category) => category.id === id)?.effectiveBps ?? 0;
-  const before = rateWith(read, pointsOf(from));
-  const after = rateWith(read, pointsOf(to));
-  if (before === after) return null;
-  const rates = { before: percentOf(before, locale), after: percentOf(after, locale) };
+  if (!mayView) return null;
+  const effect = effectOf();
+  // One live region from the start, so a screen reader hears the answer; while empty it takes no space.
   return (
-    <Banner tone={after > before ? 'attention' : 'info'}>
-      <div data-testid="commission-effect">
-        {after > before ? t('higher', rates) : t('lower', rates)}
-      </div>
-    </Banner>
+    <div role="status" className={effect === null ? 'sr-only' : undefined}>
+      {effect}
+    </div>
   );
+
+  function effectOf(): ReactNode {
+    if (read === 'loading') return null;
+    if (read === 'failed') return <Banner tone="attention">{t('unknown')}</Banner>;
+    const { differences, categories } = read;
+    const own = differences.find(({ categoryId }) => categoryId === from)?.differenceBps ?? null;
+    if (keepsOwn && own !== null) return null;
+    const pointsOf = (id: string | null) =>
+      categories.find((category) => category.id === id)?.effectiveBps ?? 0;
+    const before = rateWith(read, pointsOf(from));
+    const after = rateWith(read, pointsOf(to));
+    if (before === after) return null;
+    const rates = { before: percentOf(before, locale), after: percentOf(after, locale) };
+    return (
+      <Banner tone={after > before ? 'attention' : 'info'}>
+        <div data-testid="commission-effect">
+          {after > before ? t('higher', rates) : t('lower', rates)}
+        </div>
+      </Banner>
+    );
+  }
 }

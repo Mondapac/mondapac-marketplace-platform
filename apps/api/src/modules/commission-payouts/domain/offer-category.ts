@@ -17,6 +17,8 @@ export interface NamedPath {
 export interface OfferCategory extends NamedPath {
   readonly offerId: Id<'Offer'>;
   readonly sellerId: Id<'Seller'>;
+  /** The product's revision that brought it into its category, as last seen: a later one is a new choice. */
+  readonly since: Id<'ProductRevision'> | null;
   /** It is in categories with a higher commission now; its seller was told that it starts then. */
   readonly move: {
     readonly id: Id<'CategoryMove'>;
@@ -37,7 +39,7 @@ export interface CategoryMove {
   readonly products: number;
   readonly createdAt: Temporal.Instant;
   readonly startsAt: Temporal.Instant;
-  /** No product waits for it any more. `told`: false when another change took its place. */
+  /** No product waits for it any more. `told`: all of them went back, so its seller hears of it. */
   readonly cancelled: { readonly at: Temporal.Instant; readonly told: boolean } | null;
 }
 
@@ -107,7 +109,7 @@ export type CategoryStep =
   /** Its seller was told of at least as much: that change goes on with the new categories. */
   | 'keep-start';
 
-const samePath = (a: CategoryPath, b: CategoryPath): boolean =>
+export const samePath = (a: CategoryPath, b: CategoryPath): boolean =>
   a.length === b.length && a.every((id, index) => id === b[index]);
 
 export function categoryStep(
@@ -132,7 +134,20 @@ export function categoryStep(
     : 'keep-start';
 }
 
-const label = (names: readonly string[]): string => [...names].reverse().join(' > ');
+/** The longest place a notice names; of a deeper one the upper categories are left out. */
+const LABEL_LENGTH = 300;
+
+function label(names: readonly string[]): string {
+  const [last = '', ...above] = names;
+  let text = last;
+  for (const [index, name] of above.entries()) {
+    const longer = `${name} > ${text}`;
+    const more = index < above.length - 1 ? '… > ' : '';
+    if (more.length + longer.length > LABEL_LENGTH) return `… > ${text}`;
+    text = longer;
+  }
+  return text;
+}
 
 /**
  * Where the products went from and to, as "Pantry > Dates". When a category moved with everything in it,
