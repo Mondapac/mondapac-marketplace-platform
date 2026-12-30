@@ -203,4 +203,31 @@ describe('the support message call', () => {
     expect(message.isConnected).toBe(true);
     expect(message.value).toBe('My order is late.');
   });
+
+  it('gives back every typed field after a failed send, beside the button', async () => {
+    vi.mocked(sendContactMessage).mockResolvedValueOnce({
+      kind: 'invalid',
+      fields: { email: 'format' },
+      values: { name: 'Sara', email: 'bad', topic: 'delivery', message: 'My order is late.' },
+    });
+    vi.mocked(sendContactMessage).mockRejectedValueOnce(new TypeError('Failed to fetch'));
+    const { ContactForm } = await import('../src/help/contact-form.tsx');
+    render(
+      <NextIntlClientProvider locale="en" messages={messages}>
+        <ContactForm orderReference="" topic="" opening="" />
+      </NextIntlClientProvider>,
+    );
+    const send = screen.getByRole('button', { name: 'Send message' });
+    fireEvent.submit(send.closest('form')!);
+    await screen.findByText('Enter an email address like name@example.com.');
+    const email = screen.getByLabelText<HTMLInputElement>('Email');
+    // Untouched since the server gave it: it follows the form's own value.
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sara');
+    fireEvent.change(email, { target: { value: 's@example.com' } });
+    fireEvent.submit(send.closest('form')!);
+    const alert = await screen.findByRole('alert');
+    expect(alert.nextElementSibling?.contains(send)).toBe(true);
+    expect(screen.getByLabelText<HTMLInputElement>('Name').value).toBe('Sara');
+    expect(email.value).toBe('s@example.com');
+  });
 });

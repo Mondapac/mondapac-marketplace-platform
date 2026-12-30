@@ -5,6 +5,7 @@ import { unstable_isUnrecognizedActionError as isUnrecognizedAction } from 'next
 import { useActionState, useId, useState, useTransition, type FormEvent } from 'react';
 import { useSupportEmail } from '../shell/support-email.tsx';
 import { sendContactMessage } from './contact-actions.ts';
+import { contactValues } from './contact-rules.ts';
 import {
   CONTACT_LIMITS,
   CONTACT_TOPICS,
@@ -58,7 +59,7 @@ export function ContactForm({
         next = await sendContactMessage(state, form);
       } catch (error) {
         const kind = isUnrecognizedAction(error) ? 'outdated' : 'failed';
-        next = { kind, fields: {}, values: {} };
+        next = { kind, fields: {}, values: contactValues(form) };
       }
       startTransition(() => setAnswer(next));
     });
@@ -98,11 +99,6 @@ export function ContactForm({
   return (
     <section className="contact-form" aria-labelledby={`${id}-title`}>
       <h2 id={`${id}-title`}>{t('form-title')}</h2>
-      {state.kind === 'failed' || state.kind === 'outdated' || state.kind === 'throttled' ? (
-        <p role="alert" className="contact-alert">
-          {state.kind === 'throttled' ? t('throttled') : t(state.kind, { email: supportEmail })}
-        </p>
-      ) : null}
       <form action={action} onSubmit={send} noValidate>
         <div className={cls('name')}>
           <label htmlFor={`${id}-name`}>{t('field-name')}</label>
@@ -164,6 +160,12 @@ export function ContactForm({
           />
           {help('message')}
         </div>
+        {/* Beside the button, where the reader just pressed; gone while sending, so a repeat is read out again. */}
+        {!pending && ['failed', 'outdated', 'throttled'].includes(state.kind) ? (
+          <p role="alert" className="contact-alert">
+            {state.kind === 'throttled' ? t('throttled') : t(state.kind, { email: supportEmail })}
+          </p>
+        ) : null}
         <div className="actions">
           <button className="btn" type="submit" disabled={pending}>
             {pending ? t('sending') : t('send')}

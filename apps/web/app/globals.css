@@ -17491,7 +17491,7 @@ button.login {
 .contact-form .ac-fld.bad :is(select, textarea) {
   border-color: var(--sf-error);
 }
-.contact-alert {
+.contact-form .contact-alert {
   color: var(--sf-error);
 }
 .contact-sent {
