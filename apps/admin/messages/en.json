@@ -19006,6 +19006,9 @@
           "change": "change a promotion limit",
           "approve": "approve a change of a promotion limit",
           "cancel": "cancel a change of a promotion limit"
+        },
+        "referral": {
+          "reopen": "open a refused referral again"
         }
       },
       "loyalty": {
@@ -44525,7 +44528,8 @@
       "ORDER_ON_HOLD": "Order on hold",
       "ORDER_DISPUTED": "Order disputed",
       "CAP_REACHED": "Buyer reached the limit of friends",
-      "NOT_PAYABLE": "Rewards cannot be paid now"
+      "NOT_PAYABLE": "Rewards cannot be paid now",
+      "REOPENED": "Opened again"
     },
     "finding-help": {
       "SAME_ADDRESS": "Both buyers use the same delivery address. They may share a home.",
@@ -44545,7 +44549,8 @@
       "ORDER_ON_HOLD": "The seller’s payout for this order is on hold.",
       "ORDER_DISPUTED": "The bank decided a dispute about this order for the friend.",
       "CAP_REACHED": "The buyer who invites already has all the rewarded friends allowed.",
-      "NOT_PAYABLE": "The tax ruling, test mode or a limit of this market stops it."
+      "NOT_PAYABLE": "The tax ruling, test mode or a limit of this market stops it.",
+      "REOPENED": "It was refused before. An admin opened it again so that a person can look at it."
     },
     "rejected": {
       "SAME_HOUSEHOLD": "Same household or person",
@@ -44631,14 +44636,16 @@
       "refuse-dialog": {
         "title": "Refuse this referral?",
         "action": "Refuse",
-        "body": "Nobody gets a reward for it. This cannot be undone.",
+        "body": "Nobody gets a reward for it. If the buyer asks support, an admin can open it again once.",
+        "body-final": "Nobody gets a reward for it. It was opened again before, so this is final.",
         "reason": "Why?",
         "reason-required": "Choose a reason."
       },
       "done": {
         "check": "Being checked again",
         "release": "Approved. We check it once more and pay.",
-        "refuse": "Refused"
+        "refuse": "Refused",
+        "reopen": "Opened again. It now needs review."
       },
       "blocked-fixable": "It cannot be approved now. Fix this first, then choose Check again.",
       "outcome": {
@@ -44648,7 +44655,14 @@
         "checked": "The check is finished.",
         "recent": "It was checked less than a minute ago. Wait a minute, then check again.",
         "slow": "It is still being checked. You can close this and come back later."
-      }
+      },
+      "reopen": "Open again…",
+      "reopened": "Opened again",
+      "reopened-value": "{when}. {why}",
+      "refused-before": "Refused before for",
+      "same-card-reopened": "One card paid for both. This referral was opened again, so you can approve it if they are two different people.",
+      "reopened-once": "This referral was opened again before, so this decision is final.",
+      "no-order-to-reopen": "This referral cannot be opened again, because its order was not kept."
     },
     "problem": {
       "network": "No connection. Check your internet and try again.",
@@ -44661,7 +44675,8 @@
       "referral-changed": "This referral was checked again meanwhile. Look at the new result, then decide.",
       "referral-decided": "This referral was decided already.",
       "own-account": "You are one of the two buyers. Another admin has to decide.",
-      "generic": "Something went wrong. Try again."
+      "generic": "Something went wrong. Try again.",
+      "not-reopenable": "This referral cannot be opened again. It was opened before, or its order is not known."
     },
     "list": {
       "no-access": "You do not have access to buyer referrals.",
@@ -44856,7 +44871,23 @@
         "unavailable": "The file could not be made. Try again in a moment."
       }
     },
-    "last-check": "Last check: {found, select, none {nothing found} other {{found}}}"
+    "last-check": "Last check: {found, select, none {nothing found} other {{found}}}",
+    "reopen": {
+      "title": "Open this referral again?",
+      "action": "Open again",
+      "body": "It was refused for: {reason}. It goes back to Needs review, where a person approves or refuses it. Nothing is paid now.",
+      "once": "You can do this once for a referral. It needs your two-step code.",
+      "why": "Why?",
+      "why-required": "Choose a reason.",
+      "reason": {
+        "SHARED_CARD": "Two different people share one card",
+        "WRONG_DECISION": "The decision was wrong",
+        "NEW_FACTS": "The buyer gave us new information"
+      },
+      "ticket": "Support ticket",
+      "ticket-help": "The ticket in which the buyer asked, such as SUP-1042. No names, emails or card numbers.",
+      "ticket-wrong": "Enter a ticket reference such as SUP-1042."
+    }
   },
   "seller-referral": {
     "title": "Seller referral",

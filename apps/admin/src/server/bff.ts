@@ -1217,11 +1217,12 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // A platform promotion above the limit for one buyer, decided by a second admin.
     'promotions/admin/promotion-approvals/:id/approve',
     'promotions/admin/promotion-approvals/:id/decline',
-    // A buyer referral that waits for a person: compared again, released or refused (promotions,
-    // marketing plan PR 3.3).
+    // A buyer referral that waits for a person: compared again, released or refused, and a refused
+    // one opened again with a fresh two-step code (promotions, marketing plan PR 3.3).
     'promotions/admin/referrals/:id/check',
     'promotions/admin/referrals/:id/release',
     'promotions/admin/referrals/:id/refuse',
+    'promotions/admin/referrals/:id/reopen',
     // A seller referral approved, or closed with a reason, with the version seen (marketing,
     // marketing plan PR 3.7).
     'marketing/admin/seller-referrals/:id/decision',
@@ -4077,12 +4078,12 @@ const OWN_SELLER_LIST_SHAPES: Readonly<Record<string, RegExp>> = {
 };
 
 const REFERRAL_REASON =
-  '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE|FRIENDS_SAME_ADDRESS|FRIENDS_SAME_PHONE|FRIENDS_SAME_CARD|FRIENDS_NOT_COMPARED)';
+  '(SAME_ADDRESS|SAME_PHONE|ADDRESS_UNKNOWN|PHONE_UNKNOWN|CARD_UNKNOWN|BUDGET_USED|REWARD_UNAVAILABLE|FRIENDS_SAME_ADDRESS|FRIENDS_SAME_PHONE|FRIENDS_SAME_CARD|FRIENDS_NOT_COMPARED|REOPENED)';
 const REFERRAL_REFUSAL =
   '(SAME_HOUSEHOLD|SAME_PAYMENT|CAP_REACHED|BUDGET_EXHAUSTED|OTHER_SOURCE|NOT_GENUINE|ORDER_RETURNED)';
 const REFERRAL_FILTER_SHAPES: Readonly<Record<string, RegExp>> = {
   q: QUEUE_SEARCH_TEXT,
-  reason: new RegExp(`^${REFERRAL_REASON}(,${REFERRAL_REASON}){0,10}$`),
+  reason: new RegExp(`^${REFERRAL_REASON}(,${REFERRAL_REASON}){0,11}$`),
   refusal: new RegExp(`^${REFERRAL_REFUSAL}(,${REFERRAL_REFUSAL}){0,6}$`),
   customer: UUID,
 };

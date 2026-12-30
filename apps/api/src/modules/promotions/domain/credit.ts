@@ -71,6 +71,8 @@ export const REFERRAL_HOLD_REASONS = [
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
   'FRIENDS_NOT_COMPARED',
+  // It was refused, and an admin opened it again (`ReferralReopening`).
+  'REOPENED',
 ] as const;
 export type ReferralHoldReason = (typeof REFERRAL_HOLD_REASONS)[number];
 
@@ -100,8 +102,47 @@ const DOUBTS: readonly ReferralFinding[] = [
   'FRIENDS_SAME_PHONE',
   'FRIENDS_SAME_CARD',
   'FRIENDS_NOT_COMPARED',
+  'REOPENED',
 ];
-export const isReferralBlock = (finding: ReferralFinding): boolean => !DOUBTS.includes(finding);
+/**
+ * One card for both stops every release, but not of a referral that was opened again: a family can
+ * share a card, and then a person has the last word.
+ */
+export const isReferralBlock = (finding: ReferralFinding, reopened: boolean): boolean =>
+  !DOUBTS.includes(finding) && !(reopened && finding === 'SAME_CARD');
+
+/** Why an admin opens a refused referral again. */
+export const REFERRAL_REOPEN_REASONS = ['SHARED_CARD', 'WRONG_DECISION', 'NEW_FACTS'] as const;
+export type ReferralReopenReason = (typeof REFERRAL_REOPEN_REASONS)[number];
+
+const TICKET_REF = /^[A-Za-z0-9][A-Za-z0-9._#/-]{0,63}$/;
+/** As long as a card number or a bank account with its branch. */
+const LONG_NUMBER = /([0-9][._#/-]*){12}/;
+/** The support ticket in which the buyer asked, as wallet takes it: a reference, never a name. */
+export const isTicketRef = (value: unknown): value is string =>
+  typeof value === 'string' && TICKET_REF.test(value) && !LONG_NUMBER.test(value);
+
+/** What the system found when it refused a referral itself, in the words of a look. */
+const FOUND: Readonly<Partial<Record<ReferralRejectReason, ReferralFinding>>> = {
+  SAME_PAYMENT: 'SAME_CARD',
+  CAP_REACHED: 'CAP_REACHED',
+  BUDGET_EXHAUSTED: 'BUDGET_USED',
+  OTHER_SOURCE: 'OTHER_SOURCE',
+  ORDER_RETURNED: 'ORDER_RETURNED',
+};
+/**
+ * The last look a referral starts with when it is opened again: the one it had, else what the system
+ * refused it for, so that the admin sees it and a proven shared card is not forgotten.
+ */
+export const lastCheckOfRefused = (
+  refused: Pick<ReferralRecord, 'lastCheck' | 'rejectReason' | 'decidedAt' | 'decidedBy'>,
+): ReferralRecord['lastCheck'] => {
+  if (refused.lastCheck !== null) return refused.lastCheck;
+  const found = refused.rejectReason === null ? undefined : FOUND[refused.rejectReason];
+  return found === undefined || refused.decidedAt === null || refused.decidedBy !== null
+    ? null
+    : { at: refused.decidedAt, findings: [found] };
+};
 
 /** One credit the platform owes or has paid. */
 /**
@@ -172,6 +213,16 @@ export function keptPart(
   return kept < basis.reservedMinor ? kept : basis.reservedMinor;
 }
 
+/** An admin opened a refused referral again, which can happen once. */
+export interface ReferralReopening {
+  readonly at: Temporal.Instant;
+  readonly by: Id<'Account'>;
+  /** What it was refused for. */
+  readonly from: ReferralRejectReason;
+  readonly reason: ReferralReopenReason;
+  readonly ticketRef: string;
+}
+
 export interface ReferralRecord {
   readonly id: Id<'Referral'>;
   readonly promotionId: Id<'Promotion'>;
@@ -200,6 +251,7 @@ export interface ReferralRecord {
   } | null;
   /** When a WAITING one is looked at again; null for every other. */
   readonly dueAt: Temporal.Instant | null;
+  readonly reopened: ReferralReopening | null;
   readonly qualifyingOrderId: Id<'Order'> | null;
   readonly qualifyingSellerOrderId: Id<'SellerOrder'> | null;
 }

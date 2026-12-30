@@ -83,6 +83,7 @@ const row = (n: number, patch: Partial<ReferralRow>): ReferralRow => ({
   rejectReason: null,
   decidedAt: null,
   decidedByPerson: false,
+  reopened: null,
   costMinor: null,
   terms: {
     version: 3,
@@ -132,13 +133,38 @@ const ALL: readonly ReferralRow[] = [
   }),
   row(7, { status: 'EXPIRED', orderId: null, terms: null }),
 ];
+const REFUSED = row(6, {
+  status: 'REJECTED',
+  rejectReason: 'SAME_PAYMENT',
+  decidedAt: '2026-10-25T02:00:00Z',
+});
+const REOPENED = row(9, {
+  status: 'HELD',
+  heldAt: '2026-10-28T02:00:00Z',
+  holdReasons: ['REOPENED'],
+  lastCheck: { at: '2026-10-28T02:01:00Z', findings: ['SAME_CARD'] },
+  reopened: {
+    at: '2026-10-28T02:00:00Z',
+    from: 'SAME_PAYMENT',
+    reason: 'SHARED_CARD',
+    ticketRef: 'SUP-1042',
+  },
+});
 const PROBLEMS: CostCheck = {
   ...COST,
   cost: null,
   couponEndsSoon: [],
   fields: [{ path: 'referrer.coupon.promotionId', code: 'used-up' }],
 };
-const items = empty ? [] : scenario === 'review' ? HELD : ALL;
+const items = empty
+  ? []
+  : scenario === 'refused'
+    ? [REFUSED]
+    : scenario === 'reopened'
+      ? [REOPENED]
+      : scenario === 'review'
+        ? HELD
+        : ALL;
 const ANSWERS: Readonly<Record<string, unknown>> = {
   'promotions/admin/referral-program/preview': scenario === 'problems' ? PROBLEMS : COST,
   'promotions/admin/referral-program/options': {
@@ -197,6 +223,8 @@ const TAB: Readonly<Record<string, ReferralTab>> = {
   referrals: 'referrals',
   empty: 'referrals',
   review: 'review',
+  refused: 'referrals',
+  reopened: 'review',
 };
 
 createRoot(document.getElementById('root')!).render(

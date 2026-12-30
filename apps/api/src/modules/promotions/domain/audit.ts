@@ -4,7 +4,13 @@ import { APOLOGY_DECLINE_REASONS, APOLOGY_LIMITS, APOLOGY_REASONS } from './apol
 import { COUPON_SOURCES } from './coupon';
 import { GOODS_TARGETS } from './goods-target';
 import { PROMOTIONS_STATUSES } from './market-status';
-import { REFERRAL_FINDINGS, REFERRAL_HOLD_REASONS, REFERRAL_REFUSAL_REASONS } from './credit';
+import {
+  REFERRAL_FINDINGS,
+  REFERRAL_HOLD_REASONS,
+  REFERRAL_REFUSAL_REASONS,
+  REFERRAL_REJECT_REASONS,
+  REFERRAL_REOPEN_REASONS,
+} from './credit';
 import { PACK_DATE_KINDS } from './pack-date';
 import {
   CREATABLE_TYPES,
@@ -546,6 +552,20 @@ export const ReferralRefused = defineAuditAction({
   after: { ...heldReferral, reason: auditField.enumOf(codesOf(REFERRAL_REFUSAL_REASONS)) },
 });
 
+/** An admin opened a refused referral again: it waits for a person. The ticket is on the referral. */
+export const ReferralReopened = defineAuditAction({
+  action: 'promotions.referral.reopened',
+  targetType: REFERRAL_TARGET,
+  actors: ['authenticated'],
+  after: {
+    refusedFor: auditField.enumOf(codesOf(REFERRAL_REJECT_REASONS)),
+    reason: auditField.enumOf(codesOf(REFERRAL_REOPEN_REASONS)),
+    orderId: auditField.id(),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
+  },
+});
+
 const LIMIT_TARGET = 'promotions.promotion-limit';
 /** The amount of a limit: money, or a whole number of days, friends or basis points. */
 const LIMIT_VALUE = {
@@ -625,6 +645,7 @@ export const PROMOTIONS_AUDIT_ACTIONS = [
   ReferralReleased,
   ReferralReleaseStopped,
   ReferralRefused,
+  ReferralReopened,
   CoFundingOptInChanged,
   PromotionReviewDecided,
   FirstOrderSettingsChanged,

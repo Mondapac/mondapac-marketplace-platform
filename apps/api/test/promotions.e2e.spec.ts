@@ -48,6 +48,7 @@ import { ListReferrals } from '../src/modules/promotions/application/use-cases/l
 import { PreviewReferralProgram } from '../src/modules/promotions/application/use-cases/preview-referral-program.use-case';
 import { PublishReferralProgram } from '../src/modules/promotions/application/use-cases/publish-referral-program.use-case';
 import { RefuseReferral } from '../src/modules/promotions/application/use-cases/refuse-referral.use-case';
+import { ReopenReferral } from '../src/modules/promotions/application/use-cases/reopen-referral.use-case';
 import { ReleaseReferral } from '../src/modules/promotions/application/use-cases/release-referral.use-case';
 import { TurnOffReferralProgram } from '../src/modules/promotions/application/use-cases/turn-off-referral-program.use-case';
 import { ViewReferralOptions } from '../src/modules/promotions/application/use-cases/view-referral-options.use-case';
@@ -144,6 +145,7 @@ it('maps every refusal code of the promotions routes to its exact status', () =>
     'promotions.too-many-active': 409,
     'promotions.referral-changed': 409,
     'promotions.referral-decided': 409,
+    'promotions.referral-not-reopenable': 409,
     'promotions.referral-not-eligible': 409,
     'promotions.referral-program-changed': 409,
     'batch.too-large': 413,
@@ -260,6 +262,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
     ['referral-check', CompareReferralAgain],
     ['referral-release', ReleaseReferral],
     ['referral-refuse', RefuseReferral],
+    ['referral-reopen', ReopenReferral],
   ] as const;
 
   async function boot() {
@@ -2126,6 +2129,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         paging: 'pages',
         hasNext: false,
       };
+      const REOPENED = { from: 'SAME_PAYMENT', reason: 'SHARED_CARD', ticketRef: 'SUP-1' };
       const row = {
         id: REFERRAL,
         status: 'HELD',
@@ -2148,6 +2152,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             heldAt: START,
             dueAt: null,
             lastCheck: { at: START, findings: ['SAME_CARD'] },
+            reopened: { ...REOPENED, at: START, by: ORDER },
             terms: TERMS,
           },
         ],
@@ -2166,6 +2171,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             heldAt: START.toString(),
             dueAt: null,
             lastCheck: { at: START.toString(), findings: ['SAME_CARD'] },
+            reopened: { ...REOPENED, at: START.toString() },
             terms: { version: 3, testMode: true, minFirstOrderMinor: '5000', ...REWARDS_BODY },
           },
         ],
@@ -2187,6 +2193,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
         ['check', 'referral-check', 202, {}],
         ['release', 'referral-release', 202, { seenCheckAt: null }],
         ['refuse', 'referral-refuse', 200, REFUSE],
+        ['reopen', 'referral-reopen', 202, { reason: 'NEW_FACTS', ticketRef: 'SUP-1042' }],
       ] as const) {
         const url = `${REFERRALS}/${REFERRAL}/${path}`;
         next = ok({ referralId: REFERRAL });
@@ -2428,6 +2435,7 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
             sourceId: 'x',
             amountMinor: 250n,
             currency: 'AUD',
+            takenBackMinor: 50n,
             status: 'RECORDED',
             failureCode: null,
             walletJournalId: null,
@@ -2443,6 +2451,8 @@ describe.each(TEST_MARKETS)('promotions over HTTP in market %s', (code) => {
       expect(itemsOf(response)[0]).toMatchObject({
         id: CREDIT,
         amountMinor: '250',
+        takenBackMinor: '50',
+        walletGrantId: null,
         status: 'RECORDED',
       });
       expect(itemsOf(response)[0]).not.toHaveProperty('idempotencyKey');

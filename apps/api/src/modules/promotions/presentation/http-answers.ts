@@ -30,6 +30,7 @@ export const PROMOTIONS_STATUS: Readonly<Record<string, number>> = Object.freeze
   'promotions.free-delivery-changed': 409,
   'promotions.referral-changed': 409,
   'promotions.referral-decided': 409,
+  'promotions.referral-not-reopenable': 409,
   'batch.too-large': 413,
   'request.throttled': 429,
   'access.unavailable': 503,

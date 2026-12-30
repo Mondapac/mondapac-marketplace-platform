@@ -628,7 +628,14 @@ export async function qualifyInUnit(
   // A test-mode run decides nothing about the referral, so it neither rejects nor qualifies it.
   const reject = async (reason: ReferralRejectReason) => {
     if (record) return ok({ kind: 'nothing' } as const);
-    await deps.referrals.decide(market, referral.id, { status: 'REJECTED', reason }, now, from);
+    const { orderId, sellerOrderId } = facts;
+    await deps.referrals.decide(
+      market,
+      referral.id,
+      { status: 'REJECTED', reason, orderId, sellerOrderId },
+      now,
+      from,
+    );
     return ok({ kind: 'decided', outcome: 'rejected' } as const);
   };
   if (check === 'same-card') return reject('SAME_PAYMENT');
@@ -826,7 +833,12 @@ export async function qualifyReferralOnDelivery(
       await deps.referrals.decide(
         market,
         referral.id,
-        { status: 'REJECTED', reason },
+        {
+          status: 'REJECTED',
+          reason,
+          orderId: order.orderId,
+          sellerOrderId: order.sellerOrderId,
+        },
         now,
         'PENDING',
       );

@@ -31,6 +31,14 @@ export const PROMOTIONS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     audience: 'admin',
     subjectBound: true,
   },
+  // One code opens one refused referral again.
+  {
+    key: 'promotions.referral.reopen',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
   // One code is for one change of one limit: the limit, the amount and what it follows, or the id.
   ...['change', 'approve', 'cancel'].map((verb) => ({
     key: `promotions.promotion-limit.${verb}`,
@@ -46,6 +54,9 @@ export const PROMOTIONS_LIMIT_STEP_UPS = {
   approve: 'promotions.promotion-limit.approve',
   cancel: 'promotions.promotion-limit.cancel',
 } as const;
+
+/** Opening a refused referral again; the subject is the referral's id. */
+export const PROMOTIONS_REFERRAL_REOPEN_STEP_UP = 'promotions.referral.reopen';
 
 export const PROMOTIONS_PLATFORM_FUNDING_STEP_UP = 'promotions.platform-funding.approve';
 

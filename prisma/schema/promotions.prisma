@@ -747,6 +747,13 @@ model PromotionsReferral {
   /// (CHECK: set exactly while WAITING). Hand-written partial index referrals_due_idx on
   /// (market_id, due_at, id) WHERE status = 'WAITING', for the job that decides them.
   dueAt                       DateTime?                  @map("due_at") @db.Timestamptz(6)
+  /// An admin opened the refused referral again, once (CHECK: all five or none): the reason it was
+  /// refused for, the admin's own reason and the support ticket.
+  reopenedAt                  DateTime?                  @map("reopened_at") @db.Timestamptz(6)
+  reopenedByAccountId         String?                    @map("reopened_by_account_id") @db.Uuid
+  reopenedFrom                String?                    @map("reopened_from")
+  reopenReason                String?                    @map("reopen_reason")
+  reopenTicketRef             String?                    @map("reopen_ticket_ref")
   /// The delivered seller order that qualified the referral, or that it waits or was held for (ids only).
   /// Hand-written partial index (migration 20261225173000): referrals_held_idx on
   /// (market_id, held_at, id) WHERE status = 'HELD', for the list of referrals waiting for a person.

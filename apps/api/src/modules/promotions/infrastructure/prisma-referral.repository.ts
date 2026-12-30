@@ -12,6 +12,7 @@ import type {
   ReferralHoldReason,
   ReferralRecord,
   ReferralRejectReason,
+  ReferralReopenReason,
   ReferralStatus,
 } from '../domain/credit';
 
@@ -39,6 +40,11 @@ export interface ReferralRow {
   readonly checkedAt: Date | null;
   readonly checkReasons: readonly string[];
   readonly dueAt: Date | null;
+  readonly reopenedAt: Date | null;
+  readonly reopenedByAccountId: string | null;
+  readonly reopenedFrom: string | null;
+  readonly reopenReason: string | null;
+  readonly reopenTicketRef: string | null;
   readonly qualifyingOrderId: string | null;
   readonly qualifyingSellerOrderId: string | null;
 }
@@ -70,6 +76,17 @@ export const referralOf = (row: ReferralRow): ReferralRecord => ({
       ? null
       : { at: fromDate(row.checkedAt), findings: row.checkReasons as ReferralFinding[] },
   dueAt: row.dueAt === null ? null : fromDate(row.dueAt),
+  // All five or none (CHECK referrals_reopen_check).
+  reopened:
+    row.reopenedAt === null
+      ? null
+      : {
+          at: fromDate(row.reopenedAt),
+          by: row.reopenedByAccountId as Id<'Account'>,
+          from: row.reopenedFrom as ReferralRejectReason,
+          reason: row.reopenReason as ReferralReopenReason,
+          ticketRef: row.reopenTicketRef!,
+        },
   qualifyingOrderId: row.qualifyingOrderId as Id<'Order'> | null,
   qualifyingSellerOrderId: row.qualifyingSellerOrderId as Id<'SellerOrder'> | null,
 });
@@ -206,15 +223,14 @@ export class PrismaReferralRepository implements ReferralRepository {
       ...(decision.status === 'HELD'
         ? { heldAt: toDate(at), holdReasons: [...decision.reasons] }
         : { decidedAt: toDate(at) }),
-      ...(decision.status === 'QUALIFIED' || decision.status === 'HELD'
-        ? {
+      ...(decision.status === 'EXPIRED'
+        ? NO_ORDER
+        : {
             qualifyingOrderId: decision.orderId,
             qualifyingSellerOrderId: decision.sellerOrderId,
-          }
-        : {}),
+          }),
       ...(decision.status === 'QUALIFIED' ? { costMinor: decision.costMinor } : {}),
       ...(decision.status === 'REJECTED' ? { rejectReason: decision.reason } : {}),
-      ...(decision.status === 'EXPIRED' ? NO_ORDER : {}),
     });
   }
 
@@ -317,6 +333,39 @@ export class PrismaReferralRepository implements ReferralRepository {
         ? { costMinor: decision.costMinor }
         : { rejectReason: decision.reason }),
     });
+  }
+
+  async reopenRefused(
+    ...[market, refused, reopening, lastCheck]: Parameters<ReferralRepository['reopenRefused']>
+  ): Promise<boolean> {
+    const updated = await this.prisma.tx(market).promotionsReferral.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: refused.id,
+        status: 'REJECTED',
+        reopenedAt: null,
+        qualifyingSellerOrderId: { not: null },
+      },
+      data: {
+        status: 'HELD',
+        rejectReason: null,
+        decidedAt: null,
+        decidedByAccountId: null,
+        heldAt: toDate(reopening.at),
+        holdReasons: [...(refused.holdReasons ?? []), 'REOPENED'],
+        // A wish to release it that was open when it was refused is over.
+        releaseRequestedAt: null,
+        releaseRequestedByAccountId: null,
+        checkedAt: lastCheck === null ? null : toDate(lastCheck.at),
+        checkReasons: [...(lastCheck?.findings ?? [])],
+        reopenedAt: toDate(reopening.at),
+        reopenedByAccountId: reopening.by,
+        reopenedFrom: reopening.from,
+        reopenReason: reopening.reason,
+        reopenTicketRef: reopening.ticketRef,
+      },
+    });
+    return updated.count === 1;
   }
 
   private async changeHeld(

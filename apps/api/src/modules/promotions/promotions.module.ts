@@ -238,6 +238,7 @@ import { TurnOffReferralProgram } from './application/use-cases/turn-off-referra
 import { CompareReferralAgain } from './application/use-cases/compare-referral-again.use-case';
 import { ReleaseReferral } from './application/use-cases/release-referral.use-case';
 import { RefuseReferral } from './application/use-cases/refuse-referral.use-case';
+import { ReopenReferral } from './application/use-cases/reopen-referral.use-case';
 import { CheckHeldReferral } from './application/use-cases/check-held-referral.use-case';
 import { ListReferrals } from './application/use-cases/list-referrals.use-case';
 import { CountReferrals } from './application/use-cases/count-referrals.use-case';
@@ -853,6 +854,7 @@ const SITE_OFFERS_REGISTRATION = Symbol('PROMOTIONS_SITE_OFFERS_REGISTRATION');
       CompareReferralAgain,
       ReleaseReferral,
       RefuseReferral,
+      ReopenReferral,
       CheckHeldReferral,
       DecideDueReferrals,
       GrantDueCredits,
