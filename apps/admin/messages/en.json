@@ -24271,7 +24271,11 @@
       "street-address": "Street address",
       "markup": "HTML or script",
       "repeated-text": "Repeated text",
-      "has-photo": "Has a photo"
+      "has-photo": "Has a photo",
+      "delivered-too-fast": "Delivered very soon after payment",
+      "burst-of-new-reviewers": "Many first-time reviewers in one day",
+      "same-address-as-seller": "Same address as the seller",
+      "same-payment-fingerprint": "Same payment card as the seller"
     },
     "report-reason": {
       "personal-information": "Personal information",
