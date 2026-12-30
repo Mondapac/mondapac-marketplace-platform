@@ -12,24 +12,25 @@ import { SUPPORTED_LANGUAGE_CODES } from './supported-languages';
 /** The audit target type of a Market language; the target id is the row's id. */
 export const MARKET_LANGUAGE_TARGET = 'languages.market-language';
 
-/** An admin added a language to the Market (a Draft, version 1). */
+/** An admin, or by the owner's order the system, added a language to the Market (a Draft, version 1). */
 export const MarketLanguageAdded = defineAuditAction({
   action: 'languages.market-language.added',
   targetType: MARKET_LANGUAGE_TARGET,
   targetId: auditField.id(),
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   after: { language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES), version: auditField.integer() },
 });
 
 /**
  * An admin changed the state of a Market language: published it (with a fresh two-step code),
- * turned it off (with a reason) or removed a Draft never published (`removed`).
+ * turned it off (with a reason) or removed a Draft never published (`removed`). The system only ever
+ * publishes one, by the owner's order: which order is on the history row.
  */
 export const MarketLanguageStateChanged = defineAuditAction({
   action: 'languages.market-language.state-changed',
   targetType: MARKET_LANGUAGE_TARGET,
   targetId: auditField.id(),
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   before: { state: auditField.enumOf(LANGUAGE_STATES) },
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
@@ -177,6 +178,23 @@ export const TranslationsImported = defineAuditAction({
   },
 });
 
+/**
+ * The system stored AI texts that came with the release and made them live by the owner's order. One row per
+ * unit of work; every text has its own rows in the history, which name the model and the order.
+ */
+export const TranslationsSeeded = defineAuditAction({
+  action: 'languages.translations.seeded',
+  targetType: MARKET_LANGUAGE_TARGET,
+  targetId: auditField.id(),
+  actors: ['system'],
+  after: {
+    language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
+    kind: auditField.enumOf(KEY_KINDS),
+    texts: auditField.integer(),
+    sensitive: auditField.integer(),
+  },
+});
+
 /** The audit target type of a staff preview; the target id is the preview row's id. */
 export const LANGUAGE_PREVIEW_TARGET = 'languages.preview';
 
@@ -239,12 +257,15 @@ export const NativeReviewSigned = defineAuditAction({
 /** The audit target type of a language on one panel; the target id is the panel row's id. */
 export const PANEL_LANGUAGE_TARGET = 'languages.panel-language';
 
-/** An admin ticked (or took back) that they looked at a panel's pages in a language. */
+/**
+ * An admin ticked (or took back) that they looked at a panel's pages in a language. By the system: the check
+ * of the release did, and the panel's row names it.
+ */
 export const PanelLanguagePagesSeen = defineAuditAction({
   action: 'languages.panel-language.pages-seen',
   targetType: PANEL_LANGUAGE_TARGET,
   targetId: auditField.id(),
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
     surface: auditField.enumOf(PANEL_SURFACES),
@@ -253,12 +274,15 @@ export const PanelLanguagePagesSeen = defineAuditAction({
   },
 });
 
-/** An admin published a language on a panel (with a fresh two-step code) or turned it off there. */
+/**
+ * An admin published a language on a panel (with a fresh two-step code) or turned it off there. The system
+ * only ever publishes one, by the owner's order.
+ */
 export const PanelLanguageStateChanged = defineAuditAction({
   action: 'languages.panel-language.state-changed',
   targetType: PANEL_LANGUAGE_TARGET,
   targetId: auditField.id(),
-  actors: ['authenticated'],
+  actors: ['authenticated', 'system'],
   before: { state: auditField.enumOf(LANGUAGE_STATES) },
   after: {
     language: auditField.enumOf(SUPPORTED_LANGUAGE_CODES),
@@ -309,6 +333,7 @@ export const LANGUAGES_AUDIT_ACTIONS = [
   TranslationsApprovedInBulk,
   TranslationsExported,
   TranslationsImported,
+  TranslationsSeeded,
   LanguagePreviewStarted,
   LegalSignOffAdded,
   SiteLegalSignOffAdded,

@@ -6,7 +6,7 @@ import {
   type SupportedLanguage,
   type SupportedLanguageCode,
 } from '../domain/supported-languages';
-import type { SyncKey } from '../domain/translation';
+import { isApproved, isByOwnerOrder, type SyncKey } from '../domain/translation';
 import { judgeSave } from './judge';
 import type { CatalogueKey, TranslationRecord } from './ports/translation.repository';
 import type { KeyMove } from './ports/translation-manifest-source';
@@ -61,7 +61,7 @@ function judgePiece(
   key: SyncKey,
   text: string,
 ): boolean | null {
-  if (row.ai !== null && isHumanOnlyText(key)) return null;
+  if (row.ai !== null && !isByOwnerOrder(row) && isHumanOnlyText(key)) return null;
   const judged = judgeSave({
     language: language.code,
     key: key.key,
@@ -73,7 +73,7 @@ function judgePiece(
   });
   if (!judged.ok) return null;
   const { sensitive } = judged.value;
-  return row.status === 'reviewed' && sensitive && row.approvedByAccountId === null
+  return row.status === 'reviewed' && sensitive && !isApproved(row)
     ? null
     : sensitive;
 }
@@ -113,9 +113,9 @@ async function carryOne(
 ): Promise<boolean> {
   // A Changed text was written for older English: it keeps saying so.
   const englishFingerprint = row.status === 'changed' ? row.englishFingerprint : key.fingerprint;
-  const approved = row.status === 'reviewed' ? row.approvedByAccountId : null;
+  const approved = row.status === 'reviewed' && isApproved(row);
   // An approved text has the history it earned: saved by its author, then approved.
-  const first = approved === null ? row.status : row.ai === null ? 'needs-approval' : 'draft';
+  const first = !approved ? row.status : row.ai === null ? 'needs-approval' : 'draft';
   const revision = (version: number, at: Temporal.Instant) => ({
     id: deps.ids.next<'TranslationRevision'>(),
     translationId: id,
@@ -138,6 +138,7 @@ async function carryOne(
       sensitive,
       version: 1,
       approvedByAccountId: row.status === 'changed' ? row.approvedByAccountId : null,
+      approvedByOrder: row.status === 'changed' ? row.approvedByOrder : null,
     },
     {
       ...revision(1, row.updatedAt),
@@ -148,7 +149,7 @@ async function carryOne(
       ai: row.ai,
     },
   );
-  if (!saved || approved === null) return saved;
+  if (!saved || !approved) return saved;
   return deps.translations.update(
     market,
     {
@@ -160,14 +161,16 @@ async function carryOne(
       sensitive,
       authorAccountId: row.authorAccountId,
       ai: row.ai,
-      approvedByAccountId: approved,
+      approvedByAccountId: row.approvedByAccountId,
+      approvedByOrder: row.approvedByOrder,
       at: row.updatedAt,
     },
     {
       ...revision(2, row.updatedAt),
       action: 'approve',
       status: 'reviewed',
-      changedBy: approved,
+      changedBy: row.approvedByAccountId,
+      changedByOrder: row.approvedByOrder,
       ai: null,
     },
   );

@@ -4,6 +4,7 @@ import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { fingerprintOf } from '@mondapac/translation-kit';
 import { SUPPORTED_LANGUAGES } from '../domain/supported-languages';
 import {
+  isApproved,
   keepsTranslationsSince,
   NEVER_EDITED,
   planIsEmpty,
@@ -264,6 +265,7 @@ async function followSmallFix(
           authorAccountId: row.authorAccountId,
           ai: row.ai,
           approvedByAccountId: status.status === 'reviewed' ? row.approvedByAccountId : null,
+          approvedByOrder: status.status === 'reviewed' ? row.approvedByOrder : null,
           at,
         },
         {
@@ -316,7 +318,7 @@ function statusAfterFix(
   if (newlyProtected) return { status: row.ai === null ? 'needs-approval' : 'draft', sensitive };
   // Sensitive now, and one person stood behind it so far: it waits for the second.
   return {
-    status: sensitive && row.approvedByAccountId === null ? 'needs-approval' : 'reviewed',
+    status: sensitive && !isApproved(row) ? 'needs-approval' : 'reviewed',
     sensitive,
   };
 }

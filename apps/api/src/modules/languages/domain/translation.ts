@@ -48,11 +48,25 @@ export const isAiDraft = (row: {
   readonly ai: AiSource | null;
 }): boolean => row.ai !== null && row.status === 'draft';
 
-/** An AI text that no person approved, also after its English changed. */
-export const isUnapprovedAi = (row: {
+/** What stands behind a live text beside its author: a person, or for an AI text the owner's order. */
+export interface ApprovalBasis {
   readonly ai: AiSource | null;
   readonly approvedByAccountId: string | null;
-}): boolean => row.ai !== null && row.approvedByAccountId === null;
+  /** The owner's order (`owner-order.ts`); left out, like null: none. */
+  readonly approvedByOrder?: string | null;
+}
+
+/** Whether the owner's order stands behind the text: only ever a model's, and never beside a person. */
+export const isByOwnerOrder = (row: ApprovalBasis): boolean =>
+  row.ai !== null && row.approvedByAccountId === null && (row.approvedByOrder ?? null) !== null;
+
+/** Whether somebody stands behind the text beside its author. */
+export const isApproved = (row: ApprovalBasis): boolean =>
+  row.approvedByAccountId !== null || isByOwnerOrder(row);
+
+/** An AI text that no person approved, also after its English changed. */
+export const isUnapprovedAi = (row: ApprovalBasis): boolean =>
+  row.ai !== null && row.approvedByAccountId === null;
 
 /** Whether two texts are the same words: a difference in white space is no edit. */
 export function sameWords(one: string, other: string): boolean {
@@ -228,7 +242,7 @@ export interface TakenBack {
  * when it may stay live. A claim that the English does not make takes it back whoever approved it: a
  * save or an approval of it would be refused today. Any other sensitive text needs an approver, and
  * stays when it has one, but an AI text of a key that now needs two people, or that only people
- * translate, does not. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
+ * translate, does not, unless the owner ordered it live. A person's text waits for a second person; an AI text is a draft again. Panel texts stay: there a new claim word is a warning
  * ({@link hasNewClaim}). A text that the rules of the mails refuse today is taken back like a new claim.
  * Throws when the claim check cannot run, so nothing counts as judged.
  */
@@ -237,9 +251,7 @@ export function judgeReviewed(
   row: {
     readonly language: string;
     readonly text: string;
-    readonly ai: AiSource | null;
-    readonly approvedByAccountId: string | null;
-  },
+  } & ApprovalBasis,
   mail: MailTextFacts | null,
 ): TakenBack | null {
   if (isPanelKind(key.kind)) return null;
@@ -248,7 +260,9 @@ export function judgeReviewed(
   const newClaim = inText && !inEnglish;
   const refused = newClaim || (mail !== null && mail.problems.length > 0);
   if (row.ai !== null) {
-    if (!refused && !needsTwoPeople(key.key) && !isHumanOnlyText(key)) return null;
+    // The owner ordered every text of the release live, also those that take people otherwise.
+    const twoPeople = needsTwoPeople(key.key) || isHumanOnlyText(key);
+    if (!refused && (!twoPeople || isByOwnerOrder(row))) return null;
     const doubts = new Set<DraftDoubt>([
       ...row.ai.doubts,
       ...(newClaim ? ['new-claim' as const] : []),

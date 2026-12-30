@@ -193,6 +193,7 @@ interface Row {
   readonly aiDoubts: readonly string[];
   readonly aiNote: string | null;
   readonly approvedByAccountId: string | null;
+  readonly approvedByOrder: string | null;
   readonly createdAt: Date;
   readonly updatedAt: Date;
 }
@@ -217,8 +218,31 @@ const recordOf = (row: Row): TranslationRecord => ({
           note: row.aiNote,
         },
   approvedByAccountId: row.approvedByAccountId as Id<'Account'> | null,
+  // An account wins, and an order never stands behind a person's text: a node of an older release may have
+  // left it there.
+  approvedByOrder:
+    row.aiModel === null || row.approvedByAccountId !== null ? null : row.approvedByOrder,
   createdAt: toInstant(row.createdAt),
   updatedAt: toInstant(row.updatedAt),
+});
+
+/** A first text of a key as it is stored. */
+const rowData = (market: MarketContext, record: TranslationRecord) => ({
+  id: record.id,
+  marketId: market.marketId,
+  tenantId: market.tenantId,
+  language: record.language,
+  key: record.key,
+  text: record.text,
+  status: record.status,
+  englishFingerprint: record.englishFingerprint,
+  sensitive: record.sensitive,
+  version: record.version,
+  ...authorData(record),
+  approvedByAccountId: record.approvedByAccountId,
+  approvedByOrder: record.approvedByOrder ?? null,
+  createdAt: toDate(record.createdAt),
+  updatedAt: toDate(record.updatedAt),
 });
 
 /**
@@ -990,6 +1014,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
               version: true,
               authorKind: true,
               approvedByAccountId: true,
+              approvedByOrder: true,
             },
           },
         },
@@ -1009,7 +1034,9 @@ export class PrismaTranslationRepository implements TranslationRepository {
                 text: translation.text,
                 status: translation.status as TranslationStatus,
                 aiDraft:
-                  translation.authorKind === 'ai' && translation.approvedByAccountId === null,
+                  translation.authorKind === 'ai' &&
+                  translation.approvedByAccountId === null &&
+                  translation.approvedByOrder === null,
                 version: translation.version,
               },
       };
@@ -1029,7 +1056,10 @@ export class PrismaTranslationRepository implements TranslationRepository {
           marketId: market.marketId,
           key: { in: part },
           status: 'reviewed',
-          approvedByAccountId: { not: null },
+          OR: [
+            { approvedByAccountId: { not: null } },
+            { authorKind: 'ai', approvedByOrder: { not: null } },
+          ],
         },
         _count: { _all: true },
       });
@@ -1050,6 +1080,51 @@ export class PrismaTranslationRepository implements TranslationRepository {
     return held.count === 1;
   }
 
+  async holdKeys(
+    market: MarketContext,
+    keys: readonly { readonly key: string; readonly fingerprint: string }[],
+  ): Promise<ReadonlySet<string>> {
+    const wanted = new Map(keys.map(({ key, fingerprint }) => [key, fingerprint]));
+    const where = { marketId: market.marketId, key: { in: [...wanted.keys()] } };
+    const db = this.prisma.tx(market);
+    // As in `holdKey` the value is the one it has: the statement takes the locks, and only what is read
+    // after any wait for them counts.
+    await db.languagesTranslationKey.updateMany({
+      where: { ...where, state: 'active' },
+      data: { state: 'active' },
+    });
+    const rows = await db.languagesTranslationKey.findMany({
+      where,
+      select: { key: true, fingerprint: true, state: true },
+    });
+    return new Set(
+      rows
+        .filter((row) => row.state === 'active' && row.fingerprint === wanted.get(row.key))
+        .map((row) => row.key),
+    );
+  }
+
+  async insertSeeded(
+    market: MarketContext,
+    texts: readonly {
+      readonly record: TranslationRecord;
+      readonly revisions: readonly TranslationRevision[];
+    }[],
+  ): Promise<number> {
+    if (texts.length === 0) return 0;
+    const inserted = await this.prisma.tx(market).languagesTranslation.createManyAndReturn({
+      data: texts.map(({ record }) => rowData(market, record)),
+      skipDuplicates: true,
+      select: { id: true },
+    });
+    const written = new Set(inserted.map(({ id }) => id));
+    await this.appendRevisions(
+      market,
+      texts.flatMap(({ record, revisions }) => (written.has(record.id) ? revisions : [])),
+    );
+    return written.size;
+  }
+
   async insert(
     market: MarketContext,
     record: TranslationRecord,
@@ -1059,24 +1134,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
     // ON CONFLICT DO NOTHING: a translator who saved the first text first wins, with no error
     // that would abort the unit.
     const inserted = await db.languagesTranslation.createMany({
-      data: [
-        {
-          id: record.id,
-          marketId: market.marketId,
-          tenantId: market.tenantId,
-          language: record.language,
-          key: record.key,
-          text: record.text,
-          status: record.status,
-          englishFingerprint: record.englishFingerprint,
-          sensitive: record.sensitive,
-          version: record.version,
-          ...authorData(record),
-          approvedByAccountId: record.approvedByAccountId,
-          createdAt: toDate(record.createdAt),
-          updatedAt: toDate(record.updatedAt),
-        },
-      ],
+      data: [rowData(market, record)],
       skipDuplicates: true,
     });
     if (inserted.count !== 1) return false;
@@ -1098,6 +1156,7 @@ export class PrismaTranslationRepository implements TranslationRepository {
         sensitive: change.sensitive,
         ...authorData(change),
         approvedByAccountId: change.approvedByAccountId,
+        approvedByOrder: change.approvedByOrder ?? null,
         version: change.expectedVersion + 1,
         updatedAt: toDate(change.at),
       },
@@ -1153,7 +1212,13 @@ export class PrismaTranslationRepository implements TranslationRepository {
           : { OR: prefixes.map((prefix) => ({ key: { startsWith: prefix } })) }),
         translationKey: { kind, state: 'active' },
       },
-      select: { key: true, text: true, approvedByAccountId: true },
+      select: {
+        key: true,
+        text: true,
+        authorKind: true,
+        approvedByAccountId: true,
+        approvedByOrder: true,
+      },
       orderBy: { key: 'asc' },
     });
     // `startsWith` is a LIKE whose pattern characters are not escaped, and this list decides what is
@@ -1161,8 +1226,10 @@ export class PrismaTranslationRepository implements TranslationRepository {
     const named = (key: string): boolean =>
       prefixes === null || prefixes.some((prefix) => key.startsWith(prefix));
     // A key that joined the sensitive list after its text was saved has no second person behind it.
-    const checked = (row: { key: string; approvedByAccountId: string | null }): boolean =>
-      row.approvedByAccountId !== null || !isSensitivePanelKey(row.key);
+    const checked = (row: (typeof rows)[number]): boolean =>
+      row.approvedByAccountId !== null ||
+      (row.authorKind === 'ai' && row.approvedByOrder !== null) ||
+      !isSensitivePanelKey(row.key);
     return new Map(
       rows.filter((row) => named(row.key) && checked(row)).map((row) => [row.key, row.text]),
     );
@@ -1325,8 +1392,15 @@ export class PrismaTranslationRepository implements TranslationRepository {
     market: MarketContext,
     revision: TranslationRevision,
   ): Promise<void> {
-    await this.prisma.tx(market).languagesTranslationRevision.create({
-      data: {
+    await this.appendRevisions(market, [revision]);
+  }
+
+  private async appendRevisions(
+    market: MarketContext,
+    revisions: readonly TranslationRevision[],
+  ): Promise<void> {
+    await this.prisma.tx(market).languagesTranslationRevision.createMany({
+      data: revisions.map((revision) => ({
         id: revision.id,
         marketId: market.marketId,
         tenantId: market.tenantId,
@@ -1342,13 +1416,16 @@ export class PrismaTranslationRepository implements TranslationRepository {
         changedByKind:
           revision.action === 'rejudge' || revision.action === 'follow'
             ? 'system'
-            : revision.ai === null
-              ? 'person'
-              : 'ai',
+            : (revision.changedByOrder ?? null) !== null
+              ? 'order'
+              : revision.ai === null
+                ? 'person'
+                : 'ai',
         changedByAccountId: revision.changedBy,
+        changedByOrder: revision.changedByOrder ?? null,
         aiModel: revision.ai?.model ?? null,
         aiRun: revision.ai?.run ?? null,
-      },
+      })),
     });
   }
 }

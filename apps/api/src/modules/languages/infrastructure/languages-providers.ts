@@ -1,3 +1,5 @@
+import { LANGUAGE_SEED_SOURCE, type LanguageSeedSource } from '../application/ports/language-seed';
+import { FileLanguageSeedSource } from './file-language-seed';
 import type { FactoryProvider } from '@nestjs/common';
 import type { ImportFileParser } from '@mondapac/platform-import';
 import { xlsxParser } from '../../../platform/xlsx-import/isolated-xlsx-parser';
@@ -105,6 +107,7 @@ export const languagesProviders: readonly FactoryProvider[] = [
     useFactory: (prisma: PrismaService, rawReads: RawReadPort): TranslationRepository =>
       new PrismaTranslationRepository(prisma, rawReads),
   },
+  { provide: LANGUAGE_SEED_SOURCE, useFactory: (): LanguageSeedSource => new FileLanguageSeedSource() },
   {
     provide: TRANSLATION_MANIFEST_SOURCE,
     useFactory: (): TranslationManifestSource => new BuildTranslationManifestSource(),

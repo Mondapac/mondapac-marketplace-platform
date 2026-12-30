@@ -1,0 +1,47 @@
+{
+  "$comment": "The languages that an Australian installation starts with beside English, and the surfaces each is published on (ADR-0068 decision 5, amended 30 Dec 2026). A worker loads the texts of `texts/` and publishes each language once, through its publish gate. What an admin wrote, turned off or removed stays.",
+  "market": "AU",
+  "order": {
+    "name": "owner-order-2026-12-30",
+    "givenAt": "2026-12-30T13:16:26Z",
+    "words": [
+      "تمام ترجمه ها رو خودت انجام بده و منتظر مترجمه انسانی نباش. مواردی که نیاز به بازبینی داره رو فقط یک فلگ بزن که در فازهای آینده پلتفرم توسط مترجم تخصصی انسانی بازنگری بشه",
+      "در تنظیمات اولیه پلتفرم سه زبان انگلیسی، عربی و فارسی و چینی رو انتشار بده",
+      "هندی رو هم جزو منتشر شده ها بذار"
+    ],
+    "covers": "AI translations go live without a human translator, and Persian, Arabic, Chinese and Hindi are published from the start. The owner read none of the texts one by one: what needs a specialist is flagged for a later review. The admin panel is in Persian and Arabic only."
+  },
+  "releaseCheck": null,
+  "languages": [
+    {
+      "language": "fa",
+      "surfaces": [
+        "site",
+        "seller-panel",
+        "admin-panel"
+      ]
+    },
+    {
+      "language": "ar",
+      "surfaces": [
+        "site",
+        "seller-panel",
+        "admin-panel"
+      ]
+    },
+    {
+      "language": "zh",
+      "surfaces": [
+        "site",
+        "seller-panel"
+      ]
+    },
+    {
+      "language": "hi",
+      "surfaces": [
+        "site",
+        "seller-panel"
+      ]
+    }
+  ]
+}

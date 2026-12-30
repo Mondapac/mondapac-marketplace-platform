@@ -17,6 +17,7 @@ import {
   type LanguageState,
   type LanguageTransition,
 } from '../domain/market-language';
+import { isOwnerOrder, type DecidedBy, type OwnerOrder } from '../domain/owner-order';
 import { parseSurface } from '../domain/surfaces';
 import {
   SUPPORTED_LANGUAGES,
@@ -109,6 +110,15 @@ export function adminAccountId(context: CallContext): Id<'Account'> | null {
   const actor = context.actor;
   if (actor.kind !== 'authenticated' || actor.population !== 'admin') return null;
   return isActingAs(context) ? null : actor.accountId;
+}
+
+/**
+ * Who a change is by: the admin of the session, or the owner's order, which only the system carries out
+ * (the languages that come with a release). Null: neither, so the change is refused.
+ */
+export function deciderOf(context: CallContext, order: OwnerOrder | undefined): DecidedBy | null {
+  if (order === undefined) return adminAccountId(context);
+  return context.actor.kind === 'system' ? order : null;
 }
 
 export const registryOrder = (code: string): number => {
@@ -279,14 +289,15 @@ const languageIssue = (code: string): LanguagesFailure => ({
   fields: [{ path: 'language', code }],
 });
 
-/** An admin adds a registry language to the Market as a Draft (version 1). */
+/** An admin, or the system by the owner's `order`, adds a registry language to the Market as a Draft (version 1). */
 export async function addLanguage(
   deps: LanguagesDependencies,
   context: CallContext,
   input: { readonly language?: unknown },
+  order?: OwnerOrder,
 ): Promise<Result<LanguageChangeView, LanguagesFailure>> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
+  const by = deciderOf(context, order);
+  if (by === null) return err({ code: 'access.denied' });
   if (input?.language === deps.defaults.defaultLanguage(context.market)) {
     return err(languageIssue('default-language'));
   }
@@ -305,7 +316,7 @@ export async function addLanguage(
   const result = await deps.unitOfWork.run<LanguageChangeView, LanguagesFailure>(
     context.market,
     async () => {
-      const added = await deps.languages.add(context.market, record, adminId, {
+      const added = await deps.languages.add(context.market, record, by, {
         id: deps.ids.next<'MarketLanguageChange'>(),
         surface: 'site',
         languageId: record.id,
@@ -315,7 +326,7 @@ export async function addLanguage(
         toState: 'draft',
         reason: null,
         changedAt: now,
-        changedBy: adminId,
+        changedBy: by,
       });
       if (!added) return err({ code: 'languages.conflict' });
       await deps.audit.record(
@@ -375,16 +386,18 @@ export function stepUpFailure(refusal: StepUpRefusal):
  * Publish, turn off or remove one added language (ADR-0057 decision 7). Publish asks the gate
  * before the unit and spends the admin's fresh two-step code inside it, after the version check;
  * turn-off takes a mandatory reason and no code; remove takes a Draft never published, on the site or on
- * a panel (`market_languages` is the state of the site; panel-languages-flow.ts has the panels).
+ * a panel (`market_languages` is the state of the site; panel-languages-flow.ts has the panels). By the
+ * owner's `order` the system publishes, through the same gate; an order stands instead of the code.
  */
 export async function changeLanguageState(
   deps: LanguagesDependencies,
   context: CallContext,
   transition: LanguageTransition,
   input: TransitionInput,
+  order?: OwnerOrder,
 ): Promise<Result<LanguageChangeView, LanguagesFailure>> {
-  const adminId = adminAccountId(context);
-  if (adminId === null) return err({ code: 'access.denied' });
+  const by = deciderOf(context, order);
+  if (by === null || (isOwnerOrder(by) && transition !== 'publish')) return err({ code: 'access.denied' });
   const fields: FieldIssue[] = [];
   const entry = supportedLanguage(input?.language);
   if (entry === null) fields.push({ path: 'language', code: 'value' });
@@ -414,7 +427,7 @@ export async function changeLanguageState(
       logOutcome(context, transition, language, result);
       return result;
     }
-    if (answer.nativeReviewer !== undefined && answer.nativeReviewer === adminId) {
+    if (answer.nativeReviewer !== undefined && answer.nativeReviewer === by) {
       const result = err({ code: 'languages.native-reviewer-cannot-publish' as const });
       logOutcome(context, transition, language, result);
       return result;
@@ -430,7 +443,7 @@ export async function changeLanguageState(
       if (row.version !== seen) return err({ code: 'languages.conflict' });
       const next = nextState(row.state, transition, row.firstPublishedAt !== null);
       if (!next.ok) return err(next.error);
-      if (transition === 'publish') {
+      if (transition === 'publish' && !isOwnerOrder(by)) {
         const spent = await deps.stepUp.consume(context, LANGUAGES_PUBLISH_STEP_UP);
         if (!spent.ok) return err(stepUpFailure(spent.error));
       }
@@ -446,7 +459,7 @@ export async function changeLanguageState(
         toState,
         reason,
         changedAt: now,
-        changedBy: adminId,
+        changedBy: by,
       };
       let after: MarketLanguageRecord | null;
       if (toState === 'removed') {
@@ -474,7 +487,7 @@ export async function changeLanguageState(
             state: toState,
             firstPublishedAt,
             at: now,
-            by: adminId,
+            by,
           },
           history,
         );

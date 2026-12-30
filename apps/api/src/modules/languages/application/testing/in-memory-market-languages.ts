@@ -1,4 +1,5 @@
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
+import type { DecidedBy } from '../../domain/owner-order';
 import type { LanguageSurface } from '../../domain/surfaces';
 import type {
   MarketLanguageChange,
@@ -44,7 +45,7 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
   add(
     market: MarketContext,
     record: MarketLanguageRecord,
-    _by: Id<'Account'>,
+    _by: DecidedBy,
     history: MarketLanguageHistoryEntry,
   ): Promise<boolean> {
     const rows = this.of(market);
@@ -73,6 +74,14 @@ export class InMemoryMarketLanguages implements MarketLanguageRepository {
     };
     this.log(market, history);
     return Promise.resolve(true);
+  }
+
+  everAdded(market: MarketContext, language: string): Promise<boolean> {
+    return Promise.resolve(
+      (this.historyRows.get(market.marketId) ?? []).some(
+        (row) => row.language === language && row.surface === 'site',
+      ),
+    );
   }
 
   remove(
