@@ -3,6 +3,7 @@ import {
   canPickMore,
   edgeActive,
   filterOptions,
+  holdsPhrase,
   moveActive,
   normalizeForSearch,
   pickedFirst,
@@ -54,6 +55,22 @@ describe('filterOptions', () => {
       expect(found(typed)).toEqual(['GW']);
     }
     expect(found('گینه\u200Cنو')).toEqual(['GN']);
+    expect(normalizeForSearch('خانۀ ۱۲')).toBe(normalizeForSearch('خانه ١٢'));
+  });
+
+  it('keeps the vowels of Hindi, which make another word', () => {
+    expect(filterOptions([o('कर'), o('कार'), o('कमी')], 'कार').map((x) => x.value)).toEqual([
+      'कार',
+    ]);
+    expect(filterOptions([o('कमी')], 'काम')).toEqual([]);
+  });
+
+  it('finds a phrase with a joiner, a space or nothing between its parts', () => {
+    const forms = ['روش\u200Cهای پرداخت', 'روش های پرداخت'];
+    for (const text of forms)
+      for (const typed of forms) expect(holdsPhrase(text, typed)).toBe(true);
+    expect(holdsPhrase('روش\u200Cهای پرداخت', 'روشهای')).toBe(true);
+    expect(holdsPhrase('Payout account', 'account payout')).toBe(false);
   });
 
   it('needs every word of the query', () => {

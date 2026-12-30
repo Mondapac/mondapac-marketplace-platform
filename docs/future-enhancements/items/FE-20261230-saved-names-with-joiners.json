@@ -2,7 +2,7 @@
   "id": "FE-20261230-saved-names-with-joiners",
   "area": "admin",
   "title": "Persian and Hindi names of brands and other catalogue words with a joiner are refused",
-  "desc": "The names of saved filters and campaigns, promotion names, and the searches of the product, offer, customer and store lists take the joiners U+200C and U+200D (hasHiddenCharacter in the shared kernel). Still refused: names of brands and their other spellings, topics, cultures and business activities, reasons in the catalogue, tax names, occasions, footer and menu texts, and the texts of the seller assistant's tools. The names must stay unique for a reader: compare them without the joiners first.",
+  "desc": "The names of saved filters and campaigns, promotion names, and the searches of the product, offer, customer and store lists take the joiners U+200C and U+200D (hasHiddenCharacter in the shared kernel). Still refused: names of brands and their other spellings, topics, cultures and business activities, reasons in the catalogue, tax names, occasions, footer and menu texts, and the texts of the seller assistant's tools. The names must stay unique for a reader: compare them without the joiners first. Two saved filters can also look the same now, one with a joiner and one without (unique on lower(name)); only the owner or the team sees them. The searches that the API runs in the database find neither the other keyboard's letters nor a space typed for a joiner.",
   "src": "Review of PR 2715 (Sajad)",
   "date": "2026-12-30",
   "trig": "when a seller or an admin types one of these in Persian or Hindi",

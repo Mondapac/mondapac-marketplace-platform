@@ -105,7 +105,7 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
 - A list with a search box compares with `normalizeForSearch` (`packages/ui/src/select/search-select-logic.ts`): letters that
   differ only by keyboard (ی and ي, ک and ك, ة and ه) are one, and a zero-width joiner counts as a space or as nothing. The
   menu search and the command palette use it too. An option may carry `keywords` that are searched and never shown, such as
-  the English name of a country.
+  the English name of a country. Hindi vowel signs are kept: they make another word.
 - The API checks a typed name or search with `hasHiddenCharacter` of the shared kernel, never with `\p{C}` alone: that also
   refuses the joiners U+200C and U+200D, which ordinary Persian and Hindi words need.
 

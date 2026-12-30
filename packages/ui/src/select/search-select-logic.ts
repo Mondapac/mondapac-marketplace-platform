@@ -18,19 +18,40 @@ export interface SearchSelectOption {
 }
 
 /** Letters that look the same and come from different keyboards: Arabic, Persian and Urdu. */
-const SAME_LETTERS: Readonly<Record<string, string>> = { ى: 'ي', ی: 'ي', ک: 'ك', ة: 'ه', ہ: 'ه' };
+const SAME_LETTERS: Readonly<Record<string, string>> = {
+  ى: 'ي',
+  ی: 'ي',
+  ک: 'ك',
+  ة: 'ه',
+  ہ: 'ه',
+  '\u06D5': 'ه',
+};
+
+/** Accents and Arabic vowel signs; not every mark, because in Hindi they are the vowels themselves. */
+const ACCENTS =
+  /[\u0300-\u036F\u0610-\u061A\u064B-\u065F\u0670\u06D6-\u06DC\u06DF-\u06E8\u06EA-\u06ED]/gu;
 
 /**
- * Lower case, accents and combining marks removed, so "café" is found by "cafe"; the same for the
- * joiners, the Arabic stretch, and letters that differ only by keyboard.
+ * Lower case and without accents, so "café" is found by "cafe"; the same for the joiners, the Arabic
+ * stretch, and letters and digits that differ only by keyboard.
  */
 export function normalizeForSearch(text: string): string {
   return text
     .normalize('NFKD')
-    .replace(/[\p{M}\u0640\u200C\u200D]+/gu, '')
-    .replace(/[ىیکةہ]/gu, (letter) => SAME_LETTERS[letter] ?? letter)
+    .replace(ACCENTS, '')
+    .replace(/[\u0640\u200C\u200D]/gu, '')
+    .replace(/[ىیکةہ\u06D5]/gu, (letter) => SAME_LETTERS[letter] ?? letter)
+    .replace(/[٠-٩۰-۹]/gu, (digit) => String((digit.codePointAt(0) ?? 0) & 0xf))
     .toLowerCase()
     .trim();
+}
+
+/** Whether a text holds a typed phrase; a joiner in either counts as a space or as nothing. */
+export function holdsPhrase(text: string, phrase: string): boolean {
+  const forms = (value: string) =>
+    [value, value.replace(/[\u200C\u200D]/gu, ' ')].map(normalizeForSearch);
+  const sought = forms(phrase);
+  return forms(text).some((held) => sought.some((form) => held.includes(form)));
 }
 
 /** The words of a typed search. A joiner parts two words, as the space many people type does. */
