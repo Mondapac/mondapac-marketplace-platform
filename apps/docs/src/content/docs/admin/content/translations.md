@@ -1,9 +1,12 @@
 ---
 title: Translations
 description: Translate the texts of the site, the emails and the panels, and approve the drafts that AI wrote.
-reviewed: 2026-12-26
+reviewed: 2026-12-30
+sidebar:
+  order: 12
 covers:
   - admin:/content/translations
+  - admin:/content/translations/import
 sources:
   - apps/admin/messages/en.json#translations
   - apps/api/src/modules/languages/application/bulk-approve-flow.ts
@@ -56,6 +59,22 @@ A translator can go through the approved texts later. Open the view **All**, sel
 
 A text that is right already stays in the list, because nobody had to edit it.
 
+## Work with a translator in Excel
+
+A translator who does not use the panel can work in a file.
+
+1. Choose the language and select **Translator file**, then **Download translator file…**.
+2. Choose the area. A large area has several files, so also choose which one.
+3. The translator fills in the column with the translation. The other columns stay as they are.
+4. Select **Translator file**, then **Upload translator file…**, and choose the filled-in file.
+5. Read the result. It counts the texts that are finished, that need a second approval, and that are refused. Nothing is saved yet.
+6. Choose **Finished translations** if a person has checked them, or **Drafts** to check them in the list later.
+7. Select **Save** and confirm.
+
+Finished texts of a published language are on the site within seconds. Texts that need a second approval show in English until they are approved. Rows that are refused are left out, and each one says why. **Download refused rows** gives them as a file, to correct and upload again. A row without a translation is skipped and never removes a saved text.
+
+If the English changed after the file was made, the row is refused. So an old translation never stands beside new English.
+
 ## Example
 
 Sara uploads 3,200 Persian drafts. She opens **Approve AI drafts…** and chooses **Everything in Persian**. The window says that 90 have a doubt and 400 are about money, and that 12 need a second person. She reads the 20 texts, ticks the box and approves. 3,188 texts are Done. Omid approves the other 12. Next week a translator filters by **AI text nobody has edited** and the area **checkout**, and corrects eight words there.
@@ -69,3 +88,5 @@ Sara uploads 3,200 Persian drafts. She opens **Approve AI drafts…** and choose
 | "A check refuses every draft that is left here." | For example the English changed after the draft was written, or the text makes a claim that the English does not make | Search for the text in the list and type a translation |
 | "You wrote this text. A second person has to approve it." | The text needs two people | Ask somebody else who may approve |
 | "Someone saved this text first." | Two people worked on the same text | Reload the page and look at their version |
+| "This is not an XLSX file." | The translator saved the file in another format | Save it as an Excel workbook (.xlsx) and upload it again |
+| "The file has no Persian sheet." | It is the file of another language, or the sheet was renamed | Use the file you downloaded for this language |
