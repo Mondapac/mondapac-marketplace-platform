@@ -39,9 +39,9 @@ Most pages have these parts:
 | Unit of work | Everything a use case writes, saved together or not at all |
 | Migration | A file that changes the tables of the database, with a way back |
 | Idempotency key | A key sent with a call. The same key twice does the work once |
-| Correlation id | A number for one request. It finds all its lines in the log |
+| Correlation id | An id for one request. It finds all its lines in the log |
 | BFF | The own server of a panel or the site. It passes the calls of the browser on to the API |
-| Step-up | A fresh two-step code that an important admin change asks for |
+| Step-up | A fresh code that an important action asks for, also when you are signed in |
 
 ## The full lists
 

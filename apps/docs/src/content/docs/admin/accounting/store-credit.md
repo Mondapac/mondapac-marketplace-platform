@@ -2,6 +2,13 @@
 title: Give store credit and approve requests
 description: Put store credit in a customer's wallet, take back a wrong credit, approve or reject requests, and settle what is left before an account is deleted.
 reviewed: 2026-12-30
+offByDefault:
+  switch: The customer wallet, and paying with store credit
+  where: Settings, Customer wallet. Paying with it also needs wallet.spendAtCheckout.enabled in config/markets/AU.json
+  before:
+    - Paying with store credit was tried from start to end
+    - The confirmation code for store credit is on (identity.creditConfirmation.enabled in the Market file)
+    - The email to a buyer about credit that is taken back exists
 covers:
   - admin:/store-credit
   - admin:/store-credit/settlements
