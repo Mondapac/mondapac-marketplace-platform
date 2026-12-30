@@ -40,7 +40,7 @@ The views at the top show common groups, such as **Ending in 30 days** and **Pau
 3. For several customers, select **Continue**. You see how many go up, go down or stay as they are.
 4. Confirm, and enter your two-step code.
 
-Each admin can give a level to a limited number of customers a day. Above it, the whole change goes to a second admin in **System requests**, and nothing happens until they approve. If **Review** is off for Money in **Approval rules**, a change above the limit is refused. Try again the next day.
+Each admin can give a level to a limited number of customers a day. Above it, the whole change goes to a second admin in **System requests**, and nothing happens until they approve. If **Review** is off for Money in **Approval rules**, a change above the limit is refused. Choose fewer customers, and do the rest the next day.
 
 Sellers do not get a level here. **Change plan…** opens the seller's own page.
 
