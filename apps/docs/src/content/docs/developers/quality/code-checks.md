@@ -9,13 +9,13 @@ sources:
   - apps/api/.dependency-cruiser.cjs
 ---
 
-Besides the tests, small programs read the code and look for mistakes that people miss. One command runs them all:
+Besides the tests, small programs read the code and look for mistakes that people miss. One command runs almost all of them:
 
 ```bash
 pnpm verify
 ```
 
-It needs PostgreSQL and takes a while. While you work, run the single ones.
+It needs PostgreSQL and takes a while. Only `pnpm docs:touched` is separate. While you work, run the single ones.
 
 ## What is checked
 

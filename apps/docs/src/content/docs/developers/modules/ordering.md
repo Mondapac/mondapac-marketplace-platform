@@ -10,13 +10,13 @@ sources:
   - apps/api/src/modules/ordering/contracts/permissions.ts
 ---
 
-`ordering` turns a cart into an order and leads it to its end. For the whole way of one order through all modules, read [The journey of an order](/developers/architecture/order-journey/) first.
+`ordering` turns a cart into an order and leads it to its end. For the whole way of one order through all modules, read [One order, step by step](/developers/architecture/order-journey/) first.
 
 ## Main ideas
 
 - <i class="i-receipt"></i> **Order.** One payment of one buyer.
-- <i class="i-store"></i> **Seller order.** The part of one shop. A shop accepts, prepares and hands over its own part. Almost every state lives here, not on the order.
-- <i class="i-list-checks"></i> **Line.** One variant, a number, and the price, tax and commission **as they were at the moment of paying**. They never change again.
+- <i class="i-store"></i> **Seller order.** The part of one store. A store accepts, prepares and hands over its own part. Almost every state lives here, not on the order.
+- <i class="i-list-checks"></i> **Line.** One variant, a number, and the price, tax and commission **as they were when the order was placed**. They never change again.
 - <i class="i-wallet"></i> **Refund.** Money back for a part. It has lines too, so we know which units came back.
 - <i class="i-file"></i> **Documents.** Invoice and adjustment note, when they are on.
 
@@ -24,11 +24,11 @@ sources:
 
 | Stage | Meaning |
 | --- | --- |
-| Awaiting acceptance | Paid. The shop has not answered |
+| Awaiting acceptance | Paid. The store has not answered |
 | To prepare | Accepted |
 | Ready | Packed, waiting for the buyer or the driver |
 | Shipped | Handed over |
-| Delivered | The buyer has it. Later the shop is paid for it |
+| Delivered | The buyer has it. Later the store is paid for it |
 | Cancelled | Ended before it was handed over, with who ended it |
 | Refunded | Everything was given back before it was handed over |
 
@@ -42,7 +42,7 @@ There is one place with this rule, `fulfilment-stage.ts`. Lists and pages read i
 
 ## Work in the background
 
-Jobs cancel what nobody answered or collected in time, warn a shop before the time is over, finish refunds, write the money into the ledger of `commission-payouts`, issue documents, and build the lists of best sellers and "bought together". How long a shop has to answer is set by the Market.
+Jobs cancel what nobody answered or collected in time, warn a store before the time is over, finish refunds, write the money into the ledger of `commission-payouts`, issue documents, and build the lists of best sellers and "bought together". How long a store has to answer is set by the Market.
 
 ## Example
 

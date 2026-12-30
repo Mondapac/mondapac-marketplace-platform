@@ -9,7 +9,7 @@ sources:
   - apps/api/src/audit-verify.ts
 ---
 
-Three things tell you how the platform is: two addresses, the log, and the alerts in the admin panel.
+Three things tell you how the platform is: two endpoints, the log, and the alerts in the admin panel.
 
 ## Is it alive?
 
@@ -26,7 +26,7 @@ Let the load balancer ask `/health/ready`. The worker opens no port, so watch it
 
 Every line is one JSON object on the standard output. `LOG_LEVEL` says how much is written. A line has a `msg`, which is a fixed word such as `job.failed`, so you can count and search it.
 
-The log never has a password, a key, a cookie, the body of a request, or the search words after the `?` of an address. If you add a line, keep it that way: an id is enough.
+The log never has a password, a key, a cookie, the body of a request, or the search words after the `?` of a web address. If you add a line, keep it that way: an id is enough.
 
 ## Find one request
 
@@ -34,11 +34,11 @@ Every answer has the header `x-correlation-id`. All lines of this request have t
 
 Example: a seller reports an error at 10:42.
 
-1. Open the page again with the network view of the browser, and copy `x-correlation-id` from the red request. If this is not possible, search by time and address.
+1. Open the page again with the network view of the browser, and copy `x-correlation-id` from the red request. If this is not possible, search by time and path.
 2. Search the log:
 
    ```bash
-   docker compose -f docker-compose.prod.yml logs api | grep 4b1c9f0e
+   docker compose --env-file .env.production -f docker-compose.prod.yml logs api | grep 4b1c9f0e
    ```
 
 3. Read from the first line down. The first error is the cause.
@@ -53,7 +53,7 @@ Example: a seller reports an error at 10:42.
 | `event-delivery.dead` | An event was given up after many tries. Somebody must look |
 | `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
 | `connections.not-opened` | A saved key cannot be read |
-| `audit.row.mismatch` | A row of the audit log was changed. Treat it as an incident |
+| `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
 
 ## The alerts in the panel
 
@@ -63,10 +63,17 @@ Some alerts also go by email. That works only when emails are sent.
 
 ## Check the audit log
 
-Every important change leaves a row that nobody can change without a trace, because each row carries a seal of the ones before it. To check all rows of a Market:
+Every important change leaves a row with a seal over the rows before it, so the check finds a row that was changed later. To check all rows of a Market, from the repository on your computer:
 
 ```bash
 APP_ROLE=api node apps/api/dist/audit-verify.js --market AU --full
+```
+
+On a server the program is inside the container:
+
+```bash
+docker compose --env-file .env.production -f docker-compose.prod.yml \
+  exec api node dist/audit-verify.js --market AU --full
 ```
 
 `0` means that everything is in order, `2` that something was found, `3` that the check did not finish. `1` means that the command itself was wrong. It only reads.

@@ -10,13 +10,13 @@ sources:
   - apps/api/src/modules/settings/contracts/settings.facade.ts
 ---
 
-Three places hold what differs between Markets. `settings` is the second:
+A setting can be in one of three places. This module is the second row:
 
 | Where | Who changes it | For what |
 | --- | --- | --- |
 | `config/markets/AU.json` | A developer, with a release | What rarely changes, and the starting values |
 | **Settings** in the admin panel | An admin, at once | What the business decides |
-| Environment variables | The person who runs the server | Addresses and secrets of this server |
+| Environment variables | The person who runs the server | Web addresses and secrets of this server |
 
 Some settings live in the module that uses them, such as the wallet's limits. This module holds those that many need.
 
@@ -41,7 +41,7 @@ The law changes: from 1 July a document must be kept for seven years instead of 
 - A new setting is a definition, words for the panel, and a decision about the safe value. "Off" is the safe value of anything new.
 - Never keep a setting in the memory of a process for long. There are several servers.
 - A number from the law is a law rule, never a constant.
-- Do not give an old code a new meaning. Its old rows would come back.
+- Never use the key of a removed setting again. Old values may still be saved under it, and they would count again.
 
 ## If something goes wrong
 

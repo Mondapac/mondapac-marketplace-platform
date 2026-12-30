@@ -30,20 +30,20 @@ This is $42.50. We never use a number with a decimal point for money, because a 
 | [`tax`](/developers/modules/tax/) | How much tax is in this line? |
 | [`ordering`](/developers/modules/ordering/) | What is the total, and what was agreed? |
 | [`payments`](/developers/modules/payments/) | Has the money moved at Stripe? |
-| [`commission-payouts`](/developers/modules/commission-payouts/) | How much does each shop get, and when? |
+| [`commission-payouts`](/developers/modules/commission-payouts/) | How much does each store get, and when? |
 
 `wallet` and `loyalty` keep books of their own for store credit and points.
 
 ## From the cart to the payout: an example
 
-Sara buys a cake for $11.00 and bread for $4.00 from one shop. The commission is 10%.
+Sara buys a cake for $11.00 and bread for $4.00 from one store. The commission is 10%.
 
 1. `pricing` gives today's two prices. A price from the browser is only compared, never used.
 2. `tax` finds $1.00 of GST in the cake and none in the bread. In Australia the price already includes it.
 3. `ordering` writes the prices, the tax and the commission rate on the order. From now on they never change for this order.
 4. Stripe holds $15.00 on the card. The order is paid only when Stripe tells us so in a signed message.
-5. The order is delivered. `commission-payouts` writes the sale of $15.00 and the commission of −$1.50 in the ledger. If tax is due on the commission, that is a row of its own.
-6. After the waiting time, the rest goes into the next payout of the shop.
+5. Soon after the payment, the worker tells `commission-payouts`. It writes the sale of $15.00 and the commission of −$1.40 in the ledger. The commission is 10% of the price without GST: $10.00 for the cake and $4.00 for the bread. If tax is due on the commission, that is a row of its own.
+6. The order is delivered. Now a waiting time starts. After it, the rest goes into the next payout of the store.
 
 If Sara gets a refund for the bread, the program takes the values of the order, not today's rates.
 
@@ -64,7 +64,7 @@ Each night the program compares our books with Stripe's, and our books with each
 ## What is not open yet
 
 - The platform works with Stripe in test mode. A live key stops the start.
-- Payouts to shops with real money are closed in code. There is a list of conditions, and the owner opens them.
+- Payouts to stores with real money are closed in code. There is a list of conditions, and the owner opens them.
 
 ## If something goes wrong
 

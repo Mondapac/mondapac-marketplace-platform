@@ -9,7 +9,7 @@ sources:
   - apps/api/src/modules/reporting/contracts/reporting-kpi.facade.ts
 ---
 
-`reporting` copies facts from the other modules into tables that are quick to add up. It answers "how much did we sell in May, by category", without slowing the shop down. It is never the truth: the truth is where the fact was born.
+`reporting` copies facts from the other modules into tables that are quick to add up. It answers "how much did we sell in May, by category", without slowing the store down. It is never the truth: the truth is where the fact was born.
 
 ## Main ideas
 

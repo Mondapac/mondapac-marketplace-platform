@@ -8,13 +8,13 @@ sources:
   - apps/api/src/modules/returns/index.ts
 ---
 
-This module is **empty**. It has no table, no address and no rule.
+This module is **empty**. It has no table, no endpoint and no rule.
 
 ## Where the work is today
 
-Money back lives in [ordering](/developers/modules/ordering/). An admin refunds units of an order, and a shop can mark units as not available. Both make a refund with lines. The money goes back through `payments`, and the seller's part is taken back in `commission-payouts`.
+Money back lives in [ordering](/developers/modules/ordering/). An admin refunds units of an order, and a store can mark units as not available. Both make a refund with lines. The money goes back through `payments`, and the seller's part is taken back in `commission-payouts`.
 
-What does not exist is a **return**: the buyer asks to send goods back, the shop agrees, the parcel arrives and somebody checks it.
+What does not exist is a **return**: the buyer asks to send goods back, the store agrees, the parcel arrives and somebody checks it.
 
 ## Example
 

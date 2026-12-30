@@ -1,6 +1,6 @@
 ---
 title: Buyer site
-description: "\"The folder apps/web: pages, data, languages, and what makes a shop page fast.\""
+description: "The folder apps/web: pages, data, languages, and what makes a page fast."
 reviewed: 2026-12-30
 sources:
   - apps/web/package.json
@@ -10,7 +10,7 @@ sources:
   - apps/web/.env.example
 ---
 
-`apps/web` is the shop that buyers see. It is a Next.js app on port 3003. It has no data of its own: it asks the API and shows the answer.
+`apps/web` is the website that buyers see. It is a Next.js app on port 3003. It has no data of its own: it asks the API and shows the answer.
 
 ## Start it
 
@@ -24,7 +24,7 @@ Open `http://storefront.localhost:3003`. Without settings it shows built-in samp
 
 | Folder | What is in it |
 | --- | --- |
-| `app/(shop)` | The addresses of the shop, and the account |
+| `app/(shop)` | The pages for looking and choosing, the cart and the account |
 | `app/(checkout)` | Checkout only. It is a separate document |
 | `app/api` | What the browser may ask our server for |
 | `src` | One folder for each subject: `cart`, `product`, `search` … |
@@ -52,7 +52,7 @@ The home page, the menus, the footer, the pop-ups, the colours and the texts of 
 1. Check that the answer of the API has the field.
 2. Add it to the reader of the product in `src/product`. The reader checks each field, so an old API without it does not break the page.
 3. Write the text in `messages/en.json` and show it in the component.
-4. Look at the page on a phone, at 375 pixels, in light and dark, and with a long German-like word instead of the text.
+4. Look at the page on a phone, at 375 pixels, in light and dark, and with one very long word, as in German.
 5. Run the tests: `pnpm --filter @mondapac/web test`.
 
 ## Rules
@@ -69,6 +69,6 @@ The home page, the menus, the footer, the pop-ups, the colours and the texts of 
 | --- | --- |
 | Products you did not make | `API_BASE_URL` is empty, so these are the samples |
 | "Unknown host" or an empty page | The address is not in `STOREFRONT_HOSTS` |
-| Pictures are missing | `STOREFRONT_IMAGE_ORIGIN` must be the API's address |
+| Pictures are missing | `STOREFRONT_IMAGE_ORIGIN` must be the web address of the API |
 | A change in the admin panel does not show | The page is kept for a short time. Load it again after a minute |
-| No card fields at checkout | The Stripe test keys. See [Try with sample data](/developers/get-started/sample-data/) |
+| No card fields at checkout | The Stripe test keys. See "Try a card payment" on [Tests](/developers/quality/tests/) |

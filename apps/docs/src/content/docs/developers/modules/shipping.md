@@ -10,11 +10,11 @@ sources:
   - apps/api/src/modules/shipping/contracts/shipping.facade.ts
 ---
 
-`shipping` answers: can this shop deliver to this address, how, and for how much? After payment it books a courier and follows the ride. All couriers are **off** today. Pickup needs none of this.
+`shipping` answers: can this store deliver to this address, how, and for how much? After payment it books a courier and follows the ride. All couriers are **off** today. Pickup needs none of this.
 
 ## Main ideas
 
-- <i class="i-map-pin"></i> **Method.** Pickup, instant, same day and so on. An admin switches each on for the Market, and can take one away from a shop.
+- <i class="i-map-pin"></i> **Method.** Pickup, instant, same day and so on. An admin switches each on for the Market, and can take one away from a store.
 - <i class="i-store"></i> **Fleet.** One courier company, or Mondapac Drive. Every fleet is behind the same interface.
 - <i class="i-sliders"></i> **Selection model.** How a fleet is chosen: the cheapest, by points for price, time and reliability, or in a fixed order.
 - <i class="i-tag"></i> **Quote.** The price a buyer saw at checkout. It is kept, so the buyer pays what they saw, also when the courier asks more later.
@@ -23,12 +23,12 @@ sources:
 ## What talks to it
 
 - The buyer site for [quotes, areas and address search](/api/reference/shipping/site/), and the admin panel for [settings, fleets and invoices](/api/reference/shipping/admin/).
-- Couriers call an address of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes.
+- Couriers call an endpoint of their own when something happens on the way. The message is signed, and the signature is checked over the exact bytes.
 - `ordering` books and cancels through the facade and hears the progress as events.
 
 ## Example
 
-Checkout asks for a price from a shop in Sunnybank to an address in Carindale. Two fleets can do it, and the model says "cheapest". The second fleet wins with $8.50, and the buyer pays that. At the time of booking that fleet refuses. The router books the first one for $9.20. The buyer still paid $8.50, and the difference is written down as a cost of Mondapac.
+Checkout asks for a price from a store in Sunnybank to an address in Carindale. Two fleets can do it, and the model says "cheapest". The second fleet wins with $8.50. No margin is set, so the buyer pays that. At the time of booking that fleet refuses. The router books the first one for $9.20. The buyer still paid $8.50, and the difference is written down as a cost of Mondapac.
 
 ## When you change it
 
@@ -41,6 +41,6 @@ Checkout asks for a price from a shop in Sunnybank to an address in Carindale. T
 
 | You see | Look at |
 | --- | --- |
-| No delivery method at checkout | The method is off, the address is outside the area, or the shop has none |
+| No delivery method at checkout | The method is off, the address is outside the area, or the store has none |
 | A fleet is never chosen | It is off, has no key under **Settings › Connections**, or the model leaves it out |
 | The ride does not move | The courier's messages. A job also asks for the state every few minutes |

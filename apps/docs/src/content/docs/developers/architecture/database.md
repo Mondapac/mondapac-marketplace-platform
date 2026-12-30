@@ -20,7 +20,7 @@ There is one PostgreSQL 17 database. Every module has its own schema in it, and 
 
 The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one. It also stops when it finds `MIGRATION_DATABASE_URL` in its environment, because the program must never hold the rights of the owner.
 
-On your computer, `docker compose up -d` makes the roles. If the database is older than the roles, run `pnpm db:bootstrap` once.
+On your computer, `docker compose up -d` makes the roles. If your local database is older than the roles, delete it with `docker compose down -v` and start again. This deletes your local data. If only the rules of the roles changed, run `pnpm db:bootstrap` once.
 
 ## Add a column, step by step
 
@@ -34,7 +34,20 @@ Example: `reviews` gets a column for the language of a review.
    ```
 
 3. Read the SQL it wrote, in `prisma/migrations`. Correct it by hand when a check or an index is missing.
-4. Write `down.sql` in the same folder. It takes the change back.
+
+   A new column needs no new rights when the program already has them for the whole table. A **new table** has none, so add them at the end:
+
+   ```sql
+   GRANT SELECT, INSERT ON TABLE "legal"."seller_acceptances" TO "mondapac_app";
+   ```
+
+   Give only what the program needs. This table only grows, so there is no `UPDATE` and no `DELETE`.
+4. Write `down.sql` in the same folder. It takes the change back, for example:
+
+   ```sql
+   DROP TABLE "legal"."seller_acceptances";
+   ```
+
 5. Add the column to `apps/api/test/db/expected-privileges.ts`. This list says what the program may do with each column.
 6. Check the way up, down and up again. This uses a database of its own and deletes it afterwards:
 
@@ -46,10 +59,20 @@ Example: `reviews` gets a column for the language of a review.
 
 Our database designer looks at every change of the tables before it is merged.
 
+## When yours must go on top
+
+Your branch has a migration, and `main` has a newer one that changes the same table. If yours is not merged yet:
+
+1. Take `main` into your branch.
+2. Keep the SQL you wrote by hand, then delete the folder of **your** migration, never one from `main`.
+3. Bring your local database to the state of `main`. The simplest way is an empty one, see [Problems and fixes](/developers/get-started/problems/).
+4. Run `pnpm db:migrate:dev --name …` again. The new one has a higher number.
+5. Put your own SQL and `down.sql` back, and run `pnpm db:check-reversible`.
+
 ## Rules for migrations
 
 - A migration that is on `main` is never edited. Write a new one.
-- Take `main` in before the merge. If another migration there touches the same table, make yours again on top of it, with its `down.sql`.
+- Take `main` in before the merge. If another migration there touches the same table, make yours again on top of it.
 - Two migrations that have nothing in common may be merged in any order.
 - The old program still runs while the new one starts. So add first, use it in the next release, and remove only when nothing reads the old column.
 - Keep a long lock away from a large table. Add a check as `NOT VALID` first, and validate it after that.
@@ -64,13 +87,13 @@ A use case that writes runs in a **unit of work**. Everything in it is saved tog
 - A use case that only reads opens no transaction, and a write in it is refused.
 - Never call Stripe or a courier inside a unit. Save first, then call, then save the answer.
 
-## The Market is always in the question
+## Every query names the Market
 
 Almost every table has `market_id`. A guard looks at each query and refuses one that forgets it. Raw SQL is refused too, unless it is on the short list of checked statements. This keeps the rows of one country away from another, also when a developer makes a mistake.
 
 ## Redis
 
-Redis only counts requests for the busiest public addresses. No business data is in it. If it is away, the API counts in its own memory and writes `rate-limit.store-degraded` in the log.
+Redis only counts requests for the busiest public endpoints. No business data is in it. If it is away, the API counts in its own memory and writes `rate-limit.store-degraded` in the log.
 
 ## If something goes wrong
 

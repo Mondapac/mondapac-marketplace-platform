@@ -16,7 +16,7 @@ sources:
 
 - <i class="i-calendar"></i> **Rate version.** A set of rates with a start date: draft, scheduled, cancelled or retired. An order uses the version that was in force when it was placed.
 - <i class="i-tag"></i> **Tax category.** What kind of goods it is, for tax. In Australia there are taxable goods and GST-free goods, such as most basic food.
-- <i class="i-store"></i> **Is the seller registered?** A shop that is not registered for GST charges none. `sellers` knows the answer for each day.
+- <i class="i-store"></i> **Is the seller registered?** A store that is not registered for GST charges none. `sellers` knows the answer for each day.
 - <i class="i-check"></i> **Adviser answer.** What the tax adviser said about one topic, with the letter. Some features stay closed until the answer for their topic is recorded.
 - <i class="i-briefcase"></i> **Own registration.** From when Mondapac itself is registered.
 

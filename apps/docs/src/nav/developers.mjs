@@ -7,8 +7,19 @@ export const developers = [
       'developers/get-started/local-setup',
       'developers/get-started/first-admin',
       'developers/get-started/sample-data',
-      'developers/get-started/reference/environment-variables',
       'developers/get-started/problems',
+      'developers/get-started/reference/environment-variables',
+    ],
+  },
+  {
+    label: 'Working on the code',
+    icon: 'pencil',
+    items: [
+      'developers/working/design-first',
+      'developers/working/branches-and-pull-requests',
+      'developers/working/write-a-page',
+      'developers/working/keep-the-docs-current',
+      'developers/working/take-pictures',
     ],
   },
   {
@@ -108,17 +119,6 @@ export const developers = [
       'developers/operation/monitoring',
       'developers/operation/backup',
       'developers/operation/incident-response',
-    ],
-  },
-  {
-    label: 'Working on the code',
-    icon: 'pencil',
-    items: [
-      'developers/working/design-first',
-      'developers/working/branches-and-pull-requests',
-      'developers/working/write-a-page',
-      'developers/working/keep-the-docs-current',
-      'developers/working/take-pictures',
     ],
   },
 ];

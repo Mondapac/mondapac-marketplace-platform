@@ -1,6 +1,6 @@
 ---
 title: blog
-description: Posts, events, categories and tags of the blog, from Mondapac and from shops.
+description: Posts, events, categories and tags of the blog, from Mondapac and from stores.
 reviewed: 2026-12-30
 covers:
   - module:blog
@@ -9,7 +9,7 @@ sources:
   - apps/api/src/modules/blog/contracts/permissions.ts
 ---
 
-`blog` keeps posts and events. Mondapac writes its own, and a shop with blog access can write too. Every post of a shop is checked by an admin.
+`blog` keeps posts and events. Mondapac writes its own, and a store with blog access can write too. Every post of a store is checked by an admin.
 
 ## The states of a post
 
@@ -29,13 +29,13 @@ A live post can have a new draft beside it. The old text stays on the site until
 ## What talks to it
 
 - The [admin panel](/api/reference/blog/admin/) under **CMS › Blog**, the [seller panel](/api/reference/blog/seller/) and the [site](/api/reference/blog/site/).
-- It asks `catalog` and `sellers` for the products and shops that a post links to, and `certification` when a text is about a certificate.
+- It asks `catalog` and `sellers` for the products and stores that a post links to, and `certification` when a text is about a certificate.
 
 A job that runs every minute publishes posts whose time has come.
 
 ## Example
 
-A bakery writes "How we bake barbari" and links two breads. It sends the post. The check finds the word "halal" in the text and marks it for the reviewer, who asks for a change. The shop writes it again, the reviewer approves, and the post is planned for Sunday. One bread is sold out by then. The post is live, and that card says so.
+A bakery writes "How we bake barbari" and links two breads. It sends the post. The check finds the word "halal" in the text and marks it for the reviewer, who asks for a change. The store writes it again, the reviewer approves, and the post is planned for Sunday. One bread is sold out by then. The post is live, and that card says so.
 
 ## When you change it
 
@@ -49,4 +49,4 @@ A bakery writes "How we bake barbari" and links two breads. It sends the post. T
 | You see | Look at |
 | --- | --- |
 | A planned post is not live | The worker is down |
-| A shop cannot write | Its blog access on the seller's page, or its number of posts this month is used up |
+| A store cannot write | Its blog access on the seller's page, or its number of posts this month is used up |

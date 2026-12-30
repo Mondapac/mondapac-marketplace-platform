@@ -19,7 +19,7 @@ Tests tell you that your change does what it should, and that nothing else broke
 | HTTP | `apps/api/test/*.e2e.spec.ts` | Nothing |
 | Database | `apps/api/test/db/*.db-spec.ts` | PostgreSQL |
 | Screens | Beside the code in the apps and `packages/ui` | Nothing |
-| Whole shop | `packages/storefront-e2e` | A running platform and Stripe test keys |
+| Whole buyer site | `packages/storefront-e2e` | A running platform and Stripe test keys |
 
 ## Run them
 
@@ -43,10 +43,10 @@ pnpm test:db
 ## Which test for what
 
 - **A rule** gets a rule test, written before the code. Prices, stock, the states of an order and tax always have one.
-- **An address** gets an HTTP test for: right, not signed in, no permission, another shop, wrong input.
+- **An endpoint** gets an HTTP test for: right, not signed in, no permission, another store, wrong input.
 - **A query, a lock or a check in a table** gets a database test. A stand-in in memory cannot show these.
 - **A screen** gets a test of what a person does: type, press, read the message.
-- **The way of a buyer** is tested in the whole shop, only for the few most important ways.
+- **The way of a buyer** is tested on the whole buyer site, only for the few most important ways.
 
 ## Two Markets, always
 
@@ -64,11 +64,12 @@ Expected: a cake for $11.00 with 10% tax inside has $1.00 of tax.
 ## Try a card payment
 
 1. Put the two Stripe **test** keys in `.env`: `STRIPE_SECRET_KEY` and `STRIPE_TEST_PUBLISHABLE_KEY`. A live key is refused.
-2. Start the platform with sample data, as on [Try with sample data](/developers/get-started/sample-data/).
-3. Buy something with Stripe's test card `4242 4242 4242 4242`, any date in the future and any three digits.
-4. Follow the order in the seller panel and the admin panel.
+2. On Windows, start `scripts\ops-local.bat` or `scripts\pilot-local.bat`. The window says "Card payments: ON", or what is missing.
+3. Leave the window **MondaPac Stripe events** open. Stripe cannot reach your computer, so this window fetches its messages. Without it, the order waits for the payment for ever.
+4. Buy something with the card `4242 4242 4242 4242`, any date in the future and any three digits. `4000 0000 0000 0002` is a card that is refused.
+5. Follow the order in the seller panel and the admin panel.
 
-Stripe does not serve every country. If it refuses your network, do not go around that. Use the way without Stripe in `scripts/stripe-test/PAY-TEST.md`.
+Stripe does not serve every country. If it refuses your network, do not go around that. `scripts/stripe-test/PAY-TEST.md` has a way without Stripe, and all details of this one.
 
 ## A test that fails now and then
 

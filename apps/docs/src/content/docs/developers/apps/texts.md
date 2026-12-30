@@ -19,7 +19,7 @@ No text is written into a screen. It has a key and stands in a file, so that it 
 | Admin and seller panel | `messages/en.json` of the app |
 | Emails | In the API. See [Emails](/developers/apps/emails/) |
 | Other languages | In the database, made under **Settings › Languages** |
-| Names of products and shops | In the database, written by the sellers |
+| Names of products and stores | In the database, written by the sellers |
 
 English is the first language and is always in code. If a text has no translation yet, a buyer sees the English one.
 
@@ -63,7 +63,7 @@ You change "Pay" to "Pay now". The Persian text is now out of date, and Persian 
 
 | You see | Look at |
 | --- | --- |
-| The screen shows `pickup.ready` | The key is missing, or the page does not send it. Run the check |
+| The screen shows `pickup.ready` | First look whether the key is in `en.json`. If it is, the page does not send it: run the check above |
 | `{time}` stands in the text | The code does not hand in the value |
 | A new text is not in the panel for translators | Restart `pnpm dev`. The list is made at the start |
 | Two languages are mixed on one page | Some texts have no translation yet |

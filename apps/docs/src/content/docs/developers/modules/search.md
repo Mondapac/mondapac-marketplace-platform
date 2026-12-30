@@ -16,13 +16,13 @@ It uses the text search of PostgreSQL. There is no other search engine to instal
 ## Main ideas
 
 - <i class="i-file"></i> **Offer document.** One row for each offer that can be shown, with name, category, price, stock state, badges and filters.
-- <i class="i-store"></i> **Store document.** The same for shops.
+- <i class="i-store"></i> **Store document.** The same for stores.
 - <i class="i-star"></i> **Shelf.** A row of products: best sellers, specials, recently viewed, or a showcase that an admin made.
-- <i class="i-help"></i> **Search without a result.** What buyers looked for in vain. The texts are kept for a short time and are a good hint about what to sell.
+- <i class="i-help"></i> **Search without a result.** What buyers searched for and did not find. The texts are kept for a short time and are a good hint about what to sell.
 
 ## What talks to it
 
-- The buyer site, for [everything it lists](/api/reference/search/site/). These are open addresses with a limit of their own.
+- The buyer site, for [everything it lists](/api/reference/search/site/). These are open endpoints with a limit of their own.
 - The assistant uses the same search. It cannot find what a buyer could not find.
 - The admin panel previews a showcase with it.
 
@@ -32,7 +32,7 @@ The index follows the events of `catalog`, `pricing`, `inventory`, `certificatio
 
 ## Example
 
-A shop lowers the price of honey. `pricing` publishes "effective price changed". The worker gives it to `search`, which reads the offer again from `pricing` and `catalog` and writes one row. A moment later the honey is under "Specials". The event did not carry the price: a listener always reads the present state, so two events in the wrong order do no harm.
+A store lowers the price of honey. `pricing` publishes "effective price changed". The worker gives it to `search`, which reads the offer again from `pricing` and `catalog` and writes one row. A moment later the honey is under "Specials". The event did not carry the price: a listener always reads the present state, so two events in the wrong order do no harm.
 
 ## When you change it
 

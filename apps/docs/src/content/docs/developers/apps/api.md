@@ -1,6 +1,6 @@
 ---
 title: API
-description: "\"The folder apps/api: how it starts, where things are, and how to add an address.\""
+description: "The folder apps/api: how it starts, where things are, and how to add an endpoint."
 reviewed: 2026-12-30
 sources:
   - apps/api/package.json
@@ -20,7 +20,7 @@ pnpm dev:photo-worker    # role photo-worker, only for the photo studio
 ```
 
 - `http://localhost:3000/health/ready` says whether it can reach the database.
-- `http://localhost:3000/docs` lists every address. It is there when `API_DOCS_ENABLED=true`.
+- `http://localhost:3000/docs` lists every endpoint. It is there when `API_DOCS_ENABLED=true`.
 
 ## The folders
 
@@ -28,23 +28,23 @@ pnpm dev:photo-worker    # role photo-worker, only for the photo studio
 | --- | --- |
 | `src/modules` | One folder for each module. This is where you work |
 | `src/platform` | What every module needs: Market, rights, transactions, events, files, mail |
-| `src/verticals` | What differs between kinds of goods, such as food |
+| `src/verticals` | Empty today. A place for new kinds of business, such as restaurants |
 | `src/main.ts` | The start, for all three roles |
 | `test` | Tests that go through HTTP, and in `test/db` those that need the database |
 
 The tables are in `prisma/schema`, at the top of the repository.
 
-## Add an address, step by step
+## Add an endpoint, step by step
 
-Example: a shop wants to hide its phone number.
+Example: a store wants to hide its phone number.
 
 1. **Find the module.** The phone number is in the profile, so it is `sellers`. The [module pages](/developers/modules/how-to-read/) help.
 2. **Write the rule** in `domain`, with its test. It is plain TypeScript.
-3. **Write the use case** in `application`. Name the permission, read the shop of the caller, save.
+3. **Write the use case** in `application`. Name the permission, read the store of the caller, save. A short example is on [Sign-in, roles and permissions](/developers/architecture/access/).
 4. **Add the column**, if you need one. See [Database, roles and migrations](/developers/architecture/database/).
 5. **Write the controller** in `presentation`. Its input class checks every field and refuses one it does not know. Describe the answers and the error codes there: the API reference is made from it.
-6. **Test it through HTTP**: right, not signed in, no permission, another shop, wrong input.
-7. **Let the panel pass it on.** Each app has a list of addresses that its server passes on. See [Seller panel](/developers/apps/seller-panel/).
+6. **Test it through HTTP**: right, not signed in, no permission, another store, wrong input.
+7. **Let the panel pass it on.** Each app has a list of paths that its server passes on. See [Seller panel](/developers/apps/seller-panel/).
 8. Run `pnpm boundaries`, then the checks on [Code checks](/developers/quality/code-checks/).
 
 ## Rules
@@ -60,6 +60,6 @@ Example: a shop wants to hide its phone number.
 | You see | Look at |
 | --- | --- |
 | "Nest can't resolve dependencies" | The provider is missing in the module file, or the other module does not export it |
-| `404` for a new address | The API was not started again, or the path in the controller is another one |
-| The panel gets `404`, but the API answers | The address is not on the list of the app's server |
+| `404` for a new endpoint | The API was not started again, or the path in the controller is another one |
+| The panel gets `404`, but the API answers | The path is not on the list of the app's server |
 | `pnpm boundaries` names your file | You imported something private of another module |

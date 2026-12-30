@@ -10,7 +10,7 @@ sources:
   - apps/api/src/modules/memberships/contracts/memberships.facade.ts
 ---
 
-`memberships` answers one question: **what does this person's plan give them?** It takes no payment. Today an admin puts a shop on a plan, and buyers reach a level by what they order.
+`memberships` answers one question: **what does this person's plan give them?** It takes no payment. Today an admin puts a store on a plan, and buyers reach a level by what they order.
 
 ## Main ideas
 
@@ -18,7 +18,7 @@ sources:
 - <i class="i-star"></i> **Plan.** A place in a program, such as Starter, Pro and Business for sellers.
 - <i class="i-file"></i> **Version.** What the plan gives. A published version never changes. A change is a new version, so you can always see what a member had on a day.
 - <i class="i-key"></i> **Entitlement.** One thing a plan gives, such as the seller assistant or a number of photo cutouts a month.
-- <i class="i-clock"></i> **Override.** An admin gives one shop something until a date, whatever its plan.
+- <i class="i-clock"></i> **Override.** An admin gives one store something until a date, whatever its plan.
 
 ## What talks to it
 
@@ -32,7 +32,7 @@ The worker makes the first programs of a Market, starts versions that were plann
 
 ## Example
 
-The Pro plan gives 300 automatic photo cutouts a month. An admin wants 500. They change the draft of Pro, the panel says how many shops this touches, and they publish it for the first of the month. On that day the new version starts. `catalog` asks for the entitlement at the next cutout and gets 500. Nothing in `catalog` changed.
+The Pro plan gives 300 automatic photo cutouts a month. An admin wants 500. They change the draft of Pro, the panel says how many stores this touches, and they publish it for the first of the month. On that day the new version starts. `catalog` asks for the entitlement at the next cutout and gets 500. Nothing in `catalog` changed.
 
 ## When you change it
 
@@ -45,5 +45,5 @@ The Pro plan gives 300 automatic photo cutouts a month. An admin wants 500. They
 
 | You see | Look at |
 | --- | --- |
-| A shop lacks what its plan gives | Is the program on, and is the version published and started? |
+| A store lacks what its plan gives | Is the program on, and is the version published and started? |
 | A buyer's level is old | The hourly review of members has not run |

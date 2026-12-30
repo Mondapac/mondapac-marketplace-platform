@@ -1,6 +1,6 @@
 ---
 title: catalog
-description: Categories, attributes, brands, products, photos and the offers of shops.
+description: Categories, attributes, brands, products, photos and the offers of stores.
 reviewed: 2026-12-30
 covers:
   - module:catalog
@@ -14,9 +14,9 @@ sources:
 
 ## Main ideas
 
-- <i class="i-package"></i> **Product.** What a thing is: name, photos, category, attributes. It belongs to Mondapac (platform product) or to one shop.
+- <i class="i-package"></i> **Product.** What a thing is: name, photos, category, attributes. It belongs to Mondapac (platform product) or to one store.
 - <i class="i-columns"></i> **Variant.** One choice a buyer makes, such as 500 g or 1 kg.
-- <i class="i-tag"></i> **Offer.** One shop sells one product. Everything that is bought is bought through an offer, also a shop's own product.
+- <i class="i-tag"></i> **Offer.** One store sells one product. Everything that is bought is bought through an offer, also a store's own product.
 - <i class="i-layout"></i> **Category.** A place in the tree. It decides which attributes a product asks for.
 - <i class="i-sliders"></i> **Attribute and attribute set.** The questions about a product. An attribute set is the list of questions of a category. The code calls it a feature set.
 - <i class="i-file"></i> **Working copy and revision.** You edit a working copy. Sending makes a frozen revision, and publishing moves the pointer to it. So a live product never shows half an edit.
@@ -25,12 +25,12 @@ sources:
 
 | State | Meaning |
 | --- | --- |
-| Draft | The shop is still writing |
+| Draft | The store is still writing |
 | Waiting for the first check | Sent. An admin looks at it, or the review policy lets it through |
 | Changes needed | An admin asked for something |
 | Published | Buyers can find it, if it also has a price and stock |
 
-Shops are checked less as they prove themselves. Which offers are checked is a policy that the Market sets, under **Settings › Offer review**.
+Stores are checked less as they prove themselves. Which offers are checked is a policy that the Market sets, under **Settings › Offer review**.
 
 ## What talks to it
 
@@ -44,7 +44,7 @@ A photo is decoded and written again, so nothing hidden in the file survives. Th
 
 ## Example
 
-A bakery sells dates of a brand that is already in the catalogue. It finds the platform product, presses **Sell this**, and answers how it handles the goods: sealed as the maker packed it. That makes an offer, not a new product. The name and the photos come from the platform product, and two shops with the same dates appear under one product.
+A bakery sells dates of a brand that is already in the catalogue. It finds the platform product, presses **Sell this**, and answers how it handles the goods: sealed as the maker packed it. That makes an offer, not a new product. The name and the photos come from the platform product, and two stores with the same dates appear under one product.
 
 ## When you change it
 
@@ -57,6 +57,6 @@ A bakery sells dates of a brand that is already in the catalogue. It finds the p
 
 | You see | Look at |
 | --- | --- |
-| A published product is not in the search | Has the offer a price, stock and a shop that may sell? Does the worker run? |
+| A published product is not in the search | Has the offer a price, stock and a store that may sell? Does the worker run? |
 | A photo stays in its original look | The photo worker is not running, or the studio is off |
 | An import is stuck | Its job row says at which line it stands. It can be resumed |

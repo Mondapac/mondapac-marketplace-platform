@@ -31,8 +31,16 @@ This page is for the person who runs the platform on a server. No public product
       title: 'One image, three roles',
       boxes: [
         { icon: 'link', title: 'api', text: 'Answers the apps, port 3000' },
-        { icon: 'clock', title: 'worker', text: 'Events, timed jobs, emails' },
-        { icon: 'image', title: 'photo-worker', text: 'Only for the photo studio' },
+        {
+          icon: 'clock',
+          title: 'worker',
+          text: 'Events, timed jobs, emails. Not in the staging file',
+        },
+        {
+          icon: 'image',
+          title: 'photo-worker',
+          text: 'Only for the photo studio. Not in the staging file',
+        },
       ],
       arrow: 'use',
     },
@@ -48,13 +56,13 @@ This page is for the person who runs the platform on a server. No public product
   ]}
 />
 
-Two public addresses go to the API itself: the pictures of products, and the messages of Stripe and the couriers.
+Two kinds of public request go to the API itself: the pictures of products, and the messages of Stripe, the couriers and the mail service.
 
 ## Start the staging setup
 
 You need Docker, a copy of the repository and the values for the environment.
 
-1. Copy `.env.production.example` to `.env.production` and fill in each value. What each one means is on [Configuration and secrets](/developers/operation/configuration/).
+1. Copy `.env.production.example` to `.env.production` and fill in the values. The comments in the file say which may stay empty. More is on [Configuration and secrets](/developers/operation/configuration/).
 2. Build the images:
 
    ```bash
@@ -81,9 +89,16 @@ ClamAV loads its list of viruses at the first start, so it needs a few minutes. 
 
 The file is kept small. It starts no worker and sends no email, and it has no HTTPS of its own. Before a setup serves real people, add:
 
-- <i class="i-clock"></i> a **worker** from the same image with `APP_ROLE=worker`, and the same keys
-  as the API
-- <i class="i-lock"></i> a proxy with HTTPS in front of the apps
+- <i class="i-clock"></i> a **worker**: copy the service `api`, name it `worker`, set
+  `APP_ROLE=worker`, and remove its ports and its health check. It needs the same keys as the API.
+  Then take the line `SELLER_DRAFTING_BEFORE_APPROVAL=off` out of both services
+- <i class="i-lock"></i> a proxy with HTTPS in front of the apps, and a firewall that lets in only
+  this proxy. It passes to the API only the pictures and the messages of other services. The file
+  itself opens the ports of the apps and of the API. Use the firewall of the provider, because
+  Docker can open ports past the one on the computer. Behind a proxy, also set
+  `CLIENT_ADDRESS_SOURCE=edge` with its two `EDGE_…` values for each app, and the signed client
+  address between the apps and the API ([decision record
+  37](/developers/architecture/reference/decision-records/)). The limits for each visitor need it
 - <i class="i-mail"></i> the sending of emails
 - <i class="i-file"></i> the backups of [Backup and recovery](/developers/operation/backup/)
 
@@ -101,6 +116,6 @@ Each API opens several connections to the database. Before you add another API, 
 | You see                                      | Look at                                                           |
 | -------------------------------------------- | ----------------------------------------------------------------- |
 | `set in .env.production`                     | A required value is missing. The message names it                 |
-| The API starts again and again               | `docker compose logs api`. The first error names the variable     |
+| The API starts again and again               | The log of the API. The first error names the variable            |
 | Every page of a panel answers "unknown host" | The address is not in `ADMIN_PANEL_HOSTS` or `SELLER_PANEL_HOSTS` |
 | No event is handled, no email comes          | There is no worker                                                |

@@ -8,7 +8,7 @@ sources:
   - apps/api/src/configure-app.ts
 ---
 
-The API counts requests, so that one caller cannot slow the shop down for all the others. A normal page never meets this limit. A script or a loop may.
+The API counts requests, so that one caller cannot slow the store down for all the others. A normal page never meets this limit. A script or a loop may.
 
 ## Too many requests
 
@@ -36,7 +36,7 @@ What a program should do:
 
 ## What is counted together
 
-Each address belongs to a group, for example search, the catalogue, pictures, or sign-in. A busy search therefore does not stop the checkout. The numbers are settings of the Market. We do not publish them, because they also protect accounts.
+Each endpoint belongs to a group, for example search, pictures or sign-in. Most others share one group. A busy search therefore does not stop the checkout. The numbers are settings of the Market. We do not publish them, because they also protect accounts.
 
 Sign-in, codes and forms have further limits of their own.
 
@@ -49,7 +49,7 @@ Sign-in, codes and forms have further limits of their own.
 | A body that is not JSON | `415` `request.body-unsupported` |
 | Broken JSON | `400` `request.body-malformed` |
 
-Addresses that take a file or a long text accept more. Their page in the reference says how much.
+Endpoints that take a file or a long text accept more. Their page in the reference says how much.
 
 ## Long lists
 
@@ -57,7 +57,7 @@ A list comes in pages. Ask for the next page only when you need it, and ask for 
 
 ## Do not send it twice
 
-If a request that changes something gets no answer, you do not know whether it worked. First read the thing again. Addresses that move money or credit take a key from you: send the same key again, and it happens only once.
+If a request that changes something gets no answer, you do not know whether it worked. First read the thing again. Endpoints that move money or credit take a key from you: send the same key again, and it happens only once.
 
 ## Example
 
@@ -67,6 +67,6 @@ A script reads 500 products, one by one, and gets `429` after some time. The bet
 
 | You see | Look at |
 | --- | --- |
-| `429` for all people of one office at the same time | They share one internet address. Tell the operator |
+| `429` for all people of one office at the same time | They share one IP address. Tell the operator |
 | `429` on your computer at once | A loop in your page. Look at the network view of the browser |
-| `503` for every address of one group | The counting does not work. The API then refuses, it does not guess |
+| `503` for every endpoint of one group | The counting in the database does not work. For sign-in and forms the API then refuses, it does not guess |

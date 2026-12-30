@@ -53,7 +53,7 @@ To stop, close the windows and run `docker compose down`.
    export MARKET_CONFIG_DIR=$PWD/.local/markets SERVICE_AREA_CONFIG_DIR=$PWD/.local/service-areas
    ```
 
-3. Start each app in a terminal of its own. The API and the worker need the two variables of step 2:
+3. Start each app in a terminal of its own. An `export` counts only in the terminal where you typed it. So first run the `export` line of step 2 again in the terminal of the API and in that of the worker:
 
    ```bash
    pnpm dev          # API
@@ -87,7 +87,7 @@ To check that the API is well, open `http://localhost:3000/health/ready`.
 ## Next
 
 - [Create the first admin](/developers/get-started/first-admin/), if your database is empty
-- [Try the platform with sample data](/developers/get-started/sample-data/), for shops, products and orders
+- [Try the platform with sample data](/developers/get-started/sample-data/), for stores, products and orders
 - [Environment variables](/developers/get-started/reference/environment-variables/), when you want to change something
 
 ## If something goes wrong

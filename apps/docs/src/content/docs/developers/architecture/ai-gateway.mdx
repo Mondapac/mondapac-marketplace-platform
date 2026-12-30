@@ -27,8 +27,8 @@ The shopping assistant, the text writer and a few other helpers use an AI model.
   comes only from the checked certificate in our database.
 - <i class="i-users"></i> **A person decides.** AI does not approve, refuse, refund or pay. It
   proposes, and a person presses the button.
-- <i class="i-check"></i> **Everything works without AI.** If the model is off, slow or too dear,
-  the page goes on without it.
+- <i class="i-check"></i> **Everything works without AI.** If the model is off, slow or too
+  expensive, the page goes on without it.
 
 ## The way of a request
 
@@ -37,9 +37,9 @@ The shopping assistant, the text writer and a few other helpers use an AI model.
   parties={['Module', 'Gateway', 'AI model']}
   steps={[
     { from: 'Module', to: 'Gateway', text: 'Run the capability “write a text” with these fields' },
-    { from: 'Gateway', text: 'Is it on, for this Market and for this shop?' },
+    { from: 'Gateway', text: 'Is it on, for this Market and for this store?' },
     { from: 'Gateway', text: 'Is there money left in the budget?' },
-    { from: 'Gateway', text: 'Hide emails, phone numbers and other private data' },
+    { from: 'Gateway', text: 'Hide emails, phone numbers and card numbers in the text' },
     { from: 'Gateway', to: 'AI model', text: 'Ask, with a time limit' },
     { from: 'AI model', to: 'Gateway', text: 'The answer' },
     { from: 'Gateway', text: 'Has it the right form? Write down the cost, never the text' },
@@ -61,15 +61,17 @@ Either a result, or one of these reasons: `off`, `over-budget`, `rate-limited`, 
 
 ## Turn it off
 
-- One capability: **Settings › AI Gateway**, for the whole Market or for one shop.
-- Everything, on a server: `AI_KILL_SWITCH=true`, then start it again.
+- Everything for one Market, at once: **Settings › AI Gateway**, **Stop all AI**.
+- One capability for the whole Market: **Settings › AI Gateway**.
+- All AI of one store: **Sellers**, open the store, **Plan & features**.
+- Everything, on a server: `AI_KILL_SWITCH=true`. How to set it is on [Incident response](/developers/operation/incident-response/).
 
 ## Add a capability
 
 Example: a short summary of a long complaint for an admin.
 
 1. Check [the rules](/developers/architecture/reference/decision-records/) first: ADR-0019. A helper near money, passwords or identity documents is not allowed.
-2. Declare the capability, with the fields it may send. Send as few as possible.
+2. Declare the capability, with the fields it may send. Send as few as possible. This list is the real protection: the gateway does not recognise names or addresses.
 3. Call the gateway from the module that owns the page. Put its file on the list that `pnpm boundaries` checks.
 4. Check the form of the answer, and show it as plain text. Never as HTML, and never with a link that the model wrote.
 5. Write the page for the case "no AI" first.

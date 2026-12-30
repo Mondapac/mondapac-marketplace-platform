@@ -16,9 +16,9 @@ sources:
 
 - <i class="i-mail"></i> **Marketing consent.** For email and for push, each on its own. No answer means no. Every change stays in the history.
 - <i class="i-user"></i> **Terms of use.** The version a buyer accepted by signing up or ordering.
-- <i class="i-store"></i> **Seller terms.** The version a shop accepted, by whom, and when.
+- <i class="i-store"></i> **Seller terms.** The version a store accepted, by whom, and when.
 
-The histories only grow. The program has no right to change or delete a row, except where the law allows it for an application that never became a shop.
+The histories only grow. The program has no right to change or delete a row, except where the law allows it for an application that never became a store.
 
 ## What talks to it
 
@@ -42,5 +42,5 @@ A buyer ticks "Send me offers" on 3 March and takes it back on 10 May. The first
 
 | You see | Look at |
 | --- | --- |
-| A shop is asked again for the terms | A new version was published. That is right |
+| A store is asked again for the terms | A new version was published. That is right |
 | A buyer still gets mails after saying no | Is it a marketing mail? A mail about an order needs no consent |

@@ -1,6 +1,6 @@
 ---
 title: engagement
-description: Followed shops, viewed products, and counts of what buyers see and click.
+description: Followed stores, viewed products, and counts of what buyers see and click.
 reviewed: 2026-12-30
 covers:
   - module:engagement
@@ -16,12 +16,12 @@ sources:
 - <i class="i-user"></i> **Behaviour of one person.** Ids only: product, category, cart, and the text of a search. The buyer can switch it off in the account, and then nothing is written. It is deleted after a time, much sooner for guests.
 - <i class="i-chart"></i> **Counts of a day.** How often a block, slide, showcase or popup was seen and clicked. These are only numbers. Nobody can tell who it was.
 
-Besides these it keeps which shops a buyer **follows**.
+Besides these it keeps which stores a buyer **follows**.
 
 ## What talks to it
 
 - The [buyer site](/api/reference/engagement/site/) sends notes in small packets. The [admin panel](/api/reference/engagement/admin/) reads the counts.
-- `search` asks what a buyer viewed. `customers` hears that a shop is followed.
+- `search` asks what a buyer viewed. `customers` hears that a store is followed.
 - `reporting` asks for the funnel: seen, in the cart, bought.
 
 ## Work in the background
@@ -30,7 +30,7 @@ Six small jobs delete what is past its date, once a day.
 
 ## Example
 
-A guest opens three teas. The site sends three notes with the guest's own random token. On the home page "Recently viewed" shows the three. The guest signs in and switches personalization off. The site stops sending notes for the account, and the shelf disappears.
+A guest who agreed to it opens three teas. The site sends three notes with the guest's own random token. On the home page "Recently viewed" shows the three. The guest signs in and switches personalization off. The site stops sending notes for the account, and the shelf disappears.
 
 ## When you change it
 

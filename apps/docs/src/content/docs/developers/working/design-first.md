@@ -28,11 +28,13 @@ Write the answers in a few sentences. If one is missing, ask. Do not guess: a wr
 4. Draw it for a phone as well, not only for a wide screen.
 5. Write the real words. "Lorem ipsum" hides the problems.
 
-## New parts and the design file
+## A new part
 
-The design file in Figma, "MondaPac Design System", is the source of colours, sizes and parts. The usual order is: first the design file, then the code.
+1. Use what exists in `packages/ui`, if it is close enough.
+2. If not, build the part there, with the colours and sizes of the tokens.
+3. Tell the UI designer, so that it is drawn in the design file afterwards.
 
-At present we work faster and turn this around: use what exists, build a new part in `packages/ui` first, and tell the UI designer, so that it is drawn afterwards. Colours and sizes still come only from the design file.
+The design file in Figma, "MondaPac Design System", is the source of colours and sizes. Before, a part was drawn there first and coded after that. The team has turned this order around for now, to work faster.
 
 ## The settings question
 

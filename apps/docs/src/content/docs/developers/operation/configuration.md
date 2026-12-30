@@ -1,6 +1,6 @@
 ---
 title: Configuration and secrets
-description: "\"The three places for a setting, which one wins, and how to handle a key.\""
+description: "The three places for a setting, which one wins, and how to handle a key."
 reviewed: 2026-12-30
 sources:
   - .env.example
@@ -52,12 +52,14 @@ Then set `CONNECTION_KEY_WRAPPER=file` and `CONNECTION_KEY_FILE`. On a server it
 Example: a new key for a courier.
 
 1. Make the new key at the courier. Leave the old one.
-2. Open **Settings › Connections**, choose the courier and enter the new key. The page asks for your two-step code.
-3. Press the check. It asks the courier whether the key works.
-4. Save. Every server uses it within about 15 seconds. No restart is needed.
+2. Open **Settings › Connections**, choose the courier, press **Replace key** and enter the new one.
+3. Press **Test and save**. It asks the courier whether the key works.
+4. Give your two-step code when the page asks. The new key is then in use, on every server within about 15 seconds. No restart is needed.
 5. Delete the old key at the courier.
 
 For the secret that signs messages to us, the old one is accepted for some more hours, because messages may be on their way.
+
+These steps are only for a **planned** change. If a key or a signing secret leaked, cancel it at the service at once. Then choose **Remove key**, **It leaked**, and only after that enter a new one. The old one then stops at once. If the service has several keys, the buttons say **Remove keys** and **A key leaked**.
 
 A saved key does not turn the service on. Most services have a switch of their own.
 

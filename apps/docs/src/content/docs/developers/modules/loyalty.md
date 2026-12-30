@@ -1,6 +1,6 @@
 ---
 title: loyalty
-description: Points for orders, rewards for points, and extra points that shops pay for.
+description: Points for orders, rewards for points, and extra points that stores pay for.
 reviewed: 2026-12-30
 covers:
   - module:loyalty
@@ -24,7 +24,7 @@ offByDefault:
 - <i class="i-star"></i> **Points of an order.** First waiting, then final. They become final when the order can no longer come back.
 - <i class="i-list-checks"></i> **Entry.** Every change of a buyer's points is a row that stays.
 - <i class="i-receipt"></i> **Redemption.** Points turned into a reward. The points go first, then the reward is made.
-- <i class="i-store"></i> **Shop points.** Extra points on a shop's own goods, which the shop pays for. They have a switch of their own.
+- <i class="i-store"></i> **Store points.** Extra points on a store's own goods, which the store pays for. They have a switch of their own.
 
 ## What talks to it
 

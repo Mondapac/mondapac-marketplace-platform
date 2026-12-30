@@ -10,11 +10,11 @@ sources:
   - apps/api/src/modules/notifications/contracts/permissions.ts
 ---
 
-`notifications` hears what happened and tells the right person. It decides nothing about an order or a shop. A few modules send some mails of their own, for example `identity` for links and codes.
+`notifications` hears what happened and tells the right person. It decides nothing about an order or a store. A few modules send some mails of their own, for example `identity` for links and codes.
 
 ## Main ideas
 
-- <i class="i-bell"></i> **Notice.** A line behind the bell of a panel or of the buyer's account. It is for a group, such as the team of a shop, and each person reads it for themselves.
+- <i class="i-bell"></i> **Notice.** A line behind the bell of a panel or of the buyer's account. It is for a group, such as the team of a store, and each person reads it for themselves.
 - <i class="i-mail"></i> **Mail text.** The words of a mail. The default is in the code, and an admin can write another one. Returning to the default is always possible.
 - <i class="i-monitor"></i> **Push device.** A phone or browser that agreed to messages.
 - <i class="i-clock"></i> **Automatic email.** A mail at a moment, such as a cart that was left. Each kind has a switch, and all are off at first.
@@ -22,7 +22,7 @@ sources:
 
 ## What talks to it
 
-- Events of ten modules. This is the biggest listener.
+- Events of almost every module. This is the biggest listener.
 - The [admin panel](/api/reference/notifications/admin/) for texts, switches and notices, and the bells of the [seller panel](/api/reference/notifications/seller/) and the [site](/api/reference/notifications/site/).
 
 ## Example

@@ -9,7 +9,7 @@ sources:
   - apps/api/src/modules/lists/contracts/saved-list-payload.ts
 ---
 
-Every long list lets a person save a filter and choose columns. `lists` keeps both, for all lists at once. It does not know what is in a list, and it imports no module.
+Every long list lets a person save a filter and choose columns. `lists` keeps both, for all lists at once. It does not know what is in a list, and it imports no module that owns a list.
 
 ## Main ideas
 

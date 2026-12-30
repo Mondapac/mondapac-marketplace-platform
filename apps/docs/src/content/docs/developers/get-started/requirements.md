@@ -19,7 +19,7 @@ Read this page before [Local setup](/developers/get-started/local-setup/). It li
 | Docker | a current version | Runs PostgreSQL, Redis, the mail catcher and the virus scanner |
 | Git | a current version | Gets the code |
 
-The exact Node.js version of the team is in `.nvmrc`. With `nvm`, run `nvm install` in the folder of the repository. To install pnpm, run `npm i -g pnpm@10`.
+The main Node.js version of the team is in `.nvmrc`. With `nvm`, run `nvm install` in the folder of the repository. To install pnpm, run `npm i -g pnpm@10`.
 
 You do not install PostgreSQL or Redis yourself. Docker brings the right versions.
 

@@ -26,39 +26,67 @@ Redis needs no backup. Neither do the images: they are built from the code.
 For the setup on [Production stack](/developers/operation/production-stack/):
 
 ```bash
+umask 077
+sudo install -d -m 700 -o "$USER" /var/backups/mondapac
 docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
-  pg_dump -U postgres -Fc mondapac > mondapac-2026-12-30.dump
+  pg_dump -U postgres -Fc mondapac > /var/backups/mondapac/mondapac-2026-12-30.dump
 ```
 
 - Look at the size of the file. An empty one is no backup.
-- Encrypt it and store it in another place than the server.
+- Never save it in the folder of the repository. The repository is public, and one careless commit would publish everything.
+- Encrypt it at once, store it in another place than the server, and delete the plain file.
 - Keep several days, and delete old ones by a rule. A dump holds personal data.
 - Save the database and the files at about the same time, so that no row names a file that is missing.
 
 ## Bring it back, as a test
 
-A backup that nobody has ever brought back is only a hope. Try it each quarter, in an **empty test database**, never over a running one.
+A backup that nobody has ever brought back is only a hope. Try it each quarter, in an **empty test database**, never over a running one. Do this on a server that is protected like the real one, never on your own computer.
 
-1. Make an empty database with the three roles. See [Database, roles and migrations](/developers/architecture/database/).
+1. Make an empty database beside the real one. The roles are there already, because they belong to the whole PostgreSQL server:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec postgres \
+     createdb -U postgres -O mondapac_migrator mondapac_restore
+   ```
+
 2. Load the dump:
 
    ```bash
-   docker compose exec -T postgres pg_restore -U postgres -d mondapac_restore --exit-on-error < mondapac-2026-12-30.dump
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec -T postgres \
+     pg_restore -U postgres -d mondapac_restore --exit-on-error \
+     < /var/backups/mondapac/mondapac-2026-12-30.dump
    ```
 
 3. Count the orders and look at the newest one. How many minutes are missing?
-4. Check the audit log, as on [Monitoring and logs](/developers/operation/monitoring/).
-5. Write down how long it took. That is your real answer to "how long are we away?".
-6. Delete the test database.
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec postgres \
+     psql -U postgres -d mondapac_restore -c 'select count(*), max(created_at) from ordering.orders'
+   ```
+
+4. Write down how long it took. That is your real answer to "how long are we away?".
+5. Delete the test database on the same day: `dropdb -U postgres mondapac_restore` in the same way. Read the name twice before you press Enter.
+
+Do not start a worker on the test database. It would send real emails.
 
 ## Bring it back, in an emergency
 
 1. Stop the API and the worker, so that nothing new is written.
 2. Keep the broken database. Do not write over it: you may still need it.
-3. Load the last good backup into a **new** database, and point the program to it.
-4. Compare with Stripe what happened after the backup. Payments may exist there that our database does not know.
-5. Accounts erased since the backup are back. Erase them again before the shop opens.
-6. Start the API, look, and only then start the worker. It will send events and emails that were waiting, perhaps a second time.
+3. Load the last good backup into a **new** database, as in the test above. Then change the name of the database at the end of `DATABASE_URL` and `MIGRATION_DATABASE_URL`. In the staging setup both are written in `docker-compose.prod.yml`. Give the new database the same rights as the old one, with `psql -U postgres`:
+
+   ```sql
+   REVOKE ALL ON DATABASE mondapac_restore FROM PUBLIC;
+   GRANT CONNECT ON DATABASE mondapac_restore TO mondapac_app;
+   ```
+
+4. Compare payments, refunds **and transfers to stores** with Stripe before you start the worker. Our database does not know what happened after the backup, so money could be sent a second time.
+5. Start the API and the admin panel. Keep the buyer site and the seller panel closed, and the worker stopped. Everything that was taken away or stopped since the backup is back. Use the broken database to make a list, and do each one again:
+   - blocked accounts, suspended stores, **payout holds** and emergency stops
+   - old roles, marketing consent and removed keys
+   - all sessions: end them. Old passwords and old two-step codes work again too, so reset those that were changed because of an incident
+   - erased accounts: ask for the deletion again. It finishes only after the waiting time and with the worker running, so tell the owner
+6. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last.
 
 Two people do this together. One acts, and one reads the steps aloud and writes them down.
 

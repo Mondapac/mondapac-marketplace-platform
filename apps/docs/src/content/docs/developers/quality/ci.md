@@ -14,7 +14,7 @@ CI is the computer at GitHub that runs all checks for each pull request. A chang
 
 | Part | What it does |
 | --- | --- |
-| Verify | Types, walls, migrations up and down, the build, a start of the API and the worker |
+| Verify | Types, module boundaries, migrations, the build, a start of the API and the worker |
 | Lint | Code rules and form, in three parts |
 | API tests | In five parts |
 | Package tests | The apps and the shared packages |
@@ -22,7 +22,7 @@ CI is the computer at GitHub that runs all checks for each pull request. A chang
 | Operational test data loader | Fills an empty platform with sample data through the API |
 | Documentation is current | The pages your change touches |
 
-The parts run side by side, so you see each result by itself. Other runs are separate: the whole shop in a browser, the talks with Stripe in test mode, and the tests with a real AI model.
+The parts run side by side, so you see each result by itself. Other runs are separate: the whole buyer site in a browser, the tests with Stripe in test mode, and the tests with a real AI model.
 
 ## Which version of Node.js
 

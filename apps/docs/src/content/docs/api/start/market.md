@@ -1,6 +1,6 @@
 ---
 title: The Market header
-description: Why every request names a Market, how to send it, and which addresses need none.
+description: Why every request names a Market, how to send it, and which endpoints need none.
 reviewed: 2026-12-30
 sources:
   - apps/api/src/platform/market-context/market-id-header.ts
@@ -32,12 +32,12 @@ All three have the status `400`.
 | `market.header-invalid` | The value has the wrong form, for example `au` | Write `AU` |
 | `market.not-hosted` | This server does not work for that Market | Look at `HOSTED_MARKETS` of the server |
 
-## Addresses without it
+## Endpoints without it
 
 - `/health` and `/health/ready`
-- The messages of Stripe, the couriers and the mail service. For most of them the Market is in the address, for example `/payments/stripe/webhook/AU`
+- The messages of Stripe, the couriers and the mail service. For most of them the Market is in the path, for example `/payments/stripe/webhook/AU`
 
-The [API reference](/api/reference/platform/site/) shows for each address whether it needs the header.
+The [API reference](/api/reference/platform/site/) shows for each endpoint whether it needs the header.
 
 ## In our own apps
 

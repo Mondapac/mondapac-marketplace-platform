@@ -18,7 +18,7 @@ sources:
 - <i class="i-receipt"></i> **Special price.** A lower price between two moments.
 - <i class="i-check"></i> **Effective price.** What counts now: the special price if one runs, else the regular one. It is worked out, never stored by others.
 - <i class="i-flag"></i> **Price hold.** A regular price that moves too far from the last one waits for an admin. Until then the old price stays. How far is too far is set by the Market.
-- <i class="i-lock"></i> **Cost.** What the shop paid. It is the shop's secret: buyers never see it, and it is in no event.
+- <i class="i-lock"></i> **Cost.** What the store paid. It is the store's secret: buyers never see it, and it is in no event.
 
 An amount is always a whole number of the smallest unit, with its currency: `{ "amount": 1250, "currency": "AUD" }` is 12.50 dollars.
 
@@ -34,7 +34,7 @@ A special price can start at midnight, when nobody presses a button. A job that 
 
 ## Example
 
-Dates cost $12.50. The shop types $125.00 by mistake. The price is far above the last one, so it is held, and the shop sees "waiting for a check". Buyers still pay $12.50. The admin rejects it, the shop types $13.50, and that is live at once.
+Dates cost $12.50. The store types $125.00 by mistake. The price is far above the last one, so it is held, and the store sees "waiting for a check". Buyers still pay $12.50. The admin rejects it, the store types $13.50, and that is live at once.
 
 ## When you change it
 
@@ -46,5 +46,5 @@ Dates cost $12.50. The shop types $125.00 by mistake. The price is far above the
 
 | You see | Look at |
 | --- | --- |
-| The shop changed a price and buyers see the old one | The held prices in the admin panel, **Inbox › Pricing** |
+| The store changed a price and buyers see the old one | The held prices in the admin panel, **Inbox › Pricing** |
 | "Your total changed" at checkout | The price moved while the buyer was paying. That is right |

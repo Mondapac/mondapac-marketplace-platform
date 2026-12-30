@@ -1,6 +1,6 @@
 ---
 title: certification
-description: Certificates of shops and makers, the bodies that give them, and the only decision about a certified badge.
+description: Certificates of stores and makers, the bodies that give them, and the only decision about a certified badge.
 reviewed: 2026-12-30
 covers:
   - module:certification
@@ -13,11 +13,11 @@ A badge such as "Certified halal" is a promise to the buyer. `certification` is 
 
 ## Main ideas
 
-- <i class="i-shield-check"></i> **Type.** Halal, kosher, organic and so on, with the questions a shop answers and the words buyers read.
+- <i class="i-shield-check"></i> **Type.** Halal, kosher, organic and so on, with the questions a store answers and the words buyers read.
 - <i class="i-briefcase"></i> **Issuer.** The body that gives a certificate. Only a body in our register counts.
-- <i class="i-file"></i> **Seller certificate.** The shop is certified. It is sent, checked and approved, and it ends on its date.
-- <i class="i-package"></i> **Maker's certificate.** The maker of a product is certified. It can carry a badge only for goods that the shop sells sealed.
-- <i class="i-sliders"></i> **Claim policy.** Which kind of proof a category needs. Without a policy the strict answer counts: the shop's own certificate.
+- <i class="i-file"></i> **Seller certificate.** The store is certified. It is sent, checked and approved, and it ends on its date.
+- <i class="i-package"></i> **Maker's certificate.** The maker of a product is certified. It can carry a badge only for goods that the store sells sealed.
+- <i class="i-sliders"></i> **Claim policy.** Which kind of proof a category needs. Without a policy the strict answer counts: the store's own certificate.
 
 ## One question, one answer
 
@@ -33,11 +33,11 @@ No certificate, a wrong issuer or an error all mean **no badge**. There is no wa
 
 ## Work in the background
 
-A job looks for certificates that end soon, warns the shop at set times before, and ends them on their date in the time zone of the shop.
+A job looks for certificates that end soon, warns the store at set times before, and ends them on their date in the time zone of the store.
 
 ## Example
 
-A butcher has a halal certificate until 30 June. In May the shop gets a warning. It sends the new one, and a reviewer checks the number with the issuer and approves it. The badge never disappears. If the shop had done nothing, all its halal badges would go at midnight of 30 June, Brisbane time, and come back when a new certificate is approved.
+A butcher has a halal certificate until 30 June. In May the store gets a warning. It sends the new one, and a reviewer checks the number with the issuer and approves it. The badge never disappears. If the store had done nothing, all its halal badges would go at midnight of 30 June, Brisbane time, and come back when a new certificate is approved.
 
 ## When you change it
 
@@ -52,5 +52,5 @@ A butcher has a halal certificate until 30 June. In May the shop gets a warning.
 | You see | Look at |
 | --- | --- |
 | A badge is missing | Ask for the reason in the answer of `evaluateClaims`. It names the first thing that failed |
-| A badge ended a day too early or late | The time zone of the shop |
-| A file cannot be opened | The file store, or the encryption key of the shop |
+| A badge ended a day too early or late | The time zone of the store |
+| A file cannot be opened | The file store, or the encryption key of the store |

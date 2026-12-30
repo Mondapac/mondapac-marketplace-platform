@@ -11,7 +11,7 @@ sources:
 
 Some changes are too important for one pair of eyes. `system-requests` is the list **Inbox › System requests**: an admin changed something, and another admin approves it or sends it back.
 
-The change is **live at once**. The second admin looks at it afterwards. If they reject it, the old value comes back. A few very sensitive actions are the other way round and wait for a yes. Those are built in the module they belong to, not here.
+Most changes are **live at once**. The second admin looks at them afterwards. If they reject one, the old value comes back. A few are the other way round: deleting, merging or importing is only a **proposal**, and it happens when the second admin says yes.
 
 ## Main ideas
 
@@ -29,7 +29,7 @@ Changing the rules themselves is always looked at, so nobody can switch the chec
 
 ## Example
 
-An admin moves the last time for a same-day delivery from 14:00 to 17:00. The panel asks for a note. The new value counts at once, and request SR-128 opens. The next morning a colleague reads "14:00 → 17:00, asked by support" and rejects it. The value is 14:00 again, and the first admin gets a notice.
+An admin moves the last time for a same-day delivery from 14:00 to 17:00. The panel asks for a note. The new value counts at once, and request SR-128 opens. The next morning a colleague reads "14:00 → 17:00, asked by support" and rejects it. The value is 14:00 again. The first admin sees the decision and its reason on the request.
 
 ## When you change it
 

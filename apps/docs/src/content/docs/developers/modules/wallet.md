@@ -21,7 +21,7 @@ offByDefault:
 ## Main ideas
 
 - <i class="i-list-checks"></i> **Journal.** One fact, with at least two rows that add up to zero. What a buyer gets is what an account of Mondapac gives.
-- <i class="i-tag"></i> **Lot.** One gift of credit, with its own end date. The one that ends first is spent first.
+- <i class="i-tag"></i> **Lot.** One piece of credit. A gift has an end date. Credit from a refund has none. The one that ends first is spent first.
 - <i class="i-lock"></i> **Hold.** Credit set aside for an order that is not paid yet.
 - <i class="i-sliders"></i> **Switch.** Off, active, paused or frozen. An admin sets it. After the first journal it cannot go back to off, because there are books to keep.
 

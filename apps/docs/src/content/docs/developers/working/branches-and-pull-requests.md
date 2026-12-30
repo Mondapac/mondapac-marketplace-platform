@@ -19,7 +19,7 @@ Everything that reaches `main` goes through a pull request. This page shows the 
    git switch -c feat/pickup-second-day origin/main
    ```
 
-2. **Build one complete thing**: table, rule, address, screen, tests, page of the guide. A half that nobody can use is not a good pull request.
+2. **Build one complete thing**: table, rule, endpoint, screen, tests, page of the guide. A half that nobody can use is not a good pull request.
 3. **Commit** with a short sentence that starts with its kind:
 
    | Start | For |
@@ -31,8 +31,8 @@ Everything that reaches `main` goes through a pull request. This page shows the 
    | `chore:` | Tools, versions |
 
    Example: `feat(ordering): remind the buyer on the second day of a pickup`.
-4. **Check** once with `pnpm verify`.
-5. **Open the pull request.** The template asks four things: what changes, how you checked it, which pages of the guide you changed, and what must happen before the release. Write "nothing" where it is nothing.
+4. **Check** once with `pnpm verify`, and see with `pnpm docs:touched` which pages of the guide your change makes old.
+5. **Push and open the pull request:** `git push -u origin feat/pickup-second-day`, then follow the link that GitHub shows. The template asks four things: what changes, how you checked it, which pages of the guide you changed, and what must happen before the release. Write "nothing" where it is nothing.
 6. **Watch CI**, and answer the reviews.
 7. **Merge** when it is green, the reviews are done and the owner has agreed. We use a merge commit.
 
@@ -45,6 +45,8 @@ Everything that reaches `main` goes through a pull request. This page shows the 
 | Tables and migrations | The database designer |
 | How something looks | The UI designer |
 | The walls between modules | The CTO or the software architect |
+
+These are roles in the team. To ask for one, name the role in the pull request and say what they should look at. What each one checks is written in `.claude/agents`.
 
 A reviewer tells you what is wrong. You repair it.
 

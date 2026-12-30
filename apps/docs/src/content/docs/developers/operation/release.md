@@ -17,18 +17,50 @@ The commands are for the setup on [Production stack](/developers/operation/produ
 1. `main` is green in [CI](/developers/quality/ci/).
 2. Read "Before the release" in each pull request that is new since the last time. Write one list in the right order: migrations, settings, switches.
 3. Look for new variables in `.env.example` and prepare their values.
-4. Choose a quiet hour, not the busiest one of the shops.
+4. Choose a quiet hour, not the busiest one of the stores.
 5. Tell the team who does it and who watches.
 
 ## The release
 
-1. **Note the version that runs now.** You need it to go back.
+The commands below are long, so give them a short name first:
+
+```bash
+alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml'
+```
+
+1. **Note the version that runs now**, and keep its images under a name. You need the images to go back, and the commit to see what changed:
+
+   ```bash
+   git rev-parse --short HEAD
+   for app in api admin seller web; do docker tag mondapac-staging-$app mondapac-staging-$app:before; done
+   ```
+
+   If you added a worker, write `worker` after `api` in the list of the loop.
+
 2. **Make a backup** of the database, and check that the file is not empty. See [Backup and recovery](/developers/operation/backup/).
-3. **Get the new code** and build the images. The old ones still run.
-4. **Migrate.** Read the output to the end. If a migration fails, stop here. The old program goes on.
-5. **Start the API and the worker.** Wait until `/health/ready` answers and the log says `worker.started`. Never leave an old worker beside a new one for long.
-6. **Start the panels and the site.**
-7. **Look.** Open the home page, a product and the cart. Sign in to both panels. Open an order. Watch the log for a quarter of an hour.
+3. **Get the new code and build.** The old version still runs:
+
+   ```bash
+   git pull --ff-only
+   prod build
+   prod --profile migrate build migrate
+   ```
+
+4. **Migrate.** Read the output to the end. If a migration fails, stop here. The old program goes on:
+
+   ```bash
+   prod run --rm migrate
+   ```
+
+5. **Start the API.** Wait until `/health/ready` answers:
+
+   ```bash
+   prod up -d api
+   ```
+
+   If you added a worker, start it now as well, and wait for `worker.started` in its log. Never leave an old worker beside a new API for long.
+6. **Start the panels and the site:** `prod up -d admin seller web`.
+7. **Look.** Open the home page, a product and the cart. Sign in to both panels. Open an order. Watch `prod logs -f api` for a quarter of an hour.
 8. **Set the switches** from your list, one after the other. A new feature is off until somebody turns it on.
 
 The worker stops politely: it finishes what it has begun, for up to ten seconds. What is not finished is done again later.
@@ -37,7 +69,16 @@ The worker stops politely: it finishes what it has begun, for up to ten seconds.
 
 First ask whether you can turn the feature off instead. A switch is faster and safer than an old version.
 
-1. Start the old version of the panels and the site, then of the API and the worker.
+1. Give the old images their name back, and start them, the panels and the site first:
+
+   ```bash
+   for app in api admin seller web; do docker tag mondapac-staging-$app:before mondapac-staging-$app; done
+   prod up -d --no-build --no-deps admin seller web
+   prod up -d --no-build api
+   ```
+
+   If you added a worker, write `worker` after `api` in the loop and in the last line.
+
 2. **Leave the tables as they are.** They were made so that the old program can use them.
 3. Take a migration back only when it is the cause, and only the newest one first. Its `down.sql` can delete a column with everything in it. Two people decide this, and a backup comes first.
 

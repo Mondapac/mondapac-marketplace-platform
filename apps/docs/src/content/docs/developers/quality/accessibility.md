@@ -18,7 +18,7 @@ Some people use only the keyboard. Some hear the page instead of seeing it. Some
 3. **Make it narrow**: 375 pixels. Nothing may be cut off, and the page may not move sideways.
 4. **Make the text large**: 200% in the browser.
 5. **Dark mode.** Can you read everything?
-6. **Turn it around.** Look at a language that is written from right to left.
+6. **Check right to left.** Persian and Arabic are written that way. With the sample data, open **Settings › Languages** in the admin panel and use the preview of one of them. Nothing may stand on the wrong side.
 7. **Listen.** Go through it once with VoiceOver on a Mac or NVDA on Windows.
 
 ## Rules
@@ -35,7 +35,7 @@ Some people use only the keyboard. Some hear the page instead of seeing it. Some
 
 ## Example: the focus after a delete
 
-A seller deletes the third of five addresses. The dialog closes, and the button that opened it does not exist any more. If you do nothing, the keyboard is at the start of the page. The right way: the focus goes to the next address, and the message "Address deleted" is read aloud. `useConfirm` closes the dialog first and then runs your step, so your step can move the focus.
+A seller deletes the third of five addresses. The dialog closes, and the button that opened it does not exist any more. If you do nothing, the keyboard is at the start of the page. The right way: the focus goes to the next address, and the message "Address deleted" is read aloud. `ConfirmAction` asks the question. Your code moves the focus when the server has answered.
 
 ## Test it
 
