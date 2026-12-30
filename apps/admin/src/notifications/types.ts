@@ -12,6 +12,7 @@ export const CERTIFICATE_SUBMITTED = 'admin.seller-certificate-submitted';
 export const PRODUCT_REVISION_SUBMITTED = 'admin.product-revision-submitted';
 export const SELLER_FILE_SUBMITTED = 'admin.seller-file-submitted';
 export const PRICE_HOLD_OPENED = 'admin.price-hold-opened';
+export const SELLER_REINSTATED_HOLD_REMAINS = 'admin.seller-reinstated-hold-remains';
 export const DELIVERY_FALLBACK_OVER_CAP = 'admin.delivery-fallback-over-cap';
 export const PLATFORM_IMPORT_FINISHED = 'admin.platform-import-finished';
 export const REVIEW_HELD = 'admin.review-held';

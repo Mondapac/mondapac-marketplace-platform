@@ -496,6 +496,17 @@ describe('AdminNotifications refund cap notice', () => {
     );
   }
 
+  it('says that a payout hold remains after a seller is back, and links to the seller', async () => {
+    await openWith([
+      notice('0190a000-0000-7000-8000-000000000024', {
+        kind: 'admin.seller-reinstated-hold-remains',
+        params: { sellerId: SELLER },
+      }),
+    ]);
+    const link = await screen.findByRole('link', { name: /payout hold remains/ });
+    expect(link.getAttribute('href')).toBe(`/sellers/${SELLER}`);
+  });
+
   it('words each limit and links to the seller', async () => {
     await openWith([
       reached('0190a000-0000-7000-8000-000000000021', 'count'),

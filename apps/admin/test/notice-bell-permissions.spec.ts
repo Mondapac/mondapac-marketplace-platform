@@ -43,4 +43,14 @@ describe('the bell of the admin panel', () => {
     const needed = constants.map(([, name]) => known.get(name!) ?? `unknown: ${name}`);
     expect([...NOTICES_PERMISSIONS].sort()).toEqual([...new Set(needed)].sort());
   });
+
+  it('has words of its own for every kind of notice the API can show an admin', () => {
+    const domain = readFileSync(join(MODULES, 'notifications/domain/in-app-notice.ts'), 'utf8');
+    const kinds = [...domain.matchAll(/export const ADMIN_[A-Z0-9_]+ =\s*'(admin\.[a-z0-9-]+)'/g)];
+    expect(kinds.length).toBeGreaterThan(20);
+    const types = readFileSync(join(MODULES, '../../../admin/src/notifications/types.ts'), 'utf8');
+    expect(kinds.map(([, kind]) => kind!).filter((kind) => !types.includes(`'${kind}'`))).toEqual(
+      [],
+    );
+  });
 });

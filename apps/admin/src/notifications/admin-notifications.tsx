@@ -57,6 +57,7 @@ import {
   SELLER_REVIEW_ALERT,
   SELLER_REFUND_LIMIT_REACHED,
   SELLER_FILE_SUBMITTED,
+  SELLER_REINSTATED_HOLD_REMAINS,
   SYSTEM_REQUEST_OVERDUE_KINDS,
   LAUNCH_ALERTS,
   ringsOf,
@@ -86,6 +87,7 @@ const LOOK: Readonly<
   [PRODUCT_REVISION_SUBMITTED]: { icon: 'package', tone: 'info', category: 'products' },
   [SELLER_FILE_SUBMITTED]: { icon: 'store', tone: 'neutral', category: 'sellers' },
   [PRICE_HOLD_OPENED]: { icon: 'tag', tone: 'attention', category: 'prices' },
+  [SELLER_REINSTATED_HOLD_REMAINS]: { icon: 'wallet', tone: 'attention', category: 'commission' },
   [DELIVERY_FALLBACK_OVER_CAP]: { icon: 'map-pin', tone: 'attention', category: 'delivery' },
   [PLATFORM_IMPORT_FINISHED]: { icon: 'package', tone: 'info', category: 'products' },
   [REVIEW_HELD]: { icon: 'star', tone: 'info', category: 'reviews' },
@@ -145,6 +147,7 @@ function hrefOf(notice: AdminNotice): string | null {
   }
   if (
     (notice.kind === SELLER_REFUND_LIMIT_REACHED ||
+      notice.kind === SELLER_REINSTATED_HOLD_REMAINS ||
       notice.kind === SELLER_RATE_CHANGE ||
       notice.kind === SELLER_SETTING_CHANGE) &&
     notice.params.sellerId !== undefined &&
@@ -301,6 +304,8 @@ export function AdminNotifications({
           strong,
           direction: notice.params.direction ?? 'other',
         });
+      case SELLER_REINSTATED_HOLD_REMAINS:
+        return t.rich('kind.seller-reinstated-hold-remains', { strong });
       case DELIVERY_FALLBACK_OVER_CAP:
         return t.rich('kind.delivery-fallback-over-cap', { strong });
       case PLATFORM_IMPORT_FINISHED:
