@@ -379,7 +379,7 @@ describe('"This wasn\'t me"', () => {
     call.mockResolvedValue({ ok: true, status: 200, body: changed(withdrawn as never) });
     mount(changed({}));
     enter(step(/^It was me/, 'Yes, it was me'), '123456');
-    expect(await screen.findByText(/Our team still has to confirm it/)).toBeTruthy();
+    expect(await screen.findByText(/stay on hold until our team has confirmed it/)).toBeTruthy();
     expect(call.mock.calls[0]?.[1]).toBe(`payments/seller/payout-account/changes/${ID}/withdraw`);
     expect(screen.getByText('Your payouts are on hold')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^It was me/ })).toBeNull();
@@ -389,7 +389,7 @@ describe('"This wasn\'t me"', () => {
     [{ channel: 'support' }, /Mondapac support reported this change for you/, true],
     [
       { state: 'settled', resolution: 'owner-confirmed', resolvedAt: '2026-10-15T01:00:00.000Z' },
-      /Our team confirmed this change/,
+      /Our team confirmed on .* that this change was yours/,
       false,
     ],
     [
