@@ -29,19 +29,18 @@ export interface CheckoutGateway {
   ): Promise<Result<true, GatewayFailure>>;
 
   /**
-   * Gives `amount` (minor units) of the captured money back to the card (tax step 3). Test mode
-   * only: with a live key the adapter refuses without calling Stripe. Answers Stripe's refund id
-   * and where it stands: only `succeeded` is final money back (Hassan M1); `pending` is read
+   * Gives `amount` (minor units) of the captured money back to the card (tax step 3).
+   * Answers Stripe's refund id and where it stands: only `succeeded` is final money back (Hassan M1); `pending` is read
    * again later with {@link refundStatus}; `failed` gave nothing back.
    */
   refund(request: RefundCallRequest): Promise<Result<RefundAnswer, GatewayFailure>>;
 
-  /** Reads a refund Stripe already made, by its id (test mode only, as `refund`). */
+  /** Reads a refund Stripe already made, by its id. */
   refundStatus(stripeRefundId: string): Promise<Result<RefundAnswer, GatewayFailure>>;
 
   /**
    * What the buyer's browser gave Stripe for a card payment (a ConfirmationToken), read from
-   * Stripe: the card brand and the mode. Nothing else of the card is read or kept.
+   * Stripe: the card brand; a token of the other mode is refused. Nothing else of the card is read or kept.
    */
   readConfirmationToken(
     confirmationToken: string,
@@ -49,8 +48,8 @@ export interface CheckoutGateway {
 
   /**
    * Authorises the card payment of one order: a manual-capture PaymentIntent confirmed with the
-   * token, the amount and currency from the order (never from the client). Test mode only: with a
-   * live key the adapter refuses without calling Stripe. Nothing is captured here.
+   * token, the amount and currency from the order (never from the client).
+   * Nothing is captured here.
    */
   payByCard(request: PayByCardRequest): Promise<Result<CardPaymentAnswer, CardPaymentFailure>>;
 }
@@ -63,9 +62,11 @@ export interface CheckoutGateway {
  *   `processing`), and any state Stripe adds later: never cancelled by an expiry, left to the
  *   payment events;
  * - `taken`: the money was taken (`succeeded`) and none of it went back; never cancelled either;
- * - `returned`: it was taken and refunded in full since, for example by hand in Stripe: it pays for
- *   nothing any more (Stripe keeps the PaymentIntent `succeeded` for ever);
- * - `part-returned`: a part of it was refunded, or the bank disputes it: a person has to look;
+ * - `returned`: it was taken and all of it went back since, refunded (for example by hand in Stripe)
+ *   or taken by the bank in a dispute that was lost: it pays for nothing any more (Stripe keeps the
+ *   PaymentIntent `succeeded` for ever);
+ * - `part-returned`: a part of it went back, or it was disputed and the bank has not decided or
+ *   decided for us: a person has to look;
  * - `cancelled`: Stripe's `canceled`.
  */
 export type PaymentIntentState =
@@ -73,8 +74,6 @@ export type PaymentIntentState =
 
 /** The facts of a ConfirmationToken that ordering decides on. */
 export interface ConfirmationTokenFacts {
-  /** Always false here: a live-mode token is refused by the adapter. */
-  readonly livemode: boolean;
   /** `card` for a card and for Apple Pay or Google Pay; anything else is not accepted. */
   readonly methodType: string;
   /** Lowercase brand Stripe reports (`visa`, `mastercard`, ...); null when it is not a card. */

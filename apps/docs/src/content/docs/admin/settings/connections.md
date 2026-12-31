@@ -1,7 +1,7 @@
 ---
 title: Keys of outside services
 description: Add, test, replace or remove the keys of outside services, such as Google and Facebook sign-in, Claude, Stripe, the couriers and Amazon SES.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/settings/connections
   - admin:/settings/connections/[service]
@@ -36,7 +36,7 @@ Some features ask an outside service for information. The service gives us a key
 | **Claude on Amazon Bedrock** | Lets AI features use Claude on Amazon's servers in Sydney                                                                     | In Mondapac's AWS account                                                                                                                           |
 | **Claude at Anthropic**      | The same, straight from Anthropic, with invented text only. You see it on test servers, never on the live site                | In Mondapac's Anthropic account                                                                                                                     |
 | **Mondapac Intelligence**    | Lets AI features use Mondapac's own model                                                                                     | From the team that runs the model                                                                                                                   |
-| **Stripe**                   | Takes card payments, refunds them and pays sellers. Test mode only                                                            | Stripe, **Developers**, **API keys**: secret key and publishable key. Stripe, **Settings**, **Payment methods**: the payment method configuration   |
+| **Stripe**                   | Takes card payments, refunds them and pays sellers. Test keys only                                                            | Stripe, **Developers**, **API keys**: secret key and publishable key. Stripe, **Settings**, **Payment methods**: the payment method configuration   |
 | **Stripe webhooks**          | Checks that a message about a payment or a seller's account really comes from Stripe                                          | Stripe, **Webhooks**: the signing secret of each of the two endpoints                                                                               |
 | **Mondapac Drive**           | Books drivers of Mondapac Drive and follows their deliveries                                                                  | The API key of our merchant account and the webhook secret, both in Mondapac Drive                                                                  |
 | **Uber Direct**              | Books Uber couriers and follows their deliveries                                                                              | Uber Direct, **Management**, **Developer**: customer ID, client ID and client secret. The webhook signing key is shown when you add a webhook there |
@@ -106,7 +106,9 @@ For a courier the switch is on **Delivery fleets** in **Settings**. The column *
 
 ## Stripe
 
-**Only test keys are accepted.** A test key starts with `sk_test_` or `pk_test_`. No real money moves with it. Live keys come later, after the security test of the platform, and with extra protection.
+**Only test keys can be saved here.** A test key starts with `sk_test_` or `pk_test_`. No real money moves with it.
+
+On a site that takes real payments (off by default), a developer sets the live keys on the server. This page then says so, and nobody can change or remove the Stripe keys here. To stop payments at once, for example after a leak, cancel the key in Stripe.
 
 The three values of Stripe belong together: the secret key, the publishable key and the payment method configuration. They must come from Mondapac's own Stripe account:
 
@@ -244,7 +246,7 @@ On Monday you register with ABN Lookup and get a GUID that ends in **89cd**. You
 | "Mapbox refused at least one of the two tokens"                     | One of the two tokens is not valid. Mapbox does not say which address it allows, and we do not say which of the two it was | Copy both again from Mapbox                                                                                     |
 | "Mapbox maps and Mapbox address search can't share a token"         | The token you pasted, or want to restore, is already used for the other service                                            | Make another token in Mapbox                                                                                    |
 | There is no map, or it does not load, after you saved a token       | The token does not allow the address of this site. Or Mapbox address search has no token: **Deliver to** needs both        | Add the address to the token in Mapbox, or add a search token                                                   |
-| "This doesn't look like a valid Secret key"                         | Only test keys are accepted                                                                                                | Switch Stripe to test mode and copy the keys that start with `sk_test_` and `pk_test_`                          |
+| "This doesn't look like a valid Secret key"                         | Only test keys can be saved here                                                                                           | Switch Stripe to test mode and copy the keys that start with `sk_test_` and `pk_test_`                          |
 | "Stripe did not answer, so we could not test the keys"              | Stripe is down, or our server cannot reach it                                                                              | Try again in a few minutes. Stripe has no **Save without a test**                                               |
 | "All three must be from Mondapac's own Stripe account"              | The key is of another Stripe account, or the payment method configuration is not turned on in Stripe                       | Sign in to the right account in Stripe, switch to test mode and copy the three values again                     |
 | "The server does not know which Stripe account is ours"             | The account ID is missing on the server                                                                                    | Ask a developer to set it                                                                                       |

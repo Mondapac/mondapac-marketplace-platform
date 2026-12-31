@@ -172,7 +172,7 @@ Unique keys that only serve as FK targets: `payments_market_id_id_key`, `payment
 | `object_type` | `text` | no | CHECK `^[a-z_.]{1,64}$` |
 | `object_ref` | `text` | no | CHECK `^[A-Za-z0-9_]{1,255}$`. Any provider object kind, so no per-kind prefix here |
 | `connected_account_ref` | `text` | yes | `acct_…` (Y2). NULL for `platform` (D 5.2 step 2). CHECK `(destination = 'connected') = (connected_account_ref IS NOT NULL)` |
-| `livemode` | `boolean` | no | CHECK `provider_events_livemode_check`: `livemode = false` (11.1 Y8: a second lock beside `LIVE_MODE_ALLOWED`, D 4.11) |
+| `livemode` | `boolean` | no | (Never built, 2026-12-31: no such column or CHECK exists; the mode is checked before anything is stored, ADR-0086.) CHECK `provider_events_livemode_check`: `livemode = false` (11.1 Y8: a second lock beside `LIVE_MODE_ALLOWED`, D 4.11) |
 | `provider_created_at` | `timestamptz(6)` | no | The provider's `created` |
 | `received_via` | `text` | no | CHECK `webhook`, `reconciliation` (D 5.4: the daily job enqueues missed events) |
 | `status` | `text` | no | CHECK `pending`, `applied`, `ignored`, `dead` |

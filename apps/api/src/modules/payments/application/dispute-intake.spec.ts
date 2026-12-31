@@ -106,6 +106,7 @@ describe.each([
     securityEvents = new RecordingSecurityEvents();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
@@ -440,7 +441,7 @@ describe.each([
     });
 
     it.each<[string, Partial<DisputeSnapshot>, string]>([
-      ['a live-mode dispute', { livemode: true }, 'not-test-mode'],
+      ['a live-mode dispute', { livemode: true }, 'other-mode'],
       ['another dispute id', { id: 'dp_test_9999' }, 'malformed'],
       ['a charge with no PaymentIntent', { paymentIntent: null }, 'no-market'],
       [

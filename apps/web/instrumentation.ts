@@ -18,7 +18,7 @@ export async function register(): Promise<void> {
       await import('./src/page-preview/frame-origins.ts');
     frameOriginFor(undefined);
     assertFrameOriginsApart(storefrontApiConfig()?.hosts.map((host) => host.origin) ?? []);
-    // Stripe stays in test mode: a live key stops the site here, before any page is served.
+    // A Stripe key of the other mode than STRIPE_MODE stops the site here, before any page is served.
     cardSetup();
   }
 }

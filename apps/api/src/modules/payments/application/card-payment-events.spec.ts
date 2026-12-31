@@ -1,4 +1,5 @@
 import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -38,6 +39,7 @@ import {
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { PaymentIntentSnapshot } from './ports/stripe-intent-reader';
 import { ApplyStripeEvents } from './use-cases/apply-stripe-events.use-case';
+import { ReconcileCardPayments } from './use-cases/reconcile-card-payments.use-case';
 import { ReceiveStripeEvent } from './use-cases/receive-stripe-event.use-case';
 
 // The PaymentIntent events of a card payment made on the MondaPac page, in memory on both Market
@@ -80,6 +82,7 @@ describe.each([
     ordering = new FakeOrderingFacade();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),
@@ -208,6 +211,15 @@ describe.each([
       expect(inbox.rows.size).toBe(0);
     });
 
+    it('takes live events only, once the server is in live mode', async () => {
+      receive = new ReceiveStripeEvent(gate, { ...deps, liveMode: true });
+
+      expect(await deliver(intentEvent())).toEqual(err({ code: 'payments.event-refused' }));
+      expect(inbox.rows.size).toBe(0);
+      expect((await deliver(intentEvent({ livemode: true }))).ok).toBe(true);
+      expect(inbox.rows.size).toBe(1);
+    });
+
     it('refuses a bad signature before reading the body', async () => {
       const body = Buffer.from(JSON.stringify(intentEvent()));
 
@@ -218,6 +230,80 @@ describe.each([
         }),
       ).toEqual(err({ code: 'payments.signature-invalid' }));
       expect(inbox.rows.size).toBe(0);
+    });
+  });
+
+  describe('reconcile-card-payments: the event never came', () => {
+    const waiting = { orderId: ORDER as Id<'Order'>, paymentIntentId: 'pi_test_0001' };
+    const run = () => new ReconcileCardPayments(gate, deps).execute(system, {});
+    beforeEach(() => {
+      ordering.unconfirmed = [waiting];
+    });
+
+    it.each([
+      ['holds', intent(), false],
+      ['took', intent({ status: 'succeeded', amountCapturable: 0n, amountReceived: 3000n }), true],
+    ])('confirms the order when Stripe %s the money', async (_label, answer, captured) => {
+      reader.intentAnswer = ok(answer);
+      expect(await run()).toEqual(ok({ confirmed: 1, cancelled: 0, waiting: 0 }));
+      expect(ordering.confirms.map((c) => c.payment)).toEqual([
+        {
+          ...waiting,
+          amount: money(3000n, currency.toUpperCase()),
+          card: { methodType: 'card', brand: 'visa' },
+          captured,
+          attempt: 1,
+        },
+      ]);
+      expect(ordering.cancels).toEqual([]);
+    });
+
+    it.each(['requires_payment_method', 'canceled'])(
+      'cancels the order when the PaymentIntent is %s',
+      async (status) => {
+        reader.intentAnswer = ok(intent({ status, amountCapturable: 0n }));
+        expect(await run()).toEqual(ok({ confirmed: 0, cancelled: 1, waiting: 0 }));
+        expect(ordering.cancels).toEqual([{ orderId: ORDER, cause: 'payment-failed' }]);
+        expect(ordering.confirms).toEqual([]);
+      },
+    );
+
+    it.each([
+      ['the buyer is still at the bank', ok(intent({ status: 'requires_action' }))],
+      ['the money is on its way', ok(intent({ status: 'processing' }))],
+      ['Stripe cannot be reached', err({ code: 'payment.provider-unavailable' as const })],
+      ['Stripe does not know it', err({ code: 'payment.provider-rejected' as const })],
+      ['it is live money', ok(intent({ livemode: true }))],
+      ['it is of another Market', ok(intent({ metadataMarketId: otherCode }))],
+      ['it is of another order', ok(intent({ metadataOrderId: ORDER.replace('a1', 'a2') }))],
+      ['it is another payment', ok(intent({ id: 'pi_test_0002' }))],
+    ])('leaves the order alone when %s', async (_label, answer) => {
+      reader.intentAnswer = answer;
+      expect(await run()).toEqual(ok({ confirmed: 0, cancelled: 0, waiting: 1 }));
+      expect(ordering.confirms).toEqual([]);
+      expect(ordering.cancels).toEqual([]);
+    });
+
+    it('goes on with the next order when one throws', async () => {
+      const second = { ...waiting, paymentIntentId: 'pi_test_0002' };
+      ordering.unconfirmed = [second, waiting];
+      reader.readPaymentIntent = (id) =>
+        id === 'pi_test_0001' ? Promise.resolve(ok(intent())) : Promise.reject(new Error('x'));
+      expect(await run()).toEqual(ok({ confirmed: 1, cancelled: 0, waiting: 1 }));
+    });
+
+    it('is for the system only', async () => {
+      expect((await new ReconcileCardPayments(gate, deps).execute(anonymous, {})).ok).toBe(false);
+      expect(ordering.unconfirmed).toEqual([waiting]);
+    });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])('in live mode settles a payment with livemode %s: %s', async (livemode, times) => {
+      reader.intentAnswer = ok(intent({ livemode }));
+      await new ReconcileCardPayments(gate, { ...deps, liveMode: true }).execute(system, {});
+      expect(ordering.confirms).toHaveLength(times);
     });
   });
 
@@ -338,6 +424,21 @@ describe.each([
       expect(ordering.cancels).toEqual([]);
       expect(inbox.get(code, 'evt_pi_0001')).toMatchObject({ outcome: 'rejected' });
     });
+
+    it.each([
+      [true, 1],
+      [false, 0],
+    ])(
+      'in live mode confirms an order for a PaymentIntent with livemode %s: %s',
+      async (livemode, times) => {
+        await store();
+        reader.intentAnswer = ok(intent({ livemode }));
+
+        await new ApplyStripeEvents(gate, { ...deps, liveMode: true }).execute(system, {});
+
+        expect(ordering.confirms).toHaveLength(times);
+      },
+    );
 
     const cardCases: Array<[string, Partial<PaymentIntentSnapshot>]> = [
       ['an American Express card', { cardBrand: 'amex' }],

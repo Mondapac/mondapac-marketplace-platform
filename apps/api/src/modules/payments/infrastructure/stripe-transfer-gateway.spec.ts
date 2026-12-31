@@ -82,6 +82,16 @@ describe('StripeTransferApiGateway', () => {
       },
     );
 
+    it('sends no real money to a seller while real payouts are not open', async () => {
+      const request = jest.fn();
+      const gateway = new StripeTransferApiGateway('sk_live_unit0123', request);
+      expect(await gateway.createTransfer(REQUEST)).toEqual({
+        kind: 'refused',
+        code: 'provider-refused',
+      });
+      expect(request).not.toHaveBeenCalled();
+    });
+
     it.each([409, 429, 500, 502, 503])(
       'answers unknown for a %s: the transfer may exist',
       async (status) => {

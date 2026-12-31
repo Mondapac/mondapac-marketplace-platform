@@ -125,6 +125,13 @@ describe.each(TEST_MARKET_IDS)('Stripe in market %s', (code) => {
     expect(await probe([...answers])).toBe(outcome);
   });
 
+  it("tests a live server's own keys against a live configuration", async () => {
+    const values = { ...SET, 'secret-key': 'rk_live_canary0123456789' };
+    const live = configuration({ livemode: true });
+    expect(await probe([account(), live], { values })).toBe('working');
+    expect(await probe([account(), configuration()], { values })).toBe('refused');
+  });
+
   it('must have its own yes, and a production server must know its account', () => {
     const config = testAppConfig();
     const production = { ...config, nodeEnv: 'production' as const };

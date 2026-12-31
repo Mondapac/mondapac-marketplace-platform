@@ -1,7 +1,7 @@
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../../../platform/config/app-config';
+import { deployedStackSecret, type StackSecretSource } from '../../../platform/config/stack-secret';
 import type { RateCounterKeys } from '../application/ports/rate-counter-keys';
 import type { RateCounterKind } from '../domain/rate-limits';
 
@@ -50,22 +50,19 @@ export class LocalSellersSecretRefusedError extends Error {
   constructor() {
     super(
       'The sellers stack secret is a local stand-in: it starts only when NODE_ENV is explicitly ' +
-        '"development" or "test". The deployed secret (32 random bytes, data design 4.4) is not ' +
-        'wired yet',
+        '"development" or "test". A server needs STACK_SECRET (ADR-0084)',
     );
   }
 }
 
 /**
- * The local and CI stand-in of the sellers stack secret (data design 4.4), like identity's
- * throttle secret (H4): derived from a constant of this file, distinct from identity's, so it is
- * NOT a secret, which is why it refuses to start unless `NODE_ENV` was explicitly set to
- * `development` or `test`. Where the deployed secret lives is Kazem's decision with the first
- * deployed environment (K1); until then a production start fails here.
+ * Sellers' stack secret (data design 4.4): derived from the server's own `STACK_SECRET` (ADR-0084). Without one,
+ * the local and CI stand-in: derived from a constant of this file, so it is NOT a secret, which is why
+ * it refuses to start unless `NODE_ENV` was explicitly set to `development` or `test`.
  */
-export function localSellersSecret(
-  environment: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit'>,
-): Uint8Array {
+export function sellersStackSecret(environment: StackSecretSource): Uint8Array {
+  const deployed = deployedStackSecret(environment, 'sellers');
+  if (deployed !== null) return deployed;
   const { nodeEnv, nodeEnvExplicit } = environment;
   if (nodeEnvExplicit !== true || (nodeEnv !== 'development' && nodeEnv !== 'test')) {
     throw new LocalSellersSecretRefusedError();

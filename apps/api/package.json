@@ -11,6 +11,7 @@
     "typecheck": "node --max-old-space-size=10240 ../../node_modules/typescript/lib/tsc.js -p tsconfig.json --noEmit",
     "test": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js",
     "test:db": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.db.config.cjs",
+    "test:anchor": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.anchor.config.cjs",
     "eval:assistant": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand test/eval/assistant-real-model",
     "eval:list-photo": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand test/eval/list-photo-real-model",
     "eval:writer": "node --experimental-vm-modules ./node_modules/jest/bin/jest.js --config jest.eval.config.cjs --runInBand test/eval/description-writer-real-model",

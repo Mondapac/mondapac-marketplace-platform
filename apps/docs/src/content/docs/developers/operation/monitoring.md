@@ -1,7 +1,7 @@
 ---
 title: Monitoring and logs
 description: How to see that the platform is well, and how to find one request in the log.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - apps/api/src/platform/health/health.controller.ts
   - apps/api/src/platform/logging/**
@@ -76,7 +76,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
   exec api node dist/audit-verify.js --market AU --full
 ```
 
-`0` means that everything is in order, `2` that something was found, `3` that the check did not finish. `1` means that the command itself was wrong. It only reads.
+`0` means that everything is in order, `2` that something was found, `3` that the check did not finish (it ran out of time, or a part of it could not be read). `1` means that the command itself was wrong. It only reads.
 
 ## If something goes wrong
 

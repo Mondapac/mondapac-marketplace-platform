@@ -22,7 +22,7 @@ import { CheckedInCommonPasswords } from '../../src/modules/identity/infrastruct
 import { PrismaAccountRepository } from '../../src/modules/identity/infrastructure/prisma-account.repository';
 import {
   HmacThrottleKeys,
-  localThrottleSecret,
+  identityThrottleSecret,
 } from '../../src/modules/identity/infrastructure/sessions/hmac-throttle-keys';
 import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
@@ -91,7 +91,7 @@ describe('customer sign-in (database integration)', () => {
   const policy = new MarketConfigIdentityPolicy(markets);
   const tokens = new RandomSessionTokens();
   const keys = new HmacThrottleKeys(
-    localThrottleSecret({ nodeEnv: 'test', nodeEnvExplicit: true }),
+    identityThrottleSecret({ nodeEnv: 'test', nodeEnvExplicit: true }),
   );
   let db: Persistence;
   let sql: Client;

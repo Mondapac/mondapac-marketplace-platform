@@ -161,7 +161,7 @@ type FeeAnswer =
   | { readonly kind: 'unavailable' }
   | { readonly kind: 'refused' };
 
-/** Asks Stripe for one subject; what it returns must be about this order, Market and test mode. */
+/** Asks Stripe for one subject; what it returns must be about this order, Market and mode. */
 async function askStripe(
   deps: PaymentsDependencies,
   context: CallContext,
@@ -174,7 +174,7 @@ async function askStripe(
     const payment = answer.value;
     if (
       payment.id !== due.providerRef ||
-      payment.livemode !== false ||
+      payment.livemode !== deps.liveMode ||
       payment.metadataMarketId !== marketId ||
       payment.metadataOrderId !== due.orderId
     ) {
@@ -187,7 +187,7 @@ async function askStripe(
   const dispute = answer.value;
   if (
     dispute.id !== due.providerRef ||
-    dispute.livemode !== false ||
+    dispute.livemode !== deps.liveMode ||
     dispute.paymentIntent?.metadataMarketId !== marketId ||
     dispute.paymentIntent.metadataOrderId !== due.orderId ||
     dispute.fees === null

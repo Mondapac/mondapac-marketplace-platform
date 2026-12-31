@@ -131,7 +131,7 @@ import { PrismaMailBlockRepository } from './prisma-mail-block.repository';
 import { SnsMailEventSource } from './sns-mail-event-source';
 import { SubjectMailDeliveryLimits } from './subject-mail-delivery-limits';
 import { ConfigNotificationsPolicy } from './config-notifications-policy';
-import { HmacUnsubscribeTokens, localNotificationsSecret } from './hmac-unsubscribe-tokens';
+import { HmacUnsubscribeTokens, notificationsStackSecret } from './hmac-unsubscribe-tokens';
 import { PrismaMailTextAdminRepository } from './prisma-mail-text-admin.repository';
 import { PrismaAutomaticMailRepository } from './prisma-automatic-mail.repository';
 import { PrismaCartReminderRepository } from './prisma-cart-reminder.repository';
@@ -323,7 +323,7 @@ export const notificationsProviders: readonly FactoryProvider[] = [
     // The local stand-in of the notifications stack secret refuses production (K1).
     provide: NOTIFICATIONS_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localNotificationsSecret(config),
+    useFactory: (config: AppConfig): Uint8Array => notificationsStackSecret(config),
   },
   {
     provide: UNSUBSCRIBE_TOKENS,

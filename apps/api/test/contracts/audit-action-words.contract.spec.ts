@@ -3,6 +3,11 @@ import path from 'node:path';
 import type { AuditActionDescription } from '@mondapac/shared-kernel';
 import { MANIFEST } from '@mondapac/translation-kit/manifest';
 import {
+  AuditLogDirectory,
+  type AuditLogView,
+} from '../../src/modules/security/application/audit-log-directory';
+import type { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import {
   areaOfAuditAction,
   AUDIT_ACTIONS_WITH_KIND,
   AUDIT_ACTION_KINDS,
@@ -63,7 +68,6 @@ describe('the words of the audit log', () => {
     const wrong = Object.entries(AUDIT_ACTION_LABELS).filter(
       ([, { label }]) =>
         !(/^[A-Z][a-z]+ed /.test(label) || irregular.test(label)) ||
-        /\baudit\b/i.test(label) ||
         /[.{}<>_]|—/.test(label) ||
         label.length > 80,
     );
@@ -129,6 +133,22 @@ describe('the words of the audit log', () => {
   it('name every area and every kind', () => {
     expect([...textsUnder('audit-area').keys()].sort()).toEqual([...AUDIT_AREAS].sort());
     expect([...textsUnder('audit-kind').keys()].sort()).toEqual([...AUDIT_ACTION_KINDS].sort());
+  });
+
+  it('hold the areas the views Money and Access of the audit log ask for', () => {
+    const directory = new AuditLogDirectory(
+      { snapshot: () => SNAPSHOT, sealed: true } as unknown as AuditActionCatalogue,
+      AUDIT_ACTION_LABELS,
+    );
+    const of = (view: AuditLogView, text: string | null = null) =>
+      directory.actionsOf({ view, module: null, area: null, action: null, text });
+    for (const view of ['money', 'access'] as const) {
+      expect(AUDIT_AREAS).toContain(view);
+      expect(of(view)).toEqual(ACTIONS.filter((action) => areaOfAuditAction(action) === view));
+    }
+    expect(of('views-exports')).toContain('customers.customers.exported');
+    // The search reads the words the panel shows.
+    expect(of('all', 'recorded the result of a refund')).toEqual(['ordering.refund.settled']);
   });
 
   it('find nothing for a code that is no action', () => {

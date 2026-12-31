@@ -57,9 +57,19 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
          "Effect": "Allow",
          "Principal": { "AWS": "arn:aws:iam::<account>:root" },
          "Action": [
-           "kms:Describe*", "kms:Get*", "kms:List*", "kms:CreateAlias", "kms:Put*", "kms:Update*",
-           "kms:Enable*", "kms:Disable*", "kms:Revoke*", "kms:TagResource", "kms:UntagResource",
-           "kms:ScheduleKeyDeletion", "kms:CancelKeyDeletion", "kms:RotateKeyOnDemand"
+           "kms:Describe*",
+           "kms:Get*",
+           "kms:List*",
+           "kms:CreateAlias",
+           "kms:Put*",
+           "kms:Update*",
+           "kms:Enable*",
+           "kms:Disable*",
+           "kms:Revoke*",
+           "kms:TagResource",
+           "kms:UntagResource",
+           "kms:CancelKeyDeletion",
+           "kms:RotateKeyOnDemand"
          ],
          "Resource": "*"
        },
@@ -84,6 +94,8 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    }
    ```
 
+   Nobody has `kms:ScheduleKeyDeletion`: without this key even a perfect backup of the database holds no
+   readable personal data, so whoever wants to delete it must first change the policy.
    The account principal keeps `kms:PutKeyPolicy`, so the key can never become unmanageable,
    but an administrator who wants to decrypt must first change the policy, which CloudTrail
    records (alarm on `PutKeyPolicy`, step 6). The key policy alone already lets the role use the
@@ -104,7 +116,12 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
            "StringEquals": { "kms:EncryptionContext:mondapac:purpose": "subject-key-wrap.v1" }
          }
        },
-       { "Sid": "SubjectKeyCheck", "Effect": "Allow", "Action": "kms:DescribeKey", "Resource": "<key ARN>" }
+       {
+         "Sid": "SubjectKeyCheck",
+         "Effect": "Allow",
+         "Action": "kms:DescribeKey",
+         "Resource": "<key ARN>"
+       }
      ]
    }
    ```
@@ -112,6 +129,7 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    No `kms:*`, no `kms:CreateGrant`, no `kms:ScheduleKeyDeletion` for the role. The purpose
    condition guards against mistakes (another feature reusing the key), not against an attacker
    holding the role, who can send any context.
+
 3. Turn on automatic key rotation (yearly). The ARN does not change and old blobs still decrypt.
 4. Set on the API and worker containers (both read subject keys):
    `SUBJECT_KEY_WRAPPER=kms` and `SUBJECT_KEY_KMS_KEY_ARN=<key ARN>`. No AWS key pair: the
@@ -168,8 +186,42 @@ each of the first two rotations; requests beyond the 20,000 free a month cost 0.
 The key is single-Region and its material cannot be exported: losing it (deletion, a lost
 account) loses every person's personal data in the Market. Disabling is reversible; deletion is
 not. A second-region copy or another recovery path is an open decision for Kazem before
-production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is the 30-day
-waiting period plus the `ScheduleKeyDeletion` alarm.
+production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is a key policy
+without `kms:ScheduleKeyDeletion`, the 30-day waiting period and the `ScheduleKeyDeletion` alarm.
+
+## A prepared database
+
+A first database can be built and checked on a computer and then moved to an empty server (ADR-0083). There
+the public stand-in key wrapped its data keys. On the server, one command wraps them again with the KMS key.
+
+1. Keep the copy secret from the start. **Whoever holds the copy can read what is sealed in it**, also
+   later, because the data keys stay the same: for example the authenticator secrets of its accounts.
+   Encrypt the file, send it by a private way, and delete every copy when the server runs: the file, the
+   database on the computer it came from, and there also `.local/pilot-backups` and
+   `.local/ops-data/<Market>.json` (it lists the sample sellers' passwords).
+2. Restore it into the empty database, before the API or the worker starts for the first time, and put the
+   rights of the database back (`scripts/ops-data/PILOT.md`). Run `migrate`.
+3. Copy the files of the object store to the bucket with the same names, for example
+   `aws s3 sync objects s3://<bucket>/`.
+4. `STACK_SECRET` must be set in `.env.production` (ADR-0084). Take the keys over, then start everything:
+
+   ```bash
+   set -o pipefail
+   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm --no-deps api \
+     node dist/operator.js adopt-local-keys --market AU 2>&1 | tee -a adopt-local-keys.log
+   ```
+
+   The `api` container must not run yet: both would use the same fixed address, and a server that was used
+   before the takeover is refused.
+
+   It answers `"outcome":"complete"` with the number of keys. All keys change or none. A second run says
+   `"adopted":0`. Any other answer: change nothing by hand, keep the server closed and ask.
+
+5. Sign in. Then, in this order, change the password, set the authenticator up again and make new backup
+   codes: from that moment the copy no longer opens that account. Do the same for every other account of the
+   copy whose password was chosen before the move, the sellers' accounts included, or close it.
+
+It is only for sample data and the first admin. A database with real customers is never moved this way.
 
 ## Never do
 
@@ -179,6 +231,7 @@ waiting period plus the `ScheduleKeyDeletion` alarm.
   30-day waiting period.
 - Never point a stack at another stack's key; never reuse a staging key in production.
 - Never move a database dump of one stack into another: the rows will not unwrap there (by design).
+  The one exception is a database that was prepared on a computer: see "A prepared database" (ADR-0083).
 
 ## Incidents
 

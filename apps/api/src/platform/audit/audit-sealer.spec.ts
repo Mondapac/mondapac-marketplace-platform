@@ -329,20 +329,114 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(s.store.checkpoints.map((c) => c.chainSeq)).toEqual([500n, 10_500n]);
     });
 
-    it('sends a heartbeat of the head once a day, with no checkpoint row', async () => {
+    it('sends a heartbeat of the head once per UTC date, with no checkpoint row', async () => {
       const s = setUp();
       s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
       await s.sealer.run(context);
       expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n]);
 
-      s.clock.advance(Temporal.Duration.from({ hours: 23 }));
+      // START is 06:00 UTC: the date ends 18 hours later, whatever the hour of the first one.
+      s.clock.advance(Temporal.Duration.from({ hours: 17, minutes: 59, seconds: 59 }));
       await s.sealer.run(context);
       expect(s.anchor.heartbeats).toHaveLength(1);
 
-      s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      s.clock.advance(Temporal.Duration.from({ seconds: 1 }));
       await s.sealer.run(context);
       expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n, 1n]);
       expect(s.store.checkpoints).toHaveLength(1);
+    });
+
+    it('keeps heartbeats at most 25 hours apart when the worker restarts every few hours', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      for (let hour = 0; hour < 96; hour += 7) {
+        // A new process remembers no heartbeat.
+        const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+        for (let step = 0; step < 7; step += 1) {
+          await restarted.run(context);
+          s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+        }
+      }
+
+      const dates = new Set(
+        s.anchor.heartbeats.map((a) => a.at.toZonedDateTimeISO('UTC').toPlainDate().toString()),
+      );
+      expect([...dates]).toEqual([
+        '2026-10-08',
+        '2026-10-09',
+        '2026-10-10',
+        '2026-10-11',
+        '2026-10-12',
+      ]);
+      const gaps = s.anchor.heartbeats
+        .slice(1)
+        .map((a, index) => a.at.since(s.anchor.heartbeats[index]!.at).total({ unit: 'hours' }));
+      expect(Math.max(...gaps)).toBeLessThanOrEqual(25);
+    });
+
+    it('lets no checkpoint row planted in the database put off the next anchor', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      s.store.checkpoints.push({
+        ...s.store.checkpoints[0]!,
+        chainSeq: 1_000_000n,
+        createdAt: Temporal.Instant.from('2099-01-01T00:00:00Z'),
+      });
+
+      s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      s.store.addRow(rowAt(market, s.clock.now().subtract({ minutes: 6 })));
+      await s.sealer.run(context);
+
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
+    });
+
+    it('sends what the anchor store did not take again, a minute later', async () => {
+      const s = setUp();
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      const failures = alertsOf(errors, 'audit.anchor.failed').length;
+
+      s.anchor.down = false;
+      s.clock.advance(Temporal.Duration.from({ seconds: 59 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints).toEqual([]);
+      expect(alertsOf(errors, 'audit.anchor.failed')).toHaveLength(failures);
+
+      s.clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      await s.sealer.run(context);
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
+      expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n]);
+      expect(s.store.checkpoints).toHaveLength(1);
+    });
+
+    it('sends the heartbeat of the date also while a checkpoint cannot be sent', async () => {
+      const s = setUp();
+      s.anchor.checkpointsDown = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+
+      await s.sealer.run(context);
+
+      expect(s.anchor.checkpoints).toEqual([]);
+      expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n]);
+    });
+
+    it('alerts audit.anchor.mismatch, once per anchor, when the key holds something else', async () => {
+      const s = setUp();
+      s.anchor.conflict = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+
+      await s.sealer.run(context);
+      await s.sealer.run(context);
+
+      // The checkpoint and the heartbeat; the second run does not send the heartbeat again.
+      expect(alertsOf(errors, 'audit.anchor.mismatch').map((line) => line.chainSeq)).toEqual([
+        '1',
+        '1',
+      ]);
+      expect(alertsOf(errors, 'audit.anchor.failed')).toEqual([]);
     });
 
     it('alerts audit.anchor.failed and goes on sealing when the anchor cannot be reached', async () => {

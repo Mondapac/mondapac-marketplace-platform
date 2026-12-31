@@ -2,7 +2,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   HmacRateCounterKeys,
   LocalCatalogSecretRefusedError,
-  localCatalogSecret,
+  catalogStackSecret,
 } from './hmac-rate-counter-keys';
 
 const secret = (byte: number): Uint8Array => new Uint8Array(32).fill(byte);
@@ -34,11 +34,11 @@ describe('catalog HmacRateCounterKeys', () => {
   });
 
   it('starts the local stand-in only in an explicit development or test environment', () => {
-    expect(localCatalogSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
-    expect(() => localCatalogSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
+    expect(catalogStackSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
+    expect(() => catalogStackSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
       LocalCatalogSecretRefusedError,
     );
-    expect(() => localCatalogSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
+    expect(() => catalogStackSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
       LocalCatalogSecretRefusedError,
     );
   });

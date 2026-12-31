@@ -1414,13 +1414,9 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   });
 
   it.each([
-    ['an American Express card', { livemode: false, methodType: 'card', cardBrand: 'amex' }],
-    ['a card of an unknown brand', { livemode: false, methodType: 'card', cardBrand: null }],
-    [
-      'a method that is not a card',
-      { livemode: false, methodType: 'au_becs_debit', cardBrand: null },
-    ],
-    ['a live-mode token', { livemode: true, methodType: 'card', cardBrand: 'visa' }],
+    ['an American Express card', { methodType: 'card', cardBrand: 'amex' }],
+    ['a card of an unknown brand', { methodType: 'card', cardBrand: null }],
+    ['a method that is not a card', { methodType: 'au_becs_debit', cardBrand: null }],
   ])('refuses %s before anything is reserved', async (_name, facts) => {
     gateway.tokenFacts = facts;
 
@@ -1433,7 +1429,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
   });
 
   it.each(['visa', 'mastercard'])('accepts a %s card', async (cardBrand) => {
-    gateway.tokenFacts = { livemode: false, methodType: 'card', cardBrand };
+    gateway.tokenFacts = { methodType: 'card', cardBrand };
 
     expect((await pay()).ok).toBe(true);
   });
@@ -1612,7 +1608,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
 
   it('allows a few attempts per window, then throttles with the time left', async () => {
     for (let n = 0; n < PAYMENT_ATTEMPTS_PER_WINDOW; n += 1) {
-      gateway.tokenFacts = { livemode: false, methodType: 'card', cardBrand: 'amex' };
+      gateway.tokenFacts = { methodType: 'card', cardBrand: 'amex' };
       expect(await pay()).toEqual(err({ code: 'ordering.card-not-accepted' }));
     }
 
@@ -1641,6 +1637,38 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
     });
 
+    it.each(['taken', 'part-returned'] as const)(
+      'refuses a new attempt when Stripe says the first money is %s',
+      async (state) => {
+        expect((await pay()).ok).toBe(true);
+        gateway.intentStates.set('pi_card_1', state);
+        const refused = err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 });
+        expect(await pay()).toEqual(refused);
+        // Also when its payment window is over and its event still did not come.
+        clock.set(onlyOrder().paymentExpiresAt.add({ minutes: 1 }));
+        expect(await pay()).toEqual(refused);
+        expect(gateway.tokenReads).toHaveLength(1);
+        expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
+      },
+    );
+
+    it('holds no second card while an older half-paid order claimed the same products', async () => {
+      expect((await pay()).ok).toBe(true);
+      const half = onlyOrder();
+      orders.rows.set(half.id, { ...half, paymentState: 'authorised' });
+      orders.claimed.add(half.id);
+      // Long after its payment window, for example while the bank decides about a dispute.
+      clock.set(half.paymentExpiresAt.add({ hours: 24 }));
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      expect(gateway.tokenReads).toHaveLength(1);
+      expect(orders.rows.size).toBe(1);
+      // Settled: the buyer can buy them again.
+      orders.rows.set(half.id, { ...half, status: 'cancelled', paymentState: 'voided' });
+      expect((await pay()).ok).toBe(true);
+    });
+
     it('fails closed when Stripe cannot say where the first payment stands', async () => {
       expect((await pay()).ok).toBe(true);
       gateway.intentReadFails = { code: 'payment.provider-unavailable' };
@@ -1652,7 +1680,7 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(gateway.voided).toEqual([]);
     });
 
-    it('still supersedes one that never reached the money, and asks Stripe only inside its window', async () => {
+    it('still supersedes one that never reached the money, also after its window, and only such a one', async () => {
       expect((await pay()).ok).toBe(true);
       expect((await pay()).ok).toBe(true);
       // Asked before anything is reserved and again once the new order is stored (FE-20261128).
@@ -1662,8 +1690,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       const [, second] = [...orders.rows.values()];
       clock.set(second!.paymentExpiresAt.add(Temporal.Duration.from({ seconds: 1 })));
       gateway.intentStates.set('pi_card_2', 'money-moving');
+      // Its event may be lost: the worker settles it, a new payment never replaces it.
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      gateway.intentStates.set('pi_card_2', 'unpaid');
       expect((await pay()).ok).toBe(true);
-      expect(gateway.intentReads).toEqual(['pi_card_1', 'pi_card_1']);
+      expect(gateway.voided.at(-1)).toEqual(['pi_card_2', 'void-pi_card_2']);
     });
   });
 
@@ -2054,6 +2087,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(settled).toEqual({ ok: true, value: 'confirmed' });
       expect(gateway.captured.map(([pi]) => pi)).toEqual(['pi_card_1', 'pi_card_2']);
       expect(orders.rows.get(first)).toMatchObject({ status: 'confirmed' });
+    });
+
+    it('has the worker look at the payment ten minutes after its PaymentIntent is known', async () => {
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      const at = orders.creditFinish.get(paid.value.orderId)?.at;
+      expect(at?.toString()).toBe(clock.now().add({ minutes: 10 }).toString());
     });
 
     it('retries, never captures, when the paid orders cannot be read at confirmation', async () => {

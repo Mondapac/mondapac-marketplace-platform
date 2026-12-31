@@ -21,6 +21,8 @@ import {
   type UseCaseGate,
 } from '../../platform/authz';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
+import { adminAuditNamer } from './infrastructure/admin-audit-namer';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import {
   createSystemChangeRegistrar,
@@ -377,7 +379,7 @@ import { SignOut } from './application/use-cases/sign-out.use-case';
 import { ChangeActorLabels } from './application/use-cases/change-actor-labels.use-case';
 import { TeamMemberLabels } from './application/use-cases/team-member-labels.use-case';
 import { TeamMembershipOf } from './application/use-cases/team-membership-of.use-case';
-import { IDENTITY_FACADE } from './contracts/identity.facade';
+import { IDENTITY_FACADE, type IdentityFacade } from './contracts/identity.facade';
 import { BUYER_LANGUAGES, type BuyerLanguages } from './application/ports/buyer-languages';
 import {
   PANEL_LANGUAGE_CHOICES,
@@ -2979,6 +2981,7 @@ function useCaseProvider<D, U>(
         },
       }),
     },
+    registerAuditTargetNamer<[IdentityFacade]>('identity', [IDENTITY_FACADE], adminAuditNamer),
     {
       provide: IDENTITY_FACADE,
       inject: [

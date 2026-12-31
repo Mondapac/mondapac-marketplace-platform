@@ -10,17 +10,17 @@ database that is not on this computer.
 
 ## What you get
 
-| Part            | Content                                                                             |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Admin           | One active Platform Administrator, with the email you type                          |
-| Seller          | One approved seller, AFG hypermarket, main activity Grocery, one stock location     |
-| Products        | 50 published products with prices and stock                                         |
-| Categories      | The approved tree of 206 categories                                                 |
-| Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department   |
-| Company details | Business details of MONDA PAC PTY LTD                                               |
+| Part            | Content                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| Admin           | One active Platform Administrator, with the email you type                                 |
+| Seller          | One approved seller, AFG hypermarket, main activity Grocery, one stock location            |
+| Products        | 50 published products with prices and stock                                                |
+| Categories      | The approved tree of 206 categories                                                        |
+| Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department          |
+| Company details | Business details of MONDA PAC PTY LTD                                                      |
 | Languages       | English, with Persian, Arabic, Chinese and Hindi from the release (`config/language-seed`) |
-| Storefront      | Home page, menu and Home top: one welcome slide with no end date                    |
-| Left out        | Buyers, orders, reviews, promotions, blog posts, sample sellers and files |
+| Storefront      | Home page, menu and Home top: one welcome slide with no end date                           |
+| Left out        | Buyers, orders, reviews, promotions, blog posts, sample sellers and files                  |
 
 The admin list also shows a disabled account, "Set-up reviewer". It approved the set-up as the second
 person, cannot sign in, and stays because the platform never deletes an account.
@@ -141,7 +141,8 @@ make a copy with `pg_dump`. A restored copy also needs the two lines on the data
 `scripts/db/bootstrap-dev.sql` (`REVOKE ALL ... FROM PUBLIC`, `GRANT CONNECT ...`).
 
 No seller can send an application until a person publishes the approved Seller terms. A database built
-on a computer cannot be moved to a server that uses AWS KMS: its keys are sealed by the local stand-in.
+on a computer is sealed by the local stand-in. A server that uses AWS KMS takes it over with one command:
+`docs/security/runbooks/subject-keys-kms.md`, "A prepared database".
 
 ## The trial version (the trial profile)
 

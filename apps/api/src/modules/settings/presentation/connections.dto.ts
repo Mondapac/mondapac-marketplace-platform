@@ -143,6 +143,7 @@ export class ConnectionBody {
       'Why nothing can be saved here: settings.connections-no-key-store, ' +
       'settings.connection-high-risk, settings.connection-shared-by-markets, ' +
       'settings.connection-not-offered, settings.connection-account-not-set, ' +
+      'settings.connection-server-only, ' +
       'settings.connection-server-not-ready, or null.',
   })
   blockedBy!: string | null;

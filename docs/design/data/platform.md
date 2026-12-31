@@ -628,7 +628,7 @@ and 10 of this file; P (PM6, PH4, 7).
 `prisma/schema/platform.prisma` (11.10).
 "Measured" refers to 11.11. **The hardening trigger** (Ali, 2026-10-08), used below: any non-local
 environment, shared staging included, that holds non-synthetic data or is reachable by anyone outside
-the dev team.
+the dev team. The one exception is the online demo (ADR-0032, Amendment 2026-12-31).
 
 ### 11.1 Scope
 
@@ -851,7 +851,52 @@ Not added, on purpose:
   watermark and the first settled row above it; late rows are found by the scan, not by an index.
 - No partial index on non-late seals for the watermark: 11.8 reads it from the unique key.
 - No index on the checkpoint table beyond its PK.
-- On `audit_log`, nothing beyond the unique swap of 11.2. The writer's index count is unchanged.
+- On `audit_log`, nothing beyond the unique swap of 11.2 and the four indexes of the Activity list below.
+
+**The admin Activity list** (PA 10; audit log upgrade PR 1.1, 2026-12-31). Four indexes, each built with
+`CREATE INDEX CONCURRENTLY` in a migration of its own (`20261225197200`, `197210`, `197220`, `197230`):
+
+| Index | Serves | Size at 1.2 × 10⁶ rows |
+|---|---|---|
+| `audit_log_market_id_action_occurred_at_id_idx` | a view, a module, an area, a text search | 127 MB |
+| `audit_log_market_id_correlation_id_occurred_at_idx` | the rows of one request | 65 MB |
+| `audit_log_market_id_after_seller_id_occurred_at_id_idx`, on `after ->> 'sellerId'`, partial | the seller filter | 40 MB |
+| `audit_log_market_id_before_seller_id_occurred_at_id_idx`, on `before ->> 'sellerId'`, partial | the seller filter | 32 MB |
+
+The two expression indexes are not in the Prisma schema (it cannot declare them). A page is read in two
+steps: the ids in order, then the rows of those ids by primary key. The ids come from one of three ways:
+- a seller or a pasted id: raw statement `platform.audit-log-about-*`, a `UNION` with one ordered and
+  limited index range for each place that can hold the id;
+- a list of actions with no account, record or request filter: `platform.audit-log-actions-*`, one ordered
+  and limited index range for each action (`LATERAL`), but only when those ranges are small: the actions
+  times the rows up to the end of the page are at most 20,000 and nothing else narrows the list, or the
+  actions have at most 10,000 rows at all in that time (one capped count);
+- otherwise Prisma, on the index of the time, the account, the target or the request. Actions with many
+  rows are everywhere in the log, so a walk by time finds a page of them quickly. A target without its
+  type is asked with every type of the catalogue, because the index begins with the type; rows of a type
+  that is no longer registered are then not found.
+
+Measured on 1.0 × 10⁶ synthetic rows (9 × 10⁵ AU over 23 months, 691 actions, 500 sellers), PostgreSQL 16,
+warm, execution time. The target was a first page under 500 ms.
+
+| Read | Time |
+|---|---|
+| First page, 30 days | 0.13 ms |
+| First page of one seller, over all time; its count | 0.5 ms (7.6 ms cold); 2.2 ms |
+| Pasted id: an account, a record, an id that exists nowhere | 0.4 ms (4.1 ms cold); 0.3 ms; 0.4 ms |
+| One rare action over all time | 0.4 ms |
+| The same rare action in a list of 100 actions, `LATERAL` | 0.3 ms; `action = ANY(...)` in one range took 334 ms warm and 2 875 ms cold, which is why the statement exists |
+| All 691 actions, `LATERAL`: page 1 | 33 ms |
+| The same by time: page 40; the first 10,001 ids | 1.1 ms; 7 ms (`LATERAL` took 1.9 s and 2.8 s; Mojtaba) |
+| All actions and "not signed in", which matches nothing: first page | 65 ms, 266 ms cold (`LATERAL` 2.3 s) |
+| The capped count that chooses the way | 4.4 ms, 17 ms cold |
+| A target id without its type, which matches nothing | 0.3 ms, 4.3 ms cold |
+| Capped count (10 001) | 3.3 ms |
+| Offset 890 000, no filter | 124 ms |
+| Insert, 10⁵ rows in one statement | 93 µs a row with the four indexes, 62 µs without: about 31 µs a row more |
+
+Not added: a GIN index on the sides (large, and it gives no time order), and indexes for `ownerSellerId` and
+`referringSellerId` (read through the few actions that declare them).
 
 All indexes lead with `market_id`; every sealer and verifier statement has `market_id` at the top level
 and runs through the guarded `tx(market)`.
@@ -1170,7 +1215,7 @@ rollback switch works (ADR-0054 amendment of 2026-11-26, R2).
 | Giving a request back | `giveBack` (discount code tries, 2026-12-24) is one `UPDATE ... SET points = points - 1` by primary key, only while the window runs and `points > 0`, so the CHECK holds and an ended window or a missing row is left alone. Not the package's `reward`, which would insert a row with -1 |
 | Personal data | The keyed HMAC of an address is pseudonymous personal data (INTL-52). Retention: the end of the window plus 1 h, then deleted by the purge (at most 5 minutes later) |
 | Physical | `fillfactor = 70` and `autovacuum_vacuum_scale_factor = 0.01`: one UPDATE per counted request, kept HOT; add a bloat watch to the operations baseline (Kazem). No index on `expire`: it would stop HOT updates at every window reset. Kept after ADR-0054 until production numbers exist (Mojtaba) |
-| Limit classes | Each class names its store in `RATE_LIMIT_STORE_OF` (ADR-0054). The key CHECK lists the classes of `RATE_LIMIT_CLASSES` and `SUBJECT_LIMIT_WINDOWS`; every new class needs a migration that widens it, or its requests fail closed with 503 whenever it is counted here: a Redis class is counted here under `RATE_LIMIT_STORE=postgres` or without `REDIS_URL`, so R2 keeps the CHECK wide (ADR-0054 amendment of 2026-11-26). Package 4 added `assistant-message` (10-minute window, keyed by the HMAC of an account, an origin or a guest token hash; migration `20261019224900_platform_rate_limit_assistant_class`). The storefront images package added `public-media` (the anonymous buyer photo route, 60-second window, its own `requestLimits.publicMediaPerMinute`; migration `20261021230000_platform_rate_limit_public_media_class`). The search 1a follow-ups added `public-search` (the storefront product and store search, 60-second window, its own `requestLimits.publicSearchPerMinute`; migration `20261111170000_platform_rate_limit_public_search_class`). The language module added `public-catalogue` (the buyer-site translation catalogue, `GET languages/catalogue` routes, 60-second window, its own `requestLimits.publicCataloguePerMinute`, counted in Redis; migration `20261206030000_platform_rate_limit_public_catalogue_class`). Showcases phase 1 added `public-showcases` (the storefront showcases read, `GET search/showcases`, 60-second window, its own `requestLimits.publicShowcasesPerMinute`, counted in Redis; migration `20261222060000_platform_rate_limit_public_showcases_class`). The follow-up of #969 added `admin-customer-password-reset` and `admin-customer-pii-reveal` (one-hour windows, keyed by the HMAC of `<market>:<admin account id>`, limits in the Market's `customers.adminActionLimits`; migration `20261117050400_platform_rate_limit_admin_customer_classes`). Marketing PR 5.3 added `campaign-email-sample` (one-hour window, keyed by the HMAC of `<market>:<admin account id>`; migrations `20261225177100` and `20261225177110`); the tests of email texts (email texts plan PR 1.5) are counted in the same class under `mail-text-test:<market>:<admin account id>` |
+| Limit classes | Each class names its store in `RATE_LIMIT_STORE_OF` (ADR-0054). The key CHECK lists the classes of `RATE_LIMIT_CLASSES` and `SUBJECT_LIMIT_WINDOWS`; every new class needs a migration that widens it, or its requests fail closed with 503 whenever it is counted here: a Redis class is counted here under `RATE_LIMIT_STORE=postgres` or without `REDIS_URL`, so R2 keeps the CHECK wide (ADR-0054 amendment of 2026-11-26). Package 4 added `assistant-message` (10-minute window, keyed by the HMAC of an account, an origin or a guest token hash; migration `20261019224900_platform_rate_limit_assistant_class`). The storefront images package added `public-media` (the anonymous buyer photo route, 60-second window, its own `requestLimits.publicMediaPerMinute`; migration `20261021230000_platform_rate_limit_public_media_class`). The search 1a follow-ups added `public-search` (the storefront product and store search, 60-second window, its own `requestLimits.publicSearchPerMinute`; migration `20261111170000_platform_rate_limit_public_search_class`). The language module added `public-catalogue` (the buyer-site translation catalogue, `GET languages/catalogue` routes, 60-second window, its own `requestLimits.publicCataloguePerMinute`, counted in Redis; migration `20261206030000_platform_rate_limit_public_catalogue_class`). Showcases phase 1 added `public-showcases` (the storefront showcases read, `GET search/showcases`, 60-second window, its own `requestLimits.publicShowcasesPerMinute`, counted in Redis; migration `20261222060000_platform_rate_limit_public_showcases_class`). The follow-up of #969 added `admin-customer-password-reset` and `admin-customer-pii-reveal` (one-hour windows, keyed by the HMAC of `<market>:<admin account id>`, limits in the Market's `customers.adminActionLimits`; migration `20261117050400_platform_rate_limit_admin_customer_classes`). Marketing PR 5.3 added `campaign-email-sample` (one-hour window, keyed by the HMAC of `<market>:<admin account id>`; migrations `20261225177100` and `20261225177110`); the tests of email texts (email texts plan PR 1.5) are counted in the same class under `mail-text-test:<market>:<admin account id>`. The Activity list added `admin-audit-entry` (the audit records one admin opens; one-hour window, keyed by the HMAC of `<market>:<admin account id>`; migrations `20261225197232` and `20261225197234`) |
 | Clocks | The package sets `expire` from each instance's wall clock, so window edges move by the clock skew between instances (NTP keeps it small). The purge cut-off comes from the injected Clock, which is the wall clock in production; a fixed test clock only moves when rows are purged |
 | Purge | Each process deletes windows that ended over an hour ago every 5 minutes (`DELETE ... WHERE expire < $1`), the package's own pace. Rows: one per active origin and class; no index beyond the PK until the table grows past what a 5-minute scan handles |
 | Privileges | `mondapac_app`: `SELECT, INSERT, UPDATE, DELETE` (no CREATE: the package's `CREATE TABLE` is off, `tableCreated`) |

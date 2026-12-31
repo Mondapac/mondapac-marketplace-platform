@@ -189,7 +189,7 @@ export const StripeWebhookSignatureFailed = defineSecurityEvent({
 });
 
 /**
- * A Stripe dispute payments could not record (package 8a): unreadable, not test mode, no Market on
+ * A Stripe dispute payments could not record (package 8a): unreadable, not of this server's mode, no Market on
  * its PaymentIntent, malformed, or a later read that changes its order or amount. Its money may
  * move all the same, so an admin looks at it in the Stripe Dashboard.
  */
@@ -201,7 +201,9 @@ export const StripeDisputeUnmatched = defineSecurityEvent({
   payload: {
     reason: eventField.enumOf([
       'unreadable',
+      // Written until ADR-0086; `other-mode` since.
       'not-test-mode',
+      'other-mode',
       'no-market',
       'malformed',
       'changed',

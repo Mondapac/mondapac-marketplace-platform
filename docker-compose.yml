@@ -73,6 +73,39 @@ services:
       retries: 20
       start_period: 120s
 
+  # Stand-in for the bucket of the audit chain's outside copy (platform-audit.md 8, ADR-0029
+  # decision 1), for `pnpm test:anchor` only: nothing else uses it, so it starts only by name
+  # (`docker compose up -d --wait anchor-store`). It proves how the adapter behaves, not that
+  # Object Lock holds: whoever runs this container can reach the data behind the S3 port.
+  # Its data is in memory: stopping the container removes the buckets.
+  anchor-store:
+    profiles: ['anchor']
+    image: mirror.gcr.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
+    # Every bucket takes seven volumes; the test makes two buckets a run. After about 50 runs
+    # restart the container: its data is in memory.
+    command:
+      - server
+      - -ip.bind=0.0.0.0
+      - -master.volumeSizeLimitMB=16
+      - -volume.max=700
+      - -s3
+      - -s3.config=/etc/seaweedfs/s3.json
+    ports:
+      - '127.0.0.1:${ANCHOR_STORE_PORT:-8333}:8333'
+    volumes:
+      - type: bind
+        source: ./config/anchor-store-local/s3.json
+        target: /etc/seaweedfs/s3.json
+        read_only: true
+        bind:
+          create_host_path: false
+    tmpfs: ['/data']
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:8333/healthz']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
 volumes:
   postgres-data:
   clamav-data:

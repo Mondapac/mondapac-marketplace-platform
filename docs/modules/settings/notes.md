@@ -737,6 +737,8 @@ note: docs/design/domain/platform-ai.md (Built in G4d3).
   `blockedBy: settings.connection-account-not-set` before anything is typed. Neither touches what is in use already.
 - A probe gets `stripeAccountId` in its context. The view says `tested` (values are tested before a save) and `mustAnswer`.
 - `CONNECTIONS.siteStateOf(service)` is for a caller without a Market; it throws for a service that is per Market.
+- **`serverOnly(config)`** (both services, ADR-0086): on a server in live mode nothing is saved or restored here and no stored row counts;
+  only a stored set can be taken away (409 `settings.connection-server-only`).
 - The server's environment may lack the publishable key: the page shows it as not set, and the buyer site uses its own.
 
 ### Amazon SES and the Email sending page (PR 9, 2026-12-27)

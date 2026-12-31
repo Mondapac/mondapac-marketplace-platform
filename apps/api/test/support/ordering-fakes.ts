@@ -102,6 +102,7 @@ import {
   type OrderUnitLabel,
 } from '../../src/modules/ordering/application/ports/order-labels';
 import type {
+  PaymentClaim,
   OrderFilter,
   OrderSort,
   OrderPage,
@@ -281,6 +282,18 @@ class EmptyRefunds implements RefundRepository {
   }
   findPaidTwin() {
     return this.unexpected('findPaidTwin');
+  }
+  claimPayment() {
+    return this.unexpected('claimPayment');
+  }
+  hasClaimedUnit() {
+    return this.unexpected('hasClaimedUnit');
+  }
+  queueForgottenPayments() {
+    return this.unexpected('queueForgottenPayments');
+  }
+  findPaymentsToConfirm() {
+    return this.unexpected('findPaymentsToConfirm');
   }
   findExpiredUnpaid() {
     return this.unexpected('findExpiredUnpaid');
@@ -741,13 +754,13 @@ export class MemoryOrders implements OrderRepository {
         .map((o) => o.id),
     );
   }
-  /** When the worker finishes an order with credit, and its tries so far. */
+  /** When the worker looks at the payment of an order, and its tries so far. */
   readonly creditFinish = new Map<string, { at: Temporal.Instant; attempts: number }>();
-  scheduleCreditFinish(_m: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
+  schedulePaymentFinish(_m: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
     this.creditFinish.set(orderId, { at, attempts: 0 });
     return Promise.resolve();
   }
-  findCreditToFinish(_m: MarketContext, now: Temporal.Instant, limit: number) {
+  findPaymentsToFinish(_m: MarketContext, now: Temporal.Instant, limit: number) {
     return Promise.resolve(
       [...this.creditFinish]
         .filter(([orderId, { at }]) => {
@@ -762,12 +775,80 @@ export class MemoryOrders implements OrderRepository {
         .map(([orderId, { attempts }]) => ({ orderId: orderId as Id<'Order'>, attempts })),
     );
   }
-  claimCreditFinish(
+  findPaymentsToConfirm(_m: MarketContext, now: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      [...this.creditFinish]
+        .flatMap(([orderId, { at, attempts }]) => {
+          const order = this.rows.get(orderId);
+          return order?.status === 'pending-payment' &&
+            order.paymentState === 'none' &&
+            order.stripePaymentIntentId !== null &&
+            Temporal.Instant.compare(at, now) <= 0
+            ? [{ orderId: order.id, attempts, paymentIntentId: order.stripePaymentIntentId }]
+            : [];
+        })
+        .slice(0, limit),
+    );
+  }
+  /** The orders that claimed their cart; a claim counts only while its order is pending. */
+  readonly claimed = new Set<string>();
+  async claimPayment(market: MarketContext, order: OrderState): Promise<PaymentClaim> {
+    if (await this.hasClaimedUnit(market, order.accountId, order.lines, order.id)) {
+      return { kind: 'wait' };
+    }
+    const by = await this.findPaidTwin(market, order);
+    if (by !== null) return { kind: 'paid', by };
+    const now = this.rows.get(order.id);
+    if (now?.status !== 'pending-payment' || now.paymentState !== 'authorised') {
+      return { kind: 'wait' };
+    }
+    this.claimed.add(order.id);
+    return { kind: 'claimed' };
+  }
+  hasClaimedUnit(
+    _m: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()].some(
+        (o) =>
+          o.id !== except &&
+          o.accountId === accountId &&
+          o.status === 'pending-payment' &&
+          this.claimed.has(o.id) &&
+          o.lines.some((l) =>
+            units.some((u) => u.offerId === l.offerId && u.variantId === l.variantId),
+          ),
+      ),
+    );
+  }
+  queueForgottenPayments(_m: MarketContext, placedBefore: Temporal.Instant, at: Temporal.Instant) {
+    for (const o of this.rows.values()) {
+      if (
+        o.status === 'pending-payment' &&
+        o.stripePaymentIntentId !== null &&
+        !this.creditFinish.has(o.id) &&
+        Temporal.Instant.compare(o.createdAt, placedBefore) < 0
+      ) {
+        this.creditFinish.set(o.id, { at, attempts: 0 });
+      }
+    }
+    return Promise.resolve();
+  }
+  claimPaymentFinish(
     _m: MarketContext,
     waiting: { readonly orderId: Id<'Order'>; readonly attempts: number },
     next: Temporal.Instant,
+    paymentState: 'authorised' | 'none',
   ) {
-    if (this.creditFinish.get(waiting.orderId)?.attempts !== waiting.attempts) {
+    const order = this.rows.get(waiting.orderId);
+    if (
+      order?.status !== 'pending-payment' ||
+      order.paymentState !== paymentState ||
+      this.creditFinish.get(waiting.orderId)?.attempts !== waiting.attempts
+    ) {
       return Promise.resolve(false);
     }
     this.creditFinish.set(waiting.orderId, { at: next, attempts: waiting.attempts + 1 });
@@ -2421,7 +2502,7 @@ export class FakeGateway implements CheckoutGateway {
     return Promise.resolve(ok({ refundId: stripeRefundId, status: this.readAnswers }));
   }
   /** The ConfirmationToken facts a read answers (a Visa card unless a test says otherwise). */
-  tokenFacts: ConfirmationTokenFacts = { livemode: false, methodType: 'card', cardBrand: 'visa' };
+  tokenFacts: ConfirmationTokenFacts = { methodType: 'card', cardBrand: 'visa' };
   tokenReadFails: GatewayFailure | null = null;
   tokenReads: string[] = [];
   readConfirmationToken(confirmationToken: string) {

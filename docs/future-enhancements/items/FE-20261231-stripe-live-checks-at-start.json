@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-stripe-live-checks-at-start",
+  "area": "orders",
+  "title": "Check the Stripe account and the mode of the database at start",
+  "desc": "A live server compares its key with STRIPE_ACCOUNT_ID only when an admin selects Test, and nothing stops it from using a database that holds test orders. Store the mode in the database, check both at start, and refuse to run when they differ.",
+  "src": "ADR-0086 decision 5; security review by Hassan",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "بالا",
+  "status": "موکول"
+}

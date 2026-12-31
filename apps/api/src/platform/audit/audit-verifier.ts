@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
@@ -29,7 +29,7 @@ import {
   KNOWN_HASH_VERSIONS,
   sameHash,
 } from './audit-hash';
-import type { AnchorSource, StoredAnchor } from './anchor-sink';
+import type { AnchorReading, AnchorSource, StoredAnchor } from './anchor-sink';
 
 /** The far end of the uuid order: a key above every id at one instant. */
 const MAX_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
@@ -63,7 +63,7 @@ export interface VerifyReport {
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
   /** Codes whose total is a lower bound: their read stopped at its limit. */
   readonly totalsAtLeast: readonly AuditAlertCode[];
-  /** False when the run budget ran out (`audit.verify.incomplete`); the rest was not checked. */
+  /** False when the budget ran out or the anchors could not be read (`audit.verify.incomplete`). */
   readonly complete: boolean;
 }
 
@@ -103,10 +103,13 @@ type Find = (
  *   (`audit.row.unsealed`), in one-day slices that skip empty days; a seal whose row is gone is
  *   `audit.row.missing` (rows are read by id, Mohammad E1). A watermark later than `now - S`
  *   is `audit.seal.watermark-future` here too (Hassan M3).
- * - (e) every checkpoint matches the chain at its `chain_seq` (`audit.checkpoint.mismatch`).
+ * - (e) every checkpoint matches the chain at its `chain_seq`, and none lies above the head
+ *   (`audit.checkpoint.mismatch`).
  * - (f) with a bound `AnchorSource`: the head is at or past every anchor, the chain hash at
- *   each anchor equals it, and every version of an anchor key is identical
- *   (`audit.anchor.mismatch`).
+ *   each anchor equals it, and every version of an anchor key is identical and undamaged
+ *   (`audit.anchor.mismatch`). An hourly run reads the recent anchors, also the ones below its
+ *   starting checkpoint. Anchors that cannot be read are `audit.anchor.failed` and leave the
+ *   run incomplete; the ones that were read are still compared.
  * - (g) `audit_occurred_at` equals the row's `occurred_at` (`audit.seal.time-mismatch`).
  * - (h) non-late seals strictly ascend in `(occurred_at, id)`, and every late seal lies below
  *   the non-late seal before it (`audit.seal.out-of-order`); every late seal is reported each
@@ -159,8 +162,19 @@ export class AuditVerifier {
 
     // The anchors first, then the head: an anchor is written only after its seal committed,
     // so every anchor read before the head is at or below it unless the tail was cut.
-    const anchors =
-      this.anchorSource === null ? null : await this.anchorSource.anchors(marketId, epoch);
+    // Anchors that cannot be read never hide a finding: the ones read are compared, the other
+    // checks run, and the run is not complete.
+    const { anchors, missing } = await this.anchorsOf(marketId, epoch, mode);
+    if (missing !== null) {
+      logAuditAlert(
+        this.logger,
+        'audit.anchor.failed',
+        { marketId, epoch },
+        { anchor: 'read', reason: missing },
+      );
+    }
+    // The same for the newest checkpoint row: read before the head, it is at or below it.
+    const topCheckpoint = await this.read(market, () => this.store.latestCheckpoint(market, epoch));
     const now = this.clock.now();
     const settledUntil = now.subtract(SETTLE_WINDOW);
     const pinned = await this.read(market, async () => {
@@ -180,6 +194,10 @@ export class AuditVerifier {
     // A watermark the sealer would stop at (PA 7.1 step 2): (d) never looks above now - S.
     if (watermark !== null && Temporal.Instant.compare(watermark.occurredAt, settledUntil) > 0) {
       find('audit.seal.watermark-future', watermark.chainSeq, watermark.auditLogId);
+    }
+
+    if (topCheckpoint !== null && (pinned === null || topCheckpoint.chainSeq > pinned.chainSeq)) {
+      find('audit.checkpoint.mismatch', topCheckpoint.chainSeq, null);
     }
 
     // The starting point of the walk.
@@ -221,14 +239,15 @@ export class AuditVerifier {
 
     // (b), (c), (e), (f) at each seal, (g), (h), (i), (k), up to the pinned head.
     const anchorsBySeq = new Map<bigint, StoredAnchor>();
-    if (anchors !== null) {
-      for (const anchor of anchors) {
-        anchorsBySeq.set(anchor.chainSeq, anchor);
-        if (new Set(anchor.versions).size > 1) find('audit.anchor.mismatch', anchor.chainSeq, null);
-        // A cut tail, or a chain recomputed below an anchor: the head is below the anchor.
-        if (pinned === null || anchor.chainSeq > pinned.chainSeq) {
-          find('audit.anchor.mismatch', anchor.chainSeq, null);
-        }
+    for (const anchor of anchors) {
+      if (anchor.damaged === true || new Set(anchor.versions).size > 1) {
+        find('audit.anchor.mismatch', anchor.chainSeq, null);
+      }
+      if (anchor.chainSeq === null) continue;
+      if (anchor.versions.length > 0) anchorsBySeq.set(anchor.chainSeq, anchor);
+      // A cut tail, or a chain recomputed below an anchor: the head is below the anchor.
+      if (pinned === null || anchor.chainSeq > pinned.chainSeq) {
+        find('audit.anchor.mismatch', anchor.chainSeq, null);
       }
     }
     let sealsChecked = 0;
@@ -372,12 +391,25 @@ export class AuditVerifier {
         }
       }
     }
-    for (const anchor of anchorsBySeq.values()) {
-      const below = fromSeq === null || anchor.chainSeq < fromSeq;
-      const beyond = pinned === null || anchor.chainSeq > pinned.chainSeq;
-      const unwalked = anchor.chainSeq > walkedTo;
-      // Below the walk (an incremental run) is the full run's to check; beyond was reported.
-      if (!below && !beyond && !unwalked) find('audit.anchor.mismatch', anchor.chainSeq, null);
+    for (const [chainSeq, anchor] of anchorsBySeq) {
+      // Beyond the head was reported; above the walk was not checked.
+      if (fromSeq === null || pinned === null || chainSeq > pinned.chainSeq) continue;
+      if (chainSeq >= fromSeq) {
+        if (chainSeq <= walkedTo) find('audit.anchor.mismatch', chainSeq, null);
+        continue;
+      }
+      // Below the walk (an incremental run): the walk began at a checkpoint row, which the
+      // database owner can rewrite with the chain, so the stored seal is held against the anchor.
+      if (overBudget()) {
+        complete = false;
+        break;
+      }
+      const [stored] = await this.read(market, () =>
+        this.store.sealsBetween(market, epoch, chainSeq, chainSeq, 1),
+      );
+      if (stored === undefined || anchor.versions[0] !== chainHashText(stored.seal.chainHash)) {
+        find('audit.anchor.mismatch', chainSeq, stored?.seal.auditLogId ?? null);
+      }
     }
 
     // (d) every settled row at or below the watermark has a seal in this epoch.
@@ -433,6 +465,7 @@ export class AuditVerifier {
         );
       }
     }
+    complete &&= missing === null;
     if (!complete) {
       logAuditAlert(this.logger, 'audit.verify.incomplete', {
         marketId,
@@ -468,6 +501,19 @@ export class AuditVerifier {
       correlationId: context.correlationId,
     });
     return report;
+  }
+
+  private async anchorsOf(
+    marketId: MarketId,
+    epoch: number,
+    mode: VerifyMode,
+  ): Promise<AnchorReading> {
+    if (this.anchorSource === null) return { anchors: [], missing: null };
+    try {
+      return await this.anchorSource.anchors(marketId, epoch, mode === 'full' ? 'all' : 'recent');
+    } catch {
+      return { anchors: [], missing: 'Unknown' };
+    }
   }
 
   /** The chain hash a seal must carry on `prev` with `rowHash`; null for an unusable seal. */

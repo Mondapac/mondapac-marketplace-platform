@@ -18584,7 +18584,7 @@
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
-      "order-credit-stuck": "{step, select, payment {<strong>An order paid with store credit</strong> is not finished yet: the credit or the card payment could not be taken. We keep trying. Open the order to check it} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
+      "order-credit-stuck": "{step, select, payment {<strong>The payment of an order</strong> is not settled yet: it could not be taken or confirmed. We keep trying. Open the order, and check the payment in Stripe} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
     },
@@ -20520,7 +20520,7 @@
     },
     "not-run": {
       "no-key": "No Stripe key is set. Tell support.",
-      "live-mode": "The checks read Stripe in test mode only.",
+      "live-mode": "Stripe's answer mixed test and real payments, so nothing was compared.",
       "provider-unavailable": "Stripe did not answer. We try again every hour.",
       "books-unavailable": "Our own records could not be read. We try again every hour.",
       "too-many": "There was too much to compare in one night. Tell support.",
@@ -40124,7 +40124,7 @@
       "wallet-books-mismatch": "Store credit records do not match",
       "email-code-cap": "Log-in code emails are near or at the hourly limit",
       "cancels-held": "Sellers cannot accept orders because of a fault",
-      "order-credit-stuck": "Store credit of an order is stuck",
+      "order-credit-stuck": "A payment or store credit of an order is stuck",
       "system-request-overdue": "A system request is overdue",
       "offer-queue-backlog": "The Offer review queue is too long",
       "price-hold-opened": "A price change is held",
@@ -48231,6 +48231,7 @@
       "not-offered-key": "This server doesn't use {service}. There is still a key for it. Remove it.",
       "not-offered-view": "This server doesn't use {service}. There is still a key for it. An admin who can change connections must remove it.",
       "account-not-set": "The server does not know which {service} account is ours, so {keys, plural, one {the key} other {the keys}} can't be saved here. Ask a developer to set the account ID on the server.",
+      "server-only": "This server takes real payments, so its {service} keys can only be set on the server by a developer.",
       "denied": "You don't have permission to change connections.",
       "acting-as": "You can't change connections while acting as someone else.",
       "csrf": "Your session expired. Reload the page.",
@@ -48465,7 +48466,7 @@
       },
       "stripe": {
         "name": "Stripe",
-        "about": "Takes card payments, refunds them and pays sellers. Test mode only: no real money moves.",
+        "about": "Takes card payments, refunds them and pays sellers. Only test keys can be saved here, and no real money moves with them.",
         "without": "Without its keys, buyers can't pay by card, and refunds and payouts wait.",
         "get-key": "Get the keys from Stripe",
         "cancel-key": "Cancel the keys at Stripe",
@@ -48474,7 +48475,7 @@
           "secret-key": {
             "label": "Secret key",
             "new": "New secret key",
-            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. Live keys are not accepted yet.",
+            "help": "In Stripe, open Developers, then API keys. It starts with sk_test_. A developer sets live keys on the server.",
             "placeholder": "Paste the secret key"
           },
           "publishable-key": {
@@ -49979,6 +49980,10 @@
         "alert": {
           "acknowledged": "Acknowledged a security alert",
           "resolved": "Resolved a security alert"
+        },
+        "audit-log": {
+          "entry-viewed": "Viewed a record of the audit log",
+          "viewed": "Viewed the audit log"
         }
       },
       "sellers": {
@@ -50666,6 +50671,7 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
+        "audit-log": "Audit log",
         "centre": "Centre"
       },
       "sellers": {
@@ -50991,7 +50997,9 @@
         "product-review": "Product review"
       },
       "security": {
-        "alert": "Security alert"
+        "alert": "Security alert",
+        "audit-log": "Audit log",
+        "audit-log-entry": "Audit log record"
       },
       "sellers": {
         "activity-change-requests": "Requests to change activities",

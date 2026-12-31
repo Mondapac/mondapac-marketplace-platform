@@ -3,12 +3,14 @@ import path from 'node:path';
 import { parseMarketId } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { z } from 'zod';
+import { isLiveStripeKey } from './stripe-mode';
 import {
   parseClientAddressTrust,
   parseEdgeProxy,
   type ClientAddressTrust,
   type EdgeProxy,
 } from '../http/client-address-trust';
+import { STACK_SECRET_FORMAT } from './stack-secret-format';
 
 // apps/api/{src|dist}/platform/config -> repository root
 const DEFAULT_MARKET_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/markets');
@@ -38,6 +40,20 @@ const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
 export const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
+/** The keys `.env.example` shows with a `dev-only-` value: published, so refused in production. */
+const EXAMPLE_KEYED = [
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1',
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K2',
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K3',
+  'PROMOTIONS_CODE_PEPPER',
+  'ASSISTANT_PREVIEW_TOKEN_KEY',
+  'AGENTS_HMAC_KEY_K1',
+  'AGENTS_HMAC_KEY_K2',
+  'AGENTS_HMAC_KEY_K3',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K1',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K2',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K3',
+] as const;
 /** Exactly 32 random bytes as base64, such as `openssl rand -base64 32` prints. */
 const RANDOM_KEY = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/;
 const RANDOM_KEY_MESSAGE = 'must be 32 random bytes as base64 (openssl rand -base64 32)';
@@ -238,13 +254,16 @@ const envSchema = z.object({
   CLAMD_HOST: z.string().min(1).max(255).optional(),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
-  // Phase 5: the Stripe secret key of the card payment. Test mode only until the live gates
-  // (pen test, tax agent) are passed: a live key is refused at boot. The value is never echoed.
+  // Which mode of Stripe this server uses (ADR-0086). `live` takes real money, so it is said here and
+  // never guessed from a key: a live key without it, or a test key with it, stops the start.
+  STRIPE_MODE: z.enum(['test', 'live']).default('test'),
+  // Phase 5: the Stripe secret key of the card payment, of the mode STRIPE_MODE names
+  // (stripeModeIssues). The value is never echoed.
   STRIPE_SECRET_KEY: z
     .string()
     .regex(
-      /^(sk|rk)_test_[A-Za-z0-9_]{8,200}$/,
-      'must be a Stripe test-mode key (sk_test_ or rk_test_); live keys are refused until the live gates are passed',
+      /^(sk|rk)_(test|live)_[A-Za-z0-9_]{8,200}$/,
+      'must be a Stripe secret or restricted key (sk_ or rk_)',
     )
     .optional(),
   // The platform's own Stripe account (acct_), named so that a key entered in the admin panel is refused
@@ -264,6 +283,17 @@ const envSchema = z.object({
       .regex(
         /^pk_test_[A-Za-z0-9]{8,200}$/,
         'must be a Stripe test-mode publishable key (pk_test_)',
+      )
+      .optional(),
+  ),
+  // The same for STRIPE_MODE=live. A name of its own, so a line copied from a test stack never counts.
+  STRIPE_LIVE_PUBLISHABLE_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(
+        /^pk_live_[A-Za-z0-9]{8,200}$/,
+        'must be a Stripe live-mode publishable key (pk_live_)',
       )
       .optional(),
   ),
@@ -304,6 +334,11 @@ const envSchema = z.object({
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K2: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K3: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
+  // The root of the secrets this server derives (ADR-0084). Never echoed or logged.
+  STACK_SECRET: z
+    .string()
+    .regex(STACK_SECRET_FORMAT, 'must be 32 random bytes in hex, 64 characters of 0-9 a-f')
+    .optional(),
   // Promotions phase 2: the pepper that keys the HMAC of generated single-use codes. A server
   // secret, never stored in the database or echoed; without it no batch of codes is generated and
   // none is looked up.
@@ -766,6 +801,11 @@ export interface AppConfig {
    * design 9). `LOCALE_CONFIG_DIR`, default `config/locales`.
    */
   readonly localeConfigDirs: readonly string[];
+  /**
+   * `STACK_SECRET` (ADR-0084): the root of the secrets every module derives for its counters, lookup
+   * indexes and links. Required in production. A secret: read it only through `deployedStackSecret`.
+   */
+  readonly stackSecret: string | null;
   /** PostgreSQL connection URL. Contains credentials: never log it. */
   readonly databaseUrl: string;
   /**
@@ -815,8 +855,10 @@ export interface AppConfig {
     readonly port: number;
     readonly timeoutMs: number;
   } | null;
+  /** Whether this server takes real money (`STRIPE_MODE=live`, ADR-0086); every key is of that mode. */
+  readonly stripeLiveMode: boolean;
   /**
-   * The Stripe secret key (`STRIPE_SECRET_KEY`, test mode only), or null: then ordering cannot
+   * The Stripe secret key (`STRIPE_SECRET_KEY`), or null: then ordering cannot
    * start a card payment and a checkout answers "payment unavailable". Holds a secret: never log
    * this object whole; read by ordering's Stripe adapter alone.
    */
@@ -1403,6 +1445,57 @@ export class InvalidConfigError extends Error {
 }
 
 /**
+ * What is wrong with the Stripe variables for the mode STRIPE_MODE names (ADR-0086): every key is of that
+ * mode, and live mode needs a production server that says whose account its key must be of. No value
+ * is echoed.
+ */
+function stripeModeIssues(
+  env: {
+    readonly NODE_ENV: string;
+    readonly STRIPE_MODE: 'test' | 'live';
+    readonly STRIPE_SECRET_KEY?: string | undefined;
+    readonly STRIPE_ACCOUNT_ID?: string | undefined;
+    readonly STRIPE_TEST_PUBLISHABLE_KEY?: string | undefined;
+    readonly STRIPE_LIVE_PUBLISHABLE_KEY?: string | undefined;
+    readonly HOSTED_MARKETS: readonly string[];
+  },
+  webhookSecrets: Readonly<Record<string, string>>,
+): string[] {
+  const issues: string[] = [];
+  const live = env.STRIPE_MODE === 'live';
+  if (env.STRIPE_SECRET_KEY !== undefined && isLiveStripeKey(env.STRIPE_SECRET_KEY) !== live) {
+    issues.push(
+      live
+        ? 'STRIPE_SECRET_KEY: must be a live-mode key (sk_live_ or rk_live_) when STRIPE_MODE is live'
+        : 'STRIPE_SECRET_KEY: must be a Stripe test-mode key (sk_test_ or rk_test_) unless STRIPE_MODE is live',
+    );
+  }
+  if (!live) {
+    if (env.STRIPE_LIVE_PUBLISHABLE_KEY !== undefined) {
+      issues.push('STRIPE_LIVE_PUBLISHABLE_KEY: only with STRIPE_MODE=live');
+    }
+    return issues;
+  }
+  if (env.NODE_ENV !== 'production') {
+    issues.push('STRIPE_MODE: live only when NODE_ENV is production');
+  }
+  if (env.STRIPE_ACCOUNT_ID === undefined) {
+    issues.push('STRIPE_ACCOUNT_ID: required when STRIPE_MODE is live');
+  }
+  if (env.STRIPE_TEST_PUBLISHABLE_KEY !== undefined) {
+    issues.push('STRIPE_TEST_PUBLISHABLE_KEY: must not be set when STRIPE_MODE is live');
+  }
+  // An order is confirmed by the payment event: without it a real card is held and the order waits.
+  const unsigned = env.HOSTED_MARKETS.filter((market) => !Object.hasOwn(webhookSecrets, market));
+  if (env.STRIPE_SECRET_KEY !== undefined && unsigned.length > 0) {
+    issues.push(
+      `STRIPE_WEBHOOK_SECRET: required for ${unsigned.join(', ')} when STRIPE_MODE is live`,
+    );
+  }
+  return issues;
+}
+
+/**
  * `STRIPE_WEBHOOK_SECRET` (already pattern-checked) as one secret per hosted Market: a bare
  * secret serves every hosted Market; a list names each Market once, and only hosted ones. Issues
  * never contain a secret.
@@ -1546,6 +1639,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   const webhookSecrets = parsed.success
     ? parseStripeWebhookSecrets(parsed.data.STRIPE_WEBHOOK_SECRET, parsed.data.HOSTED_MARKETS)
     : { secrets: {}, issues: [] };
+  if (parsed.success) issues.push(...stripeModeIssues(parsed.data, webhookSecrets.secrets));
   issues.push(...webhookSecrets.issues);
   const connectSecrets = parsed.success
     ? parseStripeWebhookSecrets(
@@ -1736,10 +1830,19 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   if (
     parsed.success &&
     parsed.data.NODE_ENV === 'production' &&
-    parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY?.startsWith('dev-only-') === true
+    parsed.data.STACK_SECRET === undefined
   ) {
     issues.push(
-      'ASSISTANT_PREVIEW_TOKEN_KEY: a dev-only placeholder is refused when NODE_ENV is production (each environment has its own key)',
+      'STACK_SECRET: required when NODE_ENV is production (32 random bytes in hex, from openssl rand -hex 32)',
+    );
+  }
+  if (parsed.success && parsed.data.NODE_ENV === 'production') {
+    const { data } = parsed;
+    issues.push(
+      ...EXAMPLE_KEYED.filter((name) => data[name]?.startsWith('dev-only-') === true).map(
+        (name) =>
+          `${name}: a dev-only placeholder is refused when NODE_ENV is production (each environment has its own key)`,
+      ),
     );
   }
   const rateLimitStore = parsed.success
@@ -1831,15 +1934,18 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             port: parsed.data.CLAMD_PORT,
             timeoutMs: parsed.data.CLAMD_TIMEOUT_MS,
           },
+    stripeLiveMode: parsed.data.STRIPE_MODE === 'live',
     stripeSecretKey: parsed.data.STRIPE_SECRET_KEY ?? null,
     stripeAccountId: parsed.data.STRIPE_ACCOUNT_ID ?? null,
-    stripePublishableKey: parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
+    stripePublishableKey:
+      parsed.data.STRIPE_LIVE_PUBLISHABLE_KEY ?? parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
     stripePaymentMethodConfiguration: parsed.data.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? null,
     stripeWebhookSecrets: webhookSecrets.secrets,
     stripeConnectWebhookSecrets: connectSecrets.secrets,
     externalAccountHmac: externalAccountHmac.value,
     agentsHmac: agentsHmac.value,
     emailMarkHmac: emailMarkHmac.value,
+    stackSecret: parsed.data.STACK_SECRET ?? null,
     promotionsCodePepper: parsed.data.PROMOTIONS_CODE_PEPPER ?? null,
     assistantPreviewTokenKey: parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY ?? null,
     securityOnCallFile: parsed.data.SECURITY_ON_CALL_FILE ?? null,

@@ -64,6 +64,7 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SHEET_WRITER, ExceljsSheetWriter, type SheetWriter } from '../../../platform/list-export';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { STRIPE_LIVE_MODE } from '../../../platform/config/stripe-mode';
 import {
   PAYOUT_ACCOUNT_REMINDER_STORE,
   type PayoutAccountReminderStore,
@@ -96,6 +97,11 @@ import { savedSigningSecrets, StripeWebhookSignature } from './stripe-webhook-si
 /** Binds the ports of payments. Only this layer may reach `PrismaService` and the Stripe secrets. */
 export const paymentsProviders: readonly FactoryProvider[] = [
   {
+    provide: STRIPE_LIVE_MODE,
+    inject: [APP_CONFIG],
+    useFactory: (config: AppConfig): boolean => config.stripeLiveMode,
+  },
+  {
     provide: PAYMENTS_WORK_QUEUE_COUNT_READER,
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PaymentsWorkQueueCountReader =>
@@ -125,21 +131,21 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STRIPE_INTENT_READER,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): StripeIntentReader =>
-      new StripePaymentIntentReader(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): StripeIntentReader =>
+      new StripePaymentIntentReader(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: STRIPE_MONEY_READER,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): StripeMoneyReader =>
-      new StripeMoneyApiReader(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): StripeMoneyReader =>
+      new StripeMoneyApiReader(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: STRIPE_DISPUTE_READER,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): StripeDisputeReader =>
-      new StripeDisputeApiReader(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): StripeDisputeReader =>
+      new StripeDisputeApiReader(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: DISPUTE_STORE,
@@ -191,15 +197,15 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: CONNECT_GATEWAY,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): ConnectGateway =>
-      new StripeConnectGateway(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): ConnectGateway =>
+      new StripeConnectGateway(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: PAYOUT_ACCOUNT_FINGERPRINTS,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): PayoutAccountFingerprints =>
-      new StripeConnectGateway(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): PayoutAccountFingerprints =>
+      new StripeConnectGateway(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: TRANSFER_STORE,
@@ -214,9 +220,9 @@ export const paymentsProviders: readonly FactoryProvider[] = [
   },
   {
     provide: STRIPE_TRANSFER_GATEWAY,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): StripeTransferGateway =>
-      new StripeTransferApiGateway(stripeKeysFrom(connections).secretKey),
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): StripeTransferGateway =>
+      new StripeTransferApiGateway(stripeKeysFrom(connections, config).secretKey),
   },
   {
     provide: EXTERNAL_ACCOUNT_KEYRING,

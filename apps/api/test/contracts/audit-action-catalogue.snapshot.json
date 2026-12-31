@@ -6488,6 +6488,22 @@
     }
   },
   {
+    "action": "security.audit-log.entry-viewed",
+    "targetType": "security.audit-log-entry",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
+    "action": "security.audit-log.viewed",
+    "targetType": "security.audit-log",
+    "targetId": "enumOf(market)",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": null
+  },
+  {
     "action": "sellers.activity-change-request.close",
     "targetType": "sellers.seller",
     "targetId": "id",

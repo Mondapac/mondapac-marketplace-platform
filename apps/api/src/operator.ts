@@ -9,6 +9,10 @@ import { CATALOG_OPERATOR_COMMANDS, CATALOG_OPERATOR_USAGE } from './modules/cat
 import { IDENTITY_OPERATOR_COMMANDS, IDENTITY_OPERATOR_USAGE } from './modules/identity';
 import { InvalidConfigError, loadAppConfig } from './platform/config/app-config';
 import { OPERATOR_COMMAND_EXIT, runOperatorCommand } from './platform/operator/operator-command';
+import {
+  SUBJECT_KEY_OPERATOR_COMMANDS,
+  SUBJECT_KEY_OPERATOR_USAGE,
+} from './platform/subject-keys/subject-key-operator-commands';
 import { DatabaseProbe } from './platform/persistence/database-probe';
 
 /**
@@ -16,7 +20,8 @@ import { DatabaseProbe } from './platform/persistence/database-probe';
  * one entry (`operator.js` is the same file under a module-neutral name; `identity-admin.js` stays
  * for the runbooks that name it):
  * `APP_ROLE=api node dist/operator.js reprocess-image-formats --market AU` (catalog, SEO 6B-2),
- * `... reprocess-photo-studio --market AU --batch 5000` (catalog, photo studio 3b) and
+ * `... reprocess-photo-studio --market AU --batch 5000` (catalog, photo studio 3b),
+ * `... adopt-local-keys --market AU` (subject keys, ADR-0083) and
  * `APP_ROLE=api node dist/identity-admin.js first-admin --market AU --email <address>` and
  * `... reset-admin-second-factor --market AU --email <address>`. Same configuration, module graph
  * and start-up checks as the api; no HTTP listener, no worker runtime. Before acting, each writes
@@ -39,7 +44,11 @@ async function main(): Promise<number> {
     }
     return await runOperatorCommand(
       context,
-      [...IDENTITY_OPERATOR_COMMANDS, ...CATALOG_OPERATOR_COMMANDS],
+      [
+        ...IDENTITY_OPERATOR_COMMANDS,
+        ...CATALOG_OPERATOR_COMMANDS,
+        ...SUBJECT_KEY_OPERATOR_COMMANDS,
+      ],
       process.argv.slice(2),
       { osUser: userInfo().username, host: hostname() },
       (line) =>
@@ -47,7 +56,7 @@ async function main(): Promise<number> {
           process.stderr.write(`${line}\n`, (error) => (error ? reject(error) : resolve())),
         ),
       (line) => process.stdout.write(`${line}\n`),
-      `${IDENTITY_OPERATOR_USAGE}\n${CATALOG_OPERATOR_USAGE}`,
+      `${IDENTITY_OPERATOR_USAGE}\n${CATALOG_OPERATOR_USAGE}\n${SUBJECT_KEY_OPERATOR_USAGE}`,
     );
   } finally {
     await context.close();

@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-payout-account-changed-mail",
+  "area": "seller",
+  "title": "Mail to the seller's owner when the payout account changes",
+  "desc": "Condition HP-2: every added, changed, removed or replaced payout account sends the owner a mail to the address that identity holds, without bank data, that cannot be switched off, and 'this wasn't me' holds the payouts. Until then real payouts stay closed in code (LIVE_SELLER_PAYOUTS_OPEN).",
+  "src": "ADR-0086 decision 4; docs/design/domain/payments.md 4.6 and 4.11",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "بالا",
+  "status": "موکول"
+}

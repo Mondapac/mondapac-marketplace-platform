@@ -183,6 +183,8 @@ const ACTIONS_OF_KIND: Readonly<Record<Exclude<AuditActionKind, 'change'>, reado
     'identity.account.sign-in-address-revealed',
     'identity.seller-owner.email-revealed',
     'notifications.mail-block.looked-up',
+    'security.audit-log.entry-viewed',
+    'security.audit-log.viewed',
     'sellers.business-details.viewed',
     'sellers.business-identity.read-for-invoice',
     'sellers.pickup-address.read-by-buyer',

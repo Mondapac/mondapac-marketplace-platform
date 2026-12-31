@@ -23,7 +23,7 @@ Names only, set as server environment secrets, never in the repository:
 
 | Secret (env name) | What it protects | Where to rotate |
 | --- | --- | --- |
-| `STRIPE_SECRET_KEY` | Stripe API (test mode only today) | Stripe dashboard, API keys |
+| `STRIPE_SECRET_KEY` | Stripe API; real money with `STRIPE_MODE=live` ([stripe-live.md](stripe-live.md)) | Stripe dashboard, API keys |
 | `STRIPE_WEBHOOK_SECRET` | Signature check of Stripe webhooks, one per Market endpoint | Stripe dashboard, webhook endpoint of the Market |
 | `STRIPE_CONNECT_WEBHOOK_SECRET` | Signature check of Stripe Connect webhooks | Stripe dashboard, Connect endpoint |
 | `MONDAPAC_DRIVE_API_KEY` (per Market, `AU=...`) | Calls to Mondapac Drive | Drive admin; `<Drive key rotation procedure>` |
@@ -68,7 +68,7 @@ Names only, set as server environment secrets, never in the repository:
 ## Verification
 
 1. Old secret refused by the provider.
-2. New secret in use; webhooks verify; checkout test passes in test mode.
+2. New secret in use; webhooks verify; checkout test passes (on a server in live mode: one small real purchase, then its refund).
 3. Secret scanning shows the alert resolved.
 4. No suspicious activity for 24 hours.
 

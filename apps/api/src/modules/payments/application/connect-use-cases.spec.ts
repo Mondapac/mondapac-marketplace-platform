@@ -93,6 +93,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
   const build = (policy = new StaticPaymentsPolicy(code === 'AU' ? 'AU' : 'JP')) => {
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets(

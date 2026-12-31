@@ -63,7 +63,8 @@ flag only hides it. The same question recurs across `certification`, `sellers`, 
    4a. **Interim real bindings that are more permissive than the final rule** carry
    `@PermissiveInterim('<port>')`, are counted in the same bound set and refuse a production
    start the same way, or the consumer stays on the error placeholder until the final rule lands.
-   `allowedProductTypesOf` answering `all` until sellers slice 14 is the first case. The marker is
+   `allowedProductTypesOf` answering `all` until sellers slice 14 is the first case *(amended by
+   ADR-0085, 2026-12-31: this one port carries the mark no longer; the rule stays)*. The marker is
    applied no later than the first consuming slice that binds the interim answer (catalog slice 7).
 5. **Controls that are the rule itself are never stubbed.** Certification tags (`evaluateClaims`,
    catalog slice 8) have no placeholder; slices that depend on them keep their full order. No
@@ -114,3 +115,6 @@ Ali's and Hassan's confirmation on PR #376. `test/app.e2e.spec.ts` pins the real
 2026-10-16 it holds one entry, the decision 4a interim `sellers.allowedProductTypesOf`
 (`SellersAllowedProductTypesReader`, until sellers slice 14), so a production start is refused
 until that slice lands.
+
+*Update 2026-12-31 (ADR-0085):* the mark of that one entry was removed, the pinned set is empty, and a
+production start is no longer refused.

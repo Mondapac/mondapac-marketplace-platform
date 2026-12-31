@@ -29,6 +29,7 @@ export const RATE_LIMIT_STORE_OF = Object.freeze({
   'admin-customer-pii-reveal': 'postgres',
   'assistant-photo': 'postgres',
   'campaign-email-sample': 'postgres',
+  'admin-audit-entry': 'postgres',
 } as const satisfies Record<CountedClass, 'redis' | 'postgres'>);
 
 /** The classes counted in Redis. */

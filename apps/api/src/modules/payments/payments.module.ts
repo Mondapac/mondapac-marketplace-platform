@@ -45,6 +45,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { STRIPE_LIVE_MODE } from '../../platform/config/stripe-mode';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { ORDERING_FACADE, ORDERING_MONEY_CHECK_FACADE, OrderingModule } from '../ordering';
@@ -110,6 +111,7 @@ import {
 } from './contracts/payments-transfer-permit.facade';
 import { PayoutAccountChangeOf } from './application/use-cases/payout-account-change.use-case';
 import { SamePayoutAccount } from './application/use-cases/same-payout-account.use-case';
+import { ReconcileCardPayments } from './application/use-cases/reconcile-card-payments.use-case';
 import { ReadFees } from './application/use-cases/read-fees.use-case';
 import { PlatformBalanceQuery } from './application/use-cases/platform-balance.use-case';
 import { ResolveTransfers } from './application/use-cases/resolve-transfers.use-case';
@@ -141,6 +143,7 @@ import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
 import { PAYMENTS_EVENTS } from './domain/events';
 import { paymentsProviders } from './infrastructure/payments-providers';
 import { backfillFeesJob } from './presentation/jobs/backfill-fees.job';
+import { reconcileCardPaymentsJob } from './presentation/jobs/reconcile-card-payments.job';
 import { readFeesJob } from './presentation/jobs/read-fees.job';
 import { resolveTransfersJob } from './presentation/jobs/resolve-transfers.job';
 import { syncPayoutSchedulesJob } from './presentation/jobs/sync-payout-schedules.job';
@@ -159,6 +162,7 @@ const STRIPE_EVENT_PORTS: readonly [
   InjectionToken,
 ][] = [
   ['unitOfWork', UNIT_OF_WORK],
+  ['liveMode', STRIPE_LIVE_MODE],
   ['events', STRIPE_EVENT_LIST_STORE],
   ['reader', STRIPE_INTENT_READER],
   ['adminNames', ADMIN_NAMES],
@@ -188,6 +192,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: PaymentsDependencies) => U;
 
 const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
+  ['liveMode', STRIPE_LIVE_MODE],
   ['inbox', STRIPE_EVENT_INBOX],
   ['signature', STRIPE_SIGNATURE],
   ['reader', STRIPE_INTENT_READER],
@@ -398,6 +403,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(SyncPayoutSchedules),
     useCaseProvider(EnqueueFeeRead),
     useCaseProvider(ReadFees),
+    useCaseProvider(ReconcileCardPayments),
     useCaseProvider(BackfillFees),
     useCaseProvider(OrderFeeFactsQuery),
     useCaseProvider(OrderDisputeFactsQuery),
@@ -599,19 +605,28 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     },
     registerJobsFrom(
       'payments',
-      [ApplyStripeEvents, SyncPayoutSchedules, ResolveTransfers, ReadFees, BackfillFees],
+      [
+        ApplyStripeEvents,
+        SyncPayoutSchedules,
+        ResolveTransfers,
+        ReadFees,
+        BackfillFees,
+        ReconcileCardPayments,
+      ],
       (
         apply: ApplyStripeEvents,
         sync: SyncPayoutSchedules,
         resolve: ResolveTransfers,
         readFees: ReadFees,
         backfill: BackfillFees,
+        reconcile: ReconcileCardPayments,
       ) => [
         applyStripeEventsJob(apply),
         syncPayoutSchedulesJob(sync),
         resolveTransfersJob(resolve),
         readFeesJob(readFees),
         backfillFeesJob(backfill),
+        reconcileCardPaymentsJob(reconcile),
       ],
     ),
     registerSubscriptionsFrom('payments', [EnqueueFeeRead], (enqueue: EnqueueFeeRead) =>

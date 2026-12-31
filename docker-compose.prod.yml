@@ -25,6 +25,7 @@
 #   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate pull
 #   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
+# Automatic backups are in a file of their own and off without it: docker-compose.backup.yml.
 # Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
 # restarting the app containers.
 name: mondapac-staging
@@ -144,6 +145,8 @@ services:
       - CLAMD_PORT=3310
       - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
       - OBJECT_STORE_S3_REGION=${OBJECT_STORE_S3_REGION:-ap-southeast-2}
+      # The server's own secret, from which each module derives its keys (ADR-0084).
+      - STACK_SECRET=${STACK_SECRET:?set in .env.production}
       # AWS KMS wraps subject keys (docs/security/runbooks/subject-keys-kms.md); credentials come
       # ONLY from the EC2 instance role (IMDS hop limit 2) — never set an AWS_* env var here, the
       # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.
@@ -167,9 +170,11 @@ services:
       - EDGE_CIDRS=172.30.10.10/32
       - EDGE_CLIENT_ADDRESS_HEADER=x-edge-client-address
       # Stripe, Amazon SES and the other optional services: left out of the container while unset.
+      - STRIPE_MODE
       - STRIPE_SECRET_KEY
       - STRIPE_ACCOUNT_ID
       - STRIPE_TEST_PUBLISHABLE_KEY
+      - STRIPE_LIVE_PUBLISHABLE_KEY
       - STRIPE_PAYMENT_METHOD_CONFIGURATION
       - STRIPE_WEBHOOK_SECRET
       - STRIPE_CONNECT_WEBHOOK_SECRET
@@ -306,7 +311,9 @@ services:
       # The admin origin that may frame the page editor's preview (apps/web/.env.example).
       PAGE_PREVIEW_FRAME_ORIGINS: AU=https://${ADMIN_DOMAIN:?set in .env.production}
       STOREFRONT_INDEXING: ${STOREFRONT_INDEXING:-off}
+      STRIPE_MODE: ${STRIPE_MODE:-test}
       STRIPE_TEST_PUBLISHABLE_KEY: ${STRIPE_TEST_PUBLISHABLE_KEY:-}
+      STRIPE_LIVE_PUBLISHABLE_KEY: ${STRIPE_LIVE_PUBLISHABLE_KEY:-}
       STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION:-}
     healthcheck:
       test:
@@ -359,6 +366,9 @@ services:
       SELLER_DOMAIN: ${SELLER_DOMAIN:?set in .env.production}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set in .env.production}
       API_DOMAIN: ${API_DOMAIN:?set in .env.production}
+      SITE_GATE: ${SITE_GATE:-off}
+      SITE_GATE_USER: ${SITE_GATE_USER:-}
+      SITE_GATE_PASSWORD_HASH: ${SITE_GATE_PASSWORD_HASH:-}
     volumes:
       - type: bind
         source: ./scripts/deploy/Caddyfile
@@ -386,6 +396,8 @@ networks:
           ip_range: 172.30.20.128/25
 
 volumes:
+  # A restore fills a new volume and leaves this one alone (docker-compose.backup.yml).
   postgres-data:
+    name: ${POSTGRES_DATA_VOLUME:-mondapac-staging_postgres-data}
   clamav-data:
   proxy-data:
