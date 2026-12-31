@@ -169,6 +169,39 @@ describe('Scheduler.start and stop', () => {
     jest.useRealTimers();
   });
 
+  it('alerts a job whose lock somebody else keeps: after 3 hourly skips, then at each doubling', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { scheduler, lock } = setup(() => Promise.resolve());
+    const starved = () =>
+      errors.mock.calls.filter(([line]) => (line as { msg: string }).msg === 'job.starved').length;
+    lock.held.add(jobLockKey(NAME));
+    const instance = scheduler();
+    instance.start();
+
+    await jest.advanceTimersByTimeAsync(3_600_000);
+    expect(starved()).toBe(0);
+    await jest.advanceTimersByTimeAsync(3_600_000);
+    expect(errors).toHaveBeenCalledWith({
+      msg: 'job.starved',
+      alert: true,
+      job: NAME,
+      skipped: 3,
+    });
+    await jest.advanceTimersByTimeAsync(3 * 3_600_000);
+    expect(starved()).toBe(2);
+
+    // One run that gets the lock starts the count again.
+    lock.held.clear();
+    await jest.advanceTimersByTimeAsync(3_600_000);
+    lock.held.add(jobLockKey(NAME));
+    await jest.advanceTimersByTimeAsync(2 * 3_600_000);
+    expect(starved()).toBe(2);
+    await jest.advanceTimersByTimeAsync(3_600_000);
+    expect(starved()).toBe(3);
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
   it('starts nothing on construction; ticks first after the jittered part, then every interval', async () => {
     const run = jest.fn(() => Promise.resolve());
     const { scheduler } = setup(run);

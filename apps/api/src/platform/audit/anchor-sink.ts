@@ -30,7 +30,16 @@ export interface ChainAnchor {
 export interface AnchorSink {
   checkpoint(anchor: ChainAnchor): Promise<void>;
   heartbeat(anchor: ChainAnchor): Promise<void>;
+  /**
+   * Tells the monitor outside the server that the chain was compared with all its anchors and
+   * nothing was found. Without it, whoever holds the verifier's job lock could stop the comparison
+   * in silence.
+   */
+  verified(chain: VerifiedChain): Promise<void>;
 }
+
+/** A chain that a full verification found clean, up to `chainSeq`. */
+export type VerifiedChain = Pick<ChainAnchor, 'marketId' | 'epoch' | 'chainSeq' | 'at'>;
 
 /** Nest token of the {@link AnchorSink}. */
 export const ANCHOR_SINK = Symbol('ANCHOR_SINK');
@@ -113,6 +122,11 @@ export class LogAnchorSink implements AnchorSink {
 
   heartbeat(anchor: ChainAnchor): Promise<void> {
     this.logger.log({ msg: 'audit.heartbeat', ...lineOf(anchor) });
+    return Promise.resolve();
+  }
+
+  /** Never called: nothing can be compared with log lines. */
+  verified(): Promise<void> {
     return Promise.resolve();
   }
 }

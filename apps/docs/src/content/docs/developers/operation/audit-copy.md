@@ -23,7 +23,7 @@ Every row of the audit log has a seal over the rows before it, so a changed row 
 - **The worker puts the newest seal of each Market into a bucket** outside the server: once a day in any case, and within an hour after a change. Such a copy is a position, a time and a hash. It has no content of the audit log.
 - **Nobody can change or delete a copy** for seven years, not even the owner of the AWS account.
 - **Every hour the check compares** the database with the copies of the last days, and once a day with all of them. A difference is `audit.anchor.mismatch` in the log. Treat it as an incident.
-- **An alarm outside the server waits for silence.** When a Market has had no copy for more than 25 hours, two people get an email. It also rings when the worker is off, or when somebody on the server stops the copying quietly.
+- **An alarm outside the server waits for silence.** Two people get an email when a Market has had no copy for more than 25 hours, or no full check without a finding for more than 28. So it also rings when the worker is off, or when somebody on the server stops the copying or the checking quietly.
 
 What changed after the last copy, at most about an hour, has no proof from outside.
 
@@ -46,7 +46,7 @@ After the start the log of the worker has `audit.anchor.store`. Without this lin
 | Word | It means |
 | --- | --- |
 | `audit.anchor.read` | A comparison read the copies: how many, and in how many milliseconds |
-| `audit.anchor.failed` | The bucket cannot be written or read. Once when it starts, then once a day |
+| `audit.anchor.failed` | The bucket cannot be written or read. For writing once when it starts, then once a day; the check says it each hour |
 | `audit.anchor.retry` | A further try in the same outage |
 | `audit.anchor.recovered` | The outage is over |
 | `audit.anchor.mismatch` | The database and a copy differ, or something else lies in the bucket |

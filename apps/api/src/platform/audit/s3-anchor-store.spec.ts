@@ -155,6 +155,25 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       });
     });
 
+    it('a clean full verification under its hour, once', async () => {
+      const chain = {
+        marketId,
+        epoch: 1,
+        chainSeq: 3n,
+        at: Temporal.Instant.from('2026-10-08T06:12:00Z'),
+      };
+      await sink.verified(chain);
+      await sink.verified({ ...chain, at: chain.at.add({ minutes: 9 }) });
+      expect(bucket.versions.map(({ key }) => key)).toEqual([
+        `audit-anchors/${marketId}/verified/2026-10-08T06`,
+      ]);
+      expect(JSON.parse(bucket.versions[0]!.body)).toMatchObject({
+        kind: 'verified',
+        marketId,
+        chainSeq: '3',
+      });
+    });
+
     it('takes the same checkpoint sent again as stored, also at another time', async () => {
       await sink.checkpoint(anchorAt(3n));
       await sink.checkpoint(anchorAt(3n, { at: NOW.add({ seconds: 5 }) }));

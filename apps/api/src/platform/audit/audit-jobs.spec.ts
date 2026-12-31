@@ -1,5 +1,7 @@
+import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import { RecordingAnchor } from '../../../test/support/in-memory-audit-chain';
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import type { JobContext } from '../scheduler/job-registry';
@@ -33,7 +35,11 @@ describe('the audit jobs', () => {
       modes.push([context.market.marketId, mode]);
       return Promise.resolve({ complete: true });
     });
-    const job = auditVerifyJob({ verify } as unknown as AuditVerifier, clock);
+    const job = auditVerifyJob(
+      { verify } as unknown as AuditVerifier,
+      clock,
+      new RecordingAnchor(),
+    );
     expect(job.name).toBe(AUDIT_VERIFY_JOB);
     expect(job.every.total('hours')).toBe(1);
 
@@ -68,7 +74,11 @@ describe('the audit jobs', () => {
         modes.push(mode);
         return Promise.resolve({ complete: true });
       });
-    const job = auditVerifyJob({ verify } as unknown as AuditVerifier, clock);
+    const job = auditVerifyJob(
+      { verify } as unknown as AuditVerifier,
+      clock,
+      new RecordingAnchor(),
+    );
 
     await expect(job.run(jobContextOf('AU'))).rejects.toThrow('database gone');
     await job.run(jobContextOf('AU'));
@@ -88,7 +98,11 @@ describe('the audit jobs', () => {
         modes.push(mode);
         return Promise.resolve({ complete: true });
       });
-    const job = auditVerifyJob({ verify } as unknown as AuditVerifier, clock);
+    const job = auditVerifyJob(
+      { verify } as unknown as AuditVerifier,
+      clock,
+      new RecordingAnchor(),
+    );
 
     await job.run(jobContextOf('AU'));
     clock.advance(Temporal.Duration.from({ hours: 1 }));
@@ -97,5 +111,59 @@ describe('the audit jobs', () => {
     await job.run(jobContextOf('AU'));
 
     expect(modes).toEqual(['full', 'full', 'incremental']);
+  });
+
+  describe('after a full verification', () => {
+    const clean = {
+      complete: true,
+      outsideCopy: 'read',
+      epoch: 1,
+      pinnedHead: 7n,
+      findings: [] as unknown[],
+    };
+    const setUp = (report: object) => {
+      const clock = new FixedClock(START);
+      const anchor = new RecordingAnchor();
+      const verify = jest.fn().mockResolvedValue({ ...clean, ...report });
+      const job = auditVerifyJob({ verify } as unknown as AuditVerifier, clock, anchor);
+      return { clock, anchor, verify, job };
+    };
+
+    it('tells the outside copy that the whole chain was compared and is clean, once a day', async () => {
+      const { clock, anchor, job } = setUp({});
+      await job.run(jobContextOf('AU'));
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await job.run(jobContextOf('AU'));
+      expect(anchor.verifiedChains).toEqual([
+        { marketId: 'AU', epoch: 1, chainSeq: 7n, at: START },
+      ]);
+    });
+
+    it.each([
+      ['a finding', { findings: [{}] }],
+      ['no outside copy', { outsideCopy: 'not-set-up' }],
+      ['a copy that was not read to the end', { complete: false, outsideCopy: 'incomplete' }],
+      ['an empty chain', { pinnedHead: null }],
+    ])('says nothing with %s', async (_what, report) => {
+      const { anchor, job } = setUp(report);
+      await job.run(jobContextOf('AU'));
+      expect(anchor.verifiedChains).toEqual([]);
+    });
+
+    it('alerts and verifies fully again when that cannot be sent', async () => {
+      const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+      const { clock, anchor, verify, job } = setUp({});
+      anchor.down = true;
+      await job.run(jobContextOf('AU'));
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'audit.anchor.failed', anchor: 'verified' }),
+      );
+      anchor.down = false;
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await job.run(jobContextOf('AU'));
+      expect(verify.mock.calls.map(([, mode]: unknown[]) => mode)).toEqual(['full', 'full']);
+      expect(anchor.verifiedChains).toHaveLength(1);
+      errors.mockRestore();
+    });
   });
 });

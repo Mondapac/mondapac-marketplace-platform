@@ -67,10 +67,10 @@ import { AuditAnchors } from './audit-anchors';
     },
     registerJobsFrom(
       'platform',
-      [AuditSealer, AuditVerifier, CLOCK],
-      (sealer: AuditSealer, verifier: AuditVerifier, clock: Clock) => [
+      [AuditSealer, AuditVerifier, CLOCK, ANCHOR_SINK],
+      (sealer: AuditSealer, verifier: AuditVerifier, clock: Clock, anchors: AnchorSink) => [
         auditSealJob(sealer),
-        auditVerifyJob(verifier, clock),
+        auditVerifyJob(verifier, clock, anchors),
       ],
     ),
   ],

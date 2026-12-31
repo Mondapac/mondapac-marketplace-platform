@@ -35,7 +35,7 @@ Parameters:
 Resources:
   Bucket:
     Type: AWS::S3::Bucket
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       BucketName: !Ref BucketName
@@ -64,7 +64,7 @@ Resources:
   # Each condition with StringNotEquals also asks that the header is there: a request without it is fine.
   BucketRules:
     Type: AWS::S3::BucketPolicy
-    DeletionPolicy: Retain
+    DeletionPolicy: RetainExceptOnCreate
     UpdateReplacePolicy: Retain
     Properties:
       Bucket: !Ref Bucket
@@ -181,7 +181,9 @@ Resources:
             Statement:
               - Effect: Allow
                 Action: 's3:GetObject'
-                Resource: !Sub '${Bucket.Arn}/audit-anchors/*/heartbeat/*'
+                Resource:
+                  - !Sub '${Bucket.Arn}/audit-anchors/*/heartbeat/*'
+                  - !Sub '${Bucket.Arn}/audit-anchors/*/verified/*'
               # Without it S3 answers "forbidden" and not "not found" for a heartbeat that is missing.
               - Effect: Allow
                 Action: 's3:ListBucket'
@@ -190,9 +192,10 @@ Resources:
                 Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
                 Resource: !GetAtt MonitorLog.Arn
 
-  # Says "audit-anchor.fresh" while every Market has a heartbeat of the last 25 hours. The worker writes one
-  # a day, so this also shows a worker that stopped, a chain that is stopped, and a sealer whose job lock
-  # somebody else holds: such a run is skipped without an alert on the server.
+  # Says "audit-anchor.fresh" while every Market has a heartbeat of the last 25 hours, and a full verification
+  # without a finding ("verified") of the last 28. The worker writes each once a day, so this also shows a
+  # worker that stopped, a chain that is stopped, an open finding, and a sealer or a verifier whose job lock
+  # somebody else holds.
   Monitor:
     Type: AWS::Lambda::Function
     Properties:
@@ -214,13 +217,18 @@ Resources:
           const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
 
           const HOUR = 60 * 60 * 1000;
-          const MAX_AGE = 25 * HOUR;
           const MAX_BYTES = 1024;
+          // One object a day of each kind. The full verification runs every 24 to 25 hours, and up to
+          // an hour later after a restart or a failed run.
+          const KINDS = [
+            { kind: 'heartbeat', maxAge: 25 * HOUR, step: 24 * HOUR, name: (iso) => iso.slice(0, 10), start: 'T00:00:00Z' },
+            { kind: 'verified', maxAge: 28 * HOUR, step: HOUR, name: (iso) => iso.slice(0, 13), start: ':00:00Z' },
+          ];
           const s3 = new S3Client({ maxAttempts: 3 });
 
-          /** When the heartbeat of a date was written, by the clock of S3; null when there is none. */
-          async function writtenAt(marketId, date) {
-            const Key = `audit-anchors/${marketId}/heartbeat/${date}`;
+          /** When the object of this kind and name was written, by the clock of S3; null when there is none. */
+          async function writtenAt(marketId, kind, name, start) {
+            const Key = `audit-anchors/${marketId}/${kind}/${name}`;
             let object;
             try {
               object = await s3.send(new GetObjectCommand({ Bucket: process.env.BUCKET, Key }));
@@ -229,27 +237,36 @@ Resources:
               throw error;
             }
             const written = object.LastModified.getTime();
-            const start = Date.parse(`${date}T00:00:00Z`);
-            // One planted before its day is not a sign of life.
+            // One planted before its time is not a sign of life.
             if (written < start - HOUR || object.ContentLength > MAX_BYTES) {
               object.Body.destroy();
               return null;
             }
             try {
               const anchor = JSON.parse(await object.Body.transformToString());
-              return anchor.kind === 'heartbeat' && anchor.marketId === marketId ? written : null;
+              return anchor.kind === kind && anchor.marketId === marketId ? written : null;
             } catch {
               return null;
             }
           }
 
-          exports.handler = async () => {
+          /** Whether a Market has an object of this kind that is young enough; the newest names first. */
+          async function isFresh(marketId, { kind, maxAge, step, name, start }) {
             const now = Date.now();
-            const dates = [now, now - 24 * HOUR].map((at) => new Date(at).toISOString().slice(0, 10));
+            for (let at = now; at > now - maxAge - step; at -= step) {
+              const its = name(new Date(at).toISOString());
+              const written = await writtenAt(marketId, kind, its, Date.parse(its + start));
+              if (written !== null && now - written <= maxAge) return true;
+            }
+            return false;
+          }
+
+          exports.handler = async () => {
             const late = [];
             for (const marketId of process.env.MARKETS.split(',')) {
-              const written = await Promise.all(dates.map((date) => writtenAt(marketId, date)));
-              if (!written.some((at) => at !== null && now - at <= MAX_AGE)) late.push(marketId);
+              for (const kind of KINDS) {
+                if (!(await isFresh(marketId, kind))) late.push(`${marketId}:${kind.kind}`);
+              }
             }
             // The alarm counts this line. A late Market, an error and a monitor that stopped all leave it out.
             console.log(late.length === 0 ? 'audit-anchor.fresh' : `audit-anchor.late ${late.join(',')}`);
@@ -275,20 +292,25 @@ Resources:
       LogGroupName: !Ref MonitorLog
       FilterPattern: '"audit-anchor.fresh"'
       MetricTransformations:
-        - { MetricNamespace: !Ref 'AWS::StackName', MetricName: AuditAnchorFresh, MetricValue: '1' }
+        # 0 when the monitor ran and did not say "fresh", so the alarm sees a value and not only a gap.
+        - MetricNamespace: !Ref 'AWS::StackName'
+          MetricName: AuditAnchorFresh
+          MetricValue: '1'
+          DefaultValue: 0
 
   NoFreshAnchor:
     Type: AWS::CloudWatch::Alarm
     Properties:
       AlarmName: !Sub '${AWS::StackName}-no-fresh-anchor'
       AlarmDescription: >-
-        A Market has had no copy of its audit log for more than 25 hours, or the monitor stopped. Follow
+        A Market has no recent copy or no recent clean check of its audit log, or the monitor stopped. Follow
         docs/security/runbooks/audit-anchor.md, "When the alarm comes".
       Namespace: !Ref 'AWS::StackName'
       MetricName: AuditAnchorFresh
       Statistic: Sum
-      Period: 3600
-      EvaluationPeriods: 1
+      Period: 900
+      EvaluationPeriods: 4
+      DatapointsToAlarm: 4
       Threshold: 1
       ComparisonOperator: LessThanThreshold
       # No line at all, because the monitor stopped, is an alarm too.

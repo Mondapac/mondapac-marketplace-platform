@@ -49,13 +49,14 @@ Example: a seller reports an error at 10:42.
 | In the log | It means |
 | --- | --- |
 | `job.failed` | A timed job ended with an error. It runs again by itself; often is bad |
+| `job.starved` | A timed job was skipped many times in a row, because another process holds its lock. With one worker this must not happen. For a job of the audit log treat it as an incident |
 | `outbox.lagging` | Events wait too long. The worker is slow or away |
 | `event-delivery.dead` | An event was given up after many tries. Somebody must look |
 | `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
 | `connections.not-opened` | A saved key cannot be read |
 | `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
 
-`audit.anchor.failed` is the one of these that is no finding: the copy outside the server could not be written or read. It comes once per outage, not each minute.
+`audit.anchor.failed` is the one of these that is no finding: the copy outside the server could not be written or read. It does not come each minute: once per outage for writing, once an hour for the check.
 
 ## The alerts in the panel
 
@@ -78,7 +79,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
   exec api node dist/audit-verify.js --market AU --full
 ```
 
-When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`. Only the worker can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good, `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
+When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`. Only the worker can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good (`recent` without `--full`), `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
 
 `0` means that everything is in order, `2` that something was found, `3` that the check did not finish (it ran out of time, or a part of it could not be read). `1` means that the command itself was wrong. It only reads.
 

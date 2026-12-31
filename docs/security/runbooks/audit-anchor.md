@@ -13,21 +13,27 @@ Due before the real start (version 1), and for every other environment ADR-0032 
 
 ## 1. Before anything is made
 
-- [ ] The project owner approved the price in writing. Our estimate: under 1 USD a month. Most of it is the daily
-      reading of all copies, which grows over 7 years; the monitor, the alarm and the emails are inside the free amounts.
+- [ ] The project owner approved the price in writing. Our estimate for one Market: some cents a month in the first years, about
+      1 USD a month in year 7. Most of it is the daily reading of all copies, which grows; each start of the worker reads them
+      once more. The monitor, the alarm and the emails are inside the free amounts.
 - [ ] The project owner approved the **7 years** once more, by name. The bucket is in compliance mode: AWS itself cannot
       shorten it. Only closing the whole AWS account ends it earlier.
 - [ ] The server has a fixed address (Elastic IP), and its network has no S3 gateway endpoint: through one, S3 does
       not see that address.
+- [ ] The server runs a release with this feature, its `docker-compose.prod.yml` included. An older file does not pass the
+      settings on, without a word.
 - [ ] Two people get the alarm. Neither may be only somebody who can write to the database (platform-audit.md, Q7).
 
 ## 2. The account
 
 1. Make a **new AWS account**, with its own root email and MFA. Nobody who runs the server or the database gets
    access to it. Never use the account of the server.
-2. In Billing, make a budget of 5 USD a month with an email at 100%. A stolen write key can delete nothing, but it can
+2. Choose the **paid plan**. An account on the free plan closes by itself after six months, and the copies go with it. Use a
+   payment card that will be renewed, and a root mailbox that two people can read.
+3. In Billing, make a budget of 5 USD a month with an email at 100%. A stolen write key can delete nothing, but it can
    fill the bucket with objects that stay for 7 years; the budget is what tells you.
-3. Region `ap-southeast-2`.
+4. Make no access key for the root user. Run the commands of section 3 in **CloudShell**, in the console of the new account, in
+   the region `ap-southeast-2`.
 
 ## 3. The trial stack, then the real one
 
@@ -35,21 +41,45 @@ Do sections 3 to 5 twice. First with the stack name `audit-anchor-trial`, a buck
 `RetentionDays=1`. When every check of section 5 is ticked, again with `audit-anchor`, the real bucket name and
 `RetentionDays=2557`. Never point a server with real data at the trial bucket.
 
+Upload `scripts/deploy/audit-anchor.template.yaml` to CloudShell. The first command must answer the number of the **new**
+account; if not, stop.
+
 ```bash
-aws cloudformation deploy --region ap-southeast-2 --stack-name audit-anchor-trial \
-  --template-file scripts/deploy/audit-anchor.template.yaml --capabilities CAPABILITY_NAMED_IAM \
+aws sts get-caller-identity --query Account
+aws cloudformation deploy --stack-name audit-anchor-trial \
+  --template-file audit-anchor.template.yaml --capabilities CAPABILITY_NAMED_IAM \
   --parameter-overrides BucketName=<bucket> RetentionDays=1 Markets=AU \
     ServerAddress=<server ip> FirstEmail=<email> SecondEmail=<email>
 ```
 
-Both people confirm the email that AWS sends. The first alarm email comes within about an hour, because there is no copy
-yet. That is right.
+When it fails: read the events of the stack in the console, delete the stack, correct the value, and run it again.
 
-Then make one access key for each of the two users the stack names (`...-write`, `...-read`), in the console
-under IAM. Put them straight into the password store.
+**The two emails.** AWS sends each person a link to confirm. Do not click it: such a subscription can be ended by anybody who gets
+a forwarded alarm. Each person sends you the part after `Token=` in the link, and you run, for each:
 
-The stack leaves the bucket and its policy in place when it is deleted. The trial bucket can be emptied after its one day:
-delete the bucket policy first.
+```bash
+aws sns confirm-subscription --topic-arn <topic> --token <token> --authenticate-on-unsubscribe true
+```
+
+Then ring the alarm once by hand. Both people must get both emails:
+
+```bash
+aws cloudwatch set-alarm-state --alarm-name <stack>-no-fresh-anchor --state-value OK --state-reason test
+aws cloudwatch set-alarm-state --alarm-name <stack>-no-fresh-anchor --state-value ALARM --state-reason test
+```
+
+**The two keys.** Make one access key for each user the stack names (`...-write`, `...-read`), in the console under IAM. Put
+them straight into the password store.
+
+**To change a value later,** give only that one; the others stay. Never repeat the whole first command:
+
+```bash
+aws cloudformation deploy --stack-name audit-anchor --template-file audit-anchor.template.yaml \
+  --capabilities CAPABILITY_NAMED_IAM --parameter-overrides ServerAddress=<new ip>
+```
+
+**To remove a stack:** delete the access keys of both users, then the stack. The bucket stays, with its policy. The bucket of the
+trial can go too, one day after its last copy: delete its policy, empty it, delete it.
 
 ## 4. On the server
 
@@ -64,49 +94,81 @@ AUDIT_ANCHOR_READ_ACCESS_KEY_ID=
 AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY=
 ```
 
-Start the worker again: `docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build worker`.
-Its log says `audit.anchor.store`; without that line the copy is off. Only the worker gets these keys; the API refuses to start with
-one of them.
+In the commands below, `dc` stands for `docker compose --env-file .env.production -f docker-compose.prod.yml` (with the backup
+file too, where the backups are on). Start the worker again and look at it:
 
-Limit: the API and the worker run on one host. Whoever has root there can read both keys. They can add objects and stop
-the copying, which the monitor shows. They cannot change or delete a copy.
+```bash
+dc up -d --no-build worker
+dc ps worker
+dc logs --since 5m worker | grep -e audit.anchor -e AUDIT_ANCHOR
+```
+
+`audit.anchor.store` in the log: the copy is on. The worker starts again and again, and the log names a line with
+`AUDIT_ANCHOR_`: one of the six is wrong or missing. **Take all six out and run `up` again**, because without the worker no
+email, no event and no timed job runs. Then look for the fault in peace.
+
+Only the worker gets these keys; the API refuses to start with one of them.
+
+Limit: the API and the worker run on one host. Whoever has root there can read both keys. They can add objects, also false signs
+of life for the monitor. They cannot change or delete a copy.
 
 ## 5. Checks on the real bucket
 
 The tests use a stand-in, and it cannot prove these. Tick each one on the trial stack, and those marked (real) again on
-the real one. Write down the date and who did it. `W` is the write key and `R` the read key, used **from the server**;
-`A` is an administrator of the anchor account.
+the real one. Write down the date and who did it. `A` is an administrator of the anchor account, in CloudShell. `W` is the write key
+and `R` the read key, used **from the server**: there, run the AWS CLI in a container and type the keys in, so that they are not in
+the history of the shell:
 
-- [ ] (real) The object `audit-anchors/<market>/heartbeat/<date>` is there within a minute of the start, and after the next change
-      in the panel (plus 5 minutes) one under `audit-anchors/<market>/1/`.
-- [ ] (real) `A`: `aws s3api get-object-retention` on it says `COMPLIANCE` and the right day.
-- [ ] `A`: deleting that version is refused, also with `--bypass-governance-retention`.
-- [ ] `W`: `aws s3api put-object` on the same key is refused without `--if-none-match '*'` (403) and with it (412).
-- [ ] `W`: on a new key under `audit-anchors/trial/`, with `--if-none-match '*'`, a put with
-      `--storage-class GLACIER`, with `--server-side-encryption aws:kms`, and with `--sse-customer-algorithm AES256` and a key is
-      refused each time (403). The same put with none of them succeeds.
+```bash
+read -rs AWS_ACCESS_KEY_ID; read -rs AWS_SECRET_ACCESS_KEY; export AWS_ACCESS_KEY_ID AWS_SECRET_ACCESS_KEY
+echo '{}' > /tmp/x.json; openssl rand -out /tmp/k 32
+s3api() { docker run --rm -v /tmp/x.json:/x.json -v /tmp/k:/k -e AWS_ACCESS_KEY_ID -e AWS_SECRET_ACCESS_KEY \
+  -e AWS_REGION=ap-southeast-2 public.ecr.aws/aws-cli/aws-cli s3api "$@"; }
+s3api put-object --bucket <bucket> --key audit-anchors/trial/1 --body /x.json --if-none-match '*'
+```
+
+Close this shell at the end.
+
+- [ ] (real) The account is on the paid plan.
+- [ ] (real) The object `audit-anchors/<market>/heartbeat/<date>` is there within a minute of the start, and so is one under
+      `audit-anchors/<market>/1/`. Within about an hour there is one under `audit-anchors/<market>/verified/`.
+- [ ] (real) `A`: `aws s3api get-object-retention` on the first one says `COMPLIANCE` and the right day.
+- [ ] `A`: delete the policy of the bucket for a moment, else the policy refuses and proves nothing about the lock. Then
+      `aws s3api delete-object --version-id ...` on the heartbeat is refused, with and without
+      `--bypass-governance-retention`, and so is `put-object-retention` with an earlier day. Put the policy back (the text of it
+      from `aws s3api get-bucket-policy`, saved before) and compare.
+- [ ] `W`: the put above succeeds once. The second time it answers 412, and without `--if-none-match` 403.
+- [ ] `W`: on the new key `audit-anchors/trial/2`, with `--if-none-match '*'`, each of these is refused (403):
+      `--storage-class GLACIER`; `--server-side-encryption aws:kms`; `--sse-customer-algorithm AES256 --sse-customer-key fileb:///k`.
 - [ ] `W` cannot get, list or delete. `R` cannot put or delete.
 - [ ] `W` and `R` are refused from another address than the server's.
 - [ ] (real) The key pair of the server's own role or files is refused on this bucket.
-- [ ] (real) `docker compose ... exec worker node dist/audit-verify.js --market AU --full` answers `"outsideCopy":"read"`
-      and ends with `0`.
-- [ ] (real) Measure: the line `audit.anchor.read` with `"scope":"all"` in the log of the worker has `versions` and `ms`. The reading
-      must end within 180 000 ms after 7 years, about 64 000 copies of one Market: with some thousands of objects under a
-      Market code that is not used, more than 360 versions a second is enough. Note the number here.
-- [ ] (real) The email "OK" of the alarm came.
-- [ ] Stop the worker over one midnight UTC. The alarm comes between 01:00 and about 02:15 UTC. Start it again: "OK" comes.
-- [ ] Disable the rule of the monitor (EventBridge). The alarm comes within about an hour: a monitor that stopped is
-      an alarm too. Enable it again.
-- [ ] Hold the job lock of the sealer, as a taken-over API could, over one midnight UTC. The alarm comes, although the server
-      logs no error. In one session of `psql`, as the superuser: `BEGIN; SELECT pg_advisory_xact_lock(-1898058480644453056);`
-      and leave it open. This number is the lock of the job `platform.audit-seal` (`jobLockKey` in the code).
+- [ ] (real) `dc exec worker node dist/audit-verify.js --market AU --full` ends with `0`. Its answer has
+      `"outsideCopy":"read"`, `anchorsRead` above 0, and `newestAnchor` at or just below `pinnedHead`.
+- [ ] Measure: put 1 000 objects under `audit-anchors/AU/1/`, with the keys `9000000000000000001` and on, and run that command
+      again. It ends with `2`, because they are not the sealer's. In its output, `audit.anchor.read` has `versions` and
+      `ms`. More than 360 versions a second is enough to read 7 years of one Market (about 64 000) in one run of 3 minutes;
+      with less, a full check takes two or more hours, one part each hour. Note the number here.
+- [ ] (real) The email "OK" of the alarm came, to both people, within about 2 hours of the start of the worker.
+- [ ] Disable the rule of the monitor (EventBridge). The alarm comes within about 2 hours: a monitor that stopped is
+      an alarm too. Enable it again. Note the time it took.
+- [ ] Stop the worker when it has run over one midnight UTC. The alarm comes about an hour after the heartbeat is 25 hours old,
+      so at about 02:00 UTC the next day. Start it again: "OK" comes.
+- [ ] Hold the lock of the **sealer**, as a taken-over API could, from before one midnight UTC. In one session of `psql`, as the
+      superuser: `BEGIN; SELECT pg_advisory_xact_lock(-1898058480644453056);` and leave it open. The log of the worker has
+      `job.starved` after 15 minutes, and the alarm comes as above.
+- [ ] The same with the lock of the **verifier**, `-4695542868400013594`: `job.starved` after about 3 hours, and the alarm about
+      an hour after the last `verified` object is 28 hours old.
+
+These numbers are the locks of the jobs `platform.audit-seal` and `platform.audit-verify` (`jobLockKey` in the code).
 
 ## 6. When the alarm comes
 
-A Market had no heartbeat for more than 25 hours, or the monitor stopped. Until you know better, treat it as an
+A Market had no heartbeat for more than 25 hours, or no full check without a finding for more than 28, or the monitor stopped. Until you know better, treat it as an
 attack: stopping the copy is the first thing somebody does who wants to rewrite the log.
 
-1. In the anchor account, read the log of the monitor. `audit-anchor.late AU` names the Market. An error, or no line at
+1. In the anchor account, read the log of the monitor. `audit-anchor.late AU:heartbeat` names the Market
+   and what is missing: `heartbeat` is the sealer's, `verified` the verifier's. An error, or no line at
    all: the monitor itself is broken; look at the function and its rule.
 2. On the server, is the worker running? `worker.heartbeat` comes each minute.
 3. In its log, look for these words:
@@ -117,25 +179,29 @@ attack: stopping the copy is the first thing somebody does who wants to rewrite 
    | `audit.anchor.mismatch` | Another object is where the copy belongs. An attack until proven otherwise |
    | `audit.chain.broken`, `audit.seal.watermark-future` | The sealer stopped on purpose, because the chain is damaged |
    | `audit.seal.failed`, `audit.seal.stalled` | The sealer runs but cannot write |
+   | `audit.verify.incomplete` | The check did not get to its end, so there is no `verified` |
+   | Any other `audit.` with `"alert":true` | The check found something. Section 7, and [incident-response.md](../incident-response.md) |
+   | `job.starved` with `platform.audit-seal` or `platform.audit-verify` | Somebody else holds the lock of this job: step 4 |
 
-4. Nothing of this? Then somebody else may hold the lock of the sealer: each run is skipped, without an error. Look, as the
+4. Nothing of this? Or `job.starved`? Then somebody else may hold the lock of one of the two jobs: each of its runs is skipped. Look, as the
    superuser of the database, a few times:
 
    ```sql
-   SELECT a.usename, a.client_addr, a.pid, a.xact_start, a.query
+   SELECT l.classid, a.usename, a.client_addr, a.pid, a.xact_start, a.query
      FROM pg_locks l JOIN pg_stat_activity a USING (pid)
     WHERE l.locktype = 'advisory' AND l.granted
-      AND l.classid = 3853041118 AND l.objid = 1111821632;
+      AND (l.classid, l.objid) IN ((3853041118, 1111821632),   -- the sealer
+                                   (3201701027, 2774925030));  -- the verifier
    ```
 
-   The worker (`mondapac_worker_login`) holds this lock for seconds, at most one minute. Any other login that holds it,
+   The worker (`mondapac_worker_login`) holds the first for seconds, at most one minute, and the second for at most 10 minutes. Any other login that holds it,
    above all `mondapac_api`, or the worker for longer, is a break-in: save this answer, then follow
    [incident-response.md](../incident-response.md) as S1. Only then end the session with `pg_terminate_backend(<pid>)`.
 5. When it is solved, run `audit-verify --full` as in section 5. The gap stays a gap: changes made in it before the next copy
    have no proof from outside. Write the first and last time of it into the incident log.
 
-`audit.anchor.failed` comes once when an outage starts and once a day while it lasts, not each minute. In between the log has
-`audit.anchor.retry`, and at the end `audit.anchor.recovered`.
+`audit.anchor.failed` of the sealer comes once when an outage starts and once a day while it lasts, not each minute. In between the log has
+`audit.anchor.retry`, and at the end `audit.anchor.recovered`. With `"anchor":"read"` or `"anchor":"verified"` it is the check's, which runs once an hour and says so each time.
 
 ## 7. A finding against the copy
 
@@ -159,15 +225,18 @@ the real heartbeat of that day is refused (`audit.anchor.mismatch`) and the alar
 abused, list `audit-anchors/<market>/heartbeat/` with `A`. If there are dates after today, or the flood of section 7 is in the
 way, make a **new bucket**: the same template with a new stack name and bucket name, new keys, the checks marked (real), then the six
 lines on the server. The worker puts a copy there at its start. Keep the old bucket: it is the only proof for the time
-before. Run `audit-verify --full` against it once more, with the old settings, just before the change.
+before. Run `audit-verify --full` against it once more, with the old settings, just before the change. When the new
+alarm said "OK", delete the two old keys and the old stack; its bucket stays.
 
-When the address of the server changes, update the stack with the new `ServerAddress` before the move.
+When the address of the server changes, update the stack with the new `ServerAddress` before the move (section 3).
 
 ## 9. Later
 
 - Never move these objects to an archive class; the policy of the bucket refuses such a rule. The daily check reads them all.
 - After a restore of the database, the copy is ahead of the chain. The worker stays stopped until the new epoch is open
   (platform-audit.md 9.1; the command is part of audit log PR 3.3).
-- A new Market: update the stack with the new `Markets` on the day its first change is sealed.
+- Look at the subscribers of the topic once every three months: two, both confirmed.
+- A **second Market** needs an alarm of its own first: there is one for all, and while it rings for one Market, a second one is not told
+  (FE-20261231-audit-anchor-alarm-per-market). Then update the stack with the new `Markets` on the day its first change is sealed.
 - Switching it off, by taking the six lines away, is a decision of the project owner and Ali: the alarm then rings, and ADR-0032
   forbids it once there is real data.

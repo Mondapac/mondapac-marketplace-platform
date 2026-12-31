@@ -436,6 +436,22 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(s.store.checkpoints).toHaveLength(1);
     });
 
+    it('anchors the head at once after a restart, whatever the process before it still owed', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 9 })));
+      s.clock.advance(Temporal.Duration.from({ minutes: 1 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
+
+      const restarted = new AuditSealer(s.units, s.store, s.anchor, s.clock);
+      await restarted.run(context);
+      await restarted.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
+      expect(s.store.checkpoints).toHaveLength(1);
+    });
+
     it('sends no anchor in the last 10 seconds of a run; the next run does', async () => {
       const s = setUp();
       s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));

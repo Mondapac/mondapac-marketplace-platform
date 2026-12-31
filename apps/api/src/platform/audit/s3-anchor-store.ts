@@ -15,11 +15,13 @@ import {
   dateOfKey,
   decodeAnchor,
   encodeAnchor,
+  encodeVerified,
   heartbeatKey,
   heartbeatPrefix,
   MAX_ANCHOR_BYTES,
   positionOfKey,
   utcDate,
+  verifiedKey,
   type AnchorKind,
   type AnchorRecord,
 } from './anchor-object';
@@ -32,6 +34,7 @@ import {
   type AnchorSource,
   type ChainAnchor,
   type StoredAnchor,
+  type VerifiedChain,
 } from './anchor-sink';
 import { ANCHOR_SEND_MS, KNOWN_EPOCHS, RECENT_ANCHOR_DAYS } from './audit-chain-policy';
 
@@ -130,13 +133,28 @@ export class S3AnchorSink implements AnchorSink {
     return this.put('heartbeat', anchor);
   }
 
+  /** One already there for this hour is as good; the monitor looks at what is in it. */
+  async verified(chain: VerifiedChain): Promise<void> {
+    const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
+    await this.putNew(verifiedKey(chain.marketId, chain.at), encodeVerified(chain), signal);
+  }
+
   private async put(kind: AnchorKind, anchor: ChainAnchor): Promise<void> {
     const key = anchorKey(kind, anchor);
     const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
+    if (await this.putNew(key, encodeAnchor(kind, anchor), signal)) return;
+    const { records, damaged } = await this.stored.read(anchor.marketId, key, signal);
+    if (damaged || !records.every((record) => agrees(kind, record, anchor))) {
+      throw new AnchorConflictError();
+    }
+  }
+
+  /** False when the key is taken. */
+  private async putNew(key: string, body: string, signal: AbortSignal): Promise<boolean> {
     const command = new PutObjectCommand({
       Bucket: this.bucket,
       Key: key,
-      Body: encodeAnchor(kind, anchor),
+      Body: body,
       ContentType: 'application/json',
       // S3 refuses a put into a bucket with a default retention that carries no checksum.
       ChecksumAlgorithm: 'SHA256',
@@ -144,16 +162,13 @@ export class S3AnchorSink implements AnchorSink {
     });
     try {
       await this.client.send(command, { abortSignal: signal });
-      return;
+      return true;
     } catch (error) {
       if (!(error instanceof S3ServiceException) || error.$metadata.httpStatusCode !== 412) {
         // Also a 409, a write racing this one: the sealer sends again.
         throw unavailable(error);
       }
-    }
-    const { records, damaged } = await this.stored.read(anchor.marketId, key, signal);
-    if (damaged || !records.every((record) => agrees(kind, record, anchor))) {
-      throw new AnchorConflictError();
+      return false;
     }
   }
 }

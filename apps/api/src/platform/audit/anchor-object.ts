@@ -1,11 +1,13 @@
 import { parseContentHash, Temporal } from '@mondapac/shared-kernel';
 import type { ContentHash, MarketId } from '@mondapac/shared-kernel';
-import type { ChainAnchor } from './anchor-sink';
+import type { ChainAnchor, VerifiedChain } from './anchor-sink';
 
 /**
  * The names and the content of the anchor objects (docs/design/domain/platform-audit.md 8):
  * - `audit-anchors/<market>/<epoch>/<chain_seq>`, one per checkpoint;
- * - `audit-anchors/<market>/heartbeat/<UTC date>`, one per Market and date.
+ * - `audit-anchors/<market>/heartbeat/<UTC date>`, one per Market and date;
+ * - `audit-anchors/<market>/verified/<UTC date>T<hour>`, after a full comparison without a finding.
+ *   It is no anchor and never read back here: the monitor outside the server waits for it.
  *
  * `chain_seq` has 19 digits (the length of the largest bigint), so the store lists the anchors
  * in chain order and the hourly check can start in the middle. The content is one small JSON
@@ -36,6 +38,23 @@ export function checkpointKey(marketId: MarketId, epoch: number, chainSeq: bigin
 
 export function heartbeatKey(marketId: MarketId, date: Temporal.PlainDate): string {
   return `${heartbeatPrefix(marketId)}${date.toString()}`;
+}
+
+/** Named by the hour, because the full verification of one date can end later than the next one's. */
+export function verifiedKey(marketId: MarketId, at: Temporal.Instant): string {
+  const hour = at.toZonedDateTimeISO('UTC').toPlainDateTime().toString().slice(0, 13);
+  return `audit-anchors/${marketId}/verified/${hour}`;
+}
+
+export function encodeVerified({ marketId, epoch, chainSeq, at }: VerifiedChain): string {
+  return JSON.stringify({
+    format: FORMAT,
+    kind: 'verified',
+    marketId,
+    epoch,
+    chainSeq: chainSeq.toString(),
+    at: at.toString(),
+  });
 }
 
 export function utcDate(instant: Temporal.Instant): Temporal.PlainDate {

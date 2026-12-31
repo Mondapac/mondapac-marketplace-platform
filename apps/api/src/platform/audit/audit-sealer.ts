@@ -331,15 +331,16 @@ export class AuditSealer {
     this.alertStalled(marketId, state, headSeq);
 
     // Step 5, again: rows that were followed by silence are anchored an hour after the last
-    // checkpoint, once. There is no checkpoint row, because the head did not move (F2).
+    // checkpoint, once. There is no checkpoint row, because the head did not move (F2). A process
+    // that sent none yet cannot know what the one before it still owed, so it sends the head now.
     if (
       !stopped &&
       head !== null &&
       state.unsent === null &&
-      state.checkpoint !== null &&
-      head.chainSeq > state.checkpoint.chainSeq &&
       head.chainSeq !== state.quietAnchor &&
-      Temporal.Instant.compare(started, state.checkpoint.at.add(CHECKPOINT_EVERY)) >= 0
+      (state.checkpoint === null ||
+        (head.chainSeq > state.checkpoint.chainSeq &&
+          Temporal.Instant.compare(started, state.checkpoint.at.add(CHECKPOINT_EVERY)) >= 0))
     ) {
       state.quietAnchor = head.chainSeq;
       state.unsent = head;

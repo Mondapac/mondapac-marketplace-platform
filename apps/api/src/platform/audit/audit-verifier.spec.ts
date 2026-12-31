@@ -453,6 +453,29 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       }
     });
 
+    it('says what of the outside copy it compared, and does not call an empty copy a comparison (f)', async () => {
+      const s = await sealedChain(3, [market]);
+      await expect(s.verifier.verify(context, 'full')).resolves.toMatchObject({
+        outsideCopy: 'read',
+        newestAnchor: 3n,
+      });
+      await expect(s.verifier.verify(context, 'incremental')).resolves.toMatchObject({
+        outsideCopy: 'recent',
+      });
+
+      s.anchor.checkpoints.length = 0;
+      s.anchor.heartbeats.length = 0;
+      await expect(s.verifier.verify(context, 'full')).resolves.toMatchObject({
+        outsideCopy: 'incomplete',
+        complete: false,
+        anchorsRead: 0,
+        newestAnchor: null,
+      });
+      expect(errors).toHaveBeenCalledWith(
+        expect.objectContaining({ msg: 'audit.anchor.failed', reason: 'NoAnchors' }),
+      );
+    });
+
     it('an anchor store that does not answer hides no finding, and the run is not complete (f)', async () => {
       const s = await sealedChain(3, [market]);
       s.store.rows[1] = { ...s.store.rows[1]!, after: { n: 9 } };

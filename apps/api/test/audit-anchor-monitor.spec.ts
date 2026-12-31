@@ -28,6 +28,17 @@ describe('the monitor of the outside copy', () => {
     failure = null;
   });
 
+  /** A full verification without a finding, written now: the cases below are about heartbeats. */
+  const verified = (marketId: string, writtenAt: string, name = writtenAt.slice(0, 13)) =>
+    objects.set(`audit-anchors/${marketId}/verified/${name}`, {
+      body: JSON.stringify({ kind: 'verified', marketId }),
+      written: Date.parse(writtenAt),
+    });
+  const verifiedAll = (writtenAt: string) => {
+    verified('AU', writtenAt);
+    verified('ZZ', writtenAt);
+  };
+
   const heartbeat = (marketId: string, writtenAt: string, over: Record<string, unknown> = {}) => {
     const key = `audit-anchors/${marketId}/heartbeat/${writtenAt.slice(0, 10)}`;
     objects.set(key, {
@@ -80,6 +91,7 @@ describe('the monitor of the outside copy', () => {
   it('says fresh while every Market has a heartbeat of the last 25 hours', async () => {
     heartbeat('AU', '2026-10-08T00:00:05Z');
     heartbeat('ZZ', '2026-10-08T14:00:00Z');
+    verifiedAll('2026-10-08T14:20:00Z');
     await expect(lineAt('2026-10-08T23:59:00Z')).resolves.toBe('audit-anchor.fresh');
     // The heartbeat of the new date is a few minutes away: yesterday's still counts.
     await expect(lineAt('2026-10-09T00:59:00Z')).resolves.toBe('audit-anchor.fresh');
@@ -88,14 +100,31 @@ describe('the monitor of the outside copy', () => {
   it('names a Market whose heartbeat of the new date did not come, for example behind a held sealer lock', async () => {
     heartbeat('AU', '2026-10-08T00:00:05Z');
     heartbeat('ZZ', '2026-10-08T14:00:00Z');
-    await expect(lineAt('2026-10-09T01:01:00Z')).resolves.toBe('audit-anchor.late AU');
-    await expect(lineAt('2026-10-10T00:00:00Z')).resolves.toBe('audit-anchor.late AU,ZZ');
+    verifiedAll('2026-10-09T01:00:00Z');
+    await expect(lineAt('2026-10-09T01:01:00Z')).resolves.toBe('audit-anchor.late AU:heartbeat');
+    verifiedAll('2026-10-10T00:00:00Z');
+    await expect(lineAt('2026-10-10T00:00:00Z')).resolves.toBe(
+      'audit-anchor.late AU:heartbeat,ZZ:heartbeat',
+    );
+  });
+
+  it('names a Market without a clean full verification, for example behind a held verifier lock', async () => {
+    heartbeat('AU', '2026-10-09T00:00:05Z');
+    heartbeat('ZZ', '2026-10-09T00:00:05Z');
+    verified('AU', '2026-10-08T06:10:00Z');
+    verified('ZZ', '2026-10-09T09:00:00Z');
+    await expect(lineAt('2026-10-09T10:09:00Z')).resolves.toBe('audit-anchor.fresh');
+    await expect(lineAt('2026-10-09T10:11:00Z')).resolves.toBe('audit-anchor.late AU:verified');
+    // One planted long before the hour it names is no proof for that hour.
+    verified('AU', '2026-10-09T07:00:00Z', '2026-10-09T10');
+    await expect(lineAt('2026-10-09T10:11:00Z')).resolves.toBe('audit-anchor.late AU:verified');
   });
 
   it('does not count one planted before its day, of another Market, too large or unreadable', async () => {
     heartbeat('ZZ', '2026-10-08T00:00:05Z');
     const key = heartbeat('AU', '2026-10-08T00:00:05Z');
     const now = '2026-10-08T10:00:00Z';
+    verifiedAll(now);
     const real = objects.get(key)!;
     for (const planted of [
       { ...real, written: real.written - 2 * HOUR },
@@ -104,7 +133,7 @@ describe('the monitor of the outside copy', () => {
       { ...real, body: 'junk' },
     ]) {
       objects.set(key, planted);
-      await expect(lineAt(now)).resolves.toBe('audit-anchor.late AU');
+      await expect(lineAt(now)).resolves.toBe('audit-anchor.late AU:heartbeat');
     }
   });
 
