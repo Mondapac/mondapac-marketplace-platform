@@ -437,6 +437,20 @@ describe('Stripe events: a refused card payment', () => {
     if (again) expect(noteOf(dialog).value).toBe('Refunded in Stripe.');
   });
 
+  it('says in the list which one was reviewed', async () => {
+    serve(() =>
+      pageOf([
+        row(refused),
+        row({ ...refused, eventId: 'evt_2', reviewedAt: '2026-12-27T01:00:00.000Z' }),
+      ]),
+    );
+    mount();
+    await screen.findAllByRole('link', { name: 'Card payment' });
+    const [, first, second] = screen.getAllByRole('row');
+    expect(first!.textContent).not.toContain('Reviewed');
+    expect(second!.textContent).toContain('Reviewed');
+  });
+
   it('shows on its own page who reviewed it, when and with which note', async () => {
     const review = {
       reviewedAt: '2026-12-27T01:00:00.000Z',

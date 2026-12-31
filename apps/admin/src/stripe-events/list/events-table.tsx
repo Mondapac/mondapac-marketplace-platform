@@ -71,7 +71,15 @@ export function EventsTable({
       id: 'state',
       header: tl('col.state'),
       corner: true,
-      cell: (row) => <StateBadge state={row.state} />,
+      cell: (row) =>
+        row.reviewedAt === null ? (
+          <StateBadge state={row.state} />
+        ) : (
+          <span className="flex flex-col items-start">
+            <StateBadge state={row.state} />
+            <EmptyWord>{t('detail.review')}</EmptyWord>
+          </span>
+        ),
     },
     {
       id: 'tries',

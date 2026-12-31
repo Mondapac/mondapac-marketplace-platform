@@ -782,7 +782,9 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
       expect(stripe.calls).toContain('GET disputes/dp_1');
     });
 
-    it.each<[string, MoneyDifference['kind'], number[], object, object]>([
+    it.each<
+      [string, MoneyDifference['kind'], number[], Record<string, unknown>, Record<string, unknown>]
+    >([
       ['another amount taken', 'amount', [-3999], {}, { amountMinor: 3999n, state: 'taken' }],
       [
         'money that came back and that we do not know of',
