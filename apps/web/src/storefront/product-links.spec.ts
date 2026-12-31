@@ -7,6 +7,10 @@ import { describe, expect, it } from 'vitest';
 // A link to a product page is never prefetched. One product page is many API reads, and a list
 // shows dozens of such links: prefetching them made about 100 of the 165 API calls of one category
 // visit, enough for the list's own read to pass its time limit on a slow server.
+//
+// Not seen here: an address that arrives from elsewhere (a prop, `item.href`) in a file that
+// HANDED_IN does not name: add it there. Links an admin typed (banners, sliders, menus) may point to
+// a product too; they are few on a page and stay as they are.
 
 const WEB = fileURLToPath(new URL('../../', import.meta.url));
 
