@@ -117,7 +117,10 @@ export function ProductCard({
       )}
       {/* The name's own direction: the dots of a cut name stand at its end, also on a right-to-left page. */}
       <h3 className="nm" dir="auto">
-        <Link href={href}>{product.name}</Link>
+        {/* Not prefetched: a list shows dozens of cards, and each product page is many API reads. */}
+        <Link href={href} prefetch={false}>
+          {product.name}
+        </Link>
       </h3>
       {product.sellerName === '' ? null : <div className="by">{product.sellerName}</div>}
       {showcase === undefined ? (

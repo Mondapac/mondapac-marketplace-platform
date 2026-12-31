@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-list-read-one-retry",
+  "area": "storefront",
+  "title": "One retry when the main read of a list page times out",
+  "desc": "When the product read of a category, search or store page passes the 3 second limit (READ_TIMEOUT_MS), the buyer sees 'We could not load the results' at once, although a second try mostly works. Decide whether the server reads once more, and with which total time limit, without adding load to a server that is already slow.",
+  "src": "Measured on the trial copy, 31 Dec 2026 (one category visit)",
+  "date": "2026-12-31",
+  "trig": "When buyers still see the error page after the product links stopped being prefetched",
+  "prio": "پایین",
+  "status": "موکول"
+}

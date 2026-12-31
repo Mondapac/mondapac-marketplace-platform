@@ -52,6 +52,7 @@ export function AddControl({
       <Link
         className="addb one ctl"
         href={href}
+        prefetch={false}
         aria-label={t('choose-options', { name: product.name })}
       >
         <Icon name="plus" />
