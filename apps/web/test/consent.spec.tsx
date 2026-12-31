@@ -518,3 +518,12 @@ describe('quick sign-in with Google in the cookie choice (guest sign-up PR 4.1c)
     expect(gone()).toHaveLength(2);
   });
 });
+
+describe('the cookie beside the text of the cookie bar', () => {
+  it('is decoration: hidden from a screen reader, and the region keeps its name', () => {
+    const { container } = withIntl(<ConsentBar initial={null} />);
+    const icon = container.querySelector('.consent-lead > svg.consent-icon');
+    expect(icon?.getAttribute('aria-hidden')).toBe('true');
+    expect(screen.getByRole('region', { name: messages.consent.title })).toBeTruthy();
+  });
+});
