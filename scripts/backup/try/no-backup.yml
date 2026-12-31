@@ -1,0 +1,4 @@
+# For try.sh: the stack as a command without docker-compose.backup.yml sees it.
+networks:
+  back:
+    ipam: !reset null

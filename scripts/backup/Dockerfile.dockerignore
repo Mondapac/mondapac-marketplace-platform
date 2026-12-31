@@ -1,0 +1,3 @@
+*
+!scripts/backup/*.mjs
+!scripts/backup/fetch-wal.sh

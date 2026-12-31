@@ -162,7 +162,8 @@ strategy implementation, not in core logic.
   against a stack started by `scripts/e2e/start-stack.sh` (packages/storefront-e2e/README.md; CI:
   `.github/workflows/storefront-e2e.yml`).
 - `pnpm test` (unit + HTTP tests, no database) / `pnpm test:db` (needs Postgres; creates
-  and drops its own throwaway database)
+  and drops its own throwaway database) / `pnpm test:anchor` (the audit chain's outside copy on a real S3
+  server; needs `docker compose up -d --wait anchor-store`)
 - `pnpm boundaries` checks module and persistence boundaries (ADR-0008 decision 6) and the panel
   boundaries (`scripts/check-panel-boundaries.mjs`, ADR-0034 decision 9).
 - `pnpm db:migrate` applies migrations; `pnpm db:migrate:dev --name <name>` creates one

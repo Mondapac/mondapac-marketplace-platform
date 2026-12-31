@@ -159,6 +159,7 @@ import { AdminReissuePickupCode } from './application/use-cases/admin-reissue-pi
 import type { PickupReissueDependencies } from './application/pickup-reissue-flow';
 import { AdminSetRefundLimit } from './application/use-cases/admin-set-refund-limit.use-case';
 import { AdminViewRefundLimits } from './application/use-cases/admin-view-refund-limits.use-case';
+import { ClaimUnconfirmedPayments } from './application/use-cases/claim-unconfirmed-payments.use-case';
 import { FinishCreditOrders } from './application/use-cases/finish-credit-orders.use-case';
 import { ConfirmCreditOrder } from './application/use-cases/confirm-credit-order.use-case';
 import { SettleCancelledCredit } from './application/use-cases/settle-cancelled-credit.use-case';
@@ -961,6 +962,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
       AdminCustomerRefunds,
       AdminOrderAccountOf,
       FinishCreditOrders,
+      ClaimUnconfirmedPayments,
       ConfirmCreditOrder,
       SettleCancelledCredit,
       SettleRefunds,
@@ -1343,6 +1345,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         ComparablePaymentsQuery,
         SellerOrdersPlacedIn,
         FirstPaidOrders,
+        ClaimUnconfirmedPayments,
       ],
       useFactory: (
         confirm: ConfirmPayment,
@@ -1375,6 +1378,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
         comparable: ComparablePaymentsQuery,
         placedIn: SellerOrdersPlacedIn,
         firstPaid: FirstPaidOrders,
+        unconfirmed: ClaimUnconfirmedPayments,
       ) =>
         new OrderingFacadeImplementation(
           confirm,
@@ -1407,6 +1411,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
           comparable,
           placedIn,
           firstPaid,
+          unconfirmed,
         ),
     },
     {

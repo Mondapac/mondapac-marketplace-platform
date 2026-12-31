@@ -1,0 +1,29 @@
+{
+  "identities": [
+    {
+      "name": "bucket-owner",
+      "credentials": [{ "accessKey": "anchor-owner", "secretKey": "anchor-owner-local" }],
+      "actions": ["Admin"]
+    },
+    {
+      "name": "anchor-writer",
+      "credentials": [{ "accessKey": "anchor-writer", "secretKey": "anchor-writer-local" }],
+      "policyNames": ["anchor-write"]
+    },
+    {
+      "name": "anchor-reader",
+      "credentials": [{ "accessKey": "anchor-reader", "secretKey": "anchor-reader-local" }],
+      "policyNames": ["anchor-read"]
+    }
+  ],
+  "policies": [
+    {
+      "name": "anchor-write",
+      "content": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:PutObject\"],\"Resource\":[\"arn:aws:s3:::audit-anchors-*/audit-anchors/*\"]}]}"
+    },
+    {
+      "name": "anchor-read",
+      "content": "{\"Version\":\"2012-10-17\",\"Statement\":[{\"Effect\":\"Allow\",\"Action\":[\"s3:ListBucketVersions\"],\"Resource\":[\"arn:aws:s3:::audit-anchors-*\"]},{\"Effect\":\"Allow\",\"Action\":[\"s3:GetObjectVersion\"],\"Resource\":[\"arn:aws:s3:::audit-anchors-*/audit-anchors/*\"]}]}"
+    }
+  ]
+}

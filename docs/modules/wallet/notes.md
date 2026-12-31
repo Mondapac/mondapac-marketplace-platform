@@ -544,9 +544,9 @@ Still dormant: checkout writes no credit and places no hold before part 3.
   is tried again; so is a fault of ours, with an error line (`ordering.order-credit.failed`).
 - For an order with credit a refused card capture is believed only after reading the PaymentIntent:
   `taken` (Stripe forgot our key after 24 hours and the money was taken before) goes on to confirm,
-  `cancelled` or `unpaid` cancels the order, anything else is tried again. Orders without credit
-  keep the old rule (FE-20261225-card-capture-refused-check).
-- `ordering.finish-credit-orders` (worker, every minute): orders with credit still `authorised` ten
+  `cancelled` or `unpaid` cancels the order, anything else is tried again. The same
+  holds for orders without credit.
+- `ordering.finish-credit-orders` (worker, every minute): orders (since 2026-12-31 also those without credit) still `authorised` ten
   minutes after the card held the money (`orders.credit_finish_at`, set in the same unit). Each try is
   claimed first (`credit_finish_attempts`), so two workers never run one order at once. Every 5 minutes
   for ten tries, then one event `ordering.order-payment-stuck.v1` and one admin notice

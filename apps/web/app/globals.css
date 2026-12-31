@@ -58,6 +58,11 @@
   --sf-bronze-ink: #6b3a12;
   --sf-silver-soft: #e4e9ee;
   --sf-silver-ink: #35424e;
+  /* The cookie of the cookie bar: the same in every palette. */
+  --sf-cookie-dough: #dfa35a;
+  --sf-cookie-edge: #b8752f;
+  --sf-cookie-chip: #5a3218;
+  --sf-cookie-crumb: #f2c88d;
   --sf-gold-soft: #fbecb8;
   --sf-gold-ink: #5a4200;
   /* The medal of a club level (Rewards): light and dark metal, its rim, and the ribbon. */
@@ -4580,6 +4585,27 @@ html[data-tile-bg] .tile .photo {
   border-top: 1px solid var(--sf-line);
   box-shadow: 0 -4px 16px var(--sf-shadow-soft);
 }
+.consent-lead {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+.consent-icon {
+  flex: none;
+  inline-size: 52px;
+  block-size: 52px;
+}
+.consent-icon-dough {
+  fill: var(--sf-cookie-dough);
+  stroke: var(--sf-cookie-edge);
+}
+.consent-icon-chips {
+  fill: var(--sf-cookie-chip);
+}
+.consent-icon-crumbs {
+  fill: var(--sf-cookie-crumb);
+}
 .consent-text {
   display: grid;
   gap: 4px;
@@ -4618,6 +4644,13 @@ html[data-tile-bg] .tile .photo {
   .consent {
     gap: 8px;
     padding-block: 12px;
+  }
+  .consent-lead {
+    gap: 12px;
+  }
+  .consent-icon {
+    inline-size: 36px;
+    block-size: 36px;
   }
   .consent h2 {
     position: absolute;

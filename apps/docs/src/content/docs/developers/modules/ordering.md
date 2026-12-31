@@ -1,7 +1,7 @@
 ---
 title: ordering
 description: Checkout, orders, their steps, cancellations, refunds and invoices.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - module:ordering
 sources:
@@ -42,7 +42,7 @@ There is one place with this rule, `fulfilment-stage.ts`. Lists and pages read i
 
 ## Work in the background
 
-Jobs cancel what nobody answered or collected in time, warn a store before the time is over, finish refunds, write the money into the ledger of `commission-payouts`, issue documents, and build the lists of best sellers and "bought together". How long a store has to answer is set by the Market.
+Jobs finish a payment that stopped half way, cancel what nobody answered or collected in time, warn a store before the time is over, finish refunds, write the money into the ledger of `commission-payouts`, issue documents, and build the lists of best sellers and "bought together". How long a store has to answer is set by the Market.
 
 ## Example
 
@@ -54,11 +54,12 @@ An order has a part from a butcher and one from a bakery. The bakery accepts. Th
 - A refund divides the amounts of the line. Test it with numbers that cannot be divided evenly, such as 3 units for $10.00.
 - Every step can be called twice. The second call changes nothing.
 - A call to Stripe never happens inside a database transaction.
+- An order claims its cart before its money is taken, so two payments of one cart at the same moment are never both taken. Never take money without the claim.
 
 ## If something goes wrong
 
 | You see | Look at |
 | --- | --- |
-| Paid at Stripe, but the order waits | **Accounting › Stripe events** in the admin panel. A failed event can be run again there |
+| Paid at Stripe, but the order waits | A job asks Stripe ten minutes after checkout and tries again by itself. Then **Accounting › Stripe events** in the admin panel. A failed event can be run again there |
 | A refund stays in progress | The job that settles refunds, and the balance at Stripe |
 | The buyer gets "Your total changed" | A price moved during checkout. The buyer must agree to the new total |

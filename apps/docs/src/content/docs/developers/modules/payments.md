@@ -1,7 +1,7 @@
 ---
 title: payments
 description: "The only module that talks to Stripe: card payments, transfers to stores, fees and disputes."
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - module:payments
 sources:
@@ -30,7 +30,7 @@ We never see a card number. The card fields on the checkout page belong to Strip
 
 ## Work in the background
 
-A job applies waiting events every few seconds. Others look up fees, find the end of transfers that gave no clear answer, and compare the payout times at Stripe with ours.
+A job applies waiting events every few seconds. Another asks Stripe about orders whose event never came. Others look up fees, find the end of transfers that gave no clear answer, and compare the payout times at Stripe with ours.
 
 ## Example
 
