@@ -225,8 +225,11 @@ describe.each([['AU'], ['ZZ']] as const)('the Held money list in market %s', (co
 
   it('knows every reason a run can block a seller for', () => {
     // A reason that is not listed would hide the seller's money from the page. Payouts that wait
-    // for approval are on the Payouts page.
-    expect([...BLOCKED_REASONS, 'awaiting-approval'].sort()).toEqual([...BLOCK_REASONS].sort());
+    // for approval are on the Payouts page, and `payouts-not-open` is only told to the seller: a run
+    // writes it to nobody, so the money stays in the list under its own reason, or due.
+    expect([...BLOCKED_REASONS, 'awaiting-approval', 'payouts-not-open'].sort()).toEqual(
+      [...BLOCK_REASONS].sort(),
+    );
   });
 
   it('leaves out a blocked seller who has nothing due, or owes as much', async () => {

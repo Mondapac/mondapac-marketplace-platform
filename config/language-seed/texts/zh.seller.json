@@ -5810,6 +5810,12 @@
 "seller-panel.catalog.history.summary.created":["d70b9e24bca2","已创建"],
 "seller-panel.catalog.import.finished.created":["d70b9e24bca2","已创建"]
 }},
+{"model":"claude-opus-5-6","run":"before-live-payouts-2026-12-31",
+"texts":{
+"b36bf841fe60":"向店铺放款尚未开始。您的收入已记录，在放款开始之前由 Mondapac 保管。您无需进行任何操作。",
+"cb54d5f889a5":"向店铺放款尚未开始"
+},
+"keys":{}},
 {"model":"claude-opus-5-6","run":"topup-2026-12-30",
 "texts":{
 "01bc40093900":"厄立特里亚",

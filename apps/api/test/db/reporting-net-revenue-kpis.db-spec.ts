@@ -1,4 +1,4 @@
-import { money, ok, Temporal } from '@mondapac/shared-kernel';
+import { err, money, ok, Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -262,6 +262,9 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s (database)', (c
       },
       zone,
       clock,
+      accountFees: {
+        accountFeeTotal: () => Promise.resolve(err({ code: 'access.unavailable' })),
+      },
     };
     // The range: eight counted orders, three of them with an estimated courier cost.
     for (let n = 0; n < 8; n += 1) await order(n < 4 ? '05-02' : '05-03', { estimate: n < 3 });

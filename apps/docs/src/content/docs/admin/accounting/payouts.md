@@ -1,7 +1,7 @@
 ---
 title: Approve and follow payouts
 description: See the money that goes to sellers, approve a payout that waits, stop one, and find out why one was not sent.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/payouts
   - admin:/payouts/[payoutId]
@@ -70,6 +70,10 @@ To hold one order only, use the card **Payout holds** on the page of the seller.
 ## When Stripe has too little money
 
 A notice at the top says how many payouts wait for money in Stripe, and how much. They go out by themselves, the longest waiting first, once the balance covers them. The platform looks again within 15 minutes.
+
+The notice also says how much more must be available before all of them can go. Often this money is already on its way: it is the part that is not yet available. If that is not enough, add money to the Stripe balance.
+
+A payout that you approved above the limit per transfer does not hold up the others, so smaller payouts can go before it. The notice names it, with a link. To be sure that it goes, add the amount that the notice gives.
 
 ## Example
 

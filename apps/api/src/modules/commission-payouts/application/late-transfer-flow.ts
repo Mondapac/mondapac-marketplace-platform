@@ -6,7 +6,8 @@ import { PayoutHoldPlaced } from '../domain/audit';
 import type { Payout } from '../domain/payout';
 import type { MoneyView } from './money-view';
 import type { PayoutDependencies } from './payout-dependencies';
-import { settlementOf } from './payout-planning';
+import { heldOrdersOf, HOLDS_READ_LIMIT, settlementOf, type Settlement } from './payout-planning';
+import type { FencedPayout } from './ports/payout.repository';
 import type { TransferEventFailure, TransferEventOutcome } from './transfer-event';
 
 // A transfer that no payout owns (accounting 1.2; docs/design/domain/commission-payouts.md 4.11a).
@@ -98,15 +99,93 @@ async function holdForReview(
   );
 }
 
-/** What the platform owes the seller beside the orders still to be paid, now, held or not. */
-async function creditOf(
+/**
+ * Whether the payouts made since a late transfer was posted have settled what is out of it. One that
+ * sent money first kept back all that the seller owed, unless a debt waited beside money under a hold.
+ * What the others kept back may have paid another debt, so it counts only while the seller owes nothing
+ * now. `now` is read with the holds, as the next payout reads it.
+ */
+const isSettledBy = (
+  since: readonly { readonly netted: bigint; readonly transfer: bigint }[],
+  outstanding: bigint,
+  now: Settlement,
+): boolean =>
+  (now.heldGains === 0n && since.some(({ transfer }) => transfer > 0n)) ||
+  (now.receivable === 0n && since.reduce((sum, { netted }) => sum + netted, 0n) >= outstanding);
+
+/**
+ * Asks payments once more, right before a payout keeps late transfers back, whether the seller's payout
+ * account changed after they were asked for. A change can become known after the transfer's last event;
+ * without this nobody would look, and the seller would pay for money a thief may have. `held`: a hold
+ * was placed now. A transfer that had its hold, also a released one, is not asked about again.
+ */
+export async function reviewLateTransfers(
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  posted: readonly FencedPayout[],
+): Promise<'clear' | 'held' | 'unavailable'> {
+  if (posted.length === 0) return 'clear';
+  const { market } = context;
+  const ids = posted.map(({ id }) => id);
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const late = await deps.payouts.lateTransfersOf(market, ids);
+      const held = heldOrdersOf(
+        await deps.holds.listForSeller(market, sellerId, {
+          activeOnly: true,
+          limit: HOLDS_READ_LIMIT,
+        }),
+      );
+      const open: { readonly payout: Payout; readonly transferId: Id<'TransferExecution'> }[] = [];
+      for (const payout of await deps.payouts.findMany(market, ids)) {
+        const transfer = late.get(payout.id);
+        // All of it came back, or payouts have kept it back already: nothing is kept for it any more.
+        if (transfer === undefined || transfer.returned >= transfer.amount) continue;
+        const since = await deps.payouts.countedSince(market, sellerId, transfer.postedAt);
+        const now = await balanceOf(deps, market, payout, held);
+        if (isSettledBy(since, transfer.amount - transfer.returned, now)) continue;
+        const transferId = transfer.transferExecutionId as Id<'TransferExecution'>;
+        const holds = await deps.holds.listBySource(market, 'admin-review', transferId);
+        if (holds.length === 0) open.push({ payout, transferId });
+      }
+      return ok(open);
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return 'unavailable';
+  const changed: Id<'TransferExecution'>[] = [];
+  for (const { payout, transferId } of read.value) {
+    const answer = await deps.payments.accountChangedSince(
+      context,
+      sellerId,
+      payout.instructingAt ?? payout.createdAt,
+    );
+    if (answer === 'unavailable') return 'unavailable';
+    if (answer) changed.push(transferId);
+  }
+  if (changed.length === 0) return 'clear';
+  const placed = await deps.unitOfWork.run<true, typeof TRY_AGAIN>(market, async () => {
+    if ((await deps.cursors.lock(market, sellerId)) === null) return err(TRY_AGAIN);
+    for (const transferId of changed) {
+      await holdForReview(deps, context, sellerId, transferId, deps.clock.now());
+    }
+    return ok(true as const);
+  });
+  return placed.ok ? 'held' : 'unavailable';
+}
+
+/** What the seller owes, or is owed beside the orders still to be paid, now; without `held`, held or not. */
+async function balanceOf(
   deps: PayoutDependencies,
   market: MarketContext,
   payout: Payout,
-): Promise<bigint> {
+  held: ReadonlySet<string> = new Set(),
+): Promise<Settlement> {
   const nets = await deps.ledger.netBySellerOrder(market, payout.sellerId, payout.currency);
   const position = await deps.payouts.position(market, payout.sellerId);
-  return settlementOf(nets, position, payout.currency, new Set()).credit;
+  return settlementOf(nets, position, payout.currency, held);
 }
 
 /**
@@ -147,10 +226,10 @@ async function postLate(
   }
   const returned = transfer.reversed - late.returned;
   if (returned > 0n) {
-    const before = await creditOf(deps, market, payout);
+    const before = (await balanceOf(deps, market, payout)).credit;
     await deps.payouts.postLateReturn(market, payout, late, returned, now);
     // The money was already kept back from a payout: the platform owes it, and the next one gives it back.
-    if ((await creditOf(deps, market, payout)) > before) {
+    if ((await balanceOf(deps, market, payout)).credit > before) {
       await alert(deps, context, payout.sellerId, 'seller-owed');
     }
     posted = true;
@@ -270,7 +349,7 @@ export async function viewLateTransfer(
   if (payout.state !== 'not-sent') return null;
   const late = await deps.payouts.findLateTransfer(market, payout.id);
   if (late === null) return null;
-  const credit = late.returned > 0n ? await creditOf(deps, market, payout) : 0n;
+  const credit = late.returned > 0n ? (await balanceOf(deps, market, payout)).credit : 0n;
   const holds = await deps.holds.listBySource(market, 'admin-review', late.transferExecutionId);
   const { currency } = payout;
   return {

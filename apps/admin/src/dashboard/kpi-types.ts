@@ -356,6 +356,8 @@ export interface NetRevenueKpis {
   readonly deltas: { readonly total: KpiDelta; readonly takeRateBp: KpiDelta };
   /** Deliveries in the delivery result whose cost is an estimate; null while withheld. */
   readonly estimatedDeliveries: number | null;
+  /** What Stripe billed besides the fees of orders, not in net revenue; null while not known. */
+  readonly accountFees: { readonly amount: KpiMoney; readonly readUntil: string | null } | null;
 }
 
 export type CommissionRange = {

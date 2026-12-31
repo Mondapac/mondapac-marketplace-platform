@@ -3515,6 +3515,10 @@
     "rule": "system"
   },
   {
+    "name": "payments.read-account-fees",
+    "rule": "system"
+  },
+  {
     "name": "payments.read-fees",
     "rule": "system"
   },

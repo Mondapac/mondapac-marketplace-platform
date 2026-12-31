@@ -398,6 +398,19 @@ export class PrismaPayoutRepository implements PayoutRepository {
     return late;
   }
 
+  async countedSince(market: MarketContext, sellerId: Id<'Seller'>, after: Temporal.Instant) {
+    const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
+      where: {
+        marketId: market.marketId,
+        sellerId,
+        state: { in: [...COUNTED_STATES] },
+        createdAt: { gt: toDate(after) },
+      },
+      select: { nettedMinor: true, transferMinor: true },
+    });
+    return rows.map((row) => ({ netted: row.nettedMinor, transfer: row.transferMinor }));
+  }
+
   async findMany(market: MarketContext, ids: readonly Id<'Payout'>[]) {
     const rows = await this.prisma.tx(market).commissionPayoutsPayout.findMany({
       where: { marketId: market.marketId, id: { in: [...ids] } },

@@ -44,6 +44,7 @@ import type { PaymentsDependencies } from './payments-dependencies';
 import type { DisputeRecord } from './ports/dispute-store';
 import type { DisputeSnapshot } from './ports/stripe-dispute-reader';
 import type { BalanceTransactionFee, PaymentFeeSnapshot } from './ports/stripe-intent-reader';
+import type { AccountFeeTotalQuery } from './use-cases/account-fee-total.use-case';
 import { BackfillFees } from './use-cases/backfill-fees.use-case';
 import { EnqueueFeeRead } from './use-cases/enqueue-fee-read.use-case';
 import { OrderDisputeFactsQuery } from './use-cases/order-dispute-facts.use-case';
@@ -129,6 +130,7 @@ describe.each([
     facade = new PaymentsReportingFacadeImplementation(
       new OrderFeeFactsQuery(gate, deps),
       new OrderDisputeFactsQuery(gate, deps),
+      {} as AccountFeeTotalQuery,
     );
     ordering.payments.set(ORDER, PI);
   });

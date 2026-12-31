@@ -1,5 +1,11 @@
 import type { FactoryProvider } from '@nestjs/common';
 import type { Clock } from '@mondapac/shared-kernel';
+import { ACCOUNT_FEE_STORE, type AccountFeeStore } from '../application/ports/account-fee-store';
+import {
+  STRIPE_ACCOUNT_FEE_READER,
+  type StripeAccountFeeReader,
+} from '../application/ports/stripe-account-fee-reader';
+import { PrismaAccountFeeStore } from './prisma-account-fee-store';
 import { CLOCK } from '../../../platform/clock/clock.module';
 import { APP_CONFIG } from '../../../platform/config/config.module';
 import type { AppConfig } from '../../../platform/config/app-config';
@@ -145,6 +151,17 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     inject: [CONNECTIONS, APP_CONFIG],
     useFactory: (connections: Connections, config: AppConfig): StripeMoneyReader =>
       new StripeMoneyApiReader(stripeKeysFrom(connections, config).secretKey),
+  },
+  {
+    provide: STRIPE_ACCOUNT_FEE_READER,
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): StripeAccountFeeReader =>
+      new StripeMoneyApiReader(stripeKeysFrom(connections, config).secretKey),
+  },
+  {
+    provide: ACCOUNT_FEE_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): AccountFeeStore => new PrismaAccountFeeStore(prisma),
   },
   {
     provide: STRIPE_DISPUTE_READER,

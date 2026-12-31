@@ -1882,7 +1882,7 @@
         "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's account and payout fees and fixed costs are not in it.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's other fees, shown under the table, and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -1994,6 +1994,12 @@
           },
           "note": "Not part of Net revenue. GST counts on the day of each sale, refund or cost, so it can differ from the orders above. An estimate, not a BAS.",
           "report": "Open Tax report"
+        },
+        "account-fees": {
+          "amount": "Not in Net revenue: {amount} of other Stripe fees in this period, such as payouts to sellers and answering a dispute.",
+          "returned": "Not in Net revenue: Stripe gave back {amount} more in other fees than it charged in this period.",
+          "read-until": "Counted up to {day}; later days are not read yet.",
+          "unknown": "Not in Net revenue: other Stripe fees, such as payouts to sellers and answering a dispute. Their amount is not known yet."
         },
         "left-out": {
           "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
@@ -21235,6 +21241,8 @@
       "short-title": "{count, plural, one {# payout is} other {# payouts are}} waiting for money in Stripe: {waiting}",
       "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
       "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
+      "missing": "At least {missing} more must be available in Stripe before all of them can go.",
+      "above-limit": "{count, plural, one {A payout you approved above the limit per transfer waits: <link>{ref}</link>, {amount}.} other {# payouts you approved above the limit per transfer wait. The first is <link>{ref}</link>, {amount}.}} Smaller payouts can go first while money is short. To be sure that all of them go, add the missing amount to the Stripe balance.",
       "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
       "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
       "next-try": "The next try is within 15 minutes.",

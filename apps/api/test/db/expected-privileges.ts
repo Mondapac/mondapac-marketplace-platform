@@ -339,6 +339,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (PF 4): a tombstone, no DELETE; the identity
     // columns are frozen by the trigger as well.
+    'platform.stripe_server_mode': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.subject_keys': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['wrapped_key', 'wrapping_key_id', 'rewrapped_at', 'destroyed_at'],
@@ -1083,8 +1084,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'commission_payouts.payout_funding_checks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'above_limit_count',
+        'above_limit_minor',
+        'above_limit_payout_id',
         'available_minor',
         'checked_at',
+        'missing_minor',
         'needed_minor',
         'outcome',
         'pending_minor',
@@ -3224,6 +3229,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // columns change as Stripe reports, the identity columns never. No row is deleted.
     // Payments (Phase 5 package 3 leftovers): the waiting period, the payout pause and its applied
     // state are columns the application moves; the change history is insert-only.
+    // Stripe's own bills (payments.md 4.10): a fact, inserted once; only the place of the reader moves.
+    'payments.account_fee_reads': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_to', 'updated_at'],
+    },
+    'payments.account_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.connected_accounts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

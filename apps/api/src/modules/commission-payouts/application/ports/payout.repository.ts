@@ -138,6 +138,13 @@ export interface PayoutRepository {
     payoutIds: readonly Id<'Payout'>[],
   ): Promise<ReadonlyMap<Id<'Payout'>, LateTransfer>>;
 
+  /** What the seller's payouts made after `after` that count as paid out kept back and sent. */
+  countedSince(
+    market: MarketContext,
+    sellerId: Id<'Seller'>,
+    after: Temporal.Instant,
+  ): Promise<readonly { readonly netted: bigint; readonly transfer: bigint }[]>;
+
   /** These payouts, those that exist, in no order. */
   findMany(market: MarketContext, ids: readonly Id<'Payout'>[]): Promise<readonly Payout[]>;
 

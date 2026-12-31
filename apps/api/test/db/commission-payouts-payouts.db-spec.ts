@@ -845,6 +845,14 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       // A waiting payout holds its items but has taken nothing.
       expect(position.itemAmounts.get(second[0]!.sellerOrderId)).toBe(6000n);
       expect(position.takenAmounts.has(second[0]!.sellerOrderId)).toBe(false);
+      // Made after an instant: the paid one alone, not the waiting one.
+      const since = (at: Temporal.Instant, of = market) =>
+        value(of, () => payouts.countedSince(of, sellerId, at));
+      expect(await since(paid.createdAt.subtract({ minutes: 1 }))).toEqual([
+        { netted: 2000n, transfer: 8000n },
+      ]);
+      expect(await since(paid.createdAt)).toEqual([]);
+      expect(await since(paid.createdAt.subtract({ minutes: 1 }), other)).toEqual([]);
       const otherPosition = await value(other, () => payouts.position(other, sellerId));
       expect(otherPosition.itemAmounts.size).toBe(0);
     });
@@ -2209,6 +2217,20 @@ describe.each(TEST_MARKETS)('payouts in market %s (database)', (code) => {
       expect(await runPayouts(deps, system)).toMatchObject({ ok: true, value: { instructed: 1 } });
       expect(await liveOf(first.sellerId)).toMatchObject([{ state: 'instructed' }]);
       expect(await check()).toMatchObject({ outcome: 'enough', waitingCount: 0 });
+      expect(await check()).toMatchObject({ missingMinor: null, aboveLimit: null });
+
+      // What the run writes about a transfer permitted above the limit is read back, and overwritten.
+      const last = (await check())!;
+      const aboveLimit = { payoutId: waiting!.id, amountMinor: 700_000n, count: 2 };
+      const short = {
+        ...{ ...last, refusedAt: undefined, outcome: 'short' as const },
+        ...{ neededMinor: 900_000n, waitingMinor: 900_000n, waitingCount: 3 },
+        ...{ missingMinor: 800_000n, aboveLimit },
+      };
+      await value(market, () => deps.funding.save(market, short));
+      expect(await check()).toMatchObject({ missingMinor: 800_000n, aboveLimit });
+      await value(market, () => deps.funding.save(market, { ...last, refusedAt: undefined }));
+      expect(await check()).toMatchObject({ missingMinor: null, aboveLimit: null });
     });
 
     it('pays the slot of a payout refused for lack of balance again, an hour later', async () => {
