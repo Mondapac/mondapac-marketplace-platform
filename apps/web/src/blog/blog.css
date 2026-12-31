@@ -89,6 +89,9 @@
     padding-inline: var(--gl) var(--gr);
     scrollbar-width: none;
   }
+  .bl-chips:not(.tags) ul::-webkit-scrollbar {
+    display: none;
+  }
   .bl-chips:not(.tags) li {
     flex: none;
   }
