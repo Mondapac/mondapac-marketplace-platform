@@ -238,6 +238,8 @@ export class FakeDisputeSource implements DisputeSource {
 
 export class FakeOrderLookup implements OrderPaymentLookup {
   readonly intents = new Map<string, string | null>();
+  /** Orders that were never confirmed. */
+  readonly unpaid = new Set<string>();
   unavailable = false;
   paymentIntentOf(
     _context: CallContext,
@@ -245,7 +247,11 @@ export class FakeOrderLookup implements OrderPaymentLookup {
   ): Promise<OrderPaymentAnswer | 'unavailable'> {
     if (this.unavailable) return Promise.resolve('unavailable');
     if (!this.intents.has(orderId)) return Promise.resolve({ known: false });
-    return Promise.resolve({ known: true, paymentIntentId: this.intents.get(orderId) ?? null });
+    return Promise.resolve({
+      known: true,
+      paymentIntentId: this.intents.get(orderId) ?? null,
+      confirmed: !this.unpaid.has(orderId),
+    });
   }
 }
 

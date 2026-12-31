@@ -33,7 +33,10 @@ import {
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { RecordingSecurityEvents } from '../../../../test/support/recording-security-events';
 import { ExceljsSheetWriter, type ExportFile } from '../../../platform/list-export';
-import { PAYMENTS_STRIPE_EVENT_RERUN } from '../contracts/permissions';
+import {
+  PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
+} from '../contracts/permissions';
 import {
   fixedSigningSecrets,
   StripeWebhookSignature,
@@ -43,6 +46,7 @@ import {
   listStripeEvents,
   rerunStripeEvent,
   rerunSubject,
+  reviewStripeEvent,
   viewStripeEvent,
   type AdminStripeEventDependencies,
 } from './admin-stripe-event-flow';
@@ -97,6 +101,7 @@ describe.each([
   let securityEvents: RecordingSecurityEvents;
   let admins: FakeAdminNames;
   let mayRerun: ScriptedProbe;
+  let mayReview: ScriptedProbe;
   let entries: AuditEntry[];
   let spent: { readonly key: string; readonly subject: string | undefined }[];
   let proof: { ok: true } | { ok: false; code: string };
@@ -167,6 +172,7 @@ describe.each([
     admins.names.set(ADMIN, 'Dana Ali');
     admins.onRead = () => expect(unit.open).toBe(0);
     mayRerun = new ScriptedProbe(true);
+    mayReview = new ScriptedProbe(true);
     entries = [];
     spent = [];
     proof = { ok: true };
@@ -200,7 +206,10 @@ describe.each([
           return Promise.resolve();
         },
       },
-      probes: { [PAYMENTS_STRIPE_EVENT_RERUN.key]: mayRerun },
+      probes: {
+        [PAYMENTS_STRIPE_EVENT_RERUN.key]: mayRerun,
+        [PAYMENTS_STRIPE_EVENT_REVIEW.key]: mayReview,
+      },
       sheetWriter: new ExceljsSheetWriter(),
       ids: new SequenceIdGenerator(clock),
       clock,
@@ -366,10 +375,10 @@ describe.each([
       expect(all.filename).toBe('stripe-events-2026-12-20.csv');
       const lines = (await text(all)).trim().split('\r\n');
       expect(lines[0]).toContain(
-        'Event ID,About,State,Result,Tries,Received (UTC),Already run again,Type at Stripe,Stripe ID',
+        'Event ID,About,State,Result,Tries,Received (UTC),Already run again,Reviewed (UTC),Type at Stripe,Stripe ID',
       );
       expect(lines[1]).toBe(
-        `evt_recent,Card payment,Failed,We gave up after the last try,12,${at('evt_recent').receivedAt.toString()},no,${HELD},pi_1`,
+        `evt_recent,Card payment,Failed,We gave up after the last try,12,${at('evt_recent').receivedAt.toString()},no,,${HELD},pi_1`,
       );
       expect(lines).toHaveLength(3);
       const ticked = must(await exportStripeEvents(deps, admin, { ids: 'evt_done,evt_old' }));
@@ -533,6 +542,126 @@ describe.each([
         expect(await exportStripeEvents(deps, context, {})).toEqual(denied);
       }
       expect(at('evt_1').outcome).toBe('failed');
+    });
+  });
+
+  describe('a refused card payment', () => {
+    const NOTE = 'Refunded in Stripe, the buyer was told';
+    const review = (eventId: string, note: unknown = NOTE, caller = admin) =>
+      reviewStripeEvent(deps, caller, { eventId, note });
+    const waiting = async () => {
+      const page = must(await listStripeEvents(deps, admin, {}));
+      expect(page.counts.attention).toBe(page.total);
+      return page.events.map((row) => row.eventId);
+    };
+
+    beforeEach(() => {
+      add('evt_card', { outcome: 'rejected', hoursAgo: 24 * 40, endedHoursAgo: 24 * 40 });
+      add('evt_old_page', { outcome: 'rejected', type: 'checkout.session.completed' as never });
+      add('evt_dispute', { outcome: 'rejected', type: 'charge.dispute.created', objectId: 'dp_1' });
+      add('evt_there', { outcome: 'rejected', in: otherCode });
+    });
+
+    it('needs attention until an admin has reviewed it, however old it is', async () => {
+      expect(await waiting()).toEqual(['evt_old_page', 'evt_card']);
+      const [, card] = must(await listStripeEvents(deps, admin, {})).events;
+      expect(card).toMatchObject({
+        state: 'refused',
+        reviewedAt: null,
+        actions: ['open', 'review'],
+      });
+      expect(must(await viewStripeEvent(deps, admin, { eventId: 'evt_card' })).review).toBeNull();
+
+      expect(await review('evt_card', ` ${NOTE}\r\n `)).toEqual(
+        ok({ eventId: 'evt_card', reviewedAt: NOW }),
+      );
+      expect(await waiting()).toEqual(['evt_old_page']);
+      expect(must(await viewStripeEvent(deps, admin, { eventId: 'evt_card' }))).toMatchObject({
+        state: 'refused',
+        reviewedAt: NOW,
+        review: { reviewedAt: NOW, reviewedBy: ADMIN, reviewedByName: 'Dana Ali', note: NOTE },
+        actions: ['open'],
+      });
+      // Who and what kind is in the log; the note is not.
+      expect(entries).toMatchObject([
+        {
+          action: 'payments.stripe-event.review',
+          targetId: events.reviews[0]!.id,
+          after: { kind: 'card-payment' },
+        },
+      ]);
+      expect(JSON.stringify(entries)).not.toContain(NOTE);
+      expect(reader.intentReads).toEqual([]);
+      expect(at('evt_card').outcome).toBe('rejected');
+    });
+
+    it('is reviewed once: the first note stands', async () => {
+      must(await review('evt_card'));
+      const again = err({ code: 'payments.stripe-event.already-reviewed' });
+      expect(await review('evt_card', 'Another')).toEqual(again);
+      events.beforeReview = () => {
+        events.reviews.push({ ...events.reviews[0]!, eventId: 'evt_old_page' });
+      };
+      expect(await review('evt_old_page')).toEqual(again);
+      expect(entries).toHaveLength(1);
+      expect(events.reviews[0]!.note).toBe(NOTE);
+    });
+
+    it('is the only kind of event that is reviewed', async () => {
+      add('evt_failed');
+      add('evt_waits', { outcome: null });
+      for (const eventId of ['evt_dispute', 'evt_failed', 'evt_waits']) {
+        expect(await review(eventId)).toEqual(
+          err({ code: 'payments.stripe-event.not-reviewable' }),
+        );
+      }
+      expect(await review('evt_there')).toEqual(err({ code: 'payments.stripe-event.not-found' }));
+      expect(await review('pi_1')).toMatchObject({
+        ok: false,
+        error: { code: 'validation.failed' },
+      });
+      expect(events.reviews).toEqual([]);
+    });
+
+    it.each([
+      [undefined, 'required'],
+      [' \n ', 'required'],
+      [7, 'type'],
+      ['x'.repeat(501), 'too-long'],
+      ['pay \u202e me', 'format'],
+      ['a\u0000b', 'format'],
+      ['Card 4242 4242-4242 4242, refunded', 'card-number'],
+      ['4242424242424242', 'card-number'],
+      ['4242 4242 4242 4242 12/29', 'card-number'],
+      ['4242424242424242 123', 'card-number'],
+      ['Order 7 4242424242424242', 'card-number'],
+      ['4242.4242.4242.4242', 'card-number'],
+      ['4242  4242\n4242 \u2013 4242', 'card-number'],
+      ['\u06f4\u06f2\u06f4\u06f2'.repeat(4), 'card-number'],
+    ])('refuses the note %j', async (note, code) => {
+      expect(await reviewStripeEvent(deps, admin, { eventId: 'evt_card', note })).toEqual(
+        err({ code: 'validation.failed', fields: [{ path: 'note', code }] }),
+      );
+    });
+
+    it('takes long numbers that are no card number', async () => {
+      expect((await review('evt_card', 'Order 4242 4242 4242 4243, called 0412 345 678')).ok).toBe(
+        true,
+      );
+    });
+
+    it('takes a note in Persian, and one of 500 characters', async () => {
+      must(await review('evt_card', 'مبلغ برگشت داده شد و به خریدار گفته\u200cایم'));
+      must(await review('evt_old_page', '😀'.repeat(500)));
+    });
+
+    it('is for platform admins only, and named only to one who holds the key', async () => {
+      for (const caller of [actorOf('seller'), system]) {
+        expect(await review('evt_card', NOTE, caller)).toEqual(err({ code: 'access.denied' }));
+      }
+      mayReview.held = false;
+      const page = must(await listStripeEvents(deps, admin, {}));
+      expect(page.events.map((row) => row.actions)).toEqual([['open'], ['open']]);
     });
   });
 

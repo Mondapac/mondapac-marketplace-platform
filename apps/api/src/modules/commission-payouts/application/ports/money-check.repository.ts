@@ -28,8 +28,8 @@ export interface MoneyCheckRun {
 
 /** The runs and the differences of the money checks of one Market, inside the caller's unit. */
 export interface MoneyCheckRepository {
-  /** The oldest day any check ever looked at; null before the first run. */
-  firstDay(market: MarketContext): Promise<Temporal.PlainDate | null>;
+  /** The oldest day each check ever looked at; a check that never ran is not in it. */
+  firstDays(market: MarketContext): Promise<ReadonlyMap<MoneyCheckName, Temporal.PlainDate>>;
 
   /** For each check and day, when the latest run that had an answer began. */
   coverage(market: MarketContext): Promise<Coverage>;

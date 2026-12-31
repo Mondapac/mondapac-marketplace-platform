@@ -4,6 +4,7 @@ import type {
   StripeEventCursor,
   StripeEventFilter,
   StripeEventRerun,
+  StripeEventReview,
   StripeEventSort,
   StripeEventView,
 } from '../../domain/stripe-event-list';
@@ -17,8 +18,8 @@ export interface AttentionWindow {
 }
 
 /**
- * The stored Stripe events of one Market for the admin (accounting 1.5), and the one change an
- * admin can make: putting a failed one back in the queue. Runs inside the caller's unit of work.
+ * The stored Stripe events of one Market for the admin (accounting 1.5), and the two things an
+ * admin can do: put a failed one back in the queue, and mark a refused card payment as reviewed. Runs inside the caller's unit of work.
  */
 export interface StripeEventListStore {
   /** `after` (Previous/Next) needs the newest received first. */
@@ -47,6 +48,9 @@ export interface StripeEventListStore {
    * 1.5 gives the event up again instead of applying it. False when nothing was changed.
    */
   putBack(market: MarketContext, rerun: StripeEventRerun): Promise<boolean>;
+  reviewOf(market: MarketContext, eventId: string): Promise<StripeEventReview | null>;
+  /** False when the event was reviewed already; then nothing is stored. */
+  addReview(market: MarketContext, review: StripeEventReview): Promise<boolean>;
 }
 
 export const STRIPE_EVENT_LIST_STORE = Symbol('STRIPE_EVENT_LIST_STORE');

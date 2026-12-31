@@ -38,7 +38,9 @@ import {
   type ListedStripeEvent,
   type StripeEventCursor,
   type StripeEventFilter,
+  needsReview,
   type StripeEventRerun,
+  type StripeEventReview,
   type StripeEventSort,
   type StripeEventView,
 } from '../../src/modules/payments/domain/stripe-event-list';
@@ -283,11 +285,18 @@ export class MemoryInbox implements StripeEventInbox {
 /** The admin's reads of a {@link MemoryInbox}, and putting an event back in it. */
 export class MemoryStripeEventList implements StripeEventListStore {
   readonly reruns: (StripeEventRerun & { readonly marketId: string })[] = [];
+  readonly reviews: (StripeEventReview & { readonly marketId: string })[] = [];
   /** Runs before the event is put back (another admin, or a worker, was first). */
   beforePutBack: () => void = () => undefined;
 
   constructor(private readonly inbox: MemoryInbox) {}
 
+  private listed(row: Row): ListedStripeEvent {
+    const review = this.reviews.find(
+      (one) => one.marketId === row.market && one.eventId === row.eventId,
+    );
+    return { ...row, reviewedAt: review?.reviewedAt ?? null };
+  }
   private matching(market: MarketContext, view: StripeEventView, window: AttentionWindow) {
     const before = (a: Temporal.Instant, b: Temporal.Instant) =>
       a.epochMilliseconds < b.epochMilliseconds;
@@ -297,7 +306,8 @@ export class MemoryStripeEventList implements StripeEventListStore {
         case 'attention':
           return row.processedAt === null
             ? before(row.receivedAt, window.staleBefore)
-            : row.outcome === 'failed' && !before(row.processedAt, window.failedSince);
+            : (row.outcome === 'failed' && !before(row.processedAt, window.failedSince)) ||
+                needsReview(this.listed(row));
         case 'failed':
           return row.outcome === 'failed';
         case 'waiting':
@@ -337,7 +347,7 @@ export class MemoryStripeEventList implements StripeEventListStore {
     );
     const start =
       after === null ? offset : rows.findIndex((row) => row.eventId === after.eventId) + 1;
-    return Promise.resolve(rows.slice(start, start + limit));
+    return Promise.resolve(rows.slice(start, start + limit).map((row) => this.listed(row)));
   }
   count(market: MarketContext, filter: StripeEventFilter, window: AttentionWindow) {
     return Promise.resolve(this.filtered(market, filter, window).length);
@@ -353,7 +363,7 @@ export class MemoryStripeEventList implements StripeEventListStore {
     return Promise.resolve(
       [...this.inbox.rows.values()]
         .filter((row) => row.market === market.marketId && eventIds.includes(row.eventId))
-        .map((row) => ({ ...row })),
+        .map((row) => this.listed(row)),
     );
   }
   rerunsOf(market: MarketContext, eventId: string) {
@@ -381,6 +391,20 @@ export class MemoryStripeEventList implements StripeEventListStore {
     });
     this.reruns.push({ ...rerun, marketId: market.marketId });
     return Promise.resolve(true);
+  }
+  reviewOf(market: MarketContext, eventId: string) {
+    return Promise.resolve(
+      this.reviews.find((one) => one.marketId === market.marketId && one.eventId === eventId) ??
+        null,
+    );
+  }
+  /** Runs before the review is stored (another admin was first). */
+  beforeReview: () => void = () => undefined;
+  async addReview(market: MarketContext, review: StripeEventReview) {
+    this.beforeReview();
+    if ((await this.reviewOf(market, review.eventId)) !== null) return false;
+    this.reviews.push({ ...review, marketId: market.marketId });
+    return true;
   }
 }
 
@@ -451,7 +475,12 @@ export class FakeOrderingFacade implements OrderingFacade {
     return Promise.resolve(
       paymentIntentId === undefined
         ? err({ code: 'ordering.order-not-found' })
-        : ok({ orderId, paymentIntentId, withoutCard: this.withoutCard.has(orderId) }),
+        : ok({
+            orderId,
+            paymentIntentId,
+            withoutCard: this.withoutCard.has(orderId),
+            confirmed: true,
+          }),
     );
   }
   /** Orders store credit paid in full. */
@@ -1230,6 +1259,46 @@ export class MemoryDisputeStore implements DisputeStore {
         .filter((r) => r.market === market.marketId && orderIds.includes(r.orderId))
         .sort((a, b) => a.openedAt.epochMilliseconds - b.openedAt.epochMilliseconds)
         .map(strip),
+    );
+  }
+  findByRefs(market: MarketContext, refs: readonly string[]) {
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.market === market.marketId && refs.includes(r.providerDisputeId))
+        .map(strip),
+    );
+  }
+  movedIn(
+    market: MarketContext,
+    move: 'withdrawn' | 'reinstated',
+    { from, to }: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    const within = (at: Temporal.Instant | null) =>
+      at !== null &&
+      at.epochMilliseconds >= from.epochMilliseconds &&
+      at.epochMilliseconds < to.epochMilliseconds;
+    const key = (r: DisputeRecord) => {
+      const at = move === 'withdrawn' ? r.fundsWithdrawnAt : r.fundsReinstatedAt;
+      return `${String(at!.epochMilliseconds).padStart(16, '0')} ${r.id}`;
+    };
+    return Promise.resolve(
+      [...this.rows.values()]
+        .filter((r) => r.market === market.marketId)
+        .filter((r) =>
+          move === 'withdrawn'
+            ? within(r.fundsWithdrawnAt)
+            : within(r.fundsReinstatedAt) && !within(r.fundsWithdrawnAt),
+        )
+        .map(strip)
+        .sort((a, b) => (key(a) < key(b) ? -1 : 1))
+        .filter(
+          (r) =>
+            after === null ||
+            key(r) > `${String(after.at.epochMilliseconds).padStart(16, '0')} ${after.id}`,
+        )
+        .slice(0, limit),
     );
   }
   withdrawnAfter(market: MarketContext, after: string | null, limit: number) {

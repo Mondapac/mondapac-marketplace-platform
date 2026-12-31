@@ -31,7 +31,7 @@ export type TransferReadFailure =
   | { readonly code: 'payment.provider-unavailable' }
   | { readonly code: 'payment.provider-rejected' };
 
-/** What payments asks Stripe about transfers. Test mode only. */
+/** What payments asks Stripe about transfers, in the mode of this server (ADR-0086). */
 export interface StripeTransferGateway {
   /** False while no Stripe key is configured: no transfer is reserved then. */
   available(): boolean;

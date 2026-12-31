@@ -331,6 +331,9 @@ describe.each([['AU'], ['ZZ']] as const)('the page Money checks in market %s', (
         daysMissing: 1,
         daysLost: 1,
       });
+      // Another check began later: it did not miss those days.
+      list.all.push(...allDays('disputes'));
+      expect((await checks()).get('disputes')).toMatchObject({ state: 'ran', daysLost: 0 });
       // The first run of all was that long ago for this check only: a book has no days.
       list.all.push(ran('store-credit'));
       expect((await checks()).get('store-credit')).toMatchObject({ state: 'ran', daysLost: 0 });

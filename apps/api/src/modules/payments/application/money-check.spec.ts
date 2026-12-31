@@ -233,6 +233,62 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
       ...fields,
     });
 
+  /** The movements Stripe lists on a dispute: taken (below zero), given back (above). */
+  const moves = (...amounts: number[]) =>
+    amounts.map((amount, index) => ({
+      id: `txn_dp_${index}`,
+      object: 'balance_transaction',
+      amount,
+      currency: currency.toLowerCase(),
+      reporting_category: amount < 0 ? 'dispute' : 'dispute_reversal',
+    }));
+  const contest = (
+    fields: Record<string, unknown> = {},
+    movement: Record<string, unknown> = {},
+  ) => {
+    intent('pi_1');
+    return stripe.move(
+      'adjustment',
+      {
+        id: 'dp_1',
+        object: 'dispute',
+        livemode: false,
+        amount: 4000,
+        currency: currency.toLowerCase(),
+        payment_intent: 'pi_1',
+        balance_transactions: moves(-4000),
+        evidence: { customer_name: 'A buyer' },
+        ...fields,
+      },
+      moved,
+      movement,
+    );
+  };
+  const dispute = (fields: Record<string, unknown> = {}) =>
+    h.deps.disputes.insert(h.market, {
+      id: DISPUTE,
+      providerDisputeId: 'dp_1',
+      orderId: ORDER,
+      paymentIntentRef: 'pi_1',
+      amountMinor: 4000n,
+      currency,
+      status: 'needs_response',
+      reason: 'fraudulent',
+      evidenceDueBy: null,
+      fundsWithdrawn: true,
+      fundsWithdrawnAt: moved,
+      fundsReinstated: false,
+      fundsReinstatedAt: null,
+      outcome: null,
+      openedAt: moved,
+      createdAt: moved,
+      updatedAt: moved,
+      lastReadAt: moved,
+      version: 1,
+      ...fields,
+    } as never);
+  const returned = { fundsReinstated: true, fundsReinstatedAt: moved };
+
   it('agrees on a day where both sides say the same, and says what it compared', async () => {
     pay().fee = 98;
     order();
@@ -241,6 +297,8 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
     refund();
     send();
     await transfer();
+    contest();
+    await dispute();
     // Between the platform and its bank, and Stripe's own bill: in no book of ours.
     stripe.move('payout', { id: 'po_1', object: 'payout' }, moved);
     stripe.move('stripe_fee', null, moved);
@@ -249,7 +307,7 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
     for (const name of MONEY_CHECKS) {
       expect([name, answer.checks[name]]).toEqual([
         name,
-        { state: 'done', compared: name === 'stripe-fees' ? 3 : 1, differences: [] },
+        { state: 'done', compared: name === 'stripe-fees' ? 4 : 1, differences: [] },
       ]);
     }
     expect(answer.movedTransferKeys).toEqual([KEY]);
@@ -628,20 +686,31 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
     });
 
     it('reads the fee of a dispute', async () => {
-      intent('pi_1');
-      stripe.move(
-        'adjustment',
-        { id: 'dp_1', object: 'dispute', livemode: false, payment_intent: 'pi_1' },
-        moved,
-        { fee: 2500, currency: currency.toLowerCase() },
-      );
+      contest({}, { fee: 2500 });
       await fee({ kind: 'dispute', disputeId: DISPUTE, amountMinor: 2500n });
       expect(await found('stripe-fees')).toEqual([]);
     });
 
     it.each<[string, MoneyCheckName | null, () => void]>([
       ['a type nobody knows', null, () => void stripe.move('magic', null, moved)],
-      ['an adjustment without a dispute', null, () => void stripe.move('adjustment', null, moved)],
+      [
+        'an adjustment without a dispute',
+        'disputes',
+        () => void stripe.move('adjustment', null, moved),
+      ],
+      [
+        'a dispute without its movements',
+        'disputes',
+        () => void contest({ balance_transactions: undefined }),
+      ],
+      [
+        'money of a dispute of a kind nobody knows',
+        'disputes',
+        () =>
+          void contest({
+            balance_transactions: [{ ...moves(-4000)[0], reporting_category: 'magic' }],
+          }),
+      ],
       ['a charge without an amount', 'buyer-payments', () => void pay({ amount_captured: 'much' })],
       ['a refund without a state', 'refunds', () => void giveBack({ status: 'odd' })],
       ['a transfer to nobody', 'seller-transfers', () => void send({ destination: null })],
@@ -673,12 +742,145 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
     });
   });
 
+  describe('disputes', () => {
+    it('tells money the bank took for a dispute we do not know', async () => {
+      contest();
+      expect(await found('disputes')).toEqual([
+        {
+          check: 'disputes',
+          kind: 'only-at-stripe',
+          subjectType: 'stripe-object',
+          subjectRef: 'dp_1',
+          providerRef: 'dp_1',
+          sellerIds: [],
+          orderId: null,
+          ours: null,
+          stripe: { amountMinor: 4000n, currency, state: 'taken' },
+        },
+      ]);
+    });
+
+    it('tells a dispute Stripe does not have, once, also when both its moves are of the day', async () => {
+      await dispute(returned);
+      expect(await found('disputes')).toMatchObject([
+        {
+          kind: 'only-here',
+          subjectType: 'dispute',
+          subjectRef: DISPUTE,
+          providerRef: null,
+          orderId: ORDER,
+          ours: { amountMinor: 4000n, state: 'returned' },
+        },
+      ]);
+    });
+
+    it('asks Stripe for the dispute before it calls it unknown there', async () => {
+      await dispute({ ...returned, fundsWithdrawnAt: day.from.subtract({ hours: 24 }) });
+      contest({ balance_transactions: moves(-4000, 4000) }).created =
+        Math.floor(day.from.epochMilliseconds / 1000) - 10;
+      expect(await found('disputes')).toEqual([]);
+      expect(stripe.calls).toContain('GET disputes/dp_1');
+    });
+
+    it.each<
+      [string, MoneyDifference['kind'], number[], Record<string, unknown>, Record<string, unknown>]
+    >([
+      ['another amount taken', 'amount', [-3999], {}, { amountMinor: 3999n, state: 'taken' }],
+      [
+        'money that came back and that we do not know of',
+        'state',
+        [-4000, 4000],
+        {},
+        { amountMinor: 4000n, state: 'returned' },
+      ],
+      [
+        'only a part that came back',
+        'state',
+        [-4000, 1000],
+        returned,
+        { amountMinor: 4000n, state: 'part-returned' },
+      ],
+      [
+        'a part that came back and that we do not know of',
+        'state',
+        [-4000, 1000],
+        {},
+        { amountMinor: 4000n, state: 'part-returned' },
+      ],
+      [
+        'money that was taken again',
+        'state',
+        [-4000, 4000, -4000],
+        returned,
+        { amountMinor: 8000n, state: 'part-returned' },
+      ],
+    ])('tells %s', async (_name, kind, amounts, ours, there) => {
+      contest({ balance_transactions: moves(...amounts) });
+      await dispute(ours);
+      expect(await found('disputes')).toContainEqual(
+        expect.objectContaining({
+          kind,
+          subjectRef: DISPUTE,
+          providerRef: 'dp_1',
+          orderId: ORDER,
+          stripe: { currency, ...there },
+        }),
+      );
+    });
+
+    it('tells another currency', async () => {
+      contest();
+      await dispute({ currency: 'EUR' });
+      expect(await kinds('disputes')).toEqual(['currency']);
+    });
+
+    it('compares where the money is, not how much, when the balance has another currency', async () => {
+      contest({
+        balance_transactions: moves(-2711).map((move) => ({ ...move, currency: 'eur' })),
+      });
+      await dispute();
+      expect(await found('disputes')).toEqual([]);
+    });
+
+    it('says nothing of an inquiry, whose money never moved, or of a dispute of another Market', async () => {
+      contest({ id: 'dp_2', balance_transactions: [] });
+      await dispute({ fundsWithdrawn: false, fundsWithdrawnAt: null });
+      contest({ id: 'dp_3', metadata: { market_id: OTHER[code] } });
+      expect(await found('disputes')).toEqual([]);
+    });
+
+    it('looks at one again by its own id', async () => {
+      const subject: MoneySubject = {
+        check: 'disputes',
+        kind: 'state',
+        subjectType: 'dispute',
+        subjectRef: DISPUTE,
+        providerRef: 'dp_1',
+      };
+      contest({ balance_transactions: moves(-4000, 4000) });
+      await dispute();
+      expect(await again(subject)).toMatchObject([
+        { state: 'judged', differences: [{ kind: 'state' }] },
+      ]);
+      await h.deps.disputes.update(
+        h.market,
+        DISPUTE,
+        1,
+        { ...(await h.deps.disputes.findByRef(h.market, 'dp_1'))!, ...returned },
+        T0,
+      );
+      expect(await again(subject)).toEqual([
+        { state: 'judged', differences: [], learnableTransfer: null },
+      ]);
+    });
+  });
+
   describe('a check that did not run', () => {
     const reasons = async () =>
       Object.values((await check()).checks).map((answer) =>
         answer.state === 'not-run' ? answer.reason : answer.state,
       );
-    const all = (reason: string) => [reason, reason, reason, reason];
+    const all = (reason: string) => MONEY_CHECKS.map(() => reason);
 
     it.each([401, 403, 429, 500, 404])('is not run when Stripe answers %s', async (status) => {
       stripe.failing.set('balance_transactions', status);
@@ -738,6 +940,7 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
         'provider-unavailable',
         'provider-unavailable',
         'done',
+        'done',
       ]);
       expect(stripe.calls.filter((call) => !call.includes('balance_transactions'))).toEqual([
         'GET transfers/tr_test_0001',
@@ -753,7 +956,7 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
         .mockImplementation((text) => (written.push(String(text)), true));
       const answer = await reasons();
       log.mockRestore();
-      expect(answer).toEqual(['done', 'books-unavailable', 'books-unavailable', 'done']);
+      expect(answer).toEqual(['done', 'books-unavailable', 'books-unavailable', 'done', 'done']);
       expect(written.join('')).toContain('payments.money-check.failed');
       expect(written.join('')).not.toContain(ORDERS_DOWN_TEXT);
     });

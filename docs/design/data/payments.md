@@ -316,6 +316,9 @@ Indexes: `refund_commands_market_id_payment_id_idx (market_id, payment_id) WHERE
 - Index `disputes_market_id_evidence_due_by_open_idx (market_id, evidence_due_by) WHERE state = 'open'` (admin list "open first", PD10).
 - `orderId` in `disputeOf` and the events comes from the payment row (11.1 Y3).
 
+- **As built 2026-12-31 (migration `20261225197730_payments_disputes_and_event_reviews`):** `status` also takes `appeal_needs_response` and `appeal_under_review`; two partial indexes for the nightly money check, `(market_id, funds_withdrawn_at, id) WHERE funds_withdrawn` and `(market_id, funds_reinstated_at, id) WHERE funds_reinstated`.
+- `payments.stripe_event_reviews` (same migration): an admin looked at a refused card payment event. `(market_id, id)` PK, unique `(market_id, event_id)` with a FK to `stripe_events`, `note` 1 to 500 characters and trimmed (CHECK), `reviewed_by`, `reviewed_at`. Insert-only by grant and trigger; kept as long as the event.
+
 ### 3.13 `payments.fee_charges` (Y6; D 4.10; Ali PC P-f)
 
 `id uuid` PK; `kind` CHECK `payment-processing`, `connect-active-account`, `connect-payout`, `dispute`, `other` (payments' names, Ali PC); `amount_minor` (> 0), `tax_minor` (NULL or `BETWEEN 0 AND amount_minor`, when the provider states it, F-1), `currency`; `payment_id` (FK, nullable), `dispute_id` (FK, nullable), `bank_payout_id` (FK, nullable), `seller_id` (nullable, identifier); `provider_code`, `provider_balance_txn_ref` (`txn_`, unique per Market: one fee per balance transaction, PD7, idempotent); `provider_created_at`, `recorded_at`.

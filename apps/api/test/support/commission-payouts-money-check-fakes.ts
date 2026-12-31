@@ -38,9 +38,13 @@ export class MemoryMoneyChecks implements MoneyCheckRepository {
     return this.runs.filter(({ marketId }) => marketId === market.marketId);
   }
 
-  firstDay(market: MarketContext) {
-    const days = this.runsOf(market).map(({ day }) => day);
-    return Promise.resolve(days.sort((a, b) => Temporal.PlainDate.compare(a, b))[0] ?? null);
+  firstDays(market: MarketContext) {
+    const days = new Map<MoneyCheckName, Temporal.PlainDate>();
+    for (const { check, day } of this.runsOf(market)) {
+      const first = days.get(check);
+      if (first === undefined || Temporal.PlainDate.compare(day, first) < 0) days.set(check, day);
+    }
+    return Promise.resolve(days);
   }
   coverage(market: MarketContext) {
     const covered = new Map<string, Temporal.Instant>();

@@ -23,10 +23,15 @@ import {
 import { heldKeys, MAX_PAGED_ROWS, type PermissionProbe } from '../../../platform/list-query';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { FAILED_WEBHOOK_STALE_MINUTES } from '../contracts/payments-work-queue.facade';
-import { PAYMENTS_STRIPE_EVENT_RERUN } from '../contracts/permissions';
-import { StripeEventRerunRequested } from '../domain/audit';
+import {
+  PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
+} from '../contracts/permissions';
+import { StripeEventRerunRequested, StripeEventReviewed } from '../domain/audit';
 import {
   kindOfEvent,
+  needsReview,
+  parseReviewNote,
   stateOfEvent,
   STRIPE_EVENT_EXPORT_COLUMNS,
   STRIPE_EVENT_ID,
@@ -40,6 +45,7 @@ import {
   type StripeEventFilter,
   type StripeEventKind,
   type StripeEventRerun,
+  type StripeEventReview,
   type StripeEventRowAction,
   type StripeEventSort,
   type StripeEventState,
@@ -53,7 +59,8 @@ import type { StripeIntentReader } from './ports/stripe-intent-reader';
 import { FAILED_WEBHOOK_WINDOW_HOURS } from './ports/work-queue-count.reader';
 
 // The admin page Stripe events (accounting 1.5; docs/design/domain/payments.md 4.14): the events
-// that were not applied as a super list, one event, and running a failed one again. Running it again
+// that were not applied as a super list, one event, running a failed one again, and marking a refused
+// card payment as reviewed. Running it again
 // moves no money here: the event goes back in the worker's queue, which reads Stripe again and does
 // only what is still to be done.
 
@@ -66,7 +73,7 @@ export interface AdminStripeEventDependencies {
   readonly adminNames: AdminNames;
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
-  /** Whether the caller may run an event again, so that a row's menu says so. */
+  /** Whether the caller may run an event again or review it, so that a row's menu says so. */
   readonly probes: Readonly<Record<typeof PAYMENTS_STRIPE_EVENT_RERUN.key, PermissionProbe>>;
   readonly sheetWriter: SheetWriter;
   readonly ids: IdGenerator;
@@ -126,6 +133,8 @@ export interface StripeEventRow {
   readonly finishedAt: Temporal.Instant | null;
   /** An admin ran it again at least once. */
   readonly runAgain: boolean;
+  /** When an admin reviewed it; null when none has. */
+  readonly reviewedAt: Temporal.Instant | null;
   readonly actions: readonly StripeEventRowAction[];
 }
 
@@ -239,8 +248,17 @@ function parsePaging(input: StripeEventListInput, fields: Field[]): Paging {
   return { kind: 'pages', page, pageSize };
 }
 
-const rowOf = (event: ListedStripeEvent, mayRerun: boolean): StripeEventRow => {
+interface RowRights {
+  readonly rerun: boolean;
+  readonly review: boolean;
+}
+const NO_RIGHTS: RowRights = { rerun: false, review: false };
+
+const rowOf = (event: ListedStripeEvent, may: RowRights): StripeEventRow => {
   const state = stateOfEvent(event.outcome);
+  const actions: StripeEventRowAction[] = ['open'];
+  if (may.rerun && state === 'failed') actions.push('rerun');
+  if (may.review && needsReview(event)) actions.push('review');
   return {
     eventId: event.eventId,
     kind: kindOfEvent(event.type),
@@ -253,12 +271,21 @@ const rowOf = (event: ListedStripeEvent, mayRerun: boolean): StripeEventRow => {
     nextTryAt: state === 'waiting' ? event.nextAttemptAt : null,
     finishedAt: event.processedAt,
     runAgain: event.attemptsBase > 0,
-    actions: mayRerun && state === 'failed' ? ['open', 'rerun'] : ['open'],
+    reviewedAt: event.reviewedAt,
+    actions,
   };
 };
 
-const mayRerunOf = async (deps: AdminStripeEventDependencies, context: CallContext) =>
-  (await heldKeys(context, deps.probes)).has(PAYMENTS_STRIPE_EVENT_RERUN.key);
+const rightsOf = async (
+  deps: AdminStripeEventDependencies,
+  context: CallContext,
+): Promise<RowRights> => {
+  const held = await heldKeys(context, deps.probes);
+  return {
+    rerun: held.has(PAYMENTS_STRIPE_EVENT_RERUN.key),
+    review: held.has(PAYMENTS_STRIPE_EVENT_REVIEW.key),
+  };
+};
 
 /** One page of the Market's events, with the count of every view whatever the filter. */
 export async function listStripeEvents(
@@ -309,9 +336,9 @@ export async function listStripeEvents(
   );
   if (!read.ok) return read;
   const { rows, total, nextCursor, counts } = read.value;
-  const mayRerun = await mayRerunOf(deps, context);
+  const may = await rightsOf(deps, context);
   return ok({
-    events: rows.map((row) => rowOf(row, mayRerun)),
+    events: rows.map((row) => rowOf(row, may)),
     counts,
     total,
     page: paging.kind === 'pages' ? paging.page : null,
@@ -330,6 +357,14 @@ export interface StripeEventDetail extends StripeEventRow {
     /** Null when the name cannot be read. */
     readonly requestedByName: string | null;
   }[];
+  /** Who reviewed it, and what they wrote down. */
+  readonly review: {
+    readonly reviewedAt: Temporal.Instant;
+    readonly reviewedBy: Id<'Account'>;
+    /** Null when the name cannot be read. */
+    readonly reviewedByName: string | null;
+    readonly note: string;
+  } | null;
 }
 
 export interface StripeEventInput {
@@ -354,35 +389,53 @@ export async function viewStripeEvent(
   if (!isEventId(eventId)) return err(badId);
   const { market } = context;
   const read = await deps.unitOfWork.run<
-    { readonly found: ListedStripeEvent; readonly reruns: readonly StripeEventRerun[] },
+    {
+      readonly found: ListedStripeEvent;
+      readonly reruns: readonly StripeEventRerun[];
+      readonly review: StripeEventReview | null;
+    },
     StripeEventPageFailure
   >(
     market,
     async () => {
       const [found] = await deps.events.byIds(market, [eventId]);
       if (found === undefined) return err({ code: 'payments.stripe-event.not-found' });
-      return ok({ found, reruns: await deps.events.rerunsOf(market, eventId) });
+      return ok({
+        found,
+        reruns: await deps.events.rerunsOf(market, eventId),
+        review: found.reviewedAt === null ? null : await deps.events.reviewOf(market, eventId),
+      });
     },
     { readOnly: true },
   );
   if (!read.ok) return read;
-  const { found, reruns } = read.value;
-  const [names, mayRerun] = await Promise.all([
-    reruns.length === 0
+  const { found, reruns, review } = read.value;
+  const people = [
+    ...reruns.map(({ requestedBy }) => requestedBy),
+    ...(review === null ? [] : [review.reviewedBy]),
+  ];
+  const [names, may] = await Promise.all([
+    people.length === 0
       ? Promise.resolve(new Map<string, string>())
-      : deps.adminNames.namesOf(
-          context,
-          reruns.map(({ requestedBy }) => requestedBy),
-        ),
-    mayRerunOf(deps, context),
+      : deps.adminNames.namesOf(context, people),
+    rightsOf(deps, context),
   ]);
   return ok({
-    ...rowOf(found, mayRerun),
+    ...rowOf(found, may),
     reruns: reruns.map(({ requestedAt, requestedBy }) => ({
       requestedAt,
       requestedBy,
       requestedByName: names.get(requestedBy) ?? null,
     })),
+    review:
+      review === null
+        ? null
+        : {
+            reviewedAt: review.reviewedAt,
+            reviewedBy: review.reviewedBy,
+            reviewedByName: names.get(review.reviewedBy) ?? null,
+            note: review.note,
+          },
   });
 }
 
@@ -497,6 +550,70 @@ export async function rerunStripeEvent(
   });
 }
 
+// --- reviewing it -------------------------------------------------------------------------------
+
+export type ReviewStripeEventFailure =
+  | StripeEventPageFailure
+  /** Only a refused card payment is reviewed. */
+  | { readonly code: 'payments.stripe-event.not-reviewable' }
+  /** Another admin was first; their note stands. */
+  | { readonly code: 'payments.stripe-event.already-reviewed' };
+
+export interface ReviewStripeEventInput extends StripeEventInput {
+  /** What the admin found: 1 to 500 characters. */
+  readonly note: unknown;
+}
+
+export interface StripeEventReviewedView {
+  readonly eventId: string;
+  readonly reviewedAt: Temporal.Instant;
+}
+
+/**
+ * Marks a refused card payment as reviewed, once, with a note: it leaves Needs attention. No money
+ * moves and no order changes; what is to be done was done by the admin (a refund in Stripe).
+ */
+export async function reviewStripeEvent(
+  deps: AdminStripeEventDependencies,
+  context: CallContext,
+  input: ReviewStripeEventInput,
+): Promise<Result<StripeEventReviewedView, ReviewStripeEventFailure>> {
+  const { actor, market } = context;
+  if (actor.kind !== 'authenticated' || !isPlatformAdminActor(actor)) {
+    return err({ code: 'access.denied' });
+  }
+  const eventId = input?.eventId;
+  if (!isEventId(eventId)) return err(badId);
+  const parsed = parseReviewNote(input.note);
+  if ('code' in parsed) {
+    return err({ code: 'validation.failed', fields: [{ path: 'note', code: parsed.code }] });
+  }
+  return deps.unitOfWork.run<StripeEventReviewedView, ReviewStripeEventFailure>(
+    market,
+    async () => {
+      const [found] = await deps.events.byIds(market, [eventId]);
+      if (found === undefined) return err({ code: 'payments.stripe-event.not-found' });
+      if (found.reviewedAt !== null) return err({ code: 'payments.stripe-event.already-reviewed' });
+      if (!needsReview(found)) return err({ code: 'payments.stripe-event.not-reviewable' });
+      const review: StripeEventReview = {
+        id: deps.ids.next<'StripeEventReview'>(),
+        eventId,
+        note: parsed.note,
+        reviewedBy: actor.accountId,
+        reviewedAt: deps.clock.now(),
+      };
+      if (!(await deps.events.addReview(market, review))) {
+        return err({ code: 'payments.stripe-event.already-reviewed' });
+      }
+      await deps.audit.record(
+        context,
+        StripeEventReviewed.entry(review.id, { after: { kind: kindOfEvent(found.type) } }),
+      );
+      return ok({ eventId, reviewedAt: review.reviewedAt });
+    },
+  );
+}
+
 // --- the export --------------------------------------------------------------------------------
 
 export interface StripeEventExportInput extends StripeEventListInput {
@@ -528,6 +645,7 @@ const BASE_HEADERS = [
   'Tries',
   'Received (UTC)',
   'Already run again',
+  'Reviewed (UTC)',
 ];
 const HEADERS: Readonly<Record<StripeEventExportColumn, string>> = {
   type: 'Type at Stripe',
@@ -661,7 +779,7 @@ async function* exportRows(
   yield await Promise.resolve([[...BASE_HEADERS, ...columns.map((column) => HEADERS[column])]]);
   for (let start = 0; start < events.length; start += EXPORT_CHUNK) {
     yield events.slice(start, start + EXPORT_CHUNK).map((event) => {
-      const row = rowOf(event, false);
+      const row = rowOf(event, NO_RIGHTS);
       return [
         row.eventId,
         KIND_LABELS[row.kind],
@@ -670,6 +788,7 @@ async function* exportRows(
         row.tries,
         row.receivedAt.toString(),
         row.runAgain ? 'yes' : 'no',
+        row.reviewedAt?.toString() ?? '',
         ...columns.map((column) => cellOf(column, row)),
       ];
     });

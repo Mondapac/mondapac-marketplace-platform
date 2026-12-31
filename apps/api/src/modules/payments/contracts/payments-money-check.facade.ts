@@ -72,8 +72,8 @@ export const MAX_MONEY_SUBJECTS = 100;
 
 /**
  * The nightly comparison of our books with Stripe (accounting 1.3), for commission-payouts only: it
- * keeps the results, alerts an admin and holds payouts. Rule `system`, not exposed over HTTP, test
- * mode only. The two comparisons change nothing. One fact may be learned after them: a transfer of
+ * keeps the results, alerts an admin and holds payouts. Rule `system`, not exposed over
+ * HTTP. The two comparisons change nothing. One fact may be learned after them: a transfer of
  * ours that Stripe shows and whose event never arrived is recorded as the event would have done it,
  * by `recordTransfers`, which the caller asks for only once the difference is stored.
  */

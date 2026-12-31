@@ -106,6 +106,16 @@ export const PAYMENTS_STRIPE_EVENT_RERUN = definePermission('payments', {
   protected: true,
 });
 
+/**
+ * Mark a refused card payment event as reviewed, with a note: it leaves Needs attention. It moves no
+ * money and changes no order.
+ */
+export const PAYMENTS_STRIPE_EVENT_REVIEW = definePermission('payments', {
+  key: 'payments.stripe-event.review',
+  scope: 'platform',
+  protected: false,
+});
+
 export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_CONNECTED_ACCOUNT_CLOSE,
   PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
@@ -116,6 +126,7 @@ export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
   PAYMENTS_PAYOUT_ACCOUNT_VIEW,
   PAYMENTS_SAVED_FILTER_SHARE,
   PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
   PAYMENTS_STRIPE_EVENT_VIEW,
   PAYMENTS_TRANSFER_PERMIT_ABOVE_LIMIT,
 ]);

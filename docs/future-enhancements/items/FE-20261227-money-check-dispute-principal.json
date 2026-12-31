@@ -2,10 +2,10 @@
   "id": "FE-20261227-money-check-dispute-principal",
   "area": "orders",
   "title": "Compare disputed amounts with Stripe in the nightly money check",
-  "desc": "The nightly money check compares payments, refunds, transfers and fees. The money Stripe takes and gives back for a dispute (an adjustment of the balance) is recognised but not compared with our dispute record, so a wrong disputed amount is not found.",
+  "desc": "The nightly money check compares payments, refunds, transfers and fees. The money Stripe takes and gives back for a dispute (an adjustment of the balance) is recognised but not compared with our dispute record, so a wrong disputed amount is not found. Done: the check `disputes` of the nightly money check.",
   "src": "Accounting 1.3, docs/design/domain/payments.md 4.13",
   "date": "2026-12-27",
   "trig": "Before live payments, or when the ledger posts dispute-debited",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

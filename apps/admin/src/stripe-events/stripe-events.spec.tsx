@@ -48,14 +48,22 @@ const row = (over: Partial<EventRow> = {}): EventRow => ({
   nextTryAt: null,
   finishedAt: '2026-12-26T04:30:00.000Z',
   runAgain: false,
+  reviewedAt: null,
   actions: ['open', 'rerun'],
   ...over,
 });
 const detail = (over: Partial<EventDetail> = {}): EventDetail => ({
   ...row(),
   reruns: [],
+  review: null,
   ...over,
 });
+const refused = {
+  state: 'refused',
+  outcome: 'rejected',
+  tries: 1,
+  actions: ['open', 'review'],
+} as const;
 const pageOf = (events: EventRow[], over: Partial<EventPage> = {}): EventPage => ({
   events,
   counts: { attention: 3, failed: 5, waiting: 1, refused: 2, rerun: 4 },
@@ -363,6 +371,146 @@ describe('Stripe events: one event', () => {
     expect(await screen.findByText(/this page could not refresh/)).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
     expect(document.activeElement?.tagName).toBe('H1');
+  });
+});
+
+describe('Stripe events: a refused card payment', () => {
+  async function ask() {
+    serve(() => pageOf([row(refused)]));
+    mount();
+    await shown();
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(NAME) }));
+    const menu = within(await screen.findByRole('menu'));
+    expect(menu.queryByRole('menuitem', { name: 'Run again…' })).toBeNull();
+    fireEvent.click(menu.getByRole('menuitem', { name: 'Mark as reviewed…' }));
+    return screen.findByRole('dialog', { name: 'Mark this payment as reviewed?' });
+  }
+  const noteOf = (dialog: HTMLElement) =>
+    within(dialog).getByRole<HTMLTextAreaElement>('textbox', { name: 'What did you find and do?' });
+  const send = (dialog: HTMLElement, note?: string) => {
+    if (note !== undefined) fireEvent.change(noteOf(dialog), { target: { value: note } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mark as reviewed' }));
+  };
+
+  it('sends the note once and reads the list again', async () => {
+    const dialog = await ask();
+    expect(within(dialog).getByText(/This button moves no money/)).toBeTruthy();
+    const before = listUrls().length;
+    let done: (value: unknown) => void = () => undefined;
+    call.mockImplementationOnce(() => new Promise((resolve) => (done = resolve as typeof done)));
+    send(dialog, '  Refunded in Stripe. ');
+    send(dialog);
+    done({ ok: true, status: 200, body: {} });
+    expect(await screen.findByText('Marked as reviewed')).toBeTruthy();
+    const posts = call.mock.calls.filter(([method]) => method === 'POST');
+    expect(posts).toEqual([
+      ['POST', `${BASE}/evt_1AbCdEf/review`, { note: 'Refunded in Stripe.' }, 'csrf-1'],
+    ]);
+    expect(guarded).not.toHaveBeenCalled();
+    await waitFor(() => expect(listUrls().length).toBeGreaterThan(before));
+  });
+
+  it.each([
+    ['   ', 'Write a short note.'],
+    ['x'.repeat(501), 'Use 500 characters or fewer.'],
+  ])('sends nothing without a fitting note', async (note, words) => {
+    const dialog = await ask();
+    send(dialog, note);
+    expect(within(dialog).getByText(words)).toBeTruthy();
+    expect(document.activeElement).toBe(noteOf(dialog));
+    expect(call.mock.calls.some(([method]) => method === 'POST')).toBe(false);
+  });
+
+  it.each([
+    [409, 'payments.stripe-event.already-reviewed', 'already reviewed', false],
+    [409, 'payments.stripe-event.not-reviewable', 'Only a refused card payment', false],
+    [404, 'payments.stripe-event.not-found', 'no longer exists', false],
+    [403, 'access.denied', 'do not have access', false],
+    [422, 'validation.failed', 'characters that can', true],
+    [503, 'access.unavailable', 'could not be marked as reviewed', true],
+  ])('says why it was refused: %s %s', async (status, code, words, again) => {
+    const dialog = await ask();
+    call.mockResolvedValueOnce(fail(status, code) as never);
+    send(dialog, 'Refunded in Stripe.');
+    expect(await within(dialog).findByText(new RegExp(words))).toBeTruthy();
+    expect(within(dialog).queryByRole('button', { name: 'Mark as reviewed' }) !== null).toBe(again);
+    if (again) expect(noteOf(dialog).value).toBe('Refunded in Stripe.');
+  });
+
+  it('says that a card number is refused', async () => {
+    const dialog = await ask();
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'note', code: 'card-number' }] },
+      },
+    } as never);
+    send(dialog, '4242 4242 4242 4242');
+    expect(await within(dialog).findByText(/looks like a card number/)).toBeTruthy();
+  });
+
+  it('keeps the note when the dialog is closed and opened again, and focuses Done at the end', async () => {
+    const dialog = await ask();
+    fireEvent.change(noteOf(dialog), { target: { value: 'Refunded' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(NAME) }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as reviewed…' }));
+    const again = await screen.findByRole('dialog');
+    expect(noteOf(again).value).toBe('Refunded');
+    call.mockResolvedValueOnce(fail(409, 'payments.stripe-event.already-reviewed') as never);
+    send(again);
+    const done = await within(again).findByRole('button', { name: 'Done' });
+    expect(document.activeElement).toBe(done);
+  });
+
+  it('says in the list which one was reviewed', async () => {
+    serve(() =>
+      pageOf([
+        row(refused),
+        row({ ...refused, eventId: 'evt_2', reviewedAt: '2026-12-27T01:00:00.000Z' }),
+      ]),
+    );
+    mount();
+    await screen.findAllByRole('link', { name: 'Card payment' });
+    const [, first, second] = screen.getAllByRole('row');
+    expect(first!.textContent).not.toContain('Reviewed');
+    expect(second!.textContent).toContain('Reviewed');
+  });
+
+  it('shows on its own page who reviewed it, when and with which note', async () => {
+    const review = {
+      reviewedAt: '2026-12-27T01:00:00.000Z',
+      reviewedBy: account(91),
+      reviewedByName: 'Dana',
+      note: 'Refunded in Stripe.',
+    };
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: detail({
+        ...refused,
+        actions: ['open'],
+        reviewedAt: review.reviewedAt,
+        review,
+      }),
+    } as never);
+    shell(
+      <EventDetailView
+        initial={detail(refused)}
+        zone={BRISBANE}
+        accountId={account(90)}
+        csrfToken="csrf-1"
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Run again' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Mark as reviewed' }));
+    send(await screen.findByRole('dialog'), 'Refunded in Stripe.');
+    expect(await screen.findByRole('heading', { name: 'Reviewed' })).toBeTruthy();
+    expect(screen.getByText('Dana')).toBeTruthy();
+    expect(screen.getByText('Refunded in Stripe.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Mark as reviewed' })).toBeNull();
   });
 });
 
