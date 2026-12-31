@@ -30,7 +30,7 @@ only its environment holds; the panel still takes test keys only).
    seller's money waits with the platform and is not lost. Opening them is a change of its own with the security review; the
    conditions are in the runbook.
 5. **One database, one mode.** A live server starts with a new database. Orders, seller accounts and money rows of
-   test mode name objects that live mode does not have, and no row says its mode. The start cannot check this; the runbook does.
+   test mode name objects that live mode does not have, and no row says its mode. The start does not check this yet (FE-20261231-stripe-live-checks-at-start); the runbook does.
 
 ## Consequences
 - With live keys on a production server, buyers can pay with real cards and get refunds. Merging this turns nothing on.

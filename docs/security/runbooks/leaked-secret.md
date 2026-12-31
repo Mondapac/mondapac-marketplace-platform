@@ -68,7 +68,7 @@ Names only, set as server environment secrets, never in the repository:
 ## Verification
 
 1. Old secret refused by the provider.
-2. New secret in use; webhooks verify; checkout test passes in test mode.
+2. New secret in use; webhooks verify; checkout test passes (on a server in live mode: one small real purchase, then its refund).
 3. Secret scanning shows the alert resolved.
 4. No suspicious activity for 24 hours.
 

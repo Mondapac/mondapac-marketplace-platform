@@ -24,6 +24,7 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 | PaymentIntents, Refunds | Write | Card payments and refunds |
 | Confirmation tokens, Charges, Disputes, Balance, Balance transactions | Read | Card brand, fees, disputes, the nightly check |
 | Connect: accounts, account links, balance settings | Write | The sellers' Stripe accounts |
+| PaymentMethods, Payment method configurations | Read | Reading a payment, and the Test button |
 | Transfers | Read | The nightly check. Write only when payouts open |
 
 ## Turn it on
@@ -34,7 +35,8 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
    `STRIPE_LIVE_PUBLISHABLE_KEY`, `STRIPE_PAYMENT_METHOD_CONFIGURATION`, `STRIPE_WEBHOOK_SECRET`,
    `STRIPE_CONNECT_WEBHOOK_SECRET`. Take `STRIPE_TEST_PUBLISHABLE_KEY` away. Values go into the server's secrets, never into a chat.
 3. Start. A wrong combination stops the start and names the variable, never the value.
-4. Settings > Connections must say that the Stripe keys can only be set on the server.
+4. Settings > Connections must say that the Stripe keys can only be set on the server. Select **Test** there: it asks Stripe whose the key
+   is. If it does not say that the keys work, take no payment: buyers' money could go to another account.
 5. Buy one cheap thing with a real card of the team, let the seller accept it, and refund it. Check the three steps in Stripe.
    The next morning, Money checks must say "agrees".
 
@@ -43,7 +45,8 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 - **Stop everything now, also for a leaked key:** cancel the key at Stripe. Checkout then says that payment is not available. Refunds
   wait and go on by themselves with a new key, for 23 hours; then a person must act. The admin panel has no button for this: it could
   not bring a live key back. For a leak go on with [leaked-secret.md](leaked-secret.md) and [payment-fraud.md](payment-fraud.md).
-- **A planned stop:** take the `STRIPE_*` lines away on the server and restart. Keep the webhook secrets while payments are on their way.
+- **A planned stop:** take away only `STRIPE_SECRET_KEY` and `STRIPE_LIVE_PUBLISHABLE_KEY` and restart. Keep `STRIPE_MODE=live`,
+  `STRIPE_ACCOUNT_ID` and the webhook secrets: without `STRIPE_MODE` the server is in test mode and refuses the messages about real payments.
 - **A new key:** change it on the API and the worker, restart, and cancel the old one when both run.
 - **Never set a live server back to `test`:** its orders name real payments, and nothing could be refunded.
 
