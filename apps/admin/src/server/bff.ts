@@ -56,6 +56,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // page, and the Alerts page header), and the on-call view. Fixed paths, read-only.
     'security/admin/summary',
     'security/admin/on-call',
+    // The automatic backups (security): how they stand, their runs as a super list, and its file.
+    'security/admin/backups/status',
+    'security/admin/backups',
+    'security/admin/backups/export',
     // The role catalogue (identity), read again by the role editor after a stale save.
     'identity/admin/roles',
     // The Market's orders (ordering), read-only: the list; one order is read by the page server.
@@ -2292,6 +2296,30 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'pageSize',
     'paging',
     'cursor',
+  ],
+  'security/admin/backups': [
+    'view',
+    'outcome',
+    'startedBy',
+    'from',
+    'to',
+    'sort',
+    'direction',
+    'paging',
+    'page',
+    'pageSize',
+  ],
+  'security/admin/backups/export': [
+    'format',
+    'columns',
+    'ids',
+    'view',
+    'outcome',
+    'startedBy',
+    'from',
+    'to',
+    'sort',
+    'direction',
   ],
   'security/admin/alerts/list': [
     'view',
@@ -4713,6 +4741,33 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     // The API's own cursor: epoch milliseconds of the creation, a dot and the seller id.
     cursor: /^[0-9]{1,15}\.[0-9a-f-]{36}$/,
   },
+  'security/admin/backups': {
+    view: /^(all|backup|drill|restore|failed)$/,
+    outcome: /^(done|failed)$/,
+    startedBy: /^(schedule|person)$/,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(started|size)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
+  'security/admin/backups/export': {
+    format: /^(csv|xlsx)$/,
+    // Empty when every optional column is hidden: the file has its fixed columns.
+    columns:
+      /^((finished|size|last-change|started-by|backup|database|step)(,(finished|size|last-change|started-by|backup|database|step)){0,6})?$/,
+    // At most 200 run ids, the cap of a selection.
+    ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
+    view: /^(all|backup|drill|restore|failed)$/,
+    outcome: /^(done|failed)$/,
+    startedBy: /^(schedule|person)$/,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    sort: /^(started|size)$/,
+    direction: /^(asc|desc)$/,
+  },
   'security/admin/alerts/list': {
     view: /^(all|open|acknowledged|critical|resolved)$/,
     severity: /^(s[1-4])(,s[1-4]){0,3}$/,
@@ -6314,6 +6369,7 @@ const QUERY_VALUE_MAX_FOR: Readonly<Record<string, number>> = {
   'sellers/admin/:id/activity/export:ids': 7400,
   'payments/admin/connected-accounts/export:ids': 7400,
   'security/admin/alerts/export:ids': 7400,
+  'security/admin/backups/export:ids': 7400,
   'reviews/admin/moderation/export:ids': 7400,
   'catalog/admin/attributes:search': 120,
   // 100 landing page refs (`landing-page:` and a UUID) and 99 commas.
@@ -6475,6 +6531,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'reporting/admin/deliveries/export',
   'payments/admin/connected-accounts/export',
   'security/admin/alerts/export',
+  'security/admin/backups/export',
   'certification/admin/issuer-requests/export',
   'certification/admin/seller-certificates/export',
   'reviews/admin/moderation/export',

@@ -17,6 +17,11 @@ import {
   SECURITY_ALERT_REPOSITORY,
   type SecurityAlertRepository,
 } from '../application/ports/security-alert.repository';
+import {
+  BACKUP_REPORT_REPOSITORY,
+  type BackupReportRepository,
+} from '../application/ports/backup-report.repository';
+import { PrismaBackupReportRepository } from './prisma-backup-report.repository';
 import { MailAlertMessenger } from './alert-messenger';
 import { FacadeAdminNames } from './facade-admin-names';
 import { FileOnCallRoster } from './file-on-call-roster';
@@ -35,6 +40,12 @@ export const securityProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): SecurityAlertRepository =>
       new PrismaSecurityAlertRepository(prisma),
+  },
+  {
+    provide: BACKUP_REPORT_REPOSITORY,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): BackupReportRepository =>
+      new PrismaBackupReportRepository(prisma),
   },
   {
     provide: ON_CALL_ROSTER,

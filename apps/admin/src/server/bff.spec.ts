@@ -6613,6 +6613,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
+    'admin.security.backups',
     'admin.reviews.moderation',
     'admin.assistant.insights',
   ])('relays the saved views of %s, and keeps its key on delete', async (listKey) => {
@@ -7256,6 +7257,26 @@ describe('relay of the security alert super list', () => {
     expect(bad.url).toBe('http://api.test/security/admin/alerts/list');
   });
 
+  it('passes the filters of the backup runs, and refuses a malformed file instead of widening it', async () => {
+    const query =
+      'view=failed&outcome=failed&startedBy=person&from=2026-12-01T00:00:00Z&sort=size&direction=asc';
+    const { url } = await get(
+      `security/admin/backups?${query}&paging=pages&page=2&pageSize=25&x=1`,
+    );
+    expect(decodeURIComponent(url!)).toBe(
+      `http://api.test/security/admin/backups?${query}&paging=pages&page=2&pageSize=25`,
+    );
+    const ids = Array.from({ length: 200 }, () => ID).join(',');
+    const file = await get(
+      `security/admin/backups/export?format=xlsx&columns=step,size&ids=${ids}&${query}`,
+    );
+    expect(file.url).toContain(`ids=${encodeURIComponent(ids)}`);
+    for (const bad of ['view=other', 'columns=secret', `ids=${ids},${ID}`, 'startedBy=x']) {
+      const { response, url: none } = await get(`security/admin/backups/export?format=csv&${bad}`);
+      expect([bad.slice(0, 20), response.status, none]).toEqual([bad.slice(0, 20), 400, undefined]);
+    }
+  });
+
   it('refuses a malformed issuer-request export filter or 201 ids instead of widening the file', async () => {
     const many = Array.from({ length: 201 }, () => ID).join(',');
     for (const query of [
@@ -7293,6 +7314,7 @@ describe('relay of the security alert super list', () => {
     for (const path of [
       'security/admin/summary',
       'security/admin/on-call',
+      'security/admin/backups/status',
       `security/admin/alerts/${ID}`,
     ]) {
       expect([path, (await get(path)).response.status]).toEqual([path, 200]);
