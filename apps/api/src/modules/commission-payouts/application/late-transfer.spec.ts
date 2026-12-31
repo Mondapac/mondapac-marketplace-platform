@@ -345,8 +345,7 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
   });
 
   describe('asks again before a payout keeps the late transfer back', () => {
-    const holds = () =>
-      stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 });
+    const holds = () => stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 });
 
     it('holds the seller when the change became known after the last event', async () => {
       paymentsHolds();
@@ -379,7 +378,7 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
       await run();
       const [hold] = await holds();
-      await stores.holds.releaseBySource(market, 'admin-review', hold!.sourceRef!, {
+      await stores.holds.releaseBySource(market, 'admin-review', hold!.sourceRef, {
         releasedAt: clock.now(),
         releasedBy: null,
         reason: 'review-complete',

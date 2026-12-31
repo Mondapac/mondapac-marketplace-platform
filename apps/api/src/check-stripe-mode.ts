@@ -1,7 +1,17 @@
 import type { LoggerService } from '@nestjs/common';
 import type { AppConfig } from './platform/config/app-config';
-import type { ConnectionFetch } from './platform/connections/connection-check';
 import type { DatabaseProbe } from './platform/persistence/database-probe';
+
+/** The only call of this check: a GET to Stripe. */
+export type StripeFetch = (
+  url: string,
+  init: {
+    readonly method: 'GET';
+    readonly headers: Readonly<Record<string, string>>;
+    readonly redirect: 'error';
+    readonly signal: AbortSignal;
+  },
+) => Promise<Response>;
 
 const CONTEXT = 'StripeModeCheck';
 const RUNBOOK = 'docs/security/runbooks/stripe-live.md';
@@ -13,7 +23,7 @@ const TRY_TIMEOUT_MS = 5_000;
 const PAUSE_MS = 3_000;
 
 export interface StripeCheckOptions {
-  readonly fetch?: ConnectionFetch;
+  readonly fetch?: StripeFetch;
   readonly pause?: () => Promise<void>;
 }
 
@@ -26,7 +36,7 @@ type KeyAccount =
   | { readonly kind: 'no-answer' };
 
 /** Asks Stripe once whose key this is. The key is never logged; an error may quote it, so it is dropped. */
-async function askOnce(key: string, fetchImpl: ConnectionFetch): Promise<KeyAccount> {
+async function askOnce(key: string, fetchImpl: StripeFetch): Promise<KeyAccount> {
   try {
     const response = await fetchImpl(ACCOUNT_URL, {
       method: 'GET',
@@ -47,7 +57,7 @@ async function askOnce(key: string, fetchImpl: ConnectionFetch): Promise<KeyAcco
 }
 
 async function accountOfKey(key: string, options: StripeCheckOptions): Promise<KeyAccount> {
-  const fetchImpl: ConnectionFetch = options.fetch ?? ((url, init) => fetch(url, init));
+  const fetchImpl: StripeFetch = options.fetch ?? ((url, init) => fetch(url, init));
   const pause = options.pause ?? (() => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)));
   let answer = await askOnce(key, fetchImpl);
   for (let tries = 1; answer.kind === 'no-answer' && tries < ACCOUNT_TRIES; tries += 1) {

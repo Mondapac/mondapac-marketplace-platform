@@ -277,13 +277,9 @@ describe.each(TEST_MARKETS)('money books in market %s (database)', (code) => {
       const atOnce = await paidLate(T0.subtract({ minutes: 1 }));
       // Worth 9000 only since a row that came long after the payout was made.
       const early = { ...(await order(sellerId, 8000n)), amount: 9000n };
-      await write(
-        entry(sellerId, early.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 16 })),
-      );
+      await write(entry(sellerId, early.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 16 })));
       const duringRun = { ...(await order(sellerId, 8000n)), amount: 9000n };
-      await write(
-        entry(sellerId, duringRun.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 9 })),
-      );
+      await write(entry(sellerId, duringRun.sellerOrderId, 'sale', 1000n, T0.add({ minutes: 9 })));
       const items = [old, atOnce, early, duringRun];
       await payoutIn('paid', sellerId, items);
       const found = await faultsOf(items.map(({ sellerOrderId }) => sellerOrderId));
