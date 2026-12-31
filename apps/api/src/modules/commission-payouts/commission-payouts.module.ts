@@ -341,7 +341,6 @@ import { SellerExclusiveCommissionController } from './presentation/exclusive-co
 import { AdminPayoutHoldsController } from './presentation/payout-holds.controller';
 import { AdminPayoutTermsController } from './presentation/payout-terms.controller';
 import { AdminSellerRateController } from './presentation/seller-rate.controller';
-import { payoutReportSubscriptions } from './presentation/subscribers/payout-report.subscriptions';
 import { payoutReviewSubscriptions } from './presentation/subscribers/payout-review.subscriptions';
 import { sellerAccessSubscriptions } from './presentation/subscribers/seller-access.subscriptions';
 import { CommissionPayoutsFacadeImplementation } from './presentation/commission-payouts.facade';
@@ -1167,21 +1166,14 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     // (commission_payouts.inbox).
     registerSubscriptionsFrom(
       'commission-payouts',
-      [
-        PlaceSellerSuspendedHold,
-        NoteSellerReinstated,
-        PlacePayoutReviewHold,
-        PlacePayoutReportHold,
-      ],
+      [PlaceSellerSuspendedHold, NoteSellerReinstated, PlacePayoutReviewHold],
       (
         suspended: PlaceSellerSuspendedHold,
         reinstated: NoteSellerReinstated,
         review: PlacePayoutReviewHold,
-        report: PlacePayoutReportHold,
       ) => [
         ...sellerAccessSubscriptions(suspended, reinstated),
         ...payoutReviewSubscriptions(review),
-        ...payoutReportSubscriptions(report),
       ],
     ),
     ...commissionPayoutsProviders,
@@ -1457,6 +1449,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     DISPUTE_SOURCE,
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
+    PlacePayoutReportHold,
     PAYMENTS_PAYOUTS,
     MONEY_CHECK_SOURCE,
     CREDIT_BOOKS,

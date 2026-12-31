@@ -23,9 +23,11 @@ const PROBLEMS: Readonly<Record<string, string>> = {
 /** The steps an admin may take on this change now; the server decides again. */
 export function stepsOf(change: ConnectedAccountChange, status: string): readonly Step[] {
   const { report } = change;
-  if (report === null) return ['report'];
-  if (report.state === 'settled') return [];
+  // Support reports beside the panel's report: somebody else may hold the panel.
+  const support = report?.channel === 'support' ? [] : (['report'] as const);
+  if (report === null || report.state === 'settled') return support;
   return [
+    ...support,
     ...(report.state === 'withdrawn' && report.channel === 'seller-panel'
       ? (['owner-confirmed'] as const)
       : []),
@@ -59,6 +61,7 @@ export function ChangeReport({
   const [problem, setProblem] = useState<string | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
+  const box = useRef<HTMLDivElement>(null);
   const { report } = change;
   const steps = stepsOf(change, account.status);
   const kind = t(`change.${known(change.kind, CHANGE_KINDS)}`);
@@ -87,6 +90,8 @@ export function ChangeReport({
       onAccount(result.body);
       setStep(null);
       toast.success(t(`report.${step}.done`, { store }));
+      // The button that was used is gone.
+      setTimeout(() => box.current?.focus(), 0);
       return;
     }
     if (isStepUpCancelled(result)) return;
@@ -120,12 +125,12 @@ export function ChangeReport({
       ...(report.pauseEndedAt === null
         ? []
         : [t('report.state.pause-ended', { date: instant(report.pauseEndedAt) })]),
-      ...(steps.length > 0 ? [] : [t(support ? 'report.next.support' : 'report.next.open')]),
+      ...(steps.some((name) => name !== 'report') ? [] : [t(support ? 'report.next.support' : 'report.next.open')]),
     ];
   }
 
   return (
-    <>
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-2">
       {words().map((line) => (
         <p key={line} className="text-fg-secondary">
           {line}
@@ -182,6 +187,6 @@ export function ChangeReport({
           </div>
         </Dialog>
       )}
-    </>
+    </div>
   );
 }

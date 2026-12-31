@@ -5583,7 +5583,7 @@
         "pending": "Stripe is checking your details. You may need to add more information.",
         "enabled": "Stripe has approved your account for payouts.",
         "restricted": "Stripe needs more information before it can pay you.",
-        "rejected": "Stripe could not approve this account. Contact support if you think this is a mistake.",
+        "rejected": "Stripe did not approve this account, or it was closed. We can't pay into it. Contact Mondapac support.",
         "unknown": "We could not read the status of your account.",
         "waiting": "Account approved. Payouts start after the waiting period."
       }
@@ -5660,7 +5660,7 @@
         "button": "This wasn't me",
         "button-label": "This wasn't me: {change}, {date}",
         "title": "Report this change?",
-        "body": "We stop sending you money right away, and payouts to the bank are paused for up to 14 days from the change. Our team then looks into it with you. Your orders and sales go on.",
+        "body": "We stop sending you money right away. If the change is less than 14 days old, Stripe also stops paying money to your bank until 14 days after the change. Our team then looks into it with you. Your orders and sales go on.",
         "security": "Also change your password on the Security page. That signs out your other devices.",
         "confirm": "Report and hold payouts",
         "code": "report this change of your payout account",
@@ -5673,15 +5673,16 @@
         "body": "Your payouts stay on hold until someone on our team has confirmed it.",
         "confirm": "Yes, it was me",
         "code": "say that this change of your payout account was yours",
-        "done": "Thank you. Our team will confirm it."
+        "done": "Thank you. Our team will confirm it.",
+          "no-second-factor": "To say that this change was yours, turn on two-step sign-in first."
       },
       "state": {
         "open": "You reported on {date} that this wasn't you. Our team is looking into it.",
-        "support": "Mondapac support reported this change for you on {date}. Contact support if you have a question.",
-        "withdrawn": "You said on {date} that this change was yours. Our team still has to confirm it.",
+        "support": "Mondapac support reported this change for you on {date}. Only our team can end this report. If the change was yours, contact Mondapac support.",
+        "withdrawn": "You said on {date} that this change was yours. Your payouts stay on hold until our team has confirmed it. If you didn't say this, contact Mondapac support right away.",
         "pause-ended": "The pause at Stripe ended on {date}: money already in your Stripe account can be paid to the bank again. We still send no new money.",
-        "settled": "Our team confirmed this change on {date}.",
-        "closed": "Our team ended this report on {date}: the payout account is closed."
+        "settled": "Our team confirmed on {date} that this change was yours. Your payouts start again when our team ends the hold.",
+        "closed": "Our team ended this report on {date}: the payout account is closed. Contact Mondapac support to ask how you can be paid."
       }
     }
   },

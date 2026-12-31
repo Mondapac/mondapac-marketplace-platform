@@ -31,7 +31,6 @@ import {
   COMMISSION_PAYOUTS_PAYOUT_TERMS_EDIT,
   COMMISSION_PAYOUTS_RATE_EDIT,
 } from '../../commission-payouts';
-import { PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE } from '../../payments';
 import { REVIEWS_MODERATION_QUEUE, REVIEWS_SELLER_VIEW } from '../../reviews';
 import { PRICING_PRICE_HOLD_DECIDE, PRICING_PRICE_VIEW } from '../../pricing';
 import {
@@ -48,6 +47,7 @@ import { SELLERS_BUSINESS_IDENTITY_EDIT, SELLERS_SELLER_FILE_REVIEW } from '../.
 import { ASSISTANT_SETTINGS_VIEW } from '../../assistant/contracts/admin-notice.contract';
 import { LANGUAGES_LANGUAGE_MANAGE } from '../../languages';
 import { STOREFRONT_PAGE_PUBLISH, STOREFRONT_SLIDE_EDIT } from '../../storefront';
+import { PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE } from '../../payments';
 import {
   SETTINGS_AI_MODELS_MANAGE,
   SETTINGS_CONNECTIONS_VIEW,

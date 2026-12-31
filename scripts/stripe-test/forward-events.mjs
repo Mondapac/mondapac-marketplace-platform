@@ -41,6 +41,7 @@ export const ACCOUNT_TYPES = [
   'account.updated',
   'capability.updated',
   'balance_settings.updated',
+  'account.application.deauthorized',
   'account.external_account.created',
   'account.external_account.updated',
   'account.external_account.deleted',

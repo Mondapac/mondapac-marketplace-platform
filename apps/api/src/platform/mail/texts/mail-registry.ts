@@ -716,6 +716,7 @@ export const MAILS = {
     {
       name: 'Payout account changed',
       topic: 'account',
+      paragraphs: 'fixed',
       sentWhen: 'when a bank account of the payout account changes or the account is closed',
     },
   ),

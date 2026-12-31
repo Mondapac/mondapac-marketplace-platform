@@ -18,7 +18,7 @@ export interface PayoutAccountReport {
 }
 
 /**
- * The reports of one Market (`payments.payout_account_change_reports`): one per change, never deleted,
+ * The reports of one Market (`payments.payout_account_change_reports`): one per change and channel, never deleted,
  * each step written once. Every method runs inside the caller's unit of work.
  */
 export interface PayoutAccountReportStore {

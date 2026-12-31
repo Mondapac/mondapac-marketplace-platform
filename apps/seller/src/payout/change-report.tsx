@@ -9,7 +9,7 @@ import {
   type StepUpCodeOutcome,
 } from '@mondapac/ui';
 import { useLocale, useTimeZone, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { formatInstant, known } from '../catalog/format.ts';
 import { CODE_LENGTH, useStepUpCodeLabels } from '../step-up/step-up.tsx';
@@ -39,6 +39,7 @@ export function ChangeReport({
   const locale = useLocale();
   const zone = useTimeZone();
   const [asked, setAsked] = useState<{ step: Step; at: 'explain' | 'code' } | null>(null);
+  const box = useRef<HTMLDivElement>(null);
   const { report } = change;
   const step: Step | null =
     report === null
@@ -61,6 +62,8 @@ export function ChangeReport({
       onAccount(result.body);
       setAsked(null);
       toast.success(t(`report.${current}.done`));
+      // The button that was used is gone.
+      setTimeout(() => box.current?.focus(), 0);
       return { kind: 'verified' };
     }
     if (result.failure.status === 401) {
@@ -99,7 +102,7 @@ export function ChangeReport({
   }
 
   return (
-    <>
+    <div ref={box} tabIndex={-1} className="flex flex-col gap-2">
       {words().map((line) => (
         <p key={line} className="text-fg-secondary">
           {line}
@@ -120,7 +123,10 @@ export function ChangeReport({
           </Button>
         </ActionRow>
       ) : null}
-      {asked?.at === 'explain' ? (
+      {step === 'withdraw' && !canReport ? (
+        <p className="text-fg-secondary">{t('report.withdraw.no-second-factor')}</p>
+      ) : null}
+      {asked !== null ? (
         <Dialog
           open
           title={t(`report.${asked.step}.title`)}
@@ -154,9 +160,9 @@ export function ChangeReport({
           labels={codeLabels}
           length={CODE_LENGTH}
           onSubmit={submit}
-          onCancel={() => setAsked(null)}
+          onCancel={() => setAsked({ step: asked.step, at: 'explain' })}
         />
       ) : null}
-    </>
+    </div>
   );
 }

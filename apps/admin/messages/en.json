@@ -16032,7 +16032,7 @@
       "empty": {},
       "report": {
         "banner": {
-          "title": "A change was reported as not the seller's",
+          "title": "Reported: \"This wasn't me\"",
           "body": "Mondapac sends this seller no money until the report is settled. See the change history below."
         },
         "cancel": "Cancel",
@@ -16041,7 +16041,7 @@
         "report": {
           "button": "Report for the seller",
           "title": "Report this change for the seller?",
-          "body": "Use this when the store owner says the change was not theirs and cannot use the seller panel. Mondapac stops sending this seller money right away, and payouts at Stripe are paused for up to 14 days from the change.",
+          "body": "Use this when the store owner tells you that the change was not theirs and cannot use the seller panel, or somebody else may be using it. Mondapac stops sending this seller money right away, and payouts at Stripe are paused for up to 14 days from the change.",
           "last": "The seller panel cannot take this report back. It can only be settled when the payout account is closed at Stripe.",
           "confirm": "Report and hold payouts",
           "done": "Reported. The payouts of {store} are on hold."
@@ -16080,7 +16080,7 @@
           "denied": "You don't have permission to do this.",
           "throttled": "Too many tries. Wait a while and try again.",
           "session": "Refresh the page and try again.",
-          "unknown": "Something went wrong on our side. Nothing changed. Try again."
+          "unknown": "Something went wrong. Refresh the page to see if it was saved, then try again."
         }
       }
     },

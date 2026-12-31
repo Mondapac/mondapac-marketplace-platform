@@ -9,6 +9,8 @@ SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
 BEGIN;
+-- Both at once: a writer that has read one of them would otherwise wait for this migration and it for them.
+LOCK TABLE "payments"."payout_account_changes", "payments"."stripe_events" IN ACCESS EXCLUSIVE MODE;
 
 -- CreateIndex
 CREATE UNIQUE INDEX "payout_account_changes_market_id_id_seller_id_key" ON "payments"."payout_account_changes"("market_id", "id", "seller_id");
@@ -34,7 +36,7 @@ CREATE TABLE "payments"."payout_account_change_reports" (
 );
 
 -- CreateIndex
-CREATE UNIQUE INDEX "payout_account_change_reports_market_id_change_id_seller_id_key" ON "payments"."payout_account_change_reports"("market_id", "change_id", "seller_id");
+CREATE UNIQUE INDEX "payout_account_change_reports_market_id_change_id_seller_id_key" ON "payments"."payout_account_change_reports"("market_id", "change_id", "seller_id", "channel");
 
 -- AddForeignKey
 ALTER TABLE "payments"."payout_account_change_reports" ADD CONSTRAINT "payout_account_change_reports_market_id_change_id_seller_i_fkey" FOREIGN KEY ("market_id", "change_id", "seller_id") REFERENCES "payments"."payout_account_changes"("market_id", "id", "seller_id") ON DELETE RESTRICT ON UPDATE RESTRICT;

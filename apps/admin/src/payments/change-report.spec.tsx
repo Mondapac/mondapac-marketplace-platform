@@ -70,7 +70,7 @@ describe('a reported payout account change', () => {
     });
     mount(detail());
     take(/^Report for the seller/, 'Report and hold payouts');
-    expect(await screen.findByText("A change was reported as not the seller's")).toBeTruthy();
+    expect(await screen.findByText('Reported: "This wasn\'t me"')).toBeTruthy();
     expect(call).toHaveBeenCalledWith('POST', `${BASE}/report`, {}, 'c');
     expect(screen.getByText(/An admin reported this change/)).toBeTruthy();
     // Nothing more to do from here until Stripe has closed the account.
@@ -81,14 +81,15 @@ describe('a reported payout account change', () => {
   });
 
   it.each([
-    ['open', report(), 'enabled', []],
-    ['open, account closed', report(), 'rejected', ['Settle: the account is closed']],
-    ['taken back', WITHDRAWN, 'enabled', ["Settle: the change was the owner's"]],
+    ['open', report(), 'enabled', ['Report for the seller']],
+    ['reported by support', report({ channel: 'support' }), 'enabled', []],
+    ['open, account closed', report(), 'rejected', ['Report for the seller', 'Settle: the account is closed']],
+    ['taken back', WITHDRAWN, 'enabled', ['Report for the seller', "Settle: the change was the owner's"]],
     [
       'taken back, account closed',
       WITHDRAWN,
       'rejected',
-      ["Settle: the change was the owner's", 'Settle: the account is closed'],
+      ['Report for the seller', "Settle: the change was the owner's", 'Settle: the account is closed'],
     ],
     [
       'settled',
@@ -98,7 +99,7 @@ describe('a reported payout account change', () => {
         resolvedAt: '2026-10-15T00:00:00Z',
       }),
       'rejected',
-      [],
+      ['Report for the seller'],
     ],
   ])('offers only the steps the server takes: %s', (_name, told, status, expected) => {
     mount(detail(told, status));
@@ -127,7 +128,7 @@ describe('a reported payout account change', () => {
       { resolution: 'owner-confirmed' },
       'c',
     );
-    expect(screen.queryByText("A change was reported as not the seller's")).toBeNull();
+    expect(screen.queryByText('Reported: "This wasn\'t me"')).toBeNull();
   });
 
   it('keeps the dialog open with the reason of a refusal', async () => {

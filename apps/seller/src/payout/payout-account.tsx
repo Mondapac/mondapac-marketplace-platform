@@ -76,9 +76,11 @@ export function PayoutAccountView({
 
   const status = known(account.status, STATUSES);
   const connected = status !== 'not-connected';
-  const coolingOff =
-    account.coolingOffUntil !== null && new Date(account.coolingOffUntil).getTime() > Date.now();
   const held = isHeld(account.changes);
+  // A report holds the money whatever the waiting period says.
+  const coolingOff =
+    !held &&
+    account.coolingOffUntil !== null && new Date(account.coolingOffUntil).getTime() > Date.now();
   const reportable = account.changes.some((change) => change.report === null);
   const actionKey =
     status === 'not-connected'
@@ -196,7 +198,7 @@ export function PayoutAccountView({
               {t('cooling-off.body', {
                 until: formatInstant(account.coolingOffUntil, locale, zone),
               })}
-              {account.payoutsPaused && !held ? ` ${t('cooling-off.paused')}` : ''}
+              {account.payoutsPaused ? ` ${t('cooling-off.paused')}` : ''}
             </Banner>
           ) : null}
           {!coolingOff && account.payoutsPaused && !held ? (

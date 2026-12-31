@@ -160,7 +160,7 @@ model PaymentsPayoutAccountChangeReport {
   change PaymentsPayoutAccountChange @relation(fields: [marketId, changeId, sellerId], references: [marketId, id, sellerId], onDelete: Restrict, onUpdate: Restrict)
 
   @@id([marketId, id])
-  @@unique([marketId, changeId, sellerId])
+  @@unique([marketId, changeId, sellerId, channel])
   @@map("payout_account_change_reports")
   @@schema("payments")
 }

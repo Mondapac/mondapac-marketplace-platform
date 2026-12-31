@@ -30,7 +30,9 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 ## Turn it on
 
 1. In Stripe, live mode: make the payment method configuration (cards, Apple Pay and Google Pay only) and the two webhook
-   endpoints of each Market, platform and Connect, with the same event types as in test mode. Register the domain for Apple Pay.
+   endpoints of each Market, platform and Connect, with the same event types as in test mode
+   (`scripts/stripe-test/forward-events.mjs`). The Connect endpoint needs `account.application.deauthorized` too, also one that was
+   made before 31 December 2026: without it nobody hears that a seller's account was closed. Register the domain for Apple Pay.
 2. On the server, for the API, the worker and the buyer site: `STRIPE_MODE=live`, `STRIPE_ACCOUNT_ID`, `STRIPE_SECRET_KEY`,
    `STRIPE_LIVE_PUBLISHABLE_KEY`, `STRIPE_PAYMENT_METHOD_CONFIGURATION`, `STRIPE_WEBHOOK_SECRET`,
    `STRIPE_CONNECT_WEBHOOK_SECRET`. Take `STRIPE_TEST_PUBLISHABLE_KEY` away. Values go into the server's secrets, never into a chat.

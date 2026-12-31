@@ -28,3 +28,15 @@ export type ReportNews = (typeof REPORT_NEWS)[number];
  */
 export const reportPauseEnd = (detectedAt: Temporal.Instant): Temporal.Instant =>
   detectedAt.add(Temporal.Duration.from({ hours: MAX_COOLING_OFF_HOURS }));
+
+/**
+ * The report that speaks for a change that has two, the owner's and one of support: an open one before a
+ * settled one, and support's before the panel's, because somebody else may hold the panel.
+ */
+export function governingReport<
+  R extends { readonly channel: ReportChannel; readonly resolvedAt: unknown },
+>(reports: readonly R[]): R | null {
+  const rank = (report: R): number =>
+    (report.resolvedAt === null ? 0 : 2) + (report.channel === 'support' ? 0 : 1);
+  return [...reports].sort((a, b) => rank(a) - rank(b))[0] ?? null;
+}

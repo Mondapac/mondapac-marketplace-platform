@@ -1,3 +1,4 @@
+import { governingReport } from '../domain/payout-account-report';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
@@ -146,22 +147,18 @@ export async function changesView(
     ...latest,
     ...older.sort((a, b) => Temporal.Instant.compare(b.detectedAt, a.detectedAt)),
   ];
-  const reports = new Map(
-    (
-      await deps.reports.ofChanges(
-        market,
-        sellerId,
-        rows.map(({ id }) => id),
-      )
-    ).map((report) => [report.changeId, report]),
+  const reports = await deps.reports.ofChanges(
+    market,
+    sellerId,
+    rows.map(({ id }) => id),
   );
   return rows.map((row) => {
-    const report = reports.get(row.id);
+    const report = governingReport(reports.filter(({ changeId }) => changeId === row.id));
     return {
       id: row.id,
       detectedAt: row.detectedAt,
       kind: row.kind,
-      report: report === undefined ? null : reportView(report),
+      report: report === null ? null : reportView(report),
     };
   });
 }

@@ -119,11 +119,11 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     return value(market, () => accounts.movePause(market, sellerId, payoutsPausedUntil, end, NOW));
   };
 
-  it('keeps one report per change, read by seller and by what is open', async () => {
+  it('keeps one report per change and channel, read by seller and by what is open', async () => {
     const sellerId = await seller();
     const changeId = await change(sellerId);
     const id = (await report(sellerId, changeId))!;
-    expect(await report(sellerId, changeId, 'support')).toBeNull();
+    expect(await report(sellerId, changeId)).toBeNull();
     const open = await value(market, () => reports.openOf(market, sellerId));
     expect(open).toMatchObject([
       { id, changeId, sellerId, channel: 'seller-panel', reportedAt: NOW, withdrawnAt: null },
@@ -135,6 +135,10 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
       id: changeId,
       kind: 'updated',
     });
+    // Support reports beside the owner, once.
+    expect(await report(sellerId, changeId, 'support')).not.toBeNull();
+    expect(await report(sellerId, changeId, 'support')).toBeNull();
+    expect(await value(market, () => reports.openOf(market, sellerId))).toHaveLength(2);
     // Nothing for another seller or another Market.
     const stranger = await seller();
     expect(await value(market, () => reports.changeOf(market, stranger, changeId))).toBeNull();

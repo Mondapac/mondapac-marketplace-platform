@@ -294,6 +294,22 @@ describe.each(['AU', 'ZZ'] as const)('"this wasn\'t me" in market %s', (code) =>
       expect(row().payoutsPausedUntil).toEqual(T0.add(DAYS_14));
     });
 
+    it('leaves the pause of a closed account alone when the owner confirms another change', async () => {
+      const first = await changed();
+      await event('account.external_account.created');
+      const second = h.accounts.changes.at(-1)!.id;
+      await report(first);
+      await report(second);
+      h.connect.readAnswer = err({ code: 'payment.provider-rejected' }) as never;
+      await event('account.application.deauthorized');
+      proven(second, 'account-closed');
+      expect((await resolve(second, 'account-closed')).ok).toBe(true);
+      await withdraw(first);
+      proven(first, 'owner-confirmed');
+      expect((await resolve(first, 'owner-confirmed')).ok).toBe(true);
+      expect(row().payoutsPausedUntil).toEqual(T0.add(DAYS_14));
+    });
+
     it('tells the admins once when the pause ends with the report still open', async () => {
       const changeId = await changed();
       await report(changeId);
@@ -334,6 +350,41 @@ describe.each(['AU', 'ZZ'] as const)('"this wasn\'t me" in market %s', (code) =>
       expect(await resolve(changeId, 'owner-confirmed')).toEqual(refused('report-not-withdrawn'));
       expect(await view()).toMatchObject(ok({ changes: [{ report: { channel: 'support' } }] }));
     });
+
+    // Hassan, HP-2 review: whoever holds the panel must not use up the report before support.
+    it.each(['reported', 'withdrawn', 'settled'] as const)(
+      'reports beside the report of the panel, also when that one is %s',
+      async (state) => {
+        const changeId = await changed();
+        await report(changeId);
+        if (state !== 'reported') await withdraw(changeId);
+        if (state === 'settled') {
+          proven(changeId, 'owner-confirmed');
+          expect((await resolve(changeId, 'owner-confirmed')).ok).toBe(true);
+        }
+        proven(changeId, 'report');
+        expect(await reportFor(changeId)).toMatchObject(
+          ok({ changes: [{ report: { state: 'open', channel: 'support' } }] }),
+        );
+        expect(reports.rows).toHaveLength(2);
+        expect(row().payoutsPausedUntil).toEqual(T0.add(DAYS_14));
+        expect(told().at(-1)).toBe('payments.payout-account-change-reported.v1');
+        // The panel ends nothing any more, and no admin can take its word.
+        expect(await withdraw(changeId)).toEqual(refused('report-not-withdrawable'));
+        proven(changeId, 'owner-confirmed');
+        expect(await resolve(changeId, 'owner-confirmed')).toEqual(refused('report-not-withdrawn'));
+        afterWaiting();
+        expect(await pay()).toEqual(
+          ok({ kind: 'refused', code: 'payments.transfer.account-under-review' }),
+        );
+        // A closed account settles whatever is open about the change.
+        h.connect.readAnswer = err({ code: 'payment.provider-rejected' }) as never;
+        await event('account.application.deauthorized');
+        proven(changeId, 'account-closed');
+        expect((await resolve(changeId, 'account-closed')).ok).toBe(true);
+        expect(reports.rows.every((r) => r.resolvedAt !== null)).toBe(true);
+      },
+    );
 
     it('finds the change only under its own seller, and takes only known answers', async () => {
       const changeId = await changed();

@@ -14,6 +14,7 @@ import {
 } from '../domain/audit';
 import { PayoutAccountChangeReportedEvent, PayoutAccountReportNotedEvent } from '../domain/events';
 import {
+  governingReport,
   isReportResolution,
   reportPauseEnd,
   type ReportChannel,
@@ -123,14 +124,14 @@ async function spendProof(
   });
 }
 
-/** The change's report, or null. */
-const reportOf = async (
+/** The change's reports: at most one of the owner and one of support. */
+const reportsOf = (
   deps: PaymentsDependencies,
   context: CallContext,
   sellerId: string,
   changeId: string,
-): Promise<PayoutAccountReport | null> =>
-  (await deps.reports.ofChanges(context.market, sellerId, [changeId]))[0] ?? null;
+): Promise<readonly PayoutAccountReport[]> =>
+  deps.reports.ofChanges(context.market, sellerId, [changeId]);
 
 /** Tells the admins about an open report, through notifications. */
 export async function noteReport(
@@ -153,7 +154,8 @@ export async function noteReport(
 
 /**
  * Stores the report in the open unit, under the account's row lock (the one a transfer reserves under).
- * A change reported before keeps its first report, whoever made it. The pause only ever grows: to 14 days
+ * A repeated report keeps the first one of its channel. Support's stands beside the owner's, also after
+ * that one was withdrawn or settled: whoever holds the panel can never use it up. The pause only ever grows: to 14 days
  * from the change, and it is written to Stripe anew, because a write that ends the last pause may be on
  * its way.
  */
@@ -257,7 +259,7 @@ export async function withdrawOwnReport(
   if (changeId === null) return err(NOT_FOUND);
   const { market } = context;
   const open = async (): Promise<Result<PayoutAccountReport, SellerReportFailure>> => {
-    const report = await reportOf(deps, context, owner.sellerId, changeId);
+    const report = governingReport(await reportsOf(deps, context, owner.sellerId, changeId));
     if (report === null) return err(NOT_FOUND);
     return report.channel === 'support' || report.resolvedAt !== null
       ? err({ code: 'payments.payout-account.report-not-withdrawable' })
@@ -335,6 +337,8 @@ export async function reportForSeller(
   return placed.ok ? viewConnectedAccount(deps, context, { sellerId }) : placed;
 }
 
+const isOpen = (report: PayoutAccountReport): boolean => report.resolvedAt === null;
+
 /** Why this report cannot be settled this way, or null. */
 function resolutionProblem(
   report: PayoutAccountReport,
@@ -372,31 +376,40 @@ export async function resolveReport(
   const done = await deps.unitOfWork.run<undefined, AdminReportFailure>(market, async () => {
     const at = deps.clock.now();
     const account = await deps.accounts.lockForTransfer(market, sellerId, at);
-    const report = await reportOf(deps, context, sellerId, changeId);
+    const reports = await reportsOf(deps, context, sellerId, changeId);
+    const report = governingReport(reports);
     if (account === null || report === null) return err(NOT_FOUND);
     const problem = resolutionProblem(report, account, resolution);
     if (problem !== null) return err(problem);
     const proven = await spendProof(deps, context, reportSubject(changeId, resolution));
     if (!proven.ok) return proven;
-    if (!(await deps.reports.resolve(market, report.id, resolution, accountId, at))) {
-      throw new Error('payments: a locked report moved');
+    // A closed account answers both reports of the change; an owner's word only the owner's own.
+    const settled = resolution === 'account-closed' ? reports.filter(isOpen) : [report];
+    for (const { id } of settled) {
+      if (!(await deps.reports.resolve(market, id, resolution, accountId, at))) {
+        throw new Error('payments: a locked report moved');
+      }
     }
     const paused = account.payoutsPausedUntil;
     const end = laterOf(at, account.coolingOffUntil) ?? at;
     if (
       resolution === 'owner-confirmed' &&
+      // Nothing is paid from a closed account, and the database keeps its pause.
+      account.status !== 'rejected' &&
       isCoolingOff(paused, end) &&
       (await deps.reports.openOf(market, sellerId)).length === 0 &&
       !(await deps.accounts.movePause(market, sellerId, paused, end, at))
     ) {
       throw new Error('payments: a locked account moved');
     }
-    await deps.audit.record(
-      context,
-      PayoutChangeReportResolved.entry(sellerId, {
-        after: { reportId: report.id as Id<'PayoutAccountReport'>, changeId, resolution },
-      }),
-    );
+    for (const { id } of settled) {
+      await deps.audit.record(
+        context,
+        PayoutChangeReportResolved.entry(sellerId, {
+          after: { reportId: id as Id<'PayoutAccountReport'>, changeId, resolution },
+        }),
+      );
+    }
     return ok(undefined);
   });
   return done.ok ? viewConnectedAccount(deps, context, { sellerId }) : done;
