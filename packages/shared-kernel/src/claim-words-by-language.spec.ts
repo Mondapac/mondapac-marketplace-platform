@@ -1,4 +1,5 @@
 import { hasClaimWord, hasClaimWordIn, hasLookAlikeScripts } from './claim-words';
+import { timeProblem } from './linear-time.fixture';
 
 /**
  * One list per language of ADR-0068: what the claim check must see, and ordinary words of the site
@@ -809,9 +810,8 @@ describe('the words of one language only', () => {
       ['hi', 'दूध का इस्तेमाल '],
       ['hi', 'धार्मिक मुक्त '],
     ] as const) {
-      const started = Date.now();
-      hasClaimWordIn(language, word.repeat(Math.ceil(50_000 / word.length)));
-      expect(Date.now() - started).toBeLessThan(1500);
+      const read = (text: string): boolean => hasClaimWordIn(language, text);
+      expect(timeProblem(read, { word, length: 50_000, limitMillis: 1500 })).toBeNull();
     }
   });
 });
@@ -911,9 +911,7 @@ describe('scripts without spaces', () => {
       'χωρίς ίχνη ',
     ];
     for (const word of words) {
-      const started = Date.now();
-      hasClaimWord(word.repeat(Math.ceil(50_000 / word.length)));
-      expect(Date.now() - started).toBeLessThan(1500);
+      expect(timeProblem(hasClaimWord, { word, length: 50_000, limitMillis: 1500 })).toBeNull();
     }
   });
 });
