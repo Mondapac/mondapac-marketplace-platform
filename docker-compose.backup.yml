@@ -1,0 +1,86 @@
+# Automatic backups of the database, on top of docker-compose.prod.yml. OFF unless a server names this file
+# too, in EVERY docker compose command:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.backup.yml up -d --no-build
+# How it works, what must exist in AWS first, and how to restore: the page "Backup and recovery" of the
+# documentation (apps/docs/src/content/docs/developers/operation/backup.md).
+#
+# PostgreSQL puts each finished piece of its change log (WAL) in a shared folder, at least once a minute while
+# something changes. `backup` sends it to the storage at once, adds a full backup each night, and proves each
+# month that a restore works. `backup` reaches the database only through that folder's socket, and the
+# storage with a key of its own: it is on no network of the apps, and the apps cannot reach the backups.
+x-backup: &backup
+  image: ${IMAGE_PREFIX:-mondapac-}backup:${IMAGE_TAG:-local}
+  build:
+    context: .
+    dockerfile: scripts/backup/Dockerfile
+  networks: [backup]
+  init: true
+  read_only: true
+  tmpfs: ['/tmp:mode=1777']
+  shm_size: 128m
+  cap_drop: [ALL]
+  security_opt: ['no-new-privileges:true']
+  environment:
+    BACKUP_S3_BUCKET: ${BACKUP_S3_BUCKET:?set in .env.production}
+    BACKUP_S3_REGION: ${BACKUP_S3_REGION:-ap-southeast-2}
+    BACKUP_S3_ACCESS_KEY_ID: ${BACKUP_S3_ACCESS_KEY_ID:?set in .env.production}
+    BACKUP_S3_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET_ACCESS_KEY:?set in .env.production}
+    BACKUP_HOUR_UTC: ${BACKUP_HOUR_UTC:-16}
+
+services:
+  postgres:
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=/usr/local/bin/archive-wal.sh %p %f
+      - -c
+      - archive_timeout=60
+    volumes:
+      - postgres-run:/var/run/postgresql
+      - type: bind
+        source: ./scripts/backup/archive-wal.sh
+        target: /usr/local/bin/archive-wal.sh
+        read_only: true
+        bind:
+          create_host_path: false
+
+  backup:
+    <<: *backup
+    restart: unless-stopped
+    volumes:
+      - postgres-run:/var/run/postgresql
+      - backup-state:/state
+    healthcheck:
+      test: ['CMD', 'backup', 'healthcheck']
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      start_period: 30m
+    # The log goes to CloudWatch, where the alarm waits for `backup.healthy`. The Docker service of the host
+    # sends it, with the role of the server; `docker compose logs backup` still works.
+    logging:
+      driver: awslogs
+      options:
+        awslogs-region: ${BACKUP_S3_REGION:-ap-southeast-2}
+        awslogs-group: ${BACKUP_LOG_GROUP:?set in .env.production}
+        awslogs-stream: backup
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  # One-off, by hand: `run --rm restore --latest`. Fills a NEW, empty database folder.
+  restore:
+    <<: *backup
+    entrypoint: ['backup', 'restore']
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    profiles: ['restore']
+
+networks:
+  backup:
+
+volumes:
+  postgres-run:
+  backup-state:

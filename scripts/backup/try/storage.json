@@ -1,0 +1,14 @@
+{
+  "identities": [
+    {
+      "name": "setup",
+      "credentials": [{ "accessKey": "setup", "secretKey": "setup" }],
+      "actions": ["Admin"]
+    },
+    {
+      "name": "backup",
+      "credentials": [{ "accessKey": "backupkey", "secretKey": "backupsecret" }],
+      "actions": ["Read:mondapac-backups", "Write:mondapac-backups", "List:mondapac-backups"]
+    }
+  ]
+}
