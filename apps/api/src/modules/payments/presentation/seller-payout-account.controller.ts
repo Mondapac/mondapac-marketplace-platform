@@ -37,7 +37,7 @@ import {
 import { ConnectPayoutAccount } from '../application/use-cases/connect-payout-account.use-case';
 import { OpenPayoutAccountLink } from '../application/use-cases/open-payout-account-link.use-case';
 import { ReportPayoutAccountChange } from '../application/use-cases/report-payout-account-change.use-case';
-import { WithdrawPayoutAccountReport } from '../application/use-cases/withdraw-payout-account-report.use-case';
+import { WithdrawPayoutAccountReport } from '../application/use-cases/withdraw-payout-account-change-report.use-case';
 import { ViewPayoutAccount } from '../application/use-cases/view-payout-account.use-case';
 import {
   PayoutAccountBody,

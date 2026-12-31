@@ -16,8 +16,8 @@ import { OpenPayoutAccountLink } from '../src/modules/payments/application/use-c
 import { RemindPayoutAccount } from '../src/modules/payments/application/use-cases/remind-payout-account.use-case';
 import { ReportPayoutAccountChange } from '../src/modules/payments/application/use-cases/report-payout-account-change.use-case';
 import { ReportPayoutAccountChangeForSeller } from '../src/modules/payments/application/use-cases/report-payout-account-change-for-seller.use-case';
-import { ResolvePayoutAccountReport } from '../src/modules/payments/application/use-cases/resolve-payout-account-report.use-case';
-import { WithdrawPayoutAccountReport } from '../src/modules/payments/application/use-cases/withdraw-payout-account-report.use-case';
+import { ResolvePayoutAccountReport } from '../src/modules/payments/application/use-cases/resolve-payout-account-change-report.use-case';
+import { WithdrawPayoutAccountReport } from '../src/modules/payments/application/use-cases/withdraw-payout-account-change-report.use-case';
 import { ViewPayoutAccount } from '../src/modules/payments/application/use-cases/view-payout-account.use-case';
 import { PAYOUT_ACCOUNT_STATUS } from '../src/modules/payments/presentation/seller-payout-account.controller';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
