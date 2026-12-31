@@ -874,12 +874,14 @@ export class MemoryReportStore implements PayoutAccountReportStore {
     );
   }
   insert(market: MarketContext, report: Parameters<PayoutAccountReportStore['insert']>[1]) {
-    if (this.rows.some(
+    if (
+      this.rows.some(
         (r) =>
           r.market === market.marketId &&
           r.changeId === report.changeId &&
           r.channel === report.channel,
-      )) {
+      )
+    ) {
       return Promise.resolve(false);
     }
     this.rows.push({

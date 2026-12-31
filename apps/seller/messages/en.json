@@ -5674,7 +5674,7 @@
         "confirm": "Yes, it was me",
         "code": "say that this change of your payout account was yours",
         "done": "Thank you. Our team will confirm it.",
-          "no-second-factor": "To say that this change was yours, turn on two-step sign-in first."
+        "no-second-factor": "To say that this change was yours, turn on two-step sign-in first."
       },
       "state": {
         "open": "You reported on {date} that this wasn't you. Our team is looking into it.",

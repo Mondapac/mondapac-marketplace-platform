@@ -61,6 +61,8 @@ stays in our Stripe balance. Before `LIVE_SELLER_PAYOUTS_OPEN` may change (own p
 
 - done on 31 December 2026: the mail about a changed payout account (HP-2) and the seller's "this wasn't me" report. Try both once on the
   live endpoint, with a bank change and a closed test account;
+- FE-20261231-payout-account-close-and-replace, FE-20261231-payout-account-closed-check-now, FE-20261231-payout-report-edge-answers and
+  FE-20261231-payout-report-warn-before-pause-ends (reviews of HP-2);
 - a working ABN register and the monthly check, and Mondapac's own tax status ("Before live payouts in Australia" in
   `docs/modules/commission-payouts/notes.md`);
 - the register items whose trigger is "before live payouts", among them FE-20261227-recheck-account-change-before-netting,

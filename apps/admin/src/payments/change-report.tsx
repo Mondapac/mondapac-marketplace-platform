@@ -125,7 +125,9 @@ export function ChangeReport({
       ...(report.pauseEndedAt === null
         ? []
         : [t('report.state.pause-ended', { date: instant(report.pauseEndedAt) })]),
-      ...(steps.some((name) => name !== 'report') ? [] : [t(support ? 'report.next.support' : 'report.next.open')]),
+      ...(steps.some((name) => name !== 'report')
+        ? []
+        : [t(support ? 'report.next.support' : 'report.next.open')]),
     ];
   }
 

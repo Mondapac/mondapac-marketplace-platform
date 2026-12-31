@@ -80,7 +80,8 @@ export function PayoutAccountView({
   // A report holds the money whatever the waiting period says.
   const coolingOff =
     !held &&
-    account.coolingOffUntil !== null && new Date(account.coolingOffUntil).getTime() > Date.now();
+    account.coolingOffUntil !== null &&
+    new Date(account.coolingOffUntil).getTime() > Date.now();
   const reportable = account.changes.some((change) => change.report === null);
   const actionKey =
     status === 'not-connected'

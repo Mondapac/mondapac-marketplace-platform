@@ -14,6 +14,10 @@ import { CheckConnectedAccount } from '../src/modules/payments/application/use-c
 import { ConnectPayoutAccount } from '../src/modules/payments/application/use-cases/connect-payout-account.use-case';
 import { OpenPayoutAccountLink } from '../src/modules/payments/application/use-cases/open-payout-account-link.use-case';
 import { RemindPayoutAccount } from '../src/modules/payments/application/use-cases/remind-payout-account.use-case';
+import { ReportPayoutAccountChange } from '../src/modules/payments/application/use-cases/report-payout-account-change.use-case';
+import { ReportPayoutAccountChangeForSeller } from '../src/modules/payments/application/use-cases/report-payout-account-change-for-seller.use-case';
+import { ResolvePayoutAccountReport } from '../src/modules/payments/application/use-cases/resolve-payout-account-report.use-case';
+import { WithdrawPayoutAccountReport } from '../src/modules/payments/application/use-cases/withdraw-payout-account-report.use-case';
 import { ViewPayoutAccount } from '../src/modules/payments/application/use-cases/view-payout-account.use-case';
 import { PAYOUT_ACCOUNT_STATUS } from '../src/modules/payments/presentation/seller-payout-account.controller';
 import { csrfTokenFor } from '../src/platform/call-context/csrf';
@@ -41,6 +45,16 @@ const SELLER = id<'Seller'>(0xb020);
 const fakes = new IdentityFakes();
 const tokens = new RandomSessionTokens();
 const UNTIL = START.add({ hours: 24 });
+const CHANGE = id<'PayoutChange'>(0xc001);
+const REPORT = {
+  state: 'withdrawn' as const,
+  channel: 'seller-panel' as const,
+  reportedAt: START,
+  withdrawnAt: UNTIL,
+  pauseEndedAt: null,
+  resolution: null,
+  resolvedAt: null,
+};
 
 const view = (patch: object = {}) => ({
   status: 'enabled',
@@ -50,7 +64,7 @@ const view = (patch: object = {}) => ({
   secondFactorActive: true,
   coolingOffUntil: UNTIL,
   payoutsPaused: true,
-  changes: [{ detectedAt: START, kind: 'updated' as const }],
+  changes: [{ id: CHANGE, detectedAt: START, kind: 'updated' as const, report: REPORT }],
   ...patch,
 });
 const row = (patch: object = {}) => ({
@@ -116,7 +130,15 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
           .overrideProvider(CheckConnectedAccount)
           .useValue(stub('check'))
           .overrideProvider(RemindPayoutAccount)
-          .useValue(stub('remind')),
+          .useValue(stub('remind'))
+          .overrideProvider(ReportPayoutAccountChange)
+          .useValue(stub('report'))
+          .overrideProvider(WithdrawPayoutAccountReport)
+          .useValue(stub('withdraw'))
+          .overrideProvider(ReportPayoutAccountChangeForSeller)
+          .useValue(stub('admin-report'))
+          .overrideProvider(ResolvePayoutAccountReport)
+          .useValue(stub('admin-resolve')),
     }));
     await app.get(SeedRoles).execute(testCallContext(marketOf(), 'system', 'pay-seed-0001'), {});
     const ownerRole = [...fakes.roles.values()].find(
@@ -237,7 +259,14 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
         secondFactorActive: true,
         coolingOffUntil: UNTIL.toString(),
         payoutsPaused: true,
-        changes: [{ detectedAt: START.toString(), kind: 'updated' }],
+        changes: [
+          {
+            id: CHANGE,
+            detectedAt: START.toString(),
+            kind: 'updated',
+            report: { ...REPORT, reportedAt: START.toString(), withdrawnAt: UNTIL.toString() },
+          },
+        ],
       });
       next = ok(view({ coolingOffUntil: null, payoutsPaused: false, changes: [] }));
       expect((await call('get', 'seller', ACCOUNT, seller())).body).toMatchObject({
@@ -331,6 +360,39 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
       expect((await post()).status).toBe(503);
       next = err({ code: 'access.denied' });
       expect((await post()).status).toBe(403);
+    });
+
+    it('reports a change and takes it back with a code, and maps the refusals', async () => {
+      await boot();
+      const session = seller();
+      const post = (step: string, headers: Record<string, string> = session, body: object = {}) =>
+        call('post', 'seller', `${ACCOUNT}/changes/${CHANGE}/${step}`, headers, {
+          code: '123456',
+          ...body,
+        });
+      for (const step of ['report', 'withdraw']) {
+        const res = await post(step);
+        expect([res.status, res.headers['cache-control']]).toEqual([200, 'no-store']);
+        expect(res.body).toMatchObject({ changes: [{ id: CHANGE }] });
+      }
+      const input = { changeId: CHANGE, code: '123456' };
+      expect(calls).toEqual([
+        { name: 'report', input },
+        { name: 'withdraw', input },
+      ]);
+      calls = [];
+      expect((await post('report', { cookie: session.cookie })).status).toBe(403);
+      expect((await post('report', session, { changeId: 'other' })).status).toBe(400);
+      expect(calls).toEqual([]);
+      for (const [step, code, status] of [
+        ['report', 'payments.payout-account.change-not-found', 404],
+        ['report', 'payments.payout-account.second-factor-required', 403],
+        ['withdraw', 'payments.payout-account.report-not-withdrawable', 409],
+      ] as const) {
+        next = err({ code });
+        const refused = await post(step);
+        expect([refused.status, (refused.body as { code: string }).code]).toEqual([status, code]);
+      }
     });
   });
 
@@ -456,13 +518,16 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
       await boot();
       const session = admin();
       const one = `${ADMIN_LIST}/${SELLER}`;
-      next = ok({ ...row(), changes: [{ detectedAt: START, kind: 'initial' }] });
+      next = ok({
+        ...row(),
+        changes: [{ id: CHANGE, detectedAt: START, kind: 'initial', report: null }],
+      });
 
       const res = await call('get', 'admin', one, session);
       expect(res.status).toBe(200);
       expect(res.body).toMatchObject({
         sellerId: SELLER,
-        changes: [{ detectedAt: START.toString(), kind: 'initial' }],
+        changes: [{ id: CHANGE, detectedAt: START.toString(), kind: 'initial', report: null }],
       });
       expect(calls).toEqual([{ name: 'admin-view', input: { sellerId: SELLER } }]);
 
@@ -531,6 +596,50 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
       calls = [];
       expect((await post('remind', { cookie: session.cookie })).status).toBe(403);
       expect(calls).toEqual([]);
+    });
+
+    it('reports a change for the seller and settles it, naming the subject of a missing code', async () => {
+      await boot();
+      const session = admin();
+      const post = (step: string, body?: object, headers: Record<string, string> = session) =>
+        call('post', 'admin', `${ADMIN_LIST}/${SELLER}/changes/${CHANGE}/${step}`, headers, body);
+      next = ok({ ...row(), changes: [] });
+      const reported = await post('report');
+      expect([reported.status, reported.headers['cache-control']]).toEqual([200, 'no-store']);
+      expect((await post('resolve', { resolution: 'account-closed' })).status).toBe(200);
+      // A stray field is no resolution.
+      await post('resolve', { resolution: 'account-closed', x: 1 });
+      const input = { sellerId: SELLER, changeId: CHANGE };
+      expect(calls).toEqual([
+        { name: 'admin-report', input },
+        { name: 'admin-resolve', input: { ...input, resolution: 'account-closed' } },
+        { name: 'admin-resolve', input },
+      ]);
+      calls = [];
+      expect((await post('report', undefined, { cookie: session.cookie })).status).toBe(403);
+      expect(calls).toEqual([]);
+
+      const details = {
+        actionKey: 'payments.payout-account-report.manage',
+        subject: `${CHANGE}:report`,
+      };
+      next = err({ code: 'second-factor.required', ...details });
+      expect((await post('report')).body).toEqual({
+        statusCode: 403,
+        code: 'second-factor.required',
+        details,
+      });
+      for (const [code, status] of [
+        ['payments.payout-account.change-not-found', 404],
+        ['payments.payout-account.report-not-withdrawn', 409],
+        ['payments.payout-account.report-settled', 409],
+        ['payments.payout-account.not-closed', 409],
+        ['access.denied', 403],
+      ] as const) {
+        next = err({ code });
+        const refused = await post('resolve', { resolution: 'owner-confirmed' });
+        expect([refused.status, (refused.body as { code: string }).code]).toEqual([status, code]);
+      }
     });
   });
 });

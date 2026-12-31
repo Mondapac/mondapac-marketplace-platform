@@ -357,8 +357,8 @@ The admin page Stripe events lists the stored events of one Market and puts a `f
 Where 4.6, 6 and 7 differ, this is what the code does.
 
 - **Every stored change after the first bank account** (`added`, `updated`, `removed`, and the new kind `closed`) publishes
-  `payments.payout-account-changed.v1` (`changeId`, `sellerId`) in the unit that stores it. Notifications mails every active owner at the
-  address of identity (`notifications.seller-payout-account-changed`): no bank data, not what changed, one link to the seller panel, no
+  `payments.payout-account-changed.v1` (`changeId`, `sellerId`) in the unit that stores it. Notifications mails the Seller Owner, when the account is active, at the
+  verified address of identity (else a warning in the log) (`notifications.seller-payout-account-changed`): no bank data, not what changed, one link to the seller panel, no
   preference, wording fixed.
 - **A closed account** is heard through the Connect event `account.application.deauthorized`. Stripe is asked again first; an account
   that it still shows as fit is not closed on the word of an event. The account becomes `rejected`, with a change of kind `closed`.

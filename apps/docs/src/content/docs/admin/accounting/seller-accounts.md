@@ -87,5 +87,5 @@ Lina writes that she gave Stripe her last document. Sara searches "Lina", opens 
 | "This seller was already reminded today." | An admin sent the reminder of today | Try again tomorrow, or write to the seller yourself |
 | "Too many tries. Wait a while and try again." | There is a limit on checks and reminders in an hour | Wait an hour |
 | "The store owner has not taken the report back in the seller panel, so it cannot be settled this way." | Only the owner can say that the change was theirs | Ask the owner to select **It was me** in the seller panel |
-| "The payout account is not closed at Stripe. Use Check now, then try again." | Our copy may be old, or the account is still open | Close the account in Stripe, select **Check now** and try again |
+| "The payout account is not closed at Stripe. Use Check now, then try again." | Our copy may be old, or the account is still open | Close the account in Stripe and wait a few minutes: Stripe tells us. If the message stays, ask the developers to send the event again from Stripe |
 | "Stripe rejected this account. A reminder cannot fix that." | Stripe will not work with this account | Talk to the seller and to Stripe |

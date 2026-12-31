@@ -83,13 +83,27 @@ describe('a reported payout account change', () => {
   it.each([
     ['open', report(), 'enabled', ['Report for the seller']],
     ['reported by support', report({ channel: 'support' }), 'enabled', []],
-    ['open, account closed', report(), 'rejected', ['Report for the seller', 'Settle: the account is closed']],
-    ['taken back', WITHDRAWN, 'enabled', ['Report for the seller', "Settle: the change was the owner's"]],
+    [
+      'open, account closed',
+      report(),
+      'rejected',
+      ['Report for the seller', 'Settle: the account is closed'],
+    ],
+    [
+      'taken back',
+      WITHDRAWN,
+      'enabled',
+      ['Report for the seller', "Settle: the change was the owner's"],
+    ],
     [
       'taken back, account closed',
       WITHDRAWN,
       'rejected',
-      ['Report for the seller', "Settle: the change was the owner's", 'Settle: the account is closed'],
+      [
+        'Report for the seller',
+        "Settle: the change was the owner's",
+        'Settle: the account is closed',
+      ],
     ],
     [
       'settled',

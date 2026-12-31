@@ -135,7 +135,7 @@ export const MAIL_PARTS = {
         paragraph(
           'no-access',
           'When the seller cannot report it',
-          'If you can\'t sign in, or you don\'t see "This wasn\'t me", contact Mondapac support right away. The address is at the end of this email.',
+          "If you can't sign in, or you don't see \"This wasn't me\", contact Mondapac support right away. The address is at the end of this email.",
         ),
       ),
       condition(
