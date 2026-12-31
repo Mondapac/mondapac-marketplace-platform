@@ -1,8 +1,6 @@
 import { hkdfSync } from 'node:crypto';
 import type { AppConfig } from './app-config';
-
-/** 32 random bytes in hex, as `openssl rand -hex 32` writes them. */
-export const STACK_SECRET_FORMAT = /^[0-9a-f]{64}$/;
+import { STACK_SECRET_FORMAT } from './stack-secret-format';
 
 const SECRET_BYTES = 32;
 

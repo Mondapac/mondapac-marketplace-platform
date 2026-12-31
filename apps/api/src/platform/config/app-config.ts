@@ -9,7 +9,7 @@ import {
   type ClientAddressTrust,
   type EdgeProxy,
 } from '../http/client-address-trust';
-import { STACK_SECRET_FORMAT } from './stack-secret';
+import { STACK_SECRET_FORMAT } from './stack-secret-format';
 
 // apps/api/{src|dist}/platform/config -> repository root
 const DEFAULT_MARKET_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/markets');
