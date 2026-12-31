@@ -396,6 +396,8 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
   /** Extra versions stored under a key, as an overwrite would leave them (tests). */
   readonly extraVersions = new Map<string, ContentHash[]>();
   down = false;
+  /** Only checkpoints cannot be sent. */
+  checkpointsDown = false;
   /** The key holds something else than what is sent. */
   conflict = false;
   /** Why a read has gaps; the anchors it did read are answered. */
@@ -407,7 +409,9 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
 
   checkpoint(anchor: ChainAnchor): Promise<void> {
     if (this.conflict) return Promise.reject(new AnchorConflictError());
-    if (this.down) return Promise.reject(new Error('anchor unreachable'));
+    if (this.down || this.checkpointsDown) {
+      return Promise.reject(new Error('anchor unreachable'));
+    }
     this.checkpoints.push(anchor);
     return Promise.resolve();
   }

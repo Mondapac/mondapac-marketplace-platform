@@ -36,7 +36,7 @@ import {
   sameHash,
   type AuditRowRecord,
 } from './audit-hash';
-import { utcDate } from './anchor-object';
+import { utcDate, type AnchorKind } from './anchor-object';
 import {
   AnchorConflictError,
   AnchorStoreUnavailableError,
@@ -89,8 +89,11 @@ interface MarketState {
   checkpoint: { readonly at: Temporal.Instant; readonly chainSeq: bigint } | null;
   /** A checkpoint written to the database that the anchor store did not take yet. */
   unsent: AnchoredHead | null;
-  /** After a failed send, nothing left over is sent again before this. */
-  retryAnchorsAt: Temporal.Instant | null;
+  /**
+   * After a failed send, that kind of anchor is not sent again before this. Each has its own: a
+   * checkpoint that cannot be sent must not hold back the heartbeat.
+   */
+  readonly retryAt: Record<AnchorKind, Temporal.Instant | null>;
   /** The head seen at the end of the previous run; undefined before the first run. */
   lastHeadSeq: bigint | null | undefined;
   stalledRuns: number;
@@ -315,12 +318,18 @@ export class AuditSealer {
     this.alertStalled(marketId, state, headSeq);
 
     // Step 5, again: a checkpoint the anchor store did not take.
-    if (state.unsent !== null && this.maySend(state)) await this.sendCheckpoint(market, state);
+    if (state.unsent !== null && this.maySend('checkpoint', state))
+      await this.sendCheckpoint(market, state);
 
     // Step 6: one heartbeat per UTC date, and one after a restart (the anchor's key is the date,
     // so a second one changes nothing), never for a Market whose sealing stopped.
     const today = utcDate(started).toString();
-    if (!stopped && head !== null && state.heartbeatDate !== today && this.maySend(state)) {
+    if (
+      !stopped &&
+      head !== null &&
+      state.heartbeatDate !== today &&
+      this.maySend('heartbeat', state)
+    ) {
       if (await this.send('heartbeat', market, state, head)) state.heartbeatDate = today;
     }
 
@@ -571,11 +580,9 @@ export class AuditSealer {
     }
   }
 
-  private maySend(state: MarketState): boolean {
-    return (
-      state.retryAnchorsAt === null ||
-      Temporal.Instant.compare(this.clock.now(), state.retryAnchorsAt) >= 0
-    );
+  private maySend(kind: AnchorKind, state: MarketState): boolean {
+    const retryAt = state.retryAt[kind];
+    return retryAt === null || Temporal.Instant.compare(this.clock.now(), retryAt) >= 0;
   }
 
   /**
@@ -585,7 +592,7 @@ export class AuditSealer {
    * every run).
    */
   private async send(
-    kind: 'checkpoint' | 'heartbeat',
+    kind: AnchorKind,
     market: MarketContext,
     state: MarketState,
     head: AnchoredHead,
@@ -602,7 +609,7 @@ export class AuditSealer {
       await (kind === 'checkpoint'
         ? this.anchors.checkpoint(anchor)
         : this.anchors.heartbeat(anchor));
-      state.retryAnchorsAt = null;
+      state.retryAt[kind] = null;
       return true;
     } catch (error) {
       const conflict = error instanceof AnchorConflictError;
@@ -615,7 +622,7 @@ export class AuditSealer {
           ...(error instanceof AnchorStoreUnavailableError ? { reason: error.reason } : {}),
         },
       );
-      if (!conflict) state.retryAnchorsAt = this.clock.now().add(ANCHOR_RETRY_EVERY);
+      if (!conflict) state.retryAt[kind] = this.clock.now().add(ANCHOR_RETRY_EVERY);
       return conflict;
     }
   }
@@ -628,7 +635,7 @@ export class AuditSealer {
         heartbeatDate: null,
         checkpoint: null,
         unsent: null,
-        retryAnchorsAt: null,
+        retryAt: { checkpoint: null, heartbeat: null },
         lastHeadSeq: undefined,
         stalledRuns: 0,
       };

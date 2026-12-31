@@ -45,12 +45,25 @@ const ATTEMPT_TIMEOUT_MS = 4_000;
 const SEND_TIMEOUT_MS = 10_000;
 /** Reading the anchors of a Market back; what is not read by then is missing. */
 const READ_TIMEOUT_MS = 180_000;
+/** One request of a reading, its answer read to the end: a stalled one must not use up the rest. */
+const REQUEST_TIMEOUT_MS = 10_000;
 /** Objects read at once (the AWS client keeps 50 connections). */
 const READ_CONCURRENCY = 48;
-/** A store that answered nothing after this many failures is down: do not ask for the rest. */
+/**
+ * A store that gave nothing after this many failures is down: do not ask for the rest. A refused
+ * object is not such a failure: a hundred planted ones would hide every anchor listed after them.
+ */
 const FAILURES_WITHOUT_ANSWER = 20;
 /** Versions read of one key when a send finds it taken; the sealer writes one. */
 const MAX_VERSIONS_OF_KEY = 20;
+/** Refused whatever the object: the credential is wrong. */
+const CREDENTIAL_REFUSALS: readonly string[] = [
+  'InvalidAccessKeyId',
+  'SignatureDoesNotMatch',
+  'RequestTimeTooSkewed',
+  'ExpiredToken',
+  'InvalidToken',
+];
 /** How far the store's clock may be from the date a heartbeat names. */
 const CLOCK_TOLERANCE = Temporal.Duration.from({ hours: 1 });
 
@@ -127,8 +140,9 @@ export class S3AnchorSink implements AnchorSink {
 /**
  * Whether the stored anchor allows the one being sent. A checkpoint must be the same. The
  * heartbeat of a date may name another position, because the chain grows during the day, but no
- * epoch that is not open yet; at the same position it must be the same. A head that went backwards is the verifier's to find: here
- * it could also be another worker that was a moment faster.
+ * epoch that is not open yet; at the same position it must be the same. A head that went
+ * backwards is the verifier's to find: here it could also be another worker that was a moment
+ * faster.
  */
 function agrees(kind: AnchorKind, stored: AnchorRecord, sent: ChainAnchor): boolean {
   const samePlace = stored.epoch === sent.epoch && stored.chainSeq === sent.chainSeq;
@@ -143,8 +157,14 @@ interface KeyContent {
   readonly damaged: boolean;
 }
 
+interface ListedVersion {
+  readonly id: string;
+  readonly size: number;
+  readonly written: Date;
+}
+
 interface Listed {
-  readonly versions: { readonly id: string; readonly size: number; readonly written: Date }[];
+  readonly versions: ListedVersion[];
   /** A delete marker lies on it: nobody deletes an anchor. */
   deleted: boolean;
 }
@@ -152,8 +172,12 @@ interface Listed {
 /** One reading: its deadline, and what went wrong in it. */
 interface Reading {
   readonly signal: AbortSignal;
-  answered: number;
+  /** The first object the store gave; proves at the end that the credential still reads. */
+  given: { readonly key: string; readonly version: ListedVersion } | null;
+  /** Failures that are the store's, not an object's. */
   failed: number;
+  /** Objects the store said no to: damaged when the credential reads, else missing. */
+  readonly refused: { readonly key: string; readonly reason: string }[];
   missing: string | null;
 }
 
@@ -170,13 +194,15 @@ export class S3AnchorSource implements AnchorSource {
     private readonly client: S3Client,
     private readonly bucket: string,
     private readonly clock: Clock,
+    private readonly requestTimeoutMs = REQUEST_TIMEOUT_MS,
   ) {}
 
   async anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<AnchorReading> {
     const reading: Reading = {
       signal: AbortSignal.timeout(READ_TIMEOUT_MS),
-      answered: 0,
+      given: null,
       failed: 0,
+      refused: [],
       missing: null,
     };
     const heartbeats = await this.contents(
@@ -208,8 +234,9 @@ export class S3AnchorSource implements AnchorSource {
       from === null ? null : checkpointKey(marketId, epoch, from - 1n),
       reading,
     );
+    const refused = await this.refusedOnes(marketId, reading);
     return {
-      anchors: byPosition(epoch, [...checkpoints, ...heartbeats]),
+      anchors: byPosition(epoch, [...checkpoints, ...heartbeats, ...refused]),
       missing: reading.missing,
     };
   }
@@ -230,9 +257,15 @@ export class S3AnchorSource implements AnchorSource {
       const records: AnchorRecord[] = [];
       let damaged = deleted || versions.length > MAX_VERSIONS_OF_KEY;
       for (const version of versions.slice(0, MAX_VERSIONS_OF_KEY)) {
-        const record = await this.record(marketId, key, listedVersion(version), signal);
-        if (record === null) damaged = true;
-        else records.push(record);
+        try {
+          const record = await this.record(marketId, key, listedVersion(version), signal);
+          if (record === null) damaged = true;
+          else records.push(record);
+        } catch (error) {
+          // AccessDenied can also be the credential's: the verifier tells the two apart.
+          if (!isRefusal(error) || unavailable(error).reason === 'AccessDenied') throw error;
+          damaged = true;
+        }
       }
       return { key, records, damaged };
     } catch (error) {
@@ -249,39 +282,58 @@ export class S3AnchorSource implements AnchorSource {
   ): Promise<KeyContent[]> {
     const listed = [...(await this.list(prefix, after, reading))].reverse();
     const contents: KeyContent[] = [];
-    const refused: { readonly key: string; readonly reason: string }[] = [];
     let next = 0;
     const worker = async (): Promise<void> => {
       for (let index = next++; index < listed.length; index = next++) {
         if (reading.signal.aborted) return;
-        if (reading.answered === 0 && reading.failed >= FAILURES_WITHOUT_ANSWER) return;
+        if (reading.given === null && reading.failed >= FAILURES_WITHOUT_ANSWER) return;
         const [key, { versions, deleted }] = listed[index]!;
         const records: AnchorRecord[] = [];
         let damaged = deleted;
         for (const version of versions) {
           try {
-            const record = await this.record(marketId, key, version, reading.signal);
-            reading.answered += 1;
+            const record = await this.record(marketId, key, version, reading.signal, () => {
+              reading.given ??= { key, version };
+            });
             if (record === null) damaged = true;
             else records.push(record);
           } catch (error) {
-            reading.failed += 1;
             const { reason } = unavailable(error);
-            if (isRefusal(error)) refused.push({ key, reason });
-            else reading.missing ??= reason;
+            if (isRefusal(error)) {
+              reading.refused.push({ key, reason });
+            } else {
+              reading.failed += 1;
+              reading.missing ??= reason;
+            }
           }
         }
         contents.push({ key, records, damaged });
       }
     };
     await Promise.all(Array.from({ length: READ_CONCURRENCY }, worker));
-    // Refused beside others that were given: the object is wrong (an archive class, a foreign
-    // encryption key). Refused with nothing given: the credential or the bucket is.
-    const unread = contents.length < listed.length;
-    if (reading.answered === 0) reading.missing ??= refused[0]?.reason ?? null;
-    else contents.push(...refused.map(({ key }) => ({ key, records: [], damaged: true })));
-    if (unread) reading.missing ??= 'TimeoutError';
+    if (contents.length < listed.length) reading.missing ??= 'TimeoutError';
     return contents;
+  }
+
+  /**
+   * What the refusals of a reading mean. When an object given before is given again now, the
+   * credential reads and the refused objects are wrong (an archive class, a foreign encryption
+   * key): damaged. Otherwise the right to read is gone, perhaps on the way: missing.
+   */
+  private async refusedOnes(marketId: MarketId, reading: Reading): Promise<KeyContent[]> {
+    const [first] = reading.refused;
+    if (first === undefined) return [];
+    if (reading.given !== null) {
+      const { key, version } = reading.given;
+      try {
+        await this.record(marketId, key, version, reading.signal);
+        return reading.refused.map((refused) => ({ key: refused.key, records: [], damaged: true }));
+      } catch {
+        // The reason of the refusals below says more.
+      }
+    }
+    reading.missing ??= first.reason;
+    return [];
   }
 
   /** The keys under `prefix` in their order. A listing cut short is kept and named missing. */
@@ -306,7 +358,9 @@ export class S3AnchorSource implements AnchorSource {
           KeyMarker: keyMarker,
           VersionIdMarker: versionIdMarker,
         });
-        const page = await this.client.send(command, { abortSignal: reading.signal });
+        const page = await this.client.send(command, {
+          abortSignal: this.requestSignal(reading.signal),
+        });
         for (const version of page.Versions ?? []) {
           at(version.Key ?? prefix).versions.push(listedVersion(version));
         }
@@ -328,22 +382,35 @@ export class S3AnchorSource implements AnchorSource {
     }
   }
 
-  /** One version as an anchor; null when it is not one the sealer wrote there, then. */
+  private requestSignal(signal: AbortSignal): AbortSignal {
+    return AbortSignal.any([signal, AbortSignal.timeout(this.requestTimeoutMs)]);
+  }
+
+  /**
+   * One version as an anchor; null when it is not one the sealer wrote there, then. What its key,
+   * size or date already rules out is never fetched. `given` is told that the store gave it.
+   */
   private async record(
     marketId: MarketId,
     key: string,
-    version: Listed['versions'][number],
+    version: ListedVersion,
     signal: AbortSignal,
+    given?: () => void,
   ): Promise<AnchorRecord | null> {
+    if (positionOfKey(key) === null && dateOfKey(key) === null) return null;
     if (version.size > MAX_ANCHOR_BYTES || !writtenOnItsDate(key, version.written)) return null;
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
       VersionId: version.id,
     });
-    const { Body } = await this.client.send(command, { abortSignal: signal });
+    const request = this.requestSignal(signal);
+    const { Body } = await this.client.send(command, { abortSignal: request });
     if (Body === undefined) throw new AnchorStoreUnavailableError('EmptyAnswer');
-    const record = decodeAnchor(marketId, key, await Body.transformToString());
+    // The client's own time limits end with the headers; this one covers the content too.
+    const text = await beforeAbort(request, Body.transformToString());
+    given?.();
+    const record = decodeAnchor(marketId, key, text);
     return record !== null && KNOWN_EPOCHS.includes(record.epoch) ? record : null;
   }
 }
@@ -352,7 +419,7 @@ function listedVersion(version: {
   readonly VersionId?: string | undefined;
   readonly Size?: number | undefined;
   readonly LastModified?: Date | undefined;
-}): Listed['versions'][number] {
+}): ListedVersion {
   const { VersionId: id, Size: size, LastModified: written } = version;
   if (id === undefined || size === undefined || written === undefined) {
     throw new AnchorStoreUnavailableError('IncompleteListing');
@@ -408,9 +475,22 @@ function byPosition(epoch: number, contents: readonly KeyContent[]): StoredAncho
   ];
 }
 
-/** The store understood the request and said no; asking again would not help. */
+/** `work`, or the signal's reason when that comes first. */
+function beforeAbort<T>(signal: AbortSignal, work: Promise<T>): Promise<T> {
+  return new Promise<T>((resolve, reject) => {
+    const abort = () => reject(new AnchorStoreUnavailableError('TimeoutError'));
+    if (signal.aborted) abort();
+    else signal.addEventListener('abort', abort, { once: true });
+    work.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
+  });
+}
+
+/** The store understood the request and will not give this object; asking again would not help. */
 function isRefusal(error: unknown): boolean {
-  const status = error instanceof S3ServiceException ? error.$metadata.httpStatusCode : undefined;
+  if (!(error instanceof S3ServiceException) || CREDENTIAL_REFUSALS.includes(error.name)) {
+    return false;
+  }
+  const status = error.$metadata.httpStatusCode;
   return status !== undefined && status >= 400 && status < 500 && status !== 408 && status !== 429;
 }
 

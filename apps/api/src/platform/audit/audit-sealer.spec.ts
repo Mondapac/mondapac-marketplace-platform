@@ -412,6 +412,17 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(s.store.checkpoints).toHaveLength(1);
     });
 
+    it('sends the heartbeat of the date also while a checkpoint cannot be sent', async () => {
+      const s = setUp();
+      s.anchor.checkpointsDown = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+
+      await s.sealer.run(context);
+
+      expect(s.anchor.checkpoints).toEqual([]);
+      expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n]);
+    });
+
     it('alerts audit.anchor.mismatch, once per anchor, when the key holds something else', async () => {
       const s = setUp();
       s.anchor.conflict = true;

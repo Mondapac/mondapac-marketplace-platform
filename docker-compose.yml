@@ -81,7 +81,8 @@ services:
   anchor-store:
     profiles: ['anchor']
     image: mirror.gcr.io/chrislusf/seaweedfs:4.59@sha256:99e4fa17c0e5e449e75faa67957a6216b4c342f9c5ab868474c25d5f028c3aef
-    # Every bucket takes seven volumes; the test makes two buckets a run.
+    # Every bucket takes seven volumes; the test makes two buckets a run. After about 50 runs
+    # restart the container: its data is in memory.
     command:
       - server
       - -ip.bind=0.0.0.0

@@ -31,6 +31,8 @@ class Bucket {
 
   /** Keys the store refuses to give. */
   readonly refuses = new Map<string, S3ServiceException>();
+  /** Keys whose content never ends. */
+  readonly stalls = new Set<string>();
 
   add(key: string, body: string, written = NOW): void {
     this.versions.push({
@@ -92,6 +94,9 @@ class Bucket {
       this.gets.push(input.Key);
       const refused = this.refuses.get(input.Key);
       if (refused !== undefined) throw refused;
+      if (this.stalls.has(input.Key)) {
+        return { Body: { transformToString: () => new Promise<string>(() => undefined) } };
+      }
       const found = this.versions.find((v) => v.key === input.Key && v.id === input.VersionId);
       return { Body: { transformToString: () => Promise.resolve(found!.body) } };
     });
@@ -167,6 +172,20 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       bucket.add(anchorKey('checkpoint', anchorAt(4n)), '{}');
       await expect(sink.checkpoint(anchorAt(4n))).rejects.toMatchObject({
         name: 'AnchorConflictError',
+      });
+    });
+
+    it('tells an object that is refused from a credential that is', async () => {
+      const key = anchorKey('checkpoint', anchorAt(3n));
+      store('checkpoint', anchorAt(3n));
+      bucket.refuses.set(key, refusal('InvalidObjectState', 403));
+      await expect(sink.checkpoint(anchorAt(3n))).rejects.toMatchObject({
+        name: 'AnchorConflictError',
+      });
+      bucket.refuses.set(key, refusal('AccessDenied', 403));
+      await expect(sink.checkpoint(anchorAt(3n))).rejects.toMatchObject({
+        name: 'AnchorStoreUnavailableError',
+        reason: 'AccessDenied',
       });
     });
 
@@ -321,17 +340,90 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 3n]);
     });
 
-    it('calls nothing damaged when the credential itself is refused, and stops asking', async () => {
-      for (let seq = 1n; seq <= 200n; seq += 1n) {
-        store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
-        bucket.refuses.set(anchorKey('checkpoint', anchorAt(seq)), refusal('AccessDenied', 403));
+    const dayAfter = (days: number) => anchorAt(1n, { at: NOW.add({ hours: 24 * days }) });
+
+    it('compares the checkpoints beside a hundred planted heartbeats the store will not give', async () => {
+      store('checkpoint', anchorAt(1n));
+      for (let index = 0; index < 100; index += 1) {
+        // Written on its own date, so only the refusal gives it away.
+        const planted = dayAfter(index + 1);
+        store('heartbeat', planted);
+        bucket.refuses.set(anchorKey('heartbeat', planted), refusal('AccessDenied', 403));
+        bucket.add(`audit-anchors/${code}/heartbeat/z${index}`, 'junk');
       }
 
       await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
-        anchors: [],
+        anchors: [
+          { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
+          { chainSeq: null, versions: [], damaged: true },
+        ],
+        missing: null,
+      });
+      expect(bucket.gets.some((key) => key.includes('/z'))).toBe(false);
+    });
+
+    it('calls no anchor damaged when the credential may not read, also beside an oversized object', async () => {
+      for (const seq of [1n, 2n]) {
+        store('checkpoint', anchorAt(seq));
+        bucket.refuses.set(anchorKey('checkpoint', anchorAt(seq)), refusal('AccessDenied', 403));
+      }
+      bucket.add(anchorKey('checkpoint', anchorAt(3n)), 'x'.repeat(2000));
+
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [{ chainSeq: 3n, versions: [], damaged: true }],
         missing: 'AccessDenied',
       });
+    });
+
+    it('calls no anchor damaged when the right to read is taken away on the way', async () => {
+      store('checkpoint', anchorAt(1n));
+      store('heartbeat', anchorAt(2n));
+      const heartbeat = anchorKey('heartbeat', anchorAt(2n));
+      bucket.refuses.set(anchorKey('checkpoint', anchorAt(1n)), refusal('AccessDenied', 403));
+      const gives = bucket.gets.push.bind(bucket.gets);
+      bucket.gets.push = (key: string) => {
+        if (bucket.gets.includes(heartbeat)) {
+          bucket.refuses.set(heartbeat, refusal('AccessDenied', 403));
+        }
+        return gives(key);
+      };
+
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [{ chainSeq: 2n, versions: [hashOf(2)], damaged: false }],
+        missing: 'AccessDenied',
+      });
+    });
+
+    it.each([
+      ['a store that is down', 'ServiceUnavailable', 503],
+      ['a wrong credential', 'InvalidAccessKeyId', 403],
+    ])('stops asking %s', async (_name, reason, status) => {
+      for (let seq = 1n; seq <= 200n; seq += 1n) {
+        store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
+        bucket.refuses.set(anchorKey('checkpoint', anchorAt(seq)), refusal(reason, status));
+      }
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [],
+        missing: reason,
+      });
       expect(bucket.gets.length).toBeLessThan(100);
+    });
+
+    it('reads the others when the content of one never ends', async () => {
+      for (const seq of [1n, 2n]) store('checkpoint', anchorAt(seq));
+      store('heartbeat', anchorAt(2n));
+      bucket.stalls.add(anchorKey('heartbeat', anchorAt(2n)));
+      const impatient = new S3AnchorSource(
+        new S3Client({ region: 'ap-southeast-2' }),
+        BUCKET,
+        new FixedClock(NOW),
+        20,
+      );
+
+      const reading = await impatient.anchors(marketId, 1, 'all');
+
+      expect(reading.missing).toBe('TimeoutError');
+      expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 2n]);
     });
 
     it('reads the newest first', async () => {
