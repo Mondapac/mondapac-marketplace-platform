@@ -1429,7 +1429,7 @@
     "fields": {
       "reportId": "id",
       "sellerId": "id",
-      "news": "enumOf(withdrawn|pause-ended)"
+      "news": "enumOf(withdrawn|pause-ended|pause-ending|no-pause)"
     }
   },
   {

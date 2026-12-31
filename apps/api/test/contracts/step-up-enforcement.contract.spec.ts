@@ -35,6 +35,7 @@ const ENFORCED_INSIDE_THE_FLOW = [
   'commission-payouts.payout.approve', // approvePayout: every one, for that payout, total and reason only
   'commission-payouts.money-check.close', // closeMoneyDifference: every one, for that difference only
   'payments.stripe-event.rerun', // rerunStripeEvent: every one, for that event and its failed round only
+  'payments.connected-account.close', // closeConnectedAccount: every one, for that seller only
   'payments.payout-account-report.manage', // reportForSeller and resolveReport: every one, for that change and step only
   'payments.payout-account.change', // the payout-account flow asks for a code in its request
   'blog.post.self-approve', // approvePost spends the code only when the approver wrote or sent the post
