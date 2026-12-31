@@ -9,7 +9,7 @@ import { isMarketContextExempt } from '../market-context/market-context.guard';
 import { marketContextOf } from '../market-context/market.decorator';
 import { clientAddressFrom } from '../http/client-address';
 import { clientOriginOf } from './client-origin';
-import { localRateLimitSecret, RateLimitOriginKeys } from './origin-keys';
+import { rateLimitStackSecret, RateLimitOriginKeys } from './origin-keys';
 import { RATE_LIMIT_COUNTERS, type RateLimitCounters } from './rate-limit-counters';
 import { RATE_LIMIT_CLASS, type RateLimitClass } from './rate-limit.decorator';
 
@@ -62,7 +62,7 @@ export class RateLimitGuard implements CanActivate {
     @Inject(RATE_LIMIT_COUNTERS) private readonly counters: Pick<RateLimitCounters, 'consume'>,
     @Inject(APP_CONFIG) config: AppConfig,
   ) {
-    this.#originKeys = new RateLimitOriginKeys(localRateLimitSecret(config));
+    this.#originKeys = new RateLimitOriginKeys(rateLimitStackSecret(config));
   }
 
   async canActivate(context: ExecutionContext): Promise<boolean> {

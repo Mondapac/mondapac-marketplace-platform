@@ -67,7 +67,7 @@ import {
 import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SellersActivitiesSource } from './sellers-activities.source';
 import { HmacCertificateIndexKeys } from './hmac-index-keys';
-import { HmacRateCounterKeys, localCertificationSecret } from './hmac-rate-counter-keys';
+import { HmacRateCounterKeys, certificationStackSecret } from './hmac-rate-counter-keys';
 import { ObjectStoreDocumentVault } from './object-store-document-vault';
 import { PrismaCertificateTypeCatalog } from './prisma-certificate-type-catalog';
 import { PrismaRateCounterRepository } from './prisma-rate-counter.repository';
@@ -133,7 +133,7 @@ export const sellerCertificateProviders: readonly Provider[] = [
   {
     provide: CERTIFICATION_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localCertificationSecret(config),
+    useFactory: (config: AppConfig): Uint8Array => certificationStackSecret(config),
   },
   {
     provide: RATE_COUNTER_KEYS,

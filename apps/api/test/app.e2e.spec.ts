@@ -67,15 +67,9 @@ describe('API skeleton (integration)', () => {
   });
 
   it('pins the bound placeholder set of the real composition root (ADR-0031 decision 4)', () => {
-    // Every entry refuses a production start; the release gate reads this list: the SEL-12
-    // interim (sellers answers `all` until its slice 14, catalog design 15.1).
-    expect(boundPlaceholders(app.get(ModulesContainer))).toEqual([
-      {
-        kind: 'permissive-interim',
-        port: 'sellers.allowedProductTypesOf',
-        className: 'SellersAllowedProductTypesReader',
-      },
-    ]);
+    // Every entry refuses a production start, and the release gate reads this list. It is empty, so
+    // a server starts (ADR-0085). A new entry means that no server can take the next version.
+    expect(boundPlaceholders(app.get(ModulesContainer))).toEqual([]);
   });
 
   it('GET /health reports liveness', async () => {

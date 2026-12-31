@@ -4,6 +4,7 @@ import { SubjectKeyExistsError, SubjectKeyMissingError } from '../subject-keys/s
 import type {
   NewSubjectKey,
   StoredSubjectKey,
+  SubjectKeyRewrapStore,
   SubjectKeyStore,
 } from '../subject-keys/subject-key-store';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
@@ -31,7 +32,7 @@ const SELECTED = {
  * - `find` uses the open unit when there is one, so a registration reads its own uncommitted
  *   key; otherwise it opens a read-only unit of its own (P 3.3).
  */
-export class PrismaSubjectKeyStore implements SubjectKeyStore {
+export class PrismaSubjectKeyStore implements SubjectKeyStore, SubjectKeyRewrapStore {
   constructor(
     private readonly prisma: PrismaService,
     private readonly unitOfWork: UnitOfWork,
@@ -91,6 +92,47 @@ export class PrismaSubjectKeyStore implements SubjectKeyStore {
     }
   }
 
+  async live(market: MarketContext, limit: number): Promise<readonly StoredSubjectKey[]> {
+    const result = await this.unitOfWork.run(
+      market,
+      async () =>
+        ok(
+          await this.prisma.tx(market).subjectKey.findMany({
+            where: { marketId: market.marketId, destroyedAt: null },
+            select: SELECTED,
+            orderBy: { subjectId: 'asc' },
+            take: limit,
+          }),
+        ),
+      { readOnly: true },
+    );
+    if (!result.ok) throw new Error('The read-only unit of the subject-key store answered err');
+    return result.value.map(stored);
+  }
+
+  async rewrap(
+    market: MarketContext,
+    from: StoredSubjectKey,
+    to: { readonly wrappedKey: string; readonly wrappingKeyId: string },
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const { count } = await this.prisma.tx(market).subjectKey.updateMany({
+      where: {
+        marketId: market.marketId,
+        subjectId: from.subjectId,
+        keyVersion: from.keyVersion,
+        wrappedKey: from.wrappedKey,
+        destroyedAt: null,
+      },
+      data: {
+        wrappedKey: to.wrappedKey,
+        wrappingKeyId: to.wrappingKeyId,
+        rewrappedAt: new Date(at.epochMilliseconds),
+      },
+    });
+    return count === 1;
+  }
+
   private async read(
     transaction: MarketTransaction,
     market: MarketContext,
@@ -100,16 +142,23 @@ export class PrismaSubjectKeyStore implements SubjectKeyStore {
       where: { marketId: market.marketId, subjectId },
       select: SELECTED,
     });
-    if (row === null) return null;
-    return {
-      subjectId: row.subjectId as Id,
-      keyVersion: row.keyVersion,
-      wrappedKey: row.wrappedKey,
-      wrappingKeyId: row.wrappingKeyId,
-      destroyedAt:
-        row.destroyedAt === null
-          ? null
-          : Temporal.Instant.fromEpochMilliseconds(row.destroyedAt.getTime()),
-    };
+    return row === null ? null : stored(row);
   }
 }
+
+const stored = (row: {
+  readonly subjectId: string;
+  readonly keyVersion: number;
+  readonly wrappedKey: string | null;
+  readonly wrappingKeyId: string;
+  readonly destroyedAt: Date | null;
+}): StoredSubjectKey => ({
+  subjectId: row.subjectId as Id,
+  keyVersion: row.keyVersion,
+  wrappedKey: row.wrappedKey,
+  wrappingKeyId: row.wrappingKeyId,
+  destroyedAt:
+    row.destroyedAt === null
+      ? null
+      : Temporal.Instant.fromEpochMilliseconds(row.destroyedAt.getTime()),
+});

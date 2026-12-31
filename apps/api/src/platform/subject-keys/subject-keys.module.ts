@@ -10,7 +10,14 @@ import { KmsKeyWrapper } from './kms-key-wrapper';
 import { LocalKeyWrapper } from './local-key-wrapper';
 import { NodeSubjectKeyService } from './node-subject-key-service';
 import { SUBJECT_KEY_SERVICE } from './subject-key-service';
-import { SUBJECT_KEY_STORE, type SubjectKeyStore } from './subject-key-store';
+import { SubjectKeyAdoption } from './subject-key-adoption';
+import {
+  SUBJECT_KEY_REWRAP_STORE,
+  SUBJECT_KEY_STORE,
+  type SubjectKeyRewrapStore,
+  type SubjectKeyStore,
+} from './subject-key-store';
+import { UNIT_OF_WORK, type UnitOfWork } from '../unit-of-work/unit-of-work';
 
 /**
  * Chooses the wrapping key from the configuration (`SUBJECT_KEY_WRAPPER`). The KMS key is checked
@@ -46,6 +53,26 @@ export async function keyWrapperFor(config: AppConfig, client?: KMSClient): Prom
       inject: [SUBJECT_KEY_STORE, KEY_WRAPPER, CLOCK],
       useFactory: (store: SubjectKeyStore, wrapper: KeyWrapper, clock: Clock) =>
         new NodeSubjectKeyService(store, wrapper, clock),
+    },
+    // For the operator command only: not exported, so no module can rewrap a key.
+    { provide: SUBJECT_KEY_REWRAP_STORE, useExisting: SUBJECT_KEY_STORE },
+    {
+      provide: SubjectKeyAdoption,
+      inject: [SUBJECT_KEY_REWRAP_STORE, KEY_WRAPPER, UNIT_OF_WORK, CLOCK, APP_CONFIG],
+      useFactory: (
+        store: SubjectKeyRewrapStore,
+        wrapper: KeyWrapper,
+        unitOfWork: UnitOfWork,
+        clock: Clock,
+        config: AppConfig,
+      ) =>
+        new SubjectKeyAdoption(
+          store,
+          wrapper,
+          unitOfWork,
+          clock,
+          config.keyWrapper.driver === 'kms' ? config.keyWrapper.keyArn : null,
+        ),
     },
   ],
   exports: [SUBJECT_KEY_SERVICE],

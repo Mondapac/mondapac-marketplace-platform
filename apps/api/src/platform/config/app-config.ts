@@ -9,6 +9,7 @@ import {
   type ClientAddressTrust,
   type EdgeProxy,
 } from '../http/client-address-trust';
+import { STACK_SECRET_FORMAT } from './stack-secret-format';
 
 // apps/api/{src|dist}/platform/config -> repository root
 const DEFAULT_MARKET_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/markets');
@@ -38,6 +39,20 @@ const MARKET_SECRET = `[A-Z][A-Z0-9_]{1,7}=${WEBHOOK_SECRET}`;
 export const API_KEY = '[A-Za-z0-9_-]{20,500}';
 const HMAC_KEY = /^[A-Za-z0-9_+/=.-]{32,200}$/;
 const HMAC_KEY_MESSAGE = 'must be 32 to 200 characters of A-Z a-z 0-9 _ + / = . -';
+/** The keys `.env.example` shows with a `dev-only-` value: published, so refused in production. */
+const EXAMPLE_KEYED = [
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1',
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K2',
+  'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K3',
+  'PROMOTIONS_CODE_PEPPER',
+  'ASSISTANT_PREVIEW_TOKEN_KEY',
+  'AGENTS_HMAC_KEY_K1',
+  'AGENTS_HMAC_KEY_K2',
+  'AGENTS_HMAC_KEY_K3',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K1',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K2',
+  'IDENTITY_EMAIL_MARK_HMAC_KEY_K3',
+] as const;
 /** Exactly 32 random bytes as base64, such as `openssl rand -base64 32` prints. */
 const RANDOM_KEY = /^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$/;
 const RANDOM_KEY_MESSAGE = 'must be 32 random bytes as base64 (openssl rand -base64 32)';
@@ -304,6 +319,11 @@ const envSchema = z.object({
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K2: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K3: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
+  // The root of the secrets this server derives (ADR-0084). Never echoed or logged.
+  STACK_SECRET: z
+    .string()
+    .regex(STACK_SECRET_FORMAT, 'must be 32 random bytes in hex, 64 characters of 0-9 a-f')
+    .optional(),
   // Promotions phase 2: the pepper that keys the HMAC of generated single-use codes. A server
   // secret, never stored in the database or echoed; without it no batch of codes is generated and
   // none is looked up.
@@ -766,6 +786,11 @@ export interface AppConfig {
    * design 9). `LOCALE_CONFIG_DIR`, default `config/locales`.
    */
   readonly localeConfigDirs: readonly string[];
+  /**
+   * `STACK_SECRET` (ADR-0084): the root of the secrets every module derives for its counters, lookup
+   * indexes and links. Required in production. A secret: read it only through `deployedStackSecret`.
+   */
+  readonly stackSecret: string | null;
   /** PostgreSQL connection URL. Contains credentials: never log it. */
   readonly databaseUrl: string;
   /**
@@ -1736,10 +1761,19 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   if (
     parsed.success &&
     parsed.data.NODE_ENV === 'production' &&
-    parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY?.startsWith('dev-only-') === true
+    parsed.data.STACK_SECRET === undefined
   ) {
     issues.push(
-      'ASSISTANT_PREVIEW_TOKEN_KEY: a dev-only placeholder is refused when NODE_ENV is production (each environment has its own key)',
+      'STACK_SECRET: required when NODE_ENV is production (32 random bytes in hex, from openssl rand -hex 32)',
+    );
+  }
+  if (parsed.success && parsed.data.NODE_ENV === 'production') {
+    const { data } = parsed;
+    issues.push(
+      ...EXAMPLE_KEYED.filter((name) => data[name]?.startsWith('dev-only-') === true).map(
+        (name) =>
+          `${name}: a dev-only placeholder is refused when NODE_ENV is production (each environment has its own key)`,
+      ),
     );
   }
   const rateLimitStore = parsed.success
@@ -1840,6 +1874,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     externalAccountHmac: externalAccountHmac.value,
     agentsHmac: agentsHmac.value,
     emailMarkHmac: emailMarkHmac.value,
+    stackSecret: parsed.data.STACK_SECRET ?? null,
     promotionsCodePepper: parsed.data.PROMOTIONS_CODE_PEPPER ?? null,
     assistantPreviewTokenKey: parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY ?? null,
     securityOnCallFile: parsed.data.SECURITY_ON_CALL_FILE ?? null,

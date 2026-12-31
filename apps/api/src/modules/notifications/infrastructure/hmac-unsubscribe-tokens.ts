@@ -2,7 +2,7 @@ import { createHash, createHmac, hkdfSync, timingSafeEqual } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { parseId } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../../../platform/config/app-config';
+import { deployedStackSecret, type StackSecretSource } from '../../../platform/config/stack-secret';
 import type { UnsubscribeTokens } from '../application/ports/unsubscribe-tokens';
 
 const SECRET_BYTES = 32;
@@ -60,21 +60,20 @@ export class LocalNotificationsSecretRefusedError extends Error {
   override readonly name = 'LocalNotificationsSecretRefusedError';
   constructor() {
     super(
-      'The notifications stack secret is a local stand-in: it starts only when NODE_ENV is ' +
-        'explicitly "development" or "test". The deployed secret (32 random bytes) is not wired yet',
+      'The notifications stack secret is a local stand-in: it starts only when NODE_ENV is explicitly ' +
+        '"development" or "test". A server needs STACK_SECRET (ADR-0084)',
     );
   }
 }
 
 /**
- * The local and CI stand-in of the notifications stack secret, like catalog's: derived from a
- * constant of this file, so it is NOT a secret, which is why it refuses to start unless
- * `NODE_ENV` was explicitly set to `development` or `test`. Where the deployed secret lives is
- * Kazem's decision with the first deployed environment (K1).
+ * Notifications' stack secret: derived from the server's own `STACK_SECRET` (ADR-0084). Without one,
+ * the local and CI stand-in: derived from a constant of this file, so it is NOT a secret, which is why
+ * it refuses to start unless `NODE_ENV` was explicitly set to `development` or `test`.
  */
-export function localNotificationsSecret(
-  environment: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit'>,
-): Uint8Array {
+export function notificationsStackSecret(environment: StackSecretSource): Uint8Array {
+  const deployed = deployedStackSecret(environment, 'notifications');
+  if (deployed !== null) return deployed;
   const { nodeEnv, nodeEnvExplicit } = environment;
   if (nodeEnvExplicit !== true || (nodeEnv !== 'development' && nodeEnv !== 'test')) {
     throw new LocalNotificationsSecretRefusedError();
