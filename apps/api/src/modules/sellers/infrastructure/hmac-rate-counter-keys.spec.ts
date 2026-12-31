@@ -4,7 +4,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   HmacRateCounterKeys,
   LocalSellersSecretRefusedError,
-  localSellersSecret,
+  sellersStackSecret,
 } from './hmac-rate-counter-keys';
 
 const SECRET = new Uint8Array(32).fill(3);
@@ -44,16 +44,16 @@ describe('HmacRateCounterKeys', () => {
   });
 });
 
-describe('localSellersSecret', () => {
+describe('sellersStackSecret', () => {
   beforeAll(() => jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined));
   afterAll(() => jest.restoreAllMocks());
 
   it('starts only in an explicit development or test environment', () => {
-    expect(localSellersSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
-    expect(() => localSellersSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
+    expect(sellersStackSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
+    expect(() => sellersStackSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
       LocalSellersSecretRefusedError,
     );
-    expect(() => localSellersSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
+    expect(() => sellersStackSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
       LocalSellersSecretRefusedError,
     );
   });

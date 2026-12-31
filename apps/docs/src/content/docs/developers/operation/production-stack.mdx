@@ -144,9 +144,10 @@ Each API opens several connections to the database. Before you add another API, 
 
 ## If something goes wrong
 
-| You see                                      | Look at                                                         |
-| -------------------------------------------- | --------------------------------------------------------------- |
-| `set in .env.production`                     | A required value is missing. The message names it               |
-| The API starts again and again               | The log of the API. The first error names the variable          |
-| Every page of a panel answers "unknown host" | The address is not the one in `ADMIN_DOMAIN` or `SELLER_DOMAIN` |
-| No event is handled, no email comes          | The `worker` does not run                                       |
+| You see                                      | Look at                                                                                           |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------- |
+| `set in .env.production`                     | A required value is missing. The message names it                                                 |
+| The API starts again and again               | The log of the API. The first error names the variable                                            |
+| `STACK_SECRET: required`                     | [The server's own secret](/developers/operation/configuration/#the-servers-own-secret) is missing |
+| Every page of a panel answers "unknown host" | The address is not the one in `ADMIN_DOMAIN` or `SELLER_DOMAIN`                                   |
+| No event is handled, no email comes          | The `worker` does not run                                                                         |

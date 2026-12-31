@@ -405,7 +405,7 @@ import {
   type TaxProfileRepository,
 } from '../application/ports/tax-profile.repository';
 import { HmacIdentifierIndex } from './hmac-identifier-index';
-import { HmacRateCounterKeys, localSellersSecret } from './hmac-rate-counter-keys';
+import { HmacRateCounterKeys, sellersStackSecret } from './hmac-rate-counter-keys';
 import { MarketConfigIdentifierSchemes } from './identifier-schemes';
 import { NoneLocationTimezoneResolver } from './location-timezone-resolvers';
 import { MarketConfigRegisterLookupPolicy } from './market-config-register-lookup-policy';
@@ -571,7 +571,7 @@ export const sellerProviders: readonly FactoryProvider[] = [
     // The local stand-in of the sellers stack secret refuses production (data design 4.4; K1).
     provide: SELLERS_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localSellersSecret(config),
+    useFactory: (config: AppConfig): Uint8Array => sellersStackSecret(config),
   },
   {
     provide: RATE_COUNTER_KEYS,

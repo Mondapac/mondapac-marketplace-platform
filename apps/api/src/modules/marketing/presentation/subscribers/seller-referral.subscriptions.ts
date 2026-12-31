@@ -18,6 +18,7 @@ export function sellerReferralSubscriptions(close: CloseReferralRewards): Regist
     subscription({
       name: CLOSE_REFERRAL_REWARDS_SUBSCRIBER,
       event: SellerReferralRejected,
+      inbox: 'none',
       handle: async (event, _delivery, context) => {
         const result = await close.execute(context, { referralId: event.payload.referralId });
         if (!result.ok) {

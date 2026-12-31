@@ -2,7 +2,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   HmacRateCounterKeys,
   LocalCartSecretRefusedError,
-  localCartSecret,
+  cartStackSecret,
 } from './hmac-rate-counter-keys';
 
 const secret = (byte: number): Uint8Array => new Uint8Array(32).fill(byte);
@@ -34,11 +34,11 @@ describe('cart HmacRateCounterKeys', () => {
   });
 
   it('starts the local stand-in only in an explicit development or test environment', () => {
-    expect(localCartSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
-    expect(() => localCartSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
+    expect(cartStackSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
+    expect(() => cartStackSecret({ nodeEnv: 'test', nodeEnvExplicit: false })).toThrow(
       LocalCartSecretRefusedError,
     );
-    expect(() => localCartSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
+    expect(() => cartStackSecret({ nodeEnv: 'production', nodeEnvExplicit: true })).toThrow(
       LocalCartSecretRefusedError,
     );
   });

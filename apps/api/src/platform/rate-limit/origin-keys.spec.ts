@@ -1,11 +1,11 @@
 import {
-  localRateLimitSecret,
+  rateLimitStackSecret,
   LocalRateLimitSecretRefusedError,
   RateLimitOriginKeys,
 } from './origin-keys';
 
 describe('rate-limit origin keys (identity data design HF3)', () => {
-  const secret = localRateLimitSecret({ nodeEnv: 'test', nodeEnvExplicit: true });
+  const secret = rateLimitStackSecret({ nodeEnv: 'test', nodeEnvExplicit: true });
 
   it('answers 64 lowercase hex, the same for the same origin on every instance', () => {
     const key = new RateLimitOriginKeys(secret).keyOf('203.0.113.7');
@@ -32,6 +32,6 @@ describe('rate-limit origin keys (identity data design HF3)', () => {
     { nodeEnv: 'production', nodeEnvExplicit: true },
     { nodeEnv: 'development', nodeEnvExplicit: false },
   ] as const)('refuses the stand-in secret for %o', (environment) => {
-    expect(() => localRateLimitSecret(environment)).toThrow(LocalRateLimitSecretRefusedError);
+    expect(() => rateLimitStackSecret(environment)).toThrow(LocalRateLimitSecretRefusedError);
   });
 });

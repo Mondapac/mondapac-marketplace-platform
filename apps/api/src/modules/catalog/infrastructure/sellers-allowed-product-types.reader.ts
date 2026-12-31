@@ -1,5 +1,4 @@
 import type { CallContext, Id } from '@mondapac/shared-kernel';
-import { PermissiveInterim } from '../../../platform/placeholders/placeholder-markers';
 import type { SellersFacade } from '../../sellers';
 import type {
   AllowedProductTypes,
@@ -11,11 +10,9 @@ import type {
  * SEL-12). Any refusal or thrown error is `null`, which every caller refuses (fail closed,
  * ADR-0031); an error is never read as "allowed".
  *
- * ADR-0031 decision 4a: until sellers slice 14 the facade answers `all` for every seller, more
- * permissive than SEL-12's final rule, so this binding counts in the bound set and refuses a
- * production start (catalog design 15.1). Remove the marker in the slice 14 binding PR.
+ * The answer is the seller's own setting: every type while it is on, which is SEL-12's default, and
+ * none while it is off. The list of single types for one seller is still to be built (ADR-0085).
  */
-@PermissiveInterim('sellers.allowedProductTypesOf')
 export class SellersAllowedProductTypesReader implements AllowedProductTypesReader {
   constructor(private readonly sellers: SellersFacade) {}
 
