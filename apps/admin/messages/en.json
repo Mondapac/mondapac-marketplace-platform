@@ -240,6 +240,7 @@
     "system-requests": "System requests",
     "security": "Security",
     "activity": "Activity",
+    "integrity": "Integrity",
     "backups": "Backups",
     "customer-groups": "Customer groups",
     "deletion-requests": "Deletion requests",
@@ -18953,6 +18954,9 @@
       "security": {
         "audit-log": {
           "export": "export records from the audit log"
+        },
+        "audit-integrity": {
+          "export": "export checks of the audit log"
         }
       },
       "memberships": {
@@ -33591,6 +33595,7 @@
       "page-title": "Security alert",
       "back": "Alerts",
       "details": "Details",
+      "integrity": "Open Integrity",
       "events": "Events",
       "first-event": "First event",
       "last-event": "Last event",
@@ -34067,6 +34072,294 @@
       "record-id": "ID in the log",
       "target-id": "Record ID",
       "request-id": "Request ID"
+    }
+  },
+  "audit-integrity": {
+    "title": "Integrity",
+    "no-access": "You don’t have access to Integrity. It needs the permission to see the checks of the audit log (security.audit-integrity.view). Ask an admin who manages roles to add it to your role.",
+    "kind": {
+      "full": "Full check",
+      "incremental": "Quick check"
+    },
+    "result": {
+      "nothing-found": "Nothing found",
+      "problem-found": "Problem found",
+      "not-finished": "Not finished",
+      "running": "Running"
+    },
+    "by": {
+      "schedule": "Schedule",
+      "person": "Staff",
+      "unnamed": "A staff member"
+    },
+    "copy": {
+      "read": "All of it compared",
+      "recent": "Last days compared",
+      "unreadable": "Could not be read",
+      "not-set-up": "Not set up"
+    },
+    "ask": {
+      "button": "Check now",
+      "done": "Check asked for. It starts within a minute.",
+      "open": "A check is already asked for.",
+      "running": "A check is running now.",
+      "wait": "One check an hour can be asked for. The next one from {time}.",
+      "stale": "The state can’t be read right now.",
+      "denied": "You don’t have access to start a check.",
+      "failed": "The check could not be asked for. Try again."
+    },
+    "status": {
+      "region": "State of the audit log",
+      "announce": "Last check: {check}. Sealing: {sealing}. Copy outside the server: {copy}.",
+      "unknown": "Not known",
+      "never": "Not yet",
+      "refresh-failed": "Couldn’t refresh. Showing the state as of {time}.",
+      "unavailable": "The state of the audit log can’t be loaded right now.",
+      "asked": "A check was asked for {ago}. It starts within a minute.",
+      "asked-late": "A check was asked for {ago} and has not started. Ask your technical team to look at the worker on the server.",
+      "running": "A check is running. It started {ago}.",
+      "s1-title": "The audit log may have been changed",
+      "s1": "{count, plural, one {# critical finding is open.} other {# critical findings are open.}} Tell your technical team now, and don’t change anything on the server before they have looked.",
+      "s2-title": "Sealing or checking the audit log needs a person",
+      "s2": "{count, plural, one {# finding is open.} other {# findings are open.}} Tell your technical team today.",
+      "show": "Show the checks with problems",
+      "open-check": "Open this check",
+      "records": "{count, plural, one {# record checked} other {# records checked}}",
+      "check": {
+        "title": "Last check",
+        "full": "Last full check",
+        "quick": "Last check that finished",
+        "state": {
+          "findings": "Problem found",
+          "never": "Not checked yet",
+          "overdue": "Check overdue",
+          "unfinished": "Not finished",
+          "nothing-found": "Last check found nothing"
+        },
+        "help": {
+          "findings": "{count, plural, one {# finding is open.} other {# findings are open.}}",
+          "never": "The first full check runs by itself within a day.",
+          "overdue": "A quick check runs every hour and a full check every day. The last one is too old, so nobody knows how the log is now. Ask your technical team to look at the worker on the server.",
+          "unfinished": "The newest check ended before it was through. It says nothing about the records it did not reach. The next one runs within the hour.",
+          "nothing-found": "This is what the last check saw. It is no promise about what came after it."
+        }
+      },
+      "sealing": {
+        "title": "Sealing",
+        "last": "Last sealed",
+        "waiting": "Waiting for a seal",
+        "count": "{count, plural, =0 {None} one {# record} other {# records}}",
+        "count-many": "{count, number} records or more",
+        "state": {
+          "stopped": "Stopped",
+          "behind": "Behind",
+          "never": "Nothing sealed yet",
+          "up-to-date": "Up to date"
+        },
+        "help": {
+          "stopped": "Sealing met something it does not pass. New records wait until your technical team has looked.",
+          "behind": "A record waits longer than 15 minutes. Ask your technical team to look at the worker on the server.",
+          "never": "A record is sealed about 5 minutes after it is written.",
+          "up-to-date": "A record is sealed about 5 minutes after it is written, so a few that wait are normal."
+        }
+      },
+      "copy": {
+        "title": "Copy outside the server",
+        "last": "Last compared",
+        "state": {
+          "mismatch": "Does not match",
+          "unreadable": "Can’t be read",
+          "not-sent": "Not being sent",
+          "overdue": "Comparison overdue",
+          "matches": "Matched when last compared",
+          "not-set-up": "Not set up",
+          "unknown": "Not known yet"
+        },
+        "help": {
+          "mismatch": "The log differs from its copy. Tell your technical team now.",
+          "unreadable": "The last check could not read the copy, so nothing was compared. Tell your technical team today.",
+          "not-sent": "New seals are not reaching the copy. Tell your technical team today.",
+          "overdue": "The last comparison is more than 3 hours old. Ask your technical team to look at the worker on the server.",
+          "matches": "Every check compares the log with a copy that this server can’t change.",
+          "not-set-up": "There is no copy outside this server yet. Somebody with full access to the database could then change records and seals together, and no check would see it.",
+          "unknown": "No check has said anything about the copy yet."
+        }
+      }
+    },
+    "list": {
+      "title": "Checks",
+      "tabs": "Views of the checks",
+      "tab": {
+        "all": "All checks",
+        "problems": "Problems",
+        "unfinished": "Not finished",
+        "by-staff": "Started by staff"
+      },
+      "search": {
+        "label": "Search checks",
+        "placeholder": "Search an ID or a record number",
+        "invalid": "Enter a whole ID, or a number of a record in the chain."
+      },
+      "chip-search": "Search: {text}",
+      "filter": {
+        "title": "Filter checks"
+      },
+      "field": {
+        "when": "When",
+        "kind": "Type",
+        "startedBy": "Started by",
+        "result": "Result",
+        "copy": "Copy outside",
+        "finding": "Finding",
+        "severity": "Severity"
+      },
+      "sort": {
+        "by": "Sort by",
+        "order": "Order",
+        "field": {
+          "started": "When",
+          "records": "Records",
+          "findings": "Findings"
+        },
+        "started": {
+          "first": "Newest first",
+          "second": "Oldest first"
+        },
+        "records": {
+          "first": "Most first",
+          "second": "Fewest first"
+        },
+        "findings": {
+          "first": "Most first",
+          "second": "Fewest first"
+        }
+      },
+      "sorted": "Sorted by {field}, {order}",
+      "col": {
+        "started": "When",
+        "kind": "Type",
+        "result": "Result",
+        "started-by": "Started by",
+        "records": "Records",
+        "findings": "Findings",
+        "copy": "Copy outside",
+        "finished": "Finished"
+      },
+      "row": "{kind}, {when}",
+      "loading": "Loading checks",
+      "match": "{count, plural, one {# check matches} other {# checks match}}",
+      "range": "{from}–{to} of {total}",
+      "too-many": "More than {limit} checks match. Add a filter to see the rest.",
+      "error": {
+        "unavailable": "The checks can’t be loaded right now. Try again in a minute.",
+        "refused": "A filter or the search can’t be used. Change it, or choose a shorter time, and try again."
+      },
+      "empty": {
+        "title": "No checks yet",
+        "body": "A quick check runs every hour and a full check every day. Each one is listed here.",
+        "no-match": "No checks match",
+        "no-match-help": "Choose a longer time or change the filters.",
+        "view-problems": "No check in this time found a problem.",
+        "view-unfinished": "Every check in this time finished.",
+        "view-by-staff": "Nobody asked for a check in this time."
+      },
+      "select": {
+        "page": "Select all checks on this page",
+        "page-short": "Select all on this page",
+        "row": "Select {name}"
+      },
+      "selection": {
+        "selected": "{count, plural, one {# check selected} other {# checks selected}}",
+        "all": "{count, plural, one {The # matching check is selected} other {All # matching checks are selected}}",
+        "all-open": "All matching checks are selected",
+        "select-all": "Select all {count, number} matching",
+        "select-all-open": "Select all matching",
+        "clear": "Clear selection"
+      },
+      "actions": {
+        "header": "Actions",
+        "for": "Actions for {name}"
+      },
+      "bulk": {
+        "button": "Bulk action",
+        "selected": "{count, plural, one {# check selected} other {# checks selected}}",
+        "all-open": "All matching checks selected"
+      },
+      "no-access": "You don’t have access to Integrity."
+    },
+    "export": {
+      "title": "Export {count, plural, one {# check} other {# checks}}",
+      "title-all": "Export all matching checks",
+      "body": "The file has the columns shown, plus the ID of each check. The findings themselves are not in it, only how many there were. One file holds up to 10,000 checks. The export asks for your two-step code and is recorded.",
+      "done": "{count, plural, one {Exported # check.} other {Exported # checks.}}",
+      "error": {
+        "too-large": "Too many checks to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer checks.",
+        "enrol": "Set up two-step verification on your profile to export checks.",
+        "denied": "You don’t have access to export checks.",
+        "cancelled": "Export cancelled.",
+        "unavailable": "The file could not be made. Try again."
+      }
+    },
+    "check": {
+      "title": "Check",
+      "close": "Close",
+      "loading": "Loading the check",
+      "retry": "Try again",
+      "failed": "This check can’t be loaded right now.",
+      "gone": "This check was not found. The link may be wrong, or the check belongs to another market.",
+      "denied": "You don’t have access to this check.",
+      "result": "Result",
+      "started": "Started",
+      "finished": "Finished",
+      "took": "It took {time}",
+      "by": "Started by",
+      "records": "Records checked",
+      "range": "No. {from} to {to} in the chain",
+      "copy": "Copy outside the server",
+      "id": "Check ID",
+      "not-finished": "This check ended before it was through. It says nothing about the records it did not reach.",
+      "running": "This check is still running. Close it and open it again to see how it ended.",
+      "findings": "Findings",
+      "none": "This check found nothing.",
+      "none-listed": "No finding of this check is kept.",
+      "capped": "{shown, number} of {total, number} findings are shown, the most serious first.",
+      "open": "Still open",
+      "cleared": "No longer there",
+      "number": "Record no. {number} in the chain",
+      "first-here": "First seen by this check, {when}",
+      "first-before": "First seen {when}",
+      "last": "Last seen {when}",
+      "to-record": "Show the record in Activity",
+      "to-alert": "Open the alert"
+    },
+    "finding": {
+      "chain-broken": "The chain of seals is broken",
+      "chain-gap": "A seal is missing from the chain",
+      "row-mismatch": "A record no longer matches its seal",
+      "row-missing": "A sealed record is gone",
+      "row-unsealed": "An old record has no seal",
+      "row-future": "A record is dated in the future",
+      "row-out-of-range": "A record has an impossible date",
+      "seal-unknown-epoch": "A seal belongs to an unknown chain",
+      "seal-time-mismatch": "A seal and its record have different times",
+      "seal-out-of-order": "Records were sealed in the wrong order",
+      "seal-hash-version": "A seal was made in an unknown way",
+      "seal-out-of-range": "A seal has an impossible date",
+      "seal-watermark-future": "The last sealed record is dated in the future",
+      "checkpoint-mismatch": "A saved point does not match the chain",
+      "checkpoint-out-of-range": "A saved point has an impossible date",
+      "checkpoint-conflict": "A saved point exists already with other content",
+      "anchor-mismatch": "The log does not match its copy outside the server",
+      "seal-lagging": "Records wait too long for a seal",
+      "seal-stalled": "Sealing has stopped",
+      "seal-failed": "Sealing failed",
+      "seal-duplicate-row": "A record was to be sealed twice",
+      "anchor-failed": "The copy outside the server can’t be sent",
+      "anchor-unreadable": "The copy outside the server can’t be read",
+      "verify-incomplete": "The check did not finish",
+      "seal-late-row": "A record arrived late",
+      "row-noncanonical": "A record has an unusual form",
+      "unknown": "A finding this page does not know yet"
     }
   },
   "backups": {
@@ -38114,6 +38407,27 @@
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
+          {
+            "label": "Security",
+            "href": "/security/alerts"
+          }
+        ]
+      },
+      "security-integrity": {
+        "title": "Integrity",
+        "about": "Every record of the audit log gets a seal, and checks look for records that were changed or taken away. This page says what the last checks found, and when.",
+        "good": [
+          "A quick check runs every hour and a full check every day. Check now asks for one more full check, at most one an hour.",
+          "“Last check found nothing” is about the moment of that check. It is no promise about what came after it.",
+          "Click a check to see what it found. Each finding links to its record in Activity and to its alert.",
+          "A finding that is no longer there stays in the list of its check.",
+          "Dates and times are in your time zone ({zone}). Change it in My profile."
+        ],
+        "related": [
+          {
+            "label": "Activity",
+            "href": "/security/activity"
+          },
           {
             "label": "Security",
             "href": "/security/alerts"
@@ -50528,7 +50842,8 @@
           "resolved": "Resolved a security alert"
         },
         "audit-integrity": {
-          "check-requested": "Asked for a check of the audit log"
+          "check-requested": "Asked for a check of the audit log",
+          "exported": "Exported checks of the audit log"
         },
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
@@ -51232,6 +51547,7 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "audit-log-saved-filter": "Audit log saved filter",
+        "audit-integrity-saved-filter": "Audit log checks saved filter",
         "alerts": "Alerts",
         "audit-integrity": "Audit log checks",
         "audit-log": "Audit log",

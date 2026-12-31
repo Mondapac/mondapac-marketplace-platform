@@ -59,6 +59,9 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // The audit of the Market (security): the Activity list and what its filters offer.
     'security/admin/audit-log',
     'security/admin/audit-log/filters',
+    // The checks of the audit log (security): how it stands now, and the list of checks.
+    'security/admin/audit-integrity',
+    'security/admin/audit-integrity/checks',
     // The automatic backups (security): how they stand, their runs as a super list, and its file.
     'security/admin/backups/status',
     'security/admin/backups',
@@ -931,6 +934,10 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Records of the audit log as a file (security, Audit log PR 1.4; protected key
     // security.audit-log.export, with a fresh two-step code).
     'security/admin/audit-log/export',
+    // Check now, and the checks as a file (security, Audit log PR 2.2; protected key
+    // security.audit-integrity.run, and for the file a fresh two-step code).
+    'security/admin/audit-integrity/checks',
+    'security/admin/audit-integrity/checks/export',
     // The Members list as a file, and a level for many buyers: what it would do, then the change
     // (memberships, membership PR 1.2; protected keys memberships.member.export and .grant, each
     // with a fresh two-step code; the preview asks none).
@@ -2136,6 +2143,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'security/admin/alerts/:id',
     // One record of the audit (security), read when it is opened beside the list.
     'security/admin/audit-log/:id',
+    // One check of the audit log with its findings (security).
+    'security/admin/audit-integrity/checks/:id',
     // One buyer review for the moderator dialog (reviews).
     'reviews/admin/moderation/:id',
     // One seller payout (commission-payouts), read by the approve dialog.
@@ -2330,6 +2339,10 @@ const QUERY_KEYS: Readonly<Record<string, readonly string[]>> = {
     'paging',
     'page',
     'pageSize',
+  ],
+  'security/admin/audit-integrity/checks': [
+    ...['view', 'q', 'from', 'to', 'kind', 'result', 'copy', 'finding', 'severity', 'startedBy'],
+    ...['sort', 'direction', 'paging', 'page', 'pageSize'],
   ],
   'security/admin/backups': [
     'view',
@@ -4796,6 +4809,24 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     page: PAGE_NUMBER,
     pageSize: /^([1-9][0-9]?|100)$/,
   },
+  'security/admin/audit-integrity/checks': {
+    view: /^(all|problems|unfinished|by-staff)$/,
+    // An ID of a check or a record, or the number of a record; the API reads it.
+    q: SEARCH_TEXT,
+    from: ISO_INSTANT,
+    to: ISO_INSTANT,
+    kind: /^(full|incremental)$/,
+    result: /^(nothing-found|problem-found|not-finished|running)$/,
+    copy: /^(read|recent|unreadable|not-set-up)$/,
+    finding: /^[a-z][a-z-]{0,59}$/,
+    severity: /^s[123]$/,
+    startedBy: /^(schedule|person)$/,
+    sort: /^(started|records|findings)$/,
+    direction: /^(asc|desc)$/,
+    paging: /^(pages|prev-next)$/,
+    page: PAGE_NUMBER,
+    pageSize: /^([1-9][0-9]?|100)$/,
+  },
   'security/admin/backups': {
     view: /^(all|backup|drill|restore|failed)$/,
     outcome: /^(done|failed)$/,
@@ -6588,6 +6619,7 @@ const STRICT_QUERY_TARGETS: ReadonlySet<string> = new Set([
   'security/admin/alerts/export',
   // A filter dropped from the audit would show records nobody asked for.
   'security/admin/audit-log',
+  'security/admin/audit-integrity/checks',
   'security/admin/backups/export',
   'certification/admin/issuer-requests/export',
   'certification/admin/seller-certificates/export',

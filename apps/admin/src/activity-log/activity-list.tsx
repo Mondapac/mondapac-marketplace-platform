@@ -18,7 +18,7 @@ import type { ListPagingMode, PagedListConfig } from '../shared/paged-list/types
 import { storeReads } from '../shared/picker/store-picker-field.tsx';
 import { useRowLookup } from '../shared/picker/picker-lookup.ts';
 import { shortId } from '../shared/short-id.ts';
-import { LIST_QUERY, useActivityExport } from './activity-export.tsx';
+import { ACTIVITY_EXPORT, LIST_QUERY, useAuditExport } from './activity-export.tsx';
 import { daysOf, REQUEST, START_WHEN, TARGET, whenRange, type ActivityQuery } from './address.ts';
 import { ChoiceControl, IdControl, SellerControl, WhenControl } from './filter-controls.tsx';
 import { LOG_ENDPOINT, type ActivityChoices, type ActivityRow, type Person } from './types.ts';
@@ -72,7 +72,12 @@ export function ActivityList({
   const fieldWords = useAuditFieldWords();
   const actorWords = useActorWords();
   const codeName = useCodeName();
-  const { start: startExport, dialog } = useActivityExport({ zone, paging, csrfToken });
+  const { start: startExport, dialog } = useAuditExport({
+    of: ACTIVITY_EXPORT,
+    zone,
+    paging,
+    csrfToken,
+  });
   const [choices, setChoices] = useState<ActivityChoices | null>(null);
   const [filters, setFilters] = useState(start.filters);
   /** Names the rows brought along: the person and the shop of a filter chosen from a record. */

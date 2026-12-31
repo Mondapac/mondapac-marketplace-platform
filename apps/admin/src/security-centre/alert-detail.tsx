@@ -5,6 +5,7 @@ import {
   BackLink,
   Button,
   Dialog,
+  LinkButton,
   RadioGroup,
   TextAreaField,
   toast,
@@ -29,6 +30,9 @@ import {
   type Resolution,
 } from './types.ts';
 
+/** The rules whose alerts come from a check of the audit log. */
+const INTEGRITY_RULES = ['audit-chain-tampering', 'audit-sealing-stopped', 'audit-record-unusual'];
+
 /** Who may resolve a critical alert, as the roster names them; null without a roster. */
 export interface Resolvers {
   readonly commander: string | null;
@@ -50,6 +54,7 @@ export function AlertDetailView({
   resolvers,
   csrfToken,
   maxSteps,
+  canSeeIntegrity = false,
 }: {
   readonly initial: AlertDetail;
   readonly zone: string;
@@ -58,6 +63,8 @@ export function AlertDetailView({
   readonly resolvers: Resolvers | null;
   readonly csrfToken: string;
   readonly maxSteps: number;
+  /** The admin may open Audit Logs > Integrity. */
+  readonly canSeeIntegrity?: boolean;
 }) {
   const t = useTranslations('security-centre.detail');
   const ts = useTranslations('security-centre');
@@ -235,6 +242,13 @@ export function AlertDetailView({
             {time(alert.openedAt)} ({ago(alert.openedAt, now)})
           </dd>
         </dl>
+        {canSeeIntegrity && INTEGRITY_RULES.includes(alert.rule) ? (
+          <div>
+            <LinkButton variant="secondary" href="/security/integrity?view=problems">
+              {t('integrity')}
+            </LinkButton>
+          </div>
+        ) : null}
       </section>
 
       {alert.state === 'resolved' && alert.resolution !== null ? (

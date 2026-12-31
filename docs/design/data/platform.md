@@ -1218,7 +1218,7 @@ Logical design: PA 8.1. Three market-scoped tables; no personal data beyond the 
 - **Concurrency.** Each statement that opens a finding again answers its own rows (`UPDATE ... RETURNING`), so of two processes exactly one alerts. A running row is taken over only 15 minutes behind or ahead of the new run, never for a small difference between two clocks.
 - **Not append-only.** They are a report (PA 8.1); the seals and checkpoints of 11.5 are the evidence.
 - **Volume.** About 25 runs a day and Market, 9 000 a year. Findings: none in a healthy Market; at most 1 000 new ones of a code per check. No retention yet (`FE-20261231-audit-check-results-retention`).
-- **Access paths.** The newest run and the newest completed one: `(market_id, started_at, id)`, read backwards. Clearing and counting open findings: the partial index `(market_id, code) WHERE state = 'open'`. Seeing findings again: the unique key by Market, code and position.
+- **Access paths.** The newest run and the newest completed one: `(market_id, started_at, id)`, read backwards. Clearing and counting open findings: the partial index `(market_id, code) WHERE state = 'open'`. Seeing findings again: the unique key by Market, code and position. The list of checks (PR 2.2): `(market_id, started_at, id)` within its time filter, and `(market_id, first_seen_at)` for the findings of that time; sorting by records or findings sorts the runs of the Market in memory (9 000 a year). `(market_id, last_run_id)` carries the foreign key for the retention to come.
 
 ## 12. Table `platform.rate_limit_counters` (buyer assistant package 1, 2026-10-19)
 

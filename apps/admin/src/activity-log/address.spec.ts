@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { daysOf, readAddress, whenRange, writeAddress } from './address.ts';
+import { ACTIVITY_ADDRESS, daysOf, whenRange } from './address.ts';
 
 const ID = '01990000-0000-7000-8000-000000000001';
-const read = (text: string) => readAddress(new URLSearchParams(text));
+const { write: writeAddress } = ACTIVITY_ADDRESS;
+const read = (text: string) => ACTIVITY_ADDRESS.read(new URLSearchParams(text));
 
 describe('the URL of the Activity page', () => {
   it('opens with the last 30 days, and says nothing about them', () => {

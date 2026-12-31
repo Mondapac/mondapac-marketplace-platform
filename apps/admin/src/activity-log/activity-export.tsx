@@ -16,17 +16,32 @@ import { useStepUpProof } from '../step-up/step-up.tsx';
 import { whenRange } from './address.ts';
 import { LOG_ENDPOINT, VIEWS } from './types.ts';
 
-const TARGET = { path: `${LOG_ENDPOINT}/export`, fileName: 'activity' };
 /** What the list calls its views and search in the query of its route; the export takes the same. */
 export const LIST_QUERY = {
   tabs: VIEWS,
   tabParam: 'view',
   search: { max: 80, saved: false },
 } as const;
+/** One list of the Audit Logs as a file: its route, and the words of its dialog and its toast. */
+export interface AuditExport {
+  readonly target: { readonly path: string; readonly fileName: string };
+  readonly ns: 'activity-log.export' | 'audit-integrity.export';
+  readonly list: {
+    readonly tabs: readonly string[];
+    readonly tabParam: string;
+    readonly search: { readonly max: number; readonly saved: boolean };
+  };
+  /** What a page of the list asks and the file does not. */
+  readonly pageOnly: readonly string[];
+}
+export const ACTIVITY_EXPORT: AuditExport = {
+  target: { path: `${LOG_ENDPOINT}/export`, fileName: 'activity' },
+  ns: 'activity-log.export',
+  list: LIST_QUERY,
+  pageOnly: ['page', 'pageSize', 'paging', 'sort'],
+};
 /** The day filter: one choice on the page, two instants for the API. */
 const WHEN = { id: 'when', label: '', options: [], range: { from: 'from', to: 'to' } } as const;
-/** What a page of the list asks and a file does not. */
-const PAGE_ONLY = ['page', 'pageSize', 'paging', 'sort'];
 
 /** The body of the export: the ticked records, or the filters and the order of the list. */
 export function exportBody(
@@ -35,6 +50,7 @@ export function exportBody(
   format: ExportFormat,
   zone: string,
   paging: ListPagingMode,
+  { list, pageOnly }: AuditExport = ACTIVITY_EXPORT,
 ): { readonly format: ExportFormat } & Readonly<Record<string, unknown>> {
   const shown = { format, ...(columns.length === 0 ? {} : { columns: columns.join(',') }) };
   if (selection.kind === 'ids') {
@@ -45,8 +61,8 @@ export function exportBody(
     fields: [WHEN],
     resolve: (when) => whenRange(when, zone, new Date()),
   };
-  const params = new URLSearchParams(pagedQueryString(LIST_QUERY, selection.query, paging, dates));
-  for (const name of PAGE_ONLY) params.delete(name);
+  const params = new URLSearchParams(pagedQueryString(list, selection.query, paging, dates));
+  for (const name of pageOnly) params.delete(name);
   return { ...Object.fromEntries(params), ...shown };
 }
 
@@ -54,11 +70,13 @@ export function exportBody(
  * The Export action of the list: the dialog for the format, the two-step code, and one toast that
  * follows the file. `start` opens it for a selection and the columns on show.
  */
-export function useActivityExport({
+export function useAuditExport({
+  of,
   zone,
   paging,
   csrfToken,
 }: {
+  readonly of: AuditExport;
   readonly zone: string;
   readonly paging: ListPagingMode;
   readonly csrfToken: string;
@@ -66,7 +84,8 @@ export function useActivityExport({
   readonly start: (selection: PagedSelection, columns: readonly string[]) => void;
   readonly dialog: ReactNode;
 } {
-  const t = useTranslations('activity-log.export');
+  // messages: by caller
+  const t = useTranslations(of.ns);
   const ts = useTranslations('sales-lists.export');
   const prove = useStepUpProof();
   const [ask, setAsk] = useState<{
@@ -86,10 +105,10 @@ export function useActivityExport({
     try {
       await toast.promise(
         downloadMembers(
-          exportBody(ask.selection, ask.columns, format, zone, paging),
+          exportBody(ask.selection, ask.columns, format, zone, paging, of),
           csrfToken,
           prove,
-          TARGET,
+          of.target,
         ),
         {
           pending: ts('pending'),
@@ -99,7 +118,7 @@ export function useActivityExport({
               ? t(`error.${error.problem}`, error.values)
               : t('error.unavailable'),
         },
-        { id: 'activity-export' },
+        { id: `${of.target.fileName}-export` },
       );
     } catch {
       // The toast says what went wrong.

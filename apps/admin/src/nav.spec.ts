@@ -322,6 +322,7 @@ describe('admin nav: daily work only', () => {
       'translations',
       'security',
       'activity',
+      'integrity',
       'backups',
     ]);
   });
