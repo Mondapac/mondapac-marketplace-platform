@@ -25,12 +25,20 @@ const refusal = (name: string, status: number) =>
 
 /** A versioned bucket: the conditional put, version listings in pages of two, reads by version. */
 class Bucket {
-  readonly versions: { key: string; id: string; body: string }[] = [];
+  readonly versions: { key: string; id: string; body: string; written: Date }[] = [];
   readonly markers: string[] = [];
   readonly gets: string[] = [];
 
-  add(key: string, body: string): void {
-    this.versions.push({ key, id: `v${this.versions.length + 1}`, body });
+  /** Keys the store refuses to give. */
+  readonly refuses = new Map<string, S3ServiceException>();
+
+  add(key: string, body: string, written = NOW): void {
+    this.versions.push({
+      key,
+      id: `v${String(this.versions.length + 1).padStart(6, '0')}`,
+      body,
+      written: new Date(written.epochMilliseconds),
+    });
   }
 
   serve(mock: ReturnType<typeof mockClient>): void {
@@ -43,33 +51,47 @@ class Bucket {
     });
     mock
       .on(ListObjectVersionsCommand)
-      .callsFake((input: { Prefix: string; KeyMarker?: string; VersionIdMarker?: string }) => {
-        const all = this.versions
-          .filter((v) => v.key.startsWith(input.Prefix))
-          .sort((a, b) => (a.key === b.key ? (a.id < b.id ? -1 : 1) : a.key < b.key ? -1 : 1))
-          .filter(
-            (v) =>
-              input.KeyMarker === undefined ||
-              v.key > input.KeyMarker ||
-              (v.key === input.KeyMarker &&
-                input.VersionIdMarker !== undefined &&
-                v.id > input.VersionIdMarker),
-          );
-        const page = all.slice(0, 2);
-        const last = page.at(-1);
-        return {
-          Versions: page.map((v) => ({ Key: v.key, VersionId: v.id, Size: v.body.length })),
-          DeleteMarkers: this.markers
-            .filter((key) => page.some((v) => v.key === key))
-            .map((Key) => ({ Key, VersionId: 'm' })),
-          IsTruncated: all.length > page.length,
-          ...(all.length > page.length
-            ? { NextKeyMarker: last?.key, NextVersionIdMarker: last?.id }
-            : {}),
-        };
-      });
+      .callsFake(
+        (input: {
+          Prefix: string;
+          KeyMarker?: string;
+          VersionIdMarker?: string;
+          MaxKeys?: number;
+        }) => {
+          const all = this.versions
+            .filter((v) => v.key.startsWith(input.Prefix))
+            .sort((a, b) => (a.key === b.key ? (a.id < b.id ? -1 : 1) : a.key < b.key ? -1 : 1))
+            .filter(
+              (v) =>
+                input.KeyMarker === undefined ||
+                v.key > input.KeyMarker ||
+                (v.key === input.KeyMarker &&
+                  input.VersionIdMarker !== undefined &&
+                  v.id > input.VersionIdMarker),
+            );
+          const page = all.slice(0, input.MaxKeys ?? 2);
+          const last = page.at(-1);
+          return {
+            Versions: page.map((v) => ({
+              Key: v.key,
+              VersionId: v.id,
+              Size: v.body.length,
+              LastModified: v.written,
+            })),
+            DeleteMarkers: this.markers
+              .filter((key) => page.some((v) => v.key === key))
+              .map((Key) => ({ Key, VersionId: 'm' })),
+            IsTruncated: all.length > page.length,
+            ...(all.length > page.length
+              ? { NextKeyMarker: last?.key, NextVersionIdMarker: last?.id }
+              : {}),
+          };
+        },
+      );
     mock.on(GetObjectCommand).callsFake((input: { Key: string; VersionId: string }) => {
       this.gets.push(input.Key);
+      const refused = this.refuses.get(input.Key);
+      if (refused !== undefined) throw refused;
       const found = this.versions.find((v) => v.key === input.Key && v.id === input.VersionId);
       return { Body: { transformToString: () => Promise.resolve(found!.body) } };
     });
@@ -93,7 +115,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
     ...over,
   });
   const store = (kind: AnchorKind, anchor: ChainAnchor) =>
-    bucket.add(anchorKey(kind, anchor), encodeAnchor(kind, anchor));
+    bucket.add(anchorKey(kind, anchor), encodeAnchor(kind, anchor), anchor.at);
 
   beforeEach(() => {
     mock.reset();
@@ -158,6 +180,24 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       });
     });
 
+    it('refuses when the heartbeat of the date names an epoch that is not open', async () => {
+      store('heartbeat', anchorAt(3n, { epoch: 2 }));
+      await expect(sink.heartbeat(anchorAt(4n))).rejects.toMatchObject({
+        name: 'AnchorConflictError',
+      });
+    });
+
+    it('reads back only its own key, however many others begin with it', async () => {
+      await sink.heartbeat(anchorAt(3n));
+      const key = anchorKey('heartbeat', anchorAt(3n));
+      for (let index = 0; index < 100; index += 1) bucket.add(`${key}x${index}`, 'junk');
+
+      await sink.heartbeat(anchorAt(3n));
+
+      expect(bucket.gets).toEqual([key]);
+      expect(mock.commandCalls(ListObjectVersionsCommand)).toHaveLength(1);
+    });
+
     it.each([
       ['AccessDenied', 403],
       ['ConditionalRequestConflict', 409],
@@ -177,16 +217,15 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       store('checkpoint', anchorAt(2n, { epoch: 2 }));
       store('heartbeat', anchorAt(9n));
       store('heartbeat', anchorAt(7n, { at: NOW.subtract({ hours: 24 * 300 }) }));
-      store('heartbeat', anchorAt(6n, { epoch: 2, at: NOW.subtract({ hours: 24 }) }));
 
-      const anchors = await source.anchors(marketId, 1, 'all');
+      const { anchors } = await source.anchors(marketId, 1, 'all');
 
       expect(anchors).toEqual([
         { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
         { chainSeq: 5n, versions: [hashOf(5), hashOf(99)], damaged: false },
+        { chainSeq: 7n, versions: [hashOf(7)], damaged: false },
         // The checkpoint and the heartbeat of today name the same position.
         { chainSeq: 9n, versions: [hashOf(9), hashOf(9)], damaged: false },
-        { chainSeq: 7n, versions: [hashOf(7)], damaged: false },
       ]);
     });
 
@@ -194,7 +233,10 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const other = testMarketId(code === 'AU' ? 'ZZ' : 'AU');
       store('checkpoint', anchorAt(1n, { marketId: other }));
       store('heartbeat', anchorAt(1n, { marketId: other }));
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual([]);
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [],
+        missing: null,
+      });
     });
 
     it('for the hourly check: the heartbeats of the last days and the checkpoints since the oldest', async () => {
@@ -205,16 +247,16 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       store('heartbeat', anchorAt(35n, { at: daysAgo(1) }));
       store('heartbeat', anchorAt(40n));
 
-      const anchors = await source.anchors(marketId, 1, 'recent');
+      const { anchors } = await source.anchors(marketId, 1, 'recent');
 
-      expect(anchors.map((a) => a.chainSeq)).toEqual([25n, 30n, 40n, 35n]);
+      expect(anchors.map((a) => a.chainSeq)).toEqual([25n, 30n, 35n, 40n]);
       expect(bucket.gets.some((key) => /0(10|20)$|10-05$/.test(key))).toBe(false);
     });
 
     it('for the hourly check: every checkpoint when no recent heartbeat of the epoch exists', async () => {
       store('checkpoint', anchorAt(1n));
       store('heartbeat', anchorAt(1n, { at: NOW.subtract({ hours: 24 * 9 }) }));
-      const anchors = await source.anchors(marketId, 1, 'recent');
+      const { anchors } = await source.anchors(marketId, 1, 'recent');
       expect(anchors.map((a) => a.chainSeq)).toEqual([1n]);
     });
 
@@ -227,24 +269,85 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const large = `audit-anchors/${code}/1/note`;
       bucket.add(large, 'x'.repeat(2000));
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual([
-        { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
-        { chainSeq: 2n, versions: [hashOf(2)], damaged: true },
-        { chainSeq: 3n, versions: [hashOf(3)], damaged: true },
-        { chainSeq: null, versions: [], damaged: true },
-      ]);
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [
+          { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
+          { chainSeq: 2n, versions: [hashOf(2)], damaged: true },
+          { chainSeq: 3n, versions: [hashOf(3)], damaged: true },
+          { chainSeq: null, versions: [], damaged: true },
+        ],
+        missing: null,
+      });
       expect(bucket.gets).not.toContain(large);
     });
 
-    it('rejects when a page or an object cannot be read, never answering with a part', async () => {
-      store('checkpoint', anchorAt(1n));
-      mock.on(GetObjectCommand).rejects(refusal('SlowDown', 503));
-      await expect(source.anchors(marketId, 1, 'all')).rejects.toMatchObject({
-        reason: 'SlowDown',
+    it('marks heartbeats that name an epoch nobody opened, or were not written on their date', async () => {
+      store('checkpoint', anchorAt(4n));
+      store('heartbeat', anchorAt(4n, { epoch: 2 }));
+      // Written today for tomorrow, to take the place of the real one.
+      const tomorrow = anchorAt(4n, { at: NOW.add({ hours: 24 }) });
+      bucket.add(anchorKey('heartbeat', tomorrow), encodeAnchor('heartbeat', tomorrow), NOW);
+
+      await expect(source.anchors(marketId, 1, 'recent')).resolves.toEqual({
+        anchors: [
+          { chainSeq: 4n, versions: [hashOf(4)], damaged: false },
+          { chainSeq: null, versions: [], damaged: true },
+        ],
+        missing: null,
       });
+    });
+
+    it('is not stopped by an object the store will not give: it is damaged, the others are read', async () => {
+      for (const seq of [1n, 2n, 3n]) store('checkpoint', anchorAt(seq));
+      const archived = anchorKey('checkpoint', anchorAt(2n));
+      bucket.refuses.set(archived, refusal('InvalidObjectState', 403));
+
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [
+          { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
+          { chainSeq: 2n, versions: [], damaged: true },
+          { chainSeq: 3n, versions: [hashOf(3)], damaged: false },
+        ],
+        missing: null,
+      });
+    });
+
+    it('answers what it read and names what is missing when the store fails on the way', async () => {
+      for (const seq of [1n, 2n, 3n]) store('checkpoint', anchorAt(seq));
+      bucket.refuses.set(anchorKey('checkpoint', anchorAt(2n)), refusal('SlowDown', 503));
+
+      const reading = await source.anchors(marketId, 1, 'all');
+      expect(reading.missing).toBe('SlowDown');
+      expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 3n]);
+    });
+
+    it('calls nothing damaged when the credential itself is refused, and stops asking', async () => {
+      for (let seq = 1n; seq <= 200n; seq += 1n) {
+        store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
+        bucket.refuses.set(anchorKey('checkpoint', anchorAt(seq)), refusal('AccessDenied', 403));
+      }
+
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [],
+        missing: 'AccessDenied',
+      });
+      expect(bucket.gets.length).toBeLessThan(100);
+    });
+
+    it('reads the newest first', async () => {
+      for (let seq = 1n; seq <= 60n; seq += 1n) {
+        store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
+      }
+      await source.anchors(marketId, 1, 'all');
+      expect(bucket.gets[0]).toBe(anchorKey('checkpoint', anchorAt(60n)));
+      expect(bucket.gets).toHaveLength(60);
+    });
+
+    it('names a listing that was cut short', async () => {
       mock.on(ListObjectVersionsCommand).resolves({ IsTruncated: true });
-      await expect(source.anchors(marketId, 1, 'all')).rejects.toMatchObject({
-        reason: 'IncompleteListing',
+      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+        anchors: [],
+        missing: 'IncompleteListing',
       });
     });
   });

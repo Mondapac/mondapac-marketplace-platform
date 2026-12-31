@@ -34,6 +34,9 @@ export const LATE_SCAN_EVERY = Temporal.Duration.from({ minutes: 5 });
 export const CHECKPOINT_EVERY = Temporal.Duration.from({ hours: 1 });
 export const CHECKPOINT_ROWS = 10_000n;
 
+/** An anchor that could not be sent is sent again after this long (PA 7.1 steps 5 and 6). */
+export const ANCHOR_RETRY_EVERY = Temporal.Duration.from({ minutes: 1 });
+
 /**
  * How many UTC dates before today the hourly check reads back from the anchor (PA 8 (f)). Two,
  * so the window is never shorter than 48 hours; the daily full check reads every anchor.

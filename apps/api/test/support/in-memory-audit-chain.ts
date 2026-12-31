@@ -18,7 +18,7 @@ import {
 import type { AuditRowRecord } from '../../src/platform/audit/audit-hash';
 import {
   AnchorConflictError,
-  AnchorStoreUnavailableError,
+  type AnchorReading,
   type AnchorScope,
   type AnchorSink,
   type AnchorSource,
@@ -398,6 +398,8 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
   down = false;
   /** The key holds something else than what is sent. */
   conflict = false;
+  /** Why a read has gaps; the anchors it did read are answered. */
+  missing: string | null = null;
   /** The scope of every read. */
   readonly reads: AnchorScope[] = [];
   /** Damaged objects a read answers with, beside the anchors. */
@@ -417,20 +419,26 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
     return Promise.resolve();
   }
 
-  anchors(marketId: string, epoch: number, scope: AnchorScope): Promise<readonly StoredAnchor[]> {
+  anchors(marketId: string, epoch: number, scope: AnchorScope): Promise<AnchorReading> {
     this.reads.push(scope);
-    if (this.down) return Promise.reject(new AnchorStoreUnavailableError('TimeoutError'));
-    return Promise.resolve([
-      ...this.damaged,
-      ...this.checkpoints
-        .filter((a) => a.marketId === marketId && a.epoch === epoch)
-        .map((a) => ({
-          chainSeq: a.chainSeq,
+    if (this.down) return Promise.resolve({ anchors: [], missing: 'TimeoutError' });
+    const positions = new Map<bigint, ContentHash[]>();
+    for (const sent of [...this.checkpoints, ...this.heartbeats]) {
+      if (sent.marketId !== marketId || sent.epoch !== epoch) continue;
+      positions.set(sent.chainSeq, [...(positions.get(sent.chainSeq) ?? []), sent.chainHash]);
+    }
+    return Promise.resolve({
+      anchors: [
+        ...this.damaged,
+        ...[...positions].map(([chainSeq, versions]) => ({
+          chainSeq,
           versions: [
-            a.chainHash,
-            ...(this.extraVersions.get(`${marketId}/${epoch}/${a.chainSeq}`) ?? []),
+            ...versions,
+            ...(this.extraVersions.get(`${marketId}/${epoch}/${chainSeq}`) ?? []),
           ],
         })),
-    ]);
+      ],
+      missing: this.missing,
+    });
   }
 }

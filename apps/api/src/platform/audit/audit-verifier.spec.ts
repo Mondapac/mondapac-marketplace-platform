@@ -408,6 +408,7 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       const s = await sealedChain(3, [market]);
       const versions = [s.anchor.checkpoints[0]!.chainHash];
       s.anchor.checkpoints.length = 0;
+      s.anchor.heartbeats.length = 0;
       s.anchor.damaged.push(
         { chainSeq: 3n, versions, damaged: true },
         { chainSeq: null, versions: [], damaged: true },
@@ -417,6 +418,39 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
         ['audit.anchor.mismatch', 3n],
         ['audit.anchor.mismatch', null],
       ]);
+    });
+
+    it('a reading with gaps still compares what it has (f)', async () => {
+      const s = await sealedChain(3, [market]);
+      s.anchor.missing = 'AccessDenied';
+      s.anchor.extraVersions.set(`${code}/1/3`, [chainHashText(new Uint8Array(32).fill(4))]);
+
+      const report = await s.verifier.verify(context, 'full');
+      expect(codesOf(report)).toEqual([['audit.anchor.mismatch', 3n]]);
+      expect(report.complete).toBe(false);
+    });
+
+    it('a heartbeat alone tells that the tail was cut (f)', async () => {
+      const s = await sealedChain(3, [market]);
+      s.anchor.checkpoints.length = 0;
+      const head = sealsOf(s.store, market)[2]!;
+      s.store.seals = s.store.seals.filter((seal) => seal !== head);
+      s.store.checkpoints = [];
+
+      expect(codesOf(await s.verifier.verify(context, 'incremental'))).toEqual([
+        ['audit.anchor.mismatch', 3n],
+      ]);
+    });
+
+    it('a checkpoint row planted above the head is audit.checkpoint.mismatch (e)', async () => {
+      const s = await sealedChain(3, [market]);
+      s.store.checkpoints.push({ ...s.store.checkpoints[0]!, chainSeq: 1_000_000n });
+
+      for (const mode of ['full', 'incremental'] as const) {
+        expect(codesOf(await s.verifier.verify(context, mode))).toEqual([
+          ['audit.checkpoint.mismatch', 1_000_000n],
+        ]);
+      }
     });
 
     it('an anchor store that does not answer hides no finding, and the run is not complete (f)', async () => {

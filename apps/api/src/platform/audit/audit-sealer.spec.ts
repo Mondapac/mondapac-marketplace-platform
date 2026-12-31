@@ -374,6 +374,44 @@ describe.each(TEST_MARKETS)('AuditSealer (PA 7) for market %s', (code) => {
       expect(Math.max(...gaps)).toBeLessThanOrEqual(25);
     });
 
+    it('lets no checkpoint row planted in the database put off the next anchor', async () => {
+      const s = setUp();
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      s.store.checkpoints.push({
+        ...s.store.checkpoints[0]!,
+        chainSeq: 1_000_000n,
+        createdAt: Temporal.Instant.from('2099-01-01T00:00:00Z'),
+      });
+
+      s.clock.advance(Temporal.Duration.from({ hours: 1 }));
+      s.store.addRow(rowAt(market, s.clock.now().subtract({ minutes: 6 })));
+      await s.sealer.run(context);
+
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n, 2n]);
+    });
+
+    it('sends what the anchor store did not take again, a minute later', async () => {
+      const s = setUp();
+      s.anchor.down = true;
+      s.store.addRow(rowAt(market, START.subtract({ minutes: 10 })));
+      await s.sealer.run(context);
+      const failures = alertsOf(errors, 'audit.anchor.failed').length;
+
+      s.anchor.down = false;
+      s.clock.advance(Temporal.Duration.from({ seconds: 59 }));
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints).toEqual([]);
+      expect(alertsOf(errors, 'audit.anchor.failed')).toHaveLength(failures);
+
+      s.clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      await s.sealer.run(context);
+      await s.sealer.run(context);
+      expect(s.anchor.checkpoints.map((a) => a.chainSeq)).toEqual([1n]);
+      expect(s.anchor.heartbeats.map((a) => a.chainSeq)).toEqual([1n]);
+      expect(s.store.checkpoints).toHaveLength(1);
+    });
+
     it('alerts audit.anchor.mismatch, once per anchor, when the key holds something else', async () => {
       const s = setUp();
       s.anchor.conflict = true;

@@ -20,7 +20,7 @@ export interface ChainAnchor {
  * The external copy of chain checkpoints (PA 8). `checkpoint` is sent after the unit that
  * inserted the checkpoint row commits; `heartbeat` once per UTC date and Market with the current
  * head, whether or not it moved, and with no checkpoint row (PA 7.1 step 6). A failed send
- * alerts `audit.anchor.failed`; the sealer continues and the next checkpoint sends again. A send
+ * alerts `audit.anchor.failed`; the sealer continues and sends again a minute later. A send
  * that finds other content under its key rejects with {@link AnchorConflictError} and alerts
  * `audit.anchor.mismatch`.
  *
@@ -69,18 +69,28 @@ export type AnchorScope = 'all' | 'recent';
  * is switched on (ADR-0032 decision 2). The verifier runs check (f) whenever one is bound.
  */
 export interface AnchorSource {
-  /** The anchors of `epoch`, at most one per `chain_seq`, each with every version stored. */
-  anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<readonly StoredAnchor[]>;
+  /**
+   * The anchors of `epoch`, at most one per `chain_seq`, each with every version stored. It never
+   * rejects for an object it cannot read: what was read is compared, whatever is missing.
+   */
+  anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<AnchorReading>;
+}
+
+export interface AnchorReading {
+  readonly anchors: readonly StoredAnchor[];
+  /** Why the reading has gaps: the kind of error only. Null when everything was read. */
+  readonly missing: string | null;
 }
 
 /** What is anchored at one position, over every key and version that names it. */
 export interface StoredAnchor {
-  /** Null for a damaged object that names no position. */
+  /** Null for a damaged object whose key names no position either. */
   readonly chainSeq: bigint | null;
   readonly versions: readonly ContentHash[];
   /**
    * True when an object here cannot be the sealer's: it is not a readable anchor, it disagrees
-   * with its own key, or somebody deleted it (the versions stay; the delete marker tells).
+   * with its own key, it was written on another day than it names, or somebody deleted it (the
+   * versions stay; the delete marker tells).
    */
   readonly damaged?: boolean;
 }

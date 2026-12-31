@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
@@ -29,7 +29,7 @@ import {
   KNOWN_HASH_VERSIONS,
   sameHash,
 } from './audit-hash';
-import { AnchorStoreUnavailableError, type AnchorSource, type StoredAnchor } from './anchor-sink';
+import type { AnchorReading, AnchorSource, StoredAnchor } from './anchor-sink';
 
 /** The far end of the uuid order: a key above every id at one instant. */
 const MAX_UUID = 'ffffffff-ffff-ffff-ffff-ffffffffffff';
@@ -103,12 +103,13 @@ type Find = (
  *   (`audit.row.unsealed`), in one-day slices that skip empty days; a seal whose row is gone is
  *   `audit.row.missing` (rows are read by id, Mohammad E1). A watermark later than `now - S`
  *   is `audit.seal.watermark-future` here too (Hassan M3).
- * - (e) every checkpoint matches the chain at its `chain_seq` (`audit.checkpoint.mismatch`).
+ * - (e) every checkpoint matches the chain at its `chain_seq`, and none lies above the head
+ *   (`audit.checkpoint.mismatch`).
  * - (f) with a bound `AnchorSource`: the head is at or past every anchor, the chain hash at
  *   each anchor equals it, and every version of an anchor key is identical and undamaged
  *   (`audit.anchor.mismatch`). An hourly run reads the recent anchors, also the ones below its
- *   starting checkpoint. A store that cannot be read is `audit.anchor.failed` and leaves the run
- *   incomplete.
+ *   starting checkpoint. Anchors that cannot be read are `audit.anchor.failed` and leave the
+ *   run incomplete; the ones that were read are still compared.
  * - (g) `audit_occurred_at` equals the row's `occurred_at` (`audit.seal.time-mismatch`).
  * - (h) non-late seals strictly ascend in `(occurred_at, id)`, and every late seal lies below
  *   the non-late seal before it (`audit.seal.out-of-order`); every late seal is reported each
@@ -161,30 +162,19 @@ export class AuditVerifier {
 
     // The anchors first, then the head: an anchor is written only after its seal committed,
     // so every anchor read before the head is at or below it unless the tail was cut.
-    // An anchor store that does not answer never hides a finding in the database: the other
+    // Anchors that cannot be read never hide a finding: the ones read are compared, the other
     // checks run, and the run is not complete.
-    let anchors: readonly StoredAnchor[] = [];
-    let anchorsRead = true;
-    if (this.anchorSource !== null) {
-      try {
-        anchors = await this.anchorSource.anchors(
-          marketId,
-          epoch,
-          mode === 'full' ? 'all' : 'recent',
-        );
-      } catch (error) {
-        anchorsRead = false;
-        logAuditAlert(
-          this.logger,
-          'audit.anchor.failed',
-          { marketId, epoch },
-          {
-            anchor: 'read',
-            ...(error instanceof AnchorStoreUnavailableError ? { reason: error.reason } : {}),
-          },
-        );
-      }
+    const { anchors, missing } = await this.anchorsOf(marketId, epoch, mode);
+    if (missing !== null) {
+      logAuditAlert(
+        this.logger,
+        'audit.anchor.failed',
+        { marketId, epoch },
+        { anchor: 'read', reason: missing },
+      );
     }
+    // The same for the newest checkpoint row: read before the head, it is at or below it.
+    const topCheckpoint = await this.read(market, () => this.store.latestCheckpoint(market, epoch));
     const now = this.clock.now();
     const settledUntil = now.subtract(SETTLE_WINDOW);
     const pinned = await this.read(market, async () => {
@@ -204,6 +194,10 @@ export class AuditVerifier {
     // A watermark the sealer would stop at (PA 7.1 step 2): (d) never looks above now - S.
     if (watermark !== null && Temporal.Instant.compare(watermark.occurredAt, settledUntil) > 0) {
       find('audit.seal.watermark-future', watermark.chainSeq, watermark.auditLogId);
+    }
+
+    if (topCheckpoint !== null && (pinned === null || topCheckpoint.chainSeq > pinned.chainSeq)) {
+      find('audit.checkpoint.mismatch', topCheckpoint.chainSeq, null);
     }
 
     // The starting point of the walk.
@@ -250,7 +244,7 @@ export class AuditVerifier {
         find('audit.anchor.mismatch', anchor.chainSeq, null);
       }
       if (anchor.chainSeq === null) continue;
-      anchorsBySeq.set(anchor.chainSeq, anchor);
+      if (anchor.versions.length > 0) anchorsBySeq.set(anchor.chainSeq, anchor);
       // A cut tail, or a chain recomputed below an anchor: the head is below the anchor.
       if (pinned === null || anchor.chainSeq > pinned.chainSeq) {
         find('audit.anchor.mismatch', anchor.chainSeq, null);
@@ -471,7 +465,7 @@ export class AuditVerifier {
         );
       }
     }
-    complete &&= anchorsRead;
+    complete &&= missing === null;
     if (!complete) {
       logAuditAlert(this.logger, 'audit.verify.incomplete', {
         marketId,
@@ -507,6 +501,19 @@ export class AuditVerifier {
       correlationId: context.correlationId,
     });
     return report;
+  }
+
+  private async anchorsOf(
+    marketId: MarketId,
+    epoch: number,
+    mode: VerifyMode,
+  ): Promise<AnchorReading> {
+    if (this.anchorSource === null) return { anchors: [], missing: null };
+    try {
+      return await this.anchorSource.anchors(marketId, epoch, mode === 'full' ? 'all' : 'recent');
+    } catch {
+      return { anchors: [], missing: 'Unknown' };
+    }
   }
 
   /** The chain hash a seal must carry on `prev` with `rowHash`; null for an unusable seal. */

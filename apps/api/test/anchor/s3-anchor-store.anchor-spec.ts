@@ -25,7 +25,8 @@ import { TEST_MARKETS, testMarketId } from '../support/test-config';
 
 const ENDPOINT = `http://127.0.0.1:${process.env.ANCHOR_STORE_PORT ?? '8333'}`;
 const BUCKET = `audit-anchors-${randomBytes(6).toString('hex')}`;
-const NOW = Temporal.Instant.from('2026-10-08T06:00:00Z');
+// The server's own clock dates the heartbeats, so the test uses the same day.
+const NOW = Temporal.Now.instant().round('millisecond');
 
 const clientOf = (name: string) =>
   new S3Client({
@@ -37,21 +38,26 @@ const clientOf = (name: string) =>
 const owner = clientOf('anchor-owner');
 const writer = clientOf('anchor-writer');
 const reader = clientOf('anchor-reader');
-const source = new S3AnchorSource(reader, BUCKET, new FixedClock(NOW));
+/** The bucket of the paging test: many anchors. */
+const LARGE_BUCKET = `${BUCKET}-large`;
+const sourceOf = (bucket: string) => new S3AnchorSource(reader, bucket, new FixedClock(NOW));
+const source = sourceOf(BUCKET);
 const sink = new S3AnchorSink(writer, BUCKET, source);
 const hashOf = (byte: number) => chainHashText(new Uint8Array(32).fill(byte));
 
 beforeAll(async () => {
-  await owner.send(new CreateBucketCommand({ Bucket: BUCKET, ObjectLockEnabledForBucket: true }));
-  await owner.send(
-    new PutObjectLockConfigurationCommand({
-      Bucket: BUCKET,
-      ObjectLockConfiguration: {
-        ObjectLockEnabled: 'Enabled',
-        Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: 1 } },
-      },
-    }),
-  );
+  for (const Bucket of [BUCKET, LARGE_BUCKET]) {
+    await owner.send(new CreateBucketCommand({ Bucket, ObjectLockEnabledForBucket: true }));
+    await owner.send(
+      new PutObjectLockConfigurationCommand({
+        Bucket,
+        ObjectLockConfiguration: {
+          ObjectLockEnabled: 'Enabled',
+          Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: 1 } },
+        },
+      }),
+    );
+  }
 });
 afterAll(() => [owner, writer, reader].forEach((client) => client.destroy()));
 
@@ -141,9 +147,9 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
       new DeleteObjectCommand({ Bucket: BUCKET, Key: anchorKey('checkpoint', anchorAt(3n)) }),
     );
 
-    const anchors = new Map(
-      (await source.anchors(marketId, 1, 'all')).map((anchor) => [anchor.chainSeq, anchor]),
-    );
+    const reading = await source.anchors(marketId, 1, 'all');
+    expect(reading.missing).toBeNull();
+    const anchors = new Map(reading.anchors.map((anchor) => [anchor.chainSeq, anchor]));
 
     expect([...anchors.keys()]).toEqual([1n, 2n, 3n]);
     expect([...anchors.get(2n)!.versions].sort()).toEqual([hashOf(2), hashOf(8)]);
@@ -152,22 +158,18 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
   });
 
   it('starts the hourly read at the oldest recent heartbeat, over more than one page', async () => {
-    const epoch = 2;
-    const daysAgo = (days: number) => NOW.subtract({ hours: 24 * days });
-    await sink.heartbeat(anchorAt(500n, { epoch, at: daysAgo(2), chainHash: hashOf(1) }));
-    await sink.heartbeat(anchorAt(100n, { epoch, at: daysAgo(3), chainHash: hashOf(1) }));
+    const large = new S3AnchorSink(writer, LARGE_BUCKET, sourceOf(LARGE_BUCKET));
+    const at = (seq: bigint) => anchorAt(seq, { chainHash: hashOf(1) });
+    await large.heartbeat(at(500n));
     // S3 lists 1 000 versions a page.
     const seqs = Array.from({ length: 1100 }, (_, index) => BigInt(index + 499));
     for (let index = 0; index < seqs.length; index += 50) {
-      await Promise.all(
-        seqs
-          .slice(index, index + 50)
-          .map((seq) => sink.checkpoint(anchorAt(seq, { epoch, chainHash: hashOf(1) }))),
-      );
+      await Promise.all(seqs.slice(index, index + 50).map((seq) => large.checkpoint(at(seq))));
     }
 
-    const anchors = await source.anchors(marketId, epoch, 'recent');
+    const { anchors, missing } = await sourceOf(LARGE_BUCKET).anchors(marketId, 1, 'recent');
 
+    expect(missing).toBeNull();
     expect(anchors.map((anchor) => anchor.chainSeq)).toEqual(seqs.slice(1));
   });
 });

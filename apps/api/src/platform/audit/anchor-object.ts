@@ -48,6 +48,23 @@ export function anchorKey(kind: AnchorKind, anchor: ChainAnchor): string {
     : heartbeatKey(anchor.marketId, utcDate(anchor.at));
 }
 
+/** The position a checkpoint key names; null for any other key. */
+export function positionOfKey(key: string): bigint | null {
+  const digits = /^audit-anchors\/[^/]+\/\d+\/(\d{19})$/.exec(key)?.[1];
+  return digits === undefined ? null : BigInt(digits);
+}
+
+/** The date a heartbeat key names; null for any other key. */
+export function dateOfKey(key: string): Temporal.PlainDate | null {
+  const date = /\/heartbeat\/(\d{4}-\d{2}-\d{2})$/.exec(key)?.[1];
+  if (date === undefined) return null;
+  try {
+    return Temporal.PlainDate.from(date);
+  } catch {
+    return null;
+  }
+}
+
 export function encodeAnchor(kind: AnchorKind, anchor: ChainAnchor): string {
   return JSON.stringify({
     format: FORMAT,
