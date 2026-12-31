@@ -2,10 +2,10 @@
   "id": "FE-20261231-audit-row-payout-page-opened",
   "area": "infra",
   "title": "ثبت باز کردن صفحهٔ حساب واریز فروشنده در Audit log",
-  "desc": "ساختن حساب متصل Stripe و باز کردن صفحهٔ حساب واریز (payments.connect-payout-account و payments.open-payout-account-link) فقط در لاگ سرور ثبت می‌شود. یک ردیف Audit log با شناسهٔ فروشنده و اینکه حساب تازه ساخته شد یا نه، بدون ایمیل و شناسهٔ Stripe، لازم است. تغییر خود حساب واریز همین حالا ثبت می‌شود.",
+  "desc": "ساختن حساب متصل Stripe و باز کردن صفحهٔ حساب واریز (payments.connect-payout-account و payments.open-payout-account-link) فقط در لاگ سرور ثبت می‌شود. یک ردیف Audit log با شناسهٔ فروشنده و اینکه حساب تازه ساخته شد یا نه، بدون ایمیل و شناسهٔ Stripe، لازم است. تغییر خود حساب واریز همین حالا ثبت می‌شود. در ۳۱ دسامبر ۲۰۲۶ ساخته شد (payments.payout-page.requested).",
   "src": "بازبینی حسن و سجاد روی PR 2751",
   "date": "2026-12-31",
   "trig": "پیش از باز شدن واریز واقعی به فروشنده‌ها",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

@@ -157,11 +157,6 @@
     ]
   },
   {
-    "reason": "The connected account at Stripe is made with the email of the owner, or its page is opened. The payment account keeps when it was made; the person enters the payout details at Stripe, and a change of them has its own audited use case. Who opened the page is only in the log so far.",
-    "later": "FE-20261231-audit-row-payout-page-opened",
-    "useCases": ["payments.connect-payout-account", "payments.open-payout-account-link"]
-  },
-  {
     "reason": "It asks for the same thing to be worked out again. No setting, amount or decision changes by the request.",
     "useCases": [
       "promotions.compare-referral-again",
@@ -345,7 +340,7 @@
     "useCases": ["settings.test-connection"]
   },
   {
-    "reason": "Proves again who acts, by the second factor or by a mailed code, before a sensitive act, or starts the change to a new device. Nothing else changes; a wrong code is counted and locks the codes. The act has its own row, or stands on this list under its own reason (the payout page, a buyer's own credit).",
+    "reason": "Proves again who acts, by the second factor or by a mailed code, before a sensitive act, or starts the change to a new device. Nothing else changes; a wrong code is counted and locks the codes. The act has its own row, or stands on this list under its own reason (a buyer's own credit).",
     "useCases": [
       "identity.confirm-seller-second-factor",
       "identity.start-second-factor-replacement",

@@ -326,6 +326,38 @@ export const CustomerRefundsExported = defineAuditAction({
   },
 });
 
+/** The audit target type of an export of the admin Sales lists. */
+export const SALES_LIST_EXPORT_TARGET = 'ordering.sales-list-export';
+/** The admin Sales lists whose file can hold the names and emails of customers. */
+export const SALES_LIST_EXPORTS = [
+  'shipments',
+  'order-parts',
+  'order-confirmations',
+  'credit-notes',
+  'refunds',
+  'delivery-costs',
+] as const;
+export type SalesListExportName = (typeof SALES_LIST_EXPORTS)[number];
+
+/**
+ * An admin took a Sales list out as a file. The list, the format, how many rows, how they were picked
+ * and whether the customer column (name and email) was asked for: the cells stay empty for an admin who
+ * may not see customers. No search text, no filter value and no id of a row.
+ */
+export const SalesListExported = defineAuditAction({
+  action: 'ordering.sales-list.exported',
+  targetType: SALES_LIST_EXPORT_TARGET,
+  targetId: auditField.enumOf(['sales-list-export'] as const),
+  actors: ['authenticated'],
+  after: {
+    list: auditField.enumOf(SALES_LIST_EXPORTS),
+    format: auditField.enumOf(['csv', 'xlsx'] as const),
+    rowCount: auditField.integer(),
+    selection: auditField.enumOf(['ids', 'filter'] as const),
+    withCustomers: auditField.boolean(),
+  },
+});
+
 export const ORDERING_AUDIT_ACTIONS = [
   RefundRequested,
   RefundSettled,
@@ -341,6 +373,7 @@ export const ORDERING_AUDIT_ACTIONS = [
   ShipToPurged,
   PaymentWindowChanged,
   CustomerRefundsExported,
+  SalesListExported,
   PickupCodeReissued,
   DeliveryFlagChecked,
   DeliveryRebooked,

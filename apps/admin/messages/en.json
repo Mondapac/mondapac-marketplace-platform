@@ -49605,7 +49605,8 @@
       "page-record-id": "Record on the page",
       "view": "Page seen",
       "culture-id": "Culture ID",
-      "resubmission": "Sent again"
+      "resubmission": "Sent again",
+      "account-created": "New account at Stripe"
     },
     "action": {
       "agents": {
@@ -50373,11 +50374,11 @@
         "customer-refunds": {
           "exported": "Exported a customer's refunds"
         },
-        "delivery-flag": {
-          "checked": "Checked a delivery problem of an order"
-        },
         "delivery": {
           "rebooked": "Booked another courier for an order"
+        },
+        "delivery-flag": {
+          "checked": "Checked a delivery problem of an order"
         },
         "order": {
           "cancel-requested": "Cancelled an order",
@@ -50389,13 +50390,16 @@
         "pickup-code": {
           "reissued": "Created a new pickup code"
         },
+        "refund": {
+          "requested": "Requested a refund",
+          "settled": "Recorded the result of a refund"
+        },
         "refund-limit": {
           "removed": "Removed a seller's refund limit",
           "set": "Changed a seller's refund limit"
         },
-        "refund": {
-          "requested": "Requested a refund",
-          "settled": "Recorded the result of a refund"
+        "sales-list": {
+          "exported": "Exported a list of orders, invoices, refunds or deliveries"
         },
         "saved-filter": {
           "changed": "Changed a shared filter of an orders list",
@@ -50405,11 +50409,11 @@
         "seller-order": {
           "note-added": "Added a note to a seller's part of an order"
         },
-        "ship-to-retention": {
-          "changed": "Changed how long delivery addresses are kept"
-        },
         "ship-to": {
           "purged": "Deleted the delivery addresses of old orders"
+        },
+        "ship-to-retention": {
+          "changed": "Changed how long delivery addresses are kept"
         }
       },
       "payments": {
@@ -50433,6 +50437,9 @@
           "resolved": "Settled the report of a payout account change",
           "withdrawn": "Took back the report of a payout account change"
         },
+        "payout-page": {
+          "requested": "Asked to open the payout page at Stripe"
+        },
         "payout-pause": {
           "failed": "Could not pause a seller's payouts"
         },
@@ -50444,14 +50451,14 @@
           "rerun": "Ran a failed Stripe event again",
           "review": "Marked a refused card payment as reviewed"
         },
-        "transfer-permit": {
-          "granted": "Allowed a transfer above the limit"
-        },
         "transfer": {
           "abandoned": "Closed a transfer that was not sent",
           "executed": "Sent a transfer to a seller",
           "fence-breached": "Found a transfer that was thought not sent",
           "reversal-recorded": "Recorded the reversal of a transfer"
+        },
+        "transfer-permit": {
+          "granted": "Allowed a transfer above the limit"
         }
       },
       "pricing": {
@@ -51598,6 +51605,7 @@
         "order": "Order",
         "payment-window": "Payment time",
         "refund": "Refund",
+        "sales-list-export": "Sales list",
         "saved-filter": "Orders list filter",
         "seller-order": "Seller order",
         "seller-refund-limit": "Seller refund limit",
@@ -52396,7 +52404,9 @@
       "worth-together": "Value for all buyers",
       "year": "Year",
       "yearly-limit": "Yearly limit",
-      "zone-count": "Number of areas"
+      "zone-count": "Number of areas",
+      "account-created": "New account at Stripe",
+      "with-customers": "Customer names and emails included"
     },
     "audit-area": {
       "access": "Access and security",

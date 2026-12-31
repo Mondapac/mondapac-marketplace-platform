@@ -86,7 +86,14 @@ const SUBJECTS_OF_AREA: Readonly<
     settings: ['email-sending', 'mail-block', 'support-contact'],
   },
   ordering: {
-    orders: ['order', 'payment-window', 'pickup-code', 'saved-filter', 'seller-order'],
+    orders: [
+      'order',
+      'payment-window',
+      'pickup-code',
+      'sales-list',
+      'saved-filter',
+      'seller-order',
+    ],
     delivery: ['delivery', 'delivery-flag', 'ship-to', 'ship-to-retention'],
     money: ['customer-refunds', 'refund', 'refund-limit'],
   },
@@ -209,6 +216,7 @@ const ACTIONS_OF_KIND: Readonly<Record<Exclude<AuditActionKind, 'change'>, reado
     'loyalty.members.exported',
     'memberships.members.exported',
     'ordering.customer-refunds.exported',
+    'ordering.sales-list.exported',
     'payments.customer-disputes.exported',
     'payments.customer-payments.exported',
     'reporting.deliveries.exported',

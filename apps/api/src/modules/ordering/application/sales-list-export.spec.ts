@@ -22,6 +22,7 @@ import type {
   DocumentListFilter,
   DocumentListRecord,
 } from '../domain/admin-document-list';
+import type { AuditEntry } from '@mondapac/shared-kernel';
 import type { RefundCursor, RefundListFilter, RefundListRecord } from '../domain/admin-refund-list';
 import type {
   ShipmentCursor,
@@ -33,6 +34,7 @@ import type { AdminRefundListReader } from './ports/admin-refund-list.reader';
 import type { AdminShipmentListReader } from './ports/admin-shipment-list.reader';
 import { MAX_CARRIER_PROGRESS_IDS } from '../../shipping';
 import { SALES_EXPORT_MAX_IDS, SALES_EXPORT_PAGE, zonedText } from './sales-list-export';
+import { AdminExportOrderParts } from './use-cases/admin-export-order-parts.use-case';
 import { AdminExportDocuments } from './use-cases/admin-export-documents.use-case';
 import { AdminExportRefunds } from './use-cases/admin-export-refunds.use-case';
 import { AdminExportShipments } from './use-cases/admin-export-shipments.use-case';
@@ -208,8 +210,18 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       run: <T, E>(_m: MarketContext, work: () => Promise<Result<T, E>>) => work(),
     } as unknown as UnitOfWork;
     const labels = new FakeLabels();
+    const audited: AuditEntry[] = [];
+    const audit = {
+      failing: false,
+      record(_context: CallContext, entry: AuditEntry) {
+        if (this.failing) return Promise.reject(new Error('audit: down'));
+        audited.push(entry);
+        return Promise.resolve();
+      },
+    };
     const shared = {
       unitOfWork,
+      audit,
       labels,
       clock: new FixedClock(T0),
       sheetWriter: new ExceljsSheetWriter(),
@@ -236,6 +248,17 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
       documents,
       carrierProgress,
       exportShipments: new AdminExportShipments(gate, {
+        ...shared,
+        shipments,
+        carrierProgress,
+        policy: {
+          refundsEnabled: () => true,
+          acceptanceRules: () => Promise.resolve(TEST_ACCEPTANCE_RULES),
+        },
+      }),
+      audit,
+      audited,
+      exportOrderParts: new AdminExportOrderParts(gate, {
         ...shared,
         shipments,
         carrierProgress,
@@ -402,6 +425,63 @@ describe.each(['AU', 'ZZ'] as const)('admin Sales list exports in market %s', (c
     expect(line!.endsWith(`,cancelled,,${zonedText(T0, zone)},seller-rejected,over-capacity`)).toBe(
       true,
     );
+  });
+
+  it('writes one audit row before the file: the list, the count and the customer column, no filter text', async () => {
+    const { shipments, context, audited, ...cases } = setup();
+    const rows = [shipment(), shipment()];
+    shipments.records = rows;
+    const entry = (after: object) => ({
+      action: 'ordering.sales-list.exported',
+      targetType: 'ordering.sales-list-export',
+      targetId: 'sales-list-export',
+      after,
+    });
+    const all = { format: 'csv', rowCount: 0, selection: 'filter', withCustomers: true };
+
+    const file = await cases.exportShipments.execute(context, { search: 'sara@example.test' });
+    expect(file.ok).toBe(true);
+    // The file has not been read yet.
+    expect(audited).toEqual([
+      expect.objectContaining(entry({ ...all, list: 'shipments', rowCount: 2 })),
+    ]);
+    expect(JSON.stringify(audited)).not.toContain('sara');
+
+    const picked = { ids: rows[0]!.sellerOrderId, columns: 'store', format: 'xlsx' };
+    expect((await cases.exportShipments.execute(context, picked)).ok).toBe(true);
+    expect((await cases.exportOrderParts.execute(context, {})).ok).toBe(true);
+    expect((await cases.exportRefunds.execute(context, {})).ok).toBe(true);
+    expect((await cases.exportDocuments.execute(context, { kind: 'order-confirmation' })).ok).toBe(
+      true,
+    );
+    expect((await cases.exportDocuments.execute(context, { kind: 'credit-note' })).ok).toBe(true);
+    expect(audited.slice(1)).toEqual(
+      [
+        {
+          ...all,
+          list: 'shipments',
+          format: 'xlsx',
+          rowCount: 1,
+          selection: 'ids',
+          withCustomers: false,
+        },
+        { ...all, list: 'order-parts', rowCount: 2 },
+        { ...all, list: 'refunds' },
+        { ...all, list: 'order-confirmations' },
+        { ...all, list: 'credit-notes' },
+      ].map((after) => expect.objectContaining(entry(after)) as unknown),
+    );
+  });
+
+  it('gives no file when the audit row cannot be written, and writes no row for a refusal', async () => {
+    const { exportShipments, shipments, context, audit, audited } = setup();
+    expect((await exportShipments.execute(context, { columns: 'nope' })).ok).toBe(false);
+    shipments.total = 10_001;
+    expect((await exportShipments.execute(context, {})).ok).toBe(false);
+    expect(audited).toEqual([]);
+    shipments.total = null;
+    audit.failing = true;
+    await expect(exportShipments.execute(context, {})).rejects.toThrow('audit: down');
   });
 
   it('leaves the customer cells empty when the list has no customer (no customer key)', async () => {

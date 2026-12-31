@@ -30,7 +30,12 @@ export interface SignInRecord {
 
 /** The outcomes that are a success, and the ones that change a credential; every other is a failure. */
 export const SIGN_IN_SUCCESS_OUTCOMES = ['signed-in'] as const;
-export const CREDENTIAL_CHANGE_OUTCOMES = ['password-reset', 'password-changed'] as const;
+export const CREDENTIAL_CHANGE_OUTCOMES = [
+  'password-reset',
+  'password-changed',
+  // A Google or Facebook account was connected: a new, lasting way in.
+  'provider.linked',
+] as const;
 
 /**
  * The outcomes of the buyer's credit confirmation (marketing 3.1e). They are recorded with the

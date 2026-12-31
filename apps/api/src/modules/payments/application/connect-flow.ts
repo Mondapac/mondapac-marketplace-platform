@@ -1,7 +1,8 @@
 import { governingReport } from '../domain/payout-account-report';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
+import { PayoutPageRequested } from '../domain/audit';
 import { isPayoutReady, type AccountStatus } from '../domain/connected-account';
 import type { ReportChannel, ReportResolution } from '../domain/payout-account-report';
 import { isCoolingOff, type ChangeKind } from '../domain/payout-change';
@@ -236,6 +237,18 @@ export async function viewPayoutAccount(
   );
 }
 
+/** The audit row of one request for the payout page, in the caller's open unit. */
+const recordPageRequested = (
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+  created: boolean,
+): Promise<void> =>
+  deps.audit.record(
+    context,
+    PayoutPageRequested.entry(sellerId as Id<'Seller'>, { after: { accountCreated: created } }),
+  );
+
 /**
  * `connect-payout-account` (creates the Stripe account when the seller has none) and
  * `open-payout-account-link` (needs the account): both end with a one-time hosted Stripe page, the
@@ -243,7 +256,8 @@ export async function viewPayoutAccount(
  * first, then Stripe is called once with the stored key, then the Stripe id is stored: a request
  * that dies half-way is repeated with the same key and finds the same account. The pages Stripe
  * returns the seller to come from Market config, never from the request. No Stripe call runs
- * inside a database transaction.
+ * inside a database transaction. One audit row says that the page was asked for, written before
+ * Stripe is asked for it: without the row there is no page.
  */
 export async function openPayoutAccountLink(
   deps: PaymentsDependencies,
@@ -307,7 +321,13 @@ export async function openPayoutAccountLink(
     const linked = await deps.unitOfWork.run<string | null, PayoutAccountFailure>(
       market,
       async () => {
-        await deps.accounts.linkRef(market, sellerId, created.value.accountRef, deps.clock.now());
+        const first = await deps.accounts.linkRef(
+          market,
+          sellerId,
+          created.value.accountRef,
+          deps.clock.now(),
+        );
+        await recordPageRequested(deps, context, sellerId, first);
         return ok((await deps.accounts.find(market, sellerId))?.accountRef ?? null);
       },
     );
@@ -316,6 +336,15 @@ export async function openPayoutAccountLink(
     accountRef = linked.value;
     if (accountRef === null) return err({ code: 'payments.unavailable' });
     record = { ...record, accountRef };
+  } else {
+    const recorded = await deps.unitOfWork.run<undefined, PayoutAccountFailure>(
+      market,
+      async () => {
+        await recordPageRequested(deps, context, sellerId, false);
+        return ok(undefined);
+      },
+    );
+    if (!recorded.ok) return recorded;
   }
 
   const link = await deps.connect.createAccountLink({

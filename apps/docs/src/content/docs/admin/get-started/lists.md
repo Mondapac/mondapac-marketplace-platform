@@ -1,7 +1,7 @@
 ---
 title: Work with lists
 description: Search, filter, sort and export any long list, and keep a filter as a tab of your own.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 5
 sources:
@@ -57,7 +57,7 @@ Rows that cannot be changed are skipped, and the panel tells you how many and wh
 
 In the review queues of offers and products, the export takes the whole filtered list. Ticked rows do not change it.
 
-The file has the columns you see in the list, so choose the columns first. A file can hold personal details: keep it only as long as you need it.
+The file has the columns you see in the list, so choose the columns first. A file can hold personal details: keep it only as long as you need it. An export of shipments, invoices, refunds, delivery costs or customers is recorded on the page [Activity](/admin/audit-logs/activity/): your name, the list, the format and the number of rows, not what you searched for.
 
 ## Turn pages
 
@@ -71,9 +71,9 @@ Every Monday, Dana checks products that differ from the tax of their category. S
 
 ## If something goes wrong
 
-| You see | Why | What to do |
-| --- | --- | --- |
-| The list is empty, but you know the row exists | A filter or a tab hides it | Select **Clear all**, then the tab **All** |
-| "A filter with this name already exists. Choose another name." | Names must differ | Type another name |
-| "Too many products (…). Narrow the filter to … or fewer." | One action takes a limited number of rows | Filter more and do it in parts |
-| "Narrow the list to see more." | A list stops after a very large number of rows | Add a search or a filter |
+| You see                                                        | Why                                            | What to do                                 |
+| -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------ |
+| The list is empty, but you know the row exists                 | A filter or a tab hides it                     | Select **Clear all**, then the tab **All** |
+| "A filter with this name already exists. Choose another name." | Names must differ                              | Type another name                          |
+| "Too many products (…). Narrow the filter to … or fewer."      | One action takes a limited number of rows      | Filter more and do it in parts             |
+| "Narrow the list to see more."                                 | A list stops after a very large number of rows | Add a search or a filter                   |

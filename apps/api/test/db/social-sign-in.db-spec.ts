@@ -3,17 +3,23 @@ import { randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
-import { FixedClock, testCallContext } from '@mondapac/shared-kernel/testing';
+import {
+  FixedClock,
+  testAuthenticatedActor,
+  testCallContext,
+} from '@mondapac/shared-kernel/testing';
 import { Client } from 'pg';
 import type {
   PasswordHasher,
   PasswordHasherBusy,
   PasswordVerification,
 } from '../../src/modules/identity/application/ports/password-hasher';
+import type { CreditConfirmationRepository } from '../../src/modules/identity/application/ports/credit-confirmation.repository';
 import type {
   ProviderIdentity,
   SignInProviders,
 } from '../../src/modules/identity/application/ports/sign-in-providers';
+import { LinkSignInProvider } from '../../src/modules/identity/application/use-cases/link-sign-in-provider.use-case';
 import { SignInWithProvider } from '../../src/modules/identity/application/use-cases/sign-in-with-provider.use-case';
 import { IDENTITY_EVENTS } from '../../src/modules/identity/domain/events';
 import { MarketConfigIdentityPolicy } from '../../src/modules/identity/infrastructure/market-config-identity-policy';
@@ -63,7 +69,7 @@ describe('social sign-in (database integration)', () => {
   const flowSecrets = new HmacFlowSecrets();
   let person: ProviderIdentity;
   const providers: SignInProviders = {
-    configured: () => ['google'],
+    configured: () => ['google', 'facebook'],
     authorizationUrl: () => 'https://provider.test/auth',
     exchange: () => Promise.resolve(ok(person)),
     oneTapClientId: () => null,
@@ -74,6 +80,8 @@ describe('social sign-in (database integration)', () => {
   let accounts: PrismaAccountRepository;
   let identities: PrismaExternalIdentityRepository;
   let signIn: SignInWithProvider;
+  let link: LinkSignInProvider;
+  let signInChange: jest.Mock;
   let warnings: jest.SpyInstance;
 
   beforeAll(async () => {
@@ -111,6 +119,23 @@ describe('social sign-in (database integration)', () => {
       signInSwitches: { switchedOn: () => Promise.resolve(['google'] as const) },
       flowSecrets,
       policy: new MarketConfigIdentityPolicy(markets),
+      clock,
+      ids,
+    });
+    signInChange = jest.fn(() => Promise.resolve());
+    link = new LinkSignInProvider(createUseCaseGate(markets, allow), {
+      unitOfWork: db.unitOfWork,
+      creditConfirmations: {
+        recordSignInChange: signInChange,
+      } as unknown as CreditConfirmationRepository,
+      accounts,
+      externalIdentities: identities,
+      sessions: prismaSessions(db.service),
+      records: new PrismaSignInRecordRepository(db.service),
+      securityEvents: createSecurityEvents('identity', { ids, clock }),
+      signInProviders: providers,
+      signInSwitches: { switchedOn: () => Promise.resolve(['google', 'facebook'] as const) },
+      flowSecrets,
       clock,
       ids,
     });
@@ -221,6 +246,71 @@ describe('social sign-in (database integration)', () => {
         [market.marketId],
       );
       expect(records.rows).toEqual([{ account_id: null }]);
+    });
+
+    it('keeps a sign-in record of a new connection, in the unit that connects it', async () => {
+      const subject = `sub-${randomUUID()}`;
+      person = { subject, email: `${subject}@example.com`, emailVerified: true };
+      expect((await attempt()).ok).toBe(true);
+      const { accountId } = (await read(() =>
+        identities.findBySubject(market, 'google', subject),
+      ))!;
+      const sessions = await sql.query<{ id: string }>(
+        'SELECT id FROM identity.sessions WHERE account_id = $1',
+        [accountId],
+      );
+      const sessionId = sessions.rows[0]!.id as Id<'Session'>;
+      const connect = (correlationId: string) => {
+        const flowSecret = flowSecrets.issue();
+        const { state } = flowSecrets.derive(flowSecret, market, 'facebook', 'link')!;
+        const actor = testAuthenticatedActor(market, {
+          population: 'customer',
+          accountId,
+          sessionId,
+          sellerId: null,
+        });
+        return link.execute(testCallContext(market, actor, correlationId), {
+          provider: 'facebook',
+          code: 'code',
+          state,
+          flowSecret,
+          client: { origin: '10.1.2.0', address: '10.1.2.3', device: null },
+        });
+      };
+      const records = async () =>
+        (
+          await sql.query(
+            `SELECT outcome, population, host(ip) AS address, session_id, correlation_id
+             FROM identity.sign_in_records WHERE account_id = $1 AND outcome LIKE 'provider.%'`,
+            [accountId],
+          )
+        ).rows as unknown[];
+      person = { ...person, subject: `${subject}-fb` };
+
+      // The unit fails after the record: neither the connection nor the record is kept.
+      signInChange.mockRejectedValueOnce(new Error('down'));
+      expect(await connect('db-link-failed')).toEqual({
+        ok: false,
+        error: { code: 'access.unavailable' },
+      });
+      expect(await records()).toEqual([]);
+      expect(
+        await read(() => identities.findBySubject(market, 'facebook', `${subject}-fb`)),
+      ).toBeNull();
+
+      const linked = { ok: true, value: { code: 'linked' } };
+      expect(await connect('db-link-first')).toEqual(linked);
+      // Already connected: nothing new, no second record.
+      expect(await connect('db-link-again')).toEqual(linked);
+      expect(await records()).toEqual([
+        {
+          outcome: 'provider.linked',
+          population: 'customer',
+          address: '10.1.2.3',
+          session_id: sessionId,
+          correlation_id: 'db-link-first',
+        },
+      ]);
     });
 
     it('refuses a second row for the subject or for the account and provider', async () => {

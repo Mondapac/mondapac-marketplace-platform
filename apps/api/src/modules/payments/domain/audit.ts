@@ -26,6 +26,17 @@ export const PayoutChangeRecorded = defineAuditAction({
   },
 });
 
+/**
+ * The Seller Owner proved who they are and asked for the payout page at Stripe, where the bank account
+ * is entered. `accountCreated`: this request also made the seller's account at Stripe. No Stripe id, no email.
+ */
+export const PayoutPageRequested = defineAuditAction({
+  action: 'payments.payout-page.requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountCreated: auditField.boolean() },
+});
+
 /** What a "Check now" that reached for Stripe ended in. */
 export const ACCOUNT_CHECK_OUTCOMES = ['updated', 'superseded', 'unavailable'] as const;
 
@@ -217,6 +228,7 @@ export const CustomerDisputesExported = defineAuditAction({
 
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
+  PayoutPageRequested,
   ConnectedAccountChecked,
   PayoutAccountReminderRequested,
   PayoutChangeReported,
