@@ -118,6 +118,7 @@ export const developers = [
       'developers/operation/configuration',
       'developers/operation/monitoring',
       'developers/operation/backup',
+      'developers/operation/audit-copy',
       'developers/operation/incident-response',
     ],
   },
