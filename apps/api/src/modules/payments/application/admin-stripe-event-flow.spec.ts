@@ -632,6 +632,12 @@ describe.each([
       ['a\u0000b', 'format'],
       ['Card 4242 4242-4242 4242, refunded', 'card-number'],
       ['4242424242424242', 'card-number'],
+      ['4242 4242 4242 4242 12/29', 'card-number'],
+      ['4242424242424242 123', 'card-number'],
+      ['Order 7 4242424242424242', 'card-number'],
+      ['4242.4242.4242.4242', 'card-number'],
+      ['4242  4242\n4242 \u2013 4242', 'card-number'],
+      ['\u06f4\u06f2\u06f4\u06f2'.repeat(4), 'card-number'],
     ])('refuses the note %j', async (note, code) => {
       expect(await reviewStripeEvent(deps, admin, { eventId: 'evt_card', note })).toEqual(
         err({ code: 'validation.failed', fields: [{ path: 'note', code }] }),

@@ -103,7 +103,7 @@ export function ReviewDialog({
       return;
     }
     if (code === 'validation.failed') {
-      const cardNumber = result.failure.details.fields.some(
+      const cardNumber = result.failure.details?.fields?.some(
         (field) => field.code === 'card-number',
       );
       return refuse(cardNumber ? 'card-number' : 'format');

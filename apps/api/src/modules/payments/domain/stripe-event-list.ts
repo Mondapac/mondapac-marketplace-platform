@@ -131,25 +131,43 @@ export interface StripeEventReview {
 
 export const REVIEW_NOTE_MAX_LENGTH = 500;
 
-/** 13 to 19 digits, also with spaces or dashes between them, that pass the check of a card number. */
+/** The check digit of a card number (Luhn). */
+function passesCardCheck(digits: string): boolean {
+  let sum = 0;
+  for (let index = 0; index < digits.length; index += 1) {
+    const digit = Number(digits[digits.length - 1 - index]);
+    const twice = digit * 2;
+    sum += index % 2 === 0 ? digit : twice > 9 ? twice - 9 : twice;
+  }
+  return sum % 10 === 0;
+}
+
+/**
+ * Whether neighbouring groups of digits make a card number: 13 to 19 digits that pass its check, in
+ * any script, also with an expiry date or a security code beside them. One long number is judged
+ * whole, or many harmless references would be refused.
+ */
 function holdsCardNumber(note: string): boolean {
-  for (const [run] of note.normalize('NFKC').matchAll(/\d(?:[ -]?\d){12,18}(?!\d)/g)) {
-    const digits = run.replace(/\D/g, '');
-    let sum = 0;
-    for (let index = 0; index < digits.length; index += 1) {
-      const digit = Number(digits[digits.length - 1 - index]);
-      const twice = digit * 2;
-      sum += index % 2 === 0 ? digit : twice > 9 ? twice - 9 : twice;
+  const plain = note
+    .normalize('NFKC')
+    .replace(/[\u0660-\u0669\u06f0-\u06f9]/g, (digit) => String(digit.charCodeAt(0) & 0xf));
+  // Between two groups of one number: up to three spaces, line breaks, dots, slashes or dashes.
+  for (const [run] of plain.matchAll(/\d+(?:[\s./\p{Pd}\u200c]{1,3}\d+)*/gu)) {
+    const groups = run.match(/\d+/g) ?? [];
+    for (let first = 0; first < groups.length; first += 1) {
+      let digits = '';
+      for (let next = first; next < groups.length && digits.length < 19; next += 1) {
+        digits += groups[next];
+        if (digits.length >= 13 && digits.length <= 19 && passesCardCheck(digits)) return true;
+      }
     }
-    if (sum % 10 === 0) return true;
   }
   return false;
 }
 
 // Control characters but tab and line break, and those that change the direction or hide text.
-// eslint-disable-next-line no-control-regex
 const HIDDEN =
-  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
+  /(?![\t\n])\p{Cc}|[\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/u;
 
 /** The note, trimmed and with plain line breaks, or why it is refused. */
 export function parseReviewNote(
