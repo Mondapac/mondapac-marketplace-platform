@@ -88,6 +88,7 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
   async lastCompleteFull(
     market: MarketContext,
     now: Temporal.Instant,
+    outsideCopy: boolean,
   ): Promise<Temporal.Instant | null> {
     const run = await auditTx(market).auditCheckRun.findFirst({
       where: {
@@ -96,6 +97,7 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
         state: 'complete',
         pinnedHead: { not: null },
         startedAt: { lte: dateOf(now) },
+        ...(outsideCopy ? { anchors: 'read' } : {}),
       },
       orderBy: { startedAt: 'desc' },
       select: { startedAt: true },

@@ -358,6 +358,8 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       s.store.checkpoints = [];
 
       expect(codesOf(await s.verifier.verify(context, 'full'))).toEqual([
+        // The row of the seal that is gone waits for one again.
+        ['audit.seal.lagging', null],
         ['audit.anchor.mismatch', 3n],
       ]);
     });
@@ -439,6 +441,8 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
       s.store.checkpoints = [];
 
       expect(codesOf(await s.verifier.verify(context, 'incremental'))).toEqual([
+        // The row of the seal that is gone waits for one again.
+        ['audit.seal.lagging', null],
         ['audit.anchor.mismatch', 3n],
       ]);
     });
@@ -595,8 +599,45 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
           chainSeq: 1n,
           auditLogId: row.id,
         }),
+        // A seal of that epoch does not count: the row still waits for its own.
+        expect.objectContaining({ code: 'audit.seal.lagging', auditLogId: row.id }),
       ]);
     });
+  });
+
+  it.each(['full', 'incremental'] as const)(
+    'a %s check says itself that a sealer which does not run left rows waiting (l)',
+    async (mode) => {
+      const s = await sealedChain(3, [market, other]);
+      const waiting = rowAt(market, START.add({ minutes: 1 }));
+      s.store.addRow(waiting);
+      s.store.addRow(rowAt(market, START.add({ minutes: 5 })));
+
+      // Up to 15 minutes is how long a row may wait.
+      s.clock.advance(Temporal.Duration.from({ minutes: 16 }));
+      expect((await s.verifier.verify(context, mode)).findings).toEqual([]);
+
+      s.clock.advance(Temporal.Duration.from({ seconds: 1 }));
+      const report = await s.verifier.verify(context, mode);
+      expect(report.findings).toEqual([
+        expect.objectContaining({ code: 'audit.seal.lagging', auditLogId: waiting.id }),
+      ]);
+      expect(report.complete).toBe(true);
+      // The other Market's sealer has nothing to do.
+      const otherContext = testCallContext(other, 'system');
+      expect((await s.verifier.verify(otherContext, mode)).findings).toEqual([]);
+
+      await s.sealer.run(context);
+      expect((await s.verifier.verify(context, mode)).findings).toEqual([]);
+    },
+  );
+
+  it('says so of a Market whose sealer never ran', async () => {
+    const s = await sealedChain(0, [market]);
+    s.store.addRow(rowAt(market, START.subtract({ minutes: 16 })));
+    expect(codesOf(await s.verifier.verify(context, 'full'))).toEqual([
+      ['audit.seal.lagging', null],
+    ]);
   });
 
   it('stops at the head it pinned however the chain grows meanwhile (Hassan L1)', async () => {

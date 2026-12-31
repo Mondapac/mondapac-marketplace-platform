@@ -6,6 +6,7 @@ import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
   CURRENT_EPOCH,
   KNOWN_EPOCHS,
+  LAG_ALERT_AFTER,
   LATE_SCAN_WINDOW,
   MAX_FINDINGS_PER_CODE,
   SETTLE_WINDOW,
@@ -139,6 +140,8 @@ type Find = (
  *   `audit.checkpoint.out-of-range`; Hassan M1).
  * - (k) numbers in `before` and `after` are safe integers (`audit.row.noncanonical`, also for
  *   every row hashed with the fallback).
+ * - (l) no settled row above the watermark waits longer than 15 minutes for its seal
+ *   (`audit.seal.lagging`): a sealer that does not run cannot say so itself.
  *
  * Each finding is one error-level line marked for alerting; it changes nothing. At most
  * {@link MAX_FINDINGS_PER_CODE} lines per code, then one line with the number suppressed; the
@@ -153,6 +156,11 @@ export class AuditVerifier {
     private readonly clock: Clock,
     private readonly anchorSource: AnchorSource | null = null,
   ) {}
+
+  /** Whether a copy outside the database is set up, so that a full run compares with it. */
+  get readsOutsideCopy(): boolean {
+    return this.anchorSource !== null;
+  }
 
   /** `onFinding` gets every listed finding as it is met, so an error later on does not lose it. */
   async verify(
@@ -225,6 +233,17 @@ export class AuditVerifier {
     // A watermark the sealer would stop at (PA 7.1 step 2): (d) never looks above now - S.
     if (watermark !== null && Temporal.Instant.compare(watermark.occurredAt, settledUntil) > 0) {
       find('audit.seal.watermark-future', watermark.chainSeq, watermark.auditLogId);
+    }
+
+    // (l) Rows the sealer left waiting. It says so itself, but not when it does not run at all.
+    const [waiting] = await this.read(market, () =>
+      this.store.rowsAbove(market, watermark, settledUntil, 1),
+    );
+    if (
+      waiting !== undefined &&
+      Temporal.Instant.compare(waiting.occurredAt.add(LAG_ALERT_AFTER), now) < 0
+    ) {
+      find('audit.seal.lagging', null, waiting.id);
     }
 
     if (topCheckpoint !== null && (pinned === null || topCheckpoint.chainSeq > pinned.chainSeq)) {

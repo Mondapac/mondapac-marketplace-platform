@@ -63,7 +63,7 @@ export class AuditCheckRunner {
       const { last, state } = await this.unit(
         context,
         async () => ({
-          last: await this.store.lastCompleteFull(market, now),
+          last: await this.store.lastCompleteFull(market, now, this.verifier.readsOutsideCopy),
           state: await this.store.newestState(market, now),
         }),
         { readOnly: true },

@@ -256,6 +256,8 @@ interface Round {
 export class S3AnchorSource implements AnchorSource {
   private readonly logger = new Logger('AuditAnchor');
   private readonly rounds = new Map<string, Round>();
+  /** The rounds that a full reading of this process is going on with now. */
+  private readonly underWay = new Set<string>();
   private readonly limits: AnchorReadLimits;
 
   constructor(
@@ -377,13 +379,35 @@ export class S3AnchorSource implements AnchorSource {
     return { contents, complete: complete && checkpoints.complete };
   }
 
-  /** Every heartbeat and checkpoint from where the last full reading stopped, page by page. */
+  /**
+   * One full reading at a time for a Market and epoch: two would move the same {@link Round}, and
+   * each would call complete what the other had read. The second one answers `Busy`.
+   */
   private async everything(
     marketId: MarketId,
     epoch: number,
     reading: Reading,
   ): Promise<KeyContent[]> {
     const id = checkpointPrefix(marketId, epoch);
+    if (this.underWay.has(id)) {
+      reading.missing ??= 'Busy';
+      return [];
+    }
+    this.underWay.add(id);
+    try {
+      return await this.goOn(id, marketId, epoch, reading);
+    } finally {
+      this.underWay.delete(id);
+    }
+  }
+
+  /** Every heartbeat and checkpoint from where the last full reading stopped, page by page. */
+  private async goOn(
+    id: string,
+    marketId: MarketId,
+    epoch: number,
+    reading: Reading,
+  ): Promise<KeyContent[]> {
     const prefixes = [heartbeatPrefix(marketId), checkpointPrefix(marketId, epoch)];
     const round = this.rounds.get(id) ?? { prefix: 0, after: null, gap: null };
     this.rounds.set(id, round);

@@ -86,8 +86,14 @@ export interface AuditCheckStore {
   /**
    * When the newest completed full run started, never one dated after `now`. One of a chain that
    * was still empty does not count: the first head is checked, and told outside, within the hour.
+   * With `outsideCopy` only a run that compared the chain with the whole outside copy counts, so the
+   * first one after the copy is set up does not wait for the day of the last run without it.
    */
-  lastCompleteFull(market: MarketContext, now: Temporal.Instant): Promise<Temporal.Instant | null>;
+  lastCompleteFull(
+    market: MarketContext,
+    now: Temporal.Instant,
+    outsideCopy: boolean,
+  ): Promise<Temporal.Instant | null>;
 
   /** The state of the newest run that did not start after `now`; null without one. */
   newestState(market: MarketContext, now: Temporal.Instant): Promise<string | null>;

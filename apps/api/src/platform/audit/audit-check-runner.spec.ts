@@ -16,7 +16,7 @@ import type { AuditVerifier, VerifyReport } from './audit-verifier';
 const START = Temporal.Instant.from('2026-10-08T06:00:00Z');
 const gone = () => Promise.reject(new Error('database gone'));
 
-function setUp() {
+function setUp(readsOutsideCopy = false) {
   const clock = new FixedClock(START);
   const units = new FakeUnitOfWork();
   const store = {
@@ -45,7 +45,7 @@ function setUp() {
     store as unknown as AuditCheckStore,
     recorder,
     events,
-    { verify } as unknown as AuditVerifier,
+    { verify, readsOutsideCopy } as unknown as AuditVerifier,
     anchor,
     { next: () => 'run-1' } as unknown as IdGenerator,
     clock,
@@ -193,6 +193,13 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
       s.verify.mockResolvedValue({ ...clean, ...report });
       await s.runner.scheduled(context);
       expect(s.anchor.verifiedChains).toEqual([]);
+    });
+
+    it.each([true, false])('asks for a full check with the outside copy when one is set up: %s', async (bound) => {
+      const s = setUp(bound);
+      s.verify.mockResolvedValue(clean);
+      await s.runner.scheduled(context);
+      expect(s.store.lastCompleteFull).toHaveBeenCalledWith(market, START, bound);
     });
 
     it('says nothing there after an hourly check', async () => {

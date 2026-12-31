@@ -499,6 +499,21 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         expect(third.anchors).toHaveLength(12);
       });
 
+      it('refuses a second full reading at once: neither calls complete what the other read', async () => {
+        store('heartbeat', anchorAt(12n));
+        for (let seq = 1n; seq <= 12n; seq += 1n) store('checkpoint', anchorAt(seq));
+        const slow = sourceWith({});
+
+        const both = await Promise.all([
+          slow.anchors(marketId, 1, 'all'),
+          slow.anchors(marketId, 1, 'all'),
+        ]);
+
+        expect(both.map(({ missing }) => missing).sort()).toEqual(['Busy', null]);
+        expect(both.find(({ missing }) => missing === null)!.anchors).toHaveLength(12);
+        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({ missing: null });
+      });
+
       it('does not call a round complete when an earlier part of it had a gap', async () => {
         for (let seq = 1n; seq <= 12n; seq += 1n) store('checkpoint', anchorAt(seq));
         const failing = anchorKey('checkpoint', anchorAt(2n));
