@@ -1,10 +1,27 @@
-# The proxy of docker-compose.prod.yml: HTTPS for the four public names. It replaces the visitor's
-# address header on every request, so a browser cannot send one of its own.
-(app) {
-	encode zstd gzip
+# The proxy of docker-compose.prod.yml: HTTPS for the four public names.
+{
+	# A query can carry a token (an unsubscribe link, a sign-in), so no log line keeps one.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*" "?..."
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+# A visitor's address goes to every upstream in this header, over whatever the browser sent.
+(to) {
 	reverse_proxy {args[0]} {
 		header_up X-Edge-Client-Address {remote_host}
 	}
+}
+
+(app) {
+	encode zstd gzip
+	import to {args[0]}
 }
 
 {$WEB_DOMAIN} {
@@ -19,22 +36,22 @@
 	import app admin:3002
 }
 
-# Browsers load only public pictures from the API, and only Stripe, the couriers and Amazon SES send
-# to it. Everything else reaches it through the apps.
+# Browsers load only public pictures from the API, and only Stripe, the couriers, Amazon SES and
+# a mail program's own Unsubscribe button send to it. Everything else reaches it through the apps.
 {$API_DOMAIN} {
 	@pictures {
 		method GET HEAD
-		path /catalog/public-images/* /catalog/category-images/* /catalog/brand-images/* /blog/public-images/* /blog/preview-images/* /storefront/slide-images/* /storefront/site-logo-images/* /storefront/seo-images/* /storefront/site-icons/* /sellers/stores/*/images/*
+		path /catalog/public-images/* /catalog/category-images/* /catalog/brand-images/* /blog/public-images/* /blog/preview-images/* /storefront/slide-images/* /storefront/site-logo-images/* /storefront/seo-images/* /storefront/site-icons/* /reviews/public-photos/*
 	}
 	@messages {
 		method POST
-		path /payments/stripe/webhook/* /shipping/carriers/mondapac-drive/webhook/* /shipping/carriers/uber-direct/webhook/* /notifications/mail-events/ses/*
+		path /payments/stripe/webhook/* /shipping/carriers/mondapac-drive/webhook/* /shipping/carriers/uber-direct/webhook/* /notifications/mail-events/ses/* /notifications/unsubscribe/*
 	}
 	handle @pictures {
-		reverse_proxy api:3000
+		import to api:3000
 	}
 	handle @messages {
-		reverse_proxy api:3000
+		import to api:3000
 	}
 	handle {
 		respond 404

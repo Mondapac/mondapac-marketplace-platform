@@ -4,6 +4,7 @@
 APPROVE-WITH-CONDITIONS 1 to 8, written in). Hassan must still confirm the implementation (PR c)
 before it merges. Kazem (devops-engineer) sets the values of decisions 4 and 9 and the secret
 store in the deployment slice.
+**Amended by:** ADR-0082 (requests straight from the deployment's own proxy).
 **Amends:** ADR-0034 decision 3 (the "Client address" rule), ADR-0015 decision 3 (the
 trust-proxy part of the "Baseline HTTP hardening" row).
 **Relates to:** ADR-0003 (Region Stack), ADR-0005 (Clock), ADR-0018, ADR-0020 decisions 3 and 8

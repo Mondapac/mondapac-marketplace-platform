@@ -142,5 +142,8 @@ describe('the files a production image keeps', () => {
       expect(readFileSync(path.join(REPO_ROOT, 'apps', image, 'Dockerfile'), 'utf8')).toContain(
         `keep-runtime-files.mjs ${image} /repo`,
       );
+    expect(readFileSync(path.join(REPO_ROOT, 'apps/api/Dockerfile'), 'utf8')).toContain(
+      'keep-runtime-files.mjs migrate /repo',
+    );
   });
 });

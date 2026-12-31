@@ -13,13 +13,16 @@
 # Only `proxy` is reachable from outside (80/443). It has the certificates and passes to the API only
 # public pictures and the messages of other services (scripts/deploy/Caddyfile). The apps and the API
 # publish no port. The proxy is on `front`; the apps reach the API on `back`, and sign the visitor's
-# address there (ADR-0037), so the API's limits count visitors and not containers.
+# address there (ADR-0037). What the proxy passes straight to the API carries the address the proxy
+# writes, and only the proxy's own IP may do that (ADR-0082). So the API's limits count visitors and not
+# containers. `proxy`, `api` and `worker` have fixed IPs; the others get one from the upper half of the
+# network. The host's firewall names those of `api` and `worker` (docs/security/runbooks/subject-keys-kms.md).
 #
 # Deploy: the host needs this file, .env.production, server-config/ (written by
 # scripts/deploy/server-market.mjs), scripts/deploy/Caddyfile and scripts/db/bootstrap-staging.sh, not
 # the repository. The images are built elsewhere, with `build`
 # and IMAGE_PREFIX/IMAGE_TAG from .env.production, and pushed with `push`. On the host:
-#   docker compose --env-file .env.production -f docker-compose.prod.yml pull
+#   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate pull
 #   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
 # Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
@@ -105,7 +108,9 @@ services:
     image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
     networks:
       front:
+        ipv4_address: 172.30.10.20
       back:
+        ipv4_address: 172.30.20.20
         # The apps use this name, so they come from `back`, where the API asks for their signature.
         aliases: [api-internal]
     build:
@@ -158,6 +163,9 @@ services:
       # Requests from `back` must carry the visitor's address, signed by the app that sends them.
       - TRUSTED_BFF_CIDRS=172.30.20.0/24
       - CLIENT_ADDRESS_KEYS=panel:172.30.20.0/24:${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production};storefront:172.30.20.0/24:${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
+      # Requests from the proxy's own IP carry the visitor's address in the header the proxy writes.
+      - EDGE_CIDRS=172.30.10.10/32
+      - EDGE_CLIENT_ADDRESS_HEADER=x-edge-client-address
       # Stripe, Amazon SES and the other optional services: left out of the container while unset.
       - STRIPE_SECRET_KEY
       - STRIPE_ACCOUNT_ID
@@ -209,7 +217,7 @@ services:
     environment:
       PORT: 3002
       CLIENT_ADDRESS_SOURCE: edge
-      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CIDRS: 172.30.10.10/32
       EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
       BFF_CLIENT_ADDRESS_KEY_ID: panel
       BFF_CLIENT_ADDRESS_SECRET: ${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production}
@@ -247,7 +255,7 @@ services:
     environment:
       PORT: 3001
       CLIENT_ADDRESS_SOURCE: edge
-      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CIDRS: 172.30.10.10/32
       EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
       BFF_CLIENT_ADDRESS_KEY_ID: panel
       BFF_CLIENT_ADDRESS_SECRET: ${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production}
@@ -286,7 +294,7 @@ services:
     environment:
       PORT: 3003
       CLIENT_ADDRESS_SOURCE: edge
-      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CIDRS: 172.30.10.10/32
       EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
       BFF_CLIENT_ADDRESS_KEY_ID: storefront
       BFF_CLIENT_ADDRESS_SECRET: ${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
@@ -321,7 +329,9 @@ services:
   worker:
     image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
     restart: unless-stopped
-    networks: [back]
+    networks:
+      back:
+        ipv4_address: 172.30.20.21
     command: ['sh', '-c', 'APP_ROLE=worker exec node dist/main']
     volumes: *market-files
     environment: *api-environment
@@ -331,12 +341,19 @@ services:
 
   # HTTPS for the four public names, with certificates it gets and renews by itself.
   proxy:
-    image: mirror.gcr.io/library/caddy:2-alpine
+    # 2.11.9. It is the only part the internet reaches, so its version changes on purpose.
+    image: mirror.gcr.io/library/caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
     restart: unless-stopped
-    networks: [front]
+    networks:
+      front:
+        ipv4_address: 172.30.10.10
+    # IPv4 only: over IPv6 Docker hands a visitor on with the address of its own gateway.
     ports:
-      - '80:80'
-      - '443:443'
+      - '0.0.0.0:80:80'
+      - '0.0.0.0:443:443'
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    security_opt: ['no-new-privileges:true']
     environment:
       WEB_DOMAIN: ${WEB_DOMAIN:?set in .env.production}
       SELLER_DOMAIN: ${SELLER_DOMAIN:?set in .env.production}
@@ -361,10 +378,12 @@ networks:
     ipam:
       config:
         - subnet: 172.30.10.0/24
+          ip_range: 172.30.10.128/25
   back:
     ipam:
       config:
         - subnet: 172.30.20.0/24
+          ip_range: 172.30.20.128/25
 
 volumes:
   postgres-data:

@@ -118,16 +118,44 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    instance role is the only credential. On EC2 set the instance metadata hop limit to 2 so
    containers can reach the role (IMDSv2 required). This gives the role to every container on the
    host and to any SSRF in any of them: keep only the API, the worker and their own sidecars on
-   the host with the role, and rely on the alarms of step 6. Anyone who can open an SSM session
+   the host with the role, and rely on the alarms of step 7. Anyone who can open an SSM session
    on that host (`ssm:StartSession`) can use the role, and so decrypt every person's key: treat
    SSM session access to the host as key use, and grant it to the key administrators only.
    The application also refuses to start with `kms` while `AWS_ACCESS_KEY_ID`, `AWS_PROFILE`,
    `AWS_WEB_IDENTITY_TOKEN_FILE` or `AWS_ENDPOINT_URL(_KMS)` is set, so a stray variable cannot
    send data keys to another identity or endpoint.
-5. Start the API: the log must not show `subject-keys.local-stand-in`; a misconfiguration stops
+5. With the hop limit of 2 every container of the host could ask for the role. On the single-host setup
+   (`docker-compose.prod.yml`) let only `api` and `worker` reach the metadata address; that file gives
+   them fixed IPs. As root, `/etc/systemd/system/metadata-firewall.service`:
+
+   ```ini
+   [Unit]
+   Description=Only the API and the worker may ask for the instance role
+   After=docker.service
+   BindsTo=docker.service
+
+   [Service]
+   Type=oneshot
+   RemainAfterExit=yes
+   ExecStart=/bin/sh -ec 'iptables -I DOCKER-USER -d 169.254.169.254 -j DROP; for ip in 172.30.10.20 172.30.20.20 172.30.20.21; do iptables -I DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done'
+   ExecStop=/bin/sh -c 'for ip in 172.30.10.20 172.30.20.20 172.30.20.21; do iptables -D DOCKER-USER -s $ip -d 169.254.169.254 -j RETURN; done; iptables -D DOCKER-USER -d 169.254.169.254 -j DROP'
+
+   [Install]
+   WantedBy=docker.service
+   ```
+
+   `systemctl daemon-reload && systemctl enable --now metadata-firewall`. Then check, also after a
+   restart of the host: this must end with an error after three seconds, for `web`, `seller` and `admin`:
+
+   ```bash
+   docker compose --env-file .env.production -f docker-compose.prod.yml exec web \
+     node -e "fetch('http://169.254.169.254/latest/', { signal: AbortSignal.timeout(3000) }).then(() => console.log('OPEN: the rule is missing'))"
+   ```
+
+6. Start the API: the log must not show `subject-keys.local-stand-in`; a misconfiguration stops
    start-up with `KeyWrapperMisconfiguredError` naming the problem. Deployed stacks run with
    `NODE_ENV=production`: with any other value the default `local` could start silently.
-6. Alarms (CloudTrail to CloudWatch, or EventBridge rules): any `PutKeyPolicy`, `DisableKey`,
+7. Alarms (CloudTrail to CloudWatch, or EventBridge rules): any `PutKeyPolicy`, `DisableKey`,
    `ScheduleKeyDeletion` or `CreateGrant` on the key; any `Decrypt` by a principal other than
    the instance role; `Decrypt` volume far above the daily normal; and in the application logs,
    a rate of `KeyWrapperUnavailableError` above zero for five minutes.

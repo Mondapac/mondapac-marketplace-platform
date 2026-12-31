@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-ci-build-production-images",
+  "area": "infra",
+  "title": "ساخت ایمیج‌های تولید در CI",
+  "desc": "امروز شکستن یک Dockerfile یا فهرست فایل‌های runtime فقط هنگام انتشار دیده می‌شود. یک کار CI که هر پنج ایمیج را بسازد و /health را امتحان کند.",
+  "src": "scripts/deploy/keep-runtime-files.mjs",
+  "date": "2026-12-31",
+  "trig": "پیش از انتشار منظم روی سرور",
+  "prio": "متوسط",
+  "status": "موکول"
+}
