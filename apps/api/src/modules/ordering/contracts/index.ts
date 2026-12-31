@@ -84,6 +84,7 @@ export {
   type ShipmentNotice,
   type ShipmentNoticeFailure,
   type AuthorisedPayment,
+  type UnconfirmedPayment,
   type OrderingFacade,
   type OwnOrderStatus,
   type OwnOrderStatusesFailure,

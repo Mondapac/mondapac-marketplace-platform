@@ -61,5 +61,6 @@ payment events own those orders. That reason does not cover an intent that holds
   Stripe never finds (a rotated key, a 404), stays pending and is reported every run as `waiting` or
   `failed`. Alerting and a reconcile from Stripe are recorded as
   FE-20261129-ordering-sweep-stuck-payment-reconcile (with FE-20261127-payments-stripe-failed-event-alert).
+  Built on 2026-12-31: `docs/design/domain/payments.md` 4.15.
 - Out of scope: the checkout idempotency key (FE-20261128-checkout-idempotency-key), a separate
   decision.

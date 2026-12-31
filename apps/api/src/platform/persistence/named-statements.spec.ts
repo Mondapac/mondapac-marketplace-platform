@@ -927,6 +927,40 @@ describe.each(['AU', 'ZZ'] as const)('assistant.lock-account in market %s', (cod
   });
 });
 
+describe.each(['AU', 'ZZ'] as const)('ordering.lock-account-payments in market %s', (code) => {
+  const market = testMarketContext(code, 'default');
+  const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
+
+  it('takes the exclusive account lock keyed on the unit Market and tenant', async () => {
+    const { runner, seen } = runnerAnswering([{ locked: true }]);
+    const rows = await runNamedStatement(runner, market, 'ordering.lock-account-payments', {
+      accountId: ID(5),
+    });
+    expect(rows).toEqual([{ locked: true }]);
+    expect(seen[0]!.sql).toContain('pg_advisory_xact_lock(');
+    expect(seen[0]!.sql).toContain('1719::int4');
+    expect(seen[0]!.values).toEqual([market.marketId, market.tenantId, ID(5)]);
+    const request = { operation: '$queryRaw', args: seen[0] };
+    expect(isApprovedStatement(request, market)).toBe(true);
+    expect(isApprovedStatement(request, other)).toBe(false);
+    expect(isApprovedStatement({ operation: '$executeRaw', args: seen[0] }, market)).toBe(false);
+    const forged = { sql: seen[0]!.sql, values: [market.marketId, market.tenantId, "x' OR '1"] };
+    expect(isApprovedStatement({ operation: '$queryRaw', args: forged }, market)).toBe(false);
+  });
+
+  it('refuses a malformed account id and a missing row', async () => {
+    const { runner } = runnerAnswering([]);
+    await expect(
+      runNamedStatement(runner, market, 'ordering.lock-account-payments', {
+        accountId: "x' OR '1",
+      }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+    await expect(
+      runNamedStatement(runner, market, 'ordering.lock-account-payments', { accountId: ID(5) }),
+    ).rejects.toBeInstanceOf(NamedStatementRefusedError);
+  });
+});
+
 describe.each(['AU', 'ZZ'] as const)('identity.lock-invitation in market %s', (code) => {
   const market = testMarketContext(code, 'default');
   const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');

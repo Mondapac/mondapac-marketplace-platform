@@ -1,7 +1,7 @@
 ---
 title: Tests
 description: Which kinds of tests there are, where to put yours, and how to run only what you need.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - apps/api/package.json
   - packages/storefront-e2e/README.md
@@ -18,6 +18,7 @@ Tests tell you that your change does what it should, and that nothing else broke
 | Rules | Beside the code: `*.spec.ts` | Nothing |
 | HTTP | `apps/api/test/*.e2e.spec.ts` | Nothing |
 | Database | `apps/api/test/db/*.db-spec.ts` | PostgreSQL |
+| Outside copy of the audit log | `apps/api/test/anchor/*.anchor-spec.ts` | The `anchor-store` container |
 | Screens | Beside the code in the apps and `packages/ui` | Nothing |
 | Whole buyer site | `packages/storefront-e2e` | A running platform and Stripe test keys |
 
@@ -39,6 +40,15 @@ pnpm test:db
 ```
 
 `pnpm test:db` makes a database for this run and deletes it afterwards. Your own data is safe.
+
+The outside copy of the audit log has a test of its own, because it needs a storage server that is not used for anything else. Run it when you change `s3-anchor-store.ts`:
+
+```bash
+docker compose up -d --wait anchor-store
+pnpm test:anchor
+```
+
+The platform does not send this copy anywhere yet. That needs a storage account of its own first.
 
 ## Which test for what
 

@@ -3,7 +3,8 @@ import { money, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
-  CreditToFinish,
+  PaymentClaim,
+  PaymentToFinish,
   OrderFilter,
   OrderSort,
   OrderPage,
@@ -595,14 +596,80 @@ export class PrismaOrderRepository implements OrderRepository {
     return rows.map((row) => row.id as Id<'Order'>);
   }
 
-  async scheduleCreditFinish(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
+  async claimPayment(
+    market: MarketContext,
+    order: OrderState,
+    at: Temporal.Instant,
+  ): Promise<PaymentClaim> {
+    await this.prisma.namedQuery(market, 'ordering.lock-account-payments', {
+      accountId: order.accountId,
+    });
+    // READ COMMITTED: each read below sees what was committed before it. The claimed orders come
+    // first: one that is no longer pending here was confirmed before the second read, which finds it.
+    if (await this.hasClaimedUnit(market, order.accountId, order.lines, order.id)) {
+      return { kind: 'wait' };
+    }
+    const paid = await this.findPaidTwin(market, order);
+    if (paid !== null) return { kind: 'paid', by: paid };
+    // Not a change of the order itself: its version stays.
+    const claimed = await this.prisma.tx(market).orderingOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: order.id,
+        status: 'pending-payment',
+        paymentState: 'authorised',
+      },
+      data: { paymentClaimedAt: toDate(at) },
+    });
+    return { kind: claimed.count === 1 ? 'claimed' : 'wait' };
+  }
+
+  async hasClaimedUnit(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ): Promise<boolean> {
+    const found = await this.prisma.tx(market).orderingOrder.findFirst({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        status: 'pending-payment',
+        ...(except === undefined ? {} : { id: { not: except } }),
+        paymentClaimedAt: { not: null },
+        lines: { some: { OR: units.map(({ offerId, variantId }) => ({ offerId, variantId })) } },
+      },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  async queueForgottenPayments(
+    market: MarketContext,
+    placedBefore: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    // The (market, status, created_at) index: few orders are pending.
     await this.prisma.tx(market).orderingOrder.updateMany({
-      where: { marketId: market.marketId, id: orderId, creditAmount: { gt: 0n } },
+      where: {
+        marketId: market.marketId,
+        status: 'pending-payment',
+        createdAt: { lt: toDate(placedBefore) },
+        stripePaymentIntentId: { not: null },
+        creditFinishAt: null,
+      },
       data: { creditFinishAt: toDate(at) },
     });
   }
 
-  async findCreditToFinish(market: MarketContext, now: Temporal.Instant, limit: number) {
+  async schedulePaymentFinish(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
+    await this.prisma.tx(market).orderingOrder.updateMany({
+      where: { marketId: market.marketId, id: orderId },
+      data: { creditFinishAt: toDate(at), creditFinishAttempts: 0 },
+    });
+  }
+
+  async findPaymentsToFinish(market: MarketContext, now: Temporal.Instant, limit: number) {
     // The partial index (market, credit_finish_at, id) of the orders that wait.
     const rows = await this.prisma.tx(market).orderingOrder.findMany({
       where: {
@@ -621,10 +688,32 @@ export class PrismaOrderRepository implements OrderRepository {
     }));
   }
 
-  async claimCreditFinish(
+  async findPaymentsToConfirm(market: MarketContext, now: Temporal.Instant, limit: number) {
+    // The same partial index.
+    const rows = await this.prisma.tx(market).orderingOrder.findMany({
+      where: {
+        marketId: market.marketId,
+        status: 'pending-payment',
+        paymentState: 'none',
+        stripePaymentIntentId: { not: null },
+        creditFinishAt: { lte: toDate(now) },
+      },
+      select: { id: true, creditFinishAttempts: true, stripePaymentIntentId: true },
+      orderBy: [{ creditFinishAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map((row) => ({
+      orderId: row.id as Id<'Order'>,
+      attempts: row.creditFinishAttempts,
+      paymentIntentId: row.stripePaymentIntentId!,
+    }));
+  }
+
+  async claimPaymentFinish(
     market: MarketContext,
-    { orderId, attempts }: CreditToFinish,
+    { orderId, attempts }: PaymentToFinish,
     next: Temporal.Instant,
+    paymentState: 'authorised' | 'none',
   ): Promise<boolean> {
     // Not a change of the order itself: its version stays, so a payment event under way still saves.
     const claimed = await this.prisma.tx(market).orderingOrder.updateMany({
@@ -632,7 +721,7 @@ export class PrismaOrderRepository implements OrderRepository {
         marketId: market.marketId,
         id: orderId,
         status: 'pending-payment',
-        paymentState: 'authorised',
+        paymentState,
         creditFinishAttempts: attempts,
       },
       data: { creditFinishAt: toDate(next), creditFinishAttempts: attempts + 1 },
@@ -1034,6 +1123,10 @@ export class PrismaOrderRepository implements OrderRepository {
         confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
         cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
         version: order.version + 1,
+        // Settled: the worker has nothing to look at any more.
+        ...(order.status === 'pending-payment'
+          ? {}
+          : { creditFinishAt: null, creditFinishAttempts: 0 }),
       },
     });
     if (updated.count === 0) return 'stale';

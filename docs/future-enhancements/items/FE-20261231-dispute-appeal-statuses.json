@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-dispute-appeal-statuses",
+  "area": "orders",
+  "title": "Know the appeal statuses of a Stripe dispute",
+  "desc": "payments/domain/dispute.ts does not know appeal_needs_response and appeal_under_review: a dispute event read in one of them ends as rejected with the unmatched alert.",
+  "src": "PR 2734, security review; docs/design/domain/ordering.md",
+  "date": "2026-12-31",
+  "trig": "Before live payments",
+  "prio": "پایین",
+  "status": "موکول"
+}

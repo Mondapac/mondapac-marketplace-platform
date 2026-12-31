@@ -62,4 +62,17 @@ describe('the public paths of the production proxy', () => {
     expect(caddyfile.match(/reverse_proxy/g)).toHaveLength(1);
     expect(caddyfile).toContain('header_up X-Edge-Client-Address {remote_host}');
   });
+
+  it('put the access gate of a demo in front of the buyer site and both panels', () => {
+    const block = (name: string) =>
+      new RegExp(`^\\(${name}\\) \\{\\n([\\s\\S]*?)^\\}`, 'm').exec(caddyfile)![1]!;
+    expect(block('app').trim().split('\n')[0]).toBe('import gate-{$SITE_GATE:off}');
+    expect(block('gate-off').trim()).toBe('');
+    expect(block('gate-on')).toContain('basic_auth bcrypt');
+    expect(block('gate-on')).toContain('request_header -Authorization');
+    for (const app of ['web:3003', 'seller:3001', 'admin:3002']) {
+      expect(caddyfile).toContain(`import app ${app}`);
+      expect(caddyfile).not.toContain(`import to ${app}`);
+    }
+  });
 });

@@ -16,6 +16,7 @@ import {
   type StartCheckoutFailure,
   type StartCheckoutInput,
 } from './checkout-flow';
+import { FINISH_AFTER } from './payment-flow';
 import { cardDueOf, type OrderState } from '../domain/order';
 import { creditOnlyStep } from './credit-only-payment';
 import type { CardPaymentAnswer } from './ports/checkout-gateway';
@@ -203,6 +204,13 @@ export async function payByCard(
       return ok({
         link: (fresh) => ({ ...fresh, stripePaymentIntentId: intentId }),
         isLinked: (fresh) => fresh.stripePaymentIntentId === intentId,
+        // Its event can be lost: the worker then asks Stripe itself.
+        linked: (saved) =>
+          deps.orders.schedulePaymentFinish(
+            context.market,
+            saved.id,
+            deps.clock.now().add(FINISH_AFTER),
+          ),
         answer: paid.value,
       });
     },
