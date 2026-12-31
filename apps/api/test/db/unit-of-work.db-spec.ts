@@ -507,6 +507,9 @@ describe('UnitOfWork (database integration)', () => {
       // The security events are reserved like the audit log (docs/design/data/platform.md 13.1).
       const auditProperties = [
         'auditChainCheckpoint',
+        'auditCheckFinding',
+        'auditCheckRequest',
+        'auditCheckRun',
         'auditLog',
         'auditLogSeal',
         'securityEvent',

@@ -1,6 +1,9 @@
 import { ApiProperty } from '@nestjs/swagger';
 import type { AuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
-import type { AuditLogListPage } from '../application/use-cases/list-audit-log.use-case';
+import {
+  AUDIT_LOG_VIEWS,
+  type AuditLogListPage,
+} from '../application/use-cases/list-audit-log.use-case';
 import type { AuditLogEntryView } from '../application/use-cases/view-audit-log-entry.use-case';
 
 const ACTORS = ['staff', 'account', 'anonymous', 'system'] as const;
@@ -100,6 +103,38 @@ export class AuditLogEntryBody extends AuditLogRowBody {
       'The Market’s currency (ISO 4217), for a field that is a bare number of minor units.',
   })
   currency!: string;
+}
+
+export class ExportAuditLogRequest {
+  @ApiProperty({ required: false, enum: ['csv', 'xlsx'], description: 'Default csv.' })
+  format?: string;
+  @ApiProperty({
+    required: false,
+    description: 'Comma-separated, in the order shown: changed, area, module, request.',
+  })
+  columns?: string;
+  @ApiProperty({
+    required: false,
+    type: [String],
+    description:
+      'Chosen records, at most 200; no filter beside them. Without it, the filters below.',
+  })
+  ids?: string[];
+  @ApiProperty({ required: false, enum: ['asc', 'desc'], description: 'By time. Default desc.' })
+  direction?: string;
+  @ApiProperty({ required: false, enum: AUDIT_LOG_VIEWS }) view?: string;
+  @ApiProperty({ required: false, description: 'As in the list.' }) q?: string;
+  @ApiProperty({ required: false, format: 'date-time' }) from?: string;
+  @ApiProperty({ required: false, format: 'date-time' }) to?: string;
+  @ApiProperty({ required: false, format: 'uuid' }) actor?: string;
+  @ApiProperty({ required: false }) actorType?: string;
+  @ApiProperty({ required: false }) module?: string;
+  @ApiProperty({ required: false }) area?: string;
+  @ApiProperty({ required: false }) action?: string;
+  @ApiProperty({ required: false, format: 'uuid' }) seller?: string;
+  @ApiProperty({ required: false }) targetType?: string;
+  @ApiProperty({ required: false }) target?: string;
+  @ApiProperty({ required: false }) request?: string;
 }
 
 export class AuditLogActionChoiceBody {

@@ -3,7 +3,7 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, MarketContext } from '@mondapac/shared-kernel';
 import { TransactionConflictError } from '../unit-of-work/errors';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
-import { logAuditAlert } from './audit-alerts';
+import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
 import {
   ANCHOR_ALERT_AGAIN_AFTER,
   ANCHOR_ALERT_EVERY,
@@ -29,6 +29,8 @@ import {
   type SealRecord,
   type Watermark,
 } from './audit-chain-store';
+import { NO_PLACE, type SealerFinding, type SealerFindings } from './audit-check-recorder';
+import { SEALER_CONDITIONS } from './audit-finding-policy';
 import {
   AUDIT_HASH_VERSION,
   chainHashOf,
@@ -102,6 +104,10 @@ interface MarketState {
    * checkpoint that cannot be sent must not hold back the heartbeat.
    */
   readonly retryAt: Record<AnchorKind, Temporal.Instant | null>;
+  /** Whether the store took an anchor of this process at all; with nothing `failing`, it works. */
+  anchorSent: boolean;
+  /** What the run under way found, for {@link SealerFindings}. */
+  found: SealerFinding[];
   /** The kinds of anchor whose last send failed: an outage of the store while there is one. */
   readonly failing: Set<AnchorKind>;
   /** When `audit.anchor.failed` was last alerted, and whether that was in this outage. */
@@ -177,6 +183,8 @@ export class AuditSealer {
     private readonly store: AuditChainStore,
     private readonly anchors: AnchorSink,
     private readonly clock: Clock,
+    /** Keeps what a run found and alerts (PA 8.1). */
+    private readonly findings: SealerFindings,
   ) {}
 
   /**
@@ -188,18 +196,27 @@ export class AuditSealer {
   async run(context: CallContext): Promise<SealRun> {
     const marketId = context.market.marketId;
     const state = this.stateOf(marketId);
+    state.found = [];
+    const over: AuditAlertCode[] = [];
     try {
-      return await this.runOnce(context, state);
+      const run = await this.runOnce(context, state);
+      if (run.ended === 'idle' || run.ended === 'time-spent') over.push(...SEALER_CONDITIONS);
+      if (state.anchorSent && state.failing.size === 0) over.push('audit.anchor.failed');
+      return run;
     } catch (error) {
       state.stalledRuns += 1;
       logAuditAlert(this.logger, 'audit.seal.failed', { marketId, epoch: CURRENT_EPOCH });
+      // One failed run is a log line; the third in a row is `audit.seal.stalled`, which is kept.
       this.alertStalled(marketId, state, state.lastHeadSeq ?? null);
       throw error;
+    } finally {
+      await this.findings.sealerRan(context, state.found, over);
     }
   }
 
   private alertStalled(marketId: string, state: MarketState, headSeq: bigint | null): void {
     if (state.stalledRuns >= STALL_RUNS) {
+      state.found.push({ code: 'audit.seal.stalled', ...NO_PLACE });
       logAuditAlert(
         this.logger,
         'audit.seal.stalled',
@@ -240,7 +257,7 @@ export class AuditSealer {
         if (!result.ok) throw new Error('AuditSealer: a batch unit returned err');
         outcome = result.value;
       } catch (error) {
-        const conflict = await this.conflictOf(error, market, seen.head, seen.selected);
+        const conflict = await this.conflictOf(error, market, state, seen.head, seen.selected);
         if (conflict === null) throw error;
         pending = true;
         ended = conflict.ended;
@@ -250,11 +267,11 @@ export class AuditSealer {
 
       if (outcome.kind === 'broken') {
         head = outcome.head;
-        logAuditAlert(this.logger, 'audit.chain.broken', {
-          marketId,
+        this.alertPlace(marketId, state, 'audit.chain.broken', {
           epoch: CURRENT_EPOCH,
           chainSeq: outcome.head.chainSeq,
           auditLogId: outcome.head.auditLogId,
+          observed: outcome.head.chainHash,
         });
         ended = 'chain-broken';
         pending = await this.rowsWait(market, settledUntil);
@@ -262,11 +279,11 @@ export class AuditSealer {
       }
       if (outcome.kind === 'watermark-future') {
         head = outcome.head;
-        logAuditAlert(this.logger, 'audit.seal.watermark-future', {
-          marketId,
+        this.alertPlace(marketId, state, 'audit.seal.watermark-future', {
           epoch: CURRENT_EPOCH,
           chainSeq: outcome.watermark.chainSeq,
           auditLogId: outcome.watermark.auditLogId,
+          observed: null,
         });
         ended = 'watermark-future';
         pending = await this.rowsWait(market, settledUntil);
@@ -286,19 +303,12 @@ export class AuditSealer {
       late += outcome.lateCount;
       head = outcome.seals[outcome.seals.length - 1]!;
       for (const seal of outcome.seals.slice(0, outcome.lateCount)) {
-        logAuditAlert(this.logger, 'audit.seal.late-row', {
-          marketId,
-          epoch: seal.epoch,
-          chainSeq: seal.chainSeq,
-          auditLogId: seal.auditLogId,
-        });
+        this.alertPlace(marketId, state, 'audit.seal.late-row', { ...seal, observed: null });
       }
       for (const seal of outcome.flagged) {
-        logAuditAlert(this.logger, 'audit.row.noncanonical', {
-          marketId,
-          epoch: seal.epoch,
-          chainSeq: seal.chainSeq,
-          auditLogId: seal.auditLogId,
+        this.alertPlace(marketId, state, 'audit.row.noncanonical', {
+          ...seal,
+          observed: seal.rowHash,
         });
       }
       if (outcome.checkpoint !== null) {
@@ -408,6 +418,7 @@ export class AuditSealer {
           epoch,
           auditLogId: oldest.id,
         });
+        state.found.push({ code: 'audit.seal.lagging', ...NO_PLACE });
       }
     }
     const selected = [...lateRows, ...rows];
@@ -509,6 +520,7 @@ export class AuditSealer {
   private async conflictOf(
     error: unknown,
     market: MarketContext,
+    state: MarketState,
     before: SealRecord | null,
     selected: readonly AuditRowRecord[],
   ): Promise<{
@@ -522,6 +534,7 @@ export class AuditSealer {
         epoch: CURRENT_EPOCH,
         chainSeq: before === null ? null : before.chainSeq,
       });
+      state.found.push({ code: 'audit.checkpoint.conflict', ...NO_PLACE });
       return { ended: 'checkpoint-conflict', head: before };
     }
     const lostRace =
@@ -560,6 +573,7 @@ export class AuditSealer {
       });
       return { ended: 'lost-race', head };
     }
+    state.found.push({ code: 'audit.seal.duplicate-row', ...NO_PLACE });
     for (const seal of reread.ok ? reread.value.already : []) {
       logAuditAlert(this.logger, 'audit.seal.duplicate-row', {
         marketId: market.marketId,
@@ -649,6 +663,13 @@ export class AuditSealer {
     } catch (error) {
       if (error instanceof AnchorConflictError) {
         logAuditAlert(this.logger, 'audit.anchor.mismatch', anchor, { anchor: kind });
+        state.found.push({
+          code: 'audit.anchor.mismatch',
+          epoch: head.epoch,
+          chainSeq: head.chainSeq,
+          auditLogId: null,
+          observed: null,
+        });
         this.sendAnswered(kind, state, anchor);
         return true;
       }
@@ -661,6 +682,7 @@ export class AuditSealer {
   /** The store answered. When nothing else fails, an outage is over. */
   private sendAnswered(kind: AnchorKind, state: MarketState, { marketId }: ChainAnchor): void {
     state.retryAt[kind] = null;
+    state.anchorSent = true;
     if (!state.failing.delete(kind) || state.failing.size > 0) return;
     this.logger.log({ msg: 'audit.anchor.recovered', marketId });
     if (state.outageAlert !== null) {
@@ -682,6 +704,8 @@ export class AuditSealer {
     const now = this.clock.now();
     state.retryAt[kind] = now.add(ANCHOR_RETRY_EVERY);
     state.failing.add(kind);
+    // Kept each time: one finding with one alert while it lasts (PA 8.1).
+    state.found.push({ code: 'audit.anchor.failed', ...NO_PLACE });
     const last = state.outageAlert;
     const wait = last?.current === true ? ANCHOR_ALERT_AGAIN_AFTER : ANCHOR_ALERT_EVERY;
     const detail = { anchor: kind, ...(reason === null ? {} : { reason }) };
@@ -691,6 +715,18 @@ export class AuditSealer {
     }
     state.outageAlert = { at: now, current: true };
     logAuditAlert(this.logger, 'audit.anchor.failed', anchor, detail);
+  }
+
+  /** One alert line about a place in the chain, kept for {@link SealerFindings} too. */
+  private alertPlace(
+    marketId: string,
+    state: MarketState,
+    code: AuditAlertCode,
+    place: Omit<SealerFinding, 'code'>,
+  ): void {
+    const { epoch, chainSeq, auditLogId, observed } = place;
+    logAuditAlert(this.logger, code, { marketId, epoch, chainSeq, auditLogId });
+    state.found.push({ code, epoch, chainSeq, auditLogId, observed });
   }
 
   private stateOf(marketId: string): MarketState {
@@ -703,6 +739,8 @@ export class AuditSealer {
         quietAnchor: null,
         unsent: null,
         retryAt: { checkpoint: null, heartbeat: null },
+        anchorSent: false,
+        found: [],
         failing: new Set(),
         outageAlert: null,
         lastHeadSeq: undefined,

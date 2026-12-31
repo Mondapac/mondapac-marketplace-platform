@@ -94,6 +94,18 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     window: minutes(30),
     lookback: minutes(30),
   },
+  // The audit log itself (platform-audit.md 8.1): one event per code, Market and run. An open
+  // finding is not told again at once, so s1 and s2 look back a day: whoever stops the worker for
+  // an hour does not stop the alert. An s3 can come in numbers and is only a line in the list.
+  {
+    code: 'audit-chain-tampering',
+    kind: 'each',
+    severity: 's1',
+    title: 'The audit log may have been changed',
+    types: ['platform.audit.finding'],
+    payloadEquals: { severity: 's1' },
+    lookback: hours(24),
+  },
   {
     code: 'payout-account-changes-burst',
     kind: 'threshold',
@@ -181,6 +193,15 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     lookback: hours(1),
   },
   {
+    code: 'audit-sealing-stopped',
+    kind: 'each',
+    severity: 's2',
+    title: 'Sealing or checking the audit log needs a person',
+    types: ['platform.audit.finding'],
+    payloadEquals: { severity: 's2' },
+    lookback: hours(24),
+  },
+  {
     code: 'retired-category-relaxing-policy',
     kind: 'each',
     severity: 's2',
@@ -203,6 +224,15 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
     window: hours(1),
   },
   // S3: plan section 4 row 3.
+  {
+    code: 'audit-record-unusual',
+    kind: 'each',
+    severity: 's3',
+    title: 'An audit record arrived late or has an unusual form',
+    types: ['platform.audit.finding'],
+    payloadEquals: { severity: 's3' },
+    lookback: hours(1),
+  },
   {
     code: 'webhook-signature-failures',
     kind: 'threshold',

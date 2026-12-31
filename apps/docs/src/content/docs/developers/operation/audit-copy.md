@@ -46,7 +46,8 @@ After the start the log of the worker has `audit.anchor.store`. Without this lin
 | Word | It means |
 | --- | --- |
 | `audit.anchor.read` | A comparison read the copies: how many, and in how many milliseconds |
-| `audit.anchor.failed` | The bucket cannot be written or read. For writing once when it starts, then once a day; the check says it each hour |
+| `audit.anchor.failed` | The bucket cannot be written: once when it starts, then once a day |
+| `audit.anchor.unreadable` | The check could not read the bucket to the end. It says so each hour |
 | `audit.anchor.retry` | A further try in the same outage |
 | `audit.anchor.recovered` | The outage is over |
 | `audit.anchor.mismatch` | The database and a copy differ, or something else lies in the bucket |

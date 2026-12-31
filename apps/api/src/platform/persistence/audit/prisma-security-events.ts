@@ -13,8 +13,10 @@ import type {
   IdGenerator,
   JsonObject,
 } from '@mondapac/shared-kernel';
+import type { AuditFindingEvents } from '../../audit/audit-finding-events';
 import {
   AUDITED_SECURITY_ACTIONS,
+  AuditFindingReported,
   RECORDED_SECURITY_EVENTS,
   type SecuritySeverity,
 } from '../../security-events/security-event-catalogue';
@@ -71,6 +73,11 @@ class PrismaSecurityEvents implements SecurityEvents {
   ) {}
 
   async record(context: CallContext, event: unknown): Promise<void> {
+    await this.write(context, event);
+  }
+
+  /** Checks and writes one event; answers its id. */
+  async write(context: CallContext, event: unknown): Promise<string> {
     if (!isMinted(context)) throw new SecurityEventRefusedError('context-not-minted');
     const unit = unitStorage.getStore();
     if (unit === undefined || unit.closed) throw new SecurityEventRefusedError('no-open-unit');
@@ -88,6 +95,7 @@ class PrismaSecurityEvents implements SecurityEvents {
     }
     const row = this.rowOf(context, event);
     await auditTx(market).securityEvent.create({ data: row });
+    return row.id;
   }
 
   private rowOf(context: CallContext, event: unknown): SecurityEventRow {
@@ -170,6 +178,21 @@ export function createSecurityEvents(
   dependencies: SecurityEventsDependencies,
 ): SecurityEvents {
   return new PrismaSecurityEvents(owner, dependencies.ids, dependencies.clock);
+}
+
+/**
+ * The recorder of `platform.audit.finding`, the one type the platform itself records. Called only by
+ * `PersistenceModule.auditFindingEvents`; it takes a code and a count, never an event, so nothing
+ * else can be recorded through it.
+ */
+export function createAuditFindingEvents(
+  dependencies: SecurityEventsDependencies,
+): AuditFindingEvents {
+  const events = new PrismaSecurityEvents('platform', dependencies.ids, dependencies.clock);
+  return {
+    record: (context, { code, severity, count }) =>
+      events.write(context, AuditFindingReported.event({ payload: { code, severity, count } })),
+  };
 }
 
 /** The audit row fields a projection reads (the row the AuditWriter has just inserted). */

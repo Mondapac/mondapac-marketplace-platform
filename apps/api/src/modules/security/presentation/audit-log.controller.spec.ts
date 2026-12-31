@@ -1,6 +1,8 @@
+import { PassThrough } from 'node:stream';
 import { HttpException, Logger } from '@nestjs/common';
-import type { Response } from 'express';
+import type { Request, Response } from 'express';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { ExportAuditLog } from '../application/use-cases/export-audit-log.use-case';
 import type { ListAuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
 import type { ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import type { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
@@ -10,7 +12,12 @@ const market = testMarketContext('AU', 'default');
 const context = testCallContext(market, 'system');
 const refused = (error: object) => ({ execute: jest.fn().mockResolvedValue({ ok: false, error }) });
 
-function controllerWith(answers: { list?: object; view?: object; choices?: object }) {
+function controllerWith(answers: {
+  list?: object;
+  view?: object;
+  choices?: object;
+  file?: object;
+}) {
   const headers: Record<string, string> = {};
   const response = {
     setHeader: (name: string, value: string) => (headers[name] = value),
@@ -19,6 +26,7 @@ function controllerWith(answers: { list?: object; view?: object; choices?: objec
     answers.list as ListAuditLog,
     answers.view as ViewAuditLogEntry,
     answers.choices as ListAuditLogChoices,
+    answers.file as ExportAuditLog,
   );
   return { controller, headers, response };
 }
@@ -110,6 +118,68 @@ describe('audit log routes', () => {
     expect(failure.status).toBe(429);
     expect(failure.body).toMatchObject({ code: 'request.throttled' });
     expect(headers['Retry-After']).toBe('90');
+  });
+
+  const request = { is: () => 'application/json' } as unknown as Request;
+
+  it.each([
+    [{ code: 'batch.too-large', max: 10_000 }, 413, { max: 10_000 }],
+    [
+      { code: 'second-factor.required', actionKey: 'security.audit-log.export' },
+      403,
+      { actionKey: 'security.audit-log.export' },
+    ],
+    [{ code: 'security.names-unavailable' }, 503, undefined],
+    [{ code: 'security.audit-entry-not-found' }, 404, undefined],
+  ])('answers %j of a file with %i, never cached', async (error, status, details) => {
+    const { controller, headers, response } = controllerWith({ file: refused(error) });
+    const failure = await failureOf(controller.download(context, request, response, {}));
+    expect(failure.status).toBe(status);
+    expect(failure.body).toMatchObject({ code: error.code, ...(details && { details }) });
+    expect(headers['Cache-Control']).toBe('no-store');
+  });
+
+  it.each([[false], [true]])('sends the file as an attachment (broken off: %s)', async (breaks) => {
+    async function* chunks() {
+      yield await Promise.resolve('When\r\n');
+      if (breaks) throw new Error('names unavailable');
+    }
+    const value = {
+      filename: 'activity-2026-12-20.csv',
+      contentType: 'text/csv',
+      chunks: chunks(),
+    };
+    const { controller, headers } = controllerWith({
+      file: { execute: jest.fn().mockResolvedValue({ ok: true, value }) },
+    });
+    const response = Object.assign(new PassThrough(), {
+      setHeader: (name: string, text: string) => (headers[name] = text),
+      status: jest.fn(),
+    });
+    let sent = '';
+    response.on('data', (chunk: Buffer) => (sent += chunk.toString()));
+    const closed = new Promise((resolve) => response.once('close', resolve));
+    await controller.download(context, request, response as unknown as Response, {});
+    await closed;
+    expect(headers).toMatchObject({
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/csv',
+      'Content-Disposition': 'attachment; filename="activity-2026-12-20.csv"',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    // A file that broke off never ends as if it were whole.
+    expect(response.writableFinished).toBe(!breaks);
+    if (!breaks) expect(sent).toBe('When\r\n');
+  });
+
+  it('takes a closed body: another key never reaches the use case', async () => {
+    const file = refused({ code: 'access.denied' });
+    const { controller, response } = controllerWith({ file });
+    const failure = await failureOf(
+      controller.download(context, request, response, { sellerId: 'x' }),
+    );
+    expect(failure.status).toBe(400);
+    expect(file.execute).not.toHaveBeenCalled();
   });
 
   it('logs the outcome, never what was searched', async () => {

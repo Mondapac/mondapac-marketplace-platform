@@ -9,6 +9,8 @@ sources:
   - apps/api/src/modules/security/contracts/permissions.ts
   - apps/api/src/modules/security/domain/audit-log-fields.ts
   - apps/api/test/contracts/audit-coverage.contract.spec.ts
+  - apps/api/src/modules/security/domain/audit-integrity.ts
+  - apps/api/src/platform/audit/audit-finding-policy.ts
 ---
 
 Every module writes **security events**: a sign-in that failed, a role that changed, a refused request. `security` reads them, looks for patterns and opens an alert. It is the engine of the **Security centre** in the admin panel.
@@ -31,6 +33,7 @@ Every module writes an **audit record** when somebody changes something. `securi
 - **Who may read it.** A role with the protected permission `security.audit-log.view`: Platform Administrator, or a role to which a Platform Administrator gave it.
 - **The list** shows the time, the person, the action, the record it is about and the names of the changed fields. It never shows a value. The filters are time, person, kind of actor, module, area, action, seller, record and request. The total stops at 10,000. One more route gives the choices of those filters with their names, and saved filters live in `lists` under `admin.security.audit-log`.
 - **One record** also shows the values from before and after. An amount, a rate, points and a postcode need the permission of the module they come from; without it the answer says `withheld`. Session ids are never shown.
+- **The file.** `POST security/admin/audit-log/export` gives the chosen records (up to 200) or all that match the filters (up to 10,000) as CSV or XLSX. It needs the protected permission `security.audit-log.export` beside the one for viewing, and a new two-step code each time. A file has the values too, by the same rule as one record. It writes one record with the format and the number of rows. If `identity` does not answer with the names of the team, there is no file: without a name, an admin would read as a customer.
 - **Reading is recorded too.** Opening the list writes one record for each admin in an hour. Opening a record writes one for each admin and record in an hour. An admin can open 300 records in an hour.
 
 A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. Any other new whole number goes on the list `audit-plain-numbers.json`. A test fails when one is missing.
@@ -39,10 +42,21 @@ A new audit action also needs words, or a test fails. Write them in `apps/admin/
 
 A use case that changes something must write an audit record. `pnpm test` follows every use case, and fails for one that changes something and writes no record. Write the record then. Sometimes there is a good reason not to: the use case only counts, or saves a draft. Then add its name under that reason in `apps/api/test/contracts/audit-coverage.json`. Money, access and personal data always get a record.
 
+## The checks of the audit log
+
+The worker seals the audit records in a chain and checks that chain: every hour from the last checkpoint, and once a day in full. `security` shows the results. The page of the panel is not built yet; the API is ready.
+
+- **What the last checks found.** The answer has a state: `findings`, `never`, `overdue`, `unfinished` or `nothing-found`. It is a report kept in the same database, so a page may say "the last check found nothing" with the age of the check. It must not say that the log is intact.
+- **Check now.** An admin asks for a full check. The worker starts it within seconds. One request can be open at a time, and one an hour. Asking is recorded in the audit log.
+- **Permissions.** `security.audit-integrity.view` to see the results and `security.audit-integrity.run` to ask for a check. Only a Platform Administrator has them.
+- **Alerts.** A new problem opens one alert, not one every hour. If the log may have been changed, the alert comes again every day until a full check no longer finds the problem.
+
+A new code of a finding needs a severity in `apps/api/src/platform/audit/audit-finding-policy.ts`, or the build fails.
+
 ## What talks to it
 
 - The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.
-- The [activity log](/api/reference/security/admin/), for the page **Audit Logs › Activity**.
+- The [activity log](/api/reference/security/admin/), for the page **Audit Logs › Activity**, and the checks of the audit log, for the coming page **Audit Logs › Integrity**.
 - The home page of the admin panel shows how many alerts are open.
 
 Events are written through the platform's writer for security events, not by a call to this module.

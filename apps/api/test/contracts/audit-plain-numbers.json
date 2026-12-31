@@ -231,6 +231,7 @@
   "reporting.days",
   "reporting.rowCount",
   "reporting.version",
+  "security.rowCount",
   "security.version",
   "sellers.areaVersion",
   "sellers.byteSize",

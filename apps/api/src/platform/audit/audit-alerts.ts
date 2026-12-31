@@ -34,6 +34,8 @@ export type AuditAlertCode =
   | 'audit.row.out-of-range'
   | 'audit.seal.out-of-range'
   | 'audit.checkpoint.out-of-range'
+  // The copy outside could not be read: `audit.anchor.failed` is the sealer's, for a failed send.
+  | 'audit.anchor.unreadable'
   | 'audit.verify.incomplete';
 
 /** What one alert line names: ids and positions only. */

@@ -15,11 +15,15 @@ export interface ExpectedPrivileges {
   readonly tables: Readonly<
     Record<string, { readonly table: readonly string[]; readonly columnUpdate: readonly string[] }>
   >;
+  /** The columns `mondapac_app` may INSERT, by table, where it has no table-level INSERT. */
+  readonly columnInsert: Readonly<Record<string, readonly string[]>>;
   /**
    * What `mondapac_worker` holds on top of `mondapac_app`, by table: table-level privileges only.
    * The worker's group is a member of `mondapac_app`, so a right both have stands above, once.
    */
   readonly workerTables: Readonly<Record<string, readonly string[]>>;
+  /** The columns `mondapac_worker` alone may UPDATE, by table. */
+  readonly workerColumnUpdate: Readonly<Record<string, readonly string[]>>;
   /**
    * Extensions the migrations install, each with its schema. A member function of a mapped
    * extension may be executable by PUBLIC (its owner is a superuser, so the migration role
@@ -74,6 +78,39 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
   workerTables: {
     'platform.audit_log_seal': ['INSERT'],
     'platform.audit_chain_checkpoint': ['INSERT'],
+    'platform.audit_check_findings': ['INSERT'],
+    'platform.audit_check_runs': ['INSERT'],
+  },
+  // docs/design/data/platform.md 11.16: the results of the audit check.
+  // 11.16: the API asks for a check; only the worker says that a request was answered.
+  columnInsert: {
+    'platform.audit_check_requests': [
+      'id',
+      'market_id',
+      'requested_at',
+      'requested_by',
+      'tenant_id',
+    ],
+  },
+  workerColumnUpdate: {
+    'platform.audit_check_findings': [
+      'alert_event_id',
+      'alerted_at',
+      'cleared_at',
+      'last_run_id',
+      'last_seen_at',
+      'state',
+    ],
+    'platform.audit_check_requests': ['closed_at', 'run_id'],
+    'platform.audit_check_runs': [
+      'anchors',
+      'finished_at',
+      'findings',
+      'from_seq',
+      'pinned_head',
+      'seals_checked',
+      'state',
+    ],
   },
   tables: {
     // docs/design/data/identity.md section 7: DELETE only for the unverified purge and erasure
@@ -223,6 +260,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // docs/design/data/platform.md 11.6: only the worker inserts (`workerTables`).
     'platform.audit_log_seal': { table: ['SELECT'], columnUpdate: [] },
     'platform.audit_chain_checkpoint': { table: ['SELECT'], columnUpdate: [] },
+    // 11.16: the worker writes the results (`workerTables`, `workerColumnUpdate`); the API only
+    // asks for a check.
+    'platform.audit_check_runs': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_check_findings': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_check_requests': { table: ['SELECT'], columnUpdate: [] },
     // SOC package 1 (docs/design/data/platform.md 13): insert-only events; DELETE
     // for the retention job only, which a trigger refuses for a row younger than its floor.
     'platform.security_events': { table: ['DELETE', 'INSERT', 'SELECT'], columnUpdate: [] },
