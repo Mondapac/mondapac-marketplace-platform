@@ -16,6 +16,9 @@ import {
   decodeAnchor,
   encodeAnchor,
   encodeVerified,
+  epochOfGenesisKey,
+  genesisKey,
+  genesisPrefix,
   heartbeatKey,
   heartbeatPrefix,
   MAX_ANCHOR_BYTES,
@@ -33,10 +36,13 @@ import {
   type AnchorSink,
   type AnchorSource,
   type ChainAnchor,
+  type ReadEpoch,
   type StoredAnchor,
+  type StoredGeneses,
+  type StoredGenesis,
   type VerifiedChain,
 } from './anchor-sink';
-import { ANCHOR_SEND_MS, KNOWN_EPOCHS, RECENT_ANCHOR_DAYS } from './audit-chain-policy';
+import { ANCHOR_SEND_MS, RECENT_ANCHOR_DAYS } from './audit-chain-policy';
 
 // The outside copy of the audit chain (docs/design/domain/platform-audit.md 8, ADR-0032 decision
 // 2): a versioned S3 bucket with Object Lock, whose default retention is in compliance mode. It
@@ -139,6 +145,22 @@ export class S3AnchorSink implements AnchorSink {
     await this.putNew(verifiedKey(chain.marketId, chain.at), encodeVerified(chain), signal);
   }
 
+  /** The same text there already is a command that was run again. */
+  async genesis(marketId: MarketId, epoch: number, text: string): Promise<void> {
+    const key = genesisKey(marketId, epoch);
+    const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
+    if (await this.putNew(key, text, signal)) return;
+    const { texts, damaged } = await this.stored.genesis(key, signal);
+    if (damaged || texts.some((stored) => stored !== text)) throw new AnchorConflictError();
+  }
+
+  /** One line of the operator log, under a key that nothing else has. */
+  async line(key: string, text: string): Promise<void> {
+    if (!(await this.putNew(key, text, AbortSignal.timeout(ANCHOR_SEND_MS)))) {
+      throw new AnchorConflictError();
+    }
+  }
+
   private async put(kind: AnchorKind, anchor: ChainAnchor): Promise<void> {
     const key = anchorKey(kind, anchor);
     const signal = AbortSignal.timeout(ANCHOR_SEND_MS);
@@ -214,6 +236,8 @@ interface Page {
 
 /** One reading: its deadline, and what went wrong in it. */
 interface Reading {
+  /** The newest epoch there is; an anchor of a later one is not the sealer's. */
+  readonly newest: number;
   readonly signal: AbortSignal;
   /** Versions already read, so that a full reading does not fetch the recent ones twice. */
   readonly seen: Set<string>;
@@ -267,9 +291,14 @@ export class S3AnchorSource implements AnchorSource {
     this.limits = { ...ANCHOR_READ_LIMITS, ...limits };
   }
 
-  async anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<AnchorReading> {
+  async anchors(
+    marketId: MarketId,
+    { number: epoch, newest }: ReadEpoch,
+    scope: AnchorScope,
+  ): Promise<AnchorReading> {
     const startedAt = performance.now();
     const reading: Reading = {
+      newest,
       signal: AbortSignal.timeout(this.limits.readMs),
       seen: new Set(),
       given: null,
@@ -295,6 +324,50 @@ export class S3AnchorSource implements AnchorSource {
     return { anchors: byPosition(epoch, contents), missing: reading.missing };
   }
 
+  /** One listing: an operator opens an epoch after a disaster, not hundreds of them. */
+  async geneses(marketId: MarketId): Promise<StoredGeneses> {
+    const signal = AbortSignal.timeout(this.limits.recentMs);
+    try {
+      const { listed, next } = await this.page(genesisPrefix(marketId), null, signal);
+      const byEpoch = new Map<number, StoredGenesis>();
+      let stray = next !== null;
+      for (const [key, { versions, deleted }] of listed) {
+        const epoch = epochOfGenesisKey(key);
+        if (epoch === null) stray = true;
+        else byEpoch.set(epoch, await this.genesisOf(key, versions, deleted, signal));
+      }
+      return { byEpoch, stray };
+    } catch (error) {
+      throw unavailable(error);
+    }
+  }
+
+  /** Everything stored under one genesis key. */
+  async genesis(key: string, signal: AbortSignal): Promise<StoredGenesis> {
+    try {
+      const { versions, deleted } = await this.versionsOf(key, signal);
+      if (versions.length === 0) throw new AnchorStoreUnavailableError('AnchorNotListed');
+      return await this.genesisOf(key, versions, deleted, signal);
+    } catch (error) {
+      throw unavailable(error);
+    }
+  }
+
+  private async genesisOf(
+    key: string,
+    versions: readonly ListedVersion[],
+    deleted: boolean,
+    signal: AbortSignal,
+  ): Promise<StoredGenesis> {
+    const texts: string[] = [];
+    let damaged = deleted;
+    for (const version of versions) {
+      if (version.size > MAX_ANCHOR_BYTES) damaged = true;
+      else texts.push(await this.text(key, version, signal));
+    }
+    return { texts, damaged };
+  }
+
   /** The versions of exactly `key`, within the caller's deadline. Rejects when one is missing. */
   async read(marketId: MarketId, key: string, signal: AbortSignal): Promise<KeyContent> {
     try {
@@ -304,6 +377,7 @@ export class S3AnchorSource implements AnchorSource {
       let damaged = deleted;
       for (const version of versions) {
         try {
+          // Of any epoch: the sink compares it with what it sends.
           const record = await this.record(marketId, key, version, signal);
           if (record === null) damaged = true;
           else records.push(record);
@@ -446,7 +520,7 @@ export class S3AnchorSource implements AnchorSource {
             const record = await this.record(marketId, key, version, signal, () => {
               reading.given ??= { key, version };
             });
-            if (record === null) damaged = true;
+            if (record === null || record.epoch > reading.newest) damaged = true;
             else records.push(record);
           } catch (error) {
             // Cut off by the end of the time, not by the store: read again in the next part.
@@ -566,6 +640,12 @@ export class S3AnchorSource implements AnchorSource {
   ): Promise<AnchorRecord | null> {
     if (positionOfKey(key) === null && dateOfKey(key) === null) return null;
     if (version.size > MAX_ANCHOR_BYTES || !writtenOnItsDate(key, version.written)) return null;
+    const text = await this.text(key, version, signal);
+    given?.();
+    return decodeAnchor(marketId, key, text);
+  }
+
+  private async text(key: string, version: ListedVersion, signal: AbortSignal): Promise<string> {
     const command = new GetObjectCommand({
       Bucket: this.bucket,
       Key: key,
@@ -575,10 +655,7 @@ export class S3AnchorSource implements AnchorSource {
     const { Body } = await this.client.send(command, { abortSignal: request });
     if (Body === undefined) throw new AnchorStoreUnavailableError('EmptyAnswer');
     // The client's own time limits end with the headers; this one covers the content too.
-    const text = await beforeAbort(request, Body.transformToString());
-    given?.();
-    const record = decodeAnchor(marketId, key, text);
-    return record !== null && KNOWN_EPOCHS.includes(record.epoch) ? record : null;
+    return beforeAbort(request, Body.transformToString());
   }
 }
 

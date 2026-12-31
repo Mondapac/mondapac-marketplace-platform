@@ -82,9 +82,13 @@ docker compose --env-file .env.production -f docker-compose.prod.yml \
   exec api node dist/audit-verify.js --market AU --full
 ```
 
-When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`. Only the worker can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good (`recent` without `--full`), `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
+When the [outside copy](/developers/operation/audit-copy/) is switched on, write `exec worker` in place of `exec api`, or `run --rm operator` while the worker is stopped. Only these two can compare the rows with that copy. `outsideCopy` in the answer says whether it did: `read` is good (`recent` without `--full`), `incomplete` means that a part could not be read, `not-set-up` that there is no copy or that you asked the wrong container.
 
 `0` means that everything is in order, `2` that something was found, `3` that the check did not finish (it ran out of time, or a part of it could not be read). `1` means that the command itself was wrong. It only reads.
+
+### When the chain is broken
+
+Then the worker stops sealing on purpose, and nobody repairs anything. An operator opens a new part of the chain, an **epoch**. It goes on from the last good seal that the outside copy also knows, and the broken part stays as evidence. The command needs the outside copy. The steps are in `docs/security/runbooks/audit-recovery.md`. In the answer of the check, `epoch` is the part in use, and `closedEpochs` lists the older ones, each with the number of seals that no longer count.
 
 ## If something goes wrong
 

@@ -70,6 +70,8 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
           outsideCopy: 'not-set-up',
           anchorsRead: 0,
           newestAnchor: null,
+          proven: null,
+          closedEpochs: [],
           findingTotals: {},
           totalsAtLeast: [],
           complete: true,
@@ -98,7 +100,10 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
   }
 
   it('runs an incremental verification as the system actor and exits 0 with no finding', async () => {
-    const { app, calls } = appWith({});
+    const { app, calls } = appWith({
+      epoch: 2,
+      closedEpochs: [{ epoch: 1, reason: 'restore', upTo: 9n, rejected: 3, newestAnchor: 12n }],
+    });
     const lines: string[] = [];
     const errors: string[] = [];
 
@@ -114,6 +119,8 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
     expect(JSON.parse(lines[0]!)).toEqual({
       marketId: code,
       mode: 'incremental',
+      epoch: 2,
+      closedEpochs: [{ epoch: 1, reason: 'restore', upTo: '9', rejected: 3, newestAnchor: '12' }],
       pinnedHead: '4',
       fromSeq: '1',
       sealsChecked: 4,

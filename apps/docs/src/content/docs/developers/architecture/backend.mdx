@@ -17,7 +17,7 @@ The backend is one NestJS application in `apps/api`, written in TypeScript. It i
 
 ## Three roles, one program
 
-The same build starts in one of three roles. The variable `APP_ROLE` chooses it, and there is no default.
+The same build starts in one of three roles. The variable `APP_ROLE` chooses it, and there is no default. A fourth value, `operator`, is only for a single command on a server, never for a program that keeps running.
 
 <Layers
   caption="All three roles have the same modules and the same database."

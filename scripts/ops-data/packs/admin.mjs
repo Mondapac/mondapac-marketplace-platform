@@ -26,6 +26,7 @@ async function runOperator(command, market, email) {
   const env = { ...process.env };
   delete env.MIGRATION_DATABASE_URL;
   delete env.WORKER_DATABASE_URL;
+  delete env.OPERATOR_DATABASE_URL;
   const child = spawn(process.execPath, [entry, command, '--market', market, '--email', email], {
     env: {
       MARKET_CONFIG_DIR: resolve(LOCAL, 'markets'),

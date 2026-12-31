@@ -45,6 +45,8 @@ export const auditAbsent = [
   tx.auditLogSeal,
   // @ts-expect-error no audit_chain_checkpoint
   tx.auditChainCheckpoint,
+  // @ts-expect-error no audit_chain_epochs
+  tx.auditChainEpoch,
   // @ts-expect-error no audit_check_runs
   tx.auditCheckRun,
   // @ts-expect-error no audit_check_findings

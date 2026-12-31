@@ -47,6 +47,8 @@ The worker seals the audit records in a chain and checks that chain: every hour 
 - **Permissions.** `security.audit-integrity.view` to see the results and `security.audit-integrity.run` to ask for a check. Only a Platform Administrator has them.
 - **Alerts.** A new problem opens one alert, not one every hour. If the log may have been changed, the alert comes again every day until a full check no longer finds the problem.
 
+- **A new chain.** After a break or a restore, an operator opens a new part of the chain on the server. That raises an alert and leaves a record, **Opened a new chain of the audit log**.
+
 A new code of a finding needs a severity in `apps/api/src/platform/audit/audit-finding-policy.ts`, or the build fails.
 
 ## What talks to it

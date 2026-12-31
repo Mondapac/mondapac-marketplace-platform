@@ -7,7 +7,10 @@ import type { ChainAnchor, VerifiedChain } from './anchor-sink';
  * - `audit-anchors/<market>/<epoch>/<chain_seq>`, one per checkpoint;
  * - `audit-anchors/<market>/heartbeat/<UTC date>`, one per Market and date;
  * - `audit-anchors/<market>/verified/<UTC date>T<hour>`, after a full comparison without a finding.
- *   It is no anchor and never read back here: the monitor outside the server waits for it.
+ *   It is no anchor and never read back here: the monitor outside the server waits for it;
+ * - `audit-anchors/<market>/genesis/<epoch>`, when an operator opens a new epoch (9.1);
+ * - `audit-anchors/operator-log/<UTC date>/<time>-<correlation id>`, the operator log (9.2). No Market
+ *   has that name: a Market id has no small letters.
  *
  * `chain_seq` has 19 digits (the length of the largest bigint), so the store lists the anchors
  * in chain order and the hourly check can start in the middle. The content is one small JSON
@@ -44,6 +47,25 @@ export function heartbeatKey(marketId: MarketId, date: Temporal.PlainDate): stri
 export function verifiedKey(marketId: MarketId, at: Temporal.Instant): string {
   const hour = at.toZonedDateTimeISO('UTC').toPlainDateTime().toString().slice(0, 13);
   return `audit-anchors/${marketId}/verified/${hour}`;
+}
+
+export function genesisPrefix(marketId: MarketId): string {
+  return `audit-anchors/${marketId}/genesis/`;
+}
+
+export function genesisKey(marketId: MarketId, epoch: number): string {
+  return `${genesisPrefix(marketId)}${epoch}`;
+}
+
+/** The epoch a genesis key names; null for any other key. */
+export function epochOfGenesisKey(key: string): number | null {
+  const digits = /\/genesis\/([1-9]\d{0,9})$/.exec(key)?.[1];
+  return digits === undefined ? null : Number(digits);
+}
+
+export function operatorLogKey(at: Temporal.Instant, correlationId: string): string {
+  const [date, time] = at.toString({ fractionalSecondDigits: 3 }).split('T') as [string, string];
+  return `audit-anchors/operator-log/${date}/${time.replace(/[:.Z]/g, '')}-${correlationId}`;
 }
 
 export function encodeVerified({ marketId, epoch, chainSeq, at }: VerifiedChain): string {

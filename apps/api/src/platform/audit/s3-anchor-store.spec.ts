@@ -9,7 +9,13 @@ import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
 import { mockClient } from 'aws-sdk-client-mock';
 import { TEST_MARKETS, testMarketId } from '../../../test/support/test-config';
-import { anchorKey, encodeAnchor, type AnchorKind } from './anchor-object';
+import {
+  anchorKey,
+  genesisKey,
+  operatorLogKey,
+  encodeAnchor,
+  type AnchorKind,
+} from './anchor-object';
 import type { ChainAnchor } from './anchor-sink';
 import { chainHashText } from './audit-hash';
 import { S3AnchorSink, S3AnchorSource, type AnchorReadLimits } from './s3-anchor-store';
@@ -256,6 +262,54 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
     });
   });
 
+  describe('the genesis of an epoch', () => {
+    const key = `audit-anchors/${code}/genesis/2`;
+
+    it('is written once under its own key, and again only with the same text', async () => {
+      await sink.genesis(marketId, 2, '{"epoch":2}');
+      await sink.genesis(marketId, 2, '{"epoch":2}');
+      expect(bucket.versions.map((version) => [version.key, version.body])).toEqual([
+        [key, '{"epoch":2}'],
+      ]);
+      await expect(sink.genesis(marketId, 2, '{"epoch":"2"}')).rejects.toMatchObject({
+        name: 'AnchorConflictError',
+      });
+    });
+
+    it('is read back with every version of it, by epoch', async () => {
+      await sink.genesis(marketId, 2, 'second');
+      await sink.genesis(marketId, 3, 'third');
+      bucket.add(genesisKey(marketId, 3), 'planted');
+      // Far past the size of one: never fetched.
+      bucket.add(genesisKey(marketId, 4), 'x'.repeat(5_000));
+      const { byEpoch, stray } = await source.geneses(marketId).catch(() => {
+        throw new Error('unreadable');
+      });
+      expect(stray).toBe(true); // Pages of two: more than one page is not an operator's.
+      expect(byEpoch.get(2)).toEqual({ texts: ['second'], damaged: false });
+
+      const all = await sourceWith({ pageSize: 50 }).geneses(marketId);
+      expect(all.stray).toBe(false);
+      expect([...all.byEpoch.get(3)!.texts].sort()).toEqual(['planted', 'third']);
+      expect(all.byEpoch.get(4)).toEqual({ texts: [], damaged: true });
+      expect(bucket.gets).not.toContain(genesisKey(marketId, 4));
+    });
+
+    it('is a stray under any other name, and unreadable when the store does not answer', async () => {
+      bucket.add(`${key}/x`, 'planted');
+      await expect(source.geneses(marketId)).resolves.toMatchObject({ stray: true });
+      mock.on(ListObjectVersionsCommand).rejects(refusal('AccessDenied', 403));
+      await expect(source.geneses(marketId)).rejects.toMatchObject({ reason: 'AccessDenied' });
+    });
+  });
+
+  it('writes a line of the operator log only under a key nobody took', async () => {
+    const logKey = operatorLogKey(NOW, '01990000-0000-7000-8000-000000000001');
+    await sink.line(logKey, 'one');
+    await expect(sink.line(logKey, 'one')).rejects.toMatchObject({ name: 'AnchorConflictError' });
+    expect(bucket.versions).toHaveLength(1);
+  });
+
   describe('reads', () => {
     it('every version of every anchor of the epoch, over all pages', async () => {
       for (const seq of [1n, 5n, 9n]) store('checkpoint', anchorAt(seq));
@@ -264,7 +318,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       store('heartbeat', anchorAt(9n));
       store('heartbeat', anchorAt(7n, { at: NOW.subtract({ hours: 24 * 300 }) }));
 
-      const { anchors } = await source.anchors(marketId, 1, 'all');
+      const { anchors } = await source.anchors(marketId, { number: 1, newest: 1 }, 'all');
 
       expect(anchors).toEqual([
         { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
@@ -279,7 +333,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const other = testMarketId(code === 'AU' ? 'ZZ' : 'AU');
       store('checkpoint', anchorAt(1n, { marketId: other }));
       store('heartbeat', anchorAt(1n, { marketId: other }));
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [],
         missing: null,
       });
@@ -293,7 +347,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       store('heartbeat', anchorAt(35n, { at: daysAgo(1) }));
       store('heartbeat', anchorAt(40n));
 
-      const { anchors } = await source.anchors(marketId, 1, 'recent');
+      const { anchors } = await source.anchors(marketId, { number: 1, newest: 1 }, 'recent');
 
       expect(anchors.map((a) => a.chainSeq)).toEqual([25n, 30n, 35n, 40n]);
       expect(bucket.gets.some((key) => /0(10|20)$|10-05$/.test(key))).toBe(false);
@@ -302,7 +356,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
     it('for the hourly check: every checkpoint when no recent heartbeat of the epoch exists', async () => {
       store('checkpoint', anchorAt(1n));
       store('heartbeat', anchorAt(1n, { at: NOW.subtract({ hours: 24 * 9 }) }));
-      const { anchors } = await source.anchors(marketId, 1, 'recent');
+      const { anchors } = await source.anchors(marketId, { number: 1, newest: 1 }, 'recent');
       expect(anchors.map((a) => a.chainSeq)).toEqual([1n]);
     });
 
@@ -315,7 +369,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const large = `audit-anchors/${code}/1/note`;
       bucket.add(large, 'x'.repeat(2000));
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [
           { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
           { chainSeq: 2n, versions: [hashOf(2)], damaged: true },
@@ -334,7 +388,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const tomorrow = anchorAt(4n, { at: NOW.add({ hours: 24 }) });
       bucket.add(anchorKey('heartbeat', tomorrow), encodeAnchor('heartbeat', tomorrow), NOW);
 
-      await expect(source.anchors(marketId, 1, 'recent')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'recent')).resolves.toEqual({
         anchors: [
           { chainSeq: 4n, versions: [hashOf(4)], damaged: false },
           { chainSeq: null, versions: [], damaged: true },
@@ -348,7 +402,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       const archived = anchorKey('checkpoint', anchorAt(2n));
       bucket.refuses.set(archived, refusal('InvalidObjectState', 403));
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [
           { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
           { chainSeq: 2n, versions: [], damaged: true },
@@ -362,7 +416,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       for (const seq of [1n, 2n, 3n]) store('checkpoint', anchorAt(seq));
       bucket.refuses.set(anchorKey('checkpoint', anchorAt(2n)), refusal('SlowDown', 503));
 
-      const reading = await source.anchors(marketId, 1, 'all');
+      const reading = await source.anchors(marketId, { number: 1, newest: 1 }, 'all');
       expect(reading.missing).toBe('SlowDown');
       expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 3n]);
     });
@@ -379,7 +433,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         bucket.add(`audit-anchors/${code}/heartbeat/z${index}`, 'junk');
       }
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [
           { chainSeq: 1n, versions: [hashOf(1)], damaged: false },
           { chainSeq: null, versions: [], damaged: true },
@@ -396,7 +450,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       }
       bucket.add(anchorKey('checkpoint', anchorAt(3n)), 'x'.repeat(2000));
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [{ chainSeq: 3n, versions: [], damaged: true }],
         missing: 'AccessDenied',
       });
@@ -415,7 +469,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         return gives(key);
       };
 
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [{ chainSeq: 2n, versions: [hashOf(2)], damaged: false }],
         missing: 'AccessDenied',
       });
@@ -429,7 +483,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
         bucket.refuses.set(anchorKey('checkpoint', anchorAt(seq)), refusal(reason, status));
       }
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [],
         missing: reason,
       });
@@ -441,7 +495,11 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       store('heartbeat', anchorAt(2n));
       bucket.stalls.add(anchorKey('heartbeat', anchorAt(2n)));
 
-      const reading = await sourceWith({ requestMs: 20 }).anchors(marketId, 1, 'all');
+      const reading = await sourceWith({ requestMs: 20 }).anchors(
+        marketId,
+        { number: 1, newest: 1 },
+        'all',
+      );
 
       expect(reading.missing).toBe('TimeoutError');
       expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 2n]);
@@ -451,7 +509,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       for (let seq = 1n; seq <= 60n; seq += 1n) {
         store('checkpoint', anchorAt(seq, { chainHash: hashOf(1) }));
       }
-      await source.anchors(marketId, 1, 'all');
+      await source.anchors(marketId, { number: 1, newest: 1 }, 'all');
       expect(bucket.gets[0]).toBe(anchorKey('checkpoint', anchorAt(60n)));
       expect(bucket.gets).toHaveLength(60);
     });
@@ -466,7 +524,11 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
           bucket.add(`audit-anchors/${code}/heartbeat/2026-10-07x${index}`, 'junk');
         }
 
-        const reading = await sourceWith({ recentVersions: 6 }).anchors(marketId, 1, 'recent');
+        const reading = await sourceWith({ recentVersions: 6 }).anchors(
+          marketId,
+          { number: 1, newest: 1 },
+          'recent',
+        );
 
         expect(reading.missing).toBe('TooManyRecentAnchors');
         expect(reading.anchors[0]).toEqual({ chainSeq: 5n, versions: [hashOf(5)], damaged: true });
@@ -480,14 +542,14 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         const seen = new Set<bigint | null>();
         // The heartbeat, the checkpoint beside it and two pages more; then the time ends.
         bucket.readsUntilStall = 6;
-        const first = await slow.anchors(marketId, 1, 'all');
+        const first = await slow.anchors(marketId, { number: 1, newest: 1 }, 'all');
         expect(first.missing).toBe('ReadingContinues');
         for (const anchor of first.anchors) seen.add(anchor.chainSeq);
         expect(seen).toEqual(new Set([1n, 2n, 3n, 4n, 12n]));
 
         bucket.readsUntilStall = Infinity;
         bucket.gets.length = 0;
-        const second = await slow.anchors(marketId, 1, 'all');
+        const second = await slow.anchors(marketId, { number: 1, newest: 1 }, 'all');
 
         expect(second.missing).toBeNull();
         for (const anchor of second.anchors) seen.add(anchor.chainSeq);
@@ -495,7 +557,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         expect(bucket.gets).not.toContain(anchorKey('checkpoint', anchorAt(1n)));
 
         // The next round starts at the first anchor again.
-        const third = await slow.anchors(marketId, 1, 'all');
+        const third = await slow.anchors(marketId, { number: 1, newest: 1 }, 'all');
         expect(third.anchors).toHaveLength(12);
       });
 
@@ -505,20 +567,24 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         bucket.refuses.set(failing, refusal('SlowDown', 503));
         const slow = sourceWith({ readMs: 50, recentVersions: 2 });
         bucket.readsUntilStall = 6;
-        await slow.anchors(marketId, 1, 'all');
+        await slow.anchors(marketId, { number: 1, newest: 1 }, 'all');
 
         bucket.readsUntilStall = Infinity;
         bucket.refuses.clear();
-        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({
+        await expect(
+          slow.anchors(marketId, { number: 1, newest: 1 }, 'all'),
+        ).resolves.toMatchObject({
           missing: 'SlowDown',
         });
-        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({ missing: null });
+        await expect(
+          slow.anchors(marketId, { number: 1, newest: 1 }, 'all'),
+        ).resolves.toMatchObject({ missing: null });
       });
     });
 
     it('names a listing that was cut short', async () => {
       mock.on(ListObjectVersionsCommand).resolves({ IsTruncated: true });
-      await expect(source.anchors(marketId, 1, 'all')).resolves.toEqual({
+      await expect(source.anchors(marketId, { number: 1, newest: 1 }, 'all')).resolves.toEqual({
         anchors: [],
         missing: 'IncompleteListing',
       });

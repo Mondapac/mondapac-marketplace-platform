@@ -11,7 +11,7 @@ import {
 } from '@aws-sdk/client-s3';
 import { Temporal } from '@mondapac/shared-kernel';
 import { FixedClock } from '@mondapac/shared-kernel/testing';
-import { anchorKey, encodeAnchor } from '../../src/platform/audit/anchor-object';
+import { anchorKey, encodeAnchor, genesisKey } from '../../src/platform/audit/anchor-object';
 import type { ChainAnchor } from '../../src/platform/audit/anchor-sink';
 import { chainHashText } from '../../src/platform/audit/audit-hash';
 import { S3AnchorSink, S3AnchorSource } from '../../src/platform/audit/s3-anchor-store';
@@ -113,6 +113,26 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
     await expect(versionsOf(anchorKey('heartbeat', anchorAt(6n)))).resolves.toHaveLength(1);
   });
 
+  it('keeps the start of an epoch once, and shows what else lies there', async () => {
+    const text = JSON.stringify({ epoch: 2, marketId });
+    await sink.genesis(marketId, 2, text);
+    await sink.genesis(marketId, 2, text);
+    await expect(sink.genesis(marketId, 2, `${text} `)).rejects.toMatchObject({
+      name: 'AnchorConflictError',
+    });
+    await expect(versionsOf(genesisKey(marketId, 2))).resolves.toHaveLength(1);
+    const { byEpoch, stray } = await source.geneses(marketId);
+    expect([...byEpoch]).toEqual([[2, { texts: [text], damaged: false }]]);
+    expect(stray).toBe(false);
+  });
+
+  it('writes a line of the operator log once, and never over another', async () => {
+    const key = `audit-anchors/operator-log/2026-12-31/${code}`;
+    await sink.line(key, 'one');
+    await expect(sink.line(key, 'two')).rejects.toMatchObject({ name: 'AnchorConflictError' });
+    await expect(versionsOf(key)).resolves.toHaveLength(1);
+  });
+
   it('gives each credential its own rights only', async () => {
     const key = anchorKey('checkpoint', anchorAt(1n));
     const [version] = await versionsOf(key);
@@ -147,7 +167,7 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
       new DeleteObjectCommand({ Bucket: BUCKET, Key: anchorKey('checkpoint', anchorAt(3n)) }),
     );
 
-    const reading = await source.anchors(marketId, 1, 'all');
+    const reading = await source.anchors(marketId, { number: 1, newest: 1 }, 'all');
     expect(reading.missing).toBeNull();
     const anchors = new Map(reading.anchors.map((anchor) => [anchor.chainSeq, anchor]));
 
@@ -166,7 +186,11 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
       await Promise.all(seqs.slice(index, index + 50).map((seq) => large.checkpoint(at(seq))));
     }
 
-    const { anchors, missing } = await sourceOf(LARGE_BUCKET).anchors(marketId, 1, 'recent');
+    const { anchors, missing } = await sourceOf(LARGE_BUCKET).anchors(
+      marketId,
+      { number: 1, newest: 1 },
+      'recent',
+    );
 
     expect(missing).toBeNull();
     expect(anchors.map((anchor) => anchor.chainSeq)).toEqual(seqs.slice(1));

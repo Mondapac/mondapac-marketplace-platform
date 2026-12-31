@@ -86,6 +86,8 @@ describe('the results of the audit check', () => {
             outsideCopy: 'not-set-up',
             anchorsRead: 0,
             newestAnchor: null,
+            proven: null,
+            closedEpochs: [],
             complete: true,
             ...answer,
           };

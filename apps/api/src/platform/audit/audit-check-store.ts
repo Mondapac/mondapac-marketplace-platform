@@ -52,10 +52,11 @@ export interface AuditFindingClearance {
   readonly codes: readonly AuditAlertCode[];
   readonly notSeenSince: Temporal.Instant;
   /**
-   * The head a full check walked to (null: an empty chain): a finding with a position above it is
-   * left open. Absent for the conditions, which have no position.
+   * The epoch a full check found current and the head it walked to (null: an empty chain). A finding
+   * above it is left open; one of an older epoch was looked for as well, as far as that epoch
+   * counts. Absent for the conditions, which have no position.
    */
-  readonly upTo?: bigint | null;
+  readonly upTo?: { readonly epoch: number; readonly chainSeq: bigint | null };
 }
 
 /**

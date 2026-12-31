@@ -1,0 +1,393 @@
+import { err, ok } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { UnitOfWork } from '../unit-of-work/unit-of-work';
+import type { AnchorSink, AnchorSource, StoredGeneses } from './anchor-sink';
+import type { AuditAlertCode } from './audit-alerts';
+import {
+  chainEpochs,
+  currentEpoch,
+  genesisText,
+  MAX_EPOCH,
+  type ChainEpoch,
+  type EpochGenesis,
+  type EpochReason,
+  type OpenedEpoch,
+} from './audit-chain-epochs';
+import { MAX_FINDINGS_PER_CODE } from './audit-chain-policy';
+import type { AuditChainStore, SealKey } from './audit-chain-store';
+import { AuditEpochOpenedAudit } from './audit-epoch-action';
+import type { AuditFindingEvents } from './audit-finding-events';
+import { sameHash } from './audit-hash';
+import type { AuditVerifier, ProvenSeal, VerifyReport } from './audit-verifier';
+import type { AuditWriter } from './audit-writer';
+
+/**
+ * How often a full check may continue the reading of the outside copy (3 minutes at a time). Seven
+ * years of anchors are about 65,000 objects, read well within this.
+ */
+const MAX_READINGS = 60;
+/** Epoch numbers tried when the outside copy already holds anchors under one. */
+const MAX_NUMBERS_TRIED = 20;
+
+/** Why no epoch was opened. Nothing was changed. */
+export type EpochRefusal =
+  /** The outside copy is not set up: nothing shows which seal is still genuine. */
+  | 'no-outside-copy'
+  /** The full check did not end, or the outside copy was not read to its end. */
+  | 'check-incomplete'
+  /** The current epoch is not the one that was copied outside: a forged row, or a copy never sent. */
+  | 'epoch-not-copied'
+  /** The outside copy is ahead of this database: the reason must say so (`restore`, `rows-lost`). */
+  | 'outside-is-ahead'
+  /** The check found nothing, so there is nothing to recover from. */
+  | 'nothing-found'
+  /** No seal is both intact and copied outside. */
+  | 'no-anchored-seal'
+  /** The chain does not hold the seal that the backup's manifest names. */
+  | 'backup-mismatch'
+  | 'no-free-number'
+  /** The chain changed meanwhile: run it again. */
+  | 'chain-changed';
+
+/** A chain head that a backup's manifest names. */
+export interface KnownHead {
+  readonly epoch: number;
+  readonly chainSeq: bigint;
+  readonly chainHash: Uint8Array;
+}
+
+export interface EpochRequest {
+  readonly reason: EpochReason;
+  /** After a restore: the head in the manifest of the backup. */
+  readonly backupHead: KnownHead | null;
+}
+
+/** Sealed rows that the outside copy or the backup knows and this database does not hold. */
+export interface LostSeals {
+  readonly epoch: number;
+  /** The last position here; 0 when this database never had the epoch. */
+  readonly heldTo: bigint;
+  readonly knownTo: bigint;
+}
+
+export interface OpenedReport {
+  readonly epoch: number;
+  readonly genesis: EpochGenesis;
+  readonly lost: readonly LostSeals[];
+  readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
+  /** Null when the genesis was copied outside; else the kind of error. */
+  readonly notCopied: string | null;
+}
+
+/** What the full check says, over all parts of the reading of the outside copy. */
+interface Checked {
+  readonly report: VerifyReport;
+  readonly proven: ProvenSeal | null;
+  readonly newestAnchor: bigint | null;
+  readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
+  /** Epochs whose genesis is not what the outside copy says. */
+  readonly mismatched: ReadonlySet<number | null>;
+}
+
+/**
+ * Opens a new epoch of a Market's audit chain (docs/design/domain/platform-audit.md 9.1). It never
+ * repairs: the broken part stays as evidence, and the chain goes on from the last seal that is both
+ * intact and vouched for by the copy outside the server, never from what the database says alone.
+ * Only the operator's database login may insert an epoch.
+ */
+export class AuditRecovery {
+  constructor(
+    private readonly unitOfWork: UnitOfWork,
+    private readonly store: AuditChainStore,
+    private readonly verifier: AuditVerifier,
+    private readonly sink: AnchorSink,
+    private readonly source: AnchorSource | null,
+    private readonly writer: AuditWriter,
+    private readonly events: AuditFindingEvents,
+    private readonly clock: Clock,
+  ) {}
+
+  async open(
+    context: CallContext,
+    { reason, backupHead }: EpochRequest,
+  ): Promise<Result<OpenedReport, EpochRefusal>> {
+    const { market } = context;
+    const { source } = this;
+    if (source === null) return err('no-outside-copy');
+    const checked = await this.check(context);
+    if (checked === null) return err('check-incomplete');
+
+    let geneses: StoredGeneses;
+    try {
+      geneses = await source.geneses(market.marketId);
+    } catch {
+      return err('check-incomplete');
+    }
+    const epochs = chainEpochs(await this.read(market, () => this.store.openedEpochs(market)));
+    const current = currentEpoch(epochs);
+    if (current.number !== checked.report.epoch) return err('chain-changed');
+    if (checked.mismatched.has(current.number)) return err('epoch-not-copied');
+
+    const head = checked.report.pinnedHead ?? 0n;
+    const lost: LostSeals[] = [];
+    if (checked.newestAnchor !== null && checked.newestAnchor > head) {
+      lost.push({ epoch: current.number, heldTo: head, knownTo: checked.newestAnchor });
+    }
+    const opened = [...geneses.byEpoch.keys()].sort((a, b) => a - b);
+    for (const number of opened.filter((epoch) => epoch > current.number)) {
+      const known = await this.newestAnchor(source, market, number);
+      if (known === null) return err('check-incomplete');
+      lost.push({ epoch: number, heldTo: 0n, knownTo: known });
+    }
+    if (lost.length > 0 && reason !== 'restore' && reason !== 'rows-lost')
+      return err('outside-is-ahead');
+    const found = Object.keys(checked.findingTotals).length > 0;
+    if (!found && reason !== 'restore' && reason !== 'operator-error') return err('nothing-found');
+
+    if (backupHead !== null) {
+      const missing = await this.compare(market, epochs, head, backupHead);
+      if (!missing.ok) return missing;
+      if (missing.value !== null && !lost.some(({ epoch }) => epoch === backupHead.epoch)) {
+        lost.push(missing.value);
+      }
+    }
+
+    const from = genesisFrom(current, checked.proven);
+    if (from === null) return err('no-anchored-seal');
+    const number = await this.freeNumber(source, market, current.number, opened);
+    if (!number.ok) return number;
+
+    const row: OpenedEpoch = {
+      epoch: number.value,
+      reason,
+      genesis: from.genesis,
+      start: from.start,
+      openedAt: this.clock.now(),
+      correlationId: context.correlationId,
+    };
+    const total = Object.values(checked.findingTotals).reduce((sum, count) => sum + count, 0);
+    const inserted = await this.insert(context, row, reason, current, total);
+    if (!inserted.ok) return inserted;
+    return ok({
+      epoch: row.epoch,
+      genesis: row.genesis,
+      lost,
+      findingTotals: checked.findingTotals,
+      notCopied: await this.copy(market, row),
+    });
+  }
+
+  /**
+   * Copies the genesis of an epoch outside when that failed as it was opened. The operator names the
+   * correlation id from the operator log, so a row that somebody forged is not vouched for.
+   */
+  async copyEpoch(
+    context: CallContext,
+    epoch: number,
+    correlationId: string,
+  ): Promise<Result<{ readonly notCopied: string | null }, 'no-outside-copy' | 'no-such-epoch'>> {
+    const { market } = context;
+    if (this.source === null) return err('no-outside-copy');
+    const rows = await this.read(market, () => this.store.openedEpochs(market));
+    const row = rows.find((opened) => opened.epoch === epoch);
+    if (row?.correlationId !== correlationId) return err('no-such-epoch');
+    return ok({ notCopied: await this.copy(market, row) });
+  }
+
+  private async copy(market: MarketContext, row: OpenedEpoch): Promise<string | null> {
+    try {
+      await this.sink.genesis(market.marketId, row.epoch, genesisText(market.marketId, row));
+      return null;
+    } catch (error) {
+      return error instanceof Error ? error.name : 'Unknown';
+    }
+  }
+
+  /** Full checks until the outside copy was read to its end; null when that does not happen. */
+  private async check(context: CallContext): Promise<Checked | null> {
+    let proven: ProvenSeal | null = null;
+    let newestAnchor: bigint | null = null;
+    const totals: Partial<Record<AuditAlertCode, number>> = {};
+    const mismatched = new Set<number | null>();
+    for (let reading = 0; reading < MAX_READINGS; reading += 1) {
+      const report = await this.verifier.verify(context, 'full');
+      if (report.proven !== null && report.proven.chainSeq > (proven?.chainSeq ?? 0n)) {
+        proven = report.proven;
+      }
+      if (report.newestAnchor !== null && report.newestAnchor > (newestAnchor ?? 0n)) {
+        newestAnchor = report.newestAnchor;
+      }
+      // The same finding is met in every part, so the largest count and not the sum.
+      for (const [code, count] of Object.entries(report.findingTotals) as [
+        AuditAlertCode,
+        number,
+      ][]) {
+        totals[code] = Math.max(totals[code] ?? 0, count);
+      }
+      for (const finding of report.findings) {
+        if (finding.code === 'audit.epoch.mismatch') mismatched.add(finding.epoch);
+      }
+      // So many that they are not all listed: the current epoch may be one of the others.
+      if ((totals['audit.epoch.mismatch'] ?? 0) > MAX_FINDINGS_PER_CODE) {
+        mismatched.add(report.epoch);
+      }
+      // A chain that was never anchored is read to its end all the same.
+      if (report.complete || report.anchorsMissing === 'NoAnchors') {
+        return { report, proven, newestAnchor, findingTotals: totals, mismatched };
+      }
+      if (report.anchorsMissing !== 'ReadingContinues') return null;
+    }
+    return null;
+  }
+
+  /** The highest position anchored under `epoch`, 0 without one; null when it cannot be read. */
+  private async newestAnchor(
+    source: AnchorSource,
+    market: MarketContext,
+    epoch: number,
+  ): Promise<bigint | null> {
+    try {
+      const reading = await source.anchors(
+        market.marketId,
+        { number: epoch, newest: epoch },
+        'recent',
+      );
+      if (reading.missing !== null) return null;
+      return reading.anchors.reduce(
+        (newest, { chainSeq }) => (chainSeq !== null && chainSeq > newest ? chainSeq : newest),
+        0n,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  /** The seals the backup had and this database does not; an error when it holds another seal. */
+  private async compare(
+    market: MarketContext,
+    epochs: readonly ChainEpoch[],
+    head: bigint,
+    known: KnownHead,
+  ): Promise<Result<LostSeals | null, EpochRefusal>> {
+    const current = currentEpoch(epochs);
+    const lost = { epoch: known.epoch, knownTo: known.chainSeq };
+    if (known.epoch > current.number) return ok({ ...lost, heldTo: 0n });
+    if (known.epoch === current.number && known.chainSeq > head) {
+      return ok({ ...lost, heldTo: head });
+    }
+    // Position 0 is the genesis of an epoch in which nothing was sealed yet.
+    if (known.chainSeq === 0n) {
+      const epoch = epochs.find(({ number }) => number === known.epoch);
+      return epoch !== undefined && sameHash(epoch.prev, known.chainHash)
+        ? ok(null)
+        : err('backup-mismatch');
+    }
+    const [stored] = await this.read(market, () =>
+      this.store.sealsBetween(market, known.epoch, known.chainSeq, known.chainSeq, 1),
+    );
+    return stored !== undefined && sameHash(stored.seal.chainHash, known.chainHash)
+      ? ok(null)
+      : err('backup-mismatch');
+  }
+
+  /**
+   * A number above every one that was ever used, here or outside: after a restore the outside copy
+   * holds epochs this database never had. One planted at the end of the range is stepped around.
+   */
+  private async freeNumber(
+    source: AnchorSource,
+    market: MarketContext,
+    current: number,
+    openedOutside: readonly number[],
+  ): Promise<Result<number, EpochRefusal>> {
+    const usedHere = await this.read(market, () =>
+      this.store.highestEpochUsed(market, MAX_EPOCH + 1),
+    );
+    const outside = openedOutside.filter((epoch) => epoch <= MAX_EPOCH);
+    const highest = Math.max(current, usedHere, ...outside);
+    let number = (highest < MAX_EPOCH ? highest : current) + 1;
+    for (let tried = 0; tried < MAX_NUMBERS_TRIED && number <= MAX_EPOCH; tried += 1, number += 1) {
+      if (outside.includes(number)) continue;
+      const anchored = await this.newestAnchor(source, market, number);
+      if (anchored === null) return err('check-incomplete');
+      if (anchored === 0n) return ok(number);
+    }
+    return err('no-free-number');
+  }
+
+  /** The epoch, its genesis checkpoint, the audit row and the security event, or none of them. */
+  private insert(
+    context: CallContext,
+    row: OpenedEpoch,
+    reason: EpochReason,
+    current: ChainEpoch,
+    findings: number,
+  ): Promise<Result<void, EpochRefusal>> {
+    const { market } = context;
+    const { epoch, genesis, openedAt } = row;
+    return this.unitOfWork.run<void, EpochRefusal>(market, async () => {
+      const now = currentEpoch(chainEpochs(await this.store.openedEpochs(market)));
+      if (now.number !== current.number) return err('chain-changed');
+      if (genesis.chainSeq > 0n) {
+        const [stored] = await this.store.sealsBetween(
+          market,
+          genesis.epoch,
+          genesis.chainSeq,
+          genesis.chainSeq,
+          1,
+        );
+        if (stored === undefined || !sameHash(stored.seal.chainHash, genesis.chainHash)) {
+          return err('chain-changed');
+        }
+      }
+      if (!(await this.store.insertEpoch(market, row))) return err('chain-changed');
+      await this.store.insertCheckpoint(market, {
+        epoch,
+        chainSeq: 0n,
+        chainHash: genesis.chainHash,
+        hashVersion: genesis.hashVersion,
+        createdAt: openedAt,
+      });
+      await this.writer.record(
+        context,
+        AuditEpochOpenedAudit.entry('market', {
+          after: {
+            epoch,
+            reason,
+            genesisEpoch: genesis.epoch,
+            genesisPosition: Number(genesis.chainSeq),
+            findings,
+          },
+        }),
+      );
+      await this.events.record(context, { code: 'epoch-opened', severity: 's2', count: 1 });
+      return ok(undefined);
+    });
+  }
+
+  private read<T>(market: MarketContext, work: () => Promise<T>): Promise<T> {
+    return this.unitOfWork
+      .run<T, never>(market, async () => ok(await work()), { readOnly: true })
+      .then((result) => {
+        if (!result.ok) throw new Error('unreachable: a read never declines');
+        return result.value;
+      });
+  }
+}
+
+/**
+ * Where the new epoch starts: the last proven seal, or the start of the current epoch when that has
+ * a genesis of its own, which the outside copy also holds.
+ */
+function genesisFrom(
+  current: ChainEpoch,
+  proven: ProvenSeal | null,
+): { readonly genesis: EpochGenesis; readonly start: SealKey } | null {
+  if (proven !== null) {
+    const { chainSeq, chainHash, hashVersion, start } = proven;
+    return { genesis: { epoch: current.number, chainSeq, chainHash, hashVersion }, start };
+  }
+  if (current.start === null) return null;
+  const { number: epoch, prev: chainHash, hashVersion, start } = current;
+  return { genesis: { epoch, chainSeq: 0n, chainHash, hashVersion }, start };
+}

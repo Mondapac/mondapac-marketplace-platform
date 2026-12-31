@@ -144,11 +144,12 @@ describe('the monitor of the outside copy', () => {
 });
 
 describe('the keys of the outside copy on the server', () => {
-  it('reach the worker only', () => {
+  it('reach the worker and the operator commands only', () => {
     const compose = read('docker-compose.prod.yml');
-    const worker = compose.slice(compose.indexOf('\n  worker:'), compose.indexOf('\n  proxy:'));
+    const from = (service: string) => compose.indexOf(`\n  ${service}:`);
     const names = /AUDIT_ANCHOR_\w+:/g;
-    expect(worker.match(names)).toHaveLength(6);
-    expect(compose.match(names)).toHaveLength(6);
+    expect(compose.slice(from('worker'), from('operator')).match(names)).toHaveLength(6);
+    expect(compose.slice(from('operator'), from('proxy')).match(names)).toHaveLength(6);
+    expect(compose.match(names)).toHaveLength(12);
   });
 });

@@ -56,6 +56,7 @@ describe('loadAppConfig', () => {
       mailSes: null,
       objectStore: null,
       auditAnchor: null,
+      operatorLogToStderr: true,
       keyWrapper: { driver: 'local' },
       connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
@@ -1312,9 +1313,34 @@ describe('loadAppConfig', () => {
       const env = { HOSTED_MARKETS: 'AU', APP_ROLE: role };
       for (const [name, value] of Object.entries(anchor)) {
         expect(() => loadAppConfig({ ...env, [name]: value })).toThrow(
-          `${name}: only the worker may have it`,
+          `${name}: only the worker and the operator commands may have it`,
         );
       }
+    });
+
+    it('is read by the operator commands, and then holds their log', () => {
+      const operator = { ...worker, ...anchor, APP_ROLE: 'operator' };
+      expect(loadAppConfig(operator).auditAnchor).toEqual(
+        loadAppConfig({ ...worker, ...anchor }).auditAnchor,
+      );
+      expect(() => loadAppConfig({ ...operator, OPERATOR_LOG: 'stderr' })).toThrow(
+        'OPERATOR_LOG: must be unset with AUDIT_ANCHOR_BUCKET',
+      );
+    });
+
+    it('prints the operator log on a server only when OPERATOR_LOG says so', () => {
+      const server = {
+        HOSTED_MARKETS: 'AU',
+        APP_ROLE: 'operator',
+        NODE_ENV: 'production',
+        CLAMD_HOST: 'clamav',
+        STACK_SECRET,
+        ...PRODUCTION_REDIS,
+      };
+      expect(loadAppConfig(server).operatorLogToStderr).toBe(false);
+      expect(loadAppConfig({ ...server, OPERATOR_LOG: 'stderr' }).operatorLogToStderr).toBe(true);
+      expect(loadAppConfig({ ...server, ...anchor }).operatorLogToStderr).toBe(false);
+      expect(() => loadAppConfig({ ...server, OPERATOR_LOG: 'file' })).toThrow(/OPERATOR_LOG/);
     });
 
     it.each(Object.keys(anchor))('is refused without %s', (name) => {
@@ -1387,7 +1413,7 @@ describe('loadAppConfig', () => {
       } catch (error) {
         expect(error).toBeInstanceOf(InvalidConfigError);
         expect((error as InvalidConfigError).issues).toEqual([
-          'APP_ROLE: APP_ROLE is required and must be "api", "worker" or "photo-worker"; there is no default',
+          'APP_ROLE: APP_ROLE is required and must be "api", "worker", "photo-worker" or "operator"; there is no default',
         ]);
       }
     },
@@ -1621,21 +1647,24 @@ describe('loadAppConfig', () => {
     },
   );
 
-  it("refuses the worker's login beside its own URL, without printing it", () => {
-    expect.assertions(2);
-    try {
-      loadAppConfig({
-        NODE_ENV: 'development',
-        HOSTED_MARKETS: 'AU',
-        WORKER_DATABASE_URL: 'postgresql://mondapac_worker_login:secret@localhost:5432/mondapac',
-      });
-    } catch (error) {
-      expect((error as InvalidConfigError).issues).toContainEqual(
-        expect.stringMatching(/^WORKER_DATABASE_URL: must not be set/),
-      );
-      expect((error as Error).message).not.toContain('secret');
-    }
-  });
+  it.each(['WORKER_DATABASE_URL', 'OPERATOR_DATABASE_URL'])(
+    'refuses %s, the login of another process, without printing it',
+    (name) => {
+      expect.assertions(2);
+      try {
+        loadAppConfig({
+          NODE_ENV: 'development',
+          HOSTED_MARKETS: 'AU',
+          [name]: 'postgresql://somebody:secret@localhost:5432/mondapac',
+        });
+      } catch (error) {
+        expect((error as InvalidConfigError).issues).toContainEqual(
+          expect.stringMatching(new RegExp(`^${name}: must not be set`)),
+        );
+        expect((error as Error).message).not.toContain('secret');
+      }
+    },
+  );
 
   it('tells the operator how to start without MIGRATION_DATABASE_URL (BUG-002)', () => {
     expect.assertions(3);

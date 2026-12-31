@@ -2,8 +2,8 @@
  * Every privilege a migration grants, checked in (docs/design/data/platform.md 10.2 and 10.5
  * guard 1). `privileges.db-spec.ts` compares the catalogs of the migrated database with this
  * map; a migration that grants, revokes or adds a table changes this file in the same PR.
- * The grantees are the group role `mondapac_app` and, for the few extra rights of the worker, its
- * group `mondapac_worker`; the owner's own privileges are not listed.
+ * The grantees are the group role `mondapac_app` and, for the few extra rights of the worker and of the
+ * operator commands, their groups `mondapac_worker` and `mondapac_operator`; the owner's own privileges are not listed.
  */
 export interface ExpectedPrivileges {
   /** Schema-level privileges of `mondapac_app`, by schema. */
@@ -22,6 +22,8 @@ export interface ExpectedPrivileges {
    * The worker's group is a member of `mondapac_app`, so a right both have stands above, once.
    */
   readonly workerTables: Readonly<Record<string, readonly string[]>>;
+  /** The same for `mondapac_operator`, the group of the operator commands' login. */
+  readonly operatorTables: Readonly<Record<string, readonly string[]>>;
   /** The columns `mondapac_worker` alone may UPDATE, by table. */
   readonly workerColumnUpdate: Readonly<Record<string, readonly string[]>>;
   /**
@@ -80,6 +82,11 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'platform.audit_chain_checkpoint': ['INSERT'],
     'platform.audit_check_findings': ['INSERT'],
     'platform.audit_check_runs': ['INSERT'],
+  },
+  // docs/design/data/platform.md 11.13: only an operator opens an epoch, with its genesis checkpoint.
+  operatorTables: {
+    'platform.audit_chain_epochs': ['INSERT'],
+    'platform.audit_chain_checkpoint': ['INSERT'],
   },
   // docs/design/data/platform.md 11.16: the results of the audit check.
   // 11.16: the API asks for a check; only the worker says that a request was answered.
@@ -260,6 +267,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // docs/design/data/platform.md 11.6: only the worker inserts (`workerTables`).
     'platform.audit_log_seal': { table: ['SELECT'], columnUpdate: [] },
     'platform.audit_chain_checkpoint': { table: ['SELECT'], columnUpdate: [] },
+    'platform.audit_chain_epochs': { table: ['SELECT'], columnUpdate: [] },
     // 11.16: the worker writes the results (`workerTables`, `workerColumnUpdate`); the API only
     // asks for a check.
     'platform.audit_check_runs': { table: ['SELECT'], columnUpdate: [] },

@@ -7,8 +7,11 @@ import { APP_CONFIG } from '../config/config.module';
 import { PersistenceModule } from '../persistence/persistence.module';
 import { registerJobsFrom } from '../scheduler/job-registry';
 import { UNIT_OF_WORK, type UnitOfWork } from '../unit-of-work/unit-of-work';
-import { AuditActionCatalogue } from './audit-action-catalogue';
+import { AuditActionCatalogue, registerAuditActions } from './audit-action-catalogue';
 import { AUDIT_CHAIN_STORE, type AuditChainStore } from './audit-chain-store';
+import { AuditEpochOpenedAudit } from './audit-epoch-action';
+import { AuditRecovery } from './audit-recovery';
+import { AUDIT_WRITER, type AuditWriter } from './audit-writer';
 import { AuditCheckRecorder } from './audit-check-recorder';
 import { AuditCheckRunner } from './audit-check-runner';
 import { AUDIT_CHECK_STORE, type AuditCheckStore } from './audit-check-store';
@@ -38,6 +41,8 @@ import { AuditAnchors } from './audit-anchors';
     PersistenceModule.auditChainStore(),
     PersistenceModule.auditCheckStore(),
     PersistenceModule.auditFindingEvents(),
+    PersistenceModule.auditWriterFor('platform.audit'),
+    registerAuditActions('platform.audit', [AuditEpochOpenedAudit]),
     {
       provide: AuditCheckRecorder,
       inject: [UNIT_OF_WORK, AUDIT_CHECK_STORE, AUDIT_FINDING_EVENTS, CLOCK],
@@ -106,6 +111,30 @@ import { AuditAnchors } from './audit-anchors';
         ids: IdGenerator,
         clock: Clock,
       ) => new AuditCheckRunner(unitOfWork, store, recorder, events, verifier, anchors, ids, clock),
+    },
+    // For the operator commands only: not exported, so no module can open an epoch.
+    {
+      provide: AuditRecovery,
+      inject: [
+        UNIT_OF_WORK,
+        AUDIT_CHAIN_STORE,
+        AuditVerifier,
+        ANCHOR_SINK,
+        ANCHOR_SOURCE,
+        AUDIT_WRITER,
+        AUDIT_FINDING_EVENTS,
+        CLOCK,
+      ],
+      useFactory: (
+        unitOfWork: UnitOfWork,
+        store: AuditChainStore,
+        verifier: AuditVerifier,
+        sink: AnchorSink,
+        source: AnchorSource | null,
+        writer: AuditWriter,
+        events: AuditFindingEvents,
+        clock: Clock,
+      ) => new AuditRecovery(unitOfWork, store, verifier, sink, source, writer, events, clock),
     },
     registerJobsFrom(
       'platform',

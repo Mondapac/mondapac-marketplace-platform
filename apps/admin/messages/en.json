@@ -50366,6 +50366,11 @@
           "reversal-recorded": "Recorded the reversal of a transfer"
         }
       },
+      "platform": {
+        "audit": {
+          "epoch-opened": "Opened a new chain of the audit log"
+        }
+      },
       "pricing": {
         "cost": {
           "cleared": "Cleared the cost of an offer",
@@ -51511,6 +51516,11 @@
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
       },
+      "platform": {
+        "audit": {
+          "chain": "Chain of the audit log"
+        }
+      },
       "pricing": {
         "cost-series": "Offer cost",
         "offer": "Offer price",
@@ -51808,6 +51818,8 @@
       "from-revision": "From revision",
       "from-version-no": "From version",
       "funding": "Paid by",
+      "genesis-epoch": "Goes on from epoch",
+      "genesis-position": "Goes on from position",
       "gift-min-spend": "Minimum spend for the gift",
       "gift-product-id": "Gift product ID",
       "gift-units": "Gift quantity",

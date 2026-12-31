@@ -340,7 +340,8 @@ export class AuditCheckRunner {
         !report.totalsAtLeast.includes(code) &&
         (code !== 'audit.anchor.mismatch' || report.outsideCopy === 'read'),
     );
-    await this.store.clear(market, { codes, notSeenSince, upTo: report.pinnedHead }, at);
+    const upTo = { epoch: report.epoch, chainSeq: report.pinnedHead };
+    await this.store.clear(market, { codes, notSeenSince, upTo }, at);
   }
 
   private async unit<T>(

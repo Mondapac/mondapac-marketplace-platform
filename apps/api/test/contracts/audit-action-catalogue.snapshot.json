@@ -5477,6 +5477,20 @@
     }
   },
   {
+    "action": "platform.audit.epoch-opened",
+    "targetType": "platform.audit.chain",
+    "targetId": "enumOf(market)",
+    "actors": ["system"],
+    "before": null,
+    "after": {
+      "epoch": "integer",
+      "findings": "integer",
+      "genesisEpoch": "integer",
+      "genesisPosition": "integer",
+      "reason": "enumOf(broken-link|foreign-seal|watermark-future|operator-error|rows-lost|restore)"
+    }
+  },
+  {
     "action": "pricing.cost.cleared",
     "targetType": "pricing.cost-series",
     "targetId": "id",

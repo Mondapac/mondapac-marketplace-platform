@@ -138,6 +138,7 @@ function firstAdminInvitation() {
   const env = { ...process.env };
   delete env.MIGRATION_DATABASE_URL;
   delete env.WORKER_DATABASE_URL;
+  delete env.OPERATOR_DATABASE_URL;
   const run = spawnSync(
     process.execPath,
     [entry, 'first-admin', '--market', MARKET, '--email', ADMIN.email],
