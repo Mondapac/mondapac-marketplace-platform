@@ -276,6 +276,19 @@ export const DisputeOrderMismatch = defineSecurityEvent({
 });
 
 /**
+ * The bank gave the disputed money back to us for an order that was never confirmed: it ended when
+ * the dispute was lost, or still waits for its payment. We hold the buyer's money for nothing, so an
+ * admin gives it back in the Stripe Dashboard.
+ */
+export const DisputeMoneyWithoutOrder = defineSecurityEvent({
+  type: 'commission-payouts.dispute.money-without-order',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: { disputeId: eventField.id(), orderId: eventField.id() },
+});
+
+/**
  * A payout that needs a person (package 6d): a seller whose operating zone is missing or still a
  * draft (no payout is made, the Market's zone is never used instead), a payout waiting for an
  * admin's approval for a long time, a transfer payments refused for a reason only the platform can
@@ -339,6 +352,7 @@ export const MoneyCheckAlert = defineSecurityEvent({
       'buyer-payments',
       'refunds',
       'stripe-fees',
+      'disputes',
       'seller-ledger',
       'store-credit',
       'commission-rewards',
@@ -411,6 +425,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       TransferAlert,
       LiveCheckFailed,
       DisputeOrderMismatch,
+      DisputeMoneyWithoutOrder,
       PayoutAlert,
       PayoutFundingAlert,
       MoneyCheckAlert,

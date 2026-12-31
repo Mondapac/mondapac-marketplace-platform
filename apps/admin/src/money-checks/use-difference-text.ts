@@ -12,7 +12,7 @@ import {
   type DifferenceRow,
 } from './types.ts';
 
-const STRIPE_CHECKS = ['buyer-payments', 'refunds', 'seller-transfers', 'stripe-fees'];
+const STRIPE_CHECKS = ['buyer-payments', 'refunds', 'seller-transfers', 'stripe-fees', 'disputes'];
 const PAYOUT_KINDS = ['payout-state', 'payout-amount', 'payout-reversed'];
 
 /** The panel's words for a difference; a value this panel does not know yet reads as Unknown. */

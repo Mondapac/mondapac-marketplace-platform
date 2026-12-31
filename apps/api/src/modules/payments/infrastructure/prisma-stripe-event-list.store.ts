@@ -1,6 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext } from '@mondapac/shared-kernel';
-import type { PaymentsStripeEvent as Row, Prisma } from '../../../generated/prisma/client';
+import type { PaymentsStripeEvent, Prisma } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import { MAX_ATTEMPTS } from '../application/ports/stripe-event-inbox';
 import type {
@@ -14,6 +14,7 @@ import {
   type StripeEventCursor,
   type StripeEventFilter,
   type StripeEventRerun,
+  type StripeEventReview,
   type StripeEventSort,
   type StripeEventView,
 } from '../domain/stripe-event-list';
@@ -22,9 +23,13 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
+type Row = PaymentsStripeEvent & { readonly review: { readonly reviewedAt: Date } | null };
+const include = { review: { select: { reviewedAt: true } } } as const;
+
 type Where = Prisma.PaymentsStripeEventWhereInput;
 
 /**
+ * The refused card payments no admin has reviewed are few and found by the index of the view Refused.
  * The failed half reads the failed events or the recently processed ones, whichever are fewer. A failed one counts from when it was given up, so an
  * old event that is run again and fails again is here too. The dashboard's queue counts the same events.
  */
@@ -32,6 +37,13 @@ export const attentionWhere = ({ staleBefore, failedSince }: AttentionWindow): W
   OR: [
     { processedAt: null, receivedAt: { lt: toDate(staleBefore) } },
     { outcome: 'failed', processedAt: { gte: toDate(failedSince) } },
+    {
+      outcome: 'rejected',
+      review: { is: null },
+      OR: STRIPE_EVENT_TYPE_PREFIXES['card-payment'].map((prefix) => ({
+        type: { startsWith: prefix },
+      })),
+    },
   ],
 });
 
@@ -76,9 +88,10 @@ const toListed = (row: Row): ListedStripeEvent => ({
   nextAttemptAt: toInstant(row.nextAttemptAt),
   processedAt: row.processedAt === null ? null : toInstant(row.processedAt),
   outcome: row.outcome,
+  reviewedAt: row.review === null ? null : toInstant(row.review.reviewedAt),
 });
 
-/** {@link StripeEventListStore} on `payments.stripe_events` and `payments.stripe_event_reruns`. */
+/** {@link StripeEventListStore} on `payments.stripe_events`, `stripe_event_reruns` and `stripe_event_reviews`. */
 export class PrismaStripeEventListStore implements StripeEventListStore {
   constructor(private readonly prisma: PrismaService) {}
 
@@ -115,6 +128,7 @@ export class PrismaStripeEventListStore implements StripeEventListStore {
               ],
             },
       orderBy: [{ receivedAt: direction }, { eventId: direction }],
+      include,
       skip: offset,
       take: limit,
     });
@@ -142,6 +156,7 @@ export class PrismaStripeEventListStore implements StripeEventListStore {
     if (eventIds.length === 0) return [];
     const rows = await this.events(market).findMany({
       where: { marketId: market.marketId, eventId: { in: [...eventIds] } },
+      include,
     });
     return rows.map(toListed);
   }
@@ -190,5 +205,38 @@ export class PrismaStripeEventListStore implements StripeEventListStore {
       },
     });
     return true;
+  }
+
+  async reviewOf(market: MarketContext, eventId: string) {
+    const row = await this.prisma.tx(market).paymentsStripeEventReview.findUnique({
+      where: { marketId_eventId: { marketId: market.marketId, eventId } },
+    });
+    return row === null
+      ? null
+      : {
+          id: row.id as Id<'StripeEventReview'>,
+          eventId: row.eventId,
+          note: row.note,
+          reviewedBy: row.reviewedBy as Id<'Account'>,
+          reviewedAt: toInstant(row.reviewedAt),
+        };
+  }
+
+  async addReview(market: MarketContext, review: StripeEventReview) {
+    const { count } = await this.prisma.tx(market).paymentsStripeEventReview.createMany({
+      data: [
+        {
+          id: review.id,
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          eventId: review.eventId,
+          note: review.note,
+          reviewedBy: review.reviewedBy,
+          reviewedAt: toDate(review.reviewedAt),
+        },
+      ],
+      skipDuplicates: true,
+    });
+    return count === 1;
   }
 }

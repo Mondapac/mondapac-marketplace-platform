@@ -8,6 +8,7 @@ import type {
 } from '../../ordering';
 import type { FeeCharge } from '../domain/fee-charge';
 import {
+  judgeDispute,
   judgeFee,
   judgePayment,
   judgeRefund,
@@ -18,6 +19,7 @@ import {
   type MoneyCheckName,
   type RowSubject,
   type StripeChargeFact,
+  type StripeDisputeFact,
   type StripeFeeFact,
   type StripeRefundFact,
   type StripeTransferFact,
@@ -25,10 +27,11 @@ import {
 import { leaseExpired } from '../domain/transfer';
 import type { MoneyCheckDependencies } from './money-check-dependencies';
 import { CheckStopped, type StripeSession } from './money-check-session';
+import type { DisputeRecord } from './ports/dispute-store';
 import type { StripeMovement, StripeRead } from './ports/stripe-money-reader';
 import type { TransferRecord } from './ports/transfer-store';
 
-// The four books the money check compares with Stripe. Each knows which movements it covers, how a
+// The five books the money check compares with Stripe. Each knows which movements it covers, how a
 // Stripe object names a row of ours and where the other side of a row is; the walk is the same.
 
 interface Window {
@@ -442,6 +445,59 @@ export function feeBook(
           (row) => row.id,
         ),
       judge: (fact, row) => judgeFee(fact, row, tags),
+    },
+    deps,
+    stripe,
+  );
+}
+
+/** What the bank took for a dispute and gave back, against our disputes. */
+export function disputeBook(
+  deps: MoneyCheckDependencies,
+  context: CallContext,
+  stripe: StripeSession,
+): Book {
+  const { market } = context;
+  const tags = tagsOf(deps, context);
+  return bookOf<StripeDisputeFact, DisputeRecord>(
+    {
+      check: 'disputes',
+      factOf: ({ cause }) => (cause.kind === 'dispute' ? cause.dispute : null),
+      idOf: (row) => row.id,
+      subjectOf: ({ id, orderId }) => ({
+        subjectType: 'dispute',
+        subjectRef: id,
+        sellerIds: [],
+        orderId,
+      }),
+      rowsNamedBy: (facts) =>
+        reading(deps, context, () =>
+          deps.disputes.findByRefs(
+            market,
+            facts.map(({ id }) => id),
+          ),
+        ),
+      namesOf: ({ id }) => [id],
+      namesOfRow: ({ providerDisputeId }) => [providerDisputeId],
+      rowOf: async (id) =>
+        (await reading(deps, context, () => deps.disputes.findMany(market, [id])))[0] ?? null,
+      refOfRow: ({ providerDisputeId }) => providerDisputeId,
+      read: (ref) => deps.stripeMoney.dispute(ref),
+      async *idsOfDay(window) {
+        for (const move of ['withdrawn', 'reinstated'] as const) {
+          yield* pagesOf(
+            async (after) =>
+              pageOf(
+                await reading(deps, context, () =>
+                  deps.disputes.movedIn(market, move, window, after, PAGE),
+                ),
+                (row) => (move === 'withdrawn' ? row.fundsWithdrawnAt! : row.fundsReinstatedAt!),
+              ),
+            (row) => row.id,
+          );
+        }
+      },
+      judge: (fact, row) => judgeDispute(fact, row, tags),
     },
     deps,
     stripe,

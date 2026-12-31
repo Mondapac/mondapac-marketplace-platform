@@ -141,7 +141,7 @@ describe.each(TEST_MARKETS)('dispute effects in market %s (database)', (code) =>
       paymentIntentOf: (_context, orderId) =>
         Promise.resolve(
           intents.has(orderId)
-            ? { known: true as const, paymentIntentId: intents.get(orderId)! }
+            ? { known: true as const, paymentIntentId: intents.get(orderId)!, confirmed: true }
             : { known: false as const },
         ),
     });

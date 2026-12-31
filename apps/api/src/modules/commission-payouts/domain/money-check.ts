@@ -4,7 +4,7 @@ import type { Payout } from './payout';
 
 // The nightly comparison of our books with Stripe (accounting 1.3; docs/design/domain/
 // commission-payouts.md 4.9a). payments compares every movement of the Stripe balance with orders,
-// refunds, transfers and fees; this module keeps what was found, compares its own payouts with
+// refunds, transfers, fees and disputes; this module keeps what was found, compares its own payouts with
 // payments' transfers, alerts an admin and holds the payouts of a seller whose transfer differs. A
 // difference is never corrected here. Pure rules: when a day is due, and what a payout should say.
 //
@@ -17,6 +17,7 @@ export const STRIPE_CHECKS = [
   'buyer-payments',
   'refunds',
   'stripe-fees',
+  'disputes',
 ] as const;
 /** Two books of ours, whole, once a night. `ours` is the book named first, `stripe` the other. */
 export const BOOK_CHECKS = ['seller-ledger', 'store-credit', 'commission-rewards'] as const;
@@ -67,7 +68,14 @@ export const isPayoutKind = (kind: MoneyDifferenceKind): boolean =>
   (PAYOUT_KINDS as readonly string[]).includes(kind);
 
 /** What a difference with Stripe is about; a book check has subjects of its own. */
-export const STRIPE_SUBJECTS = ['order', 'refund', 'payout', 'fee', 'stripe-object'] as const;
+export const STRIPE_SUBJECTS = [
+  'order',
+  'refund',
+  'payout',
+  'fee',
+  'dispute',
+  'stripe-object',
+] as const;
 export type MoneySubjectType =
   | (typeof STRIPE_SUBJECTS)[number]
   | 'seller-order'

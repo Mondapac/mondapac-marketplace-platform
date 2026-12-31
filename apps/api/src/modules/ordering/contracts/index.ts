@@ -68,6 +68,7 @@ export {
   type DeliveredSellerOrderFacts,
   type DeliveredSellerOrderFactsFailure,
   type OrderPaymentRef,
+  type OrderPaymentStanding,
   type AccountComparisonFailure,
   type AccountComparisonRequest,
   type ComparablePayments,

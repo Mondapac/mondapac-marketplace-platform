@@ -17,7 +17,7 @@ export const FAILED_WEBHOOK_STALE_MINUTES = 60;
  * case): platform admins only, except the seller task. Not exposed over HTTP; the dashboard module composes them.
  */
 export interface PaymentsWorkQueueFacade {
-  /** The Stripe events not applied: waiting since before the age limit. */
+  /** The Stripe events that need a person: too long not applied, given up, or a refused card payment. */
   failedWebhooks(
     context: CallContext,
     query: WorkQueueCountQuery,

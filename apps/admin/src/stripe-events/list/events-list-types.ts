@@ -27,7 +27,7 @@ export type Direction = 'asc' | 'desc';
 export const DEFAULT_DIRECTION: Direction = 'desc';
 
 /** The row actions the API names, in the order of the menu; one it does not know is ignored. */
-export const ROW_ACTIONS = ['open', 'rerun'] as const;
+export const ROW_ACTIONS = ['open', 'rerun', 'review'] as const;
 
 export type ViewCounts = Readonly<Record<View, number>>;
 

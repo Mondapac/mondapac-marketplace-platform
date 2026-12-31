@@ -5325,6 +5325,16 @@
     }
   },
   {
+    "action": "payments.stripe-event.review",
+    "targetType": "payments.stripe-event-review",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "kind": "enumOf(card-payment|dispute|transfer|payout-account)"
+    }
+  },
+  {
     "action": "payments.customer-payments.exported",
     "targetType": "payments.customer-account",
     "targetId": "id",

@@ -29,6 +29,7 @@ model PaymentsStripeEvent {
   outcome       String?
 
   reruns PaymentsStripeEventRerun[]
+  review PaymentsStripeEventReview?
 
   @@id([marketId, eventId])
   @@index([marketId, processedAt, nextAttemptAt])
@@ -58,6 +59,26 @@ model PaymentsStripeEventRerun {
   @@id([marketId, id])
   @@unique([marketId, eventId, attemptsBefore])
   @@map("stripe_event_reruns")
+  @@schema("payments")
+}
+
+/// An admin looked at a refused card payment event and wrote down what they found: written once,
+/// never changed (a trigger). Its id is the target of the audit action `payments.stripe-event.review`.
+model PaymentsStripeEventReview {
+  marketId   String   @map("market_id") @db.VarChar(8)
+  id         String   @db.Uuid
+  tenantId   String   @map("tenant_id")
+  eventId    String   @map("event_id")
+  /// 1 to 500 characters (CHECK).
+  note       String
+  reviewedBy String   @map("reviewed_by") @db.Uuid
+  reviewedAt DateTime @map("reviewed_at") @db.Timestamptz(6)
+
+  event PaymentsStripeEvent @relation(fields: [marketId, eventId], references: [marketId, eventId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, id])
+  @@unique([marketId, eventId])
+  @@map("stripe_event_reviews")
   @@schema("payments")
 }
 
@@ -184,7 +205,8 @@ model PaymentsDispute {
   /// Upper-case ISO 4217.
   currency          String    @db.Char(3)
   /// Stripe's status: warning_needs_response, warning_under_review, warning_closed,
-  /// needs_response, under_review, won, lost or prevented (CHECK).
+  /// needs_response, under_review, appeal_needs_response, appeal_under_review, won, lost or
+  /// prevented (CHECK).
   status            String
   /// Stripe's reason code, or other (CHECK).
   reason            String
@@ -209,6 +231,9 @@ model PaymentsDispute {
 
   @@id([marketId, id])
   @@unique([marketId, providerDisputeId])
+  /// Hand-written partial indexes for the nightly money check (migration 20261225197730):
+  /// (market_id, funds_withdrawn_at, id) WHERE funds_withdrawn and (market_id, funds_reinstated_at,
+  /// id) WHERE funds_reinstated.
   /// The disputes of an order (`disputesOfOrder`, package 8b).
   @@index([marketId, orderId], map: "disputes_market_id_order_id_idx")
   @@map("disputes")

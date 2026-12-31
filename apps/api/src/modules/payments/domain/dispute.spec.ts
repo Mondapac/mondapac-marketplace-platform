@@ -40,10 +40,19 @@ describe('dispute rules', () => {
       true,
     );
     expect(
-      ['warning_needs_response', 'warning_under_review', 'needs_response', 'under_review'].some(
-        (s) => isClosed(s as never),
-      ),
+      [
+        'warning_needs_response',
+        'warning_under_review',
+        'needs_response',
+        'under_review',
+        'appeal_needs_response',
+        'appeal_under_review',
+      ].some((s) => isClosed(s as never)),
     ).toBe(false);
+    expect([isInquiry('appeal_needs_response'), outcomeOf('appeal_under_review')]).toEqual([
+      false,
+      null,
+    ]);
   });
 
   it('keeps a known reason and stores any other as other', () => {

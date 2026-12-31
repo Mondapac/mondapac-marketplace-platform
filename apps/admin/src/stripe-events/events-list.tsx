@@ -52,6 +52,7 @@ import { LIST_KEY, payloadOf, queryOf, sortedOtherwise } from './list/events-sav
 import { EventsSortPanel } from './list/events-sort-panel.tsx';
 import { EventsTable } from './list/events-table.tsx';
 import { RerunDialog } from './rerun-dialog.tsx';
+import { ReviewDialog } from './review-dialog.tsx';
 import { EVENT_ID } from './types.ts';
 import { useEventText } from './use-event-text.ts';
 
@@ -113,6 +114,7 @@ export function EventsList({
   const router = useRouter();
   const text = useEventText();
   const [asking, setAsking] = useState<EventRow | null>(null);
+  const [reviewing, setReviewing] = useState<EventRow | null>(null);
   const list = useSuperListQuery<Query>({
     defaultQuery: { ...DEFAULT_QUERY, view: initialView },
     forView,
@@ -325,13 +327,15 @@ export function EventsList({
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
 
   // Exactly the actions the row names (the API decides per caller and state), in the menu's order;
-  // an id this panel does not know is ignored. Run again asks here, so the admin stays on the list.
+  // an id this panel does not know is ignored. Run again and Mark as reviewed ask here, so the
+  // admin stays on the list.
   const rowActions = (row: EventRow): readonly MenuItem[] =>
     ROW_ACTIONS.filter((action) => row.actions.includes(action)).map((action) => ({
       id: action,
       label: t(`actions.${action}`),
       onSelect: () => {
         if (action === 'rerun') setAsking(row);
+        else if (action === 'review') setReviewing(row);
         else router.push(`/stripe-events/${encodeURIComponent(row.eventId)}`);
       },
     }));
@@ -553,6 +557,20 @@ export function EventsList({
             onQueued={() => {
               setAsking(null);
               toast.success(tp('rerun.done'));
+              void load(queryNow.current, true).then(focusIfLost);
+            }}
+            onStale={() => void load(queryNow.current, true)}
+          />
+          <ReviewDialog
+            event={reviewing}
+            csrfToken={csrfToken}
+            onClose={() => {
+              setReviewing(null);
+              focusIfLost();
+            }}
+            onReviewed={() => {
+              setReviewing(null);
+              toast.success(tp('review.done'));
               void load(queryNow.current, true).then(focusIfLost);
             }}
             onStale={() => void load(queryNow.current, true)}

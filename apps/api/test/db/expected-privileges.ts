@@ -3317,6 +3317,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Accounting 1.5: who ran a failed event again; insert-only (a trigger too).
     'payments.stripe_event_reruns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Who looked at a refused card payment, with a note; insert-only (a trigger too).
+    'payments.stripe_event_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md section 7 (slice 1): the outbox is immutable to the application
     // but for the relay's mark; no DELETE on products or variants, ever (Q-K2: a discard is a
     // status and a retired variant). The identity columns of a product and a variant never change;

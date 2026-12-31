@@ -16738,6 +16738,8 @@
             "warning_closed": "Inquiry: closed",
             "needs_response": "Needs response",
             "under_review": "Under review",
+            "appeal_needs_response": "Appeal: needs response",
+            "appeal_under_review": "Appeal: under review",
             "won": "Won",
             "lost": "Lost",
             "prevented": "Prevented"
@@ -20124,6 +20126,8 @@
           "warning_closed": "Inquiry: closed",
           "needs_response": "Needs response",
           "under_review": "Under review",
+          "appeal_needs_response": "Appeal: needs response",
+          "appeal_under_review": "Appeal: under review",
           "won": "Won",
           "lost": "Lost",
           "prevented": "Prevented before a dispute"
@@ -20555,6 +20559,10 @@
         "name": "Stripe fees",
         "compares": "Stored fees with Stripe fees"
       },
+      "disputes": {
+        "name": "Disputes",
+        "compares": "Money the bank took and gave back with our disputes"
+      },
       "seller-ledger": {
         "name": "Seller ledger",
         "compares": "Seller balances and payouts with our main books"
@@ -20615,6 +20623,9 @@
       "paid": "Paid",
       "not-sent": "Not sent",
       "settled-by-netting": "Settled without a transfer",
+      "not-taken": "Not taken",
+      "taken": "Taken by the bank",
+      "returned": "Given back",
       "unknown": "Unknown"
     },
     "status": {
@@ -20654,6 +20665,7 @@
       "refund": "Refund {id}",
       "payout": "Payout {id}",
       "fee": "Fee {id}",
+      "dispute": "Dispute {id}",
       "stripe-object": "Stripe {id}",
       "seller-order": "Seller order {id}",
       "wallet-account": "Wallet {id}",
@@ -20909,7 +20921,9 @@
       "finished": "Ended",
       "outcome": "Result",
       "run-again": "Run again",
-      "reruns": "Who ran it again"
+      "reruns": "Who ran it again",
+      "mark-reviewed": "Mark as reviewed",
+      "review": "Reviewed"
     },
     "rerun": {
       "title": "Run this event again?",
@@ -20930,6 +20944,30 @@
         "stripe": "Stripe did not answer, so nothing was changed. Try again.",
         "denied": "You do not have access to run an event again.",
         "unknown": "The event could not be run again. Try again."
+      }
+    },
+    "review": {
+      "title": "Mark this payment as reviewed?",
+      "check-first": "Look at this payment in the Stripe Dashboard first. If the card was charged or the money is held, give it back there. This button moves no money and changes no order.",
+      "note": "What did you find and do?",
+      "note-help": "Write no card number and no details of the buyer. The note can't be changed later.",
+      "note-counter": "{count} of {max} characters",
+      "note-error": {
+        "required": "Write a short note.",
+        "too-long": "This note is too long.",
+        "format": "This note has characters that can't be saved. Type it again without copying."
+      },
+      "cancel": "Cancel",
+      "done-button": "Done",
+      "submit": "Mark as reviewed",
+      "done": "Marked as reviewed",
+      "done-stale": "The event is marked as reviewed, but this page could not refresh. Reload it to see the latest.",
+      "error": {
+        "already-reviewed": "Another admin already reviewed this event. The page shows the latest.",
+        "not-reviewable": "Only a refused card payment can be marked as reviewed.",
+        "not-found": "This event no longer exists.",
+        "denied": "You do not have access to mark an event as reviewed.",
+        "unknown": "The event could not be marked as reviewed. Try again."
       }
     },
     "list": {
@@ -20992,7 +21030,7 @@
         "waiting": "No waiting events",
         "refused": "No refused events",
         "rerun": "No event has been run again yet",
-        "attention-help": "Events that failed in the last 7 days, or that wait for more than an hour, show here.",
+        "attention-help": "Events that failed in the last 7 days, that wait for more than an hour, and refused card payments that nobody has reviewed show here.",
         "no-match": "No events match",
         "no-match-id-help": "Only this tab was searched. Look in the other tabs too. An event that is done has no tab: search for its event ID (evt_…) to open it.",
         "no-match-help": "Try other filters or clear them.",
@@ -21019,7 +21057,8 @@
       "actions": {
         "for": "Actions for {name}",
         "open": "Open event",
-        "rerun": "Run again…"
+        "rerun": "Run again…",
+        "review": "Mark as reviewed…"
       }
     }
   },
@@ -36745,8 +36784,8 @@
           "We try each event up to 12 times, over about three and a half hours. After the last try it is Failed. An alert is sent for a failed event and for a refused card payment.",
           "Find the cause first, then choose Run again. We read the current state from Stripe and do only what is still to be done.",
           "If a buyer paid and the order cannot be confirmed, give all of the money back in the Stripe Dashboard, then run the event again. The order is cancelled.",
-          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken.",
-          "Needs attention shows events that failed in the last 7 days and events that we received more than an hour ago and still wait. Older ones are under Failed.",
+          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken. Then choose Mark as reviewed and write what you did.",
+          "Needs attention shows events that failed in the last 7 days, events that we received more than an hour ago and still wait, and refused card payments until an admin has reviewed them. Older failed ones are under Failed.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -36766,7 +36805,7 @@
       },
       "stripe-events-eventId": {
         "title": "Stripe event",
-        "about": "What one event is about, how far it got, and who ran it again.",
+        "about": "What one event is about, how far it got, and who ran it again or reviewed it.",
         "good": [
           "Only a failed event can be run again.",
           "You need your two-step code. It counts for this event only.",
@@ -50095,7 +50134,8 @@
           "resumed": "Resumed a seller's payouts"
         },
         "stripe-event": {
-          "rerun": "Ran a failed Stripe event again"
+          "rerun": "Ran a failed Stripe event again",
+          "review": "Marked a refused card payment as reviewed"
         },
         "transfer-permit": {
           "granted": "Allowed a transfer above the limit"
@@ -51244,6 +51284,7 @@
         "connected-account": "Payout account",
         "customer-account": "Customer payments",
         "stripe-event-rerun": "Stripe event",
+        "stripe-event-review": "Stripe event",
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
       },

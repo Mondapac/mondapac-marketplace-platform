@@ -10,10 +10,13 @@ import { RandomSessionTokens } from '../src/modules/identity/infrastructure/sess
 import { ExportStripeEvents } from '../src/modules/payments/application/use-cases/export-stripe-events.use-case';
 import { ListStripeEvents } from '../src/modules/payments/application/use-cases/list-stripe-events.use-case';
 import { RerunStripeEvent } from '../src/modules/payments/application/use-cases/rerun-stripe-event.use-case';
+import { ReviewStripeEvent } from '../src/modules/payments/application/use-cases/review-stripe-event.use-case';
 import { StripeEventRerunProbe } from '../src/modules/payments/application/use-cases/stripe-event-rerun-probe.use-case';
+import { StripeEventReviewProbe } from '../src/modules/payments/application/use-cases/stripe-event-review-probe.use-case';
 import { ViewStripeEvent } from '../src/modules/payments/application/use-cases/view-stripe-event.use-case';
 import {
   PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
   PAYMENTS_STRIPE_EVENT_VIEW,
 } from '../src/modules/payments/contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from '../src/modules/payments/contracts/step-up';
@@ -54,6 +57,7 @@ const row = {
   nextTryAt: null,
   finishedAt: START.add({ hours: 4 }),
   runAgain: false,
+  reviewedAt: null,
   actions: ['open', 'rerun'],
 };
 const shown = {
@@ -68,6 +72,8 @@ it('maps every refusal of the Stripe event routes to its exact status', () => {
     'payments.stripe-event.not-found': 404,
     'payments.stripe-event.not-failed': 409,
     'payments.stripe-event.not-ours': 409,
+    'payments.stripe-event.not-reviewable': 409,
+    'payments.stripe-event.already-reviewed': 409,
     'payments.stripe-unavailable': 503,
     'second-factor.required': 403,
     'second-factor.enrolment-required': 403,
@@ -79,14 +85,13 @@ it('maps every refusal of the Stripe event routes to its exact status', () => {
 
 it('protects running an event again, with a code that no setting can switch off', () => {
   expect(
-    [PAYMENTS_STRIPE_EVENT_VIEW, PAYMENTS_STRIPE_EVENT_RERUN].map((p) => [
-      p.key,
-      p.scope,
-      p.protected,
-    ]),
+    [PAYMENTS_STRIPE_EVENT_VIEW, PAYMENTS_STRIPE_EVENT_RERUN, PAYMENTS_STRIPE_EVENT_REVIEW].map(
+      (p) => [p.key, p.scope, p.protected],
+    ),
   ).toEqual([
     ['payments.stripe-event.view', 'platform', false],
     ['payments.stripe-event.rerun', 'platform', true],
+    ['payments.stripe-event.review', 'platform', false],
   ]);
   expect(PAYMENTS_STEP_UP_ACTIONS.find(({ key }) => key === ACTION)).toEqual({
     key: ACTION,
@@ -102,10 +107,13 @@ it('protects running an event again, with a code that no setting can switch off'
     ViewStripeEvent,
     RerunStripeEvent,
     StripeEventRerunProbe,
+    ReviewStripeEvent,
+    StripeEventReviewProbe,
   ].map(({ access }) => access.rule);
   const view = { kind: 'permissions', allOf: [PAYMENTS_STRIPE_EVENT_VIEW.key] };
   const rerun = { kind: 'permissions', allOf: [PAYMENTS_STRIPE_EVENT_RERUN.key] };
-  expect(rules).toEqual([view, view, view, rerun, rerun]);
+  const review = { kind: 'permissions', allOf: [PAYMENTS_STRIPE_EVENT_REVIEW.key] };
+  expect(rules).toEqual([view, view, view, rerun, rerun, review, review]);
 });
 
 describe.each(TEST_MARKETS)('the Stripe event routes in market %s', (code) => {
@@ -143,7 +151,9 @@ describe.each(TEST_MARKETS)('the Stripe event routes in market %s', (code) => {
           .overrideProvider(ViewStripeEvent)
           .useValue(stub('view'))
           .overrideProvider(RerunStripeEvent)
-          .useValue(stub('rerun')),
+          .useValue(stub('rerun'))
+          .overrideProvider(ReviewStripeEvent)
+          .useValue(stub('review')),
     }));
     for (const population of ['admin', 'seller'] as const) {
       fakes.seedAccount({
@@ -239,12 +249,20 @@ describe.each(TEST_MARKETS)('the Stripe event routes in market %s', (code) => {
     expect(file.text).toBe('a,b\r\n');
 
     const rerun = { requestedAt: START, requestedBy: ACCOUNTS.admin, requestedByName: null };
-    next = ok({ ...row, reruns: [rerun] });
+    const review = {
+      reviewedAt: START,
+      reviewedBy: ACCOUNTS.admin,
+      reviewedByName: 'Dana Ali',
+      note: 'Refunded in Stripe',
+    };
+    next = ok({ ...row, reruns: [rerun], review, reviewedAt: START });
     const one = await call('get', `${BASE}/evt_1AbCdEf`, session);
     expect(one.headers['cache-control']).toBe('no-store');
     expect(one.body).toEqual({
       ...shown,
       reruns: [{ ...rerun, requestedAt: START.toString() }],
+      review: { ...review, reviewedAt: START.toString() },
+      reviewedAt: START.toString(),
     });
     expect(calls).toEqual([
       { name: 'list', input: { view: 'failed', page: 2, kind: 'dispute' } },
@@ -301,15 +319,50 @@ describe.each(TEST_MARKETS)('the Stripe event routes in market %s', (code) => {
     }
   });
 
+  it('marks an event as reviewed only with the CSRF token and a body with nothing but a note', async () => {
+    const session = admin();
+    const path = `${BASE}/evt_1AbCdEf/review`;
+    const body = { note: 'Refunded in Stripe' };
+    next = ok({ eventId: 'evt_1AbCdEf', reviewedAt: START });
+    expect(await refused(call('post', path, { cookie: session.cookie }, body))).toEqual([
+      403,
+      'request.csrf',
+    ]);
+    expect(await refused(call('post', path, session, { ...body, by: 'x' }))).toEqual([
+      400,
+      'validation.failed',
+    ]);
+    expect(await refused(call('post', path, session))).toEqual([415, 'request.body-unsupported']);
+    expect(calls).toEqual([]);
+
+    const done = await call('post', path, session, body);
+    expect(done.headers['cache-control']).toBe('no-store');
+    expect([done.status, done.body]).toEqual([
+      200,
+      { eventId: 'evt_1AbCdEf', reviewedAt: START.toString() },
+    ]);
+    expect(calls).toEqual([{ name: 'review', input: { eventId: 'evt_1AbCdEf', ...body } }]);
+
+    for (const refusal of ['not-reviewable', 'already-reviewed']) {
+      next = err({ code: `payments.stripe-event.${refusal}` });
+      expect(await refused(call('post', path, session, body))).toEqual([
+        409,
+        `payments.stripe-event.${refusal}`,
+      ]);
+    }
+  });
+
   it('hands a caller without a session on as anonymous, whom every access rule refuses', async () => {
     next = err({ code: 'access.denied' });
     for (const path of [BASE, `${BASE}/export`, `${BASE}/evt_1`]) {
       expect(await refused(call('get', path, {}))).toEqual([403, 'access.denied']);
     }
-    expect(await refused(call('post', `${BASE}/evt_1/rerun`, {}, {}))).toEqual([
-      403,
-      'access.denied',
-    ]);
+    for (const action of ['rerun', 'review']) {
+      expect(await refused(call('post', `${BASE}/evt_1/${action}`, {}, {}))).toEqual([
+        403,
+        'access.denied',
+      ]);
+    }
     expect(new Set(actors)).toEqual(new Set(['anonymous']));
   });
 });

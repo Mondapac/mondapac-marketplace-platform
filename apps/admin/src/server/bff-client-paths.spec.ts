@@ -205,6 +205,7 @@ describe('every path the wallet, dispute, review moderation, account deletion, s
         'GET payments/admin/stripe-events',
         'GET payments/admin/stripe-events/evt_1AbCdEf',
         'POST payments/admin/stripe-events/evt_1AbCdEf/rerun',
+        'POST payments/admin/stripe-events/evt_1AbCdEf/review',
         'GET commission-payouts/admin/dispute-totals',
         'GET commission-payouts/admin/dispute-owners',
         'GET commission-payouts/admin/disputes/:id/work',

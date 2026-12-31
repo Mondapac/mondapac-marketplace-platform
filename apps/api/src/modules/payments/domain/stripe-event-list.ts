@@ -46,8 +46,8 @@ export const stateOfEvent = (outcome: string | null): StripeEventState =>
         : 'done';
 
 /**
- * Needs attention is the dashboard's queue: failed in the last seven days, or waiting for over an
- * hour. Run again: every event an admin put back in the queue, whatever its state is now. There is
+ * Needs attention is the dashboard's queue: failed in the last seven days, waiting for over an hour,
+ * or a refused card payment that no admin has reviewed ({@link needsReview}). Run again: every event an admin put back in the queue, whatever its state is now. There is
  * no view of all events: the table keeps every event Stripe ever sent.
  */
 export const STRIPE_EVENT_VIEWS = ['attention', 'failed', 'waiting', 'refused', 'rerun'] as const;
@@ -63,7 +63,7 @@ export interface StripeEventSort {
 export const STRIPE_EVENT_EXPORT_COLUMNS = ['type', 'object', 'next-try', 'finished'] as const;
 export type StripeEventExportColumn = (typeof STRIPE_EVENT_EXPORT_COLUMNS)[number];
 
-export type StripeEventRowAction = 'open' | 'rerun';
+export type StripeEventRowAction = 'open' | 'rerun' | 'review';
 
 export const STRIPE_EVENT_ID = /^evt_[A-Za-z0-9_]{1,200}$/;
 /** An event id, or the id of what the event is about; exact. */
@@ -96,7 +96,20 @@ export interface ListedStripeEvent {
   readonly nextAttemptAt: Temporal.Instant;
   readonly processedAt: Temporal.Instant | null;
   readonly outcome: string | null;
+  /** When an admin reviewed it; null when none has. */
+  readonly reviewedAt: Temporal.Instant | null;
 }
+
+/**
+ * A refused card payment: the buyer's card may be charged with no order for it, and nothing else
+ * tells an admin. It stays in Needs attention, however old, until an admin has reviewed it.
+ */
+export const needsReview = (
+  event: Pick<ListedStripeEvent, 'type' | 'outcome' | 'reviewedAt'>,
+): boolean =>
+  event.outcome === 'rejected' &&
+  event.reviewedAt === null &&
+  kindOfEvent(event.type) === 'card-payment';
 
 /** An admin put the event back in the queue. */
 export interface StripeEventRerun {
@@ -105,4 +118,31 @@ export interface StripeEventRerun {
   readonly attemptsBefore: number;
   readonly requestedBy: Id<'Account'>;
   readonly requestedAt: Temporal.Instant;
+}
+
+/** An admin looked at a refused card payment and wrote down what they found. */
+export interface StripeEventReview {
+  readonly id: Id<'StripeEventReview'>;
+  readonly eventId: string;
+  readonly note: string;
+  readonly reviewedBy: Id<'Account'>;
+  readonly reviewedAt: Temporal.Instant;
+}
+
+export const REVIEW_NOTE_MAX_LENGTH = 500;
+
+// Control characters but tab and line break, and those that change the direction or hide text.
+const HIDDEN =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
+
+/** The note, trimmed and with plain line breaks, or why it is refused. */
+export function parseReviewNote(
+  value: unknown,
+): { readonly note: string } | { readonly code: 'type' | 'required' | 'too-long' | 'format' } {
+  if (typeof value !== 'string') return { code: value === undefined ? 'required' : 'type' };
+  const note = value.replace(/\r\n?/g, '\n').trim();
+  if (note === '') return { code: 'required' };
+  if (Array.from(note).length > REVIEW_NOTE_MAX_LENGTH) return { code: 'too-long' };
+  return HIDDEN.test(note) ? { code: 'format' } : { note };
 }

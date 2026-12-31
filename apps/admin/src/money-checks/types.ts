@@ -11,6 +11,7 @@ export const CHECKS = [
   'refunds',
   'seller-transfers',
   'stripe-fees',
+  'disputes',
   'seller-ledger',
   'store-credit',
   'commission-rewards',
@@ -76,6 +77,9 @@ export const STATES = [
   'paid',
   'not-sent',
   'settled-by-netting',
+  'not-taken',
+  'taken',
+  'returned',
 ] as const;
 
 export const STATUSES = ['open', 'cleared', 'closed'] as const;
@@ -112,6 +116,7 @@ export const SUBJECT_TYPES = [
   'refund',
   'payout',
   'fee',
+  'dispute',
   'stripe-object',
   'seller-order',
   'wallet-account',
