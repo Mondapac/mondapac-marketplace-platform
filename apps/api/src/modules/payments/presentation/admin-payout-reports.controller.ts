@@ -34,7 +34,7 @@ import { ReportPayoutAccountChangeForSeller } from '../application/use-cases/rep
 import {
   ResolvePayoutAccountReport,
   type AdminReportFailure,
-} from '../application/use-cases/resolve-payout-account-report.use-case';
+} from '../application/use-cases/resolve-payout-account-change-report.use-case';
 import {
   ConnectedAccountDetailBody,
   ResolvePayoutReportRequest,

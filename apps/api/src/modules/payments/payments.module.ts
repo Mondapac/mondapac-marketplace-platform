@@ -127,8 +127,8 @@ import type { AdminReportDependencies } from './application/account-report-flow'
 import { PAYOUT_ACCOUNT_REPORT_STORE } from './application/ports/payout-account-report-store';
 import { ReportPayoutAccountChange } from './application/use-cases/report-payout-account-change.use-case';
 import { ReportPayoutAccountChangeForSeller } from './application/use-cases/report-payout-account-change-for-seller.use-case';
-import { ResolvePayoutAccountReport } from './application/use-cases/resolve-payout-account-report.use-case';
-import { WithdrawPayoutAccountReport } from './application/use-cases/withdraw-payout-account-report.use-case';
+import { ResolvePayoutAccountReport } from './application/use-cases/resolve-payout-account-change-report.use-case';
+import { WithdrawPayoutAccountReport } from './application/use-cases/withdraw-payout-account-change-report.use-case';
 import { AdminPayoutReportsController } from './presentation/admin-payout-reports.controller';
 import { ViewPayoutAccount } from './application/use-cases/view-payout-account.use-case';
 import { ReceiveStripeEvent } from './application/use-cases/receive-stripe-event.use-case';

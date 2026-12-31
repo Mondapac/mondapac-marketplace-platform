@@ -502,6 +502,9 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   'ordering.outbox_market_id_event_id_unpublished_idx':
     'CREATE INDEX outbox_market_id_event_id_unpublished_idx ON ordering.outbox USING btree (market_id, event_id) WHERE (published_at IS NULL)',
   // The dashboard's count of failed webhooks (dashboards upgrade, phase 1): the events given up.
+  // "This wasn't me" (HP-2): a transfer asks whether the seller has an open report.
+  'payments.payout_account_change_reports_market_id_seller_id_open_idx':
+    'CREATE INDEX payout_account_change_reports_market_id_seller_id_open_idx ON payments.payout_account_change_reports USING btree (market_id, seller_id) WHERE (resolved_at IS NULL)',
   'payments.stripe_events_market_id_received_at_failed_idx':
     "CREATE INDEX stripe_events_market_id_received_at_failed_idx ON payments.stripe_events USING btree (market_id, received_at) WHERE (outcome = 'failed'::text)",
   // Accounting 1.5: the views Refused and Run again of the page Stripe events.
@@ -802,6 +805,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
     'CREATE INDEX admin_flags_market_id_raised_at_open_idx ON sellers.admin_flags USING btree (market_id, raised_at, id) WHERE (cleared_at IS NULL)',
   'sellers.shop_slugs_market_id_seller_id_held_key':
     "CREATE UNIQUE INDEX shop_slugs_market_id_seller_id_held_key ON sellers.shop_slugs USING btree (market_id, seller_id) WHERE (state = 'held'::text)",
+  // The admin Activity list by seller (platform.md 11.7).
+  'platform.audit_log_market_id_after_seller_id_occurred_at_id_idx':
+    "CREATE INDEX audit_log_market_id_after_seller_id_occurred_at_id_idx ON platform.audit_log USING btree (market_id, ((after ->> 'sellerId'::text)), occurred_at, id) WHERE ((after ->> 'sellerId'::text) IS NOT NULL)",
+  'platform.audit_log_market_id_before_seller_id_occurred_at_id_idx':
+    "CREATE INDEX audit_log_market_id_before_seller_id_occurred_at_id_idx ON platform.audit_log USING btree (market_id, ((before ->> 'sellerId'::text)), occurred_at, id) WHERE ((before ->> 'sellerId'::text) IS NOT NULL)",
   'platform.event_delivery_market_id_next_attempt_at_pending_idx':
     "CREATE INDEX event_delivery_market_id_next_attempt_at_pending_idx ON platform.event_delivery USING btree (market_id, next_attempt_at) WHERE (status = 'pending'::text)",
   // ServiceArea store (ADR-0060): no postcode in two areas of a Market, exact and interval entries.

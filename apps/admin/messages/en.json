@@ -48891,6 +48891,7 @@
       "changed": "Changed",
       "changed-count": "Changed count",
       "changes": "Changes",
+      "channel": "Reported through",
       "closed-dates": "Closed dates",
       "code": "Code",
       "confirmed-orders": "Confirmed orders",
@@ -49018,6 +49019,7 @@
       "request-key": "Request key",
       "requested-culture-ids": "Requested culture IDs",
       "required": "Required",
+      "resolution": "Settled as",
       "retention-days": "Retention days",
       "revision": "Revision",
       "revision-id": "Revision ID",
@@ -49256,6 +49258,7 @@
       }
     },
     "value": {
+      "account-closed": "Account closed",
       "active": "Active",
       "archived": "Archived",
       "cheapest": "Cheapest",
@@ -49276,6 +49279,7 @@
       "new": "New",
       "none": "None",
       "off": "Off",
+      "owner-confirmed": "The owner's own change",
       "owner-decision": "Owner decision",
       "paused": "Paused",
       "percent": "Percent",
@@ -49283,7 +49287,9 @@
       "same-day": "Same day",
       "scheduled": "Scheduled",
       "security-incident": "Security incident",
+      "seller-panel": "Seller panel",
       "simple": "Simple",
+      "support": "Support",
       "used": "Used",
       "weighted": "Weighted",
       "wind-down": "Wind down",
@@ -49520,6 +49526,7 @@
       "security": {
         "alerts-saved-filter": "Alerts saved filter",
         "alerts": "Alerts",
+        "audit-log": "Audit log",
         "centre": "Centre"
       },
       "sellers": {

@@ -18,10 +18,10 @@ import type { AccountEventType } from './ports/stripe-event-inbox';
 import { AdminViewConnectedAccount } from './use-cases/admin-view-connected-account.use-case';
 import { ReportPayoutAccountChangeForSeller } from './use-cases/report-payout-account-change-for-seller.use-case';
 import { ReportPayoutAccountChange } from './use-cases/report-payout-account-change.use-case';
-import { ResolvePayoutAccountReport } from './use-cases/resolve-payout-account-report.use-case';
+import { ResolvePayoutAccountReport } from './use-cases/resolve-payout-account-change-report.use-case';
 import { SyncPayoutSchedules } from './use-cases/sync-payout-schedules.use-case';
 import { ViewPayoutAccount } from './use-cases/view-payout-account.use-case';
-import { WithdrawPayoutAccountReport } from './use-cases/withdraw-payout-account-report.use-case';
+import { WithdrawPayoutAccountReport } from './use-cases/withdraw-payout-account-change-report.use-case';
 
 // Condition HP-2 in memory on both Market fixtures: every change of a payout account after the first is
 // announced, "this wasn't me" stops the transfers and keeps the payouts paused, only the owner's

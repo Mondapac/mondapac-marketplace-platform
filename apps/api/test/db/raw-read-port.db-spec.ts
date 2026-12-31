@@ -56,6 +56,11 @@ const SAMPLE_TEXT: Readonly<Record<string, string>> = {
   // The price bounds of variants V8 are cast to bigint.
   priceMin: '1',
   priceMax: '2',
+  // The bounds of the audit list are cast to timestamptz and int4.
+  from: '2026-01-01T00:00:00Z',
+  until: '2027-01-01T00:00:00Z',
+  cursorAt: '2027-01-01T00:00:00Z',
+  reachRows: '1',
 };
 
 const uuid7 = (): string => uuidV7(Date.now(), crypto.getRandomValues(new Uint8Array(10)));

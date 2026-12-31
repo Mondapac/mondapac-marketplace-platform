@@ -8,6 +8,7 @@ import { AuditActionCatalogue } from './audit-action-catalogue';
 import { AUDIT_CHAIN_STORE, type AuditChainStore } from './audit-chain-store';
 import { auditSealJob, auditVerifyJob } from './audit-jobs';
 import { AuditSealer } from './audit-sealer';
+import { AuditTargetNames } from './audit-target-names';
 import { AuditVerifier } from './audit-verifier';
 import {
   ANCHOR_SINK,
@@ -30,6 +31,7 @@ import {
 @Module({
   providers: [
     AuditActionCatalogue,
+    AuditTargetNames,
     PersistenceModule.auditChainStore(),
     { provide: ANCHOR_SINK, useFactory: (): AnchorSink => new LogAnchorSink() },
     {
@@ -61,6 +63,6 @@ import {
       ],
     ),
   ],
-  exports: [AuditActionCatalogue],
+  exports: [AuditActionCatalogue, AuditTargetNames],
 })
 export class AuditModule {}

@@ -229,6 +229,15 @@ needs none (data catalog 6.3). Its cycle trigger is migration SQL, ruled outside
   `"und-x-icu"` or `"en-x-icu"`; `ORDER BY ... USING <operator>` is refused; and so is every SQL/JSON
   node (`JSON_ARRAYAGG`, `JSON_OBJECTAGG` and the constructors), which is not a function call to the
   parser.
+- Amended 2026-12-31 (the admin Activity list, audit log upgrade PR 1.1; reviews by the agents Ali,
+  Hassan and Mojtaba to be recorded on the PR): one more operator, `->>`, only as
+  `<alias>.<column> ->> '<literal>'`, so the key of a jsonb field is fixed text of the statement and never
+  a value. Four statements on `platform.audit_log`, each relation with `market_id = $1`:
+  `platform.audit-log-about-newest`, `-oldest` (a `UNION` of one limited range for each place that can hold
+  an id) and `platform.audit-log-actions-newest`, `-oldest` (one limited range for each action, `LATERAL`).
+  The direction is part of the text, because an index gives an order only to a plain `ORDER BY`. They are
+  the first statements the platform itself owns; their only caller is `platform/persistence/audit`, which
+  the boundary check allows for statements of the owner `platform` and for no other.
 
 ## Alternatives considered
 - **Prisma with `relationLoadStrategy: 'join'` (option B):** no raw SQL, but one statement is
