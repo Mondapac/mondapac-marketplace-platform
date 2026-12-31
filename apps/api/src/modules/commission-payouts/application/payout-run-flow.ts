@@ -551,6 +551,11 @@ async function evaluateSeller(
       tally.skipped += 1;
       return;
     }
+    if (gate.kind === 'not-open') {
+      // Not this seller's fault: no reason on the cursor. The seller's page says it (viewNextPayout).
+      tally.skipped += 1;
+      return holdOpen(null);
+    }
     if (gate.kind === 'blocked') return holdOpen(gate.reason);
   }
 
@@ -852,6 +857,7 @@ async function revalidateOne(
   if (
     limit === null ||
     gate.kind === 'unavailable' ||
+    gate.kind === 'not-open' ||
     accountChanged === 'unavailable' ||
     expired === 'unavailable' ||
     fenced === 'unavailable' ||

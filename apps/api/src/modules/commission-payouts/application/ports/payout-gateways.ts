@@ -36,10 +36,12 @@ export const SELLER_PAYOUT_ACCESS = Symbol('COMMISSION_PAYOUTS_SELLER_PAYOUT_ACC
  */
 export interface PayoutPrerequisites {
   check(context: CallContext, sellerId: Id<'Seller'>): Promise<PrerequisiteAnswer>;
+  /** Real payouts are not open on this server, for no seller (ADR-0086 decision 4). */
+  notOpen(): boolean;
 }
 
 export type PrerequisiteAnswer =
-  'ok' | 'second-factor-required' | 'business-id-recheck' | 'unavailable';
+  'ok' | 'second-factor-required' | 'business-id-recheck' | 'not-open' | 'unavailable';
 
 export const PAYOUT_PREREQUISITES = Symbol('COMMISSION_PAYOUTS_PAYOUT_PREREQUISITES');
 

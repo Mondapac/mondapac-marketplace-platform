@@ -552,8 +552,9 @@ docs/design/data/commission-payouts.md 6.3.
 
 - With a live Stripe key a third check comes first: Mondapac's own tax status must be known (`OwnTaxStatusPrerequisite`,
   ADR-0073 decision 6.3); else the seller is skipped. The wiring of all three is tested together.
-- Before all of them, real payouts must be open at all (`LIVE_SELLER_PAYOUTS_OPEN`, ADR-0086): today a live run skips every seller
-  with `unavailable`, and no money leaves. The seller sees no reason yet (FE-20261231-live-payouts-closed-shown-to-seller).
+- Before all of them, real payouts must be open at all (`LIVE_SELLER_PAYOUTS_OPEN`, ADR-0086): today a live run answers
+  `not-open` for every seller, sends and voids nothing and logs no error. The seller's next payout says `payouts-not-open`, without a day;
+  a reason the seller can put right comes first. It is worked out on every read and is never on a cursor.
 - When a clear no voids an approved payout, the reason is kept on the seller's cursor: a seller does not see a voided
   payout, so the next payout says what to do.
 - A register answer dated more than five minutes ahead of now does not count.

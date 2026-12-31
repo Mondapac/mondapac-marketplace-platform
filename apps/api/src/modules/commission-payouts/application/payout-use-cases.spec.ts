@@ -755,6 +755,43 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(only().slotAt.toString()).toBe(Temporal.Instant.from(fixture.slot).toString());
     });
 
+    it('sends nothing and tells the seller while real payouts are not open, then pays', async () => {
+      await addSeller();
+      await makeAuto(10000n);
+      await addOrder(ORDER_1, 20000n);
+      const next = async () =>
+        must(await new ViewNextPayout(gate, deps).execute(sellerCtx, undefined));
+      prerequisites.answer = 'not-open';
+      const before = await cursor();
+      expect(await run()).toMatchObject({ created: 0, blocked: 0, skipped: 1, alerts: 0 });
+      expect(payouts.rows.size).toBe(1);
+      expect(payments.instructed).toEqual([]);
+      const after = await cursor();
+      expect(after.blockReason).toBeNull();
+      expect(after.lastSlotAt.toString()).toBe(before.lastSlotAt.toString());
+      expect(await next()).toMatchObject({
+        slotAt: null,
+        estimatedAmount: { amountMinor: 20000n },
+        blockReason: 'payouts-not-open',
+      });
+
+      // What the seller can put right is said first.
+      payments.ready.delete(SELLER_A);
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await run();
+      expect((await next()).blockReason).toBe('account-not-ready');
+      payments.ready.add(SELLER_A);
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await run();
+      expect((await next()).blockReason).toBe('payouts-not-open');
+
+      prerequisites.answer = 'ok';
+      clock.advance(Temporal.Duration.from({ hours: 1 }));
+      await run();
+      expect(only().state).toBe('instructed');
+      expect(only().slotAt.toString()).toBe(Temporal.Instant.from(fixture.slot).toString());
+    });
+
     it('pays nothing on an answer of the prerequisites that it does not know', async () => {
       await addSeller();
       await makeAuto(10000n);
@@ -1316,7 +1353,7 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       // The void itself keeps the reason: the second look of the same run gets no answer.
       let looks = 0;
       const check = () => Promise.resolve(looks++ === 0 ? answer : ('unavailable' as const));
-      deps = { ...deps, prerequisites: { check } };
+      deps = { ...deps, prerequisites: { check, notOpen: () => false } };
       await run();
       expect(only()).toMatchObject({ state: 'voided', outcomeCode });
       expect(payments.instructed).toEqual([]);
@@ -1332,11 +1369,25 @@ describe.each([['AU'], ['ZZ']] as const)('payouts in market %s', (code) => {
       expect(await run()).toMatchObject({ skipped: 1, voided: 0 });
       deps = {
         ...deps,
-        prerequisites: { check: () => Promise.reject(new Error('identity is down')) },
+        prerequisites: {
+          check: () => Promise.reject(new Error('identity is down')),
+          notOpen: () => false,
+        },
       };
       expect(await run()).toMatchObject({ failed: 1, alerts: 1, voided: 0 });
       expect(only().state).toBe('approved');
       expect(payments.instructed).toEqual([]);
+    });
+
+    it('keeps an approved payout while real payouts are not open', async () => {
+      const payout = await waiting();
+      must(await approve(payout.id, '20000'));
+      prerequisites.answer = 'not-open';
+      expect(await run()).toMatchObject({ skipped: 1, voided: 0, alerts: 0, failed: 0 });
+      expect(only().state).toBe('approved');
+      expect(payments.instructed).toEqual([]);
+      const view = must(await new ViewNextPayout(gate, deps).execute(sellerCtx, undefined));
+      expect(view).toMatchObject({ slotAt: null, blockReason: 'payouts-not-open' });
     });
 
     it('voids an approved payout whose receivable grew since the approval', async () => {

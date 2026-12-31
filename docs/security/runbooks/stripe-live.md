@@ -56,8 +56,8 @@ Make a restricted key in live mode (`rk_live_`), not a full secret key. What the
 
 ## Real payouts to sellers are closed
 
-A payout run on a live server decides nothing for every seller, logs `commission-payouts.prerequisites-unavailable` and tries again. The money
-stays in our Stripe balance. Before `LIVE_SELLER_PAYOUTS_OPEN` may change (own pull request, Hassan's review):
+A payout run on a live server sends nothing (`skipped` in its log line) and tries again. The money stays in our Stripe balance, and the seller
+panel says that payouts to stores are not open yet. Before `LIVE_SELLER_PAYOUTS_OPEN` may change (own pull request, Hassan's review):
 
 - done on 31 December 2026: the mail about a changed payout account (HP-2) and the seller's "this wasn't me" report. Try both once on the
   live endpoint, with a bank change and a closed test account;

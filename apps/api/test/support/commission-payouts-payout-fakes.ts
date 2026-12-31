@@ -477,6 +477,9 @@ export class ScriptedPrerequisites implements PayoutPrerequisites {
   check() {
     return Promise.resolve(this.answer);
   }
+  notOpen() {
+    return this.answer === 'not-open';
+  }
 }
 
 export interface InstructCall {

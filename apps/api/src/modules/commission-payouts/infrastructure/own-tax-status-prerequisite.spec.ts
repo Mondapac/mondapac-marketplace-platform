@@ -38,7 +38,7 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
   );
 
   it('sends no real payout while real payouts are not open, whatever the other checks say', async () => {
-    await expect(check(true, 'registered', false)).resolves.toBe('unavailable');
+    await expect(check(true, 'registered', false)).resolves.toBe('not-open');
     expect(others.check).not.toHaveBeenCalled();
     await expect(check(false, 'registered', false)).resolves.toBe('second-factor-required');
   });

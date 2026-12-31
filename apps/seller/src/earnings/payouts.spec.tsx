@@ -172,6 +172,10 @@ describe('next payout card', () => {
       'business-id-recheck',
       'We are checking your business number again before we send your payout. Contact support if this takes more than a few days.',
     ],
+    [
+      'payouts-not-open',
+      'Payouts to stores are not open yet. Your earnings are recorded and stay with Mondapac until they open. You do not need to do anything.',
+    ],
   ])('shows the reason %s as one sentence in place of the amount', (reason, sentence) => {
     mount(initial({ next: next({ blockReason: reason, estimatedAmount: aud('84260') }) }));
     expect(screen.getByText(sentence)).toBeTruthy();

@@ -149,6 +149,8 @@ export async function planSeller(
 export type GateAnswer =
   | { readonly kind: 'open' }
   | { readonly kind: 'blocked'; readonly reason: BlockReason }
+  /** Real payouts are not open on this server: nothing is wrong with the seller. */
+  | { readonly kind: 'not-open' }
   | { readonly kind: 'unavailable' };
 
 /**
@@ -178,6 +180,8 @@ export async function gateSeller(
     case 'second-factor-required':
     case 'business-id-recheck':
       return { kind: 'blocked', reason: prerequisites };
+    case 'not-open':
+      return { kind: 'not-open' };
     default:
       // `unavailable`, and any answer this code does not know: only a clear `ok` opens the gate.
       return { kind: 'unavailable' };
