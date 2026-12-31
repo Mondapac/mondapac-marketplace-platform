@@ -127,6 +127,17 @@ describe('SupportBanner', () => {
     expect(assign).toHaveBeenLastCalledWith(SUPPORT_CLOSED_PATH);
   });
 
+  it('looks again when the page is seen after the computer slept', async () => {
+    mount();
+    vi.setSystemTime(Date.now() + 60 * 60_000);
+    call.mockResolvedValue(failure('session.invalid', 401));
+    await act(async () => {
+      document.dispatchEvent(new Event('visibilitychange'));
+      await Promise.resolve();
+    });
+    expect(assign).toHaveBeenCalledWith(SUPPORT_CLOSED_PATH);
+  });
+
   it('sends a visit that the server ended to its own last page, and nobody else', () => {
     vi.stubGlobal('location', { replace });
     render(<SupportVisitEnded />);
