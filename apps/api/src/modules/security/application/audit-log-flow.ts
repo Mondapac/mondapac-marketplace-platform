@@ -471,7 +471,7 @@ export async function viewAuditLogEntry(
           context,
           'security.view-audit-log-entry',
           auditValueKeysOf(entry.action),
-        )),
+        )) === true,
     ),
     twoStep: hasTwoStepProof(entry.before, entry.after),
     seal: entry.seal,
@@ -480,14 +480,14 @@ export async function viewAuditLogEntry(
   });
 }
 
-/** Whether the caller also holds the owning module's keys; no key, a refusal or a failure is no. */
+/** Whether the caller also holds the owning module's keys: no key is no, a failed check is null. */
 export async function holds(
   deps: AuditLogDependencies,
   context: CallContext,
   /** The use case that asks. */
   name: string,
   keys: readonly string[] | null,
-): Promise<boolean> {
+): Promise<boolean | null> {
   if (keys === null) return false;
   try {
     const decision = await deps.authorisation.check(context, {
@@ -496,6 +496,6 @@ export async function holds(
     });
     return decision.allowed;
   } catch {
-    return false;
+    return null;
   }
 }

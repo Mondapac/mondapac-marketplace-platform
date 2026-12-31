@@ -8,6 +8,9 @@ import messages from '../../messages/en.json';
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
+import { downloadMembers } from '../memberships/members/members-export.ts';
+import type { StepUpProof } from '../step-up/step-up.tsx';
+import { exportBody } from './activity-export.tsx';
 import { ActivityView } from './activity-view.tsx';
 import { recordHref, type ActivityEntry, type ActivityRow, type EntryField } from './types.ts';
 
@@ -174,7 +177,12 @@ describe('the Activity export', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Export' }));
     expect(await screen.findByText('Exported 2 records.')).toBeTruthy();
     expect(sent.mock.calls[0]![0]).toBe(`/api/${EXPORT}`);
-    expect(bodyOf()).toEqual({ format: 'csv', columns: 'changed,area', ids: [FIRST] });
+    expect(bodyOf()).toEqual({
+      format: 'csv',
+      columns: 'changed,area',
+      ids: [FIRST],
+      direction: 'desc',
+    });
   });
 
   it('sends the filters and the order of the list for all that match', async () => {
@@ -182,6 +190,9 @@ describe('the Activity export', () => {
     await openExport(`view=money&seller=${SHOP}`);
     fireEvent.click(screen.getAllByRole('checkbox', { name: /Select all/ })[0]!);
     fireEvent.click(await screen.findByRole('button', { name: /Select all matching/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Bulk action/ }));
+    expect(screen.getByText('All matching records selected')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Bulk action/ }));
     const dialog = await choose();
     // More than the list counts: no number that is not true.
     expect(within(dialog).getByText('Export all matching records')).toBeTruthy();
@@ -198,6 +209,51 @@ describe('the Activity export', () => {
       direction: 'desc',
     });
     expect(Date.parse(to as string) - Date.parse(from as string)).toBe(30 * 86_400_000);
+  });
+
+  it('asks for the two-step code, then sends the same request again', async () => {
+    const actionKey = 'security.audit-log.export';
+    sent.mockResolvedValueOnce(
+      answer(403, { code: 'second-factor.required', details: { actionKey } }),
+    );
+    const prove = vi.fn<StepUpProof>(() => Promise.resolve('verified'));
+    const body = exportBody(
+      { kind: 'ids', ids: [FIRST], direction: 'asc' },
+      [],
+      'csv',
+      'UTC',
+      'pages',
+    );
+    await expect(
+      downloadMembers(body, 't', prove, { path: EXPORT, fileName: 'activity' }),
+    ).resolves.toBe(2);
+    expect(prove.mock.calls[0]![0]).toMatchObject({ details: { actionKey } });
+    expect(bodyOf(0)).toEqual({ format: 'csv', ids: [FIRST], direction: 'asc' });
+    expect(bodyOf(1)).toEqual(bodyOf(0));
+  });
+
+  it('sends the search and two days of its own, on the clock of the zone', () => {
+    const query = {
+      tab: 'all',
+      q: 'refund',
+      filters: { when: '2026-12-01..2026-12-02' },
+      sort: 'occurred',
+      direction: 'asc',
+      page: 3,
+    } as const;
+    const all = { kind: 'all', query, total: 1 } as const;
+    const { from, to, ...body } = exportBody(
+      all,
+      ['request'],
+      'csv',
+      'Australia/Brisbane',
+      'pages',
+    );
+    expect(body).toEqual({ format: 'csv', columns: 'request', q: 'refund', direction: 'asc' });
+    expect(Date.parse(from as string)).toBe(Date.parse('2026-11-30T14:00:00Z'));
+    expect(Date.parse(to as string)).toBe(Date.parse('2026-12-02T14:00:00Z'));
+    // Previous and next: the route's own order applies.
+    expect(exportBody(all, [], 'csv', 'UTC', 'prev-next')).not.toHaveProperty('direction');
   });
 
   it('offers no export without its permission', async () => {

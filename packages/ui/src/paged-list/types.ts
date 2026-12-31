@@ -79,7 +79,12 @@ export interface PagedDateRanges {
  * the route did not count them all).
  */
 export type PagedSelection =
-  | { readonly kind: 'ids'; readonly ids: readonly string[] }
+  | {
+      readonly kind: 'ids';
+      readonly ids: readonly string[];
+      /** The order of the list the rows were ticked in. */
+      readonly direction?: Direction;
+    }
   | { readonly kind: 'all'; readonly query: PagedQuery; readonly total: number | null };
 
 interface PagedBulkActionBase {

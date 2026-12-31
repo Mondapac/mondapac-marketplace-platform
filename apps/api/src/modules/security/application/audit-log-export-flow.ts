@@ -73,7 +73,10 @@ export type AuditLogExportFailure =
   | ExportTooLarge
   | { readonly code: 'access.denied' | 'access.unavailable' }
   | { readonly code: 'security.audit-entry-not-found' }
-  /** identity did not name the team: an admin would read as a customer in the file. */
+  /**
+   * identity did not name the team, or could not say what this admin may see: an admin would read as a
+   * customer in the file, or a value as withheld.
+   */
   | { readonly code: 'security.names-unavailable' }
   | {
       readonly code: 'second-factor.required' | 'second-factor.enrolment-required';
@@ -189,6 +192,8 @@ export async function exportAuditLog(
             format: format.value,
             rowCount: ids.length,
             selection: chosen.value === null ? 'filter' : 'rows',
+            stepUpSessionId: spent.value.sessionId,
+            stepUpVerifiedAt: spent.value.verifiedAt,
           },
         }),
       );
@@ -247,6 +252,8 @@ async function fixRows(
     { readOnly: true },
   );
   if (!read.ok) return read;
+  // No rows are no file: the admin keeps the code.
+  if (read.value.length === 0) return err({ code: 'security.audit-entry-not-found' });
   const size = checkExportSize(read.value.length);
   return size.ok ? read : size;
 }
@@ -261,15 +268,18 @@ const OPTIONAL_HEADERS: Readonly<Record<OptionalColumn, string>> = {
 };
 
 class FileRows {
+  readonly #currency: string;
   /** Whether the admin holds a set of value keys: asked once for a file. */
-  readonly #held = new Map<string, Promise<boolean>>();
+  readonly #held = new Map<string, Promise<boolean | null>>();
 
   constructor(
     private readonly deps: AuditLogExportDependencies,
     private readonly context: CallContext,
     private readonly ids: readonly string[],
     private readonly columns: readonly OptionalColumn[],
-  ) {}
+  ) {
+    this.#currency = deps.markets.get(context.market.marketId).defaultCurrency;
+  }
 
   /** The header, then the rows: `first` is the chunk that is already read. */
   async *groups(first: readonly Cells[]): AsyncGenerator<readonly Cells[]> {
@@ -325,13 +335,15 @@ class FileRows {
     if (staff === null) return null;
     const rows: Cells[] = [];
     for (const row of records) {
-      rows.push(this.#cells(itemOf(deps, row, staff, targets), row, await this.#fields(row)));
+      const fields = await this.#fields(row);
+      if (fields === null) return null;
+      rows.push(this.#cells(itemOf(deps, row, staff, targets), row, fields));
     }
     return rows;
   }
 
-  /** The fields of a record as this admin may see them: the same rule as one opened record. */
-  async #fields(record: AuditLogRecord): Promise<readonly AuditFieldView[]> {
+  /** The fields of a record as this admin may see them: the same rule as one record. Null: nobody could say. */
+  async #fields(record: AuditLogRecord): Promise<readonly AuditFieldView[] | null> {
     const { deps, context } = this;
     const definition = deps.catalogue.get(record.action);
     let mayViewGuarded = false;
@@ -340,7 +352,9 @@ class FileRows {
       const id = (keys ?? []).join(' ');
       const held = this.#held.get(id) ?? holds(deps, context, USE_CASE, keys);
       this.#held.set(id, held);
-      mayViewGuarded = await held;
+      const answer = await held;
+      if (answer === null) return null;
+      mayViewGuarded = answer;
     }
     return fieldsOfEntry(definition, deps.directory.kindsOf(record.action), record, mayViewGuarded);
   }
@@ -364,8 +378,8 @@ class FileRows {
       words.targetType.get(target.type) ?? target.type,
       target.id,
       ...this.columns.map((column) => optional[column]()),
-      sideText(fields, 'before'),
-      sideText(fields, 'after'),
+      sideText(fields, 'before', this.#currency),
+      sideText(fields, 'after', this.#currency),
       hasTwoStepProof(record.before, record.after) ? 'Yes' : 'No',
       item.action,
       item.id,
@@ -375,19 +389,50 @@ class FileRows {
 
 /**
  * One side of a record, a line for each recorded field: `rateBps: 1200`. The name of the field in the
- * log and the value as it was recorded, because the name carries the unit; only money is written as an
- * amount.
+ * log and the value as it was recorded, because the name carries the unit; money is written as an
+ * amount with its currency.
  */
-function sideText(fields: readonly AuditFieldView[], side: 'before' | 'after'): string {
+function sideText(
+  fields: readonly AuditFieldView[],
+  side: 'before' | 'after',
+  currency: string,
+): string {
+  /** The field that says what a number is: on this side, or else on the other one. */
+  const beside = (name: string): unknown => {
+    const field = fields.find((one) => one.name === name);
+    const known = [field?.[side], field?.before, field?.after].find(
+      (one) => one?.state === 'value',
+    );
+    return known?.state === 'value' ? known.value : undefined;
+  };
   return fields
     .filter((field) => field[side].state !== 'absent')
-    .map((field) => `${field.name}: ${valueText(field[side])}`)
+    .map(
+      (field) =>
+        `${field.name}: ${valueText(field[side], isMinorUnits(field.name, beside) ? currency : null)}`,
+    )
     .join('\n');
 }
 
-function valueText(side: AuditFieldSide): string {
+/**
+ * Whether a whole number is minor units of the Market's currency (the panel's own rule is in
+ * apps/admin/src/audit/audit-units.ts). `amount` as a whole number is a store credit limit, and only
+ * the limits named `...-days` and `...-months` are no money.
+ */
+function isMinorUnits(name: string, beside: (name: string) => unknown): boolean {
+  if (name === 'amount') {
+    const setting = beside('setting');
+    return typeof setting === 'string' && !/-(?:days|months)$/.test(setting);
+  }
+  return name === 'marginValue' ? beside('marginKind') === 'fixed' : name.endsWith('Minor');
+}
+
+function valueText(side: AuditFieldSide, currency: string | null): string {
   if (side.state === 'withheld') return '(your role cannot see this value)';
   if (side.state !== 'value') return '(never shown)';
+  if (currency !== null && Number.isSafeInteger(side.value)) {
+    return textOf({ amount: side.value, currency });
+  }
   return textOf(side.value);
 }
 

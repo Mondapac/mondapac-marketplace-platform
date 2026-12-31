@@ -16,7 +16,7 @@ import type { AuditLogFilter, AuditLogRecord } from '../../../platform/audit/aud
 import { AuditTargetNames } from '../../../platform/audit/audit-target-names';
 import type { AccessDecision } from '../../../platform/authz';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
-import { ExceljsSheetWriter } from '../../../platform/list-export';
+import { decimalOf, ExceljsSheetWriter } from '../../../platform/list-export';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
 import { SECURITY_AUDIT_LOG_EXPORT_STEP_UP } from '../contracts/step-up';
@@ -51,6 +51,21 @@ const ACTIONS = [
       reason: auditField.enumOf(['late', 'broken'] as const),
       stepUpSessionId: auditField.id(),
       stepUpVerifiedAt: auditField.instant(),
+    },
+  }),
+];
+const LIMITS = [
+  defineAuditAction({
+    action: 'wallet.limit.approved',
+    targetType: 'wallet.limit-version',
+    actors: ['authenticated'],
+    before: { amount: auditField.integer() },
+    after: {
+      setting: auditField.enumOf(['balance-cap', 'request-expiry-days'] as const),
+      amount: auditField.integer(),
+      minimumMinor: auditField.integer(),
+      marginKind: auditField.enumOf(['fixed', 'percent'] as const),
+      marginValue: auditField.integer(),
     },
   }),
 ];
@@ -90,6 +105,7 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
   let writeFails: boolean;
   let heldKeys: string[];
   let keyChecks: number;
+  let checkFails: boolean;
   let units: FakeUnitOfWork;
   let names: StaticAdminNames;
   let stepUp: FakeStepUp;
@@ -135,12 +151,12 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
   beforeEach(() => {
     rows = [row(1)];
     [filters, limits, written, heldKeys] = [[], [], [], []];
-    [reads, keyChecks, writeFails, gateAllows] = [0, 0, false, true];
+    [reads, keyChecks, checkFails, writeFails, gateAllows] = [0, 0, false, false, true];
     units = new FakeUnitOfWork();
     names = new StaticAdminNames({ [ADMIN]: 'Ali Admin' });
     stepUp = new FakeStepUp();
     const catalogue = new AuditActionCatalogue();
-    catalogue.register('wallet', ACTIONS);
+    catalogue.register('wallet', [...ACTIONS, ...LIMITS]);
     catalogue.seal();
     const targets = new AuditTargetNames();
     targets.register('sellers', {
@@ -183,6 +199,7 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
       authorisation: {
         check: (_context, declaration) => {
           keyChecks += 1;
+          if (checkFails) return Promise.reject(new Error('identity is away'));
           const key = (declaration.rule as { allOf: readonly string[] }).allOf[0]!;
           return Promise.resolve(
             heldKeys.includes(key)
@@ -227,7 +244,13 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
     expect(written).toEqual([
       {
         action: 'security.audit-log.exported',
-        after: { format: 'csv', rowCount: 1, selection: 'filter' },
+        after: {
+          format: 'csv',
+          rowCount: 1,
+          selection: 'filter',
+          stepUpSessionId: expect.any(String) as unknown,
+          stepUpVerifiedAt: Temporal.Instant.from('2026-11-01T00:00:00Z'),
+        },
       },
     ]);
     expect(stepUp.spent).toEqual([SECURITY_AUDIT_LOG_EXPORT_STEP_UP]);
@@ -239,6 +262,28 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
     expect(text.match(/amount: \(your role cannot see this value\)/g)).toHaveLength(3);
     expect(text).not.toContain('5.00');
     expect(keyChecks).toBe(1);
+  });
+
+  it('writes money that the log holds as a bare number with the currency of the Market', async () => {
+    heldKeys = ['wallet.credit.view', 'wallet.settings.view'];
+    const currency = markets.get(market.marketId).defaultCurrency;
+    const limit = (n: number, after: Record<string, unknown>) =>
+      row(n, { action: 'wallet.limit.approved', before: { amount: 4000 }, after });
+    rows = [
+      limit(1, { setting: 'balance-cap', amount: 5000, minimumMinor: 250 }),
+      limit(2, { setting: 'request-expiry-days', amount: 14 }),
+      limit(3, { marginKind: 'fixed', marginValue: 150 }),
+      limit(4, { marginKind: 'percent', marginValue: 1250 }),
+    ];
+    const lines = (await fileOf()).bytes.toString('utf8').split('\r\n');
+    const money = (minor: bigint) => `${decimalOf({ minor, currency })} ${currency}`;
+    // The side from before has no setting of its own: it borrows the other one's.
+    expect(lines[1]).toContain(`amount: ${money(4000n)}`);
+    expect(lines[1]).toContain(`amount: ${money(5000n)}`);
+    expect(lines[1]).toContain(`minimumMinor: ${money(250n)}`);
+    expect(lines[2]).toMatch(/amount: 14\b(?! [A-Z])/);
+    expect(lines[3]).toContain(`marginValue: ${money(150n)}`);
+    expect(lines[4]).toMatch(/marginValue: 1250\b(?! [A-Z])/);
   });
 
   it('never names a buyer or a person of a shop', async () => {
@@ -282,7 +327,7 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
     expect(text.indexOf(id(1))).toBeLessThan(text.indexOf(id(3)));
     expect(text).not.toContain(id(2));
     expect(filters).toEqual([]);
-    expect(written[0]!.after).toEqual({ format: 'csv', rowCount: 2, selection: 'rows' });
+    expect(written[0]!.after).toMatchObject({ rowCount: 2, selection: 'rows' });
   });
 
   it('reads a long file in parts of 500', async () => {
@@ -325,6 +370,12 @@ describe.each([['AU'], ['ZZ']] as const)('the audit log as a file in market %s',
     names.refusing = true;
     await kept({}, { code: 'security.names-unavailable' });
     names.refusing = false;
+    // Nobody could say what this admin may see: not the same as "may not".
+    checkFails = true;
+    await kept({}, { code: 'security.names-unavailable' });
+    checkFails = false;
+    rows = [];
+    await kept({}, { code: 'security.audit-entry-not-found' });
     rows = Array.from({ length: 10_001 }, (_, n) => row(n + 1));
     await kept({}, { code: 'batch.too-large', max: 10_000 });
     gateAllows = false;
