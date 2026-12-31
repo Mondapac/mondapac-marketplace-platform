@@ -24,6 +24,8 @@ const check = {
   needed: aud('310000'),
   waiting: aud('190000'),
   waitingCount: 2,
+  missing: funding === 'short' ? aud('190000') : null,
+  aboveLimit: null,
 };
 
 createRoot(document.getElementById('root')!).render(

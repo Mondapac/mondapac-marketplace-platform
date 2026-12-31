@@ -2,10 +2,10 @@
   "id": "FE-20261231-live-payouts-closed-shown-to-seller",
   "area": "seller",
   "title": "Tell sellers that real payouts are not open yet",
-  "desc": "On a live server the payout run skips every seller while real payouts are closed. The money is safe, but the seller panel gives no reason and the run logs an error for each seller.",
+  "desc": "Built on 31 December 2026: while real payouts are closed on a live server, the seller's next payout says so (reason payouts-not-open) and the run skips the sellers without an error (docs/modules/commission-payouts/notes.md).",
   "src": "ADR-0086 decision 4; docs/modules/commission-payouts/notes.md",
   "date": "2026-12-31",
   "trig": "Before sellers take real orders on a live server",
   "prio": "متوسط",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

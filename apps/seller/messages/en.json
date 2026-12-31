@@ -364,6 +364,7 @@
           "zone-missing": "Store time zone not set",
           "second-factor-required": "Two-step sign-in needed",
           "business-id-recheck": "Business number being checked",
+          "payouts-not-open": "Payouts to stores not open yet",
           "unknown": "Not on its way yet"
         }
       },
@@ -7065,6 +7066,7 @@
         "zone-missing": "Your store's time zone is not set, so payouts cannot be scheduled yet.",
         "second-factor-required": "The store owner needs two-step sign-in on before payouts can be sent.",
         "business-id-recheck": "We are checking your business number again before we send your payout. Contact support if this takes more than a few days.",
+        "payouts-not-open": "Payouts to stores are not open yet. Your earnings are recorded and stay with Mondapac until they open. You do not need to do anything.",
         "unknown": "Your next payout is not on its way yet."
       },
       "block-short": {
@@ -7075,7 +7077,8 @@
         "payouts-paused": "Payouts paused",
         "zone-missing": "Store time zone not set",
         "second-factor-required": "Two-step sign-in needed",
-        "business-id-recheck": "Business number being checked"
+        "business-id-recheck": "Business number being checked",
+        "payouts-not-open": "Payouts to stores not open yet"
       }
     },
     "held": {

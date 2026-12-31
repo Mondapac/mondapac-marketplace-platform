@@ -19,7 +19,7 @@ We never see a card number. The card fields on the checkout page belong to Strip
 - <i class="i-inbox"></i> **Stripe event.** Stripe tells us that something happened. We check the signature, keep the id and the type, and answer. The worker then asks Stripe for the present state and acts on that. An event is waiting, done, failed or refused.
 - <i class="i-store"></i> **Connected account.** The account of a store at Stripe: not started, pending, enabled, restricted or rejected.
 - <i class="i-wallet"></i> **Transfer.** Money from Mondapac to a store's account.
-- <i class="i-receipt"></i> **Fee.** What Stripe kept, read from its books.
+- <i class="i-receipt"></i> **Fee.** What Stripe kept, read from its books: on a payment, on a dispute, or as a bill of its own that names no order.
 - <i class="i-alert-triangle"></i> **Dispute.** The buyer's bank asks for the money back.
 
 ## What talks to it

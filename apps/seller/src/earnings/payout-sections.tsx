@@ -262,7 +262,9 @@ function NextBody({
   if (reason !== null) {
     return (
       <div className="flex flex-col gap-2">
-        <Banner tone={reason === 'below-minimum' ? 'info' : 'attention'}>
+        <Banner
+          tone={reason === 'below-minimum' || reason === 'payouts-not-open' ? 'info' : 'attention'}
+        >
           {t(`block.${reason}` as 'block.unknown')}
         </Banner>
         {slot === null ? null : (

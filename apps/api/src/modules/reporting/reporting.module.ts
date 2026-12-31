@@ -917,14 +917,22 @@ const SELLER_GOAL_DEPENDENCIES = Symbol('SELLER_GOAL_DEPENDENCIES');
     // The net revenue figure (net revenue, PR 3.1).
     {
       provide: NET_REVENUE_KPI_DEPENDENCIES,
-      inject: [UNIT_OF_WORK, NET_REVENUE_KPI_READER, LEDGER_KPI_READER, MARKET_ZONE, CLOCK],
+      inject: [
+        UNIT_OF_WORK,
+        NET_REVENUE_KPI_READER,
+        LEDGER_KPI_READER,
+        MARKET_ZONE,
+        CLOCK,
+        PAYMENTS_REPORTING_FACADE,
+      ],
       useFactory: (
         unitOfWork: UnitOfWork,
         reader: NetRevenueKpiReader,
         ledger: LedgerKpiReader,
         zone: MarketZone,
         clock: Clock,
-      ): NetRevenueKpiDependencies => ({ unitOfWork, reader, ledger, zone, clock }),
+        accountFees: PaymentsReportingFacade,
+      ): NetRevenueKpiDependencies => ({ unitOfWork, reader, ledger, zone, clock, accountFees }),
     },
     ...[ViewMarketplaceNetRevenueBreakdown, ViewMarketplaceCommission].map((type) => ({
       provide: type,

@@ -348,6 +348,7 @@ describe('what a seller is told', () => {
       'zone-missing',
       'second-factor-required',
       'business-id-recheck',
+      'payouts-not-open',
     ]);
   });
 

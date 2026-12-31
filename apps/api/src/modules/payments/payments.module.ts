@@ -1,4 +1,10 @@
 import type { AdminStripeEventDependencies } from './application/admin-stripe-event-flow';
+import type { AccountFeeDependencies } from './application/account-fee-flow';
+import { ACCOUNT_FEE_STORE } from './application/ports/account-fee-store';
+import { STRIPE_ACCOUNT_FEE_READER } from './application/ports/stripe-account-fee-reader';
+import { AccountFeeTotalQuery } from './application/use-cases/account-fee-total.use-case';
+import { ReadAccountFees } from './application/use-cases/read-account-fees.use-case';
+import { readAccountFeesJob } from './presentation/jobs/read-account-fees.job';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { STRIPE_EVENT_LIST_STORE } from './application/ports/stripe-event-list.store';
 import { ExportStripeEvents } from './application/use-cases/export-stripe-events.use-case';
@@ -440,6 +446,27 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ReadFees),
     useCaseProvider(ReconcileCardPayments),
     useCaseProvider(BackfillFees),
+    ...[ReadAccountFees, AccountFeeTotalQuery].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        ACCOUNT_FEE_STORE,
+        STRIPE_ACCOUNT_FEE_READER,
+        PAYMENTS_POLICY,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: AccountFeeDependencies['unitOfWork'],
+        fees: AccountFeeDependencies['fees'],
+        reader: AccountFeeDependencies['reader'],
+        policy: AccountFeeDependencies['policy'],
+        ids: AccountFeeDependencies['ids'],
+        clock: AccountFeeDependencies['clock'],
+      ) => new type(gate, { unitOfWork, fees, reader, policy, ids, clock }),
+    })),
     useCaseProvider(OrderFeeFactsQuery),
     useCaseProvider(OrderDisputeFactsQuery),
     useCaseProvider(LastPayoutAccountChange),
@@ -634,9 +661,12 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     },
     {
       provide: PAYMENTS_REPORTING_FACADE,
-      inject: [OrderFeeFactsQuery, OrderDisputeFactsQuery],
-      useFactory: (fees: OrderFeeFactsQuery, disputes: OrderDisputeFactsQuery) =>
-        new PaymentsReportingFacadeImplementation(fees, disputes),
+      inject: [OrderFeeFactsQuery, OrderDisputeFactsQuery, AccountFeeTotalQuery],
+      useFactory: (
+        fees: OrderFeeFactsQuery,
+        disputes: OrderDisputeFactsQuery,
+        accountFees: AccountFeeTotalQuery,
+      ) => new PaymentsReportingFacadeImplementation(fees, disputes, accountFees),
     },
     registerJobsFrom(
       'payments',
@@ -647,6 +677,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         ReadFees,
         BackfillFees,
         ReconcileCardPayments,
+        ReadAccountFees,
       ],
       (
         apply: ApplyStripeEvents,
@@ -655,6 +686,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         readFees: ReadFees,
         backfill: BackfillFees,
         reconcile: ReconcileCardPayments,
+        accountFees: ReadAccountFees,
       ) => [
         applyStripeEventsJob(apply),
         syncPayoutSchedulesJob(sync),
@@ -662,6 +694,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         readFeesJob(readFees),
         backfillFeesJob(backfill),
         reconcileCardPaymentsJob(reconcile),
+        readAccountFeesJob(accountFees),
       ],
     ),
     registerSubscriptionsFrom('payments', [EnqueueFeeRead], (enqueue: EnqueueFeeRead) =>

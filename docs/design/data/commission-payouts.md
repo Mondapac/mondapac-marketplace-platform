@@ -25,7 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
-| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.19) | Live, one row per Market and currency | `20261225190700` |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.19) | Live, one row per Market and currency | `20261225190700`, `20261225197700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -503,7 +503,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 - Size: one small row per Offer. The job reads all Offers twice an hour, 200 at a time; look again near 200,000 Offers.
 - The migration back is refused while a seller who was told waits for a start.
 
-### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+### 3.19 `payout_funding_checks` (accounting 1.1; migrations 20261225190700, 20261225197700)
 
 Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per
 `(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
@@ -513,6 +513,8 @@ Domain: D 4.15. What the last payout run found about the platform's Stripe balan
 | `checked_at`, `outcome` | `enough`, `short` (payouts wait) or `unreadable` |
 | `available_minor`, `pending_minor` | NULL exactly when `unreadable`: unknown is never zero. May be negative |
 | `needed_minor`, `waiting_minor`, `waiting_count` | sent plus waiting; waiting alone. Not checked against the available amount: Stripe may refuse what the balance seemed to cover |
+| `missing_minor` | above zero, or NULL: what must be added before all that wait can go |
+| `above_limit_payout_id`, `above_limit_minor`, `above_limit_count` | the transfer permitted above the limit that has waited longest, and how many such wait; both NULL exactly when the count is 0. Not compared with `waiting_count`: an older worker writes that one alone |
 | `refused_at` | the last refusal for lack of balance; no run sends within an hour of it |
 | `short_alerted_at`, `unreadable_alerted_at` | when each alert was last raised; one time per kind, so one kind does not silence the other |
 

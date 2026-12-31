@@ -184,7 +184,8 @@ Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payo
 - Deploy every API node and worker before the admin panel. A worker of the old version sends without
   the check; Stripe's refusal is then the guard, as before.
 - A payout that waits for money gives the seller no reason, only "planned".
-- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`.
+- The notice names a transfer permitted above the limit that waits and what must be added (2026-12-31, migration 20261225197700):
+  smaller payouts pass it for as long as money is short. Deploy the workers first, else the amounts stay empty.
 
 ## The history of a payout, and when an approval ends (accounting 1.6, 2026-12-27)
 
@@ -211,7 +212,7 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
 - **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit
   (met 2026-12-30, see "Money the platform owes a seller");
   the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
-  account change asked about again before a late transfer is netted.
+  account change asked about again before a late transfer is netted (met 2026-12-31).
 - **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
   seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
 - A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
@@ -551,8 +552,9 @@ docs/design/data/commission-payouts.md 6.3.
 
 - With a live Stripe key a third check comes first: Mondapac's own tax status must be known (`OwnTaxStatusPrerequisite`,
   ADR-0073 decision 6.3); else the seller is skipped. The wiring of all three is tested together.
-- Before all of them, real payouts must be open at all (`LIVE_SELLER_PAYOUTS_OPEN`, ADR-0086): today a live run skips every seller
-  with `unavailable`, and no money leaves. The seller sees no reason yet (FE-20261231-live-payouts-closed-shown-to-seller).
+- Before all of them, real payouts must be open at all (`LIVE_SELLER_PAYOUTS_OPEN`, ADR-0086): today a live run answers
+  `not-open` for every seller, sends and voids nothing and logs no error. The seller's next payout says `payouts-not-open`, without a day;
+  a reason the seller can put right comes first. It is worked out on every read and is never on a cursor.
 - When a clear no voids an approved payout, the reason is kept on the seller's cursor: a seller does not see a voided
   payout, so the next payout says what to do.
 - A register answer dated more than five minutes ahead of now does not count.

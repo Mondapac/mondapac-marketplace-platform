@@ -397,6 +397,42 @@ model PaymentsFeeBackfill {
   @@schema("payments")
 }
 
+/// A bill of Stripe's own on the platform account that belongs to no payment and no dispute (domain
+/// design 4.10). Insert only. A hand-written index keeps a balance transaction to one row in all Markets.
+model PaymentsAccountFee {
+  marketId              String   @map("market_id") @db.VarChar(8)
+  id                    String   @db.Uuid
+  tenantId              String   @map("tenant_id")
+  /// connect, currency-conversion, dispute-countered, other, smart-disputes or tax (CHECK).
+  kind                  String
+  /// What it cost, its tax included, in minor units; below zero when Stripe gave it back. Never 0.
+  amountMinor           BigInt   @map("amount_minor")
+  /// The tax Stripe states inside the amount, of the same sign; null when it states none.
+  taxMinor              BigInt?  @map("tax_minor")
+  /// Upper-case ISO 4217: always the Market's own currency.
+  currency              String   @db.Char(3)
+  providerBalanceTxnRef String   @map("provider_balance_txn_ref")
+  /// When Stripe took it.
+  chargedAt             DateTime @map("provider_created_at") @db.Timestamptz(6)
+  recordedAt            DateTime @map("recorded_at") @db.Timestamptz(6)
+
+  @@id([marketId, id])
+  @@index([marketId, chargedAt], map: "account_fees_market_id_provider_created_at_idx")
+  @@map("account_fees")
+  @@schema("payments")
+}
+
+/// How far the Market has read Stripe's own bills: everything before `read_to` is in account_fees.
+model PaymentsAccountFeeRead {
+  marketId  String   @id @map("market_id") @db.VarChar(8)
+  tenantId  String   @map("tenant_id")
+  readTo    DateTime @map("read_to") @db.Timestamptz(6)
+  updatedAt DateTime @map("updated_at") @db.Timestamptz(6)
+
+  @@map("account_fee_reads")
+  @@schema("payments")
+}
+
 /// Events of the payments module (ADR-0006 decisions 1 and 2). Written only by the platform
 /// OutboxWriter in the unit of the state change, read and marked only by the relay. Every outbox of
 /// every module has exactly these fields. Payloads hold ids only: no amount, card or buyer data.

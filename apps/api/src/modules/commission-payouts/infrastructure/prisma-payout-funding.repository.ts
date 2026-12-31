@@ -1,5 +1,5 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import type { MarketContext } from '@mondapac/shared-kernel';
+import type { Id, MarketContext } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../platform/persistence/prisma.service';
 import type {
   FundingCheckUpdate,
@@ -34,6 +34,15 @@ export class PrismaPayoutFundingRepository implements PayoutFundingRepository {
           neededMinor: row.neededMinor,
           waitingMinor: row.waitingMinor,
           waitingCount: row.waitingCount,
+          missingMinor: row.missingMinor,
+          aboveLimit:
+            row.aboveLimitPayoutId === null || row.aboveLimitMinor === null
+              ? null
+              : {
+                  payoutId: row.aboveLimitPayoutId as Id<'Payout'>,
+                  amountMinor: row.aboveLimitMinor,
+                  count: row.aboveLimitCount,
+                },
           refusedAt: instantOrNull(row.refusedAt),
           shortAlertedAt: instantOrNull(row.shortAlertedAt),
           unreadableAlertedAt: instantOrNull(row.unreadableAlertedAt),
@@ -51,6 +60,10 @@ export class PrismaPayoutFundingRepository implements PayoutFundingRepository {
       neededMinor: check.neededMinor,
       waitingMinor: check.waitingMinor,
       waitingCount: check.waitingCount,
+      missingMinor: check.missingMinor,
+      aboveLimitPayoutId: check.aboveLimit?.payoutId ?? null,
+      aboveLimitMinor: check.aboveLimit?.amountMinor ?? null,
+      aboveLimitCount: check.aboveLimit?.count ?? 0,
       ...(refusedAt === undefined ? {} : { refusedAt: toDate(refusedAt) }),
       shortAlertedAt: dateOrNull(check.shortAlertedAt),
       unreadableAlertedAt: dateOrNull(check.unreadableAlertedAt),

@@ -21,7 +21,9 @@ import {
 } from '../../domain/net-revenue-figure';
 import type { KpiFailure, KpiInput } from '../admin-kpi-flow';
 import {
+  accountFeesBeside,
   readNetRevenuePeriod,
+  type AccountFeesBeside,
   type NetRevenueKpiDependencies,
   type NetRevenuePeriod,
 } from '../net-revenue-kpi-flow';
@@ -42,6 +44,8 @@ export interface NetRevenueBreakdownAnswer extends NetRevenuePeriod {
    * null while the figure is withheld.
    */
   readonly estimatedDeliveries: number | null;
+  /** Stripe's bills of the current range that no order carries, not in the figure; null: not known. */
+  readonly accountFees: AccountFeesBeside | null;
 }
 
 const rangeOf = (sums: NetRevenueSums, gate: Withheld | null): RangeNetRevenue => ({
@@ -99,6 +103,12 @@ export class ViewMarketplaceNetRevenueBreakdown extends UseCase<
     });
     if (!read.ok) return read;
     const { answer, ...period } = read.value;
-    return ok({ ...period, ...answer });
+    const accountFees = await accountFeesBeside(
+      this.deps,
+      context,
+      period.period.current,
+      period.generatedAt,
+    );
+    return ok({ ...period, ...answer, accountFees });
   }
 }

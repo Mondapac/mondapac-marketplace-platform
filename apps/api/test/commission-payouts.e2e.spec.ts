@@ -1873,6 +1873,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
         needed: money(900n),
         waiting: money(900n),
         waitingCount: 1,
+        missing: money(700n),
+        aboveLimit: { payoutId: PAYOUT, amount: money(800n), count: 1 },
       });
       expect((await call('get', 'admin', FUNDING, session)).body).toEqual({
         check: {
@@ -1884,6 +1886,8 @@ describe.each(TEST_MARKETS)('commission and ledger over HTTP in market %s', (cod
           needed: { amountMinor: '900', currency },
           waiting: { amountMinor: '900', currency },
           waitingCount: 1,
+          missing: { amountMinor: '700', currency },
+          aboveLimit: { payoutId: PAYOUT, amount: { amountMinor: '800', currency }, count: 1 },
         },
       });
       next = err({ code: 'access.denied' });

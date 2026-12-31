@@ -60,9 +60,22 @@ export interface OrderDisputeFacts {
   readonly ofOrderPayment: boolean;
 }
 
+/** Stripe's bills on the platform account that belong to no payment and no dispute. */
+export interface AccountFeeTotal {
+  /**
+   * Minor units of `currency`, the tax included: the Connect fees, the fee for answering a dispute
+   * and the like, less what Stripe gave back. Below zero when it gave back more than it took.
+   */
+  readonly amount: bigint;
+  /** The Market's currency. */
+  readonly currency: string;
+  /** Everything Stripe took before this instant is in; null when nothing was read yet. */
+  readonly readTo: Temporal.Instant | null;
+}
+
 /**
- * What `reporting` may read of payments (net revenue, PR 1.3). Both methods are rule `system`:
- * only reporting's worker, nightly check and backfill call them, as the Market's system actor.
+ * What `reporting` may read of payments (net revenue, PR 1.3). The two methods about orders are rule
+ * `system`: only reporting's worker, nightly check and backfill call them, as the Market's system actor.
  * Stored state only, no call to Stripe; ids and money only: no Stripe id, card or buyer. Not
  * exposed over HTTP. `feeChargesOf` of the design stays for commission-payouts (P-f).
  */
@@ -78,6 +91,15 @@ export interface PaymentsReportingFacade {
     context: CallContext,
     request: { readonly orderIds: readonly Id<'Order'>[] },
   ): Promise<Result<readonly OrderDisputeFacts[], PaymentsReportFailure>>;
+
+  /**
+   * What Stripe's own bills of `[from, to)` cost. For an admin with
+   * `commission-payouts.settlement.view`, who sees net revenue, too.
+   */
+  accountFeeTotal(
+    context: CallContext,
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+  ): Promise<Result<AccountFeeTotal, PaymentsReportFailure>>;
 }
 
 /** Nest token of the {@link PaymentsReportingFacade}, provided and exported by `PaymentsModule`. */

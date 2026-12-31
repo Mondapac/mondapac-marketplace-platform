@@ -344,6 +344,238 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     expect(await held()).toBe(1);
   });
 
+  describe('asks again before a payout keeps the late transfer back', () => {
+    const holds = () => stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 });
+
+    it('holds the seller when the change became known after the last event', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      await run();
+      expect(others()).toHaveLength(0);
+      expect(await holds()).toMatchObject([{ reason: 'admin-review', sourceRef: LATE }]);
+      expect((await view())!.accountUnderReview).toBe(true);
+      // Once: the next run finds the seller held.
+      await run();
+      expect(await holds()).toHaveLength(1);
+      expect((await stores.cursors.find(market, SELLER))!.blockReason).toBe('payouts-paused');
+    });
+
+    it.each([
+      ['by netting alone', AMOUNT, 0n],
+      ['by a payout that also sent money', AMOUNT + 9000n, 9000n],
+    ])('leaves a transfer alone that was settled %s', async (_name, owed, sent) => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, owed);
+      await run();
+      const settling = others()[0]!;
+      expect(settling).toMatchObject({ netted: AMOUNT, transfer: sent });
+      if (sent > 0n) {
+        // As if an admin had approved it and Stripe had paid it.
+        for (const [k, row] of payouts.rows) {
+          if (row.id === settling.id) payouts.rows.set(k, { ...row, state: 'paid' });
+        }
+      }
+      // The seller changes the bank account long after, and has a new order to be paid.
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+      expect(await holds()).toHaveLength(0);
+      expect(others()).toHaveLength(2);
+    });
+
+    it('still asks while a part of it is out', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, 5000n);
+      await run();
+      expect(others()).toMatchObject([{ state: 'settled-by-netting', netted: 5000n }]);
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+      expect(await holds()).toHaveLength(1);
+    });
+
+    /** An order paid at T0 for AMOUNT that is worth `net` now. */
+    const paidBefore = async (n: number, net: bigint): Promise<Id<'SellerOrder'>> => {
+      const paidOrder = id<'SellerOrder'>(0x2f0 + n);
+      const items = [{ sellerOrderId: paidOrder, amount: AMOUNT }];
+      const opened = openPayout({
+        id: id<'Payout'>(0x9f0 + n),
+        sellerId: SELLER,
+        currency: fixture.currency,
+        items,
+        netted: 0n,
+        approvalMode: 'AUTO',
+        firstPayout: false,
+        minimum: 3000n,
+        slotAt: T0,
+        now: T0,
+      });
+      await payouts.insert(market, { ...opened, state: 'paid', instructingAt: T0 }, items);
+      ledger.set(SELLER, paidOrder, net);
+      return paidOrder;
+    };
+    /** The payouts made by a run of the test. */
+    const made = () => others().filter(({ slotAt }) => !slotAt.equals(T0));
+    /** The seller changes the bank account long after, and the next payout is due. */
+    const changeAccountAndRun = async () => {
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+    };
+    const holdOrder = (sellerOrderId: Id<'SellerOrder'>) =>
+      stores.holds.insertIfAbsent(market, {
+        id: id<'PayoutHold'>(0x7f1),
+        sellerId: SELLER,
+        sellerOrderId,
+        reason: 'admin-review',
+        origin: 'system',
+        sourceRef: sellerOrderId,
+        placedBy: null,
+        placedAt: clock.now(),
+        releasedAt: null,
+        releasedBy: null,
+        releaseReason: null,
+      });
+    const lateHolds = async () => (await holds()).filter(({ sellerOrderId }) => !sellerOrderId);
+
+    it('does not take what paid another debt for this one', async () => {
+      paymentsHolds();
+      await deliver();
+      // A refund on another paid order: the seller owes twice, and a payout keeps back one of the two.
+      await paidBefore(1, 0n);
+      await owe(ORDER, AMOUNT);
+      await run();
+      expect(made()).toMatchObject([{ state: 'settled-by-netting', netted: AMOUNT }]);
+      await changeAccountAndRun();
+      expect(await holds()).toHaveLength(1);
+    });
+
+    it('does not ask again for a debt that came after a payout that sent money', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, AMOUNT + 9000n);
+      await run();
+      for (const [k, row] of payouts.rows) {
+        if (row.id === made()[0]!.id) payouts.rows.set(k, { ...row, state: 'paid' });
+      }
+      await paidBefore(1, 0n);
+      await changeAccountAndRun();
+      expect(await holds()).toHaveLength(0);
+    });
+
+    it('still asks when only a part was kept back and something else paid the rest', async () => {
+      paymentsHolds();
+      await deliver();
+      const paidOrder = await paidBefore(1, AMOUNT);
+      await owe(ORDER, 5000n);
+      await run();
+      expect(made()).toMatchObject([{ state: 'settled-by-netting', netted: 5000n }]);
+      ledger.set(SELLER, paidOrder, AMOUNT + 15_000n);
+      await changeAccountAndRun();
+      expect(await holds()).toHaveLength(1);
+    });
+
+    it('still asks when what pays the debt is under a hold, as the next payout sees it', async () => {
+      paymentsHolds();
+      await deliver();
+      await paidBefore(1, 0n);
+      await owe(ORDER, AMOUNT);
+      await run();
+      expect(made()).toMatchObject([{ state: 'settled-by-netting', netted: AMOUNT }]);
+      const worthMore = await paidBefore(2, 2n * AMOUNT);
+      await holdOrder(worthMore);
+      await changeAccountAndRun();
+      expect(await lateHolds()).toMatchObject([{ sourceRef: LATE }]);
+    });
+
+    it('does not count a payout that sent money while money under a hold is there', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER, AMOUNT + 9000n);
+      await run();
+      for (const [k, row] of payouts.rows) {
+        if (row.id === made()[0]!.id) payouts.rows.set(k, { ...row, state: 'paid' });
+      }
+      await paidBefore(1, 0n);
+      await holdOrder(await paidBefore(2, 2n * AMOUNT));
+      await changeAccountAndRun();
+      expect(await lateHolds()).toHaveLength(1);
+    });
+
+    it.each([
+      ['asks about both while one of two is settled', AMOUNT, 2],
+      ['asks about neither when both are settled', 2n * AMOUNT, 0],
+    ])('%s', async (_name, kept, asked) => {
+      const lost2 = id<'Payout'>(0x903);
+      const late2 = id<'TransferExecution'>(0xe03);
+      await store(lost2, 'not-sent');
+      paymentsHolds();
+      paymentsHolds({ instructionKey: lost2 }, late2);
+      await deliver();
+      await deliver(late2);
+      await owe(ORDER, kept);
+      await run();
+      expect(made()).toMatchObject([{ state: 'settled-by-netting', netted: kept }]);
+      await changeAccountAndRun();
+      expect(await holds()).toHaveLength(asked);
+    });
+
+    it('decides nothing while payments cannot say, and pays in the next run', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChangeUnavailable = true;
+      expect(await run()).toMatchObject({ skipped: 1, settledByNetting: 0 });
+      expect(others()).toHaveLength(0);
+      payments.accountChangeUnavailable = false;
+      expect(await run()).toMatchObject({ settledByNetting: 1 });
+      expect(await holds()).toHaveLength(0);
+    });
+
+    it('does not ask again after an admin released the hold', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      await run();
+      const [hold] = await holds();
+      await stores.holds.releaseBySource(market, 'admin-review', hold!.sourceRef, {
+        releasedAt: clock.now(),
+        releasedBy: null,
+        reason: 'review-complete',
+      });
+      await run();
+      expect(await holds()).toHaveLength(1);
+    });
+
+    it('voids an approved payout that keeps the late transfer back', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER_2, 9000n);
+      await run();
+      const waiting = others()[0]!;
+      expect(waiting).toMatchObject({ state: 'awaiting-approval', netted: AMOUNT });
+      // The change is older than the approval, and becomes known after it.
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      must(
+        await new ApprovePayout(gate, deps).execute(admin, {
+          payoutId: waiting.id,
+          amountMinor: '9000',
+        }),
+      );
+      await run();
+      expect((await payouts.find(market, waiting.id))!).toMatchObject({
+        state: 'voided',
+        outcomeCode: 'voided.hold',
+      });
+      expect(payments.instructed).toHaveLength(0);
+    });
+  });
+
   it('places no hold for a later account change once all of the transfer was taken back', async () => {
     paymentsHolds();
     await deliver();

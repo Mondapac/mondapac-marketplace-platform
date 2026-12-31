@@ -11,7 +11,7 @@ import type { PayoutPrerequisites, PrerequisiteAnswer } from '../application/por
  * an answer without the seller is `unavailable`, logged with ids only; a read that fails throws, and the
  * run alerts for the seller (design 4.7).
  */
-export class IdentitySellersPayoutPrerequisites implements PayoutPrerequisites {
+export class IdentitySellersPayoutPrerequisites implements Pick<PayoutPrerequisites, 'check'> {
   readonly #logger = new Logger('CommissionPayoutsPrerequisites');
 
   constructor(

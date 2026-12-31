@@ -323,6 +323,8 @@ Indexes: `refund_commands_market_id_payment_id_idx (market_id, payment_id) WHERE
 - **As built (net revenue PR 1.3, migration `20261225110000_payments_fee_charges`):** kinds `payment-processing` and `dispute`; `order_id` instead of `payment_id` (there is no payment row), `dispute_id` with its FK, and no `bank_payout_id`, `seller_id` or `provider_code` (they come with the Connect kinds). `amount_minor` includes `tax_minor`; `currency` is the Stripe balance's. Index `(market_id, order_id)`.
 - `payments.fee_reads`, the work list: PK `(market_id, kind, subject_id)` (the order, or the dispute), `provider_ref`, `state` `pending`/`read`/`failed`, `attempts`, `next_attempt_at`; partial index on what is pending; UPDATE grant on the state columns only. It tells "no fee" from "not read yet".
 - `payments.fee_backfill`, one row per Market: the window and the last order id of the pass over ordering's captured payments.
+- `payments.account_fees` (migration `20261225197720_payments_account_fees`), Stripe's own bills that name no payment and no dispute: `kind` CHECK `connect`, `currency-conversion`, `dispute-countered`, `other`, `smart-disputes`, `tax`; `amount_minor` signed and never 0 (below zero: given back), `tax_minor` of the same sign or NULL; `provider_balance_txn_ref` unique over all Markets, because Markets of one currency share a Stripe balance; index `(market_id, provider_created_at)`. Insert-only by grant. About one row per seller and payout, so a few thousand a month at 1,000 sellers.
+- `payments.account_fee_reads`, one row per Market: `read_to`, before which every bill is stored.
 
 ## 4. What is never stored
 
