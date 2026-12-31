@@ -8,18 +8,27 @@ import type { LedgerEntry } from './ledger';
 // Nothing here moves money by itself: the bank withdrawing or returning funds changes the case and
 // the hold, never the seller ledger.
 
-/** Stripe's dispute statuses; `warning_*` is an inquiry. */
+/** Stripe's dispute statuses; `warning_*` is an inquiry, `appeal_*` an appeal that is still open. */
 export const DISPUTE_STATUSES = [
   'warning_needs_response',
   'warning_under_review',
   'warning_closed',
   'needs_response',
   'under_review',
+  'appeal_needs_response',
+  'appeal_under_review',
   'won',
   'lost',
   'prevented',
 ] as const;
 export type DisputeStatus = (typeof DISPUTE_STATUSES)[number];
+
+/** Open, and it is the bank's turn. */
+const WITH_THE_BANK: readonly DisputeStatus[] = [
+  'warning_under_review',
+  'under_review',
+  'appeal_under_review',
+];
 
 /** The admin list's buckets. */
 export const DISPUTE_BUCKETS = [
@@ -154,9 +163,7 @@ export function bucketOf(
   decisions: ReadonlyMap<Id<'SellerOrder'>, SellerOrderDecision>,
 ): DisputeBucket {
   if (!c.closed) {
-    return c.status === 'under_review' || c.status === 'warning_under_review'
-      ? 'under-review'
-      : 'needs-response';
+    return WITH_THE_BANK.includes(c.status) ? 'under-review' : 'needs-response';
   }
   if (c.outcome === 'won') return 'won';
   if (c.outcome === 'lost') {

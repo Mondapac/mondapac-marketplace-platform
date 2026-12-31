@@ -1,7 +1,7 @@
 ---
 title: Payment disputes
 description: Follow the disputed payments of your market, collect the evidence and save it as one PDF for the bank.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/disputes
   - admin:/disputes/[disputeId]
@@ -21,6 +21,10 @@ A dispute starts when a buyer asks their bank to take a card payment back. The b
 
 - <i class="i-layout"></i> **Where:** in the menu of the admin panel, under **Accounting**: **Disputes**.
 - <i class="i-users"></i> **Who can use it:** every role that can see disputes. Changing the owner, writing notes and asking sellers needs `commission-payouts.dispute.follow-up`. Opening the evidence pack needs `commission-payouts.dispute.evidence`.
+
+## An appeal
+
+If the bank decides against us, Stripe can offer an appeal. The case then says **Appeal: needs response** and has a new date to answer. While it says **Appeal: under review**, the bank decides again. The seller's money stays held until the end.
 
 ## The totals
 

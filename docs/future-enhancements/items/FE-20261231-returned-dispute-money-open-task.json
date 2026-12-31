@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-returned-dispute-money-open-task",
+  "area": "orders",
+  "title": "Keep dispute money that is owed to a buyer as an open task",
+  "desc": "When the bank gives back the money of an order that was never confirmed, the admins get one security alert (commission-payouts.dispute.money-without-order). Nothing stays open after it: no queue shows that the buyer still has to get the money in the Stripe Dashboard.",
+  "src": "Hassan (security), review of the PR before live card payments",
+  "date": "2026-12-31",
+  "trig": "The first such alert, or before many live payments",
+  "prio": "متوسط",
+  "status": "موکول"
+}

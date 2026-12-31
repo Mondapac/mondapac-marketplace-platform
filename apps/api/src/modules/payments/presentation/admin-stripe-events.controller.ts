@@ -14,6 +14,7 @@ import {
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
+  ApiBody,
   ApiConflictResponse,
   ApiForbiddenResponse,
   ApiHeader,
@@ -40,6 +41,7 @@ import { EXPORT_FORMATS, writeChunks } from '../../../platform/list-export';
 import { ExportStripeEvents } from '../application/use-cases/export-stripe-events.use-case';
 import { ListStripeEvents } from '../application/use-cases/list-stripe-events.use-case';
 import { RerunStripeEvent } from '../application/use-cases/rerun-stripe-event.use-case';
+import { ReviewStripeEvent } from '../application/use-cases/review-stripe-event.use-case';
 import { ViewStripeEvent } from '../application/use-cases/view-stripe-event.use-case';
 import {
   STRIPE_EVENT_EXPORT_COLUMNS,
@@ -48,12 +50,15 @@ import {
   STRIPE_EVENT_VIEWS,
 } from '../domain/stripe-event-list';
 import {
+  ReviewStripeEventBody,
   StripeEventDetailBody,
   stripeEventDetailBody,
   StripeEventListBody,
   stripeEventListBody,
   StripeEventQueuedBody,
   stripeEventQueuedBody,
+  StripeEventReviewedBody,
+  stripeEventReviewedBody,
 } from './stripe-event.dto';
 
 const ERROR = { type: Object };
@@ -65,6 +70,8 @@ export const STRIPE_EVENT_STATUS: Readonly<Record<string, number>> = Object.free
   'payments.stripe-event.not-found': 404,
   'payments.stripe-event.not-failed': 409,
   'payments.stripe-event.not-ours': 409,
+  'payments.stripe-event.not-reviewable': 409,
+  'payments.stripe-event.already-reviewed': 409,
   'payments.stripe-unavailable': 503,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
@@ -116,7 +123,8 @@ interface Refusal {
 
 /**
  * The admin page Stripe events (accounting 1.5; docs/design/domain/payments.md 4.14): the stored
- * events that were not applied, and running a failed one again. Every answer is
+ * events that were not applied, running a failed one again, and marking a refused card payment as
+ * reviewed. Every answer is
  * `Cache-Control: no-store`.
  */
 @ApiTags('payments')
@@ -131,6 +139,7 @@ export class AdminStripeEventsController {
     private readonly exporter: ExportStripeEvents,
     private readonly view: ViewStripeEvent,
     private readonly rerun: RerunStripeEvent,
+    private readonly reviewer: ReviewStripeEvent,
   ) {}
 
   @Get()
@@ -138,7 +147,8 @@ export class AdminStripeEventsController {
     summary: 'The Stripe events that need a person (admin)',
     description:
       'Needs payments.stripe-event.view. A super list: a view (attention by default: failed in ' +
-      'the last seven days, or waiting for over an hour), filters and sort, with the count of ' +
+      'the last seven days, waiting for over an hour, or a refused card payment that no admin ' +
+      'has reviewed), filters and sort, with the count of ' +
       'every view whatever the filter. Page numbers (`page`, `pageSize`, 25 by default) answer ' +
       'the total; `cursor` or `limit` asks for Previous/Next, newest received first only.',
   })
@@ -212,7 +222,7 @@ export class AdminStripeEventsController {
     summary: 'One Stripe event (admin)',
     description:
       'Needs payments.stripe-event.view. An event of the Market in any state, with who ran it ' +
-      'again and when.',
+      'again and when, and who reviewed it with their note.',
   })
   @ApiParam({ name: 'eventId', description: 'evt_...' })
   @ApiOkResponse({ type: StripeEventDetailBody })
@@ -263,7 +273,7 @@ export class AdminStripeEventsController {
     @Body() body: unknown,
   ) {
     response.setHeader('Cache-Control', 'no-store');
-    const invalid = emptyBody(request, body);
+    const invalid = badBody(request, body, []);
     if (invalid !== null) throw invalid;
     const result = await this.rerun.execute(context, { eventId });
     this.log(
@@ -273,6 +283,47 @@ export class AdminStripeEventsController {
     );
     if (!result.ok) throw this.refusal(result.error, context);
     return stripeEventQueuedBody(result.value);
+  }
+
+  @Post(':eventId/review')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: 'Mark a refused card payment event as reviewed (admin)',
+    description:
+      'Needs payments.stripe-event.review. Stores who looked at it, when, and their note, once; ' +
+      'the event leaves Needs attention. No money moves and no order changes. Audited.',
+  })
+  @ApiHeader({ name: CSRF_HEADER, required: true, description: 'The CSRF token of the session' })
+  @ApiParam({ name: 'eventId', description: 'evt_...' })
+  @ApiBody({ type: ReviewStripeEventBody })
+  @ApiOkResponse({ type: StripeEventReviewedBody })
+  @Refusals()
+  @ApiNotFoundResponse({ ...ERROR, description: 'payments.stripe-event.not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'payments.stripe-event.not-reviewable (it is not a refused card payment) or ' +
+      '.already-reviewed (another admin was first)',
+  })
+  async review(
+    @Call() context: CallContext,
+    @Param('eventId') eventId: string,
+    @Req() request: Request,
+    @Res({ passthrough: true }) response: Response,
+    @Body() body: unknown,
+  ) {
+    response.setHeader('Cache-Control', 'no-store');
+    const invalid = badBody(request, body, ['note']);
+    if (invalid !== null) throw invalid;
+    const { note } = body as { note?: unknown };
+    const result = await this.reviewer.execute(context, { eventId, note });
+    this.log(
+      'payments.review-stripe-event-route',
+      context,
+      result.ok ? 'reviewed' : result.error.code,
+    );
+    if (!result.ok) throw this.refusal(result.error, context);
+    return stripeEventReviewedBody(result.value);
   }
 
   private log(msg: string, context: CallContext, outcome: string): void {
@@ -311,17 +362,17 @@ export class AdminStripeEventsController {
   }
 }
 
-/** JSON only, and an empty object: the route takes nothing but the event of its path. */
-function emptyBody(request: Request, body: unknown): HttpException | null {
+/** JSON only, and an object with no other field than `known`. */
+function badBody(request: Request, body: unknown, known: readonly string[]): HttpException | null {
   if (request.is('application/json') !== 'application/json') {
     return new HttpException({ statusCode: 415, code: 'request.body-unsupported' }, 415);
   }
-  const isEmpty =
+  const isKnown =
     typeof body === 'object' &&
     body !== null &&
     !Array.isArray(body) &&
-    Object.keys(body).length === 0;
-  if (isEmpty) return null;
+    Object.keys(body).every((key) => known.includes(key));
+  if (isKnown) return null;
   const details = { fields: [{ path: '', code: 'unknown-field' }] };
   return new HttpException({ statusCode: 400, code: 'validation.failed', details }, 400);
 }

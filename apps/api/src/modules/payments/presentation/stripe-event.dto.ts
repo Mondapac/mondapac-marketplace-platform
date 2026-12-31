@@ -4,11 +4,16 @@ import type {
   StripeEventRow,
 } from '../application/use-cases/list-stripe-events.use-case';
 import type { StripeEventQueuedView } from '../application/use-cases/rerun-stripe-event.use-case';
+import type { StripeEventReviewedView } from '../application/use-cases/review-stripe-event.use-case';
 import type { StripeEventDetail } from '../application/use-cases/view-stripe-event.use-case';
-import { STRIPE_EVENT_KINDS, STRIPE_EVENT_STATES } from '../domain/stripe-event-list';
+import {
+  REVIEW_NOTE_MAX_LENGTH,
+  STRIPE_EVENT_KINDS,
+  STRIPE_EVENT_STATES,
+} from '../domain/stripe-event-list';
 
-// Bodies of the Stripe event routes (accounting 1.5). Ids, words, counts and instants only: never a
-// buyer, a card, an amount or an answer of Stripe.
+// Bodies of the Stripe event routes (accounting 1.5). Ids, words, counts and instants, and an
+// admin's own note: never a buyer, a card, an amount or an answer of Stripe.
 
 class StripeEventBody {
   @ApiProperty({ description: 'evt_...' }) eventId!: string;
@@ -25,7 +30,14 @@ class StripeEventBody {
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) nextTryAt!: string | null;
   @ApiProperty({ nullable: true, type: String, format: 'date-time' }) finishedAt!: string | null;
   @ApiProperty({ description: 'An admin ran it again at least once.' }) runAgain!: boolean;
-  @ApiProperty({ isArray: true, enum: ['open', 'rerun'] }) actions!: string[];
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date-time',
+    description: 'A refused card payment: when an admin reviewed it.',
+  })
+  reviewedAt!: string | null;
+  @ApiProperty({ isArray: true, enum: ['open', 'rerun', 'review'] }) actions!: string[];
 }
 
 const event = (row: StripeEventRow): StripeEventBody => ({
@@ -40,6 +52,7 @@ const event = (row: StripeEventRow): StripeEventBody => ({
   nextTryAt: row.nextTryAt?.toString() ?? null,
   finishedAt: row.finishedAt?.toString() ?? null,
   runAgain: row.runAgain,
+  reviewedAt: row.reviewedAt?.toString() ?? null,
   actions: [...row.actions],
 });
 
@@ -83,14 +96,28 @@ class StripeEventRerunBody {
   requestedByName!: string | null;
 }
 
+class StripeEventReviewBody {
+  @ApiProperty({ format: 'date-time' }) reviewedAt!: string;
+  @ApiProperty({ format: 'uuid' }) reviewedBy!: string;
+  @ApiProperty({ nullable: true, type: String, description: 'Null when it cannot be read.' })
+  reviewedByName!: string | null;
+  @ApiProperty() note!: string;
+}
+
 export class StripeEventDetailBody extends StripeEventBody {
   @ApiProperty({ type: [StripeEventRerunBody], description: 'Newest first.' })
   reruns!: StripeEventRerunBody[];
+  @ApiProperty({ nullable: true, type: StripeEventReviewBody })
+  review!: StripeEventReviewBody | null;
 }
 
 export const stripeEventDetailBody = (detail: StripeEventDetail): StripeEventDetailBody => ({
   ...event(detail),
   reruns: detail.reruns.map((rerun) => ({ ...rerun, requestedAt: rerun.requestedAt.toString() })),
+  review:
+    detail.review === null
+      ? null
+      : { ...detail.review, reviewedAt: detail.review.reviewedAt.toString() },
 });
 
 export class StripeEventQueuedBody {
@@ -101,4 +128,25 @@ export class StripeEventQueuedBody {
 export const stripeEventQueuedBody = (queued: StripeEventQueuedView): StripeEventQueuedBody => ({
   eventId: queued.eventId,
   requestedAt: queued.requestedAt.toString(),
+});
+
+export class ReviewStripeEventBody {
+  @ApiProperty({
+    minLength: 1,
+    maxLength: REVIEW_NOTE_MAX_LENGTH,
+    description: 'What the admin found and did. No card or buyer details.',
+  })
+  note!: string;
+}
+
+export class StripeEventReviewedBody {
+  @ApiProperty() eventId!: string;
+  @ApiProperty({ format: 'date-time' }) reviewedAt!: string;
+}
+
+export const stripeEventReviewedBody = (
+  view: StripeEventReviewedView,
+): StripeEventReviewedBody => ({
+  eventId: view.eventId,
+  reviewedAt: view.reviewedAt.toString(),
 });

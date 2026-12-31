@@ -152,6 +152,46 @@ export class PrismaDisputeStore implements DisputeStore {
     return rows.map(toRecord);
   }
 
+  async findByRefs(market: MarketContext, providerDisputeIds: readonly string[]) {
+    if (providerDisputeIds.length === 0) return [];
+    const rows = await this.prisma.tx(market).paymentsDispute.findMany({
+      where: { marketId: market.marketId, providerDisputeId: { in: [...providerDisputeIds] } },
+    });
+    return rows.map(toRecord);
+  }
+
+  async movedIn(
+    market: MarketContext,
+    move: 'withdrawn' | 'reinstated',
+    window: { readonly from: Temporal.Instant; readonly to: Temporal.Instant },
+    after: { readonly at: Temporal.Instant; readonly id: string } | null,
+    limit: number,
+  ) {
+    const at = move === 'withdrawn' ? 'fundsWithdrawnAt' : 'fundsReinstatedAt';
+    const inWindow = { gte: toDate(window.from), lt: toDate(window.to) };
+    const rows = await this.prisma.tx(market).paymentsDispute.findMany({
+      where: {
+        marketId: market.marketId,
+        // The flags name the partial indexes.
+        ...(move === 'withdrawn'
+          ? { fundsWithdrawn: true }
+          : { fundsReinstated: true, NOT: { fundsWithdrawnAt: inWindow } }),
+        AND: [
+          { [at]: inWindow },
+          ...(after === null
+            ? []
+            : [
+                { [at]: { gte: toDate(after.at) } },
+                { OR: [{ [at]: { gt: toDate(after.at) } }, { id: { gt: after.id } }] },
+              ]),
+        ],
+      },
+      orderBy: [{ [at]: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(toRecord);
+  }
+
   async withdrawnAfter(market: MarketContext, after: string | null, limit: number) {
     const rows = await this.prisma.tx(market).paymentsDispute.findMany({
       where: {

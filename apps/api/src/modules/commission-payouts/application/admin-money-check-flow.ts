@@ -189,11 +189,6 @@ export async function viewMoneyChecks(
   );
   if (!read.ok) return read;
   const { runs, counts, open } = read.value;
-  const firstDay = runs.reduce<Temporal.PlainDate | null>(
-    (first, { day }) =>
-      first === null || Temporal.PlainDate.compare(day, first) < 0 ? day : first,
-    null,
-  );
   const coverage: Coverage = new Map(
     runs
       .filter(({ notRun }) => notRun === null)
@@ -213,6 +208,12 @@ export async function viewMoneyChecks(
       let daysMissing = 0;
       let daysLost = 0;
       if (!isBookCheck(check)) {
+        // Its own first day: a check that is newer than the others has not missed what was before it.
+        const firstDay = own.reduce<Temporal.PlainDate | null>(
+          (first, { day }) =>
+            first === null || Temporal.PlainDate.compare(day, first) < 0 ? day : first,
+          null,
+        );
         if (firstDay !== null) daysLost = lostDays(check, night, firstDay, coverage);
         daysMissing = daysLost;
         for (let back = 0; back < DAYS_BACK; back += 1) {

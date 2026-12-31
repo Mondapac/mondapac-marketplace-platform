@@ -15,7 +15,7 @@ export type ConnectFailure =
 export type NormalPayoutSchedule = 'daily';
 export type PayoutSchedule = 'manual' | NormalPayoutSchedule;
 
-/** What payments asks Stripe about connected accounts. Test mode only. */
+/** What payments asks Stripe about connected accounts, in the mode of this server (ADR-0086). */
 export interface ConnectGateway {
   /**
    * Creates an account with the Express Dashboard and the recipient configuration (Accounts v2,

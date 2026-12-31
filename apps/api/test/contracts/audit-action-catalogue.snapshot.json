@@ -2471,7 +2471,7 @@
     "actors": ["authenticated"],
     "before": null,
     "after": {
-      "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)",
+      "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)",
       "kind": "enumOf(only-at-stripe|only-here|amount|currency|state|account|reversed|market|reference|unreadable|payout-state|payout-amount|payout-reversed|order-paid|journal-payable|journal-transit|journal-cash|credit-postings|credit-lots|credit-held|credit-holds-account|credit-journal|reward-entries)",
       "reason": "enumOf(books-corrected|stripe-corrected|money-recovered|expected|test-data)",
       "sellerId": "optional(id)"
@@ -5480,6 +5480,16 @@
     "before": null,
     "after": {
       "attemptsBefore": "integer",
+      "kind": "enumOf(card-payment|dispute|transfer|payout-account)"
+    }
+  },
+  {
+    "action": "payments.stripe-event.review",
+    "targetType": "payments.stripe-event-review",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
       "kind": "enumOf(card-payment|dispute|transfer|payout-account)"
     }
   },

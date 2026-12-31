@@ -103,22 +103,22 @@ describe.each(TEST_MARKETS)('dashboard payments queue counts in market %s (datab
     await event(WEEK_AGO, 'failed'); // given up at the window's start: counted, overdue
     await event(WEEK_AGO.subtract(MS), 'failed'); // given up just before the window: not counted
     await event(NOW.subtract({ minutes: 30 }), 'failed'); // given up recently: counted, not overdue
-    await event(NOW.subtract({ hours: 2 }), 'rejected'); // rejected: never counted
+    await event(NOW.subtract({ hours: 2 }), 'rejected'); // a refused card payment nobody reviewed: counted, overdue
     await event(Temporal.Instant.from('1999-12-01T00:00:00Z'), 'confirmed'); // applied: not counted
 
     const counted = await read(() => payments.failedWebhooks(market, NOW, stale));
-    expect(counted.overdue).toBe(3);
+    expect(counted.overdue).toBe(4);
     expect(counted.oldestAt).toEqual(oldestStuck);
-    expect(counted.count).toBeGreaterThanOrEqual(4);
+    expect(counted.count).toBeGreaterThanOrEqual(5);
 
-    // An age limit before every unapplied row: only the given-up ones, the window's start the
+    // An age limit before every unapplied row: only the given-up and refused ones, the window's start the
     // oldest (the one just before it is left out), none overdue.
     const failedOnly = await read(() =>
       payments.failedWebhooks(market, NOW, Temporal.Instant.from('1999-06-01T00:00:00Z')),
     );
     expect(failedOnly.overdue).toBe(0);
     expect(failedOnly.oldestAt).toEqual(WEEK_AGO);
-    expect(failedOnly.count).toBeGreaterThanOrEqual(2);
+    expect(failedOnly.count).toBeGreaterThanOrEqual(3);
   });
 
   it('counts the restricted connected accounts, overdue since their last update', async () => {

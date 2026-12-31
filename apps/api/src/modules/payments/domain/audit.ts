@@ -178,6 +178,17 @@ export const StripeEventRerunRequested = defineAuditAction({
   },
 });
 
+/** The target id is the review's own id, whose row (`payments.stripe_event_reviews`) has the note. */
+export const STRIPE_EVENT_REVIEW_TARGET = 'payments.stripe-event-review';
+
+/** An admin marked a refused card payment event as reviewed. The note itself is not in the log. */
+export const StripeEventReviewed = defineAuditAction({
+  action: 'payments.stripe-event.review',
+  targetType: STRIPE_EVENT_REVIEW_TARGET,
+  actors: ['authenticated'],
+  after: { kind: auditField.enumOf(STRIPE_EVENT_KINDS) },
+});
+
 /** The audit target type of a customer's data an admin exported; the target id is the account id. */
 export const CUSTOMER_ACCOUNT_TARGET = 'payments.customer-account';
 
@@ -220,6 +231,7 @@ export const PAYMENTS_AUDIT_ACTIONS = [
   TransferAbandoned,
   TransferPermitGranted,
   StripeEventRerunRequested,
+  StripeEventReviewed,
   CustomerPaymentsExported,
   CustomerDisputesExported,
 ] as const;

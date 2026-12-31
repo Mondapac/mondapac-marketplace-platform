@@ -462,6 +462,68 @@ describe.each([['AU'], ['ZZ']] as const)('dispute effects in market %s', (code) 
       ]);
     });
 
+    it.each([
+      ['lost, and later reversed', 'lost' as const],
+      ['won while the order still waits', 'won' as const],
+    ])(
+      'tells the admins once when the money of an unpaid order comes back: %s',
+      async (_n, end) => {
+        ledger = new MarketLedger();
+        deps = { ...deps, ledger, disputes: (disputes = new MemoryDisputes(ledger)) };
+        orders.unpaid.add(ORDER);
+        const taken = { closed: true, outcome: end, status: end, fundsWithdrawn: true };
+        publish({ version: 1, ...taken, fundsWithdrawnAt: T0 });
+        await sync();
+        expect(securityEvents.events).toEqual([]);
+        const back = {
+          ...taken,
+          fundsWithdrawnAt: T0,
+          fundsReinstated: true,
+          fundsReinstatedAt: T0,
+        };
+        publish({ version: 2, ...back });
+        expect(await sync()).toEqual(ok('synced'));
+        publish({ version: 3, ...back });
+        await sync();
+        expect(securityEvents.events).toMatchObject([
+          {
+            type: 'commission-payouts.dispute.money-without-order',
+            payload: { disputeId: DISPUTE, orderId: ORDER },
+          },
+        ]);
+      },
+    );
+
+    it('says nothing about money that comes back for a confirmed order', async () => {
+      publish({
+        version: 1,
+        status: 'won',
+        closed: true,
+        outcome: 'won',
+        fundsWithdrawn: true,
+        fundsWithdrawnAt: T0,
+        fundsReinstated: true,
+        fundsReinstatedAt: T0,
+      });
+      await sync();
+      expect(securityEvents.events).toEqual([]);
+    });
+
+    it('keeps the hold through an appeal, with its new deadline', async () => {
+      publish({ version: 1, status: 'under_review' });
+      await sync();
+      const due = T0.add({ hours: 24 * 20 });
+      publish({ version: 2, status: 'appeal_needs_response', evidenceDueBy: due });
+      await sync();
+      expect(activeHolds()).toHaveLength(1);
+      const stored = () => disputes.cases.get(`${market.marketId}:${DISPUTE}`);
+      expect(stored()).toMatchObject({ bucket: 'needs-response', evidenceDueBy: due });
+      publish({ version: 3, status: 'appeal_under_review' });
+      await sync();
+      expect(stored()).toMatchObject({ bucket: 'under-review', closed: false });
+      expect(activeHolds()).toHaveLength(1);
+    });
+
     it('retries when a read is unavailable, and finishes when payments does not know the dispute', async () => {
       source.unavailable = true;
       expect(await sync()).toMatchObject({

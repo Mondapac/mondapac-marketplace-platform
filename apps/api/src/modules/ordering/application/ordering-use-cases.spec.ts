@@ -1182,7 +1182,7 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       orders.rows.set(unlinked.id, { ...unlinked, stripePaymentIntentId: null });
       const ref = new OrderPaymentRefQuery(gate, deps);
       expect(await ref.execute(system, { orderId: unlinked.id })).toEqual(
-        ok({ orderId: unlinked.id, paymentIntentId: null, withoutCard: false }),
+        ok({ orderId: unlinked.id, paymentIntentId: null, withoutCard: false, confirmed: false }),
       );
       orders.rows.set(unlinked.id, {
         ...unlinked,
@@ -1190,17 +1190,27 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
         credit: unlinked.total.amount,
       });
       expect(await ref.execute(system, { orderId: unlinked.id })).toEqual(
-        ok({ orderId: unlinked.id, paymentIntentId: null, withoutCard: true }),
+        ok({ orderId: unlinked.id, paymentIntentId: null, withoutCard: true, confirmed: false }),
       );
       orders.rows.clear();
 
       const order = await placed();
       expect(await ref.execute(system, { orderId: order.id })).toEqual(
-        ok({ orderId: order.id, paymentIntentId: 'pi_test_2', withoutCard: false }),
+        ok({
+          orderId: order.id,
+          paymentIntentId: 'pi_test_2',
+          withoutCard: false,
+          confirmed: false,
+        }),
       );
       expect(await confirm(order.id)).toEqual(ok('confirmed'));
       expect(await ref.execute(system, { orderId: order.id })).toEqual(
-        ok({ orderId: order.id, paymentIntentId: 'pi_test_2', withoutCard: false }),
+        ok({
+          orderId: order.id,
+          paymentIntentId: 'pi_test_2',
+          withoutCard: false,
+          confirmed: true,
+        }),
       );
     });
 

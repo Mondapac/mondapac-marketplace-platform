@@ -92,7 +92,8 @@
       "commission-payouts.payout.alert",
       "commission-payouts.payout.funding-alert",
       "commission-payouts.money-check.alert",
-      "commission-payouts.dispute.order-mismatch"
+      "commission-payouts.dispute.order-mismatch",
+      "commission-payouts.dispute.money-without-order"
     ],
     "lookback": "PT1H"
   },

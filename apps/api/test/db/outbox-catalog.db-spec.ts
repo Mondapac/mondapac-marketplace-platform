@@ -510,6 +510,11 @@ const PARTIAL_INDEXES: Readonly<Record<string, string>> = {
   // Stripe's other fees: one row per Stripe balance transaction.
   'payments.account_fees_provider_balance_txn_ref_key':
     "CREATE UNIQUE INDEX account_fees_provider_balance_txn_ref_key ON payments.account_fees USING btree (provider_balance_txn_ref) WHERE (provider_balance_txn_ref <> ''::text)",
+  // The nightly money check reads the disputes whose money moved on a day.
+  'payments.disputes_market_id_funds_reinstated_at_id_idx':
+    'CREATE INDEX disputes_market_id_funds_reinstated_at_id_idx ON payments.disputes USING btree (market_id, funds_reinstated_at, id) WHERE funds_reinstated',
+  'payments.disputes_market_id_funds_withdrawn_at_id_idx':
+    'CREATE INDEX disputes_market_id_funds_withdrawn_at_id_idx ON payments.disputes USING btree (market_id, funds_withdrawn_at, id) WHERE funds_withdrawn',
   'payments.stripe_events_market_id_received_at_failed_idx':
     "CREATE INDEX stripe_events_market_id_received_at_failed_idx ON payments.stripe_events USING btree (market_id, received_at) WHERE (outcome = 'failed'::text)",
   // Accounting 1.5: the views Refused and Run again of the page Stripe events.

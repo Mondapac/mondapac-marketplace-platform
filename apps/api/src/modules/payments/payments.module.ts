@@ -10,7 +10,9 @@ import { STRIPE_EVENT_LIST_STORE } from './application/ports/stripe-event-list.s
 import { ExportStripeEvents } from './application/use-cases/export-stripe-events.use-case';
 import { ListStripeEvents } from './application/use-cases/list-stripe-events.use-case';
 import { RerunStripeEvent } from './application/use-cases/rerun-stripe-event.use-case';
+import { ReviewStripeEvent } from './application/use-cases/review-stripe-event.use-case';
 import { StripeEventRerunProbe } from './application/use-cases/stripe-event-rerun-probe.use-case';
+import { StripeEventReviewProbe } from './application/use-cases/stripe-event-review-probe.use-case';
 import { ViewStripeEvent } from './application/use-cases/view-stripe-event.use-case';
 import { AdminStripeEventsController } from './presentation/admin-stripe-events.controller';
 import { CountFailedWebhooks } from './application/use-cases/count-failed-webhooks.use-case';
@@ -150,7 +152,11 @@ import {
   PAYMENTS_MONEY_CHECK_FACADE,
   type PaymentsMoneyCheckFacade,
 } from './contracts/payments-money-check.facade';
-import { PAYMENTS_PERMISSIONS, PAYMENTS_STRIPE_EVENT_RERUN } from './contracts/permissions';
+import {
+  PAYMENTS_PERMISSIONS,
+  PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
+} from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
 import { PAYMENTS_EVENTS } from './domain/events';
@@ -186,17 +192,30 @@ const STRIPE_EVENT_PORTS: readonly [
   ['clock', CLOCK],
 ];
 
-/** The admin page Stripe events (accounting 1.5): their own ports, and who may run one again. */
+/** The admin page Stripe events (accounting 1.5): their own ports, and who may run one again or review it. */
 function stripeEventUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: AdminStripeEventDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, StripeEventRerunProbe, ...STRIPE_EVENT_PORTS.map(([, token]) => token)],
-    useFactory: (gate: UseCaseGate, rerun: StripeEventRerunProbe, ...values: unknown[]) =>
+    inject: [
+      USE_CASE_GATE,
+      StripeEventRerunProbe,
+      StripeEventReviewProbe,
+      ...STRIPE_EVENT_PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      rerun: StripeEventRerunProbe,
+      review: StripeEventReviewProbe,
+      ...values: unknown[]
+    ) =>
       new type(gate, {
         ...Object.fromEntries(STRIPE_EVENT_PORTS.map(([name], index) => [name, values[index]])),
-        probes: { [PAYMENTS_STRIPE_EVENT_RERUN.key]: rerun },
+        probes: {
+          [PAYMENTS_STRIPE_EVENT_RERUN.key]: rerun,
+          [PAYMENTS_STRIPE_EVENT_REVIEW.key]: review,
+        },
       } as unknown as AdminStripeEventDependencies),
   };
 }
@@ -375,7 +394,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
  * and the transfer webhooks record what Stripe created; `payments.transfer-changed.v1` tells the
  * outcome. Net revenue PR 1.3: the worker reads the fee Stripe took on each captured payment and
  * dispute into `payments.fee_charges` (`payments.fee-charged.v1`), and `PAYMENTS_REPORTING_FACADE`
- * answers fees and disputes by order for `reporting`. Test mode only.
+ * answers fees and disputes by order for `reporting`. All in the mode of this server
+ * (ADR-0086).
  */
 @Module({
   imports: [OrderingModule, IdentityModule, ListsModule, SellersModule],
@@ -540,10 +560,16 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new StripeEventRerunProbe(gate),
     },
+    {
+      provide: StripeEventReviewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new StripeEventReviewProbe(gate),
+    },
     stripeEventUseCaseProvider(ListStripeEvents),
     stripeEventUseCaseProvider(ExportStripeEvents),
     stripeEventUseCaseProvider(ViewStripeEvent),
     stripeEventUseCaseProvider(RerunStripeEvent),
+    stripeEventUseCaseProvider(ReviewStripeEvent),
     followUpUseCaseProvider(CheckConnectedAccount),
     followUpUseCaseProvider(RemindPayoutAccount),
     followUpUseCaseProvider(AccountFollowUps),

@@ -12,7 +12,7 @@ type Request = Parameters<PaymentsMoneyCheckFacade['checkDay']>[1];
 
 /**
  * `payments.check-money-day`: every movement of the Stripe balance in one day against our books, and back
- * (accounting 1.3). Rule `system`. Test mode only; nothing is corrected.
+ * (accounting 1.3). Rule `system`. Nothing is corrected.
  */
 export class CheckMoneyDay extends UseCase<Request, MoneyCheckDay, MoneyCheckRequestFailure> {
   static override readonly access: AccessDeclaration = {

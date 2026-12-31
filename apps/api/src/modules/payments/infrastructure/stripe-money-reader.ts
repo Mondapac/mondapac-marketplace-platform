@@ -15,6 +15,7 @@ import type {
 import type {
   MoneyCheckName,
   StripeChargeFact,
+  StripeDisputeFact,
   StripeRefundFact,
   StripeTransferFact,
 } from '../domain/money-check';
@@ -31,6 +32,7 @@ const TXN_ID = /^txn_[A-Za-z0-9_]{1,200}$/;
 const CHARGE_ID = /^(ch|py)_[A-Za-z0-9_]{1,200}$/;
 const INTENT_ID = /^pi_[A-Za-z0-9_]{1,200}$/;
 const REFUND_ID = /^(re|pyr)_[A-Za-z0-9_]{1,200}$/;
+const DISPUTE_ID = /^(dp|du)_[A-Za-z0-9_]{1,200}$/;
 const TRANSFER_ID = /^tr_[A-Za-z0-9_]{1,200}$/;
 const ACCOUNT_ID = /^acct_[A-Za-z0-9_]{1,200}$/;
 const CURRENCY = /^[a-z]{3}$/;
@@ -138,6 +140,43 @@ function toRefund(body: unknown): StripeRefundFact | null {
   };
 }
 
+/**
+ * The money of a dispute, from the movements Stripe lists on it (`balance_transactions`); it can be
+ * taken, given back and taken again. Fees are in the check of the fees.
+ */
+function toDispute(body: unknown): StripeDisputeFact | null {
+  if (!isObject(body) || body.object !== 'dispute') return null;
+  const id = matching(DISPUTE_ID, body.id);
+  const amountMinor = minor(body.amount);
+  const currency = currencyOf(body.currency);
+  if (id === null || amountMinor === null || currency === null) return null;
+  if (!Array.isArray(body.balance_transactions)) return null;
+  let withdrawnMinor = 0n;
+  let returnedMinor = 0n;
+  let sameCurrency = true;
+  for (const movement of body.balance_transactions as unknown[]) {
+    if (!isObject(movement)) return null;
+    const amount = signedMinor(movement.amount);
+    const moved = currencyOf(movement.currency);
+    if (amount === null || moved === null) return null;
+    if (moved !== currency) sameCurrency = false;
+    if (movement.reporting_category === 'dispute') withdrawnMinor -= amount;
+    else if (movement.reporting_category === 'dispute_reversal') returnedMinor += amount;
+    // A fee is told by the check of the fees; other money we do not know is never passed over.
+    else if (movement.reporting_category !== 'fee' && amount !== 0n) return null;
+  }
+  if (withdrawnMinor < 0n || returnedMinor < 0n) return null;
+  return {
+    id,
+    marketTag: marketTagOf(body),
+    amountMinor,
+    currency,
+    withdrawnMinor,
+    returnedMinor,
+    sameCurrency,
+  };
+}
+
 function toTransfer(body: unknown): StripeTransferFact | null {
   if (!isObject(body) || body.object !== 'transfer') return null;
   const id = matching(TRANSFER_ID, body.id);
@@ -218,8 +257,9 @@ function causeOf(type: unknown, source: unknown): StripeMovement['cause'] {
     const transfer = toTransfer(source);
     if (transfer !== null) return { kind: 'transfer', transfer };
   }
-  if (kind === 'adjustment' && isObject(source) && source.object === 'dispute') {
-    return { kind: 'dispute' };
+  if (kind === 'adjustment') {
+    const dispute = toDispute(source);
+    if (dispute !== null) return { kind: 'dispute', dispute };
   }
   return { kind: 'unreadable' };
 }
@@ -228,6 +268,7 @@ function causeOf(type: unknown, source: unknown): StripeMovement['cause'] {
 const checkOf = (type: string): readonly MoneyCheckName[] => {
   if (CHARGE_TYPES.includes(type)) return ['buyer-payments'];
   if (REFUND_TYPES.includes(type)) return ['refunds'];
+  if (type === 'adjustment') return ['disputes'];
   return TRANSFER_TYPES.includes(type) ? ['seller-transfers'] : [];
 };
 
@@ -355,6 +396,11 @@ export class StripeMoneyApiReader implements StripeMoneyReader, StripeAccountFee
   transfer(ref: string): Promise<StripeRead<StripeTransferFact>> {
     if (!TRANSFER_ID.test(ref)) return Promise.resolve({ kind: 'unreadable' });
     return this.read(`/v1/transfers/${ref}`, toTransfer);
+  }
+
+  dispute(ref: string): Promise<StripeRead<StripeDisputeFact>> {
+    if (!DISPUTE_ID.test(ref)) return Promise.resolve({ kind: 'unreadable' });
+    return this.read(`/v1/disputes/${ref}?expand[]=payment_intent`, toDispute);
   }
 
   movement(ref: string): Promise<StripeRead<StripeMovement>> {
