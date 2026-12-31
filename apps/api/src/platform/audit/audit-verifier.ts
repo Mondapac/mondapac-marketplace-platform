@@ -65,6 +65,20 @@ export interface VerifyReport {
   readonly totalsAtLeast: readonly AuditAlertCode[];
   /** False when the budget ran out or the anchors could not be read (`audit.verify.incomplete`). */
   readonly complete: boolean;
+  readonly epoch: number;
+  /**
+   * Whether the chain was held against its copy outside the server (check (f)): against all of it
+   * (`read`), the last days of it (`recent`, an incremental run), or not to the end.
+   */
+  readonly outsideCopy: 'not-set-up' | 'read' | 'recent' | 'incomplete';
+  /** The positions the outside copy named, and the highest of them. */
+  readonly anchorsRead: number;
+  readonly newestAnchor: bigint | null;
+}
+
+function outsideCopyOf(complete: boolean, mode: VerifyMode): VerifyReport['outsideCopy'] {
+  if (!complete) return 'incomplete';
+  return mode === 'full' ? 'read' : 'recent';
 }
 
 /** The state of the walk along one epoch's chain. */
@@ -164,15 +178,8 @@ export class AuditVerifier {
     // so every anchor read before the head is at or below it unless the tail was cut.
     // Anchors that cannot be read never hide a finding: the ones read are compared, the other
     // checks run, and the run is not complete.
-    const { anchors, missing } = await this.anchorsOf(marketId, epoch, mode);
-    if (missing !== null) {
-      logAuditAlert(
-        this.logger,
-        'audit.anchor.failed',
-        { marketId, epoch },
-        { anchor: 'read', reason: missing },
-      );
-    }
+    const reading = await this.anchorsOf(marketId, epoch, mode);
+    const { anchors } = reading;
     // The same for the newest checkpoint row: read before the head, it is at or below it.
     const topCheckpoint = await this.read(market, () => this.store.latestCheckpoint(market, epoch));
     const now = this.clock.now();
@@ -182,6 +189,19 @@ export class AuditVerifier {
       return head ?? null;
     });
     const watermark = await this.read(market, () => this.store.watermark(market, epoch));
+    // A chain with no anchor at all was compared with nothing: another bucket, or a sealer that
+    // never sent one.
+    const missing =
+      reading.missing ??
+      (this.anchorSource !== null && pinned !== null && anchors.length === 0 ? 'NoAnchors' : null);
+    if (missing !== null) {
+      logAuditAlert(
+        this.logger,
+        'audit.anchor.failed',
+        { marketId, epoch },
+        { anchor: 'read', reason: missing },
+      );
+    }
 
     // (a) Seals of an epoch nobody opened.
     const foreign = await this.read(market, () =>
@@ -474,6 +494,7 @@ export class AuditVerifier {
       });
     }
 
+    const positions = anchors.flatMap(({ chainSeq }) => (chainSeq === null ? [] : [chainSeq]));
     const findingTotals = Object.fromEntries(totals) as Partial<Record<AuditAlertCode, number>>;
     const report: VerifyReport = {
       marketId,
@@ -486,6 +507,13 @@ export class AuditVerifier {
       findingTotals,
       totalsAtLeast: [...atLeast],
       complete,
+      epoch,
+      outsideCopy: this.anchorSource === null ? 'not-set-up' : outsideCopyOf(complete, mode),
+      anchorsRead: positions.length,
+      newestAnchor: positions.reduce<bigint | null>(
+        (newest, chainSeq) => (newest === null || chainSeq > newest ? chainSeq : newest),
+        null,
+      ),
     };
     this.logger.log({
       msg: 'audit.verify.done',

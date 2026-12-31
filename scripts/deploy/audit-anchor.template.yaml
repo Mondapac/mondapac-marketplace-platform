@@ -1,0 +1,330 @@
+# The copy of the audit log outside the server, and its monitor (docs/design/domain/platform-audit.md 8,
+# ADR-0032 decision 2). An AWS CloudFormation template for an AWS account of its own, never the account of
+# the server: whoever runs the server must not be able to touch this bucket or silence this monitor.
+# How to use it, and what to check afterwards: docs/security/runbooks/audit-anchor.md.
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Mondapac, the copy of the audit log outside the server, and its monitor
+
+Parameters:
+  BucketName:
+    Type: String
+    Description: A new name, unique in all of AWS. It becomes AUDIT_ANCHOR_BUCKET.
+    AllowedPattern: '^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$'
+  RetentionDays:
+    Type: Number
+    Description: >-
+      How long nobody can delete a copy, the owner of the account included. It cannot be shortened for what is
+      already stored. 1 for the trial stack, 2557 (7 years) for the real one.
+    AllowedValues: [1, 2557]
+  Markets:
+    Type: String
+    Description: The value of HOSTED_MARKETS on the server, for example AU
+    AllowedPattern: '^[A-Z]{2}(,[A-Z]{2})*$'
+  ServerAddress:
+    Type: String
+    Description: The fixed public IPv4 address of the server, without /32
+    AllowedPattern: '^\d{1,3}(\.\d{1,3}){3}$'
+  FirstEmail:
+    Type: String
+    Description: Gets the alarm. Not only somebody who can write to the database.
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+  SecondEmail:
+    Type: String
+    AllowedPattern: '^[^@\s]+@[^@\s]+$'
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      BucketName: !Ref BucketName
+      ObjectLockEnabled: true
+      VersioningConfiguration:
+        Status: Enabled
+      ObjectLockConfiguration:
+        ObjectLockEnabled: Enabled
+        Rule:
+          DefaultRetention:
+            Mode: COMPLIANCE
+            Days: !Ref RetentionDays
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  # Each condition with StringNotEquals also asks that the header is there: a request without it is fine.
+  BucketRules:
+    Type: AWS::S3::BucketPolicy
+    DeletionPolicy: RetainExceptOnCreate
+    UpdateReplacePolicy: Retain
+    Properties:
+      Bucket: !Ref Bucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: OnlyHttps
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource: [!GetAtt Bucket.Arn, !Sub '${Bucket.Arn}/*']
+            Condition:
+              Bool: { 'aws:SecureTransport': 'false' }
+          # Without If-None-Match a put would lay a new version over an anchor. This also refuses uploads in parts.
+          - Sid: NeverOverAnAnchor
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:PutObject'
+            Resource: !Sub '${Bucket.Arn}/*'
+            Condition:
+              'Null': { 's3:if-none-match': 'true' }
+          # An object in an archive class, or under a foreign key, could not be read back.
+          - Sid: OnlyTheStandardClass
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:PutObject'
+            Resource: !Sub '${Bucket.Arn}/*'
+            Condition:
+              'Null': { 's3:x-amz-storage-class': 'false' }
+              StringNotEquals: { 's3:x-amz-storage-class': STANDARD }
+          - Sid: OnlyTheEncryptionOfTheBucket
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:PutObject'
+            Resource: !Sub '${Bucket.Arn}/*'
+            Condition:
+              'Null': { 's3:x-amz-server-side-encryption': 'false' }
+              StringNotEquals: { 's3:x-amz-server-side-encryption': AES256 }
+          - Sid: NoKeyOfTheCaller
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:PutObject'
+            Resource: !Sub '${Bucket.Arn}/*'
+            Condition:
+              'Null': { 's3:x-amz-server-side-encryption-customer-algorithm': 'false' }
+          # No delete marker can hide an anchor, and no lifecycle rule can delete or archive one.
+          - Sid: NothingIsDeletedOrMoved
+            Effect: Deny
+            Principal: '*'
+            Action: ['s3:DeleteObject', 's3:DeleteObjectVersion', 's3:PutLifecycleConfiguration']
+            Resource: [!GetAtt Bucket.Arn, !Sub '${Bucket.Arn}/*']
+
+  # Two users of the server's worker. Their access keys are made by hand, so that no secret is in this stack.
+  WriteUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub '${AWS::StackName}-write'
+      Policies:
+        - PolicyName: only-put
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: 's3:PutObject'
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/audit-anchors/*'
+                Condition:
+                  IpAddress: { 'aws:SourceIp': !Sub '${ServerAddress}/32' }
+  ReadUser:
+    Type: AWS::IAM::User
+    Properties:
+      UserName: !Sub '${AWS::StackName}-read'
+      Policies:
+        - PolicyName: only-read
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: 's3:ListBucketVersions'
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}'
+                Condition:
+                  IpAddress: { 'aws:SourceIp': !Sub '${ServerAddress}/32' }
+              - Effect: Allow
+                Action: 's3:GetObjectVersion'
+                Resource: !Sub 'arn:${AWS::Partition}:s3:::${BucketName}/audit-anchors/*'
+                Condition:
+                  IpAddress: { 'aws:SourceIp': !Sub '${ServerAddress}/32' }
+
+  Alarms:
+    Type: AWS::SNS::Topic
+    Properties:
+      Subscription:
+        - { Protocol: email, Endpoint: !Ref FirstEmail }
+        - { Protocol: email, Endpoint: !Ref SecondEmail }
+
+  MonitorLog:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/aws/lambda/${AWS::StackName}-monitor'
+      RetentionInDays: 90
+
+  MonitorRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: { Service: lambda.amazonaws.com }
+            Action: 'sts:AssumeRole'
+      Policies:
+        - PolicyName: read-heartbeats
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: 's3:GetObject'
+                Resource:
+                  - !Sub '${Bucket.Arn}/audit-anchors/*/heartbeat/*'
+                  - !Sub '${Bucket.Arn}/audit-anchors/*/verified/*'
+              # Without it S3 answers "forbidden" and not "not found" for a heartbeat that is missing.
+              - Effect: Allow
+                Action: 's3:ListBucket'
+                Resource: !GetAtt Bucket.Arn
+              - Effect: Allow
+                Action: ['logs:CreateLogStream', 'logs:PutLogEvents']
+                Resource: !GetAtt MonitorLog.Arn
+
+  # Says "audit-anchor.fresh" while every Market has a heartbeat of the last 25 hours, and a full verification
+  # without a finding ("verified") of the last 28. The worker writes each once a day, so this also shows a
+  # worker that stopped, a chain that is stopped, an open finding, and a sealer or a verifier whose job lock
+  # somebody else holds.
+  Monitor:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: !Sub '${AWS::StackName}-monitor'
+      Runtime: nodejs24.x
+      Handler: index.handler
+      Role: !GetAtt MonitorRole.Arn
+      Timeout: 60
+      MemorySize: 256
+      LoggingConfig:
+        LogGroup: !Ref MonitorLog
+      Environment:
+        Variables:
+          BUCKET: !Ref BucketName
+          MARKETS: !Ref Markets
+      Code:
+        ZipFile: |
+          'use strict';
+          const { S3Client, GetObjectCommand } = require('@aws-sdk/client-s3');
+
+          const HOUR = 60 * 60 * 1000;
+          const MAX_BYTES = 1024;
+          // One object a day of each kind. The full verification runs every 24 to 25 hours, and up to
+          // an hour later after a restart or a failed run.
+          const KINDS = [
+            { kind: 'heartbeat', maxAge: 25 * HOUR, step: 24 * HOUR, name: (iso) => iso.slice(0, 10), start: 'T00:00:00Z' },
+            { kind: 'verified', maxAge: 28 * HOUR, step: HOUR, name: (iso) => iso.slice(0, 13), start: ':00:00Z' },
+          ];
+          const s3 = new S3Client({ maxAttempts: 3 });
+
+          /** When the object of this kind and name was written, by the clock of S3; null when there is none. */
+          async function writtenAt(marketId, kind, name, start) {
+            const Key = `audit-anchors/${marketId}/${kind}/${name}`;
+            let object;
+            try {
+              object = await s3.send(new GetObjectCommand({ Bucket: process.env.BUCKET, Key }));
+            } catch (error) {
+              if (error.name === 'NoSuchKey') return null;
+              throw error;
+            }
+            const written = object.LastModified.getTime();
+            // One planted before its time is not a sign of life.
+            if (written < start - HOUR || object.ContentLength > MAX_BYTES) {
+              object.Body.destroy();
+              return null;
+            }
+            try {
+              const anchor = JSON.parse(await object.Body.transformToString());
+              return anchor.kind === kind && anchor.marketId === marketId ? written : null;
+            } catch {
+              return null;
+            }
+          }
+
+          /** Whether a Market has an object of this kind that is young enough; the newest names first. */
+          async function isFresh(marketId, { kind, maxAge, step, name, start }) {
+            const now = Date.now();
+            for (let at = now; at > now - maxAge - step; at -= step) {
+              const its = name(new Date(at).toISOString());
+              const written = await writtenAt(marketId, kind, its, Date.parse(its + start));
+              if (written !== null && now - written <= maxAge) return true;
+            }
+            return false;
+          }
+
+          exports.handler = async () => {
+            const late = [];
+            for (const marketId of process.env.MARKETS.split(',')) {
+              for (const kind of KINDS) {
+                if (!(await isFresh(marketId, kind))) late.push(`${marketId}:${kind.kind}`);
+              }
+            }
+            // The alarm counts this line. A late Market, an error and a monitor that stopped all leave it out.
+            console.log(late.length === 0 ? 'audit-anchor.fresh' : `audit-anchor.late ${late.join(',')}`);
+          };
+
+  EveryQuarterHour:
+    Type: AWS::Events::Rule
+    Properties:
+      ScheduleExpression: rate(15 minutes)
+      Targets:
+        - { Id: monitor, Arn: !GetAtt Monitor.Arn }
+  ScheduleMayRunMonitor:
+    Type: AWS::Lambda::Permission
+    Properties:
+      FunctionName: !Ref Monitor
+      Action: 'lambda:InvokeFunction'
+      Principal: events.amazonaws.com
+      SourceArn: !GetAtt EveryQuarterHour.Arn
+
+  FreshMetric:
+    Type: AWS::Logs::MetricFilter
+    Properties:
+      LogGroupName: !Ref MonitorLog
+      FilterPattern: '"audit-anchor.fresh"'
+      MetricTransformations:
+        # 0 when the monitor ran and did not say "fresh", so the alarm sees a value and not only a gap.
+        - MetricNamespace: !Ref 'AWS::StackName'
+          MetricName: AuditAnchorFresh
+          MetricValue: '1'
+          DefaultValue: 0
+
+  NoFreshAnchor:
+    Type: AWS::CloudWatch::Alarm
+    Properties:
+      AlarmName: !Sub '${AWS::StackName}-no-fresh-anchor'
+      AlarmDescription: >-
+        A Market has no recent copy or no recent clean check of its audit log, or the monitor stopped. Follow
+        docs/security/runbooks/audit-anchor.md, "When the alarm comes".
+      Namespace: !Ref 'AWS::StackName'
+      MetricName: AuditAnchorFresh
+      Statistic: Sum
+      Period: 900
+      EvaluationPeriods: 4
+      DatapointsToAlarm: 4
+      Threshold: 1
+      ComparisonOperator: LessThanThreshold
+      # No line at all, because the monitor stopped, is an alarm too.
+      TreatMissingData: breaching
+      AlarmActions: [!Ref Alarms]
+      OKActions: [!Ref Alarms]
+
+Outputs:
+  AlarmTopic:
+    Description: For the confirmation of the two emails
+    Value: !Ref Alarms
+  WriteUserName:
+    Description: Make its access key by hand (AUDIT_ANCHOR_WRITE_...)
+    Value: !Ref WriteUser
+  ReadUserName:
+    Description: Make its access key by hand (AUDIT_ANCHOR_READ_...)
+    Value: !Ref ReadUser

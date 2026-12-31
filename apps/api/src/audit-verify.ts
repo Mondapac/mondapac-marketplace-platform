@@ -11,6 +11,7 @@ import {
 } from './platform/audit/audit-verify-command';
 import { InvalidConfigError, loadAppConfig } from './platform/config/app-config';
 import { DatabaseProbe } from './platform/persistence/database-probe';
+import { databaseLoginOf } from './platform/worker/database-login';
 
 /**
  * The operator command `audit-verify --market <id> [--full]` of the api image
@@ -21,7 +22,8 @@ import { DatabaseProbe } from './platform/persistence/database-probe';
  * unless `--full`) and exits 0 when clean, 2 with findings (each also an alert line in the
  * log), 3 when the verification did not complete (budget spent, or an error after start-up),
  * 1 when refused (usage, an unhosted Market, a failed start). Nothing is written to
- * the database. No HTTP listener, no worker runtime.
+ * the database. No HTTP listener, no worker runtime. In the worker's container it runs with
+ * `APP_ROLE=worker` and that login: only there can it read the copy outside the server.
  */
 async function main(): Promise<number> {
   loadEnvFile();
@@ -32,7 +34,8 @@ async function main(): Promise<number> {
   try {
     const logger = context.get(Logger);
     context.useLogger(logger);
-    if (!(await databaseAccepted(context.get(DatabaseProbe), logger, 'application'))) {
+    const login = databaseLoginOf(config);
+    if (!(await databaseAccepted(context.get(DatabaseProbe), logger, login))) {
       return AUDIT_VERIFY_EXIT.refused;
     }
     return await runAuditVerifyCommand(
