@@ -65,7 +65,7 @@ describe('the takeover of a prepared database (ADR-0083)', () => {
       command!.run(
         { get: () => ({ execute: () => Promise.resolve(answer) }) } as never,
         { market: marketOf('AU') } as never,
-        {} as never,
+        {},
       );
     expect(await run(ok({ adopted: 2, already: 0 }))).toEqual({
       done: true,
