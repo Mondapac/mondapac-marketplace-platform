@@ -1,7 +1,7 @@
 ---
 title: Incident response
 description: What to do, in order, when something is badly wrong or somebody may have got in.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - docs/security/incident-response.md
   - docs/security/README.md
@@ -48,7 +48,7 @@ Something is wrong: a key is public, an admin account does strange things, buyer
 
 Removing a key here does not stop the person who has it. Only the service can do that. If the key was also in the environment of the server, delete it there too. If a service has several keys, the buttons say **Remove keys** and **A key leaked**.
 
-To turn AI off for a whole server, set `AI_KILL_SWITCH=true` for the API and the worker. Then create the containers again with `up -d`, because `restart` keeps the old values. In the staging setup, write it into `.env.production`. If you added a `worker`, check that `- AI_KILL_SWITCH` is under its `environment` in `docker-compose.prod.yml` too.
+To turn AI off for a whole server, set `AI_KILL_SWITCH=true` for the API and the worker. Then create the containers again with `up -d`, because `restart` keeps the old values. In the staging setup, write it into `.env.production`: both read it from there.
 
 Do only what you may do in your role. Each step in the panel is written to the audit log. Write a step on the server or at another company into the incident log yourself: who, why and what.
 

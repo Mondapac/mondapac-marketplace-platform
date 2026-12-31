@@ -6,26 +6,29 @@
 #     plain redis:// with no TLS/ACL user, which NODE_ENV=production would otherwise require.
 #   - DB role passwords are read from POSTGRES_API_PASSWORD/POSTGRES_MIGRATOR_PASSWORD (see
 #     .env.production.example), not Phase 7's eventual secrets-store process.
-#   - No mail transport is configured yet (MAIL_CATCHER_URL is dev/test only); mail sends
-#     dead-letter until a real MAIL_TRANSPORT is wired up.
-#   - No `worker` role container: scheduled jobs, the outbox relay and the photo studio queue do
-#     not run. Add one (same api image, APP_ROLE=worker) before relying on anything that needs it
-#     — give it the SAME SUBJECT_KEY_WRAPPER/SUBJECT_KEY_KMS_KEY_ARN vars as `api` below, since it
-#     reads/writes subject keys too (docs/security/runbooks/subject-keys-kms.md).
-#   - No reverse proxy/TLS/domain yet: admin/seller/web/api are published on plain HTTP ports,
-#     which the EC2 security group must also open (it currently allows only 80/443).
+#   - Mail goes out only through Amazon SES, and only after an admin saved its key and switched it on
+#     (docs/security/runbooks/amazon-ses.md). Until then mail is not sent.
+#   - No `photo-worker` container: the photo studio's queue does not run.
 #
-# Deploy: copy .env.production.example to .env.production, fill in every value (see that file and
-# the comments below), build the images once on the host, then start everything:
-#   docker compose --env-file .env.production -f docker-compose.prod.yml build
+# Only `proxy` is reachable from outside (80/443). It has the certificates and passes to the API only
+# public pictures and the messages of other services (scripts/deploy/Caddyfile). The apps and the API
+# publish no port. The proxy is on `front`; the apps reach the API on `back`, and sign the visitor's
+# address there (ADR-0037), so the API's limits count visitors and not containers.
+#
+# Deploy: the host needs this file, .env.production, server-config/ (written by
+# scripts/deploy/server-market.mjs), scripts/deploy/Caddyfile and scripts/db/bootstrap-staging.sh, not
+# the repository. The images are built elsewhere, with `build`
+# and IMAGE_PREFIX/IMAGE_TAG from .env.production, and pushed with `push`. On the host:
+#   docker compose --env-file .env.production -f docker-compose.prod.yml pull
 #   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
-#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d
+#   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
 # Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
 # restarting the app containers.
 name: mondapac-staging
 
 services:
   postgres:
+    networks: [back]
     image: mirror.gcr.io/library/postgres:17-alpine
     restart: unless-stopped
     environment:
@@ -55,6 +58,7 @@ services:
   # api service means nothing reads this store yet; kept running so switching it on later (the
   # rollback switch, in reverse) needs no compose change, only an env change and a restart.
   redis:
+    networks: [back]
     image: mirror.gcr.io/valkey/valkey:8-alpine
     restart: unless-stopped
     command: ['valkey-server', '--save', '', '--appendonly', 'no']
@@ -68,6 +72,7 @@ services:
   # whether or not CERTIFICATION_REVIEWER_DOCUMENTS_ENABLED is on. Needs about 1 GiB of memory and
   # downloads its signature database on first start (healthcheck start_period allows for that).
   clamav:
+    networks: [back]
     image: clamav/clamav:1.4
     restart: unless-stopped
     volumes:
@@ -83,6 +88,8 @@ services:
   # (re)starting api. Uses the Dockerfile's `migrate` target, which still has the `prisma` CLI
   # (a devDependency pruned from the `runtime` target `api`/`admin`/`seller`/`web` build from).
   migrate:
+    image: ${IMAGE_PREFIX:-mondapac-}migrate:${IMAGE_TAG:-local}
+    networks: [back]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
@@ -95,13 +102,24 @@ services:
     profiles: ['migrate']
 
   api:
+    image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
+    networks:
+      front:
+      back:
+        # The apps use this name, so they come from `back`, where the API asks for their signature.
+        aliases: [api-internal]
     build:
       context: .
       dockerfile: apps/api/Dockerfile
     restart: unless-stopped
-    ports:
-      - '${API_PORT:-3000}:3000'
-    environment:
+    volumes: &market-files
+      - type: bind
+        source: ./server-config/markets
+        target: /server-config/markets
+        read_only: true
+        bind:
+          create_host_path: false
+    environment: &api-environment
       # List form below (not key: value) so an unset OBJECT_STORE_S3_* is left OUT of the
       # container, not passed through as an empty string: app-config.ts's Zod schema treats ""
       # as a set-but-invalid value, not as absent, for these optional fields.
@@ -111,13 +129,12 @@ services:
       - API_DOCS_ENABLED=false
       - LOG_LEVEL=info
       - HOSTED_MARKETS=${HOSTED_MARKETS:?set in .env.production}
+      # The Market file with this server's names (scripts/deploy/server-market.mjs).
+      - MARKET_CONFIG_DIR=/server-config/markets
       - DATABASE_URL=postgresql://mondapac_api:${POSTGRES_API_PASSWORD:?set in .env.production}@postgres:5432/mondapac
       - DATABASE_POOL_MAX=10
       - REDIS_URL=redis://redis:6379
       - RATE_LIMIT_STORE=postgres
-      # This stack has no worker, so nothing would purge what a seller that is never approved saved.
-      # Take this line out together with adding the worker (docs/modules/sellers/notes.md).
-      - SELLER_DRAFTING_BEFORE_APPROVAL=off
       - CLAMD_HOST=clamav
       - CLAMD_PORT=3310
       - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
@@ -138,13 +155,37 @@ services:
       - OBJECT_STORE_S3_BUCKET
       - OBJECT_STORE_S3_ACCESS_KEY_ID
       - OBJECT_STORE_S3_SECRET_ACCESS_KEY
+      # Requests from `back` must carry the visitor's address, signed by the app that sends them.
+      - TRUSTED_BFF_CIDRS=172.30.20.0/24
+      - CLIENT_ADDRESS_KEYS=panel:172.30.20.0/24:${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production};storefront:172.30.20.0/24:${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
+      # Stripe, Amazon SES and the other optional services: left out of the container while unset.
+      - STRIPE_SECRET_KEY
+      - STRIPE_ACCOUNT_ID
+      - STRIPE_TEST_PUBLISHABLE_KEY
+      - STRIPE_PAYMENT_METHOD_CONFIGURATION
+      - STRIPE_WEBHOOK_SECRET
+      - STRIPE_CONNECT_WEBHOOK_SECRET
+      - MAIL_SES_EVENTS_TOPIC_ARN
+      - MAIL_SES_CONFIGURATION_SET
+      - PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1
+      - PAYMENTS_EXTERNAL_ACCOUNT_HMAC_CURRENT_VERSION
+      - MAIL_BLOCK_HMAC_KEY_K1
+      - MAIL_BLOCK_HMAC_CURRENT_VERSION
+      - AGENTS_HMAC_KEY_K1
+      - AGENTS_HMAC_CURRENT_VERSION
+      - IDENTITY_EMAIL_MARK_HMAC_KEY_K1
+      - IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION
+      - PROMOTIONS_CODE_PEPPER
+      - ASSISTANT_PREVIEW_TOKEN_KEY
+      # Search engines stay out unless this is on; `web` gets the same value.
+      - STOREFRONT_INDEXING
     healthcheck:
       test:
         [
           'CMD',
           'node',
           '-e',
-          "require('http').get('http://127.0.0.1:3000/health',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+          "require('http').get('http://127.0.0.1:3000/health',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
@@ -159,22 +200,26 @@ services:
         condition: service_healthy
 
   admin:
+    image: ${IMAGE_PREFIX:-mondapac-}admin:${IMAGE_TAG:-local}
+    networks: [front, back]
     build:
       context: .
       dockerfile: apps/admin/Dockerfile
     restart: unless-stopped
-    ports:
-      - '${ADMIN_PORT:-3002}:3002'
     environment:
       PORT: 3002
-      CLIENT_ADDRESS_SOURCE: socket
-      API_BASE_URL: http://api:3000
-      PANEL_HOSTS: ${ADMIN_PANEL_HOSTS:?set in .env.production}
+      CLIENT_ADDRESS_SOURCE: edge
+      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
+      BFF_CLIENT_ADDRESS_KEY_ID: panel
+      BFF_CLIENT_ADDRESS_SECRET: ${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production}
+      API_BASE_URL: http://api-internal:3000
+      PANEL_HOSTS: https://${ADMIN_DOMAIN:?set in .env.production}=AU
       PANEL_PASSWORD_LENGTH: ${PANEL_PASSWORD_LENGTH:?set in .env.production}
       PANEL_MARKET_NAME: ${PANEL_MARKET_NAME:?set in .env.production}
       PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
       PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
-      PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+      PANEL_STOREFRONT_ORIGIN: https://${WEB_DOMAIN:?set in .env.production}
       PANEL_MAPBOX_TOKEN: ${ADMIN_MAPBOX_TOKEN:-}
     healthcheck:
       test:
@@ -182,7 +227,7 @@ services:
           'CMD',
           'node',
           '-e',
-          "require('http').get('http://127.0.0.1:3002/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+          "require('http').get('http://127.0.0.1:3002/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
@@ -193,29 +238,33 @@ services:
         condition: service_healthy
 
   seller:
+    image: ${IMAGE_PREFIX:-mondapac-}seller:${IMAGE_TAG:-local}
+    networks: [front, back]
     build:
       context: .
       dockerfile: apps/seller/Dockerfile
     restart: unless-stopped
-    ports:
-      - '${SELLER_PORT:-3001}:3001'
     environment:
       PORT: 3001
-      CLIENT_ADDRESS_SOURCE: socket
-      API_BASE_URL: http://api:3000
-      PANEL_HOSTS: ${SELLER_PANEL_HOSTS:?set in .env.production}
+      CLIENT_ADDRESS_SOURCE: edge
+      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
+      BFF_CLIENT_ADDRESS_KEY_ID: panel
+      BFF_CLIENT_ADDRESS_SECRET: ${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production}
+      API_BASE_URL: http://api-internal:3000
+      PANEL_HOSTS: https://${SELLER_DOMAIN:?set in .env.production}=AU
       PANEL_PASSWORD_LENGTH: ${PANEL_PASSWORD_LENGTH:?set in .env.production}
       PANEL_MARKET_NAME: ${PANEL_MARKET_NAME:?set in .env.production}
       PANEL_LOCALE: ${PANEL_LOCALE:?set in .env.production}
       PANEL_SUPPORT_EMAIL: ${PANEL_SUPPORT_EMAIL:?set in .env.production}
-      PANEL_STOREFRONT_ORIGIN: ${WEB_ORIGIN:-}
+      PANEL_STOREFRONT_ORIGIN: https://${WEB_DOMAIN:?set in .env.production}
     healthcheck:
       test:
         [
           'CMD',
           'node',
           '-e',
-          "require('http').get('http://127.0.0.1:3001/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+          "require('http').get('http://127.0.0.1:3001/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
@@ -226,31 +275,38 @@ services:
         condition: service_healthy
 
   web:
+    image: ${IMAGE_PREFIX:-mondapac-}web:${IMAGE_TAG:-local}
+    networks: [front, back]
     build:
       context: .
       dockerfile: apps/web/Dockerfile
       args:
         GIT_SHA: ${GIT_SHA:-}
     restart: unless-stopped
-    ports:
-      - '${WEB_PORT:-3003}:3003'
     environment:
       PORT: 3003
-      CLIENT_ADDRESS_SOURCE: socket
-      API_BASE_URL: http://api:3000
-      STOREFRONT_HOSTS: ${WEB_STOREFRONT_HOSTS:?set in .env.production}
+      CLIENT_ADDRESS_SOURCE: edge
+      EDGE_CIDRS: 172.30.10.0/24
+      EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
+      BFF_CLIENT_ADDRESS_KEY_ID: storefront
+      BFF_CLIENT_ADDRESS_SECRET: ${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
+      API_BASE_URL: http://api-internal:3000
+      STOREFRONT_HOSTS: https://${WEB_DOMAIN:?set in .env.production}=AU
       # The browser loads photos directly, so this must be the API's PUBLICLY reachable origin,
       # not the internal api:3000 hostname.
-      STOREFRONT_IMAGE_ORIGIN: ${API_PUBLIC_ORIGIN:-}
+      STOREFRONT_IMAGE_ORIGIN: https://${API_DOMAIN:?set in .env.production}
       # The admin origin that may frame the page editor's preview (apps/web/.env.example).
-      PAGE_PREVIEW_FRAME_ORIGINS: ${WEB_PAGE_PREVIEW_FRAME_ORIGINS:-}
+      PAGE_PREVIEW_FRAME_ORIGINS: AU=https://${ADMIN_DOMAIN:?set in .env.production}
+      STOREFRONT_INDEXING: ${STOREFRONT_INDEXING:-off}
+      STRIPE_TEST_PUBLISHABLE_KEY: ${STRIPE_TEST_PUBLISHABLE_KEY:-}
+      STRIPE_PAYMENT_METHOD_CONFIGURATION: ${STRIPE_PAYMENT_METHOD_CONFIGURATION:-}
     healthcheck:
       test:
         [
           'CMD',
           'node',
           '-e',
-          "require('http').get('http://127.0.0.1:3003/',r=>{process.exitCode=r.statusCode<500?0:1}).on('error',()=>{process.exitCode=1})",
+          "require('http').get('http://127.0.0.1:3003/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
         ]
       interval: 10s
       timeout: 5s
@@ -260,6 +316,57 @@ services:
       api:
         condition: service_healthy
 
+  # Events, timed jobs and emails. The same image and the same values as `api`, only the role differs;
+  # it answers no request, so it has no health check. One is enough.
+  worker:
+    image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
+    restart: unless-stopped
+    networks: [back]
+    command: ['sh', '-c', 'APP_ROLE=worker exec node dist/main']
+    volumes: *market-files
+    environment: *api-environment
+    depends_on:
+      api:
+        condition: service_healthy
+
+  # HTTPS for the four public names, with certificates it gets and renews by itself.
+  proxy:
+    image: mirror.gcr.io/library/caddy:2-alpine
+    restart: unless-stopped
+    networks: [front]
+    ports:
+      - '80:80'
+      - '443:443'
+    environment:
+      WEB_DOMAIN: ${WEB_DOMAIN:?set in .env.production}
+      SELLER_DOMAIN: ${SELLER_DOMAIN:?set in .env.production}
+      ADMIN_DOMAIN: ${ADMIN_DOMAIN:?set in .env.production}
+      API_DOMAIN: ${API_DOMAIN:?set in .env.production}
+    volumes:
+      - type: bind
+        source: ./scripts/deploy/Caddyfile
+        target: /etc/caddy/Caddyfile
+        read_only: true
+        bind:
+          create_host_path: false
+      - proxy-data:/data
+    depends_on:
+      - api
+      - admin
+      - seller
+      - web
+
+networks:
+  front:
+    ipam:
+      config:
+        - subnet: 172.30.10.0/24
+  back:
+    ipam:
+      config:
+        - subnet: 172.30.20.0/24
+
 volumes:
   postgres-data:
   clamav-data:
+  proxy-data:
