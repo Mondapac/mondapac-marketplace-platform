@@ -26,6 +26,7 @@
     "test:api": "pnpm --filter @mondapac/api test",
     "test:packages": "pnpm -r --filter '!@mondapac/api' --filter '!mondapac-marketplace-platform' test",
     "test:db": "pnpm --filter @mondapac/api test:db",
+    "test:anchor": "pnpm --filter @mondapac/api test:anchor",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate deploy",
     "db:migrate:dev": "node scripts/migrate-dev.mjs",
