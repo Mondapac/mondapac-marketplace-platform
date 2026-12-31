@@ -1444,6 +1444,7 @@ export const ADMIN_ALERT_KINDS = [
   'push-delivery-failing',
   'wallet-books-mismatch',
   'cancels-held',
+  'payout-account-reported',
   'order-credit-stuck',
   'email-code-cap',
   'system-request-overdue',
@@ -1484,7 +1485,7 @@ export const ADMIN_ALERTS_CODES: readonly string[] = Object.freeze([
 ]);
 
 /** Urgent at launch: something stopped or passed a limit and waits for an admin. */
-const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 11).join(',');
+const URGENT_AT_LAUNCH = ADMIN_ALERT_KINDS.slice(0, 12).join(',');
 
 const ADMIN_ALERTS_DEFINITIONS: readonly SettingDefinition[] = [
   {

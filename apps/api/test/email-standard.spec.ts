@@ -42,6 +42,7 @@ import {
 import {
   firstProductLiveMail,
   noProductYetMail,
+  payoutAccountChangedMail,
   payoutAccountReminderMail,
   sellerNewOrderMail,
   sellerOrderDisputedMail,
@@ -189,6 +190,7 @@ function noticeSamples(): Sample[] {
     sellerNewOrderMail({ reference, lines: [{ name: tea, quantity: 2 }] }, NO_EDITED_TEXTS),
     sellerOrderDisputedMail({ reference }, NO_EDITED_TEXTS),
     firstProductLiveMail({ productName: tea, panelUrl }, NO_EDITED_TEXTS),
+    payoutAccountChangedMail({ panelUrl }, NO_EDITED_TEXTS),
     payoutAccountReminderMail({ panelUrl }, NO_EDITED_TEXTS),
     noProductYetMail({ panelUrl }, NO_EDITED_TEXTS),
     ...Object.values(commissionChangeMails(panelUrl)),

@@ -711,6 +711,15 @@ export const MAILS = {
       paragraphs: 'fixed',
     },
   ),
+  'notifications.seller-payout-account-changed': sellerTyped(
+    NOTIFICATION_MAILS['notifications.seller-payout-account-changed'],
+    {
+      name: 'Payout account changed',
+      topic: 'account',
+      paragraphs: 'fixed',
+      sentWhen: 'when a bank account of the payout account changes or the account is closed',
+    },
+  ),
   'notifications.seller-payout-account-reminder': sellerTyped(
     NOTIFICATION_MAILS['notifications.seller-payout-account-reminder'],
     {

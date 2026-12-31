@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-payout-report-warn-before-pause-ends",
+  "area": "seller",
+  "title": "Warn the admins before the 14 days of a reported payout account end",
+  "desc": "The admins hear on the day when the stop at Stripe ends. A notice two days before leaves time to close the account.",
+  "src": "docs/design/domain/payments.md 4.16",
+  "date": "2026-12-31",
+  "trig": "Before live payouts open",
+  "prio": "متوسط",
+  "status": "موکول"
+}

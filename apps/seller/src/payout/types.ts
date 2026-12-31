@@ -16,12 +16,32 @@ export const STATUSES = [
 ] as const;
 export type PayoutStatus = (typeof STATUSES)[number];
 
-export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed'] as const;
+export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed', 'closed'] as const;
+
+/** "This wasn't me" about one change. */
+export interface PayoutChangeReport {
+  /** `withdrawn`: the owner took it back; an admin still has to settle it. */
+  readonly state: string;
+  /** `seller-panel` or `support`. */
+  readonly channel: string;
+  readonly reportedAt: string;
+  readonly withdrawnAt: string | null;
+  /** Stripe's payouts went on again (after 14 days) with the report still open. */
+  readonly pauseEndedAt: string | null;
+  readonly resolution: string | null;
+  readonly resolvedAt: string | null;
+}
 
 export interface PayoutChange {
+  readonly id: string;
   readonly detectedAt: string;
   readonly kind: string;
+  readonly report: PayoutChangeReport | null;
 }
+
+/** A report that is not settled yet: Mondapac sends the seller no money. */
+export const isHeld = (changes: readonly PayoutChange[]): boolean =>
+  changes.some(({ report }) => report !== null && report.state !== 'settled');
 
 export interface PayoutAccount {
   readonly status: string;
@@ -33,7 +53,7 @@ export interface PayoutAccount {
   /** An instant while a waiting period after a bank-account change runs. */
   readonly coolingOffUntil: string | null;
   readonly payoutsPaused: boolean;
-  /** Newest first, at most 10. */
+  /** Newest first: the last 10, and older ones with an open report. */
   readonly changes: readonly PayoutChange[];
 }
 

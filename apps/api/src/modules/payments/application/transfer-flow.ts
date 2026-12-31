@@ -2,7 +2,6 @@ import { err, money, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Result, Temporal } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import {
-  PayoutChangeRecorded,
   TransferAbandoned,
   TransferExecuted,
   TransferFenceBreached,
@@ -25,6 +24,7 @@ import {
 import { permitsTransfer } from '../domain/transfer-permit';
 import { decideHmac } from './external-account-check';
 import type { PaymentsDependencies } from './payments-dependencies';
+import { announceChange } from './payout-change-news';
 import type { TransferRecord } from './ports/transfer-store';
 import { raiseTransferAlert, recordLiveCheckFailure, recordTransferAlert } from './transfer-alerts';
 
@@ -169,7 +169,8 @@ function appendChanged(
 /**
  * `payments.instruct-transfer`. In order: validation and the Market's currency, a key stored
  * already, the Market's ceiling (above it an admin's permit for this key, seller, amount and bank
- * account, or a refusal with an alert), the stored account (ready, not cooling off, hash stamped),
+ * account, or a refusal with an alert), the stored account (no open "this wasn't me" report, ready,
+ * not cooling off, hash stamped),
  * the live re-read of the account outside any unit and the hash compared (a different account
  * starts a cooling-off), the reserving unit under the account row lock, the one
  * send outside any unit, and the answer recorded. A send whose answer is unknown stays `sending`
@@ -214,7 +215,12 @@ export async function instructTransfer(
   }
 
   // The stored account: a first look, repeated under the lock below.
-  const account = await readOnly(deps, context, () => deps.accounts.find(market, sellerId));
+  const { account, reported } = await readOnly(deps, context, async () => ({
+    account: await deps.accounts.find(market, sellerId),
+    reported: (await deps.reports.openOf(market, sellerId)).length > 0,
+  }));
+  // The owner said a change of the account was not theirs: nothing is sent until an admin settles it.
+  if (reported) return refused('payments.transfer.account-under-review');
   if (account === null || account.accountRef === null || !isReady(account.status)) {
     return refused('payments.transfer.account-not-ready');
   }
@@ -310,6 +316,10 @@ export async function instructTransfer(
     if (isCoolingOff(locked.coolingOffUntil, at)) {
       return ok({ kind: 'refused', code: 'payments.transfer.cooling-off' });
     }
+    // A report takes the same row lock, so one made since the first look is seen here.
+    if ((await deps.reports.openOf(market, sellerId)).length > 0) {
+      return ok({ kind: 'refused', code: 'payments.transfer.account-under-review' });
+    }
     const row: TransferRecord = {
       id: deps.ids.next<'TransferExecution'>(),
       instructionKey,
@@ -389,30 +399,25 @@ async function recordLiveChange(
       deps.policy.bankChangeCoolingOffHours(market),
       locked.coolingOffUntil,
     );
-    const changeId = deps.ids.next<'PayoutChange'>();
+    const change = {
+      id: deps.ids.next<'PayoutChange'>(),
+      kind: 'updated' as const,
+      detectedAt: at,
+      coolingOffUntil: until,
+      sourceEventId: null,
+      detectedBy: 'live-check' as const,
+      externalAccountHmac: next,
+    };
     const result = await deps.accounts.recordChange(
       market,
       sellerId,
-      {
-        id: changeId,
-        kind: 'updated',
-        detectedAt: at,
-        coolingOffUntil: until,
-        sourceEventId: null,
-        detectedBy: 'live-check',
-        externalAccountHmac: next,
-      },
+      change,
       locked.lastChangeId,
       until,
       at,
     );
     if (result !== 'recorded') return ok(false);
-    await deps.audit.record(
-      context,
-      PayoutChangeRecorded.entry(sellerId as Id<'Seller'>, {
-        after: { changeId, kind: 'updated', coolingOffUntil: until },
-      }),
-    );
+    await announceChange(deps, context, sellerId, change);
     return ok(true);
   });
   // A change that another unit recorded first is not told apart here: ask again later.

@@ -9,6 +9,8 @@ export interface PayoutProblem {
 const BY_CODE: Readonly<Record<string, string>> = {
   'second-factor.invalid': 'invalid',
   'payments.payout-account.second-factor-required': 'second-factor-required',
+  'payments.payout-account.change-not-found': 'change-not-found',
+  'payments.payout-account.report-not-withdrawable': 'not-withdrawable',
   'payments.unavailable': 'unavailable',
   'validation.failed': 'invalid',
   'request.csrf': 'csrf',

@@ -691,3 +691,9 @@ they run in the worker, a few times a month. The package itself: docs/modules/re
 `isReleasableByHand` is now true for every system `admin-review` hold, also one of the money check or a late transfer; Held money does not yet show
 which it is (FE-20261230-held-money-admin-review-source). The rule
 that leads to it is off by default: docs/modules/sellers/notes.md, "Sellers without a payout account".
+
+## The hold of a "this wasn't me" (HP-2, 2026-12-31)
+
+`commission-payouts.place-payout-report-hold` listens to `payments.payout-account-change-reported.v1`: a system hold `admin-review` on the
+whole seller, `source_ref` = the report, once per report. An admin releases it by hand; to settle the report in payments does not. The
+subscription sits in `disputes-binding.module.ts`, because this module cannot import payments (payments reaches it through ordering).

@@ -96,7 +96,13 @@ const lastParams = () => {
   return Object.fromEntries(new URL(`http://x/${urls[urls.length - 1]!}`).searchParams);
 };
 
-const NO_ACCESS = { followUp: false, sellers: false, payouts: false, heldMoney: false };
+const NO_ACCESS = {
+  followUp: false,
+  reports: false,
+  sellers: false,
+  payouts: false,
+  heldMoney: false,
+};
 
 function mount(paging: 'pages' | 'prev-next' = 'pages', view?: 'restricted', access = NO_ACCESS) {
   return render(
@@ -689,7 +695,7 @@ describe('Seller accounts list: saved filters', () => {
 });
 
 describe('Seller accounts list: check, remind and links', () => {
-  const ALL = { followUp: true, sellers: true, payouts: true, heldMoney: true };
+  const ALL = { followUp: true, reports: true, sellers: true, payouts: true, heldMoney: true };
   const menu = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Actions for/ }));
     return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);

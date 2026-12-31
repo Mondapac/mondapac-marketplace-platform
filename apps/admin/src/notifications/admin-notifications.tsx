@@ -47,6 +47,7 @@ import {
   SELLER_SETTING_CHANGE,
   WALLET_LIMIT_CHANGED,
   CANCELS_HELD,
+  PAYOUT_ACCOUNT_REPORTED,
   EMAIL_CODE_CAP,
   PLATFORM_IMPORT_FINISHED,
   PRICE_HOLD_OPENED,
@@ -109,6 +110,7 @@ const LOOK: Readonly<
   [CAMPAIGN_BUDGET_ALERT]: { icon: 'tag', tone: 'attention', category: 'campaigns' },
   [WALLET_BOOKS_MISMATCH]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
   [WALLET_LIMIT_CHANGED]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
+  [PAYOUT_ACCOUNT_REPORTED]: { icon: 'alert-circle', tone: 'attention', category: 'sellers' },
   [CANCELS_HELD]: { icon: 'alert-circle', tone: 'attention', category: 'orders' },
   [EMAIL_CODE_CAP]: { icon: 'alert-circle', tone: 'attention', category: 'sign-in' },
   [ORDER_CREDIT_STUCK]: { icon: 'wallet', tone: 'attention', category: 'wallet' },
@@ -209,6 +211,12 @@ function hrefOf(notice: AdminNotice): string | null {
     return notice.params.problem === 'staff-address' ? '/settings/admins' : EMAIL_SENDING_HREF;
   }
   if (notice.kind === MAIL_TEXT_CHANGED) return emailOfTextHref(notice.params.textId);
+  if (notice.kind === PAYOUT_ACCOUNT_REPORTED) {
+    const { sellerId } = notice.params;
+    return sellerId !== undefined && UUID.test(sellerId)
+      ? `/payout-accounts/${sellerId}`
+      : '/payout-accounts';
+  }
   if (notice.kind === CANCELS_HELD) {
     const { cause, sellerId } = notice.params;
     return cause === 'store-hours' && sellerId !== undefined && UUID.test(sellerId)
@@ -428,6 +436,11 @@ export function AdminNotifications({
         return t.rich('kind.email-code-cap', {
           strong,
           state: notice.params.share === 'popup' ? 'popup' : (notice.params.level ?? 'other'),
+        });
+      case PAYOUT_ACCOUNT_REPORTED:
+        return t.rich('kind.payout-account-reported', {
+          strong,
+          news: (notice.params.news ?? 'other').replaceAll('-', '_'),
         });
       case CANCELS_HELD:
         return t.rich('kind.cancels-held', {

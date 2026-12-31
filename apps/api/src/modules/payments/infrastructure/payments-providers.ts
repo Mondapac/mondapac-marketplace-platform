@@ -73,6 +73,11 @@ import { FOLLOW_UP_LIMITS_PORT, type FollowUpLimits } from '../application/ports
 import { SELLER_STANDING, type SellerStanding } from '../application/ports/seller-standing';
 import { SubjectRateLimits } from '../../../platform/rate-limit/subject-rate-limits';
 import { PrismaPayoutAccountReminderStore } from './prisma-payout-account-reminder-store';
+import {
+  PAYOUT_ACCOUNT_REPORT_STORE,
+  type PayoutAccountReportStore,
+} from '../application/ports/payout-account-report-store';
+import { PrismaPayoutAccountReportStore } from './prisma-payout-account-report-store';
 import { SellersSellerStanding } from './sellers-seller-standing';
 import { SubjectFollowUpLimits } from './subject-follow-up-limits';
 import { ConfigPaymentsPolicy } from './config-payments-policy';
@@ -190,6 +195,12 @@ export const paymentsProviders: readonly FactoryProvider[] = [
     inject: [PrismaService],
     useFactory: (prisma: PrismaService): PayoutAccountReminderStore =>
       new PrismaPayoutAccountReminderStore(prisma),
+  },
+  {
+    provide: PAYOUT_ACCOUNT_REPORT_STORE,
+    inject: [PrismaService],
+    useFactory: (prisma: PrismaService): PayoutAccountReportStore =>
+      new PrismaPayoutAccountReportStore(prisma),
   },
   {
     provide: SHEET_WRITER,

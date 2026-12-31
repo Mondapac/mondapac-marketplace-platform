@@ -1,7 +1,7 @@
 ---
 title: Payout account
 description: Connect your bank account through Stripe, so you can be paid.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - seller:/accounting/payout-account
 sources:
@@ -70,7 +70,7 @@ The check of your ABN is built but switched off. Until we connect the business r
 | <i class="i-clock"></i> **Pending**                 | Stripe is checking your details                 | Wait, or add what it asks for                                   |
 | <i class="i-check"></i> **Enabled**                 | You can be paid                                 | Nothing                                                         |
 | <i class="i-alert-triangle"></i> **Restricted**     | Stripe needs more information                   | Select **Review details on Stripe**                             |
-| <i class="i-ban"></i> **Rejected**         | Stripe could not approve the account            | Contact Mondapac support                                        |
+| <i class="i-ban"></i> **Rejected**         | Stripe did not approve the account, or it was closed. We cannot pay into it | Contact Mondapac support                                        |
 
 ## Change your bank account
 
@@ -79,8 +79,26 @@ The check of your ABN is built but switched off. Until we connect the business r
 
 After a change, payouts wait for a time. This protects you if somebody else got into your account. The page shows until when. The change is listed under **Recent changes**.
 
-:::danger[A change you did not make]
-If **Recent changes** shows a bank account that you did not add, contact Mondapac at once. Then change your password, which signs out your other devices, and get new backup codes under [Security](/seller/settings/profile-and-security/).
+The owner of the store also gets an email about every change, and when the payout account is closed. It goes to the address you sign in with, and it cannot be switched off. It never shows bank details and never asks for them.
+
+## A change you did not make
+
+If you get that email and did not change anything, act at once:
+
+1. Open **Payout account**. Under **Recent changes**, select **This wasn't me** next to the change.
+2. Select **Report and hold payouts** and enter the code from your authenticator app.
+3. Change your password under [Security](/seller/settings/profile-and-security/). This signs out your other devices. Get new backup codes there too.
+
+What happens then:
+
+- <i class="i-ban"></i> We stop sending you money right away. The page says **Your payouts are on hold**.
+- <i class="i-clock"></i> If the change is less than 14 days old, Stripe also stops paying money to your bank until 14 days after the change.
+- <i class="i-users"></i> Our team looks into it with you. Your orders and sales go on.
+
+If you find out that the change was yours after all, select **It was me** and enter a code. Your payouts stay on hold until our team has confirmed it with you.
+
+:::danger[You cannot sign in]
+If you cannot sign in, or you do not see **This wasn't me**, contact Mondapac support right away. Our team can report the change for you. Only our team can end such a report.
 :::
 
 ## Example: a first payout
@@ -94,4 +112,5 @@ Aisha connects her account on Monday. Stripe asks for a photo of her driver lice
 | "Turn on two-step sign-in first"                | Your account has no second step                   | Select **Go to Security**, turn it on, then come back                  |
 | "The Stripe link expired"                       | The link works for a short time only              | Open it again. What you filled in is kept by Stripe                    |
 | "Some details are past due."                    | Stripe asked for something and did not get it     | Select **Review details on Stripe** soon, or payouts can stop          |
+| "Your payouts are on hold"                       | A change was reported with **This wasn't me**     | Wait for our team, or contact Mondapac support                         |
 | The status stays **Pending**                    | Stripe is still checking                          | Look at **Details still needed**. If it says **None**, wait            |

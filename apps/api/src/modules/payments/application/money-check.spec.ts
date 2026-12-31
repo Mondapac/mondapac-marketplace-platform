@@ -1,4 +1,8 @@
-import { FakeOrderMoney, FakeStripeBooks } from '../../../../test/support/money-check-fakes';
+import {
+  FakeOrderMoney,
+  FakeStripeBooks,
+  ORDERS_DOWN_TEXT,
+} from '../../../../test/support/money-check-fakes';
 import {
   ACCOUNT,
   AMOUNT,
@@ -750,7 +754,8 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
       const answer = await reasons();
       log.mockRestore();
       expect(answer).toEqual(['done', 'books-unavailable', 'books-unavailable', 'done']);
-      expect(written.join('')).not.toContain('4242');
+      expect(written.join('')).toContain('payments.money-check.failed');
+      expect(written.join('')).not.toContain(ORDERS_DOWN_TEXT);
     });
   });
 

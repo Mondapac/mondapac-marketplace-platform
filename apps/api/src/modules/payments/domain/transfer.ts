@@ -38,7 +38,7 @@ export type TransferRefusalCode =
   | 'payments.transfer.amount-out-of-range'
   | 'payments.transfer.account-not-ready'
   | 'payments.transfer.cooling-off'
-  /** Reserved for the "this wasn't me" report table, which is not built yet (4.7). */
+  /** The owner, or support for the owner, said a change of the account was not theirs (4.6 item 4). */
   | 'payments.transfer.account-under-review'
   | 'payments.transfer.insufficient-platform-balance'
   | 'payments.transfer.provider-refused';

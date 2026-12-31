@@ -70,6 +70,7 @@ export const STEP_UP_ACTION_KEYS = [
   'ordering.pickup-code.reissue',
   'ordering.refund-limits.change',
   'ordering.ship-to-retention.change',
+  'payments.payout-account-report.manage',
   'payments.payout-account.change',
   'payments.stripe-event.rerun',
   'pricing.price.change',
