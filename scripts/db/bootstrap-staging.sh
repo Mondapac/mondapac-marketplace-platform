@@ -20,6 +20,7 @@ twice=$(printf '%s\n' "$POSTGRES_PASSWORD" "$POSTGRES_API_PASSWORD" "$POSTGRES_W
   "$POSTGRES_OPERATOR_PASSWORD" "$POSTGRES_MIGRATOR_PASSWORD" | sort | uniq -d)
 if [ -n "$twice" ]; then
   echo 'Two of the POSTGRES_*_PASSWORD values are the same. Give each database login its own.' >&2
+  echo 'On a new server: correct them, start the postgres container again and run this script by hand (see its header).' >&2
   exit 1
 fi
 
@@ -92,9 +93,10 @@ ALTER ROLE mondapac_operator_login LOGIN INHERIT NOSUPERUSER NOCREATEDB NOCREATE
 GRANT mondapac_operator TO mondapac_operator_login;
 
 -- Same role settings as bootstrap-dev.sql (docs/design/data/platform.md 10.7, K1a).
--- transaction_timeout (PostgreSQL 17) ends a transaction of any shape after 40 s, so no row of the
--- audit log can appear later than the sealer's settle window; a job's lock transaction switches it
--- off for itself (advisory-job-lock.ts).
+-- transaction_timeout (PostgreSQL 17) ends a transaction of any shape after 40 s, so no row that
+-- our own code writes to the audit log appears later than the settle window of the sealer. A job's
+-- lock transaction switches it off for itself (advisory-job-lock.ts). It does not bind an
+-- attacker: any session may change it.
 DO $settings$
 DECLARE
   login text;

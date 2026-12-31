@@ -19,7 +19,7 @@ The commands are for the setup on [Production stack](/developers/operation/produ
 
 1. `main` is green in [CI](/developers/quality/ci/).
 2. Read "Before the release" in each pull request that is new since the last time. Write one list in the right order: database roles, migrations, settings, switches.
-3. Look for new variables in `.env.production.example` and `.env.example`, and write their values into `.env.production` on **both** computers. Without a required one, every `prod` command of the new version stops with "is missing a value". The release that gives the worker its own login needs `POSTGRES_WORKER_PASSWORD` and `POSTGRES_OPERATOR_PASSWORD`. Make each with `openssl rand -hex 24`. No two passwords may be the same.
+3. Look for new variables in `.env.production.example` and `.env.example`, and write their values into `.env.production` on **both** computers. Without a required one, every `prod` command of the new version stops with "is missing a value". The release that gives the worker its own login needs `POSTGRES_WORKER_PASSWORD` and `POSTGRES_OPERATOR_PASSWORD`. Make each with `openssl rand -hex 24`. No two of the `POSTGRES_*_PASSWORD` values may be the same, the old ones included, or step 4 below stops. If you must change an old one, do not change `POSTGRES_API_PASSWORD`: the running API would lose the database until step 6.
 4. Choose a quiet hour, not the busiest one of the stores.
 5. Tell the team who does it and who watches.
 

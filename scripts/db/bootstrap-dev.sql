@@ -82,9 +82,10 @@ GRANT mondapac_operator TO mondapac_operator_login;
 -- No login sets default_transaction_isolation or default_transaction_read_only. Order: pool
 -- wait 2 s < lock_timeout 3 s < UnitOfWork 5 s < statement_timeout 30 s. ALTER ROLE SET
 -- overwrites, so a re-run converges.
--- transaction_timeout (PostgreSQL 17) ends a transaction of any shape after 40 s, so no row of the
--- audit log can appear later than the sealer's settle window; a job's lock transaction switches it
--- off for itself (advisory-job-lock.ts).
+-- transaction_timeout (PostgreSQL 17) ends a transaction of any shape after 40 s, so no row that
+-- our own code writes to the audit log appears later than the settle window of the sealer. A job's
+-- lock transaction switches it off for itself (advisory-job-lock.ts). It does not bind an
+-- attacker: any session may change it.
 DO $settings$
 DECLARE
   login text;
