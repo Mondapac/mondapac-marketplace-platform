@@ -108,9 +108,22 @@ describe('payouts that wait for money in Stripe', () => {
   it('says that the balance could not be read, and never shows it as zero', async () => {
     await show(
       [VIEW, BALANCE],
-      found({ ...short, outcome: 'unreadable', available: null, pending: null, waitingCount: 1 }),
+      found({
+        ...short,
+        outcome: 'unreadable',
+        available: null,
+        pending: null,
+        waitingCount: 1,
+        aboveLimit: {
+          payoutId: '01990000-0000-7000-8000-0000abcd1234',
+          amount: aud('150000'),
+          count: 1,
+        },
+      }),
     );
     expect(page()).toContain('Stripe balance could not be read. 1 payout is waiting');
+    // Whether that payout still waits is not known either.
+    expect(page()).not.toContain('above the limit');
     expect(page()).toContain('Nothing is sent until the balance can be read.');
     expect(page()).toContain('The next try is within 15 minutes.');
     expect(page()).not.toContain('$0');

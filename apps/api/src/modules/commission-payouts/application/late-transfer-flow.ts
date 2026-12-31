@@ -6,7 +6,7 @@ import { PayoutHoldPlaced } from '../domain/audit';
 import type { Payout } from '../domain/payout';
 import type { MoneyView } from './money-view';
 import type { PayoutDependencies } from './payout-dependencies';
-import { settlementOf } from './payout-planning';
+import { heldOrdersOf, HOLDS_READ_LIMIT, settlementOf, type Settlement } from './payout-planning';
 import type { FencedPayout } from './ports/payout.repository';
 import type { TransferEventFailure, TransferEventOutcome } from './transfer-event';
 
@@ -101,16 +101,17 @@ async function holdForReview(
 
 /**
  * Whether the payouts made since a late transfer was posted have settled what is out of it. One that
- * sent money first kept back all that the seller owed. What the others kept back may have paid another
- * debt, so it counts only while the seller owes nothing now.
+ * sent money first kept back all that the seller owed, unless a debt waited beside money under a hold.
+ * What the others kept back may have paid another debt, so it counts only while the seller owes nothing
+ * now. `now` is read with the holds, as the next payout reads it.
  */
 const isSettledBy = (
   since: readonly { readonly netted: bigint; readonly transfer: bigint }[],
   outstanding: bigint,
-  owesNow: boolean,
+  now: Settlement,
 ): boolean =>
-  since.some(({ transfer }) => transfer > 0n) ||
-  (!owesNow && since.reduce((sum, { netted }) => sum + netted, 0n) >= outstanding);
+  (now.heldGains === 0n && since.some(({ transfer }) => transfer > 0n)) ||
+  (now.receivable === 0n && since.reduce((sum, { netted }) => sum + netted, 0n) >= outstanding);
 
 /**
  * Asks payments once more, right before a payout keeps late transfers back, whether the seller's payout
@@ -131,14 +132,20 @@ export async function reviewLateTransfers(
     market,
     async () => {
       const late = await deps.payouts.lateTransfersOf(market, ids);
+      const held = heldOrdersOf(
+        await deps.holds.listForSeller(market, sellerId, {
+          activeOnly: true,
+          limit: HOLDS_READ_LIMIT,
+        }),
+      );
       const open: { readonly payout: Payout; readonly transferId: Id<'TransferExecution'> }[] = [];
       for (const payout of await deps.payouts.findMany(market, ids)) {
         const transfer = late.get(payout.id);
         // All of it came back, or payouts have kept it back already: nothing is kept for it any more.
         if (transfer === undefined || transfer.returned >= transfer.amount) continue;
         const since = await deps.payouts.countedSince(market, sellerId, transfer.postedAt);
-        const owesNow = (await balanceOf(deps, market, payout)).receivable > 0n;
-        if (isSettledBy(since, transfer.amount - transfer.returned, owesNow)) continue;
+        const now = await balanceOf(deps, market, payout, held);
+        if (isSettledBy(since, transfer.amount - transfer.returned, now)) continue;
         const transferId = transfer.transferExecutionId as Id<'TransferExecution'>;
         const holds = await deps.holds.listBySource(market, 'admin-review', transferId);
         if (holds.length === 0) open.push({ payout, transferId });
@@ -169,11 +176,16 @@ export async function reviewLateTransfers(
   return placed.ok ? 'held' : 'unavailable';
 }
 
-/** What the seller owes, or is owed beside the orders still to be paid, now, held or not. */
-async function balanceOf(deps: PayoutDependencies, market: MarketContext, payout: Payout) {
+/** What the seller owes, or is owed beside the orders still to be paid, now; without `held`, held or not. */
+async function balanceOf(
+  deps: PayoutDependencies,
+  market: MarketContext,
+  payout: Payout,
+  held: ReadonlySet<string> = new Set(),
+): Promise<Settlement> {
   const nets = await deps.ledger.netBySellerOrder(market, payout.sellerId, payout.currency);
   const position = await deps.payouts.position(market, payout.sellerId);
-  return settlementOf(nets, position, payout.currency, new Set());
+  return settlementOf(nets, position, payout.currency, held);
 }
 
 /**

@@ -111,6 +111,23 @@ describe('stripeModeAccepted', () => {
     // Neither says whose database it is.
     expect([none.row(), cancelled.row()]).toEqual([null, null]);
     expect(cancelled.lines).toEqual([expect.stringContaining('Stripe refuses')]);
+    expect(cancelled.fetch).toHaveBeenCalledTimes(ACCOUNT_TRIES);
+  });
+
+  it('does not take one odd refusal of the key for its end', async () => {
+    const refused = () => new Response('{}', { status: 401 });
+    const down = () => new Response('', { status: 503 });
+    const once = setUp(null, [refused, () => account(ACCOUNT)]);
+    await expect(once.start(LIVE)).resolves.toBe(true);
+    expect(once.row()).toEqual({ mode: 'live', accountId: ACCOUNT });
+    for (const answers of [
+      [down, refused],
+      [refused, down, refused],
+    ]) {
+      const mixed = setUp(null, answers);
+      await expect(mixed.start(LIVE)).resolves.toBe(false);
+      expect(mixed.lines).toEqual([expect.stringContaining('did not say')]);
+    }
   });
 
   it('refuses when another process marked the database with the other mode meanwhile', async () => {

@@ -43,6 +43,8 @@ export interface Settlement {
   readonly receivable: bigint;
   /** What the next payout gives back. At most one of the two is above zero. */
   readonly credit: bigint;
+  /** What paid seller orders with a hold are worth more now: a debt may wait beside it. */
+  readonly heldGains: bigint;
 }
 
 export function settlementOf(
@@ -77,11 +79,12 @@ export function settlementOf(
     balance,
     receivable: balance > 0n ? balance : 0n,
     credit: balance < 0n ? -balance : 0n,
+    heldGains,
   };
 }
 
 /** The seller orders with an active hold of their own. */
-const heldOrdersOf = (
+export const heldOrdersOf = (
   holds: readonly { readonly sellerOrderId: string | null }[],
 ): ReadonlySet<string> =>
   new Set(holds.flatMap(({ sellerOrderId }) => (sellerOrderId === null ? [] : [sellerOrderId])));

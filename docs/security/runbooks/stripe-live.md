@@ -76,5 +76,6 @@ panel says that payouts to stores are not open yet. Before `LIVE_SELLER_PAYOUTS_
   FE-20261227-reconcile-first-call-fenced-check, FE-20261227-pay-out-seller-credit and FE-20261230-owed-money-no-run-pays from before), the nightly check
   against the amounts of the payout day, the notice about a large payout that waits for money, the seller's own words for closed payouts, the
   check of the Stripe account at start, and Stripe's own bills beside net revenue;
-- still open with the trigger "before live payouts", besides the four of HP-2 above: FE-20261227-seller-wording-late-transfer and
-  FE-20261226-approval-names-bank-account. After the first real payout look whether its Connect fee shows in `payments.account_fees`.
+- still open with the trigger "before live payouts", besides the four of HP-2 above: FE-20261227-seller-wording-late-transfer,
+  FE-20261226-approval-names-bank-account, FE-20261227-payout-name-mismatch-alert and FE-20261227-payout-wait-after-factor-reset. Before many
+  sellers are paid, or at the first confirmed theft: FE-20261227-forgive-debt-after-account-takeover. After the first real payout look whether its Connect fee shows in `payments.account_fees`.

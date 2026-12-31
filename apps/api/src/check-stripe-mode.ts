@@ -60,13 +60,15 @@ async function accountOfKey(key: string, options: StripeCheckOptions): Promise<K
   const fetchImpl: StripeFetch = options.fetch ?? ((url, init) => fetch(url, init));
   const pause = options.pause ?? (() => new Promise((resolve) => setTimeout(resolve, PAUSE_MS)));
   let answer = await askOnce(key, fetchImpl);
-  // A refused key starts the server, so one odd answer is not enough for it.
+  // A refused key starts the server, so only the same answer at every try is enough for it.
+  let everyRefused = answer.kind === 'key-refused';
   const unsure = () => answer.kind === 'no-answer' || answer.kind === 'key-refused';
   for (let tries = 1; unsure() && tries < ACCOUNT_TRIES; tries += 1) {
     await pause();
     answer = await askOnce(key, fetchImpl);
+    everyRefused &&= answer.kind === 'key-refused';
   }
-  return answer;
+  return answer.kind === 'key-refused' && !everyRefused ? { kind: 'no-answer' } : answer;
 }
 
 /**
