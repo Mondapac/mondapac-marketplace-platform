@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Money, Temporal } from '@mondapac/shared-kernel';
 import type {
@@ -377,7 +378,13 @@ async function categoriesOf(
   return (await scope.deps.categories.subtreeOf(scope.context, categoryId)) ?? UNAVAILABLE;
 }
 
-/** Runs a read of search's own read model in one read-only unit; a fault is unavailable. */
+const logger = new Logger('ShowcaseProducts');
+
+/**
+ * Runs a read of search's own read model in one read-only unit; a fault is unavailable. It is
+ * logged, because the buyer only sees that the row is missing: the error's name, the Market and the
+ * correlation id, never its message or a value.
+ */
 async function read<T>(scope: Scope, work: () => Promise<T>): Promise<T | Unavailable> {
   try {
     const result = await scope.deps.unitOfWork.run(
@@ -386,7 +393,13 @@ async function read<T>(scope: Scope, work: () => Promise<T>): Promise<T | Unavai
       { readOnly: true },
     );
     return result.ok ? result.value : UNAVAILABLE;
-  } catch {
+  } catch (error) {
+    logger.warn({
+      msg: 'search.showcase-read.failed',
+      error: error instanceof Error ? error.name : 'unknown',
+      marketId: scope.context.market.marketId,
+      correlationId: scope.context.correlationId,
+    });
     return UNAVAILABLE;
   }
 }

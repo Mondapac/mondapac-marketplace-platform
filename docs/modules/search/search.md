@@ -675,7 +675,9 @@ live version.
   can still show for up to 30 s per API instance; the cart and checkout re-check both, so nothing
   can be bought that should not be. The health rows are at most 15 minutes old.
 - **Logging:** when storefront refuses or fails a showcase read, search logs one data-free warning
-  (`search.showcase-definitions.unavailable` with the read, the code and the correlation id).
+  (`search.showcase-definitions.unavailable` with the read, the code and the correlation id). A read of
+  search's own tables that throws while a showcase is built logs `search.showcase-read.failed` (the
+  error's name, Market, correlation id).
 - **listed_at:** migration `20261222060100_search_offer_listed_at` adds `offer_documents.listed_at`
   (set on insert only, backfilled from `indexed_at`; no UPDATE grant; default the insert time, so an
   old API instance during a rolling deploy still writes) and the index `(market_id, listed_at DESC,

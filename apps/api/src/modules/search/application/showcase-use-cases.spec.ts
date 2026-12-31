@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
@@ -1235,6 +1236,36 @@ describe.each([
     // The shared answer is still served from the cache.
     shelves.documents = [];
     expect((await list({ ids: SHOWCASE_1 })).map((view) => view.id)).toEqual([SHOWCASE_1]);
+  });
+
+  it('logs a read that throws, with no message or value, and leaves the showcase out', async () => {
+    documentsFor(1, 2);
+    deps = {
+      ...deps,
+      reader: { search: () => Promise.reject(new RangeError('secret detail')) },
+    };
+    definitions.live_ = [
+      live(
+        SHOWCASE_1,
+        config({ source: { kind: 'category', categoryId: CATEGORY, includeSubcategories: true } }),
+      ),
+    ];
+    const warn = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
+    try {
+      expect(await list({ ids: SHOWCASE_1 })).toEqual([]);
+      expect(warn.mock.calls).toEqual([
+        [
+          {
+            msg: 'search.showcase-read.failed',
+            error: 'RangeError',
+            marketId: code,
+            correlationId: 'showcase-anon-abcd',
+          },
+        ],
+      ]);
+    } finally {
+      warn.mockRestore();
+    }
   });
 
   it('leaves out a showcase whose source cannot be read, and does not cache it', async () => {
