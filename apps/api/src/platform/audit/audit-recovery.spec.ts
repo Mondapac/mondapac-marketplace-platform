@@ -12,9 +12,9 @@ import {
 import { TEST_MARKETS } from '../../../test/support/test-config';
 import { PLATFORM_TENANT_ID } from '../market-context/tenant';
 import type { AnchorSource } from './anchor-sink';
-import { MAX_EPOCH, type OpenedEpoch } from './audit-chain-epochs';
+import type { OpenedEpoch } from './audit-chain-epochs';
 import type { SealRecord } from './audit-chain-store';
-import { chainHashText, type AuditRowRecord } from './audit-hash';
+import { chainHashOf, chainHashText, hashAuditRow, type AuditRowRecord } from './audit-hash';
 import { AuditRecovery, type EpochRequest } from './audit-recovery';
 import { AuditSealer } from './audit-sealer';
 import { AuditVerifier } from './audit-verifier';
@@ -173,7 +173,10 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     const report = await s.verifier.verify(context, 'full');
     expect(report).toMatchObject({ epoch: 2, pinnedHead: 5n, complete: true });
     expect(report.closedEpochs).toMatchObject([
-      { epoch: 1, reason: 'broken-link', upTo: 3n, rejected: 3 },
+      {
+        ...{ epoch: 1, reason: 'broken-link', upTo: 3n, rejected: 3 },
+        ...{ closedHead: 6n, disputedFrom: null },
+      },
     ]);
     // The other Market's chain was not touched.
     expect(await codesOf(s.verifier, testCallContext(other, 'system'))).toEqual([]);
@@ -272,6 +275,111 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     }
   });
 
+  /** What a database owner does: edits row 4 and makes every seal after it new. */
+  async function rewriteFrom4(s: Awaited<ReturnType<typeof setUp>>) {
+    const { store } = s;
+    const at = store.rows.findIndex(({ id }) => id === s.sealAt(1, 4n).auditLogId);
+    store.rows[at] = { ...store.rows[at]!, after: { n: 2 } };
+    let prev = s.sealAt(1, 3n).chainHash;
+    for (const chainSeq of [4n, 5n, 6n]) {
+      const seal = s.sealAt(1, chainSeq);
+      const rowHash = hashAuditRow(store.rows.find(({ id }) => id === seal.auditLogId)!).hash;
+      const { epoch, hashVersion, late } = seal;
+      const chainHash = chainHashOf({ epoch, hashVersion, late, chainSeq, prev, rowHash });
+      store.replaceSeal(1, chainSeq, { rowHash, chainHash }, code);
+      prev = chainHash;
+    }
+    store.checkpoints = store.checkpoints.filter(({ chainSeq }) => chainSeq !== 6n);
+    await Promise.resolve();
+  }
+
+  it.each([
+    ['below the anchor that disagrees', 5n],
+    ['above it', 7n],
+  ])('is not fooled by an anchor planted for a rewritten chain, %s', async (_case, planted) => {
+    const s = await setUp();
+    if (planted === 7n) {
+      await s.seal(1);
+      // Not anchored by the sealer in this test, so the position is free.
+      const sent = s.anchor.checkpoints.findIndex((sent) => sent.chainSeq === 7n);
+      if (sent >= 0) s.anchor.checkpoints.splice(sent, 1);
+      s.anchor.heartbeats.splice(
+        0,
+        s.anchor.heartbeats.length,
+        ...s.anchor.heartbeats.filter((sent) => sent.chainSeq !== 7n),
+      );
+      s.store.checkpoints = s.store.checkpoints.filter(({ chainSeq }) => chainSeq !== 7n);
+    }
+    await rewriteFrom4(s);
+    if (planted === 7n) {
+      const seal = s.sealAt(1, 7n);
+      const { epoch, hashVersion, late, rowHash } = seal;
+      const prev = s.sealAt(1, 6n).chainHash;
+      const chainHash = chainHashOf({ epoch, hashVersion, late, chainSeq: 7n, prev, rowHash });
+      s.store.replaceSeal(1, 7n, { chainHash }, code);
+    }
+    const head = planted === 7n ? 7n : 6n;
+    await s.anchor.checkpoint({
+      ...{ marketId: market.marketId, epoch: 1, chainSeq: planted, hashVersion: 1 },
+      ...{ chainHash: chainHashText(s.sealAt(1, planted).chainHash), at: s.clock.now() },
+    });
+    expect(await codesOf(s.verifier)).toEqual(['audit.anchor.mismatch']);
+
+    await expect(s.open('broken-link')).resolves.toMatchObject({
+      ok: true,
+      value: { genesis: { chainSeq: 3n }, closedHead: head, disputedFrom: 6n },
+    });
+    // The new epoch is clean, and what was in dispute stays written down in three places.
+    await s.seal(1);
+    const report = await s.verifier.verify(context, 'full');
+    expect(report.findings).toEqual([]);
+    expect(report.closedEpochs).toMatchObject([{ upTo: 3n, closedHead: head, disputedFrom: 6n }]);
+    expect(s.written).toMatchObject([{ after: { closedHead: Number(head), disputedFrom: 6 } }]);
+    expect(s.anchor.genesisTexts.get(`${code}/2`)![0]).toContain('"disputedFrom":"6"');
+  });
+
+  it('seals a row again whose late seal does not count, first in the new epoch', async () => {
+    const s = await setUp();
+    // A row that came late lies below the genesis seal, its seal above it.
+    s.store.addRow(rowAt(market, START.subtract({ minutes: 20 })));
+    await s.seal(0);
+    const late = s.store.seals.find((seal) => seal.late)!;
+    expect(late.chainSeq).toBe(7n);
+    s.store.replaceSeal(1, 5n, { chainHash: Buffer.alloc(32, 7) }, code);
+    s.restartWorker();
+    await expect(s.open('broken-link')).resolves.toMatchObject({
+      ok: true,
+      value: { genesis: { chainSeq: 3n } },
+    });
+    await s.seal(1);
+    expect(s.store.seals.filter((seal) => seal.auditLogId === late.auditLogId)).toHaveLength(2);
+    expect(await codesOf(s.verifier)).toEqual([]);
+  });
+
+  it('stays complete in a new bucket that holds the genesis but no anchor of the closed epoch', async () => {
+    const s = await setUp();
+    await s.open('restore');
+    await s.seal(1);
+    for (const sent of [s.anchor.checkpoints, s.anchor.heartbeats]) {
+      sent.splice(0, sent.length, ...sent.filter(({ epoch }) => epoch === 2));
+    }
+    await expect(s.verifier.verify(context, 'full')).resolves.toMatchObject({
+      ...{ complete: true, findings: [], outsideCopy: 'read' },
+    });
+  });
+
+  it('names the most that the outside copy or the backup knew', async () => {
+    const s = await setUp();
+    restoreTo(s.store, 4n);
+    s.restartWorker();
+    await expect(
+      s.open('restore', { epoch: 1, chainSeq: 9n, chainHash: Buffer.alloc(32, 1) }),
+    ).resolves.toMatchObject({
+      ok: true,
+      value: { lost: [{ epoch: 1, heldTo: 4n, knownTo: 9n }] },
+    });
+  });
+
   it('goes on with a reading of the outside copy that takes several checks', async () => {
     const s = await setUp();
     s.anchor.missing = 'ReadingContinues';
@@ -324,6 +432,8 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
       reason: 'restore',
       genesis: { epoch: 1, chainSeq: 6n, chainHash: sixth.chainHash, hashVersion: 1 },
       start: { occurredAt: sixth.auditOccurredAt, auditLogId: sixth.auditLogId },
+      closedHead: 6n,
+      disputedFrom: null,
       openedAt: s.clock.now(),
       correlationId: 'forged-by-somebody',
     };
@@ -349,7 +459,7 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     expect((await s.verifier.verify(context, 'full')).closedEpochs).toHaveLength(2);
   });
 
-  it('jumps over the number of a foreign seal, and around one planted at the end of the range', async () => {
+  it('jumps over the number of a foreign seal, and never takes a number with something in it', async () => {
     const s = await setUp();
     const { store } = s;
     const sixth = s.sealAt(1, 6n);
@@ -358,8 +468,23 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     await expect(s.open('foreign-seal')).resolves.toMatchObject({ ok: true, value: { epoch: 6 } });
     expect(await codesOf(s.verifier)).toEqual([]);
 
-    store.seals.push({ ...sixth, epoch: MAX_EPOCH, chainSeq: 1n });
-    await expect(s.open('foreign-seal')).resolves.toMatchObject({ ok: true, value: { epoch: 7 } });
+    // The worker's login may add checkpoints too, and its key objects outside: far away and next door.
+    store.seals.push({ ...sixth, epoch: 999_999, chainSeq: 1n });
+    const plant = (epoch: number, chainSeq: bigint) =>
+      store.insertCheckpoint(market, {
+        ...{ epoch, chainSeq, chainHash: Buffer.alloc(32, 7), hashVersion: 1 },
+        createdAt: s.clock.now(),
+      });
+    await plant(1_000_000, 1n);
+    await plant(7, 0n);
+    s.anchor.genesisTexts.set(`${code}/999999`, ['planted']);
+    expect((await codesOf(s.verifier)).sort()).toEqual([
+      'audit.checkpoint.mismatch',
+      'audit.checkpoint.mismatch',
+      'audit.epoch.mismatch',
+      'audit.seal.unknown-epoch',
+    ]);
+    await expect(s.open('foreign-seal')).resolves.toMatchObject({ ok: true, value: { epoch: 8 } });
   });
 
   it('changes nothing when another operator was faster', async () => {

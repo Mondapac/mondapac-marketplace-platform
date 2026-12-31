@@ -124,6 +124,13 @@ export interface AuditChainStore {
     toSeq: bigint,
   ): Promise<CheckpointRecord[]>;
 
+  /** Up to `limit` checkpoints of epochs above `epoch`, which nobody opened. */
+  checkpointsAboveEpoch(
+    market: MarketContext,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]>;
+
   /**
    * Up to `limit` seals of the Market in an epoch above `above` and, when given, below `below`, by
    * epoch and `chain_seq`: a range on the primary key (Mojtaba C1). Epochs below 1 the CHECK refuses.

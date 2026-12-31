@@ -174,7 +174,7 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
     expect([...anchors.keys()]).toEqual([1n, 2n, 3n]);
     expect([...anchors.get(2n)!.versions].sort()).toEqual([hashOf(2), hashOf(8)]);
     expect(anchors.get(2n)!.damaged).toBe(false);
-    expect(anchors.get(3n)).toEqual({ chainSeq: 3n, versions: [hashOf(3)], damaged: true });
+    expect(anchors.get(3n)).toMatchObject({ chainSeq: 3n, versions: [hashOf(3)], damaged: true });
   });
 
   it('starts the hourly read at the oldest recent heartbeat, over more than one page', async () => {

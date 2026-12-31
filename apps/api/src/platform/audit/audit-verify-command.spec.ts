@@ -70,7 +70,8 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
           outsideCopy: 'not-set-up',
           anchorsRead: 0,
           newestAnchor: null,
-          proven: null,
+          proven: [],
+          anchorsHeld: [],
           closedEpochs: [],
           findingTotals: {},
           totalsAtLeast: [],
@@ -102,7 +103,12 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
   it('runs an incremental verification as the system actor and exits 0 with no finding', async () => {
     const { app, calls } = appWith({
       epoch: 2,
-      closedEpochs: [{ epoch: 1, reason: 'restore', upTo: 9n, rejected: 3, newestAnchor: 12n }],
+      closedEpochs: [
+        {
+          ...{ epoch: 1, reason: 'restore', upTo: 9n, rejected: 3, newestAnchor: 12n },
+          ...{ closedHead: 12n, disputedFrom: null },
+        },
+      ],
     });
     const lines: string[] = [];
     const errors: string[] = [];
@@ -120,7 +126,12 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
       marketId: code,
       mode: 'incremental',
       epoch: 2,
-      closedEpochs: [{ epoch: 1, reason: 'restore', upTo: '9', rejected: 3, newestAnchor: '12' }],
+      closedEpochs: [
+        {
+          ...{ epoch: 1, reason: 'restore', upTo: '9', rejected: 3, newestAnchor: '12' },
+          ...{ closedHead: '12', disputedFrom: null },
+        },
+      ],
       pinnedHead: '4',
       fromSeq: '1',
       sealsChecked: 4,

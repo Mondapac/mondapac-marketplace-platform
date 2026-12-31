@@ -125,7 +125,7 @@ model AuditChainEpoch {
   tenantId           String   @map("tenant_id")
   /// 2 or above.
   epoch              Int
-  /// broken-link, foreign-seal, watermark-future, operator-error or restore.
+  /// broken-link, foreign-seal, watermark-future, operator-error, rows-lost or restore.
   reasonCode         String   @map("reason_code")
   /// The seal this epoch continues from; position 0 is that epoch's own genesis.
   genesisEpoch       Int      @map("genesis_epoch")
@@ -136,6 +136,9 @@ model AuditChainEpoch {
   /// The starting watermark: the greatest key sealed up to the genesis seal.
   startOccurredAt    DateTime @map("start_occurred_at") @db.Timestamptz(6)
   startAuditLogId    String   @map("start_audit_log_id") @db.Uuid
+  /// The last position the closed epoch held, and the lowest one there that the outside copy disputes.
+  closedChainSeq     BigInt   @map("closed_chain_seq")
+  disputedChainSeq   BigInt?  @map("disputed_chain_seq")
   openedAt           DateTime @map("opened_at") @db.Timestamptz(6)
   /// The link to the operator log and the audit row.
   correlationId      String   @map("correlation_id")

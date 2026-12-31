@@ -16,6 +16,9 @@ export const AuditEpochOpenedAudit = defineAuditAction({
     /** The seal it continues from. */
     genesisEpoch: auditField.integer(),
     genesisPosition: auditField.integer(),
+    /** The last position it closes, and where the copy outside first disagreed. */
+    closedHead: auditField.integer(),
+    disputedFrom: auditField.optional(auditField.integer()),
     /** What the full check before it found. */
     findings: auditField.integer(),
   },

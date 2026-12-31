@@ -26,8 +26,11 @@ export const EPOCH_REASONS = [
 ] as const;
 export type EpochReason = (typeof EPOCH_REASONS)[number];
 
-/** Epoch numbers a new epoch keeps clear of; a forged one far above does not use up the integers. */
-export const MAX_EPOCH = 1_000_000;
+/**
+ * How far above the current epoch a used number is believed. Numbers are used one after the other, so
+ * one far above was planted, and a new epoch does not step over it.
+ */
+export const EPOCH_REACH = 1000;
 
 /** The seal an epoch continues from. Position 0 is the genesis of an epoch that sealed no row. */
 export interface EpochGenesis {
@@ -44,6 +47,10 @@ export interface OpenedEpoch {
   readonly genesis: EpochGenesis;
   /** The starting watermark: the greatest key sealed up to the genesis seal. */
   readonly start: SealKey;
+  /** The last position the closed epoch held as it was closed; 0 when it held none. */
+  readonly closedHead: bigint;
+  /** The lowest position up to there at which the copy outside disagreed; null for none. */
+  readonly disputedFrom: bigint | null;
   readonly openedAt: Temporal.Instant;
   readonly correlationId: string;
 }
@@ -109,6 +116,8 @@ export function genesisText(marketId: string, row: OpenedEpoch): string {
     genesisHashVersion: row.genesis.hashVersion,
     startOccurredAt: row.start.occurredAt.toString(),
     startAuditLogId: row.start.auditLogId,
+    closedHead: row.closedHead.toString(),
+    disputedFrom: row.disputedFrom?.toString() ?? null,
     openedAt: row.openedAt.toString(),
     correlationId: row.correlationId,
   });

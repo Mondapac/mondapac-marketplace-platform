@@ -211,9 +211,14 @@ function agrees(kind: AnchorKind, stored: AnchorRecord, sent: ChainAnchor): bool
 /** Everything stored under one key. */
 interface KeyContent {
   readonly key: string;
-  readonly records: readonly AnchorRecord[];
+  readonly records: readonly DatedRecord[];
   readonly damaged: boolean;
+  /** The oldest of its versions; null when the store named none. */
+  readonly written: number | null;
 }
+
+/** A stored version, and when the store took it (epoch milliseconds). */
+type DatedRecord = AnchorRecord & { readonly written: number };
 
 interface ListedVersion {
   readonly id: string;
@@ -373,7 +378,7 @@ export class S3AnchorSource implements AnchorSource {
     try {
       const { versions, deleted } = await this.versionsOf(key, signal);
       if (versions.length === 0) throw new AnchorStoreUnavailableError('AnchorNotListed');
-      const records: AnchorRecord[] = [];
+      const records: DatedRecord[] = [];
       let damaged = deleted;
       for (const version of versions) {
         try {
@@ -387,7 +392,7 @@ export class S3AnchorSource implements AnchorSource {
           damaged = true;
         }
       }
-      return { key, records, damaged };
+      return { key, records, damaged, written: oldest(versions) };
     } catch (error) {
       throw unavailable(error);
     }
@@ -513,7 +518,7 @@ export class S3AnchorSource implements AnchorSource {
         const [key, { versions, deleted }] = listed[index]!;
         const unseen = versions.filter(({ id }) => !reading.seen.has(versionKey(key, id)));
         if (versions.length > 0 && unseen.length === 0) continue;
-        const records: AnchorRecord[] = [];
+        const records: DatedRecord[] = [];
         let damaged = deleted;
         for (const version of unseen) {
           try {
@@ -540,7 +545,7 @@ export class S3AnchorSource implements AnchorSource {
           }
           reading.seen.add(versionKey(key, version.id));
         }
-        contents.push({ key, records, damaged });
+        contents.push({ key, records, damaged, written: oldest(versions) });
       }
     };
     await Promise.all(Array.from({ length: READ_CONCURRENCY }, worker));
@@ -564,7 +569,12 @@ export class S3AnchorSource implements AnchorSource {
       try {
         // Its own time: a reading that used all of its own must still be able to tell.
         await this.record(marketId, key, version, AbortSignal.timeout(this.limits.requestMs));
-        return reading.refused.map((refused) => ({ key: refused.key, records: [], damaged: true }));
+        return reading.refused.map((refused) => ({
+          key: refused.key,
+          records: [],
+          damaged: true,
+          written: null,
+        }));
       } catch {
         // The reason of the refusals below says more.
       }
@@ -637,12 +647,13 @@ export class S3AnchorSource implements AnchorSource {
     version: ListedVersion,
     signal: AbortSignal,
     given?: () => void,
-  ): Promise<AnchorRecord | null> {
+  ): Promise<DatedRecord | null> {
     if (positionOfKey(key) === null && dateOfKey(key) === null) return null;
     if (version.size > MAX_ANCHOR_BYTES || !writtenOnItsDate(key, version.written)) return null;
     const text = await this.text(key, version, signal);
     given?.();
-    return decodeAnchor(marketId, key, text);
+    const record = decodeAnchor(marketId, key, text);
+    return record === null ? null : { ...record, written: version.written.getTime() };
   }
 
   private async text(key: string, version: ListedVersion, signal: AbortSignal): Promise<string> {
@@ -657,6 +668,12 @@ export class S3AnchorSource implements AnchorSource {
     // The client's own time limits end with the headers; this one covers the content too.
     return beforeAbort(request, Body.transformToString());
   }
+}
+
+function oldest(versions: readonly ListedVersion[]): number | null {
+  return versions.length === 0
+    ? null
+    : Math.min(...versions.map(({ written }) => written.getTime()));
 }
 
 function versionKey(key: string, versionId: string): string {
@@ -701,33 +718,42 @@ function writtenOnItsDate(key: string, written: Date): boolean {
 
 /** One entry per position, over its checkpoint and any heartbeat that named it. */
 function byPosition(epoch: number, contents: readonly KeyContent[]): StoredAnchor[] {
-  const positions = new Map<bigint, { versions: ContentHash[]; damaged: boolean }>();
-  const at = (chainSeq: bigint) => {
+  const positions = new Map<
+    bigint,
+    { versions: ContentHash[]; damaged: boolean; written: number }
+  >();
+  const at = (chainSeq: bigint, written: number | null) => {
     let position = positions.get(chainSeq);
     if (position === undefined) {
-      positions.set(chainSeq, (position = { versions: [], damaged: false }));
+      positions.set(chainSeq, (position = { versions: [], damaged: false, written: Infinity }));
     }
+    position.written = Math.min(position.written, written ?? 0);
     return position;
   };
   let nameless = false;
-  for (const { key, records, damaged } of contents) {
+  for (const { key, records, damaged, written } of contents) {
     for (const record of records) {
       // A heartbeat of another epoch belongs to that epoch's check.
       if (record.epoch !== epoch) continue;
-      const position = at(record.chainSeq);
+      const position = at(record.chainSeq, record.written);
       position.versions.push(record.chainHash);
       position.damaged ||= damaged;
     }
     if (damaged && records.length === 0) {
       const chainSeq = positionOfKey(key);
       if (chainSeq === null) nameless = true;
-      else at(chainSeq).damaged = true;
+      else at(chainSeq, written).damaged = true;
     }
   }
   return [
     ...[...positions]
       .sort(([a], [b]) => (a < b ? -1 : 1))
-      .map(([chainSeq, position]) => ({ chainSeq, ...position })),
+      .map(([chainSeq, { versions, damaged, written }]) => ({
+        chainSeq,
+        versions,
+        damaged,
+        writtenAt: Temporal.Instant.fromEpochMilliseconds(written),
+      })),
     ...(nameless ? [{ chainSeq: null, versions: [], damaged: true }] : []),
   ];
 }

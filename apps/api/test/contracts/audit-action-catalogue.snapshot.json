@@ -5483,6 +5483,8 @@
     "actors": ["system"],
     "before": null,
     "after": {
+      "closedHead": "integer",
+      "disputedFrom": "optional(integer)",
       "epoch": "integer",
       "findings": "integer",
       "genesisEpoch": "integer",

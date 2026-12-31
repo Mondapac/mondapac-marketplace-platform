@@ -1,4 +1,5 @@
 import { err, ok } from '@mondapac/shared-kernel';
+import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, MarketContext, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import type { AnchorSink, AnchorSource, StoredGeneses } from './anchor-sink';
@@ -7,7 +8,7 @@ import {
   chainEpochs,
   currentEpoch,
   genesisText,
-  MAX_EPOCH,
+  EPOCH_REACH,
   type ChainEpoch,
   type EpochGenesis,
   type EpochReason,
@@ -18,7 +19,7 @@ import type { AuditChainStore, SealKey } from './audit-chain-store';
 import { AuditEpochOpenedAudit } from './audit-epoch-action';
 import type { AuditFindingEvents } from './audit-finding-events';
 import { sameHash } from './audit-hash';
-import type { AuditVerifier, ProvenSeal, VerifyReport } from './audit-verifier';
+import type { AuditVerifier, HeldAnchor, ProvenSeal, VerifyReport } from './audit-verifier';
 import type { AuditWriter } from './audit-writer';
 
 /**
@@ -26,7 +27,7 @@ import type { AuditWriter } from './audit-writer';
  * years of anchors are about 65,000 objects, read well within this.
  */
 const MAX_READINGS = 60;
-/** Epoch numbers tried when the outside copy already holds anchors under one. */
+/** Epoch numbers tried when something already lies under one. */
 const MAX_NUMBERS_TRIED = 20;
 
 /** Why no epoch was opened. Nothing was changed. */
@@ -73,6 +74,10 @@ export interface LostSeals {
 export interface OpenedReport {
   readonly epoch: number;
   readonly genesis: EpochGenesis;
+  /** The last position the closed epoch held here. Every row above the genesis is unproven. */
+  readonly closedHead: bigint;
+  /** The lowest position up to there at which the copy outside disagreed. */
+  readonly disputedFrom: bigint | null;
   readonly lost: readonly LostSeals[];
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
   /** Null when the genesis was copied outside; else the kind of error. */
@@ -83,6 +88,7 @@ export interface OpenedReport {
 interface Checked {
   readonly report: VerifyReport;
   readonly proven: ProvenSeal | null;
+  readonly disputedFrom: bigint | null;
   readonly newestAnchor: bigint | null;
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
   /** Epochs whose genesis is not what the outside copy says. */
@@ -134,21 +140,28 @@ export class AuditRecovery {
       lost.push({ epoch: current.number, heldTo: head, knownTo: checked.newestAnchor });
     }
     const opened = [...geneses.byEpoch.keys()].sort((a, b) => a - b);
-    for (const number of opened.filter((epoch) => epoch > current.number)) {
+    // One far away was planted; one in which nothing was anchored lost nothing.
+    for (const number of opened.filter(
+      (epoch) => epoch > current.number && epoch <= current.number + EPOCH_REACH,
+    )) {
       const known = await this.newestAnchor(source, market, number);
       if (known === null) return err('check-incomplete');
-      lost.push({ epoch: number, heldTo: 0n, knownTo: known });
+      if (known > 0n) lost.push({ epoch: number, heldTo: 0n, knownTo: known });
     }
     if (lost.length > 0 && reason !== 'restore' && reason !== 'rows-lost')
       return err('outside-is-ahead');
-    const found = Object.keys(checked.findingTotals).length > 0;
+    // Rows that wait for the worker, which is stopped for this, are no reason.
+    const found = Object.keys(checked.findingTotals).some((code) => code !== 'audit.seal.lagging');
     if (!found && reason !== 'restore' && reason !== 'operator-error') return err('nothing-found');
 
     if (backupHead !== null) {
       const missing = await this.compare(market, epochs, head, backupHead);
       if (!missing.ok) return missing;
-      if (missing.value !== null && !lost.some(({ epoch }) => epoch === backupHead.epoch)) {
-        lost.push(missing.value);
+      if (missing.value !== null) {
+        // The copy outside and the backup can each know more of the same epoch.
+        const known = lost.findIndex(({ epoch }) => epoch === backupHead.epoch);
+        if (known === -1) lost.push(missing.value);
+        else if (missing.value.knownTo > lost[known]!.knownTo) lost[known] = missing.value;
       }
     }
 
@@ -162,6 +175,8 @@ export class AuditRecovery {
       reason,
       genesis: from.genesis,
       start: from.start,
+      closedHead: head,
+      disputedFrom: checked.disputedFrom,
       openedAt: this.clock.now(),
       correlationId: context.correlationId,
     };
@@ -171,6 +186,8 @@ export class AuditRecovery {
     return ok({
       epoch: row.epoch,
       genesis: row.genesis,
+      closedHead: row.closedHead,
+      disputedFrom: row.disputedFrom,
       lost,
       findingTotals: checked.findingTotals,
       notCopied: await this.copy(market, row),
@@ -205,14 +222,16 @@ export class AuditRecovery {
 
   /** Full checks until the outside copy was read to its end; null when that does not happen. */
   private async check(context: CallContext): Promise<Checked | null> {
-    let proven: ProvenSeal | null = null;
+    const proven = new Map<bigint, ProvenSeal>();
+    const held = new Map<bigint, HeldAnchor>();
     let newestAnchor: bigint | null = null;
     const totals: Partial<Record<AuditAlertCode, number>> = {};
     const mismatched = new Set<number | null>();
     for (let reading = 0; reading < MAX_READINGS; reading += 1) {
       const report = await this.verifier.verify(context, 'full');
-      if (report.proven !== null && report.proven.chainSeq > (proven?.chainSeq ?? 0n)) {
-        proven = report.proven;
+      for (const seal of report.proven) proven.set(seal.chainSeq, seal);
+      for (const anchor of report.anchorsHeld) {
+        held.set(anchor.chainSeq, together(held.get(anchor.chainSeq), anchor));
       }
       if (report.newestAnchor !== null && report.newestAnchor > (newestAnchor ?? 0n)) {
         newestAnchor = report.newestAnchor;
@@ -233,7 +252,20 @@ export class AuditRecovery {
       }
       // A chain that was never anchored is read to its end all the same.
       if (report.complete || report.anchorsMissing === 'NoAnchors') {
-        return { report, proven, newestAnchor, findingTotals: totals, mismatched };
+        const disputed = [...held.values()]
+          .filter(({ agrees, chainSeq }) => !agrees && chainSeq <= (report.pinnedHead ?? 0n))
+          .map(({ chainSeq }) => chainSeq);
+        return {
+          report,
+          proven: lastProven(proven, [...held.values()]),
+          disputedFrom: disputed.reduce<bigint | null>(
+            (lowest, seq) => (lowest === null || seq < lowest ? seq : lowest),
+            null,
+          ),
+          newestAnchor,
+          findingTotals: totals,
+          mismatched,
+        };
       }
       if (report.anchorsMissing !== 'ReadingContinues') return null;
     }
@@ -292,7 +324,9 @@ export class AuditRecovery {
 
   /**
    * A number above every one that was ever used, here or outside: after a restore the outside copy
-   * holds epochs this database never had. One planted at the end of the range is stepped around.
+   * holds epochs this database never had. The worker can plant seals and checkpoints under any
+   * number, and its key objects outside: what lies out of reach is not believed, and a number under
+   * which anything lies is never taken.
    */
   private async freeNumber(
     source: AnchorSource,
@@ -300,14 +334,13 @@ export class AuditRecovery {
     current: number,
     openedOutside: readonly number[],
   ): Promise<Result<number, EpochRefusal>> {
-    const usedHere = await this.read(market, () =>
-      this.store.highestEpochUsed(market, MAX_EPOCH + 1),
-    );
-    const outside = openedOutside.filter((epoch) => epoch <= MAX_EPOCH);
-    const highest = Math.max(current, usedHere, ...outside);
-    let number = (highest < MAX_EPOCH ? highest : current) + 1;
-    for (let tried = 0; tried < MAX_NUMBERS_TRIED && number <= MAX_EPOCH; tried += 1, number += 1) {
-      if (outside.includes(number)) continue;
+    const usedBelow = (epoch: number) =>
+      this.read(market, () => this.store.highestEpochUsed(market, epoch));
+    const reach = current + EPOCH_REACH;
+    const outside = openedOutside.filter((epoch) => epoch <= reach);
+    const highest = Math.max(current, await usedBelow(reach + 1), ...outside);
+    for (let number = highest + 1; number <= highest + MAX_NUMBERS_TRIED; number += 1) {
+      if (openedOutside.includes(number) || (await usedBelow(number + 1)) === number) continue;
       const anchored = await this.newestAnchor(source, market, number);
       if (anchored === null) return err('check-incomplete');
       if (anchored === 0n) return ok(number);
@@ -356,6 +389,8 @@ export class AuditRecovery {
             reason,
             genesisEpoch: genesis.epoch,
             genesisPosition: Number(genesis.chainSeq),
+            closedHead: Number(row.closedHead),
+            disputedFrom: row.disputedFrom === null ? null : Number(row.disputedFrom),
             findings,
           },
         }),
@@ -390,4 +425,51 @@ function genesisFrom(
   if (current.start === null) return null;
   const { number: epoch, prev: chainHash, hashVersion, start } = current;
   return { genesis: { epoch, chainSeq: 0n, chainHash, hashVersion }, start };
+}
+
+/** What two parts of the reading say about one position. */
+function together(before: HeldAnchor | undefined, now: HeldAnchor): HeldAnchor {
+  if (before === undefined) return now;
+  return {
+    chainSeq: now.chainSeq,
+    writtenAt: earlier(before.writtenAt, now.writtenAt),
+    agrees: before.agrees && now.agrees,
+  };
+}
+
+/**
+ * The highest proven seal whose anchor was written in its turn. A chain that somebody rewrote can be
+ * given new anchors at positions the sealer left out, but only now: the store dates them. So an anchor
+ * counts only when none of a higher position is older, and none of a lower one that disagrees.
+ */
+function lastProven(
+  proven: ReadonlyMap<bigint, ProvenSeal>,
+  held: readonly HeldAnchor[],
+): ProvenSeal | null {
+  const sorted = [...held].sort((a, b) => (a.chainSeq < b.chainSeq ? -1 : 1));
+  const inTurn = new Set<bigint>();
+  let oldestAbove: Temporal.Instant | null = null;
+  for (const { chainSeq, writtenAt } of [...sorted].reverse()) {
+    if (oldestAbove === null || Temporal.Instant.compare(writtenAt, oldestAbove) <= 0) {
+      inTurn.add(chainSeq);
+      oldestAbove = writtenAt;
+    }
+  }
+  let last: ProvenSeal | null = null;
+  let disputedSince: Temporal.Instant | null = null;
+  for (const { chainSeq, writtenAt, agrees } of sorted) {
+    if (!agrees) {
+      disputedSince = disputedSince === null ? writtenAt : earlier(disputedSince, writtenAt);
+    } else if (
+      inTurn.has(chainSeq) &&
+      (disputedSince === null || Temporal.Instant.compare(writtenAt, disputedSince) < 0)
+    ) {
+      last = proven.get(chainSeq) ?? last;
+    }
+  }
+  return last;
+}
+
+function earlier(a: Temporal.Instant, b: Temporal.Instant): Temporal.Instant {
+  return Temporal.Instant.compare(a, b) <= 0 ? a : b;
 }

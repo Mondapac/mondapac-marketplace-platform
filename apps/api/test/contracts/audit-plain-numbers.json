@@ -209,6 +209,8 @@
   "ordering.version",
   "payments.attemptsBefore",
   "payments.rowCount",
+  "platform.closedHead",
+  "platform.disputedFrom",
   "platform.epoch",
   "platform.findings",
   "platform.genesisEpoch",

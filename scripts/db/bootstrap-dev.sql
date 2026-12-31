@@ -62,7 +62,7 @@ GRANT mondapac_app TO mondapac_api;
 
 -- What only the worker may do, and what only the operator commands may do: a group each, member of
 -- mondapac_app. A migration grants the extra rights (the worker alone inserts audit seals). The
--- operator login has nothing extra yet and no process uses it yet (audit log PR 3.3).
+-- operator commands alone open an epoch of the audit chain (docs/design/data/platform.md 11.13).
 ALTER ROLE mondapac_worker NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
 GRANT mondapac_app TO mondapac_worker;
 ALTER ROLE mondapac_operator NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;

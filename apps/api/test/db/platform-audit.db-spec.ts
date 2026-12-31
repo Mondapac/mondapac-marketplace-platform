@@ -672,6 +672,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
           genesis_hash_version: 1,
           start_occurred_at: '2026-10-08T05:00:00.000Z',
           start_audit_log_id: newId(),
+          closed_chain_seq: 6,
           opened_at: START.toString(),
           correlation_id: 'operator-0001',
           ...overrides,
@@ -696,7 +697,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
         });
         // An epoch that goes on from one in which nothing was sealed.
         await expect(
-          insertEpoch({ genesis_epoch: epoch, genesis_chain_seq: 0 }),
+          insertEpoch({ genesis_epoch: epoch, genesis_chain_seq: 0, disputed_chain_seq: 6 }),
         ).resolves.toBeDefined();
       });
 
@@ -717,6 +718,8 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
           { start_occurred_at: '2026-10-09T05:00:00.000Z' },
           'start_occurred_at_check',
         ],
+        ['a closed head below the genesis', { genesis_chain_seq: 7 }, 'closed_chain_seq_check'],
+        ['a dispute above the closed head', { disputed_chain_seq: 7 }, 'disputed_chain_seq_check'],
         ['a time out of range', { opened_at: 'infinity' }, 'opened_at_check'],
         ['a correlation id with a space', { correlation_id: 'not an id' }, 'correlation_id_check'],
         ['a lower-case Market id', { market_id: code.toLowerCase() }, 'market_id_check'],

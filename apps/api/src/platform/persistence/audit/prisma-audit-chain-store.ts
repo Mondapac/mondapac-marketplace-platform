@@ -169,6 +169,8 @@ export class PrismaAuditChainStore implements AuditChainStore {
         hashVersion: row.genesisHashVersion,
       },
       start: { occurredAt: instantOf(row.startOccurredAt), auditLogId: row.startAuditLogId },
+      closedHead: row.closedChainSeq,
+      disputedFrom: row.disputedChainSeq,
       openedAt: instantOf(row.openedAt),
       correlationId: row.correlationId,
     }));
@@ -188,6 +190,8 @@ export class PrismaAuditChainStore implements AuditChainStore {
           genesisHashVersion: opened.genesis.hashVersion,
           startOccurredAt: dateOf(opened.start.occurredAt),
           startAuditLogId: opened.start.auditLogId,
+          closedChainSeq: opened.closedHead,
+          disputedChainSeq: opened.disputedFrom,
           openedAt: dateOf(opened.openedAt),
           correlationId: opened.correlationId,
         },
@@ -275,9 +279,16 @@ export class PrismaAuditChainStore implements AuditChainStore {
           ...atOrBelow(upTo),
           ...(after === undefined ? [] : above(after)),
           // The anti-join of DP 11.8, one for each epoch so that each uses the seal's unique key:
-          // Prisma plans it as a correlated NOT EXISTS.
-          ...sealedIn.map(({ epoch, upTo }) => ({
-            seals: { none: { epoch, ...(upTo === null ? {} : { chainSeq: { lte: upTo } }) } },
+          // Prisma plans it as a correlated NOT EXISTS. A seal has the time of its row (the foreign
+          // key), and with the range said again the seals of one slice are read together (Mojtaba).
+          ...sealedIn.map(({ epoch, upTo: position }) => ({
+            seals: {
+              none: {
+                epoch,
+                ...(position === null ? {} : { chainSeq: { lte: position } }),
+                auditOccurredAt: { gte: dateOf(from), lte: dateOf(upTo.occurredAt) },
+              },
+            },
           })),
         ],
       },
@@ -424,6 +435,19 @@ export class PrismaAuditChainStore implements AuditChainStore {
         createdAt: IN_RANGE,
       },
       orderBy: { chainSeq: 'asc' },
+    });
+    return rows.map(checkpointOf);
+  }
+
+  async checkpointsAboveEpoch(
+    market: MarketContext,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]> {
+    const rows = await auditTx(market).auditChainCheckpoint.findMany({
+      where: { marketId: market.marketId, epoch: { gt: epoch }, createdAt: IN_RANGE },
+      orderBy: [{ epoch: 'asc' }, { chainSeq: 'asc' }],
+      take: limit,
     });
     return rows.map(checkpointOf);
   }

@@ -95,10 +95,12 @@ export interface VerifyReport {
   readonly anchorsRead: number;
   readonly newestAnchor: bigint | null;
   /**
-   * The highest seal of the current epoch that a new epoch may continue from: every link from the
-   * epoch's genesis up to it holds, and an anchor names it. Only a full run looks for it.
+   * The seals of the current epoch that an anchor names and every link from the epoch's genesis up
+   * to them holds. Only a full run looks for them; {@link AuditRecovery} chooses among them.
    */
-  readonly proven: ProvenSeal | null;
+  readonly proven: readonly ProvenSeal[];
+  /** Every position the outside copy named and this run compared. */
+  readonly anchorsHeld: readonly HeldAnchor[];
   /** The epochs before the current one, as a full run found them. */
   readonly closedEpochs: readonly ClosedEpochReport[];
 }
@@ -111,17 +113,31 @@ export interface ProvenSeal {
   readonly start: SealKey;
 }
 
+/** An anchor as it was held against the chain. */
+export interface HeldAnchor {
+  readonly chainSeq: bigint;
+  /** By the outside store's clock; the start of time when it does not say. */
+  readonly writtenAt: Temporal.Instant;
+  readonly agrees: boolean;
+}
+
 export interface ClosedEpochReport {
   readonly epoch: number;
   /** Why the epoch after it was opened. */
   readonly reason: string;
   /** The last position that counts. */
   readonly upTo: bigint;
-  /** Seals above it, kept as evidence: at least this many. */
+  /** The last position it held as it was closed. */
+  readonly closedHead: bigint;
+  /** Where the copy outside first disagreed with it: rows from there up are not proven. */
+  readonly disputedFrom: bigint | null;
+  /** Seals above `upTo`, kept as evidence: at least this many. */
   readonly rejected: number;
   /** Positions above it that the outside copy names: after a restore, what was lost. */
   readonly newestAnchor: bigint | null;
 }
+
+const START_OF_TIME = Temporal.Instant.fromEpochMilliseconds(0);
 
 function outsideCopyOf(complete: boolean, mode: VerifyMode): VerifyReport['outsideCopy'] {
   if (!complete) return 'incomplete';
@@ -165,7 +181,9 @@ interface Walked {
   readonly complete: boolean;
   /** The highest position it covered. */
   readonly to: bigint;
-  readonly proven: ProvenSeal | null;
+  readonly proven: readonly ProvenSeal[];
+  /** The positions at which the anchor and the seal say the same. */
+  readonly agreed: ReadonlySet<bigint>;
 }
 
 type Find = (
@@ -189,7 +207,7 @@ type Find = (
  *   the next one continues from. What lies above that seal counts for nothing: it is listed as
  *   `audit.seal.rejected-row`, not found again on every run.
  * - (a) `chain_seq` runs 1..head with no gap (`audit.chain.gap`); a seal in an epoch above the
- *   current one is `audit.seal.unknown-epoch` (F12).
+ *   current one is `audit.seal.unknown-epoch` (F12), a checkpoint `audit.checkpoint.mismatch`.
  * - (b) every link recomputes from its predecessor (`audit.chain.broken`). After a finding the
  *   walk re-synchronises on the stored chain hash, so a break is reported where it is and the
  *   later links are still checked (a changed `chain_hash` breaks its own link and the next).
@@ -304,6 +322,19 @@ export class AuditVerifier {
     );
     findAll('audit.seal.unknown-epoch', foreign, (seal) =>
       find('audit.seal.unknown-epoch', seal.chainSeq, seal.auditLogId, seal.chainHash, seal.epoch),
+    );
+
+    const strayCheckpoints = await this.read(market, () =>
+      this.store.checkpointsAboveEpoch(market, epoch, MAX_FINDINGS_PER_CODE),
+    );
+    findAll('audit.checkpoint.mismatch', strayCheckpoints, (checkpoint) =>
+      find(
+        'audit.checkpoint.mismatch',
+        checkpoint.chainSeq,
+        null,
+        checkpoint.chainHash,
+        checkpoint.epoch,
+      ),
     );
 
     await this.geneses(run, epochs, geneses);
@@ -498,6 +529,17 @@ export class AuditVerifier {
         null,
       ),
       proven: walked.proven,
+      anchorsHeld: anchors.flatMap(({ chainSeq, writtenAt }) =>
+        chainSeq === null || (chainSeq > walkedTo && chainSeq <= headSeq)
+          ? []
+          : [
+              {
+                chainSeq,
+                writtenAt: writtenAt ?? START_OF_TIME,
+                agrees: walked.agreed.has(chainSeq),
+              },
+            ],
+      ),
       closedEpochs,
     };
     this.logger.log({
@@ -530,7 +572,8 @@ export class AuditVerifier {
     const { market, find, overBudget } = run;
     const fromGenesis = walk.expectedSeq === 1n;
     let complete = true;
-    let proven: ProvenSeal | null = null;
+    const proven: ProvenSeal[] = [];
+    const agreed = new Set<bigint>();
     /** The highest `chain_seq` the walk covered; checkpoints and anchors above it were not. */
     let walkedTo = walk.expectedSeq - 1n;
     if (walk.expectedSeq <= upTo) {
@@ -662,18 +705,21 @@ export class AuditVerifier {
             // Without the audit id, as the sealer names it: one problem, one finding (8.1).
             find('audit.anchor.mismatch', seal.chainSeq, null);
           }
-          // An edited row does not stop this: its stored hash still links, and it stays a finding.
-          if (
-            walk.sound &&
-            walk.lastNonLate !== null &&
+          const agrees =
             anchor !== undefined &&
             anchor.damaged !== true &&
             new Set(anchor.versions).size === 1 &&
-            anchor.versions[0] === chainHashText(seal.chainHash) &&
+            anchor.versions[0] === chainHashText(seal.chainHash);
+          if (agrees) agreed.add(seal.chainSeq);
+          // An edited row does not stop this: its stored hash still links, and it stays a finding.
+          if (
+            agrees &&
+            walk.sound &&
+            walk.lastNonLate !== null &&
             Temporal.Instant.compare(walk.lastNonLate.occurredAt, run.settledUntil) <= 0
           ) {
             const { chainSeq, chainHash, hashVersion } = seal;
-            proven = { chainSeq, chainHash, hashVersion, start: walk.lastNonLate };
+            proven.push({ chainSeq, chainHash, hashVersion, start: walk.lastNonLate });
           }
           anchorsBySeq.delete(seal.chainSeq);
         }
@@ -695,7 +741,7 @@ export class AuditVerifier {
       }
     }
     // A walk that began at a checkpoint row says nothing about what is below it.
-    return { complete, to: walkedTo, proven: fromGenesis ? proven : null };
+    return { complete, to: walkedTo, proven: fromGenesis ? proven : [], agreed };
   }
 
   /**
@@ -801,20 +847,22 @@ export class AuditVerifier {
       epoch: epoch.number,
       reason: next.reason,
       upTo: String(upTo),
+      closedHead: String(next.closedHead),
+      disputedFrom: next.disputedFrom === null ? null : String(next.disputedFrom),
       rejected: rejected.length,
       newestAnchor: newestAnchor === null ? null : String(newestAnchor),
     });
     return {
       complete: walked.complete,
-      missing:
-        reading.missing ??
-        (this.anchorSource !== null && upTo > 0n && reading.anchors.length === 0
-          ? 'NoAnchors'
-          : null),
+      // No anchor of it at all is right in a new bucket (runbook audit-anchor.md 8): the copy of the
+      // next epoch's genesis, compared above, vouches for everything up to `upTo`.
+      missing: reading.missing,
       report: {
         epoch: epoch.number,
         reason: next.reason,
         upTo,
+        closedHead: next.closedHead,
+        disputedFrom: next.disputedFrom,
         rejected: rejected.length,
         newestAnchor,
       },

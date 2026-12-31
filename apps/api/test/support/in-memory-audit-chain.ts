@@ -299,6 +299,20 @@ export class InMemoryAuditChainStore implements AuditChainStore {
     );
   }
 
+  checkpointsAboveEpoch(
+    market: MarketContext,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]> {
+    const epochs = new Set(this.checkpoints.map((c) => c.epoch).filter((e) => e > epoch));
+    return Promise.resolve(
+      [...epochs]
+        .sort((a, b) => a - b)
+        .flatMap((above) => this.checkpointsOf(market, above))
+        .slice(0, limit),
+    );
+  }
+
   sealsOfEpochsBetween(
     market: MarketContext,
     above: number,
@@ -521,8 +535,13 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
     this.reads.push(scope);
     if (this.down) return Promise.resolve({ anchors: [], missing: 'TimeoutError' });
     const positions = new Map<bigint, ContentHash[]>();
+    const written = new Map<bigint, Temporal.Instant>();
     for (const sent of [...this.checkpoints, ...this.heartbeats]) {
       if (sent.marketId !== marketId || sent.epoch !== epoch) continue;
+      const before = written.get(sent.chainSeq);
+      if (before === undefined || Temporal.Instant.compare(sent.at, before) < 0) {
+        written.set(sent.chainSeq, sent.at);
+      }
       positions.set(sent.chainSeq, [...(positions.get(sent.chainSeq) ?? []), sent.chainHash]);
     }
     return Promise.resolve({
@@ -530,6 +549,7 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
         ...this.damaged,
         ...[...positions].map(([chainSeq, versions]) => ({
           chainSeq,
+          writtenAt: written.get(chainSeq)!,
           versions: [
             ...versions,
             ...(this.extraVersions.get(`${marketId}/${epoch}/${chainSeq}`) ?? []),

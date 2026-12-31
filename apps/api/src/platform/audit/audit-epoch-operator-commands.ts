@@ -1,5 +1,5 @@
 import type { OperatorCommand } from '../operator/operator-command';
-import { EPOCH_REASONS, MAX_EPOCH, type EpochReason } from './audit-chain-epochs';
+import { EPOCH_REASONS, type EpochReason } from './audit-chain-epochs';
 import { chainHashText } from './audit-hash';
 import { AuditRecovery, type KnownHead } from './audit-recovery';
 
@@ -18,7 +18,8 @@ export const AUDIT_EPOCH_OPERATOR_COMMANDS: readonly OperatorCommand[] = Object.
       if (backupHead === undefined) return refused('backup-head-unreadable');
       const result = await app.get(AuditRecovery).open(context, { reason, backupHead });
       if (!result.ok) return refused(result.error);
-      const { epoch, genesis, lost, findingTotals, notCopied } = result.value;
+      const { epoch, genesis, closedHead, disputedFrom, lost, findingTotals, notCopied } =
+        result.value;
       return {
         done: notCopied === null,
         body: {
@@ -29,6 +30,8 @@ export const AUDIT_EPOCH_OPERATOR_COMMANDS: readonly OperatorCommand[] = Object.
             chainSeq: genesis.chainSeq.toString(),
             chainHash: chainHashText(genesis.chainHash),
           },
+          closedHead: closedHead.toString(),
+          disputedFrom: disputedFrom?.toString() ?? null,
           lost: lost.map(({ epoch: of, heldTo, knownTo }) => ({
             epoch: of,
             from: (heldTo + 1n).toString(),
@@ -44,7 +47,7 @@ export const AUDIT_EPOCH_OPERATOR_COMMANDS: readonly OperatorCommand[] = Object.
     name: 'audit-chain-copy-epoch',
     flags: ['epoch', 'correlation'],
     async run(app, context, { epoch, correlation }) {
-      if (!/^[1-9]\d{0,6}$/.test(epoch!) || Number(epoch) > MAX_EPOCH) {
+      if (!/^[1-9]\d{0,6}$/.test(epoch!)) {
         return refused('no-such-epoch');
       }
       const result = await app.get(AuditRecovery).copyEpoch(context, Number(epoch), correlation!);

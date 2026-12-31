@@ -127,6 +127,11 @@ export interface StoredAnchor {
    * versions stay; the delete marker tells).
    */
   readonly damaged?: boolean;
+  /**
+   * When the store first took something here, by its own clock: whoever holds the write key cannot
+   * date an object back. Absent when it does not say, which counts as before everything else.
+   */
+  readonly writtenAt?: Temporal.Instant;
 }
 
 /** Nest token of the {@link AnchorSource}, or null when the anchors cannot be read back. */

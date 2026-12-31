@@ -14,6 +14,8 @@ const HASH = Buffer.alloc(32, 0xab);
 const opened = {
   epoch: 3,
   genesis: { epoch: 1, chainSeq: 7n, chainHash: HASH, hashVersion: 1 },
+  closedHead: 9n,
+  disputedFrom: 8n as bigint | null,
   lost: [{ epoch: 1, heldTo: 9n, knownTo: 12n }],
   findingTotals: { 'audit.anchor.mismatch': 2 },
   notCopied: null as string | null,
@@ -46,6 +48,8 @@ describe('audit-chain-new-epoch', () => {
         outcome: 'opened',
         epoch: 3,
         continuesFrom: { epoch: 1, chainSeq: '7', chainHash: chainHashText(HASH) },
+        closedHead: '9',
+        disputedFrom: '8',
         lost: [{ epoch: 1, from: '10', to: '12' }],
         findings: { 'audit.anchor.mismatch': 2 },
       },
@@ -113,7 +117,7 @@ describe('audit-chain-copy-epoch', () => {
     });
   });
 
-  it.each(['0', '3x', '9999999'])('refuses the epoch %s before it looks', async (epoch) => {
+  it.each(['0', '3x', '99999999'])('refuses the epoch %s before it looks', async (epoch) => {
     await expect(command({ epoch, correlation: 'the-command' })).resolves.toMatchObject({
       done: false,
       body: { outcome: 'no-such-epoch' },

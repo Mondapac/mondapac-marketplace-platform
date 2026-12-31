@@ -15,6 +15,8 @@ CREATE TABLE "platform"."audit_chain_epochs" (
     "genesis_hash_version" SMALLINT NOT NULL,
     "start_occurred_at" TIMESTAMPTZ(6) NOT NULL,
     "start_audit_log_id" UUID NOT NULL,
+    "closed_chain_seq" BIGINT NOT NULL,
+    "disputed_chain_seq" BIGINT,
     "opened_at" TIMESTAMPTZ(6) NOT NULL,
     "correlation_id" TEXT NOT NULL,
 
@@ -36,6 +38,10 @@ ALTER TABLE "platform"."audit_chain_epochs"
        AND ("genesis_chain_seq" >= 1 OR ("genesis_chain_seq" = 0 AND "genesis_epoch" > 1))),
   ADD CONSTRAINT "audit_chain_epochs_genesis_prev_hash_check" CHECK (octet_length("genesis_prev_hash") = 32),
   ADD CONSTRAINT "audit_chain_epochs_genesis_hash_version_check" CHECK ("genesis_hash_version" IN (1)),
+  -- What the closed epoch held as it was closed, and where the copy outside first disagreed with it.
+  ADD CONSTRAINT "audit_chain_epochs_closed_chain_seq_check" CHECK ("closed_chain_seq" >= "genesis_chain_seq"),
+  ADD CONSTRAINT "audit_chain_epochs_disputed_chain_seq_check"
+    CHECK ("disputed_chain_seq" BETWEEN 1 AND "closed_chain_seq"),
   -- Times a JavaScript Date can hold; the starting time in whole milliseconds, like the row it names.
   ADD CONSTRAINT "audit_chain_epochs_start_occurred_at_check"
     CHECK ("start_occurred_at" = date_trunc('milliseconds', "start_occurred_at", 'UTC')
