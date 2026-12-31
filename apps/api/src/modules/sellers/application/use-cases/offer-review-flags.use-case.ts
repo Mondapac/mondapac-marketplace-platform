@@ -81,6 +81,7 @@ export class OfferReviewFlags extends UseCase<
     name: 'sellers.offer-review-flags',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

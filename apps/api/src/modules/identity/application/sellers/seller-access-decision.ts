@@ -183,7 +183,7 @@ export async function decideSellerAccess(
       let revokedSessions = 0;
       if (verb === 'reject' || verb === 'suspend') {
         revokedSessions = await deps.sessions.revokeAllOfSeller(
-          market,
+          context,
           sellerId,
           verb === 'reject' ? 'seller-rejected' : 'seller-suspended',
           now,

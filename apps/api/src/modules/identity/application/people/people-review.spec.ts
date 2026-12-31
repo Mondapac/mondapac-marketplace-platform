@@ -227,6 +227,7 @@ describe.each(TEST_MARKETS)('people reviews in market %s (System requests)', (co
     const gate = createUseCaseGate(markets, authorisation);
     const stepUp = new FakeStepUp();
     const common = {
+      acting: fakes.acting,
       stepUpConsumer: stepUp,
       unitOfWork: fakes.unitOfWork,
       accounts: fakes.accountRepository,
@@ -249,10 +250,12 @@ describe.each(TEST_MARKETS)('people reviews in market %s (System requests)', (co
       accounts: fakes.accountRepository,
       roles: fakes.roleRepository,
       assignments: fakes.assignmentRepository,
+      grants: fakes.grantReader,
       effectiveKeys,
       permissions,
       sessions: fakes.sessionRepository,
       challenges: fakes.challengeRepository,
+      acting: fakes.acting,
       outbox: fakes.outbox,
       audit: fakes.audit,
       clock,
@@ -260,7 +263,6 @@ describe.each(TEST_MARKETS)('people reviews in market %s (System requests)', (co
     const creations: PeopleCreationDependencies = {
       ...reverters,
       invitations: fakes.invitationRepository,
-      grants: fakes.grantReader,
       policy: new MarketConfigIdentityPolicy(markets),
     };
     const labels: PeopleLabelReads = {

@@ -462,7 +462,7 @@ export class ChangePassword extends UseCase<
           await this.deps.factors.save(market, factor);
         }
         const revokedSessions = await sessions.revokeAllOf(
-          market,
+          context,
           actor.accountId,
           'password-changed',
           now,

@@ -95,6 +95,7 @@ export class OwnCertificateOptions extends UseCase<
     name: 'certification.own-certificate-options',
     rule: { kind: 'permissions', allOf: [CERTIFICATION_OWN_CERTIFICATE_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -121,7 +121,7 @@ export class SignOutOtherSessions extends UseCase<
             return err({ code: 'request.throttled', retryAfterSeconds: verdict.retryAfterSeconds });
           }
           const revokedSessions = await sessions.revokeAllOf(
-            market,
+            context,
             actor.accountId,
             'signed-out-elsewhere',
             now,

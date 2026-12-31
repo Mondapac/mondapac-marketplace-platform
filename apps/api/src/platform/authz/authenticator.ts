@@ -1,4 +1,9 @@
-import type { AuthenticatedActor, MarketContext, Result } from '@mondapac/shared-kernel';
+import type {
+  AuthenticatedActor,
+  CallContext,
+  MarketContext,
+  Result,
+} from '@mondapac/shared-kernel';
 
 /** Where a session token came from (identity design 6.2): a session is bound to one. */
 export type SessionTransport = 'cookie' | 'bearer';
@@ -28,6 +33,14 @@ export interface AuthenticateOptions {
   readonly background?: boolean;
 }
 
+/** What an acting admin asked for, as the entry adapter knows it (ADR-0088). */
+export interface ActingViewRequest {
+  /** The route's pattern from our own source (`ordering/seller/orders/:orderId`), never the URL. */
+  readonly route: string;
+  /** The first UUID among the route's parameters: the record of the page; null for none. */
+  readonly recordId: string | null;
+}
+
 /**
  * The port `identity` implements from slice 2 (foundations 6.3; identity design 5.1, 6.2).
  * The actor guard calls it once per request that presents a session credential for the route's
@@ -49,6 +62,14 @@ export interface Authenticator {
     credential: SessionCredential,
     options?: AuthenticateOptions,
   ): Promise<Result<AuthenticatedActor, CredentialRejected>>;
+
+  /**
+   * Records that an admin inside a seller's panel ("Login as Seller", SEL-08) looks at a page, the
+   * first time in that opening. The guard calls it for every read of an acting actor, before the
+   * route runs. It throws when the row was not written; the guard then answers
+   * `access.unavailable`.
+   */
+  recordActingView(context: CallContext, request: ActingViewRequest): Promise<void>;
 }
 
 /**

@@ -8,6 +8,7 @@ import { storeStatusShown } from '../../../src/server/store-hours-switch.ts';
 import { StepUpProvider } from '../../../src/step-up/step-up.tsx';
 import { STORE_STATUS_MANAGE_PERMISSION } from '../../../src/store-hours/closing/types.ts';
 import { StoreStatus } from '../../../src/store-status/store-status.tsx';
+import { SupportNotice } from '../../../src/support/support-notice.tsx';
 import { TEAM_INVITE_PERMISSION } from '../../../src/team/types.ts';
 
 export async function generateMetadata() {
@@ -43,6 +44,7 @@ export default async function CounterPage() {
   const may = (key: string) => session.permissionKeys.includes(key);
   return (
     <StepUpProvider>
+      <SupportNotice />
       <CounterScreen
         csrfToken={session.csrfToken}
         canAccept={may(ORDER_READY_PERMISSION)}
@@ -51,6 +53,7 @@ export default async function CounterPage() {
         status={
           (await storeStatusShown(session)) ? (
             <StoreStatus
+              background={session.actingAs != null}
               sellerId={session.sellerId}
               csrfToken={session.csrfToken}
               canManage={may(STORE_STATUS_MANAGE_PERMISSION)}

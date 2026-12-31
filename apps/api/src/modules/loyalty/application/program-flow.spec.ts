@@ -1,6 +1,7 @@
 import { err, minorUnitExponent, ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
@@ -446,7 +447,7 @@ describe.each(['AU', 'ZZ'])('the points program of market %s for its admins', (c
   });
 
   it('is for admins as themselves, and fails closed without plans', async () => {
-    const actingAs = { ...admin, actor: { ...admin.actor, actingAs: { sellerId: 'x' } } };
+    const actingAs = testActingAsContext(admin);
     const input = { ...draft(), startsOn: null, expectedVersion: 0 };
     for (const context of [actor('customer'), actingAs]) {
       expect(await publishProgram(deps, context, input)).toEqual(err({ code: 'access.denied' }));

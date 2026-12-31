@@ -197,6 +197,7 @@ describe('relay', () => {
       ['identity', 'admin', 'customers', id, 'disable'],
       ['identity', 'admin', 'customers', id, 'enable'],
       ['identity', 'admin', 'sellers', id, 'second-factor', 'reset'],
+      ['identity', 'admin', 'sellers', id, 'panel'],
     ]) {
       const ok = upstreamOk();
       expect((await relay(config, post(path.join('/')), path, ok)).status).toBe(200);
@@ -6615,6 +6616,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
+    'admin.security.audit-log',
     'admin.security.backups',
     'admin.reviews.moderation',
     'admin.assistant.insights',
@@ -7259,6 +7261,20 @@ describe('relay of the security alert super list', () => {
     expect(bad.url).toBe('http://api.test/security/admin/alerts/list');
   });
 
+  it('passes the filters of the audit log, and refuses a malformed one instead of widening the list', async () => {
+    const query =
+      `view=money&q=refund&from=2026-12-01T00:00:00Z&to=2026-12-31T00:00:00.000Z&actor=${ID}` +
+      `&actorType=account&module=wallet&area=money&action=wallet.admin-credit.issued&seller=${ID}` +
+      `&targetType=wallet.credit&target=${ID}&request=request-0001&sort=occurred&direction=asc` +
+      '&paging=pages&page=2&pageSize=25';
+    const { url } = await get(`security/admin/audit-log?${query}&x=1`);
+    expect(decodeURIComponent(url!)).toBe(`http://api.test/security/admin/audit-log?${query}`);
+    for (const bad of ['view=other', 'actor=Sara', 'from=yesterday', 'request=short', 'area=A b']) {
+      const { response, url: none } = await get(`security/admin/audit-log?${bad}`);
+      expect([bad, response.status, none]).toEqual([bad, 400, undefined]);
+    }
+  });
+
   it('passes the filters of the backup runs, and refuses a malformed file instead of widening it', async () => {
     const query =
       'view=failed&outcome=failed&startedBy=person&from=2026-12-01T00:00:00Z&sort=size&direction=asc';
@@ -7316,6 +7332,8 @@ describe('relay of the security alert super list', () => {
     for (const path of [
       'security/admin/summary',
       'security/admin/on-call',
+      'security/admin/audit-log/filters',
+      `security/admin/audit-log/${ID}`,
       'security/admin/backups/status',
       `security/admin/alerts/${ID}`,
     ]) {

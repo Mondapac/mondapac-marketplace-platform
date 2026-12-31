@@ -1,6 +1,7 @@
 import { HttpException, Logger } from '@nestjs/common';
 import type { Response } from 'express';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import type { ListAuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
 import type { ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import type { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
 import { AdminAuditLogController } from './audit-log.controller';
@@ -9,7 +10,7 @@ const market = testMarketContext('AU', 'default');
 const context = testCallContext(market, 'system');
 const refused = (error: object) => ({ execute: jest.fn().mockResolvedValue({ ok: false, error }) });
 
-function controllerWith(answers: { list?: object; view?: object }) {
+function controllerWith(answers: { list?: object; view?: object; choices?: object }) {
   const headers: Record<string, string> = {};
   const response = {
     setHeader: (name: string, value: string) => (headers[name] = value),
@@ -17,6 +18,7 @@ function controllerWith(answers: { list?: object; view?: object }) {
   const controller = new AdminAuditLogController(
     answers.list as ListAuditLog,
     answers.view as ViewAuditLogEntry,
+    answers.choices as ListAuditLogChoices,
   );
   return { controller, headers, response };
 }
@@ -58,6 +60,32 @@ describe('audit log routes', () => {
       },
     });
     expect(headers['Cache-Control']).toBe('no-store');
+  });
+
+  it('answers the choices of the filters, never cached, and refuses without the key', async () => {
+    const value = {
+      modules: ['sellers'],
+      areas: ['sellers'],
+      actions: [
+        {
+          action: 'sellers.seller.approved',
+          label: 'Approved a seller',
+          module: 'sellers',
+          area: 'sellers',
+          kind: 'change',
+        },
+      ],
+      targetTypes: ['sellers.seller'],
+    };
+    const choices = { execute: jest.fn().mockResolvedValue({ ok: true, value }) };
+    const { controller, headers, response } = controllerWith({ choices });
+    expect(await controller.getFilters(context, response)).toEqual(value);
+    expect(headers['Cache-Control']).toBe('no-store');
+
+    const denied = controllerWith({ choices: refused({ code: 'access.denied' }) });
+    expect((await failureOf(denied.controller.getFilters(context, denied.response))).status).toBe(
+      403,
+    );
   });
 
   it.each([

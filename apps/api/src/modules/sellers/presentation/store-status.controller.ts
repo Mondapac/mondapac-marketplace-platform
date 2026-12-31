@@ -16,6 +16,7 @@ import {
 } from '@nestjs/swagger';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import type { Request, Response } from 'express';
+import { MayPollInBackground } from '../../../platform/call-context/background-poll';
 import { Call } from '../../../platform/call-context/call-context.decorator';
 import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import {
@@ -260,9 +261,12 @@ export class StoreStatusController {
   ) {}
 
   @Get()
+  @MayPollInBackground()
   @ApiOperation({
     summary: 'What the store is doing now',
-    description: "Any member of an approved seller's team.",
+    description:
+      "Any member of an approved seller's team. With `x-background-poll: 1` the read does not count " +
+      'as activity of the session (the panel sends it for a support visit).',
   })
   @ApiOkResponse({ type: StoreStatusBody })
   async get(

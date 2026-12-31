@@ -1,5 +1,6 @@
 import { auditField, defineAuditAction } from '@mondapac/shared-kernel';
 import type { AuditActionDefinition, AuditEntry, Id } from '@mondapac/shared-kernel';
+import { ACTING_ENDED_REASONS, SELLER_PANEL_REASONS, SELLER_PANEL_VIEWS } from '../acting-session';
 import { INVITATION_KINDS, SELLER_ACCESS_STATES, SELLER_ORIGINS } from '../events';
 import { ROLE_KINDS, ROLE_SCOPES } from '../role';
 import { STEP_UP_ACTION_KEYS } from '../step-up';
@@ -997,6 +998,56 @@ export const SellerOwnerEmailRevealedAudit = defineAuditAction({
   after: { sellerId: auditField.id() },
 });
 
+/**
+ * An admin opened a seller's panel to look at it ("Login as Seller", SEL-08, ADR-0088): view only,
+ * after a two-step code. Target: the seller. Written in the unit that made the opening, so there is
+ * no opening without its row. `reason` is a code of a closed list; never a free text.
+ */
+export const SellerPanelOpenedAudit = defineAuditAction({
+  action: 'identity.seller-panel.opened',
+  targetType: 'identity.seller-access',
+  actors: ['authenticated'],
+  after: {
+    actingSessionId: auditField.id(),
+    ownerAccountId: auditField.id(),
+    reason: auditField.enumOf(SELLER_PANEL_REASONS),
+    endsAt: auditField.instant(),
+  },
+});
+
+/**
+ * An opening of a seller's panel ended (ADR-0088): the admin closed it, its time ran out, or what
+ * it stood on ended. The actor is whoever or whatever caused the end; `boundSubjectId` is always the
+ * admin whose opening it was.
+ */
+export const SellerPanelClosedAudit = defineAuditAction({
+  action: 'identity.seller-panel.closed',
+  targetType: 'identity.seller-access',
+  actors: ['authenticated', 'system', 'anonymous'],
+  after: {
+    boundSubjectId: auditField.id(),
+    actingSessionId: auditField.id(),
+    ownerAccountId: auditField.id(),
+    reason: auditField.enumOf(ACTING_ENDED_REASONS),
+  },
+});
+
+/**
+ * An admin looked at a page in a seller's panel (ADR-0088): one row per opening, page and record,
+ * the first time. Written before the page is answered; when it cannot be written, nothing is
+ * answered. `pageRecordId` is the order, product, offer, payout or certificate; none for a list.
+ */
+export const SellerPanelViewedAudit = defineAuditAction({
+  action: 'identity.seller-panel.viewed',
+  targetType: 'identity.seller-access',
+  actors: ['authenticated'],
+  after: {
+    actingSessionId: auditField.id(),
+    view: auditField.enumOf(SELLER_PANEL_VIEWS),
+    pageRecordId: auditField.optional(auditField.id()),
+  },
+});
+
 /** Every audited action of identity, for its module's registration. */
 export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   RoleSeeded,
@@ -1060,4 +1111,7 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   SellerAccessReappliedAudit,
   SellerAccessReapplyAllowedAudit,
   SellerAccessErasedAudit,
+  SellerPanelOpenedAudit,
+  SellerPanelClosedAudit,
+  SellerPanelViewedAudit,
 ]);

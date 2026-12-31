@@ -123,7 +123,7 @@ export async function confirmSecondFactorEnrolment(
       },
       succeed: async ({ account, factor, now }) => {
         const accountId = account.state.id;
-        await deps.sessions.revokeAllOf(market, accountId, 'second-factor-activated', now, null);
+        await deps.sessions.revokeAllOf(context, accountId, 'second-factor-activated', now, null);
         await deps.challenges.voidAllOf(market, accountId);
         await deps.audit.record(
           context,

@@ -5,6 +5,7 @@ import {
   ApiOkResponse,
   ApiOperation,
   ApiProperty,
+  ApiPropertyOptional,
   ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
@@ -23,6 +24,11 @@ import { SellersErrorBody } from './my-file.dto';
 export class OwnZoneBody {
   @ApiProperty({ description: 'IANA zone the seller chose (approved revision).' })
   zone!: string;
+
+  @ApiPropertyOptional({
+    description: "The store's name, only when an admin looks at this panel (Login as Seller).",
+  })
+  storeName?: string;
 }
 
 /**
@@ -62,6 +68,7 @@ export class OwnZoneController {
       correlationId: context.correlationId,
     });
     if (!result.ok) throw errorOf(result.error, response);
-    return { zone: result.value.zone };
+    const { zone, storeName } = result.value;
+    return { zone, ...(storeName === undefined ? {} : { storeName }) };
   }
 }

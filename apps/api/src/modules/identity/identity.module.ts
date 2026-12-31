@@ -23,7 +23,7 @@ import {
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
 import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
 import { adminAuditNamer } from './infrastructure/admin-audit-namer';
-import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
+import { AUDIT_WRITER, type AuditWriter } from '../../platform/audit/audit-writer';
 import {
   createSystemChangeRegistrar,
   SYSTEM_ACTION_PROPOSER,
@@ -92,6 +92,11 @@ import {
   SELLER_MEMBERSHIP_REPOSITORY,
   type SellerMembershipRepository,
 } from './application/ports/seller-team.repository';
+import {
+  ACTING_SESSION_REPOSITORY,
+  HANDOVER_TOKENS,
+  type ActingSessionRepository,
+} from './application/ports/acting-session.repository';
 import { SESSION_REPOSITORY, type SessionRepository } from './application/ports/session.repository';
 import {
   SESSION_TOKENS,
@@ -203,6 +208,8 @@ import { IDENTITY_SIGN_IN_SWITCHES } from './contracts/sign-in-switches.binding'
 import { IDENTITY_AGENT_JOIN } from './contracts/agent-join.facade';
 import { AgentJoinFacadeImplementation } from './presentation/agent-join.facade';
 import { ResendAdminInvitation } from './application/use-cases/resend-admin-invitation.use-case';
+import { EnterSellerPanel } from './application/use-cases/enter-seller-panel.use-case';
+import { OpenSellerPanel } from './application/use-cases/open-seller-panel.use-case';
 import { ResetOtherAdminSecondFactor } from './application/use-cases/reset-other-admin-second-factor.use-case';
 import { RevokeAdminInvitation } from './application/use-cases/revoke-admin-invitation.use-case';
 import { ChangeDisplayName } from './application/use-cases/change-display-name.use-case';
@@ -428,6 +435,8 @@ import { AdminSecondFactorController } from './presentation/admin-second-factor.
 import { AdminSessionController } from './presentation/admin-session.controller';
 import { AgentSessionController } from './presentation/agent-session.controller';
 import { AdminSellersController } from './presentation/admin-sellers.controller';
+import { AdminSellerPanelController } from './presentation/admin-seller-panel.controller';
+import { SellerSupportSessionController } from './presentation/seller-support-session.controller';
 import { AdminTeamController } from './presentation/admin-team.controller';
 import { CustomerEmailVerificationController } from './presentation/customer-email-verification.controller';
 import { CustomerEmailChangeController } from './presentation/customer-email-change.controller';
@@ -464,6 +473,8 @@ const PORT = {
   ownerSecurity: SELLER_OWNER_SECURITY_READER,
   sellerTeam: SELLER_TEAM_READER,
   sessions: SESSION_REPOSITORY,
+  acting: ACTING_SESSION_REPOSITORY,
+  handoverTokens: HANDOVER_TOKENS,
   agentAccess: AGENT_ACCESS_READER,
   agentAccessWriter: AGENT_ACCESS_WRITER,
   throttles: THROTTLE_REPOSITORY,
@@ -567,6 +578,7 @@ function roleEditorProvider<U>(
   type: new (gate: UseCaseGate, deps: RoleEditorDependencies) => U,
 ): FactoryProvider<U> {
   return useCaseProvider(type, {
+    acting: true,
     unitOfWork: true,
     accounts: true,
     roles: true,
@@ -587,6 +599,8 @@ const IDENTITY_SYSTEM_CHANGES = createSystemChangeRegistrar('identity');
 
 /** The ports of the people reverters (Admin Inbox › System requests, area people). */
 const PEOPLE_REVERTER_PORTS = {
+  acting: true,
+  grants: true,
   unitOfWork: true,
   accounts: true,
   roles: true,
@@ -641,7 +655,6 @@ function peopleReverter(
 const PEOPLE_CREATION_PORTS = {
   ...PEOPLE_REVERTER_PORTS,
   invitations: true,
-  grants: true,
   policy: true,
 } as const satisfies { readonly [K in keyof PeopleCreationDependencies]-?: true };
 
@@ -798,6 +811,8 @@ function useCaseProvider<D, U>(
     AdminPasswordController,
     AdminProfileController,
     AdminTeamController,
+    AdminSellerPanelController,
+    SellerSupportSessionController,
     AdminSellersController,
   ],
   providers: [
@@ -837,13 +852,36 @@ function useCaseProvider<D, U>(
     sellerOwnerSecurityReaderProvider,
     {
       provide: AUTHENTICATOR,
-      inject: [UNIT_OF_WORK, SESSION_REPOSITORY, SESSION_TOKENS, CLOCK],
+      inject: [
+        UNIT_OF_WORK,
+        SESSION_REPOSITORY,
+        SESSION_TOKENS,
+        CLOCK,
+        ACTING_SESSION_REPOSITORY,
+        ROLE_GRANT_READER,
+        EFFECTIVE_KEY_RESOLVER,
+        AUDIT_WRITER,
+      ],
       useFactory: (
         unitOfWork: UnitOfWork,
         sessions: SessionRepository,
         tokens: SessionTokens,
         clock: Clock,
-      ) => new SessionAuthenticator({ unitOfWork, sessions, tokens, clock }),
+        acting: ActingSessionRepository,
+        grants: RoleGrantReader,
+        effectiveKeys: EffectiveKeyResolver,
+        audit: AuditWriter,
+      ) =>
+        new SessionAuthenticator({
+          unitOfWork,
+          sessions,
+          tokens,
+          clock,
+          acting,
+          grants,
+          effectiveKeys,
+          audit,
+        }),
     },
     {
       provide: JOB_IDENTITY_RESOLVER,
@@ -1135,8 +1173,16 @@ function useCaseProvider<D, U>(
       flowSecrets: true,
       clock: true,
     }),
-    useCaseProvider(SignOut, { unitOfWork: true, sessions: true, outbox: true, clock: true }),
+    useCaseProvider(SignOut, {
+      unitOfWork: true,
+      sessions: true,
+      outbox: true,
+      clock: true,
+      acting: true,
+      audit: true,
+    }),
     useCaseProvider(DescribeActor, {
+      acting: true,
       unitOfWork: true,
       accounts: true,
       sessions: true,
@@ -1149,6 +1195,8 @@ function useCaseProvider<D, U>(
     }),
     identityRetentionCountersProvider,
     useCaseProvider(PurgeExpired, {
+      acting: true,
+      audit: true,
       unitOfWork: true,
       sessions: true,
       challenges: true,
@@ -2065,12 +2113,15 @@ function useCaseProvider<D, U>(
       agentAccess: true,
     }),
     useCaseProvider(SignOutAgent, {
+      acting: true,
+      audit: true,
       unitOfWork: true,
       sessions: true,
       outbox: true,
       clock: true,
     }),
     useCaseProvider(DescribeAgent, {
+      acting: true,
       unitOfWork: true,
       accounts: true,
       sessions: true,
@@ -2371,6 +2422,7 @@ function useCaseProvider<D, U>(
       clock: true,
     }),
     useCaseProvider(CreatePlatformRole, {
+      acting: true,
       stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
@@ -2387,6 +2439,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(EditPlatformRole, {
+      acting: true,
       stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
@@ -2403,6 +2456,7 @@ function useCaseProvider<D, U>(
       ids: true,
     }),
     useCaseProvider(DeletePlatformRole, {
+      acting: true,
       stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
@@ -2422,6 +2476,7 @@ function useCaseProvider<D, U>(
     roleEditorProvider(EditSellerRole),
     roleEditorProvider(DeleteSellerRole),
     useCaseProvider(AssignAdminRole, {
+      acting: true,
       stepUpConsumer: true,
       unitOfWork: true,
       accounts: true,
@@ -2646,6 +2701,34 @@ function useCaseProvider<D, U>(
       challenges: true,
       outbox: true,
       audit: true,
+      clock: true,
+    }),
+    useCaseProvider(OpenSellerPanel, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccess: true,
+      sellerAccounts: true,
+      sessions: true,
+      acting: true,
+      handoverTokens: true,
+      stepUpConsumer: true,
+      targets: true,
+      audit: true,
+      clock: true,
+      ids: true,
+    }),
+    useCaseProvider(EnterSellerPanel, {
+      unitOfWork: true,
+      accounts: true,
+      grants: true,
+      effectiveKeys: true,
+      sellerAccess: true,
+      sessions: true,
+      acting: true,
+      tokens: true,
+      handoverTokens: true,
       clock: true,
     }),
     useCaseProvider(ResetOtherAdminSecondFactor, {

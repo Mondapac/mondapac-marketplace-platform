@@ -4,6 +4,7 @@ import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
+  testActingAsActor,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -110,7 +111,7 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-typical-prices in market %s',
       );
       return { sellerId, offerId, context, view: () => useCase.execute(context, { offerId }) };
     };
-    return { reference, offers, counters, seller, variantId };
+    return { reference, offers, counters, seller, variantId, useCase };
   }
 
   it('answers a range from three other businesses and never the exact median', async () => {
@@ -126,6 +127,23 @@ describe.each(['AU', 'ZZ'] as const)('pricing.view-typical-prices in market %s',
     expect(BigInt(range!.lowMinor) < 1790n && BigInt(range!.highMinor) > 1790n).toBe(true);
     expect(JSON.stringify(result.value)).not.toContain('1790');
     expect(Object.keys(result.value.variants[0]!).sort()).toEqual(['range', 'variantId']);
+  });
+
+  it("does not use up the seller's reads when an admin looks at the panel", async () => {
+    const { seller, counters, useCase } = setup();
+    const me = seller();
+    const spy = jest.spyOn(counters, 'reserve');
+    await me.view();
+    expect(spy.mock.calls.map(([, key]) => key)).toEqual([
+      (me.context.actor as { accountId: string }).accountId,
+      me.sellerId,
+    ]);
+    spy.mockClear();
+    const visit = testCallContext(market, testActingAsActor(market, me.context.actor));
+    expect((await useCase.execute(visit, { offerId: me.offerId })).ok).toBe(true);
+    expect(spy.mock.calls.map(([, key]) => key)).toEqual([
+      (visit.actor as { accountId: string }).accountId,
+    ]);
   });
 
   it('shows no range, and no reason, with fewer than three businesses', async () => {

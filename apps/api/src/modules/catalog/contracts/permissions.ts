@@ -30,6 +30,7 @@ export const CATALOG_OWN_PRODUCT_VIEW = definePermission('catalog', {
   key: 'catalog.own-product.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /**

@@ -1,4 +1,4 @@
-import type { Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Temporal } from '@mondapac/shared-kernel';
 import type { Session, SessionRevokedReason } from '../../domain/session';
 import type { AgentAccessStateCode } from '../../domain/agent-access';
 import type { SellerAccessStateCode } from '../../domain/seller-access';
@@ -26,6 +26,10 @@ export interface SessionForAuthentication {
  * the caller's open unit (read-only where it only reads) and takes the `MarketContext` only;
  * the Market and tenant of every row come from it. The token itself never reaches this port:
  * only its SHA-256.
+ *
+ * The three methods that revoke take the whole `CallContext`: in the same unit they also end the
+ * "Login as Seller" openings that depend on what they end (SEL-08, ADR-0088), each with its audit
+ * row, so no caller can forget it.
  */
 export interface SessionRepository {
   /** Stores a new session with the hash of its token. */
@@ -68,7 +72,7 @@ export interface SessionRepository {
    * loses against `touch`). Answers whether a row changed.
    */
   revoke(
-    market: MarketContext,
+    context: CallContext,
     id: Id<'Session'>,
     accountId: Id<'Account'>,
     reason: SessionRevokedReason,
@@ -86,7 +90,7 @@ export interface SessionRepository {
    * the only trace a job it started can see; Hassan M-585-1). The count is the sessions ended.
    */
   revokeAllOf(
-    market: MarketContext,
+    context: CallContext,
     accountId: Id<'Account'>,
     reason: SessionRevokedReason,
     now: Temporal.Instant,
@@ -112,7 +116,7 @@ export interface SessionRepository {
    * Answers how many rows changed.
    */
   revokeAllOfSeller(
-    market: MarketContext,
+    context: CallContext,
     sellerId: Id<'Seller'>,
     reason: SessionRevokedReason,
     now: Temporal.Instant,

@@ -1,6 +1,6 @@
 import { parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id, MarketContext, MarketId } from '@mondapac/shared-kernel';
-import { testMarketContext } from '@mondapac/shared-kernel/testing';
+import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
 import { IdentityFakes } from '../../../../../test/support/identity-fakes';
 import { TEST_MARKETS } from '../../../../../test/support/test-config';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
@@ -135,7 +135,7 @@ describe.each(TEST_MARKETS)('SellerJobIdentityResolver in market %s', (code) => 
       });
     const revoke = (reason: SessionRevokedReason | null) =>
       fakes.sessionRepository.revoke(
-        market,
+        testCallContext(market, 'system'),
         SESSION_ID,
         ACCOUNT_ID,
         reason as never,
@@ -161,7 +161,7 @@ describe.each(TEST_MARKETS)('SellerJobIdentityResolver in market %s', (code) => 
       const { resume, fakes } = await rig();
       // Revoke it directly in the store, as the flow for that reason would.
       await fakes.sessionRepository.revoke(
-        market,
+        testCallContext(market, 'system'),
         SESSION_ID,
         ACCOUNT_ID,
         reason,
@@ -205,7 +205,7 @@ describe.each(TEST_MARKETS)('SellerJobIdentityResolver in market %s', (code) => 
       const { fakes, resume, revoke } = await rig();
       await revoke('sign-out');
       await fakes.sessionRepository.revokeAllOf(
-        market,
+        testCallContext(market, 'system'),
         ACCOUNT_ID,
         reason,
         T0.add({ seconds: 120 }),
@@ -219,7 +219,7 @@ describe.each(TEST_MARKETS)('SellerJobIdentityResolver in market %s', (code) => 
     const { fakes, resume, revoke } = await rig();
     await revoke('sign-out');
     await fakes.sessionRepository.revokeAllOf(
-      market,
+      testCallContext(market, 'system'),
       OTHER_ACCOUNT_ID,
       'password-reset',
       T0.add({ seconds: 120 }),

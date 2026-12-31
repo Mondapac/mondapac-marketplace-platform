@@ -354,7 +354,7 @@
     ]
   },
   {
-    "reason": "Asks for a mail or a code, opens an invitation, or ends the person's own session. It gives no access. The mail, the code or the session keeps its time; the requests are counted and limited.",
+    "reason": "Asks for a mail or a code, or opens an invitation. It gives no access. The mail or the code keeps its time; the requests are counted and limited.",
     "useCases": [
       "identity.dismiss-one-tap",
       "identity.find-agent-join-invitation",
@@ -363,8 +363,6 @@
       "identity.request-seller-sign-up",
       "identity.request-seller-verification",
       "identity.resend-seller-sign-up-code",
-      "identity.sign-out",
-      "identity.sign-out-agent",
       "identity.start-admin-invitation-acceptance",
       "identity.start-agent-invitation-acceptance",
       "identity.start-credit-confirmation",
@@ -372,5 +370,9 @@
       "identity.start-second-factor-enrolment",
       "identity.start-seller-second-factor-enrolment"
     ]
+  },
+  {
+    "reason": "An admin's browser takes over a seller panel that the same admin opened a moment before with a two-step code, from a link that works once. The opening is the act: it has its own row, and so has every page viewed after it.",
+    "useCases": ["identity.enter-seller-panel"]
   }
 ]

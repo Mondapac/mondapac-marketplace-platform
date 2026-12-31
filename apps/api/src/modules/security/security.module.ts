@@ -23,6 +23,7 @@ import {
 import { ExceljsSheetWriter, SHEET_WRITER, type SheetWriter } from '../../platform/list-export';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { ID_GENERATOR } from '../../platform/ids/ids.module';
+import { MarketRegistry } from '../../platform/market-config/market-registry';
 import { PersistenceModule } from '../../platform/persistence/persistence.module';
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
@@ -54,11 +55,13 @@ import { QueryBackupRuns } from './application/use-cases/query-backup-runs.use-c
 import { ViewBackupStatus } from './application/use-cases/view-backup-status.use-case';
 import { AdminBackupsController } from './presentation/backups.controller';
 import { SECURITY_ALERT_LISTS } from './application/alert-saved-filter-list';
+import { SECURITY_AUDIT_LOG_LISTS } from './application/audit-log-saved-filter-list';
 import { AlertRespondProbe } from './application/use-cases/alert-respond-probe.use-case';
 import { AcknowledgeSecurityAlert } from './application/use-cases/acknowledge-security-alert.use-case';
 import { DeliverSecurityAlerts } from './application/use-cases/deliver-security-alerts.use-case';
 import { EvaluateSecurityRules } from './application/use-cases/evaluate-security-rules.use-case';
 import { ExportSecurityAlerts } from './application/use-cases/export-security-alerts.use-case';
+import { ListAuditLogChoices } from './application/use-cases/list-audit-log-choices.use-case';
 import { ListAuditLog } from './application/use-cases/list-audit-log.use-case';
 import { ListSecurityAlerts } from './application/use-cases/list-security-alerts.use-case';
 import { QuerySecurityAlerts } from './application/use-cases/query-security-alerts.use-case';
@@ -186,6 +189,7 @@ const AUDIT_LOG_PORTS: readonly [keyof AuditLogDependencies, InjectionToken][] =
   ['limit', AUDIT_ENTRY_LIMIT],
   ['audit', AUDIT_WRITER],
   ['clock', CLOCK],
+  ['markets', MarketRegistry],
 ];
 
 /** The Activity list and one record of it share one dependency object. */
@@ -250,9 +254,14 @@ function auditLogUseCaseProvider<U>(
     },
     auditLogUseCaseProvider(ListAuditLog),
     auditLogUseCaseProvider(ViewAuditLogEntry),
+    auditLogUseCaseProvider(ListAuditLogChoices),
     registerAuditActions('security', SECURITY_AUDIT_ACTIONS),
     registerPermissions('security', SECURITY_PERMISSIONS),
-    registerLists('security', [...SECURITY_ALERT_LISTS, ...SECURITY_BACKUP_LISTS]),
+    registerLists('security', [
+      ...SECURITY_ALERT_LISTS,
+      ...SECURITY_AUDIT_LOG_LISTS,
+      ...SECURITY_BACKUP_LISTS,
+    ]),
     ...securityProviders,
     { provide: SHEET_WRITER, useFactory: (): SheetWriter => new ExceljsSheetWriter() },
     ...[

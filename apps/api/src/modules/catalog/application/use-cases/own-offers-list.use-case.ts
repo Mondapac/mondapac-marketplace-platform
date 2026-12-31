@@ -219,6 +219,7 @@ export class OwnOffersList extends UseCase<
     name: 'catalog.own-offers-list',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -5,6 +5,7 @@ import {
   accessDeclarationOf,
   type AccessDeclaration,
   type AccessRuleKind,
+  type WhenActingAs,
   type WhenSellerNotApproved,
 } from '../../src/platform/authz/access-rule';
 import { isPermissionCatalogue, type PermissionScope } from '../../src/platform/authz/permission';
@@ -47,6 +48,7 @@ export type DiscoveryProblemCode =
   | 'key-declared-twice'
   | 'key-retired'
   | 'key-undeclared'
+  | 'key-not-readable-when-acting-as'
   | 'keys-span-scopes'
   | 'seller-state-missing'
   | 'seller-state-not-applicable'
@@ -63,12 +65,14 @@ export interface DiscoveryProblem {
 /**
  * One entry of the checked-in list (platform-foundations 6.2 row 5; identity design 5.1 and
  * 5.2): every declaration whose rule is not `permissions`, and every declaration that says
- * `allow`, with its seller-state attribute when it has one.
+ * `allow` (for a seller that is not approved, or for an admin inside a seller's panel), with the
+ * attributes it states.
  */
 export interface ListedDeclaration {
   readonly name: string;
   readonly rule: AccessRuleKind;
   readonly whenSellerNotApproved?: WhenSellerNotApproved;
+  readonly whenActingAs?: WhenActingAs;
 }
 
 export interface DiscoveredUseCase {
@@ -336,8 +340,13 @@ function loadUseCase(
 function declaredKeys(
   sourceRoot: string,
   retiredKeys: readonly string[],
-): { scopes: Map<string, PermissionScope>; problems: DiscoveryProblem[] } {
+): {
+  scopes: Map<string, PermissionScope>;
+  readableWhenActingAs: ReadonlySet<string>;
+  problems: DiscoveryProblem[];
+} {
   const scopes = new Map<string, PermissionScope>();
+  const readableWhenActingAs = new Set<string>();
   const problems: DiscoveryProblem[] = [];
   const modulesDir = path.join(sourceRoot, 'modules');
   const modules = readdirSync(modulesDir, { withFileTypes: true })
@@ -364,7 +373,8 @@ function declaredKeys(
         });
         continue;
       }
-      for (const { key, scope } of catalogue.declarations) {
+      for (const { key, scope, readableWhenActingAs: readable } of catalogue.declarations) {
+        if (readable === true) readableWhenActingAs.add(key);
         if (scopes.has(key))
           problems.push({ file: relative, code: 'key-declared-twice', detail: key });
         if (retired.has(key)) problems.push({ file: relative, code: 'key-retired', detail: key });
@@ -372,13 +382,14 @@ function declaredKeys(
       }
     }
   }
-  return { scopes, problems };
+  return { scopes, readableWhenActingAs, problems };
 }
 
 /** Keys of a `permissions` rule: declared, one scope, and the seller-state attribute (6.4). */
 function ruleProblems(
   useCase: DiscoveredUseCase,
   scopes: ReadonlyMap<string, PermissionScope>,
+  readableWhenActingAs: ReadonlySet<string>,
 ): DiscoveryProblem[] {
   const { declaration, file } = useCase;
   if (declaration.rule.kind !== 'permissions') return [];
@@ -388,6 +399,10 @@ function ruleProblems(
     const scope = scopes.get(key);
     if (scope === undefined) problems.push({ file, code: 'key-undeclared', detail: key });
     else found.add(scope);
+    // ADR-0088: a use case open to "Login as Seller" needs keys that are readable there.
+    if (declaration.whenActingAs === 'allow' && !readableWhenActingAs.has(key)) {
+      problems.push({ file, code: 'key-not-readable-when-acting-as', detail: key });
+    }
   }
   if (found.size > 1) return [...problems, { file, code: 'keys-span-scopes' }];
   if (found.has('seller') && declaration.whenSellerNotApproved === undefined) {
@@ -401,15 +416,29 @@ function ruleProblems(
 
 /** The entry a declaration needs in the checked-in list, or null when it needs none. */
 export function listEntryOf(declaration: AccessDeclaration): ListedDeclaration | null {
-  const { name, rule, whenSellerNotApproved } = declaration;
-  if (rule.kind === 'permissions' && whenSellerNotApproved !== 'allow') return null;
-  return whenSellerNotApproved === undefined
-    ? { name, rule: rule.kind }
-    : { name, rule: rule.kind, whenSellerNotApproved };
+  const { name, rule, whenSellerNotApproved, whenActingAs } = declaration;
+  if (
+    rule.kind === 'permissions' &&
+    whenSellerNotApproved !== 'allow' &&
+    whenActingAs !== 'allow'
+  ) {
+    return null;
+  }
+  return {
+    name,
+    rule: rule.kind,
+    ...(whenSellerNotApproved === undefined ? {} : { whenSellerNotApproved }),
+    ...(whenActingAs === undefined ? {} : { whenActingAs }),
+  };
 }
 
 const entryKey = (entry: ListedDeclaration): string =>
-  JSON.stringify([entry.name, entry.rule, entry.whenSellerNotApproved ?? null]);
+  JSON.stringify([
+    entry.name,
+    entry.rule,
+    entry.whenSellerNotApproved ?? null,
+    entry.whenActingAs ?? null,
+  ]);
 
 /** Runs every check of identity design 5.2 over one source tree. */
 export function discoverUseCases(input: DiscoveryInput): DiscoveryResult {
@@ -450,7 +479,8 @@ export function discoverUseCases(input: DiscoveryInput): DiscoveryResult {
 
   const keys = declaredKeys(sourceRoot, retiredKeys);
   problems.push(...keys.problems);
-  for (const useCase of useCases) problems.push(...ruleProblems(useCase, keys.scopes));
+  for (const useCase of useCases)
+    problems.push(...ruleProblems(useCase, keys.scopes, keys.readableWhenActingAs));
 
   // The checked-in list, both ways: a new entry and a removed one each fail until it changes.
   const expected = new Map<string, DiscoveredUseCase>();

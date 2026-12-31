@@ -22,5 +22,24 @@ export class RandomSessionTokens implements SessionTokens {
   }
 }
 
+/** The version prefix of a hand-over token of "Login as Seller" (ADR-0088). */
+export const HANDOVER_TOKEN_PREFIX = 'mh1_';
+const HANDOVER_TOKEN = /^mh1_[A-Za-z0-9_-]{43}$/;
+
+/**
+ * The hand-over tokens of "Login as Seller" (SEL-08): as a session token, with a prefix of its own,
+ * so neither is ever accepted in the place of the other. One use, 60 seconds.
+ */
+export class RandomHandoverTokens implements SessionTokens {
+  issue(): IssuedSessionToken {
+    const token = `${HANDOVER_TOKEN_PREFIX}${randomBytes(TOKEN_BYTES).toString('base64url')}`;
+    return { token, tokenHash: sha256(token) };
+  }
+
+  hashOf(token: string): Uint8Array | null {
+    return HANDOVER_TOKEN.test(token) ? sha256(token) : null;
+  }
+}
+
 const sha256 = (token: string): Uint8Array =>
   new Uint8Array(createHash('sha256').update(token, 'utf8').digest());

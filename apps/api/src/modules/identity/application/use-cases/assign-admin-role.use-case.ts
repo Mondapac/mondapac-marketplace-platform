@@ -14,6 +14,8 @@ import {
 } from '../../../../platform/authz';
 import { PLATFORM_ROLE_ASSIGN } from '../../contracts/permissions';
 import { ADMIN_CHANGE_ROLE_STEP_UP } from '../../contracts/step-up';
+import { endUnpermittedActingSessions } from '../acting/end-acting-sessions';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
 import { spendAdminStepUp, type AdminStepUpFailure } from '../step-up/admin-step-up-spend';
 import { AccountRoleChangedAudit } from '../../domain/audit';
 import { LastHolderPolicy } from '../../domain/last-holder-policy';
@@ -86,6 +88,8 @@ export interface AssignAdminRoleDependencies {
   readonly audit: AuditWriter;
   readonly review: SystemRequestRecorder;
   readonly clock: Clock;
+  /** SEL-08: a demoted admin's opening of a seller's panel ends in the same unit. */
+  readonly acting: ActingSessionRepository;
 }
 
 /**
@@ -227,6 +231,7 @@ export class AssignAdminRole extends UseCase<
           now,
         });
         await this.deps.assignments.save(market, assignment);
+        await endUnpermittedActingSessions(this.deps, context, now);
         await this.deps.outbox.append(context, assignment.pendingEvents);
         await this.deps.audit.record(
           context,

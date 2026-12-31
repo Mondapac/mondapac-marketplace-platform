@@ -1,6 +1,12 @@
 import { parseMarketId, POPULATIONS, Temporal } from '@mondapac/shared-kernel';
-import type { Id, MarketContext, Population } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Population } from '@mondapac/shared-kernel';
 import type { PrismaService } from '../../../../platform/persistence/prisma.service';
+import {
+  endActingSessions,
+  type EndActingSessionsDependencies,
+} from '../../application/acting/end-acting-sessions';
+import type { ActingSelector } from '../../application/ports/acting-session.repository';
+import type { ActingEndedReason } from '../../domain/acting-session';
 import type {
   SessionForAuthentication,
   SessionRepository,
@@ -15,7 +21,7 @@ const toDate = (instant: Temporal.Instant): Date => new Date(instant.epochMillis
 const toInstant = (date: Date): Temporal.Instant =>
   Temporal.Instant.fromEpochMilliseconds(date.getTime());
 
-const SELECTED = {
+export const SESSION_SELECTED = {
   id: true,
   marketId: true,
   accountId: true,
@@ -47,7 +53,7 @@ interface SessionRow {
   readonly revokedReason: string | null;
 }
 
-function restore(row: SessionRow): Session {
+export function restoreSession(row: SessionRow): Session {
   const marketId = parseMarketId(row.marketId);
   if (
     !marketId.ok ||
@@ -80,7 +86,10 @@ function restore(row: SessionRow): Session {
  * the relation (a nested read; nested writes are refused by the guard).
  */
 export class PrismaSessionRepository implements SessionRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly actingSessions: EndActingSessionsDependencies,
+  ) {}
 
   async add(market: MarketContext, session: Session, tokenHash: Uint8Array): Promise<void> {
     await this.prisma.tx(market).identitySession.create({
@@ -116,7 +125,7 @@ export class PrismaSessionRepository implements SessionRepository {
     const row = await this.prisma.tx(market).identitySession.findFirst({
       where: { marketId: market.marketId, tokenHash: Uint8Array.from(tokenHash) },
       select: {
-        ...SELECTED,
+        ...SESSION_SELECTED,
         account: {
           select: {
             status: true,
@@ -144,7 +153,7 @@ export class PrismaSessionRepository implements SessionRepository {
       throw new Error('identity.agent_access: a stored state is malformed');
     }
     return {
-      session: restore(row),
+      session: restoreSession(row),
       accountStatus: status,
       agentAccessState: agentState,
       activeMembershipSellerId:
@@ -156,9 +165,9 @@ export class PrismaSessionRepository implements SessionRepository {
   async findById(market: MarketContext, id: Id<'Session'>): Promise<Session | null> {
     const row = await this.prisma.tx(market).identitySession.findFirst({
       where: { marketId: market.marketId, id },
-      select: SELECTED,
+      select: SESSION_SELECTED,
     });
-    return row === null ? null : restore(row);
+    return row === null ? null : restoreSession(row);
   }
 
   async listUnrevokedOf(
@@ -176,11 +185,11 @@ export class PrismaSessionRepository implements SessionRepository {
         revokedAt: null,
         absoluteExpiresAt: { gt: toDate(now) },
       },
-      select: SELECTED,
+      select: SESSION_SELECTED,
       orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }],
       take: limit,
     });
-    return rows.map(restore);
+    return rows.map(restoreSession);
   }
 
   async touch(
@@ -201,26 +210,29 @@ export class PrismaSessionRepository implements SessionRepository {
   }
 
   async revoke(
-    market: MarketContext,
+    context: CallContext,
     id: Id<'Session'>,
     accountId: Id<'Account'>,
     reason: SessionRevokedReason,
     now: Temporal.Instant,
   ): Promise<boolean> {
+    const { market } = context;
     const { count } = await this.prisma.tx(market).identitySession.updateMany({
       where: { marketId: market.marketId, id, accountId, revokedAt: null },
       data: { revokedAt: toDate(now), revokedReason: reason },
     });
+    await this.endActing(context, { adminSessionId: id }, 'admin-session-ended', now);
     return count === 1;
   }
 
   async revokeAllOf(
-    market: MarketContext,
+    context: CallContext,
     accountId: Id<'Account'>,
     reason: SessionRevokedReason,
     now: Temporal.Instant,
     exceptId: Id<'Session'> | null,
   ): Promise<number> {
+    const { market } = context;
     // On the index (market_id, account_id) (data design 3.4).
     const { count } = await this.prisma.tx(market).identitySession.updateMany({
       where: {
@@ -245,6 +257,9 @@ export class PrismaSessionRepository implements SessionRepository {
       },
       data: { sessionsInvalidatedAt: instant },
     });
+    // Whatever `exceptId` keeps: an opening is never the session the caller goes on with.
+    await this.endActing(context, { adminAccountId: accountId }, 'admin-session-ended', now);
+    await this.endActing(context, { ownerAccountId: accountId }, 'owner-sessions-ended', now);
     return count;
   }
 
@@ -260,18 +275,30 @@ export class PrismaSessionRepository implements SessionRepository {
   }
 
   async revokeAllOfSeller(
-    market: MarketContext,
+    context: CallContext,
     sellerId: Id<'Seller'>,
     reason: SessionRevokedReason,
     now: Temporal.Instant,
   ): Promise<number> {
+    const { market } = context;
     // On the partial index sessions_market_id_seller_id_seller_idx (data design 8.4); the
     // predicate `seller_id IS NOT NULL` is implied by the equality.
     const { count } = await this.prisma.tx(market).identitySession.updateMany({
       where: { marketId: market.marketId, sellerId, revokedAt: null },
       data: { revokedAt: toDate(now), revokedReason: reason },
     });
+    await this.endActing(context, { sellerId }, 'seller-access-changed', now);
     return count;
+  }
+
+  /** SEL-08 (ADR-0088): the openings of a seller's panel that end with these sessions. */
+  private endActing(
+    context: CallContext,
+    selector: ActingSelector,
+    reason: ActingEndedReason,
+    now: Temporal.Instant,
+  ): Promise<number> {
+    return endActingSessions(this.actingSessions, context, selector, reason, now);
   }
 
   async rotate(

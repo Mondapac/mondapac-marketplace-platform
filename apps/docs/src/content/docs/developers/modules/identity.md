@@ -1,7 +1,7 @@
 ---
 title: identity
 description: Accounts, sign-in, sessions, invitations, roles and the two-step code of every kind of user.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - module:identity
 sources:
@@ -19,6 +19,7 @@ sources:
 - <i class="i-shield-check"></i> **Role.** A set of permissions. System roles come from the code, and admins and store owners can make roles of their own.
 - <i class="i-lock"></i> **Two-step code.** An admin and an agent always need one to sign in. For a store it is optional at sign-in. Its most sensitive actions always ask for a code, and the owner can add more.
 - <i class="i-store"></i> **Seller access.** Whether a store may sell: pending, approved, rejected or suspended. `identity` keeps the state, and `sellers` keeps the file on which it was decided.
+- <i class="i-search"></i> **Seller panel visits.** An admin can look at the panel of an approved store ("Login as Seller", ADR-0088). The visit has its own tables and is view only: the guard refuses every change, and the gate refuses every use case without `whenActingAs: 'allow'`.
 
 ## What talks to it
 
@@ -45,6 +46,7 @@ A store owner invites a colleague to help with orders:
 
 - The security tester reviews every change here. That is a rule of the project.
 - A new permission is declared in the module that uses it, in `contracts/permissions.ts`. Then decide which system roles get it, in `infrastructure/seed/`.
+- A use case that only reads may say `whenActingAs: 'allow'`, so that support can see its page. Without it, a visit gets `access.denied`. The checked-in list `access-declarations.json` shows the choice in review.
 - A new kind of mail or event may never carry a link or a code. The worker makes those at the moment of sending.
 - An answer never says whether an email address has an account.
 
