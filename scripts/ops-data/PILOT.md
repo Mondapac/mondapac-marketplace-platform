@@ -10,17 +10,17 @@ database that is not on this computer.
 
 ## What you get
 
-| Part            | Content                                                                             |
-| --------------- | ----------------------------------------------------------------------------------- |
-| Admin           | One active Platform Administrator, with the email you type                          |
-| Seller          | One approved seller, AFG hypermarket, main activity Grocery, one stock location     |
-| Products        | 50 published products with prices and stock                                         |
-| Categories      | The approved tree of 206 categories                                                 |
-| Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department   |
-| Company details | Business details of MONDA PAC PTY LTD                                               |
+| Part            | Content                                                                                    |
+| --------------- | ------------------------------------------------------------------------------------------ |
+| Admin           | One active Platform Administrator, with the email you type                                 |
+| Seller          | One approved seller, AFG hypermarket, main activity Grocery, one stock location            |
+| Products        | 50 published products with prices and stock                                                |
+| Categories      | The approved tree of 206 categories                                                        |
+| Attributes      | 46 attributes, 9 feature sets, and a feature set with filters on every department          |
+| Company details | Business details of MONDA PAC PTY LTD                                                      |
 | Languages       | English, with Persian, Arabic, Chinese and Hindi from the release (`config/language-seed`) |
-| Storefront      | Home page, menu and Home top: one welcome slide with no end date                    |
-| Left out        | Buyers, orders, reviews, promotions, blog posts, sample sellers and files |
+| Storefront      | Home page, menu and Home top: one welcome slide with no end date                           |
+| Left out        | Buyers, orders, reviews, promotions, blog posts, sample sellers and files                  |
 
 The admin list also shows a disabled account, "Set-up reviewer". It approved the set-up as the second
 person, cannot sign in, and stays because the platform never deletes an account.
@@ -122,3 +122,39 @@ replaced: the 50 products are published, so buyers could order them.
 
 In the register (`docs/future-enhancements`): legal pages and pop-ups with one admin, and moving the
 operational test scenario to the approved category tree.
+
+## Version 1, raw (the base profile)
+
+`--profile base` builds the same set-up with nothing to sell: no seller, product, offer or sample
+Seller terms (`scenarios/AU/base.mjs`). It also creates the business activities and switches promotions
+and buyer reviews on, which the pilot leaves off. Promotions on also starts the first-order discount.
+
+It runs on an empty database that carries the pilot marker, with the worker's catalog seed on:
+
+1. `node scripts/ops-data/ops.mjs wipe --pilot --confirmed` (it deletes everything in the local database)
+2. `pnpm db:migrate`, then start the API and the worker as `scripts\pilot-local.bat` does
+3. `PILOT_ADMIN_EMAIL=<address> node scripts/ops-data/index.mjs --profile base`
+
+`Done.` is not the end for the languages: the worker goes on for about ten minutes to write and
+publish the four other languages. Wait for `languages.publish` for each of them in its log before you
+make a copy with `pg_dump`. A restored copy also needs the two lines on the database's own rights from
+`scripts/db/bootstrap-dev.sql` (`REVOKE ALL ... FROM PUBLIC`, `GRANT CONNECT ...`).
+
+No seller can send an application until a person publishes the approved Seller terms. A database built
+on a computer is sealed by the local stand-in. A server that uses AWS KMS takes it over with one command:
+`docs/security/runbooks/subject-keys-kms.md`, "A prepared database".
+
+## The trial version (the trial profile)
+
+`--profile trial` builds version 1 with ten sample sellers in ten parts of Brisbane, 266 products
+and 1004 offers (`scenarios/AU/trial.mjs`, `trial-products.mjs`), a picture on each category that has
+products, a department for personal care and a group for soups. Suburbs are real, streets are not. The steps are those of version 1, with the folder of the product pictures added:
+
+`PILOT_ADMIN_EMAIL=<address> TRIAL_PHOTO_DIR=<folder> node scripts/ops-data/index.mjs --profile trial`
+
+The loader looks for every picture before it writes anything. If it stops, run the same command again;
+it goes on, and refuses another profile.
+
+The pictures show other companies' packs, so they are never committed: this repository is public. Before
+the trial is open to the public, each picture needs the right to use it, or its own replacement. The list
+of placeholders above applies to all ten sellers.
