@@ -647,6 +647,11 @@ describe('Invoices Issued filter', () => {
 });
 
 describe('Invoices rows', () => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+
   it('shows the confirmation columns, money in two currencies and times in the zone', async () => {
     serve(() =>
       pageOf([

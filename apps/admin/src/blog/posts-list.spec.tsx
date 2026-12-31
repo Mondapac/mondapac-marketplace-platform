@@ -157,6 +157,11 @@ afterEach(() => {
 });
 
 describe('Blog posts list: page numbers', () => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+
   it('asks for every post, page 1, newest created first, and shows the views, the row and the range', async () => {
     serve(() => pageOf([row()], { total: 143 }));
     mount();

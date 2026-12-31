@@ -764,6 +764,11 @@ describe('Refunds filters', () => {
 });
 
 describe('Refunds rows', () => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: NOW });
+  });
+
   it('shows the default columns, money in the row currency (two currencies) and times in the zone', async () => {
     serve(() =>
       pageOf([
