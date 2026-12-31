@@ -50179,6 +50179,12 @@
         "audit-log": {
           "entry-viewed": "Viewed a record of the audit log",
           "viewed": "Viewed the audit log"
+        },
+        "backup": {
+          "failed": "Could not finish a backup or a restore test",
+          "made-on-request": "Created a backup on request",
+          "restored": "Restored the database from a backup",
+          "test-passed": "Passed a restore test of a backup"
         }
       },
       "sellers": {
@@ -51196,7 +51202,8 @@
       "security": {
         "alert": "Security alert",
         "audit-log": "Audit log",
-        "audit-log-entry": "Audit log record"
+        "audit-log-entry": "Audit log record",
+        "backup-run": "Backup run"
       },
       "sellers": {
         "activity-change-requests": "Requests to change activities",
@@ -51304,6 +51311,7 @@
       "area-days": "Period counted for the area",
       "area-id": "Area ID",
       "as-draft": "Saved as drafts",
+      "asked": "Asked for by a person",
       "asked-at": "Asked",
       "attempts-before": "Attempts before",
       "attention": "Problem",
@@ -51510,6 +51518,7 @@
       "kinds": "Kinds",
       "language": "Language",
       "languages": "Languages",
+      "last-change-at": "Last change in the backup",
       "last-order-older-than-days": "Last order older than",
       "last-order-within-days": "Last order within",
       "late": "Ran late",
@@ -51835,6 +51844,7 @@
       "start": "Started from",
       "start-as": "Starts as",
       "start-hours": "Sent after",
+      "started-at": "Started",
       "starting-rate-bps": "Starting rate",
       "starts-now": "Starts now",
       "step": "Step",
