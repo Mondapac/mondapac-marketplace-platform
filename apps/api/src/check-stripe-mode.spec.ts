@@ -1,6 +1,8 @@
 import type { LoggerService } from '@nestjs/common';
 import { ACCOUNT_TRIES, stripeModeAccepted } from './check-stripe-mode';
-import type { StripeServerMode } from './platform/persistence/database-probe';
+import type { DatabaseProbe } from './platform/persistence/database-probe';
+
+type StripeServerMode = NonNullable<Awaited<ReturnType<DatabaseProbe['stripeServerMode']>>>;
 
 const ACCOUNT = 'acct_PLATFORM0001';
 const KEY = 'rk_live_NEVERLOGGED0001';

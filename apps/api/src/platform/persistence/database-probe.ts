@@ -2,7 +2,7 @@ import { findRoleProblems, type LoginKind, type RoleProblem } from './database-r
 import type { PrismaRoot } from './prisma-root';
 
 /** Which mode of Stripe a database belongs to, and in live mode the platform's own account there. */
-export interface StripeServerMode {
+interface StripeServerMode {
   readonly mode: 'test' | 'live';
   readonly accountId: string | null;
 }
