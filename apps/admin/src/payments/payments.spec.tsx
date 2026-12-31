@@ -74,6 +74,28 @@ describe('connected account detail', () => {
     expect(items[1]).toContain('First bank account added');
   });
 
+  it('says when the check finds the account closed at Stripe', async () => {
+    const closedAt = '2026-12-31T00:00:00Z';
+    const gone = detail({ status: 'rejected', closedAt, closable: false });
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { outcome: 'checked', bankCompared: false, account: gone },
+    });
+    const access = { followUp: true, reports: true, close: true };
+    render(
+      wrap(
+        <AccountDetail
+          account={detail({ status: 'restricted', ready: false })}
+          csrfToken="c"
+          access={{ ...access, sellers: false, payouts: false, heldMoney: false }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText(/^Closed at Stripe on /)).toBeTruthy();
+  });
+
   it('checks the account now, shows what it read and says so', async () => {
     const ready = detail({ status: 'enabled', ready: true, requirementsDue: 0 });
     call.mockResolvedValue({

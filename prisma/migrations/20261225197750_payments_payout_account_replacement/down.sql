@@ -1,5 +1,7 @@
--- Reverses 20261225197610_payments_payout_account_replacement. Refused once an account was replaced:
--- the closed account and the waiting period of its successor are records.
+-- Reverses 20261225197750_payments_payout_account_replacement. Refused once an account was replaced:
+-- the closed account and the waiting period of its successor are records. An account that was closed and
+-- not yet replaced loses `closed_at` (its change row `closed` and its status stay; Check now finds it
+-- again), and a report loses the time of its notice before the pause ends.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

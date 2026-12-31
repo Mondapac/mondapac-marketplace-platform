@@ -68,6 +68,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     sellerId: string,
     kind: 'updated' | 'closed' | 'replaced' = 'updated',
     at: Temporal.Instant = NOW,
+    externalAccountHmac?: string,
   ) => {
     const before = await row(sellerId);
     const until = kind === 'closed' ? null : at.add({ hours: 24 });
@@ -79,6 +80,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
         {
           ...{ id, kind, detectedAt: at, coolingOffUntil: until },
           ...{ sourceEventId: nextRef('evt'), detectedBy: 'webhook' as const },
+          ...(externalAccountHmac === undefined ? {} : { externalAccountHmac }),
         },
         before.lastChangeId,
         until ?? before.coolingOffUntil,
@@ -243,6 +245,11 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     await expect(endPause(sellerId, (await row(sellerId)).coolingOffUntil!)).rejects.toThrow();
   });
 
+  const end = async (sellerId: string, closed: boolean) => {
+    const accountRef = (await row(sellerId)).accountRef!;
+    return value(market, () => accounts.markClosed(market, { sellerId, accountRef }, closed, NOW));
+  };
+
   it('closes an account once, keeps the later pause of a new change, and moves only the pause it read', async () => {
     const sellerId = await seller();
     await report(sellerId, await change(sellerId));
@@ -252,7 +259,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     expect(
       await value(market, () => accounts.movePause(market, sellerId, NOW, until.add(HOUR), NOW)),
     ).toBe(false);
-    const close = () => value(market, () => accounts.markClosed(market, sellerId, false, NOW));
+    const close = () => end(sellerId, false);
     expect(await close()).toBe('ended');
     expect(await close()).toBe('already');
     expect(await row(sellerId)).toMatchObject({
@@ -262,8 +269,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     expect(due.map((r) => r.sellerId)).not.toContain(sellerId);
   });
 
-  const markClosed = (sellerId: string) =>
-    value(market, () => accounts.markClosed(market, sellerId, true, NOW));
+  const markClosed = (sellerId: string) => end(sellerId, true);
   const replace = async (sellerId: string) => {
     const closed = await row(sellerId);
     return value(market, () => accounts.replaceClosed(market, closed, OWNER, NOW.add(HOUR)));
@@ -274,9 +280,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     const changeId = await change(sellerId);
     const before = await row(sellerId);
     expect(await replace(sellerId)).toBe(false);
-    expect(await value(market, () => accounts.markClosed(market, sellerId, false, NOW))).toBe(
-      'ended',
-    );
+    expect(await end(sellerId, false)).toBe('ended');
     expect(await markClosed(sellerId)).toBe('confirmed');
     expect(await markClosed(sellerId)).toBe('already');
     const id = (await report(sellerId, changeId))!;
@@ -310,7 +314,16 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
         [sellerId],
       ),
     ).rejects.toMatchObject({ code: RESTRICT });
-    await change(sellerId, 'replaced', NOW.add({ hours: 2 }));
+    // Not without the hash of that very bank account either.
+    await expect(change(sellerId, 'replaced', NOW.add({ hours: 2 }))).rejects.toThrow();
+    // A late word about the old account finds no row, and changes none.
+    expect(await value(market, () => accounts.lockByRef(market, ref, NOW))).toBeNull();
+    expect(
+      await value(market, () =>
+        accounts.markClosed(market, { sellerId, accountRef: ref }, true, NOW),
+      ),
+    ).toBe('already');
+    await change(sellerId, 'replaced', NOW.add({ hours: 2 }), `hmac-sha256:k1:${'a'.repeat(64)}`);
     expect(await row(sellerId)).toMatchObject({ firstBankPending: false, accountSeq: 2 });
   });
 

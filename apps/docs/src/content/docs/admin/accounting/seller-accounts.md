@@ -106,4 +106,4 @@ Lina writes that she gave Stripe her last document. Sara searches "Lina", opens 
 | "The payout account is not closed at Stripe yet. Close it on this page first. If you closed it in Stripe, use Check now." | Our copy may be old, or the account is still open | Use **Close account**, or **Check now** if it was closed in Stripe |
 | "There is still money in this account, or a payment on its way. Nothing was closed." | Stripe closes only an empty account | Look at the account in Stripe. Try again when it is empty |
 | "Stripe gave no clear answer." | Stripe did not answer, or the account may be closed all the same | Select **Check now**. If the account is still open, close it again |
-| "Stripe rejected this account. A reminder cannot fix that." | Stripe will not work with this account | Talk to the seller and to Stripe |
+| "This account was rejected or closed. A reminder cannot fix that. Open the account to see what to do." | Stripe will not work with this account, or it is closed | Open the account. If it is closed, the store owner can connect a new one. If not, talk to the seller and to Stripe |

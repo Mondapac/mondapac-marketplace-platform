@@ -5394,6 +5394,16 @@
     }
   },
   {
+    "action": "payments.connected-account.close-requested",
+    "targetType": "payments.connected-account",
+    "targetId": "id",
+    "actors": ["authenticated"],
+    "before": null,
+    "after": {
+      "accountNumber": "integer"
+    }
+  },
+  {
     "action": "payments.connected-account.closed",
     "targetType": "payments.connected-account",
     "targetId": "id",

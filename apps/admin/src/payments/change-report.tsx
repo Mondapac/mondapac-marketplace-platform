@@ -22,8 +22,15 @@ const PROBLEMS: Readonly<Record<string, string>> = {
 };
 
 /** The steps an admin may take on this change now; the server decides again. */
-export function stepsOf(change: ConnectedAccountChange, status: string): readonly Step[] {
+export function stepsOf(
+  change: ConnectedAccountChange,
+  account: Pick<ConnectedAccountDetail, 'status' | 'accountNumber' | 'createdAt'>,
+): readonly Step[] {
   const { report } = change;
+  // The account the change was made on is closed: the one of now, or an earlier one that was replaced.
+  const closed =
+    account.status === 'rejected' ||
+    (account.accountNumber > 1 && Date.parse(change.detectedAt) <= Date.parse(account.createdAt));
   // Support reports beside the panel's report: somebody else may hold the panel.
   const support = report?.channel === 'support' ? [] : (['report'] as const);
   if (report === null || report.state === 'settled') return support;
@@ -32,7 +39,7 @@ export function stepsOf(change: ConnectedAccountChange, status: string): readonl
     ...(report.state === 'withdrawn' && report.channel === 'seller-panel'
       ? (['owner-confirmed'] as const)
       : []),
-    ...(status === 'rejected' ? (['account-closed'] as const) : []),
+    ...(closed ? (['account-closed'] as const) : []),
   ];
 }
 
@@ -64,7 +71,7 @@ export function ChangeReport({
   const busy = useRef(false);
   const box = useRef<HTMLDivElement>(null);
   const { report } = change;
-  const steps = stepsOf(change, account.status);
+  const steps = stepsOf(change, account);
   const kind = t(`change.${known(change.kind, CHANGE_KINDS)}`);
 
   function close() {

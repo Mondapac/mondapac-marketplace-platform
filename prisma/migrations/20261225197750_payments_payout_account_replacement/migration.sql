@@ -1,4 +1,4 @@
--- A closed payout account and the one that replaces it (condition HP-3; docs/design/domain/payments.md 3.4, 4.16).
+-- A closed payout account and the one that replaces it (condition HP-3; docs/design/domain/payments.md 4.17).
 --   payments.connected_accounts: which account of the seller this is, when it was closed, and whether
 --     the first bank account of a replacement is still to be seen.
 --   payments.closed_connected_accounts: the closed accounts that were replaced; never used again.
@@ -94,10 +94,11 @@ BEGIN
     RAISE EXCEPTION 'payments.connected_accounts: an account changes only through a replacement'
       USING ERRCODE = 'restrict_violation';
   END IF;
-  -- The first bank account of a replacement is seen only together with its waiting period.
+  -- The first bank account of a replacement is seen only together with its hash and its waiting period.
   IF OLD."first_bank_pending" AND NOT NEW."first_bank_pending"
     AND (NEW."last_change_id" IS NOT DISTINCT FROM OLD."last_change_id"
-      OR NEW."cooling_off_until" IS NULL)
+      OR NEW."cooling_off_until" IS NULL
+      OR NEW."external_account_hmac" IS NULL)
   THEN
     RAISE EXCEPTION 'payments.connected_accounts: a replacement starts with a waiting period'
       USING ERRCODE = 'restrict_violation';

@@ -1,3 +1,4 @@
+import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
@@ -7,6 +8,8 @@ import { PAUSE_ENDING_NOTICE_HOURS } from '../domain/payout-account-report';
 import { noteReport } from './account-report-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
+
+const logger = new Logger('PayoutSchedules');
 
 /** Accounts looked at per run; the next run takes the rest. */
 export const SCHEDULE_BATCH = 25;
@@ -60,7 +63,6 @@ export async function syncPayoutSchedules(
   const market = context.market;
   const normal = deps.policy.normalPayoutSchedule(market);
   if (normal === null) return ok({ paused: 0, resumed: 0, problems: [] });
-  await notePausesEnding(deps, context);
   const due = await deps.unitOfWork.run<readonly ConnectedAccountRecord[], never>(
     market,
     async () =>
@@ -165,6 +167,17 @@ export async function syncPayoutSchedules(
     if (!stored.ok || !stored.value) continue;
     if (pause) paused += 1;
     else resumed += 1;
+  }
+  // After the schedules: a notice that fails must never keep a pause from Stripe.
+  try {
+    await notePausesEnding(deps, context);
+  } catch (error) {
+    logger.error({
+      msg: 'payments.pause-ending-notice-failed',
+      marketId: market.marketId,
+      correlationId: context.correlationId,
+      err: error,
+    });
   }
   return ok({ paused, resumed, problems });
 }

@@ -3,7 +3,7 @@ import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor } from '../../../platform/authz';
 import { PAYMENTS_CONNECTED_ACCOUNT_CLOSE } from '../contracts/permissions';
-import { ConnectedAccountClosed } from '../domain/audit';
+import { ConnectedAccountClosed, ConnectedAccountCloseRequested } from '../domain/audit';
 import { closedAtStripe, keepClosing, provesClosed } from './account-follow-up-flow';
 import type { AdminReportDependencies, AdminReportFailure } from './account-report-flow';
 import {
@@ -72,7 +72,16 @@ export async function closeConnectedAccount(
     if (!account.ok) return account;
     const subject = closeSubject(sellerId);
     const spent = await deps.stepUp.consume(context, PAYMENTS_CONNECTED_ACCOUNT_CLOSE.key, subject);
-    if (spent.ok) return account;
+    if (spent.ok) {
+      // Closing cannot be undone, so who asked is on record whatever happens after this.
+      await deps.audit.record(
+        context,
+        ConnectedAccountCloseRequested.entry(sellerId, {
+          after: { accountNumber: account.value.accountSeq },
+        }),
+      );
+      return account;
+    }
     const { error } = spent;
     return error.code === 'second-factor.required' ||
       error.code === 'second-factor.enrolment-required'

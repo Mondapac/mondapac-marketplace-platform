@@ -174,6 +174,15 @@ describe('a reported payout account change', () => {
     expect(steps()).toEqual(expected);
   });
 
+  it('settles a report about an earlier account that was closed and replaced', () => {
+    const now = detail(report());
+    mount({ ...now, accountNumber: 2, createdAt: now.changes[0]!.detectedAt });
+    expect(steps()).toContain('Settle: the account is closed');
+    cleanup();
+    mount({ ...now, accountNumber: 2, createdAt: '2020-01-01T00:00:00Z' });
+    expect(steps()).not.toContain('Settle: the account is closed');
+  });
+
   it('settles, and says that the hold in Payouts stays', async () => {
     call.mockResolvedValue({
       ok: true,

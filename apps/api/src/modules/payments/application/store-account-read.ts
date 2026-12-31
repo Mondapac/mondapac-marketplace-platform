@@ -61,7 +61,10 @@ export async function storeAccountRead(
     decision.kind === 'stamp' || decision.kind === 'restamp' || decision.kind === 'changed'
       ? decision.next
       : undefined;
-  if (decision.kind === 'key-missing' && row.externalAccountHmac !== null) {
+  if (
+    decision.kind === 'key-missing' &&
+    (row.externalAccountHmac !== null || row.firstBankPending)
+  ) {
     await alertHmacKeyMissing(deps, context, sellerId);
   }
   /** Records one change with its cooling-off and pause (and the new hash) in this unit. */
@@ -96,13 +99,12 @@ export async function storeAccountRead(
     }
     return recorded;
   };
-  /** The first bank account of an account that replaced a closed one is a change, never an onboarding. */
-  const firstBank =
-    row.firstBankPending &&
-    (snapshot.defaultExternalAccountId !== null ||
-      (snapshot.externalAccountCount ?? 0) > 0 ||
-      status === 'enabled' ||
-      (source.kind === 'webhook' && source.type === 'account.external_account.created'));
+  /**
+   * The first bank account of an account that replaced a closed one is a change, never an onboarding.
+   * Only with its hash: until this very bank account is on record nothing is paid out, so the next one
+   * can never pass for it.
+   */
+  const firstBank = row.firstBankPending && nextHmac !== undefined;
   let hmacWritten = false;
   if (applied && status === 'rejected' && row.status !== 'rejected') {
     // Stripe closed the account: the one change of this read, whatever event brought it.
@@ -199,7 +201,14 @@ export async function storeAccountLeft(
   closed: boolean,
   eventId: string | null,
 ): Promise<Result<undefined, { readonly code: 'conflict' }>> {
-  const marked = await deps.accounts.markClosed(context.market, row.sellerId, closed, at);
+  const { sellerId, accountRef } = row;
+  if (accountRef === null) return ok(undefined);
+  const marked = await deps.accounts.markClosed(
+    context.market,
+    { sellerId, accountRef },
+    closed,
+    at,
+  );
   if (marked !== 'ended') return ok(undefined);
   const change = {
     id: deps.ids.next<'PayoutChange'>(),

@@ -74,6 +74,16 @@ export interface ConnectedAccountStore {
   /** The account row by Stripe's id, or null. */
   findByRef(market: MarketContext, accountRef: string): Promise<ConnectedAccountRecord | null>;
 
+  /**
+   * Like {@link lockForTransfer}, by Stripe's id: null when no row holds this account now. What an event
+   * says of an account is stored under this lock, so a replacement cannot get in between.
+   */
+  lockByRef(
+    market: MarketContext,
+    accountRef: string,
+    at: Temporal.Instant,
+  ): Promise<ConnectedAccountRecord | null>;
+
   /** Stores the seller's row (status `not-started`, no Stripe id) once; false when it exists. */
   insert(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean>;
 
@@ -120,11 +130,11 @@ export interface ConnectedAccountStore {
   /**
    * The account is lost: `rejected` (final), nothing active. With `closed` Stripe has shut it for good
    * and it can be replaced. `ended`: the state ended now. `confirmed`: it had ended before, only the
-   * closing is new. `already`: nothing is new.
+   * closing is new. `already`: nothing is new, or the seller's row holds another account by now.
    */
   markClosed(
     market: MarketContext,
-    sellerId: string,
+    account: { readonly sellerId: string; readonly accountRef: string },
     closed: boolean,
     at: Temporal.Instant,
   ): Promise<'ended' | 'confirmed' | 'already'>;

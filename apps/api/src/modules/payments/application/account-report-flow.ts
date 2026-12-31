@@ -36,6 +36,7 @@ import {
   type PayoutAccountView,
 } from './connect-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
+import { isOfReplacedAccount } from '../domain/connected-account';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
 import type { PayoutAccountReport } from './ports/payout-account-report-store';
 
@@ -396,10 +397,14 @@ function resolutionProblem(
   report: PayoutAccountReport,
   account: ConnectedAccountRecord,
   resolution: ReportResolution,
+  detectedAt: Temporal.Instant,
 ): AdminReportFailure | null {
   if (report.resolvedAt !== null) return { code: 'payments.payout-account.report-settled' };
   if (resolution === 'account-closed') {
-    return account.status === 'rejected' ? null : { code: 'payments.payout-account.not-closed' };
+    // The account the change was made on: the one of now, or an earlier one that is closed for good.
+    return account.status === 'rejected' || isOfReplacedAccount(account, detectedAt)
+      ? null
+      : { code: 'payments.payout-account.not-closed' };
   }
   return report.channel === 'support' || report.withdrawnAt === null
     ? { code: 'payments.payout-account.report-not-withdrawn' }
@@ -430,8 +435,9 @@ export async function resolveReport(
     const account = await deps.accounts.lockForTransfer(market, sellerId, at);
     const reports = await reportsOf(deps, context, sellerId, changeId);
     const report = governingReport(reports);
-    if (account === null || report === null) return err(NOT_FOUND);
-    const problem = resolutionProblem(report, account, resolution);
+    const change = await deps.reports.changeOf(market, sellerId, changeId);
+    if (account === null || report === null || change === null) return err(NOT_FOUND);
+    const problem = resolutionProblem(report, account, resolution, change.detectedAt);
     if (problem !== null) return err(problem);
     const proven = await spendProof(deps, context, reportSubject(changeId, resolution));
     if (!proven.ok) return proven;

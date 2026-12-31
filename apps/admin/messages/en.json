@@ -16137,7 +16137,7 @@
         "reminded-today": "This seller was already reminded today. You can remind them again tomorrow.",
         "ready": "This account is ready. The seller has nothing to do.",
         "in-review": "Stripe is checking this account. The seller has nothing to do now.",
-        "rejected": "Stripe rejected this account. A reminder cannot fix that.",
+        "rejected": "This account was rejected or closed. A reminder cannot fix that. Open the account to see what to do.",
         "cooling-off": "The bank account changed. Payouts start again by themselves when the waiting period ends.",
         "seller-inactive": "This seller is not active, so no reminder goes out.",
         "seller-not-found": "This seller no longer exists.",
@@ -36399,9 +36399,7 @@
       "certificates-issuer-requests-issuerRequestId": {
         "title": "Issuer request",
         "about": "One seller's request to add an issuer, with the documents they sent.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Issuers",
@@ -36456,9 +36454,7 @@
       "certificates-types-typeId-policy": {
         "title": "Claim basis policy",
         "about": "Which basis applies to claims of this certificate type, by platform category and handling type.",
-        "good": [
-          "A change that eases a rule needs a second admin."
-        ],
+        "good": ["A change that eases a rule needs a second admin."],
         "related": [
           {
             "label": "Review queue",
@@ -36487,9 +36483,7 @@
       "price-holds": {
         "title": "Held prices",
         "about": "Price changes held back because they moved more than the allowed amount. Approve or reject each one.",
-        "good": [
-          "Search by the full record ID or Offer ID."
-        ],
+        "good": ["Search by the full record ID or Offer ID."],
         "related": [
           {
             "label": "Catalogue requests",
@@ -36528,9 +36522,7 @@
       "orders": {
         "title": "Orders",
         "about": "Every order in this Market. Open one to see its payment, delivery and notes.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Shipments",
@@ -36549,9 +36541,7 @@
       "orders-orderId": {
         "title": "Order",
         "about": "One order: what was bought from each seller, the payment, the delivery, refunds and internal notes.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Shipments",
@@ -36570,9 +36560,7 @@
       "orders-orderId-document": {
         "title": "Order confirmation",
         "about": "The order confirmation the buyer received, ready to print or save as PDF.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Shipments",
@@ -37128,9 +37116,7 @@
       "catalog-products-import": {
         "title": "Import products",
         "about": "Add many products to this Market's catalogue from one file.",
-        "good": [
-          "A check shows what each row would do before anything is written."
-        ],
+        "good": ["A check shows what each row would do before anything is written."],
         "related": [
           {
             "label": "Catalogue requests",
@@ -37210,9 +37196,7 @@
       "catalog-brands-duplicates": {
         "title": "Duplicate brands",
         "about": "Brand values that look like one brand. Merge them so products point to one, or mark them as different brands.",
-        "good": [
-          "Merge shows what changes before you confirm, and can be undone for 30 days."
-        ],
+        "good": ["Merge shows what changes before you confirm, and can be undone for 30 days."],
         "related": [
           {
             "label": "Brands",
@@ -37258,9 +37242,7 @@
       "catalog-business-activities": {
         "title": "Business activities",
         "about": "A business activity, such as Grocery or Butcher, decides which categories and platform products a seller can reach.",
-        "good": [
-          "Sellers choose their activities at sign-up."
-        ],
+        "good": ["Sellers choose their activities at sign-up."],
         "related": [
           {
             "label": "Categories",
@@ -37845,9 +37827,7 @@
       "content-blog": {
         "title": "Blog",
         "about": "Posts on the buyer site for this Market.",
-        "good": [
-          "A published post stays live while a new version is in review."
-        ],
+        "good": ["A published post stays live while a new version is in review."],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -37858,9 +37838,7 @@
       "content-blog-new": {
         "title": "New post",
         "about": "Choose the type and give the post a title. The draft opens in the editor.",
-        "good": [
-          "A published post stays live while a new version is in review."
-        ],
+        "good": ["A published post stays live while a new version is in review."],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -37871,9 +37849,7 @@
       "content-blog-postId": {
         "title": "Edit post",
         "about": "Write and edit a post. Send it for review when it is ready.",
-        "good": [
-          "A published post stays live while a new version is in review."
-        ],
+        "good": ["A published post stays live while a new version is in review."],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -37884,9 +37860,7 @@
       "content-blog-postId-review": {
         "title": "Review post",
         "about": "Read a post sent for review, then publish it or ask for changes.",
-        "good": [
-          "A published post stays live while a new version is in review."
-        ],
+        "good": ["A published post stays live while a new version is in review."],
         "related": [
           {
             "label": "Blog categories and tags",
@@ -37955,9 +37929,7 @@
       "settings-support": {
         "title": "Support contact",
         "about": "The address customers and sellers are told to write to when they need help.",
-        "good": [
-          "A change applies from now on."
-        ],
+        "good": ["A change applies from now on."],
         "related": []
       },
       "settings-service-areas": {
@@ -38092,9 +38064,7 @@
       "settings-fleets": {
         "title": "Delivery fleets",
         "about": "How the platform picks a fleet for every seller order, and how reliable each fleet is.",
-        "good": [
-          "Sellers never choose a method or a fleet."
-        ],
+        "good": ["Sellers never choose a method or a fleet."],
         "related": [
           {
             "label": "Delivery rules",
@@ -38486,9 +38456,7 @@
       "settings-ai": {
         "title": "Write with AI",
         "about": "Turn AI features on or off for this Market.",
-        "good": [
-          "Changes apply at once."
-        ],
+        "good": ["Changes apply at once."],
         "related": []
       },
       "settings-account-deletion": {
@@ -38520,17 +38488,13 @@
       "settings-ship-to-retention": {
         "title": "Order address retention",
         "about": "Permanently deletes the delivery address, phone and buyer note of orders completed at least the chosen number of months ago.",
-        "good": [
-          "Deleted addresses cannot be brought back."
-        ],
+        "good": ["Deleted addresses cannot be brought back."],
         "related": []
       },
       "account-profile": {
         "title": "My profile",
         "about": "Your name, time zone and language in this panel.",
-        "good": [
-          "Your time zone decides how dates and times show in your lists."
-        ],
+        "good": ["Your time zone decides how dates and times show in your lists."],
         "related": []
       },
       "account-security": {
@@ -39352,9 +39316,7 @@
       "t-certificates": {
         "page": "Certification",
         "about": "Everything about the certificates sellers show on their products: the certificates to review, who issues them and which kinds we accept.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "tabs": [
           {
             "label": "Review queue",
@@ -39414,9 +39376,7 @@
       "t-security": {
         "page": "Security",
         "about": "Alerts from the security rules, and who responds to them.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "tabs": [
           {
             "label": "Alerts",
@@ -39497,9 +39457,7 @@
           {
             "label": "Suggestions",
             "text": "Tags sellers asked for. Add one to the list, match it to an existing tag, or refuse it.",
-            "points": [
-              "The seller is emailed the answer."
-            ],
+            "points": ["The seller is emailed the answer."],
             "related": [
               {
                 "label": "Tags",
@@ -39512,9 +39470,7 @@
       "t-review": {
         "page": "Catalogue requests",
         "about": "Changes sellers sent that wait for a review before buyers see them.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Products",
@@ -39656,9 +39612,7 @@
       "t-invoices": {
         "page": "Invoices",
         "about": "Order confirmations and credit notes issued in this Market. These are not tax invoices.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Orders",
@@ -39850,9 +39804,7 @@
       "t-delivery-costs": {
         "page": "Deliveries",
         "about": "What each courier delivery earned or cost the platform, as a list and against the invoices couriers send.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Delivery cost analytics",
@@ -39899,9 +39851,7 @@
       "t-promotions-promotionId": {
         "page": "Promotion",
         "about": "What one promotion does, how often it was used, who paid for it and who changed it.",
-        "good": [
-          "Dates and times are in your time zone ({zone}). Change it in My profile."
-        ],
+        "good": ["Dates and times are in your time zone ({zone}). Change it in My profile."],
         "related": [
           {
             "label": "Promotions",
@@ -39934,9 +39884,7 @@
           {
             "label": "Credits",
             "text": "The store credit this promotion owes or has paid.",
-            "points": [
-              "Reserved waits for the wallet. Not paid says why."
-            ],
+            "points": ["Reserved waits for the wallet. Not paid says why."],
             "related": []
           },
           {
@@ -50155,6 +50103,7 @@
       "payments": {
         "connected-account": {
           "checked": "Checked a seller's payout account with Stripe",
+          "close-requested": "Asked Stripe to close a seller's payout account",
           "closed": "Closed a seller's payout account at Stripe",
           "replaced": "Connected a new payout account in place of a closed one"
         },

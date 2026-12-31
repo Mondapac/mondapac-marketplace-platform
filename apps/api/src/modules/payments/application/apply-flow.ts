@@ -11,6 +11,7 @@ import { kindOfEvent } from '../domain/stripe-event-list';
 import { isTransferEventType } from '../domain/transfer';
 import { ownCardPaymentOrder } from './card-intent';
 import { applyDisputeEvent } from './dispute-flow';
+import { provesClosed } from './account-follow-up-flow';
 import { storeAccountLeft, storeAccountRead } from './store-account-read';
 import { applyTransferEvent } from './transfer-events';
 import type { PaymentsDependencies } from './payments-dependencies';
@@ -84,13 +85,19 @@ async function applyAccountLeft(
   const read = await deps.connect.readAccount(event.objectId);
   if (!read.ok && read.error.code === 'payment.provider-unavailable') return 'retry';
   if (read.ok && statusOf(read.value, 'pending') === 'enabled') return 'retry';
+  // A refused read alone does not say why. Without proof the account ends, but cannot be replaced.
+  const closure = read.ok ? null : await deps.connect.closureOf(event.objectId);
+  if (closure !== null && !closure.ok && closure.error.code === 'payment.provider-unavailable') {
+    return 'retry';
+  }
   const stored = await deps.unitOfWork.run<EventOutcome, { readonly code: 'conflict' }>(
     market,
     async () => {
       // By the account's id only. Every Market's endpoint gets the event of every account.
-      const row = await deps.accounts.findByRef(market, event.objectId);
+      const row = await deps.accounts.lockByRef(market, event.objectId, at);
       if (row === null) return ok('other-market');
-      const left = await storeAccountLeft(deps, context, row, at, !read.ok, event.eventId);
+      const closed = closure?.ok === true && provesClosed(closure.value, market, row.sellerId);
+      const left = await storeAccountLeft(deps, context, row, at, closed, event.eventId);
       return left.ok ? ok('account-updated') : left;
     },
   );
@@ -121,7 +128,7 @@ async function applyAccountEvent(
   const stored = await deps.unitOfWork.run<boolean, { readonly code: 'conflict' }>(
     market,
     async () => {
-      let row = await deps.accounts.findByRef(market, snapshot.id);
+      let row = await deps.accounts.lockByRef(market, snapshot.id, readAt);
       if (row === null) {
         // A closed account that was replaced: whatever Stripe still says of it, the new one is untouched.
         if (await deps.accounts.isReplaced(market, snapshot.id)) return ok(false);

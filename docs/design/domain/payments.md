@@ -387,9 +387,9 @@ This section wins over 3.4, 4.6 and data 3.7 where they differ.
 - **Proof.** Stripe no longer shows a closed account through its v1 API and answers the same as for an account it never knew. `GET /v2/core/accounts/{id}`
   still answers with `closed: true`. Only that counts, for the account id on our own record: Stripe erases the metadata of an account when it
   closes it (tried in test mode, 2026-12-31) and refuses the read of an account that was never on this platform. Metadata that names another
-  seller or Market is refused. A refused v1 read alone proves nothing. The event `account.application.deauthorized` counts as closed when Stripe also refuses to show the account.
+  seller or Market is refused. A refused v1 read alone proves nothing. The event `account.application.deauthorized` ends the account when Stripe refuses to show it, and counts as closed only with the same proof.
 - **Close** (`payments.close-connected-account`): `payments.connected-account.view` and `.close`, and a two-step code for `<sellerId>:close`, spent before
-  Stripe is asked for anything. Refused with `payments.connected-account.balance-remaining` while any balance in any currency is not zero, in
+  Stripe is asked for anything, together with the audit row `close-requested`: who asked stays on record whatever happens next. Refused with `payments.connected-account.balance-remaining` while any balance in any currency is not zero, in
   our own read and by Stripe. After an unclear answer Stripe is asked again whether the account is closed. The change `closed`, the owner's
   mail, the audit row and the security event `payout-account-closed` are stored in one unit.
 - **Check now** finds an account that was closed elsewhere through the same proof.
@@ -397,9 +397,13 @@ This section wins over 3.4, 4.6 and data 3.7 where they differ.
   again with `account_seq + 1` and no Stripe id. Refused with `payments.payout-account.under-review` while any report is open. The waiting period,
   the pause and the history stay. The key of the create call carries the number, so it can never answer with the old account.
 - The first bank account of the new account is a change of kind `replaced`: waiting period, pause and mail, never `initial`
-  (`first_bank_pending`). Until it is seen, `instructTransfer` refuses. Stripe's second report of the same bank account adds nothing.
+  (`first_bank_pending`). Only a read that shows the bank account itself ends that, and stores its hash in the same unit: until then every change waits as
+  usual and `instructTransfer` refuses, so a second bank account can never pass for the first. Stripe's second report of the same bank account adds nothing.
 - The database refuses (trigger `connected_accounts_guard_replacement`): another Stripe id on a row, a closed account that opens again, a
-  replacement without the archive row or with an open report, a first bank account without a waiting period, and the use of an archived account.
+  replacement without the archive row or with an open report, a first bank account without its hash and a waiting period, and linking an archived account to a row.
+- What an event says of an account is stored under the lock of the row that holds this account (`lockByRef`), so a late event of the old account
+  never touches the new one.
+- A change of an earlier account can still be reported. Its report is settled as `account-closed`, because that account is closed.
 
 ## 5. Webhooks
 

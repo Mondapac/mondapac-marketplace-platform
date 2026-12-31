@@ -458,6 +458,16 @@ describe('"This wasn\'t me"', () => {
     expect(screen.getByText(/or contact Mondapac support/)).toBeTruthy();
   });
 
+  it('sends an owner who reports the same change again to support', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'payments.payout-account.already-reported' },
+    });
+    mount(changed({}));
+    enter(step(/^It was me/, 'Yes, it was me'), '123456');
+    expect(await screen.findByText(/contact Mondapac support/)).toBeTruthy();
+  });
+
   it('names a refusal in the code dialog and changes nothing', async () => {
     call.mockResolvedValue({
       ok: false,

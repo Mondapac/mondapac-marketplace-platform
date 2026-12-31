@@ -632,6 +632,9 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ) ?? null,
     );
   }
+  lockByRef(market: MarketContext, accountRef: string) {
+    return this.findByRef(market, accountRef);
+  }
   now: Temporal.Instant | null = null;
   insert(market: MarketContext, sellerId: string, at?: Temporal.Instant) {
     const key = this.key(market, sellerId);
@@ -733,10 +736,19 @@ export class MemoryAccountStore implements ConnectedAccountStore {
     this.changes.push({ ...change, market: market.marketId, sellerId });
     return Promise.resolve('recorded' as const);
   }
-  markClosed(market: MarketContext, sellerId: string, closed: boolean, at: Temporal.Instant) {
+  markClosed(
+    market: MarketContext,
+    { sellerId, accountRef }: { readonly sellerId: string; readonly accountRef: string },
+    closed: boolean,
+    at: Temporal.Instant,
+  ) {
     const row = this.rows.get(this.key(market, sellerId));
     const before = row?.status === 'rejected';
-    if (row === undefined || (before && (!closed || row.closedAt !== null))) {
+    if (
+      row === undefined ||
+      row.accountRef !== accountRef ||
+      (before && (!closed || row.closedAt !== null))
+    ) {
       return Promise.resolve('already' as const);
     }
     this.rows.set(this.key(market, sellerId), {

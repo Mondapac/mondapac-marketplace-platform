@@ -26,6 +26,14 @@ export const PayoutChangeRecorded = defineAuditAction({
   },
 });
 
+/** An admin asked Stripe to close a seller's account, with a code: kept before Stripe is asked. */
+export const ConnectedAccountCloseRequested = defineAuditAction({
+  action: 'payments.connected-account.close-requested',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
 /** An admin closed a seller's account at Stripe (condition HP-3). */
 export const ConnectedAccountClosed = defineAuditAction({
   action: 'payments.connected-account.closed',
@@ -223,6 +231,7 @@ export const CustomerDisputesExported = defineAuditAction({
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
   ConnectedAccountChecked,
+  ConnectedAccountCloseRequested,
   ConnectedAccountClosed,
   ConnectedAccountReplaced,
   PayoutAccountReminderRequested,

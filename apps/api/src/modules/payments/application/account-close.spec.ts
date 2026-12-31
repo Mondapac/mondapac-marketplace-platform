@@ -118,6 +118,7 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
       ]);
       expect(mails()).toBe(1);
       expect(audited()).toEqual([
+        'payments.connected-account.close-requested',
         'payments.payout-change.recorded',
         'payments.connected-account.closed',
       ]);
@@ -140,7 +141,8 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
       expect(await close()).toEqual(err({ code: 'payments.connected-account.balance-remaining' }));
       expect(h.connect.closes).toHaveLength(calls);
       expect(row()).toMatchObject({ status: 'enabled', closedAt: null });
-      expect(audited()).toEqual([]);
+      // Who asked is on record all the same.
+      expect(audited()).toEqual(['payments.connected-account.close-requested']);
     });
 
     it.each([
@@ -175,7 +177,10 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
       expect(h.connect.closes).toEqual([]);
       // The end of the account was announced when Stripe rejected it.
       expect(kinds()).toEqual([]);
-      expect(audited()).toEqual(['payments.connected-account.closed']);
+      expect(audited()).toEqual([
+        'payments.connected-account.close-requested',
+        'payments.connected-account.closed',
+      ]);
     });
 
     it('is a platform admin, about a seller with an account', async () => {
@@ -319,6 +324,66 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
       h.connect.readAnswer = newBank({ defaultExternalAccountId: 'ba_test_third' });
       await event('account.external_account.created');
       expect(kinds()).toEqual(['closed', 'replaced', 'added']);
+    });
+
+    it('takes no bank account for the first one while Stripe shows none', async () => {
+      await closed();
+      await connect();
+      const none = { externalAccountCount: 0, defaultExternalAccountId: null };
+      // Added and taken away again, and the two events arrive the wrong way round.
+      h.connect.readAnswer = newBank(none);
+      await event('account.external_account.deleted');
+      later(1);
+      await event('account.external_account.created');
+      expect(kinds()).toEqual(['closed', 'removed', 'added']);
+      expect(row()).toMatchObject({ firstBankPending: true, externalAccountHmac: null });
+      later(24 * 15);
+      expect(await h.useCases.instruct.execute(h.system, h.request())).toEqual(
+        ok({ kind: 'refused', code: 'payments.transfer.account-not-ready' }),
+      );
+      // The bank account that is there in the end waits as any first one does.
+      h.connect.readAnswer = newBank();
+      await event('account.updated');
+      await event('account.external_account.created');
+      expect(kinds()).toEqual(['closed', 'removed', 'added', 'replaced']);
+      expect(row().firstBankPending).toBe(false);
+      expect(await h.useCases.instruct.execute(h.system, h.request())).toEqual(
+        ok({ kind: 'refused', code: 'payments.transfer.cooling-off' }),
+      );
+    });
+
+    it('is not touched by a late event of the old account', async () => {
+      await closed();
+      await connect();
+      const before = row();
+      h.connect.readAnswer = REFUSED;
+      h.connect.closureAnswer = ok(closure(true));
+      expect(await event('account.application.deauthorized', ACCOUNT)).toBe('other-market');
+      expect(row()).toEqual(before);
+    });
+
+    it('is not needed to settle a late report about the old account', async () => {
+      await closed();
+      const old = h.accounts.changes.at(-1)!.id;
+      later(1);
+      await connect();
+      later(1);
+      h.connect.readAnswer = newBank();
+      await event('account.updated');
+      const young = h.accounts.changes.at(-1)!.id;
+      expect((await report(old)).ok).toBe(true);
+      expect((await report(young)).ok).toBe(true);
+      const settle = (changeId: string) => {
+        stepUp.give(PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE.key, `${changeId}:account-closed`);
+        return new ResolvePayoutAccountReport(h.gate, adminDeps()).execute(actor('admin'), {
+          sellerId: SELLER,
+          changeId,
+          resolution: 'account-closed',
+        });
+      };
+      expect((await settle(old)).ok).toBe(true);
+      // The new account is open, so a report about it is not settled this way.
+      expect(await settle(young)).toEqual(err({ code: 'payments.payout-account.not-closed' }));
     });
 
     it('gets no money before its bank account was seen, and nothing of the old account', async () => {

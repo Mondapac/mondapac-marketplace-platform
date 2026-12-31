@@ -84,6 +84,18 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
     return row === null ? null : record(row);
   }
 
+  async lockByRef(
+    market: MarketContext,
+    accountRef: string,
+    at: Temporal.Instant,
+  ): Promise<ConnectedAccountRecord | null> {
+    const locked = await this.prisma.tx(market).paymentsConnectedAccount.updateMany({
+      where: { marketId: market.marketId, accountRef },
+      data: { updatedAt: toDate(at) },
+    });
+    return locked.count === 1 ? this.findByRef(market, accountRef) : null;
+  }
+
   async insert(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean> {
     const created = await this.prisma.tx(market).paymentsConnectedAccount.createMany({
       data: [
@@ -221,12 +233,12 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
 
   async markClosed(
     market: MarketContext,
-    sellerId: string,
+    { sellerId, accountRef }: { readonly sellerId: string; readonly accountRef: string },
     closed: boolean,
     at: Temporal.Instant,
   ): Promise<'ended' | 'confirmed' | 'already'> {
     const accounts = this.prisma.tx(market).paymentsConnectedAccount;
-    const seller = { marketId: market.marketId, sellerId };
+    const seller = { marketId: market.marketId, sellerId, accountRef };
     const ended = {
       ...(closed ? { closedAt: toDate(at) } : {}),
       transfersActive: false,
