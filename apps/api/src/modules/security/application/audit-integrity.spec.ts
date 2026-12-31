@@ -170,7 +170,7 @@ describe.each([['AU'], ['ZZ']] as const)('the checks of the audit log in market 
     ]);
   });
 
-  it('refuses anybody who is not an admin acting as themselves', async () => {
+  it('refuses a session that does not belong to an admin', async () => {
     const seller = testAuthenticatedActor(market, {
       population: 'seller',
       accountId: ADMIN,

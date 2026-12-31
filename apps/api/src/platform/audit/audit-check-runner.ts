@@ -129,7 +129,14 @@ export class AuditCheckRunner {
       // No row for the result: the hourly check runs and logs all the same, then fails its job. A
       // request stays open and is looked at again in seconds, so it must not start a full check
       // each time.
-      if (request === null) await this.verifier.verify(context, kind);
+      if (request === null) {
+        const met: AuditFinding[] = [];
+        try {
+          await this.verifier.verify(context, kind, (finding) => met.push(finding));
+        } finally {
+          await this.record(context, null, met).catch(() => undefined);
+        }
+      }
       throw error;
     }
     if (begin.abandoned > 0) {
@@ -147,11 +154,11 @@ export class AuditCheckRunner {
     let report: VerifyReport | null = null;
     try {
       report = await this.verifier.verify(context, kind, (finding) => met.push(finding));
-      await this.record(context, run, report.findings);
+      await this.record(context, run.id, report.findings);
       await this.recordConditions(context, run, report);
     } catch (error) {
       // What the check met before it stopped is kept and alerted like the rest.
-      if (report === null) await this.record(context, run, met).catch(() => undefined);
+      if (report === null) await this.record(context, run.id, met).catch(() => undefined);
       await this.end(context, run, null, request).catch(() => undefined);
       throw error;
     }
@@ -164,7 +171,7 @@ export class AuditCheckRunner {
    */
   private async record(
     context: CallContext,
-    run: NewAuditCheckRun,
+    runId: string | null,
     found: readonly AuditFinding[],
   ): Promise<void> {
     const byCode = new Map<AuditAlertCode, AuditFinding[]>();
@@ -177,7 +184,7 @@ export class AuditCheckRunner {
     const refused: unknown[] = [];
     for (const [code, findings] of worstFirst) {
       try {
-        await this.recorder.see(context, code, findings, run.id);
+        await this.recorder.see(context, code, findings, runId);
       } catch (error) {
         refused.push(error);
         this.notRecorded(context, code, error);

@@ -68,15 +68,22 @@ describe.each(TEST_MARKETS)('the audit check when the database fails, in market 
   });
   afterEach(() => jest.restoreAllMocks());
 
-  it('checks and logs without a row for the result, then fails the job', async () => {
+  it('checks, logs and alerts without a row for the result, then fails the job', async () => {
     const s = setUp();
+    s.verify.mockImplementation((_context, _mode, onFinding) => {
+      (onFinding as (finding: unknown) => void)({ ...broken, marketId: code });
+      return Promise.resolve({} as VerifyReport);
+    });
     s.store.lastCompleteFull.mockImplementation(gone);
     s.store.begin.mockImplementation(gone);
 
     await expect(s.runner.scheduled(context)).rejects.toThrow('database gone');
 
     // Not known when the last full one was: the thorough one.
-    expect(s.verify).toHaveBeenCalledWith(context, 'full');
+    expect(s.verify).toHaveBeenCalledWith(context, 'full', expect.any(Function));
+    expect(
+      s.store.see.mock.calls.map(([, problem, , , runId]) => [String(problem), runId as unknown]),
+    ).toEqual([['audit.chain.broken', null]]);
     expect(s.store.finish).not.toHaveBeenCalled();
   });
 
