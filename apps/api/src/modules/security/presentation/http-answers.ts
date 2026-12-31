@@ -9,6 +9,7 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const SECURITY_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'security.alert-not-found': 404,
+  'security.audit-entry-not-found': 404,
   'security.conflict': 409,
   'security.alert-state': 409,
   'security.s1-resolver-only': 403,
@@ -62,4 +63,16 @@ export function refusal(
   }
   if (error.fields !== undefined) return fail(status, error.code, { fields: error.fields });
   return fail(status, error.code);
+}
+
+/** `page` and `pageSize` as numbers; anything else becomes -1, which the list refuses. */
+export function numbersOf(query: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = { ...query };
+  for (const key of ['page', 'pageSize']) {
+    const value = out[key];
+    if (value !== undefined) {
+      out[key] = typeof value === 'string' && /^[0-9]{1,6}$/.test(value) ? Number(value) : -1;
+    }
+  }
+  return out;
 }

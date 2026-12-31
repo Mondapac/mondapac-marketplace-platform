@@ -41,7 +41,7 @@ import { ViewOnCall } from '../application/use-cases/view-on-call.use-case';
 import { ViewSecurityAlert } from '../application/use-cases/view-security-alert.use-case';
 import { ViewSecuritySummary } from '../application/use-cases/view-security-summary.use-case';
 import { ALERT_EXPORT_COLUMNS, ALERT_LIST_VIEWS, ALERT_SORT_KEYS } from '../domain/alert-list';
-import { closedBody, fail, refusal } from './http-answers';
+import { closedBody, fail, numbersOf, refusal } from './http-answers';
 import {
   AcknowledgeAlertRequest,
   AlertDetailBody,
@@ -369,15 +369,4 @@ export class AdminSecurityController {
     if (!result.ok) throw refusal(result.error, context, this.#logger);
     return alertDetailBody(result.value);
   }
-}
-
-function numbersOf(query: Record<string, unknown>): Record<string, unknown> {
-  const out: Record<string, unknown> = { ...query };
-  for (const key of ['page', 'pageSize']) {
-    const value = out[key];
-    if (value !== undefined) {
-      out[key] = typeof value === 'string' && /^[0-9]{1,6}$/.test(value) ? Number(value) : -1;
-    }
-  }
-  return out;
 }

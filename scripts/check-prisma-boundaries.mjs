@@ -603,7 +603,10 @@ async function checkRawReads(root) {
             found.push(
               `${relative}:${lineOf(call)}: rawRead names "${id.text}", which is not in the list`,
             );
-          } else if (ids.get(id.text).owner !== owner) {
+          } else if (
+            // The platform's own statements are read by the audit reader alone (platform-audit.md 10).
+            ids.get(id.text).owner !== (relative.startsWith(AUDIT_FOLDER) ? 'platform' : owner)
+          ) {
             found.push(
               `${relative}:${lineOf(call)}: rawRead "${id.text}" belongs to module ` +
                 `"${ids.get(id.text).owner}"; call it from that module's infrastructure folder`,
