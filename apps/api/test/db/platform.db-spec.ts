@@ -442,6 +442,21 @@ describe('platform persistence (database integration)', () => {
       }
     });
 
+    it('gives the operator login the rights of the application and no more, and no process yet', async () => {
+      const url = new URL(testDatabaseUrl());
+      url.username = 'mondapac_operator_login';
+      url.password = 'mondapac_operator_login';
+      const operator = new Client({ connectionString: url.toString() });
+      await operator.connect();
+      try {
+        await expect(run(operator)).resolves.toEqual([
+          { code: 'role_membership', subject: 'mondapac_operator' },
+        ]);
+      } finally {
+        await operator.end();
+      }
+    });
+
     it('refuses the application login as the worker: it could not seal', async () => {
       await expect(run(sql, 'worker')).resolves.toEqual([
         { code: 'worker_group_missing', subject: 'mondapac_worker' },

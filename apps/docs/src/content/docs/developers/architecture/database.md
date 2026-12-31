@@ -24,7 +24,7 @@ There is one PostgreSQL 17 database. Every module has its own schema in it, and 
 
 The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one: also when the API has the worker's login, or the worker the API's. It also stops when it finds `MIGRATION_DATABASE_URL` or `WORKER_DATABASE_URL` in its environment, because no program may hold the rights of another.
 
-PostgreSQL ends every transaction of these logins after 40 seconds. A timed job may run longer: its lock switches the limit off for itself.
+PostgreSQL ends every transaction of these logins after 40 seconds. A timed job may run longer: its lock switches the limit off for itself. The limit guards against our own mistakes, such as a program that hangs. It does not stop an attacker, because every login may change it for its own connection. A row that such a connection adds too late is found by the check of the audit log.
 
 On your computer, `docker compose up -d` makes the roles. If your local database is older than the roles, delete it with `docker compose down -v` and start again. This deletes your local data. If only the rules of the roles changed, run `pnpm db:bootstrap` once, and then `pnpm db:migrate`. It is safe to run again.
 

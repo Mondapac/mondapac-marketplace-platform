@@ -50,6 +50,8 @@ pnpm db:bootstrap
 pnpm db:migrate
 ```
 
+An `.env` from before 31 December 2026 has no `WORKER_DATABASE_URL`: copy this line from `.env.example`, or the worker does not start. On Windows `scripts\dev-local.bat` does all of this for you, and in a codespace `bash .devcontainer/setup.sh`.
+
 Then start the API and the worker again. The worker has no automatic reload.
 
 ## Start with an empty database

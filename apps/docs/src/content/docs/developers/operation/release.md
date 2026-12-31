@@ -19,7 +19,7 @@ The commands are for the setup on [Production stack](/developers/operation/produ
 
 1. `main` is green in [CI](/developers/quality/ci/).
 2. Read "Before the release" in each pull request that is new since the last time. Write one list in the right order: database roles, migrations, settings, switches.
-3. Look for new variables in `.env.example` and prepare their values.
+3. Look for new variables in `.env.production.example` and `.env.example`, and write their values into `.env.production` on **both** computers. Without a required one, every `prod` command of the new version stops with "is missing a value". The release that gives the worker its own login needs `POSTGRES_WORKER_PASSWORD` and `POSTGRES_OPERATOR_PASSWORD`. Make each with `openssl rand -hex 24`. No two passwords may be the same.
 4. Choose a quiet hour, not the busiest one of the stores.
 5. Tell the team who does it and who watches.
 
@@ -60,7 +60,7 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
 
 4. **Bring the database roles up to date**, when a pull request on your list says so. The first one is the release that gives the worker its own login. Skip this step for the others.
 
-   Give every new password of `.env.production.example` a value in `.env.production`: `POSTGRES_WORKER_PASSWORD` and `POSTGRES_OPERATOR_PASSWORD`, each made with `openssl rand -hex 24`. Copy `docker-compose.prod.yml` and `scripts/db/bootstrap-staging.sh` to the server now. Then:
+   Look that the new passwords are in `.env.production` of the server. Copy `docker-compose.prod.yml` and `scripts/db/bootstrap-staging.sh` to the server now. Then:
 
    ```bash
    prod stop worker
@@ -70,7 +70,7 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
 
    The database starts again and is away for a few seconds. The worker stays off until step 6: emails and timed jobs wait, and nothing is lost. The last command ends with `COMMIT`; lines with `NOTICE` before it are normal. Running it again is safe, and it sets the passwords of the logins to those in `.env.production`.
 
-5. **Migrate.** Read the output to the end. If it says that database roles do not exist, nothing was changed: do step 4. If a migration fails, stop here. The old program goes on:
+5. **Migrate.** Read the output to the end. If it says that database roles do not exist, nothing was changed: do step 4. If a migration fails, stop here. The old API, the panels and the site go on. If you did step 4, the worker is off, so no emails, timed jobs or seals: follow "Go back" below to start the old one, and do not start the new one:
 
    ```bash
    prod run --rm migrate
@@ -98,15 +98,8 @@ The worker stops politely: it finishes what it has begun, for up to ten seconds.
 
 First ask whether you can turn the feature off instead. A switch is faster and safer than an old version.
 
-1. Put back all files of the old version, with the old `IMAGE_TAG` in them: `tar xzf before-<time>.tgz`. If you made a new secret or key since then, keep it. Then start the panels and the site first:
-
-   ```bash
-   prod up -d --no-build --no-deps admin seller web
-   prod up -d --no-build api worker
-   prod up -d --no-build --force-recreate proxy
-   ```
-
-   When the old version is from before the worker had its own login, its worker signs in as the API. Before you start it, give this login back what the worker needs:
+1. Keep a copy of the present `.env.production`. Then put back all files of the old version, with the old `IMAGE_TAG` in them: `tar xzf before-<time>.tgz`. If you made a new secret, password or key since then, write it into the old file again.
+2. Only when the old version is from **before the worker had its own login**: its worker signs in as the API. Give this login what the worker needs, before you start it:
 
    ```bash
    prod exec -T postgres psql -U postgres -d mondapac \
@@ -114,10 +107,23 @@ First ask whether you can turn the feature off instead. A switch is faster and s
      -c 'ALTER ROLE mondapac_api RESET transaction_timeout'
    ```
 
-   Before you go to the new version again, take it back, or the API refuses to start: the same command with `REVOKE INSERT … FROM mondapac_app` as its only line, and then step 4 above.
+   Until you are on the new version again, the API could write seals too. So do not stay here long. On the way to the new version, do this right after `prod stop worker` in step 4 of the release, or the new API refuses to start:
 
-2. **Leave the tables as they are.** They were made so that the old program can use them.
-3. Take a migration back only when it is the cause, and only the newest one first. Its `down.sql` can delete a column with everything in it. Two people decide this, and a backup comes first.
+   ```bash
+   prod exec -T postgres psql -U postgres -d mondapac \
+     -c 'REVOKE INSERT ON platform.audit_log_seal, platform.audit_chain_checkpoint FROM mondapac_app'
+   ```
+
+3. Start the panels and the site first:
+
+   ```bash
+   prod up -d --no-build --no-deps admin seller web
+   prod up -d --no-build api worker
+   prod up -d --no-build --force-recreate proxy
+   ```
+
+4. **Leave the tables as they are.** They were made so that the old program can use them.
+5. Take a migration back only when it is the cause, and only the newest one first. Its `down.sql` can delete a column with everything in it. Two people decide this, and a backup comes first.
 
 ## Example
 

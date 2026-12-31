@@ -15,6 +15,14 @@ set -eu
 : "${POSTGRES_OPERATOR_PASSWORD:?POSTGRES_OPERATOR_PASSWORD is required (the mondapac_operator_login login)}"
 : "${POSTGRES_MIGRATOR_PASSWORD:?POSTGRES_MIGRATOR_PASSWORD is required (the mondapac_migrator login)}"
 
+# With one password for two logins, a process that somebody took over could sign in as the other one.
+twice=$(printf '%s\n' "$POSTGRES_PASSWORD" "$POSTGRES_API_PASSWORD" "$POSTGRES_WORKER_PASSWORD" \
+  "$POSTGRES_OPERATOR_PASSWORD" "$POSTGRES_MIGRATOR_PASSWORD" | sort | uniq -d)
+if [ -n "$twice" ]; then
+  echo 'Two of the POSTGRES_*_PASSWORD values are the same. Give each database login its own.' >&2
+  exit 1
+fi
+
 psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" \
   -v app_password="$POSTGRES_API_PASSWORD" \
   -v worker_password="$POSTGRES_WORKER_PASSWORD" \
