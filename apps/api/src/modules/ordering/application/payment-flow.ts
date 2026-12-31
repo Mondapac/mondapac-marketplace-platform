@@ -1,12 +1,10 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, PendingEvent, Result } from '@mondapac/shared-kernel';
 import { isAcceptedCard } from '../domain/card-payment';
-import { paidByAnother } from '../domain/repeat-checkout';
 import {
   cancelOrder,
   cardDueOf,
   confirmOrder,
-  creditOf,
   type OrderState,
   type PaymentState,
 } from '../domain/order';
@@ -20,6 +18,7 @@ import {
   SellerOrderAccepted,
 } from '../domain/events';
 import type { OrderingDependencies } from './checkout-flow';
+import type { PaymentClaim } from './ports/order.repository';
 import { takeCredit } from './credit-payment-flow';
 import { acceptanceByStoreHours, type AcceptanceAtPayment } from './store-deadlines-flow';
 
@@ -38,7 +37,7 @@ export type ConfirmOutcome =
 const COMMIT_ATTEMPTS = 3;
 /** Tries to clear the ordered units from the cart when the cart changed at the same moment. */
 const CLEAR_ATTEMPTS = 3;
-/** An order with store credit is finished by the worker when it is not confirmed this long after. */
+/** The worker looks at an order's payment when nothing settled it this long after the last step. */
 export const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
 /**
  * The try at which an order whose store gives no acceptance deadline is given up (ADR-0064 decision
@@ -258,10 +257,9 @@ export async function confirmPayment(
         : null,
     undefined,
     async (o) => {
-      if (creditOf(o) > 0n) {
-        const at = deps.clock.now().add(FINISH_AFTER);
-        await deps.orders.scheduleCreditFinish(context.market, o.id, at);
-      }
+      // Stripe stops repeating an event some time: the worker finishes what stopped half way.
+      const at = deps.clock.now().add(FINISH_AFTER);
+      await deps.orders.schedulePaymentFinish(context.market, o.id, at);
       return o;
     },
   );
@@ -307,8 +305,8 @@ export interface HeldPayment extends Pick<AuthorisedPayment, 'captured' | 'attem
 
 /**
  * The steps of {@link confirmPayment} once the order is marked authorised by this PaymentIntent, or by
- * its credit alone. Every step has a key of the order, so the worker runs them again for an order
- * with store credit that stopped half way (`ordering.finish-credit-orders`).
+ * its credit alone. Every step has a key of the order, so the worker runs them again for an order that
+ * stopped half way (`ordering.finish-credit-orders`).
  */
 export async function completePayment(
   deps: OrderingDependencies,
@@ -322,7 +320,7 @@ export async function completePayment(
   // Money taken by an earlier try that stopped half way pays for the order only while it is still
   // here: an admin may have refunded it in Stripe since, days before the event is run again
   // (accounting 1.5). All of it back: the order ends, unpaid. A part of it, or a dispute: never
-  // confirmed; it is tried again until a person has settled the rest.
+  // confirmed; it is tried again until the bank has decided or a person has settled the rest.
   if (input.captured && input.paymentIntentId !== null) {
     const money = await deps.gateway.paymentIntentState(input.paymentIntentId);
     if (!money.ok) return RETRY;
@@ -347,11 +345,13 @@ export async function completePayment(
   }
   // The same cart already paid by another order of the customer while this one waited (a second
   // tab, the bank's check finished in the first): this one is voided, never captured, so the
-  // buyer is never charged twice (FE-20261128, Hassan M1). Read before the stock is committed; a
-  // read that fails is retried, never captured (fail closed).
-  const twin = await paidTwinOf(deps, context, authorised);
-  if (twin === undefined) return RETRY;
-  if (twin !== null) {
+  // buyer is never charged twice (FE-20261128, Hassan M1). Two payments of one cart that arrive at
+  // the same moment would both find nothing here, so the first one claims the cart and the other
+  // waits until that one is confirmed or let go. Before the stock is committed; a claim that fails
+  // is retried, never captured (fail closed).
+  const claim = await claimPayment(deps, context, authorised);
+  if (claim.kind === 'wait') return RETRY;
+  if (claim.kind === 'paid') {
     if (!(await voidMoney(deps, authorised, input.paymentIntentId))) return RETRY;
     const settled = await release(deps, context, authorised, 'superseded', 'voided', 'give-back');
     return settled.ok ? ok('voided') : settled;
@@ -514,22 +514,19 @@ export async function completePayment(
   return ok('confirmed');
 }
 
-/** The order {@link paidByAnother} finds, null for none, undefined when it cannot be read. */
-async function paidTwinOf(
+/** Claims the cart for this order's payment, in a unit of its own; `wait` when it cannot be asked. */
+async function claimPayment(
   deps: OrderingDependencies,
   context: CallContext,
   order: OrderState,
-): Promise<OrderState | null | undefined> {
+): Promise<PaymentClaim> {
   try {
-    const read = await deps.unitOfWork.run<OrderState | null, never>(
-      context.market,
-      async () => ok(await deps.orders.findPaidTwin(context.market, order)),
-      { readOnly: true },
+    const claimed = await deps.unitOfWork.run<PaymentClaim, never>(context.market, async () =>
+      ok(await deps.orders.claimPayment(context.market, order, deps.clock.now())),
     );
-    if (!read.ok) return undefined;
-    return read.value === null ? null : paidByAnother(order, [read.value]);
+    return claimed.ok ? claimed.value : { kind: 'wait' };
   } catch {
-    return undefined;
+    return { kind: 'wait' };
   }
 }
 

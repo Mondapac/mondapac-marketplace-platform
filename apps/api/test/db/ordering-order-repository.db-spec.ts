@@ -202,7 +202,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       return order;
     };
     const due = async (at: Temporal.Instant, target = market) =>
-      value(target, () => repository.findCreditToFinish(target, at, 50));
+      value(target, () => repository.findPaymentsToFinish(target, at, 50));
     const now = T0.add({ minutes: 10 });
 
     it('reads the credit, and queues the order for the worker until it is settled', async () => {
@@ -213,7 +213,7 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(found?.credit).toBe(1000n);
       expect(await mine(now)).toEqual([]);
 
-      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
+      await value(market, () => repository.schedulePaymentFinish(market, order.id, now));
       expect(await mine(now.subtract({ seconds: 1 }))).toEqual([]);
       expect(await mine(now, other)).toEqual([]);
       const waiting = { orderId: order.id, attempts: 0 };
@@ -221,7 +221,8 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
 
       // One of two runs at once gets it, and the version of the order stays.
       const next = now.add({ minutes: 5 });
-      const claim = () => value(market, () => repository.claimCreditFinish(market, waiting, next));
+      const claim = () =>
+        value(market, () => repository.claimPaymentFinish(market, waiting, next, 'authorised'));
       expect((await Promise.all([claim(), claim()])).sort()).toEqual([false, true]);
       expect(await mine(now)).toEqual([]);
       expect(await mine(next)).toEqual([{ orderId: order.id, attempts: 1 }]);
@@ -240,18 +241,60 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(await mine(next)).toEqual([]);
       expect(
         await value(market, () =>
-          repository.claimCreditFinish(market, { orderId: order.id, attempts: 1 }, next),
+          repository.claimPaymentFinish(
+            market,
+            { orderId: order.id, attempts: 1 },
+            next,
+            'authorised',
+          ),
         ),
       ).toBe(false);
     });
 
-    it('never queues an order without credit', async () => {
+    it('queues an order without credit too, and starts its tries again', async () => {
       const order = await authorised(0n);
-      await value(market, () => repository.scheduleCreditFinish(market, order.id, now));
-      expect((await due(now)).map((row) => row.orderId)).not.toContain(order.id);
+      await value(market, () => repository.schedulePaymentFinish(market, order.id, now));
+      const waiting = { orderId: order.id, attempts: 0 };
+      expect(await due(now)).toContainEqual(waiting);
+      await value(market, () => repository.claimPaymentFinish(market, waiting, now, 'authorised'));
+      expect(await due(now)).toContainEqual({ ...waiting, attempts: 1 });
+      await value(market, () => repository.schedulePaymentFinish(market, order.id, now));
+      expect(await due(now)).toContainEqual(waiting);
+      // Tries without a time to look at it make no sense.
       await expect(
-        sql.query('UPDATE ordering.orders SET credit_finish_at = now() WHERE id = $1', [order.id]),
+        sql.query(
+          'UPDATE ordering.orders SET credit_finish_at = NULL, credit_finish_attempts = 1 WHERE id = $1',
+          [order.id],
+        ),
       ).rejects.toMatchObject({ code: CHECK });
+    });
+
+    it('hands out the orders of which no payment event came, apart from the held ones', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      await value(market, () => repository.schedulePaymentFinish(market, order.id, now));
+      const mine = async (at = now, target = market) =>
+        (await value(target, () => repository.findPaymentsToConfirm(target, at, 50))).filter(
+          (row) => row.orderId === order.id,
+        );
+      // No PaymentIntent: there is nothing to ask Stripe about.
+      expect(await mine()).toEqual([]);
+      const paymentIntentId = `pi_${order.id.replaceAll('-', '')}`;
+      await value(market, () =>
+        repository.save(market, { ...order, stripePaymentIntentId: paymentIntentId }),
+      );
+      const waiting = { orderId: order.id, attempts: 0 };
+      expect(await mine()).toEqual([{ ...waiting, paymentIntentId }]);
+      expect(await mine(now.subtract({ seconds: 1 }))).toEqual([]);
+      expect(await mine(now, other)).toEqual([]);
+      expect((await due(now)).map((row) => row.orderId)).not.toContain(order.id);
+      const claim = (state: 'none' | 'authorised') =>
+        value(market, () =>
+          repository.claimPaymentFinish(market, waiting, now.add({ minutes: 5 }), state),
+        );
+      expect(await claim('authorised')).toBe(false);
+      expect((await Promise.all([claim('none'), claim('none')])).sort()).toEqual([false, true]);
+      expect(await mine()).toEqual([]);
     });
   });
 
@@ -532,6 +575,97 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
     await place({ ...twin, accountId: account, lines: sameUnits }, 1);
     expect((await find())?.id).toBe(twin.id);
     expect(await find(other)).toBeNull();
+  });
+
+  describe('claimPayment: one payment of a cart at a time', () => {
+    const held = async (account: Id<'Account'>, units?: OrderState) => {
+      const base = { ...newOrder(), accountId: account };
+      const order =
+        units === undefined
+          ? base
+          : {
+              ...base,
+              lines: base.lines.map((line, index) => {
+                const { offerId, variantId } = units.lines[index]!;
+                return { ...line, offerId, variantId };
+              }),
+            };
+      await value(market, () => repository.insert(market, order));
+      const paid = {
+        ...order,
+        paymentState: 'authorised' as const,
+        stripePaymentIntentId: `pi_${order.id.replaceAll('-', '')}`,
+      };
+      expect(await value(market, () => repository.save(market, paid))).toBe('saved');
+      return (await value(market, () => repository.findById(market, order.id)))!;
+    };
+    const claim = (order: OrderState) =>
+      value(market, () => repository.claimPayment(market, order, T0));
+
+    it('lets exactly one of two payments through when they are confirmed at the same moment', async () => {
+      for (let round = 0; round < 5; round += 1) {
+        const account = ids.next<'Account'>();
+        const first = await held(account);
+        const second = await held(account, first);
+        const kinds = (await Promise.all([claim(first), claim(second)])).map((c) => c.kind);
+        expect(kinds.sort()).toEqual(['claimed', 'wait']);
+      }
+    });
+
+    it('keeps the claim for its own order, and frees the cart when that order ends', async () => {
+      const account = ids.next<'Account'>();
+      const first = await held(account);
+      const second = await held(account, first);
+      const another = await held(account);
+      expect(await claim(first)).toEqual({ kind: 'claimed' });
+      expect(await claim(first)).toEqual({ kind: 'claimed' });
+      expect(await claim(second)).toEqual({ kind: 'wait' });
+      // Another cart of the same buyer waits for nobody.
+      expect(await claim(another)).toEqual({ kind: 'claimed' });
+      // The claim is no change of the order: the confirmation that follows still saves.
+      const stored = await value(market, () => repository.findById(market, first.id));
+      expect(stored!.version).toBe(first.version);
+
+      await value(market, () =>
+        repository.save(market, {
+          ...first,
+          status: 'cancelled',
+          cancelReason: 'payment-failed',
+          paymentState: 'voided',
+          cancelledAt: T0,
+        }),
+      );
+      expect(await claim(first)).toEqual({ kind: 'wait' });
+      expect(await claim(second)).toEqual({ kind: 'claimed' });
+    });
+
+    it('finds the order that paid once the first is confirmed', async () => {
+      const account = ids.next<'Account'>();
+      const first = await held(account);
+      const second = await held(account, first);
+      await claim(first);
+      await value(market, () =>
+        repository.save(market, {
+          ...first,
+          status: 'confirmed',
+          paymentState: 'captured',
+          confirmedAt: first.createdAt.add({ minutes: 1 }),
+        }),
+      );
+      const found = await claim(second);
+      expect(found.kind === 'paid' && found.by.id).toBe(first.id);
+    });
+
+    it('never claims an order without a payment', async () => {
+      const order = newOrder();
+      await value(market, () => repository.insert(market, order));
+      expect(await claim(order)).toEqual({ kind: 'wait' });
+      await expect(
+        sql.query('UPDATE ordering.orders SET payment_claimed_at = now() WHERE id = $1', [
+          order.id,
+        ]),
+      ).rejects.toMatchObject({ code: CHECK });
+    });
   });
 
   it("never shows another Market's order", async () => {

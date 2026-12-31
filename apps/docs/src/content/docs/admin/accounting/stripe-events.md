@@ -1,7 +1,7 @@
 ---
 title: Run a failed Stripe event again
 description: Find the messages from Stripe that Mondapac could not apply, correct the cause and run them again safely.
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 covers:
   - admin:/stripe-events
   - admin:/stripe-events/[eventId]
@@ -49,8 +49,8 @@ We do not repeat the old message. We read the state at Stripe now and do only wh
 | The card holds the money, but it was not taken yet | The buyer is charged and the order is confirmed. If the order cannot be confirmed, the hold is released and the order is cancelled |
 | The money was taken, and the order is not confirmed | The order is confirmed. The card is not charged again |
 | The order is already confirmed | Nothing |
-| All of the money was given back | The order is cancelled and its stock is free again |
-| A part was given back, or the payment is disputed | Nothing changes, and the event fails again. See below |
+| All of the money went back: you refunded it, or the buyer won a dispute about all of it | The order is cancelled and its stock is free again |
+| A part was given back, or there is a dispute that the bank has not decided or that we won | Nothing changes, and the event fails again. See below |
 | Stripe does not answer | Nothing is changed. Try again later |
 
 ## When a paid order cannot be finished
@@ -61,6 +61,14 @@ Sometimes the money was taken, but the order cannot be confirmed any more, for e
 2. Run the event again.
 
 The order is cancelled and its stock is free again. If you give back only a part, the event keeps failing, because we cannot tell what the buyer should get.
+
+## When nobody has to do anything
+
+- **An event never arrived.** Ten minutes after checkout we ask Stripe about the payment ourselves, and then again and again, less and less often. The order is confirmed or cancelled as Stripe says.
+- **An order is half finished.** We try to finish it by ourselves, also after its event has failed.
+- **A payment of an order that is not confirmed is disputed.** We wait for the bank. If the buyer wins, the order is cancelled within about six hours. If we win, give **all** of the money back in the Stripe Dashboard, and the order is cancelled as well.
+
+If an order still waits after many tries, admins get the notice **The payment of an order is not settled yet**. Open the order and look at its payment in the Stripe Dashboard.
 
 ## Events about a payout account
 

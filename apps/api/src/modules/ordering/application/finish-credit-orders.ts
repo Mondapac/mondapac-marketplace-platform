@@ -1,12 +1,13 @@
 import { Logger } from '@nestjs/common';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
+import type { UnconfirmedPayment } from '../contracts/ordering.facade';
 import { OrderPaymentStuck } from '../domain/events';
 import type { OrderState } from '../domain/order';
 import type { OrderingDependencies } from './checkout-flow';
 import { completePayment } from './payment-flow';
 import type { PaymentIntentState } from './ports/checkout-gateway';
-import type { CreditToFinish } from './ports/order.repository';
+import type { PaymentToConfirm, PaymentToFinish } from './ports/order.repository';
 
 const logger = new Logger('FinishCreditOrders');
 
@@ -15,6 +16,13 @@ export const FINISH_BATCH = 20;
 
 /** The runs without success after which the admins are told, once. */
 export const FINISH_ALERT_ATTEMPTS = 10;
+
+/**
+ * The same for an order of which no payment event came. Its fifteenth try is hours after checkout, long
+ * after the safety sweep ended every order whose buyer just left the bank's page, so the admins only
+ * hear of an order that nobody can settle.
+ */
+export const CONFIRM_ALERT_ATTEMPTS = 15;
 
 /** The wait between the first {@link FINISH_ALERT_ATTEMPTS} runs of an order. */
 const FIRST_WAIT_MINUTES = 5;
@@ -41,9 +49,10 @@ export interface CreditOrdersFinished {
 }
 
 /**
- * `ordering.finish-credit-orders`: finishes every order with store credit whose money is held
- * (by the card and the wallet, or by the wallet alone) but that was not confirmed ten minutes later. Its credit may be taken already, and Stripe may have
- * stopped repeating its event, so nobody else would finish it. It runs the very steps of the payment
+ * `ordering.finish-credit-orders`: finishes every order whose money is held (by the card, the wallet
+ * or both) but that was not confirmed ten minutes later. Its money may be taken already, and Stripe
+ * may have stopped repeating its event, so nobody else would finish it. The name is from the time it
+ * looked at orders with store credit only. It runs the very steps of the payment
  * event with the same keys. It never gives up by itself: the wait grows, and the admins get one
  * notice when the tenth run did not help.
  */
@@ -52,10 +61,10 @@ export async function finishCreditOrders(
   context: CallContext,
 ): Promise<Result<CreditOrdersFinished, never>> {
   const counts = { confirmed: 0, voided: 0, waiting: 0 };
-  const due = await deps.unitOfWork.run<readonly CreditToFinish[], never>(
+  const due = await deps.unitOfWork.run<readonly PaymentToFinish[], never>(
     context.market,
     async () =>
-      ok(await deps.orders.findCreditToFinish(context.market, deps.clock.now(), FINISH_BATCH)),
+      ok(await deps.orders.findPaymentsToFinish(context.market, deps.clock.now(), FINISH_BATCH)),
     { readOnly: true },
   );
   if (!due.ok) return due;
@@ -63,7 +72,7 @@ export async function finishCreditOrders(
     let outcome: 'confirmed' | 'voided' | 'waiting' = 'waiting';
     // One order that fails never keeps the ones behind it waiting.
     try {
-      const order = await claim(deps, context, waiting);
+      const order = await claimTry(deps, context, waiting, 'authorised', FINISH_ALERT_ATTEMPTS);
       if (order === null) continue;
       // Money the card already paid decides what a store without an acceptance deadline means. Credit
       // alone never does: it goes back whole when the order is cancelled.
@@ -97,16 +106,20 @@ export async function finishCreditOrders(
  * worker never repeats an order at once. The admins' notice is written with it when the tries
  * before were all in vain. Null when another run took it or it was settled meanwhile.
  */
-async function claim(
+async function claimTry(
   deps: OrderingDependencies,
   context: CallContext,
-  waiting: CreditToFinish,
+  waiting: PaymentToFinish,
+  paymentState: 'authorised' | 'none',
+  alertAfter: number,
 ): Promise<OrderState | null> {
   const claimed = await deps.unitOfWork.run<OrderState | null, never>(context.market, async () => {
     const now = deps.clock.now();
     const next = now.add(finishWait(waiting.attempts));
-    if (!(await deps.orders.claimCreditFinish(context.market, waiting, next))) return ok(null);
-    if (waiting.attempts === FINISH_ALERT_ATTEMPTS) {
+    if (!(await deps.orders.claimPaymentFinish(context.market, waiting, next, paymentState))) {
+      return ok(null);
+    }
+    if (waiting.attempts === alertAfter) {
       await deps.outbox.append(context, [
         OrderPaymentStuck.record({
           aggregateId: deps.ids.next(),
@@ -119,4 +132,29 @@ async function claim(
     return ok(await deps.orders.findById(context.market, waiting.orderId));
   });
   return claimed.ok ? claimed.value : null;
+}
+
+/**
+ * `ordering.claim-unconfirmed-payments`: the orders still waiting for their card payment ten minutes
+ * after checkout named its PaymentIntent, and then less and less often, for payments to ask Stripe about:
+ * the event of a payment can be lost. Each is taken for this caller alone.
+ */
+export async function claimUnconfirmedPayments(
+  deps: OrderingDependencies,
+  context: CallContext,
+): Promise<Result<readonly UnconfirmedPayment[], never>> {
+  const due = await deps.unitOfWork.run<readonly PaymentToConfirm[], never>(
+    context.market,
+    async () =>
+      ok(await deps.orders.findPaymentsToConfirm(context.market, deps.clock.now(), FINISH_BATCH)),
+    { readOnly: true },
+  );
+  if (!due.ok) return due;
+  const claimed: UnconfirmedPayment[] = [];
+  for (const waiting of due.value) {
+    const order = await claimTry(deps, context, waiting, 'none', CONFIRM_ALERT_ATTEMPTS);
+    if (order === null) continue;
+    claimed.push({ orderId: waiting.orderId, paymentIntentId: waiting.paymentIntentId });
+  }
+  return ok(claimed);
 }

@@ -3,6 +3,7 @@ import type { CancelPayment } from '../application/use-cases/cancel-payment.use-
 import type { MyDeliveredSellerOrders } from '../application/use-cases/my-delivered-seller-orders.use-case';
 import type { ComparablePaymentsQuery } from '../application/use-cases/comparable-payments.use-case';
 import type { CompareOrderContact } from '../application/use-cases/compare-order-contact.use-case';
+import type { ClaimUnconfirmedPayments } from '../application/use-cases/claim-unconfirmed-payments.use-case';
 import type { CapturedPaymentsQuery } from '../application/use-cases/captured-payments.use-case';
 import type { OrderPaymentRefQuery } from '../application/use-cases/order-payment-ref.use-case';
 import type { DeliveredPaidGoodsQuery } from '../application/use-cases/delivered-paid-goods.use-case';
@@ -77,6 +78,7 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     private readonly comparable: ComparablePaymentsQuery,
     private readonly placedIn: SellerOrdersPlacedIn,
     private readonly firstPaid: FirstPaidOrders,
+    private readonly unconfirmed: ClaimUnconfirmedPayments,
   ) {}
 
   async ownOrderStatuses(
@@ -181,6 +183,10 @@ export class OrderingFacadeImplementation implements OrderingFacade {
     request: { readonly orderId: string; readonly cause: 'expired' | 'payment-failed' },
   ) {
     return this.cancel.execute(context, request);
+  }
+
+  claimUnconfirmedPayments(context: CallContext) {
+    return this.unconfirmed.execute(context, {});
   }
 
   orderNotice(context: CallContext, orderId: string) {

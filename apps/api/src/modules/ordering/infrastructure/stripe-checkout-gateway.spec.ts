@@ -82,6 +82,7 @@ describe('StripeCheckoutGateway', () => {
       object: 'payment_intent',
       id: 'pi_test_1',
       status: 'succeeded',
+      currency: 'aud',
       amount_received: received,
       latest_charge: latest,
     });
@@ -90,7 +91,6 @@ describe('StripeCheckoutGateway', () => {
       ['all of it is still here', charge(), 'taken'],
       ['all of it was given back', charge({ amount_refunded: 1000 }), 'returned'],
       ['a part was given back', charge({ amount_refunded: 1 }), 'part-returned'],
-      ['the buyer disputes it', charge({ disputed: true }), 'part-returned'],
       [
         'it was disputed and given back',
         charge({ disputed: true, amount_refunded: 1000 }),
@@ -100,6 +100,93 @@ describe('StripeCheckoutGateway', () => {
       const { fetchFn } = fake(200, succeeded(latest));
       const gateway = new StripeCheckoutGateway(KEY, PMC, fetchFn);
       expect(await gateway.paymentIntentState('pi_test_1')).toEqual({ ok: true, value: state });
+    });
+
+    /** A disputed payment: the PaymentIntent, then the list of its disputes. */
+    const disputed = async (list: unknown, refunded = 0, status = 200) => {
+      const urls: string[] = [];
+      const gateway = new StripeCheckoutGateway(KEY, PMC, (url, { method }) => {
+        urls.push(`${method} ${url}`);
+        const intent = urls.length === 1;
+        const body = intent
+          ? succeeded(charge({ disputed: true, amount_refunded: refunded }))
+          : list;
+        return Promise.resolve({
+          status: intent ? 200 : status,
+          json: () => Promise.resolve(body),
+        });
+      });
+      return { state: await gateway.paymentIntentState('pi_test_1'), urls };
+    };
+    const dispute = (over: Record<string, unknown> = {}) => ({
+      object: 'dispute',
+      payment_intent: 'pi_test_1',
+      status: 'lost',
+      amount: 1000,
+      currency: 'aud',
+      ...over,
+    });
+    const listOf = (...data: unknown[]) => ({ object: 'list', has_more: false, data });
+
+    it.each([
+      ['the buyer won all of it', listOf(dispute()), 0, 'returned'],
+      [
+        'two lost disputes make all of it',
+        listOf(dispute({ amount: 400 }), dispute({ amount: 600 })),
+        0,
+        'returned',
+      ],
+      [
+        'a refund and a lost dispute make all of it',
+        listOf(dispute({ amount: 700 })),
+        300,
+        'returned',
+      ],
+      [
+        'one was won, a later one lost',
+        listOf(dispute({ status: 'won' }), dispute()),
+        0,
+        'returned',
+      ],
+      ['a part of it was lost', listOf(dispute({ amount: 999 })), 0, 'part-returned'],
+      [
+        'the bank has not decided',
+        listOf(dispute({ status: 'needs_response' })),
+        0,
+        'part-returned',
+      ],
+      [
+        'one is lost and one is open',
+        listOf(dispute(), dispute({ status: 'under_review' })),
+        0,
+        'part-returned',
+      ],
+      ['Stripe adds a status', listOf(dispute({ status: 'new_status' })), 0, 'part-returned'],
+      ['we won it', listOf(dispute({ status: 'won' })), 0, 'part-returned'],
+      ['the list is empty', listOf(), 0, 'part-returned'],
+      ['the list is cut off', { ...listOf(dispute()), has_more: true }, 0, 'part-returned'],
+      [
+        'it is of another payment',
+        listOf(dispute({ payment_intent: 'pi_other' })),
+        0,
+        'part-returned',
+      ],
+      ['it is in another currency', listOf(dispute({ currency: 'jpy' })), 0, 'part-returned'],
+      ['it has no amount', listOf(dispute({ amount: null })), 0, 'part-returned'],
+      ['the answer is no list', { object: 'dispute' }, 0, 'part-returned'],
+    ])('reads a disputed payment when %s', async (_label, list, refunded, state) => {
+      const { state: read, urls } = await disputed(list, refunded);
+      expect(read).toEqual({ ok: true, value: state });
+      expect(urls[1]).toBe(
+        'GET https://api.stripe.com/v1/disputes?payment_intent=pi_test_1&limit=100',
+      );
+    });
+
+    it('does not guess when the disputes cannot be read', async () => {
+      expect((await disputed({}, 0, 500)).state).toEqual({
+        ok: false,
+        error: { code: 'payment.provider-unavailable' },
+      });
     });
 
     it.each([

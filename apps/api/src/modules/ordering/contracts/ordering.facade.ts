@@ -14,6 +14,12 @@ import type { ContactMatches } from '../domain/contact-match';
 import type { RefundReason } from '../domain/refund';
 
 /** A payment the provider holds on a card, as the webhook receiver reports it. */
+/** An order whose PaymentIntent payments has to look at. */
+export interface UnconfirmedPayment {
+  readonly orderId: Id<'Order'>;
+  readonly paymentIntentId: string;
+}
+
 export interface AuthorisedPayment {
   readonly orderId: string;
   /**
@@ -548,6 +554,15 @@ export interface OrderingFacade {
     context: CallContext,
     request: { readonly orderId: string; readonly cause: 'expired' | 'payment-failed' },
   ): Promise<Result<'cancelled' | 'ignored', PaymentFailure>>;
+
+  /**
+   * The orders whose card payment nobody told us about, each taken for this caller alone (its next
+   * turn is set). Read the PaymentIntent from the provider and answer with `confirmPayment` or
+   * `cancelPayment`; do nothing while the buyer can still finish it. Rule `system`. Ids only.
+   */
+  claimUnconfirmedPayments(
+    context: CallContext,
+  ): Promise<Result<readonly UnconfirmedPayment[], AccessDenied>>;
 
   /**
    * The paid order behind an `ordering.order-paid.v1` event, for the order emails. Rule

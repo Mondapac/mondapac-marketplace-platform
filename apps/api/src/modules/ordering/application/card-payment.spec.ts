@@ -2056,6 +2056,13 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(orders.rows.get(first)).toMatchObject({ status: 'confirmed' });
     });
 
+    it('has the worker look at the payment ten minutes after its PaymentIntent is known', async () => {
+      const paid = await pay();
+      if (!paid.ok) throw new Error('pay failed');
+      const at = orders.creditFinish.get(paid.value.orderId)?.at;
+      expect(at?.toString()).toBe(clock.now().add({ minutes: 10 }).toString());
+    });
+
     it('retries, never captures, when the paid orders cannot be read at confirmation', async () => {
       const paid = await pay();
       if (!paid.ok) throw new Error('pay failed');

@@ -113,8 +113,9 @@ import {
 } from './use-cases/seller-view-order-documents.use-case';
 import { ComparablePaymentsQuery } from './use-cases/comparable-payments.use-case';
 import { CompareOrderContact } from './use-cases/compare-order-contact.use-case';
-import { finishWait } from './finish-credit-orders';
+import { CONFIRM_ALERT_ATTEMPTS, finishWait } from './finish-credit-orders';
 import { CheckoutSummaryOf } from './use-cases/checkout-summary.use-case';
+import { ClaimUnconfirmedPayments } from './use-cases/claim-unconfirmed-payments.use-case';
 import { FinishCreditOrders } from './use-cases/finish-credit-orders.use-case';
 import { SettleCancelledCredit } from './use-cases/settle-cancelled-credit.use-case';
 import { OrderPaymentRefQuery } from './use-cases/order-payment-ref.use-case';
@@ -1386,6 +1387,167 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
     });
   });
 
+  describe('two payments of one cart confirmed at the same moment', () => {
+    /** A second pending order of the same cart, as a second tab makes it. */
+    const twins = async () => {
+      const first = await placed();
+      const second: OrderState = {
+        ...first,
+        id: id<'Order'>(0x7001),
+        reference: fakeReference(7001),
+        stripePaymentIntentId: 'pi_test_2',
+        // Placed before the first is paid: the clock of these tests stands still.
+        createdAt: first.createdAt.subtract({ seconds: 1 }),
+      };
+      orders.rows.set(second.id, second);
+      return [first, second] as const;
+    };
+    const statusOf = (order: OrderState) => orders.rows.get(order.id)!.status;
+
+    it('takes the money of one only, and lets the other go when it is tried again', async () => {
+      const [first, second] = await twins();
+      const amount = first.total.amount;
+      // The second event is run while the first is half way: nothing of it is taken yet.
+      const commit = inventory.commitReservation.bind(inventory);
+      const during: unknown[] = [];
+      inventory.commitReservation = (async (context, request) => {
+        if (during.length === 0) during.push(await confirm(second.id, amount, 'pi_test_2'));
+        return commit(context, request);
+      }) as typeof inventory.commitReservation;
+      expect(await confirm(first.id, amount, 'pi_test_1')).toEqual(ok('confirmed'));
+      expect(during).toEqual([err({ code: 'ordering.try-again' })]);
+      expect(gateway.captured).toEqual([['pi_test_1', `capture-${first.id}`]]);
+      expect(gateway.voided).toEqual([]);
+
+      expect(await confirm(second.id, amount, 'pi_test_2')).toEqual(ok('voided'));
+      expect(orders.rows.get(second.id)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'superseded',
+      });
+      expect(gateway.captured).toHaveLength(1);
+      expect(gateway.voided.map(([intent]) => intent)).toEqual(['pi_test_2']);
+    });
+
+    it('waits while the first is half paid, and goes on when that one ends', async () => {
+      const [first, second] = await twins();
+      const amount = first.total.amount;
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      expect(await confirm(first.id, amount, 'pi_test_1')).toEqual(
+        err({ code: 'ordering.try-again' }),
+      );
+      gateway.captureFails = null;
+      expect(await confirm(second.id, amount, 'pi_test_2')).toEqual(
+        err({ code: 'ordering.try-again' }),
+      );
+      expect(gateway.captured).toEqual([]);
+      expect(statusOf(second)).toBe('pending-payment');
+
+      // The first one's money went back: it ends, and the second pays for the cart.
+      gateway.intentStates.set('pi_test_1', 'returned');
+      inventory.releaseCommitted = true;
+      const back = await new ConfirmPayment(gate, deps).execute(system, {
+        captured: true,
+        attempt: 2,
+        orderId: first.id,
+        paymentIntentId: 'pi_test_1',
+        amount: money(amount, currency),
+        card: { methodType: 'card', brand: 'visa' },
+      });
+      expect(back).toEqual(ok('voided'));
+      expect(await confirm(second.id, amount, 'pi_test_2')).toEqual(ok('confirmed'));
+      expect(gateway.captured.map(([intent]) => intent)).toEqual(['pi_test_2']);
+    });
+
+    it('takes no money when the cart cannot be claimed', async () => {
+      const order = await placed();
+      orders.claimPayment = () => Promise.reject(new Error('down'));
+      expect(await confirm(order.id, order.total.amount)).toEqual(
+        err({ code: 'ordering.try-again' }),
+      );
+      expect(gateway.captured).toEqual([]);
+      expect(inventory.calls).not.toContain('commit');
+    });
+  });
+
+  describe('a card order whose payment nobody settled', () => {
+    let ownClock: FixedClock;
+    beforeEach(() => {
+      ownClock = new FixedClock(T0);
+      deps = { ...deps, clock: ownClock };
+    });
+    const later = (duration: Temporal.DurationLike) =>
+      ownClock.advance(Temporal.Duration.from(duration));
+    const stuck = () => written.filter((e) => e.type === 'ordering.order-payment-stuck.v1');
+    const claim = async () => {
+      const claimed = await new ClaimUnconfirmedPayments(gate, deps).execute(system, {});
+      if (!claimed.ok) throw new Error('refused');
+      return claimed.value;
+    };
+
+    it('is finished by the worker, also without store credit', async () => {
+      const order = await placed();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, order.total.amount);
+      gateway.captureFails = null;
+      later({ minutes: 10 });
+      expect(await new FinishCreditOrders(gate, deps).execute(system, {})).toEqual(
+        ok({ confirmed: 1, voided: 0, waiting: 0 }),
+      );
+      expect(orders.rows.get(order.id)!.status).toBe('confirmed');
+      expect(gateway.captured).toHaveLength(1);
+    });
+
+    it('is ended by the worker once its lost dispute took the money back', async () => {
+      const order = await placed();
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, order.total.amount);
+      gateway.captureFails = { code: 'payment.provider-rejected' };
+      gateway.voidFails = { code: 'payment.provider-rejected' };
+      inventory.releaseCommitted = true;
+      const run = () => new FinishCreditOrders(gate, deps).execute(system, {});
+      gateway.intentStates.set('pi_test_1', 'part-returned');
+      later({ minutes: 10 });
+      expect(await run()).toEqual(ok({ confirmed: 0, voided: 0, waiting: 1 }));
+      gateway.intentStates.set('pi_test_1', 'returned');
+      later({ hours: 6 });
+      expect(await run()).toEqual(ok({ confirmed: 0, voided: 1, waiting: 0 }));
+      expect(orders.rows.get(order.id)).toMatchObject({
+        status: 'cancelled',
+        cancelReason: 'payment-failed',
+        paymentState: 'voided',
+      });
+    });
+
+    it('is handed out once per turn while no event came, and the admins hear of it once', async () => {
+      const order = { ...(await placed()), stripePaymentIntentId: 'pi_lost' };
+      orders.rows.set(order.id, order);
+      await orders.schedulePaymentFinish(market, order.id, T0.add({ minutes: 10 }));
+      expect(await claim()).toEqual([]);
+      later({ minutes: 10 });
+      const mine = [{ orderId: order.id, paymentIntentId: 'pi_lost' }];
+      for (let run = 0; run < CONFIRM_ALERT_ATTEMPTS; run += 1) {
+        expect(await claim()).toEqual(mine);
+        expect(await claim()).toEqual([]);
+        later({ hours: 6 });
+      }
+      expect(stuck()).toEqual([]);
+      expect(await claim()).toEqual(mine);
+      expect(stuck().map((e) => e.payload)).toEqual([{ orderId: order.id }]);
+      later({ hours: 6 });
+      expect(await claim()).toEqual(mine);
+      expect(stuck()).toHaveLength(1);
+    });
+
+    it('is not handed out any more once its money is held', async () => {
+      const order = await placed();
+      await orders.schedulePaymentFinish(market, order.id, T0);
+      gateway.captureFails = { code: 'payment.provider-unavailable' };
+      await confirm(order.id, order.total.amount);
+      later({ hours: 1 });
+      expect(await claim()).toEqual([]);
+    });
+  });
+
   describe('an order paid partly with store credit (marketing 3.1b)', () => {
     let wallet: FakeOrderWallet;
     let ownClock: FixedClock;
@@ -1645,10 +1807,10 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       await confirm(first.id, cardDue(first));
       wallet.down = false;
       later({ minutes: 10 });
-      const claim = orders.claimCreditFinish.bind(orders);
-      orders.claimCreditFinish = () => Promise.reject(new Error('refused'));
+      const claim = orders.claimPaymentFinish.bind(orders);
+      orders.claimPaymentFinish = () => Promise.reject(new Error('refused'));
       expect(await finish()).toEqual({ confirmed: 0, voided: 0, waiting: 1 });
-      orders.claimCreditFinish = claim;
+      orders.claimPaymentFinish = claim;
       expect((await finish()).confirmed).toBe(1);
     });
 
@@ -1675,7 +1837,8 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       const order = await placed();
       await confirm(order.id);
       expect(wallet.steps).toEqual([]);
-      expect(orders.creditFinish.size).toBe(0);
+      // The worker looks at it like at any order, not for its credit.
+      expect(orders.creditFinish.size).toBe(1);
       expect((await settleCancelled(order, customer)).ok).toBe(false);
       expect((await new FinishCreditOrders(gate, deps).execute(customer, {})).ok).toBe(false);
     });

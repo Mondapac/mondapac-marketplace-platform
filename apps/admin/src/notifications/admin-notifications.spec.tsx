@@ -1097,7 +1097,7 @@ describe('AdminNotifications wallet notice', () => {
     );
     mount();
     fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
-    const link = await screen.findByRole('link', { name: /order paid with store credit/ });
+    const link = await screen.findByRole('link', { name: /payment of an order is not settled/ });
     expect(link.getAttribute('href')).toBe(`/orders/${orderId}`);
   });
 });

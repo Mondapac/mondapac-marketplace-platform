@@ -884,6 +884,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'credit_finish_attempts',
         'next_accept_by',
         'oldest_pickup_ready_at',
+        'payment_claimed_at',
         'payment_state',
         'ship_to_ciphertext',
         'status',
