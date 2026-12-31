@@ -27,9 +27,12 @@ const ended = ({ running, lastBackupAt, lastDrillAt }: BackupStatus) =>
  */
 export function BackupStatusCard({
   initial,
+  zone,
   onRunEnded,
 }: {
   readonly initial: BackupStatus;
+  /** The admin's own time zone, as in the list below. */
+  readonly zone: string;
   readonly onRunEnded?: () => void;
 }) {
   const t = useTranslations('backups.status');
@@ -53,7 +56,8 @@ export function BackupStatusCard({
 
   const { state, running, problems } = status;
   const known = !failed && now - readAt < STALE_MS;
-  const exact = (at: number) => dateTime(at, { dateStyle: 'medium', timeStyle: 'short' });
+  const exact = (at: number) =>
+    dateTime(at, { dateStyle: 'medium', timeStyle: 'short', timeZone: zone });
   const stateText = state === 'off' ? t('off-title') : t(`state.${state}`);
   const when = (iso: string | null) =>
     iso === null ? (

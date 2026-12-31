@@ -57,7 +57,7 @@ const intl = (children: React.ReactNode) =>
     </NextIntlClientProvider>,
   );
 const status = (over: Partial<BackupStatus>) =>
-  intl(<BackupStatusCard initial={{ ...WELL, ...over }} />);
+  intl(<BackupStatusCard initial={{ ...WELL, ...over }} zone="Australia/Brisbane" />);
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -113,6 +113,21 @@ describe('the state of the backups', () => {
       call.mockReturnValue(new Promise(() => undefined));
       await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
       expect(screen.queryByText('All is well')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('says every time in the zone of the admin, not of the server', async () => {
+    vi.useFakeTimers({ now: Date.parse('2026-12-31T16:30:00Z') });
+    try {
+      status({ lastBackupAt: '2026-12-30T16:00:00Z' });
+      expect(screen.getByText('31 Dec 2026, 2:00 am')).toBeTruthy();
+      call.mockResolvedValueOnce({ ok: false, failure: { status: 503 } } as never);
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(
+        screen.getByText("Couldn't refresh. Showing the state as of 1 Jan 2027, 2:30 am."),
+      ).toBeTruthy();
     } finally {
       vi.useRealTimers();
     }

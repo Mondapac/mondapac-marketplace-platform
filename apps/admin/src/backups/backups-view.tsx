@@ -24,7 +24,11 @@ export function BackupsView({
       {status === null ? (
         <LoadError className="" message={t('status.unavailable')} retryLabel={tl('retry')} />
       ) : (
-        <BackupStatusCard initial={status} onRunEnded={() => setRunsEnded((n) => n + 1)} />
+        <BackupStatusCard
+          initial={status}
+          zone={list.zone}
+          onRunEnded={() => setRunsEnded((n) => n + 1)}
+        />
       )}
       <section className="flex flex-col gap-2">
         <h2 className="text-lg font-semibold text-fg">{t('runs.title')}</h2>
