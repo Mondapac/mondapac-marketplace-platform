@@ -1,6 +1,7 @@
 # ADR-0032: Audit-Chain Hardening (External Anchor) and Settle-Window Invariant
 
 **Status:** Accepted - 2026-10-08 (CTO; the owner is informed in the Phase 2 status report), on the reviews of Hassan (security-tester) and Mojtaba (database-designer) of `docs/design/domain/platform-audit.md`.
+**Amended:** 2026-12-31 (owner decision): one exception to the trigger of decision 1, for the online demo only; see "Amendment 2026-12-31".
 **Amends:** ADR-0015 decision 3 (adds one row to the table of deferred items).
 **Relates to:** ADR-0009 (V4, decisions 5 and 6), ADR-0015 decision 1, ADR-0016, ADR-0018, ADR-0023, ADR-0025, ADR-0029; `docs/design/domain/platform-audit.md` (7.2, 8); `docs/design/data/platform.md` 11.
 
@@ -22,3 +23,18 @@ The sealer seals rows in time order behind a settle window S (5 minutes). This i
 - Governance mode: an IAM permission can bypass it. Rejected.
 - An HMAC chain under a stack secret instead of an anchor: a compromised application holds the key. Rejected (platform-audit.md 6.2).
 - Seal order without a settle window (option B): backdated rows would be absorbed silently. Rejected (platform-audit.md 6.1).
+
+## Amendment 2026-12-31: the online demo
+The owner wants to show the platform to a few invited people before the hardening set of decision 1 exists. That meets the trigger ("reachable by anyone outside the dev team"). The owner decided on 2026-12-31 that this one environment may open without the set. A demo has no record worth forging, so a chain that its database owner could rewrite harms nobody, as long as the data stays invented.
+
+1. **Scope.** One environment: the online demo. Shared staging, a pilot with real sellers or buyers, and version 1 for the real start still need the whole set first (phases 1 to 3 of the audit log upgrade). The exception covers only the set of decision 1. Every other gate stays, ADR-0015 decision 2 included.
+2. **Conditions.** All of them hold before the demo opens and for as long as it is reachable:
+   - (a) **Display data only.** Sellers, buyers, orders, certificates and documents are invented. The only real personal data is the sign-in accounts of the staff who run the demo and the technical traces of a visit (address, session, logs).
+   - (b) **Test money only.** Stripe test keys. The API refuses a live key at boot (`STRIPE_SECRET_KEY` in `app-config.ts`) and on the Connections page; that refusal is not lifted for the demo.
+   - (c) **An access gate in front of the buyer site and both panels.** A visitor who registers or orders is real data. Closing public sign-up would also do, but only seller sign-up has a switch today: buyer sign-up by email has none. So the gate is the way until one exists. It stands in the proxy, before the apps. On the API name only the public pictures and the signed messages of outside services pass without it. Invited people use the accounts prepared for them and are told to enter nothing real.
+   - (d) **A named owner and an end date.** The project owner answers for the demo. Kazem opens and closes it, and Bagher checks these conditions before it opens. The opening day and the end day are written in the release record before it opens. The end day is at most 60 days after the opening; a later one needs a new owner decision.
+3. **End.** The exception ends at the earliest of the end day, the first real record (a real seller, buyer, order, document or payment), and a condition of 2 that no longer holds. The demo is then closed to visitors the same day. It does not become the real environment by having its data cleaned.
+4. **Wipe before the real start.** Audit, ledger and tax rows are append-only, so nothing is deleted row by row. The real start gets a new, empty database. The demo's database, its stored files and every backup, dump and snapshot of them are destroyed. Every secret the demo host held is replaced: database passwords, signing and session secrets, wrapping keys, and the keys of outside services. No demo account, session or audit chain is carried over. The wipe needs the owner's explicit word and is recorded with its date.
+5. **Accepted for the demo, not for the real start.** The api and the worker run on one host with the same environment and database login. Whoever has root on that host can read every secret there. If the anchor of decision 2 is switched on there, that includes both of its keys, the one that writes and the one that reads. An anchor on such a host is no proof against the people who run it. During the demo the audit log is a record, not evidence.
+
+QC refuses the opening of the demo while a condition of 2 is missing, and refuses the real start until 4 is done and the whole set of decision 1 is in place.

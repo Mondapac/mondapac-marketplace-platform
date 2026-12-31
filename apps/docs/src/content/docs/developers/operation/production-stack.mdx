@@ -132,6 +132,17 @@ The file is kept small. Before a setup serves real people, add:
 - <i class="i-lock"></i> a firewall of the provider that lets in only the ports 80 and 443
 - <i class="i-image"></i> the `photo-worker`, if the photo studio is used
 
+## An online demo
+
+A demo may open to invited people before the audit log is protected against the people who run the server. This is an exception for the demo only. The conditions are in `docs/adr/0032-audit-chain-hardening-and-settle-window.md`, part "Amendment 2026-12-31":
+
+- <i class="i-user"></i> Only invented sellers, buyers, orders and documents.
+- <i class="i-lock"></i> An access gate in the proxy, in front of the buyer site and both panels. The staging file has none yet. Closing the sign-up is not enough, because the buyer sign-up has no switch.
+- <i class="i-shield-check"></i> Stripe test keys. The API refuses live keys.
+- <i class="i-clock"></i> An end day, written down before the demo opens, at most 60 days later.
+
+The real start then gets a new, empty database and new secrets. The demo's database, files and backups are destroyed.
+
 ## How many of each
 
 - **api**: as many as you need. They share nothing but the database.
