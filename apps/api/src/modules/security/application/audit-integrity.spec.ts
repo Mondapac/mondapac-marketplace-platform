@@ -8,6 +8,7 @@ import {
 } from '@mondapac/shared-kernel/testing';
 import { FakeUnitOfWork } from '../../../../test/support/pricing-fakes';
 import { TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS } from '../../../../test/support/test-config';
+import { LAG_ALERT_AFTER } from '../../../platform/audit/audit-chain-policy';
 import type { AuditCheckReading, AuditCheckRunView } from '../../../platform/audit/audit-checks';
 import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
@@ -16,6 +17,7 @@ import {
   auditIntegrityState,
   auditOutsideCopyState,
   auditSealingState,
+  SEALING_LATE_AFTER,
 } from '../domain/audit-integrity';
 import { requestAuditCheck, type AuditIntegrityDependencies } from './audit-integrity-flow';
 import { RequestAuditCheck } from './use-cases/request-audit-check.use-case';
@@ -107,6 +109,10 @@ describe('the state of the audit check', () => {
 });
 
 describe('the sealing beside it, read from the rows themselves', () => {
+  it('is late as soon as the sealer says so', () => {
+    expect(SEALING_LATE_AFTER.toString()).toBe(LAG_ALERT_AFTER.toString());
+  });
+
   const sealing = (waitingMinutes: number | null, sealed = true) => ({
     lastSealedAt: sealed ? NOW : null,
     waiting: waitingMinutes === null ? 0 : 3,

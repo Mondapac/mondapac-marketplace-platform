@@ -11,8 +11,8 @@ import {
   AUDIT_CHECK_STARTED_BY,
   AUDIT_CHECK_VIEWS,
   AUDIT_FINDING_SEVERITIES,
-  AUDIT_FINDING_TYPES,
 } from '../domain/audit-check-list';
+import { AUDIT_FINDING_TYPES } from '../../../platform/audit/audit-finding-policy';
 import { isWhen } from './audit-log-saved-filter-list';
 
 // The saved filters of the list of checks (CLAUDE.md rule 14), through the generic routes of `lists`.

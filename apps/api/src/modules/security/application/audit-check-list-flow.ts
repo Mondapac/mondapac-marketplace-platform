@@ -40,15 +40,17 @@ import {
   AUDIT_CHECK_STARTED_BY,
   AUDIT_CHECK_VIEWS,
   AUDIT_FINDING_SEVERITIES,
-  AUDIT_FINDING_TYPES,
   auditCheckResult,
   deadBefore,
-  findingCodes,
-  findingTypeOf,
   UNFINISHED_STATES,
   type AuditCheckExportColumn,
   type AuditCheckResult,
 } from '../domain/audit-check-list';
+import {
+  AUDIT_FINDING_TYPES,
+  findingCodes,
+  findingTypeOf,
+} from '../../../platform/audit/audit-finding-policy';
 import type { AuditIntegrityDependencies } from './audit-integrity-flow';
 import { parseIds, stepUpFailure, type AuditLogExportFailure } from './audit-log-export-flow';
 import type { AdminNames } from './ports/admin-names';

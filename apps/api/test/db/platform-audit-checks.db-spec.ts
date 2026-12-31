@@ -687,7 +687,7 @@ describe('the results of the audit check', () => {
         expect(mismatch).toMatchObject({
           chainSeq: 3n,
           open: false,
-          alertEventId: expect.any(String),
+          alertEventId: expect.any(String) as unknown,
         });
         expect(mismatch.firstRunId).toBe((await list()).rows[5]!.id);
         await expect(read(2)).resolves.toMatchObject({ total: 4, findings: { length: 2 } });
@@ -725,7 +725,7 @@ describe('the results of the audit check', () => {
         };
         await expect(reading()).resolves.toMatchObject({
           outsideCopy: { state: 'not-set-up', lastComparedAt: null },
-          sealing: { waiting: expect.any(Number) },
+          sealing: { waiting: expect.any(Number) as unknown },
           lastCompleteFull: { anchors: 'not-set-up' },
           foundByCheck: true,
         });

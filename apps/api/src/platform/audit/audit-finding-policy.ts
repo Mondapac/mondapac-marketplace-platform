@@ -112,3 +112,27 @@ export const RUN_ABANDONED_AFTER = Temporal.Duration.from({ minutes: 15 });
 
 /** A requested check at most this often, by the API when it is asked and by the worker again. */
 export const REQUESTED_CHECK_EVERY = Temporal.Duration.from({ hours: 1 });
+
+const RULES = Object.entries(AUDIT_FINDING_RULES) as [
+  AuditAlertCode,
+  (typeof AUDIT_FINDING_RULES)[AuditAlertCode],
+][];
+
+/** The kinds of finding as the API names them: the codes of the security event. */
+export const AUDIT_FINDING_TYPES: readonly string[] = RULES.map(([, { event }]) => event);
+
+/** What the API calls a stored code; `unknown` for one that this build does not know. */
+export const findingTypeOf = (code: string): string =>
+  RULES.find(([known]) => known === code)?.[1].event ?? 'unknown';
+
+/** The stored codes of a kind of finding and a severity; null when neither is asked for. */
+export function findingCodes(
+  type: string | null,
+  severity: AuditFindingSeverity | null,
+): readonly AuditAlertCode[] | null {
+  if (type === null && severity === null) return null;
+  return RULES.filter(
+    ([, rule]) =>
+      (type === null || rule.event === type) && (severity === null || rule.severity === severity),
+  ).map(([code]) => code);
+}

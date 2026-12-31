@@ -273,7 +273,5 @@ function Lines({ first, second }: { readonly first: string; readonly second: str
 function duration(from: string, to: string, locale: string): string {
   const seconds = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 1000));
   const [value, unit] = seconds < 90 ? [seconds, 'second'] : [Math.round(seconds / 60), 'minute'];
-  return numberFormat(locale, { style: 'unit', unit: unit as string, unitDisplay: 'long' }).format(
-    value as number,
-  );
+  return numberFormat(locale, { style: 'unit', unit: unit, unitDisplay: 'long' }).format(value);
 }

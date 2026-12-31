@@ -1,9 +1,4 @@
 import { Temporal } from '@mondapac/shared-kernel';
-import { LAG_ALERT_AFTER } from '../../../platform/audit/audit-chain-policy';
-import type {
-  AuditOutsideCopyReading,
-  AuditSealingReading,
-} from '../../../platform/audit/audit-checks';
 
 /**
  * What the last checks of the audit log say, worst first: `findings` something is open; `never` no
@@ -75,6 +70,9 @@ export function auditIntegrityState(
 export const AUDIT_SEALING_STATES = ['stopped', 'behind', 'never', 'up-to-date'] as const;
 export type AuditSealingState = (typeof AUDIT_SEALING_STATES)[number];
 
+/** The same time as the sealer's own alarm (LAG_ALERT_AFTER). */
+export const SEALING_LATE_AFTER = Temporal.Duration.from({ minutes: 15 });
+
 const STOPPED = [
   'audit.chain.broken',
   'audit.seal.stalled',
@@ -84,7 +82,10 @@ const STOPPED = [
 ];
 
 export function auditSealingState(
-  sealing: AuditSealingReading,
+  sealing: {
+    readonly lastSealedAt: Temporal.Instant | null;
+    readonly oldestWaitingAt: Temporal.Instant | null;
+  },
   openCodes: readonly string[],
   now: Temporal.Instant,
 ): AuditSealingState {
@@ -92,7 +93,7 @@ export function auditSealingState(
   const { oldestWaitingAt, lastSealedAt } = sealing;
   const late =
     oldestWaitingAt !== null &&
-    Temporal.Instant.compare(oldestWaitingAt.add(LAG_ALERT_AFTER), now) < 0;
+    Temporal.Instant.compare(oldestWaitingAt.add(SEALING_LATE_AFTER), now) < 0;
   if (late || openCodes.includes('audit.seal.lagging')) return 'behind';
   return lastSealedAt === null ? 'never' : 'up-to-date';
 }
@@ -115,7 +116,7 @@ export const AUDIT_OUTSIDE_COPY_STATES = [
 export type AuditOutsideCopyState = (typeof AUDIT_OUTSIDE_COPY_STATES)[number];
 
 export function auditOutsideCopyState(
-  copy: AuditOutsideCopyReading,
+  copy: { readonly state: string | null; readonly lastComparedAt: Temporal.Instant | null },
   openCodes: readonly string[],
   now: Temporal.Instant,
 ): AuditOutsideCopyState {
