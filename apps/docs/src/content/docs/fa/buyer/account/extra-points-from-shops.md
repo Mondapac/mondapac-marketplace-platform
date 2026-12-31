@@ -4,7 +4,7 @@ description: بعضی فروشگاه‌ها برای محصول‌هایشان �
 english: '9e6b39b033c2'
 offByDefault:
   switch: امتیاز اضافه از فروشگاه‌ها (Extra points from shops)
-  where: loyalty.shopPoints.enabled در config/markets/AU.json، همراه با روشن بودن برنامهٔ امتیازها؛ همچنین در کد (ShopPointsGate) منتظر جواب‌های مشاور مالیاتی است
+  where: loyalty.shopPoints.enabled در config/markets/AU.json، همراه با روشن بودن برنامهٔ امتیاز؛ همچنین در کد (ShopPointsGate) منتظر جواب‌های مشاور مالیاتی است
   before:
     - مشاور مالیاتی گفته باشد فروشگاه برای این هزینه چه سندی می‌گیرد
     - فهرست «Before the gate opens» در docs/modules/loyalty/notes.md انجام شده باشد

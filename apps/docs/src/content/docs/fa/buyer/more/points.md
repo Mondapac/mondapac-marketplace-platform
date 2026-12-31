@@ -5,7 +5,7 @@ english: '17fbb95429d6'
 sidebar:
   order: 4
 offByDefault:
-  switch: برنامهٔ امتیازها (Points program)
+  switch: برنامهٔ امتیاز (Points program)
   where: loyalty.enabled در config/markets/AU.json
   before:
     - جواب مشاور مالیاتی دربارهٔ هدیه و اعتبار در پنل مدیریت ثبت شده باشد

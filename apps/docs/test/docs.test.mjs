@@ -463,6 +463,10 @@ test('amounts keep their order on a page that reads from right to left', () => {
       `<p title="$9">از ${framed('$1,250.50')}، با ${framed('15%')} یا ${framed('482 913')}.</p><code>$7</code>`,
     ),
   );
+  for (const piece of ['/club', 'MP-7K3D-9QXA', '(Pickup code)'])
+    assert.equal(keepNumbers(rtl(`<p>از ${piece} است</p>`)), rtl(`<p>از ${framed(piece)} است</p>`));
+  for (const plain of ['config/markets/AU.json', 'BAS', '(حدود 5)'])
+    assert.equal(keepNumbers(rtl(plain)), rtl(plain));
   assert.equal(keepNumbers('<main dir="ltr"><p>$5</p></main>'), '<main dir="ltr"><p>$5</p></main>');
 });
 

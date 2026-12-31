@@ -6,7 +6,7 @@ sidebar:
   order: 7
 offByDefault:
   switch: دستیار خرید
-  where: پنل مدیریت، تنظیمات، دستیار خرید، و گفتگوی دستیار خریدار (Buyer assistant chat) در AI Gateway
+  where: پنل مدیریت، تنظیمات، دستیار خرید، و گفتگوی دستیار خریدار (Buyer assistant chat) در درگاه هوش مصنوعی (AI Gateway)
   before:
     - مدلی ارزیابی خود را گذرانده و انتخاب شده باشد
     - سیاست حریم خصوصی از دستیار نام ببرد

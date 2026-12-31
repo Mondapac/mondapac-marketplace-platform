@@ -4,7 +4,7 @@ description: شرایط استفادهٔ تازه را چطور به شما خب
 english: '045a4dedcc6b'
 offByDefault:
   switch: ایمیل شرایط استفادهٔ تازه
-  where: 'پنل مدیریت، تنظیمات، قوانین: خبر دادن شرایط استفادهٔ تازه به خریداران (Tell buyers about new Terms of use)'
+  where: 'پنل مدیریت، تنظیمات، قاعده‌ها: خبر دادن نسخهٔ تازهٔ «شرایط استفاده» به خریدارها (Tell buyers about new Terms of use)'
   before:
     - Mondapac متن ایمیل را تأیید کرده باشد
     - پلتفرم ایمیل واقعی بفرستد

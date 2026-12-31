@@ -1,7 +1,15 @@
 // In a sentence that reads from right to left the browser turns "$18" into "18$" and "482 913" into
 // "913 482". Each amount, share and grouped code of such a page gets a frame that keeps its order.
+// So does an address ("/club"), and a code ("MP-7K3D-9QXA") or a short English name in brackets, which
+// must not break over two lines.
 
-const NUMBERS = /(?<![\w$.])(?:\$\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?%|\d{3} \d{3})(?!\w)/g;
+const PIECES = [
+  /(?<![\w$.])(?:\$\d[\d,]*(?:\.\d+)?|\d+(?:\.\d+)?%|\d{3} \d{3})(?!\w)/,
+  /(?<![\w/.])\/[a-z][\w/-]*/,
+  /\b(?=[A-Z-]*\d)[A-Z\d]+(?:-[A-Z\d]+)+\b/,
+  /\([A-Za-z][\w' -]{0,18}\)/,
+];
+const NUMBERS = new RegExp(PIECES.map((piece) => piece.source).join('|'), 'g');
 const CONTENT = /<main\b[^>]*\sdir="rtl"[\s\S]*<\/main>/;
 
 /** The HTML of a page with the frames, or as it was when its text reads from left to right. */
