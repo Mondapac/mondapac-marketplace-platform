@@ -142,7 +142,6 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
       anchorsRead: 0,
       newestAnchor: null,
       findingTotals: {},
-      chainFindings: 0,
       totalsAtLeast: [],
       findings: [],
     });

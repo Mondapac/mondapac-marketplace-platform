@@ -83,8 +83,8 @@ export interface VerifyReport {
   /** Codes whose total is a lower bound: their read stopped at its limit. */
   readonly totalsAtLeast: readonly AuditAlertCode[];
   /**
-   * How many of them say more than that rows were changed or deleted, or wait for the worker. With
-   * none the stored chain is intact and sealing goes on, so there is nothing to recover from.
+   * How many of them say more than that rows were changed, deleted or added, or wait for the
+   * worker. With none the stored chain is intact and sealing goes on, so there is nothing to recover from.
    */
   readonly chainFindings: number;
   /** Why the copy outside was not read to the end (the kind of error); null when it was. */
@@ -148,22 +148,13 @@ const START_OF_TIME = Temporal.Instant.fromEpochMilliseconds(0);
 /** See {@link VerifyReport.chainFindings}. */
 function chainFindingsOf(
   totals: ReadonlyMap<AuditAlertCode, number>,
-  findings: readonly AuditFinding[],
-  explainedByRow: number,
+  { explainedByRow, sealChanged }: Run['chain'],
 ): number {
-  let count = -explainedByRow;
+  let count = sealChanged - explainedByRow;
   for (const [code, total] of totals) {
     if (!ROW_CODES.includes(code) && code !== 'audit.seal.lagging') count += total;
   }
-  // A row whose time was changed is gone from its seal, and is there again without one.
-  const gone = new Set(
-    findings.filter(({ code }) => code === 'audit.row.missing').map((found) => found.auditLogId),
-  );
-  return (
-    count -
-    findings.filter(({ code, auditLogId }) => code === 'audit.row.unsealed' && gone.has(auditLogId))
-      .length
-  );
+  return count;
 }
 
 function outsideCopyOf(complete: boolean, mode: VerifyMode): VerifyReport['outsideCopy'] {
@@ -201,15 +192,21 @@ interface Run {
   readonly settledUntil: Temporal.Instant;
   /** Counted over every epoch the run walks. */
   readonly tally: { sealsChecked: number; lateSeals: number };
-  /** Findings that only a changed or deleted row explains, beside {@link ROW_CODES}. */
-  readonly explained: { byRow: number };
+  /**
+   * What the codes alone do not tell (see {@link chainFindingsOf}): other findings that a changed
+   * row explains, and row findings in which the seal itself was changed.
+   */
+  readonly chain: { explainedByRow: number; sealChanged: number };
 }
 
-/** The row is not what was sealed; the stored chain may still be whole. */
+/** Findings about rows: none of them stops the sealer, and no new epoch mends them. */
 const ROW_CODES: readonly AuditAlertCode[] = [
   'audit.row.mismatch',
   'audit.row.missing',
   'audit.row.noncanonical',
+  'audit.row.unsealed',
+  'audit.row.future',
+  'audit.row.out-of-range',
   'audit.seal.time-mismatch',
 ];
 
@@ -339,8 +336,8 @@ export class AuditVerifier {
       return head ?? null;
     });
     const tally = { sealsChecked: 0, lateSeals: 0 };
-    const explained = { byRow: 0 };
-    const run: Run = { market, find, overBudget, settledUntil, tally, explained };
+    const chain = { explainedByRow: 0, sealChanged: 0 };
+    const run: Run = { market, find, overBudget, settledUntil, tally, chain };
     const sealed = await this.read(market, () => this.store.watermark(market, epoch));
     const watermark: SealKey | null =
       current.start !== null && (sealed === null || compareKeys(sealed, current.start) < 0)
@@ -575,7 +572,7 @@ export class AuditVerifier {
       findings,
       findingTotals,
       totalsAtLeast: [...atLeast],
-      chainFindings: chainFindingsOf(totals, findings, explained.byRow),
+      chainFindings: chainFindingsOf(totals, chain),
       anchorsMissing: missing,
       complete,
       epoch,
@@ -699,15 +696,19 @@ export class AuditVerifier {
           const prev = walk.prev;
           if (prev !== null) {
             expected = this.link(seal, prev, rowHash);
+            const viaStored = rowMismatch ? this.link(seal, prev, seal.rowHash) : null;
+            onlyRow = viaStored !== null && sameHash(viaStored, seal.chainHash);
             if (expected === null || !sameHash(expected, seal.chainHash)) {
               // A row already reported as edited is not reported twice when its stored row
               // hash still links: the stored chain is intact, the row is not.
-              const viaStored = rowMismatch ? this.link(seal, prev, seal.rowHash) : null;
-              onlyRow = viaStored !== null && sameHash(viaStored, seal.chainHash);
               if (!onlyRow) {
                 find('audit.chain.broken', seal.chainSeq, seal.auditLogId, seal.chainHash);
                 walk.sound = false;
               }
+            } else if (rowMismatch) {
+              // The row is right and the hash in its seal was changed. At the head the sealer, which
+              // links by the stored one, stops there.
+              run.chain.sealChanged += 1;
             }
           }
           if (seal.chainSeq === 1n && seal.late && walk.lastNonLate === null) {
@@ -758,7 +759,7 @@ export class AuditVerifier {
               sameHash(checkpoint.chainHash, seal.chainHash) &&
               checkpoint.hashVersion === seal.hashVersion
             ) {
-              run.explained.byRow += 1;
+              run.chain.explainedByRow += 1;
             }
           }
           checkpoints.delete(seal.chainSeq);
@@ -775,7 +776,7 @@ export class AuditVerifier {
           ) {
             // Without the audit id, as the sealer names it: one problem, one finding (8.1).
             find('audit.anchor.mismatch', seal.chainSeq, null);
-            if (onlyRow && agrees) run.explained.byRow += 1;
+            if (onlyRow && agrees) run.chain.explainedByRow += 1;
           }
           if (agrees) agreed.add(seal.chainSeq);
           // An edited row does not stop this: its stored hash still links, and it stays a finding.

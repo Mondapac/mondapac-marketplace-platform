@@ -280,16 +280,24 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     ['at an anchor and a checkpoint', 6n, 'edited'],
     ['deleted', 6n, 'deleted'],
     ['moved to another time', 2n, 'moved'],
+    ['edited, and one with an old date added beside it', 5n, 'edited-and-backdated'],
+    ['edited, and one of tomorrow added beside it', 5n, 'edited-and-future'],
   ])('refuses when only a row was changed: %s', async (_case, chainSeq, change) => {
     const s = await setUp();
     const { store } = s;
     const at = store.rows.findIndex(({ id }) => id === s.sealAt(1, chainSeq).auditLogId);
     const row = store.rows[at]!;
     if (change === 'deleted') store.rows.splice(at, 1);
-    else if (change === 'edited') store.rows[at] = { ...row, after: { n: 2 } };
+    else if (change.startsWith('edited')) store.rows[at] = { ...row, after: { n: 2 } };
     else store.rows[at] = { ...row, occurredAt: row.occurredAt.subtract({ seconds: 7 }) };
+    if (change === 'edited-and-backdated') store.addRow(rowAt(market, row.occurredAt));
+    if (change === 'edited-and-future')
+      store.addRow(rowAt(market, s.clock.now().add({ hours: 24 })));
     const before = await codesOf(s.verifier);
     expect(before).not.toEqual([]);
+    if (change === 'moved') expect(before).toContain('audit.row.unsealed');
+    if (change === 'edited-and-backdated') expect(before).toContain('audit.row.unsealed');
+    if (change === 'edited-and-future') expect(before).toContain('audit.row.future');
     if (change === 'edited' && chainSeq === 6n) {
       expect(before).toEqual(
         expect.arrayContaining(['audit.row.mismatch', 'audit.anchor.mismatch']),
@@ -308,6 +316,13 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
       await expect(rest.open('broken-link')).resolves.toMatchObject({ ok: true });
     }
     await expect(s.open('operator-error')).resolves.toMatchObject({ ok: true });
+  });
+
+  it('opens one when the seal and not the row was changed: at the head the worker stops', async () => {
+    const s = await setUp();
+    s.store.replaceSeal(1, 6n, { rowHash: Buffer.alloc(32, 7) }, code);
+    expect(await codesOf(s.verifier)).toEqual(['audit.row.mismatch']);
+    await expect(s.open('broken-link')).resolves.toMatchObject({ ok: true });
   });
 
   it('opens one when the outside copy disagrees with the seal of a changed row', async () => {

@@ -151,7 +151,7 @@ Two people do this together. One acts, and one reads the steps aloud and writes 
    ```
 
    It must answer `opened`. `lost` in the answer names the rows of the audit log that are gone. Save them from the old database, as `docs/security/runbooks/audit-recovery.md` says.
-9. Wait until `dc logs backup` shows `backup.finished`: before that, a second loss would take these changes again. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. With the outside copy of the audit log, also do steps 3 to 5 of section 4 of `docs/security/runbooks/audit-recovery.md`: the full check, the alarm and the alert. Open the site and the seller panel last, with `dc up -d --no-build`.
+9. Wait until `dc logs backup` shows `backup.finished`: before that, a second loss would take these changes again. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. With the outside copy of the audit log, also do step 3 of section 4 of `docs/security/runbooks/audit-recovery.md`, the full check. Open the site and the seller panel last, with `dc up -d --no-build`. Steps 4 and 5 of that section, the alarm and the alert, can take a day and come after.
 10. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume **within 35 days**, with `docker volume rm`. It still holds the data of people whose account was erased.
 
 ### On a new server

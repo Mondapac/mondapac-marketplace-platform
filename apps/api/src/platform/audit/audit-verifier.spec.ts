@@ -514,6 +514,8 @@ describe.each(TEST_MARKETS)('AuditVerifier (PA 8) for market %s', (code) => {
 
       expect(codesOf(await s.verifier.verify(context, 'full'))).toEqual([
         ['audit.seal.time-mismatch', 2n],
+        // A seal is found by time and id, so the row has none.
+        ['audit.row.unsealed', null],
       ]);
     });
 

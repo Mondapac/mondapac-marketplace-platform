@@ -82,6 +82,7 @@ describe('the results of the audit check', () => {
             findings,
             findingTotals: totals,
             totalsAtLeast: [],
+            chainFindings: 0,
             anchorsMissing: null,
             epoch: 1,
             outsideCopy: 'not-set-up',
