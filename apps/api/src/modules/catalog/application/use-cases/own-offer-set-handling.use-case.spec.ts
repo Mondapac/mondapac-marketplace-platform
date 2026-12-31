@@ -2,6 +2,7 @@ import { memoryOfferEditReview } from '../../../../../test/support/catalog-offer
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -354,11 +355,10 @@ describe.each(['AU', 'ZZ'] as const)('own-offer.set-handling in market %s', (cod
   it('refuses an acting-as session before any read (Hassan L1)', async () => {
     const r = rig();
     const context = contextOf('seller');
-    const actor = { ...context.actor, actingAs: { adminAccountId: ids.next() } };
-    const outcome = await r.useCase.execute(
-      { ...context, actor: actor },
-      { offerId: r.state!.id, handling: 'FRESH' },
-    );
+    const outcome = await r.useCase.execute(testActingAsContext(context), {
+      offerId: r.state!.id,
+      handling: 'FRESH',
+    });
     expect(outcome).toEqual({ ok: false, error: { code: 'access.denied' } });
     expect(r.saved).toHaveLength(0);
     expect(r.reserved).toHaveLength(0);

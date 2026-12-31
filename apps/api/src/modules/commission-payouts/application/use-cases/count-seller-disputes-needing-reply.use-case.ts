@@ -41,6 +41,7 @@ export class CountSellerDisputesNeedingReply extends UseCase<
     name: 'commission-payouts.count-seller-disputes-needing-reply',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

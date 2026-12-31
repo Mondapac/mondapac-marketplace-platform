@@ -16,6 +16,7 @@ export const CERTIFICATION_OWN_CERTIFICATE_VIEW = definePermission('certificatio
   key: 'certification.own-certificate.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /**

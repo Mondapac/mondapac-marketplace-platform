@@ -81,6 +81,7 @@ export class ReadOrderAlerts extends UseCase<Record<string, never>, OrderAlertsS
     name: 'settings.read-order-alerts',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

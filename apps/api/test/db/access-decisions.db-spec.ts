@@ -343,10 +343,24 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     ).resolves.toEqual([owner, staff].sort());
     const now = Temporal.Now.instant();
     await expect(
-      inUnit(market, () => sessions.revokeAllOfSeller(market, sellerId, 'seller-suspended', now)),
+      inUnit(market, () =>
+        sessions.revokeAllOfSeller(
+          testCallContext(market, 'system'),
+          sellerId,
+          'seller-suspended',
+          now,
+        ),
+      ),
     ).resolves.toBe(2);
     await expect(
-      inUnit(market, () => sessions.revokeAllOfSeller(market, sellerId, 'seller-suspended', now)),
+      inUnit(market, () =>
+        sessions.revokeAllOfSeller(
+          testCallContext(market, 'system'),
+          sellerId,
+          'seller-suspended',
+          now,
+        ),
+      ),
     ).resolves.toBe(0);
     const { rows } = await sql.query<{ account_id: string; revoked_reason: string | null }>(
       `SELECT account_id, revoked_reason FROM identity.sessions WHERE account_id = ANY($1)`,
@@ -390,10 +404,14 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
       inUnit(market, () => sessions.sessionsInvalidatedAt(market, id)),
     ).resolves.toBeNull();
     const signedOutAt = Temporal.Now.instant().subtract({ seconds: 30 });
-    await inUnit(market, () => sessions.revoke(market, sessionId, id, 'sign-out', signedOutAt));
+    await inUnit(market, () =>
+      sessions.revoke(testCallContext(market, 'system'), sessionId, id, 'sign-out', signedOutAt),
+    );
     const at = Temporal.Now.instant();
     await expect(
-      inUnit(market, () => sessions.revokeAllOf(market, id, 'password-reset', at, null)),
+      inUnit(market, () =>
+        sessions.revokeAllOf(testCallContext(market, 'system'), id, 'password-reset', at, null),
+      ),
     ).resolves.toBe(0);
     await expect(inUnit(market, () => sessions.sessionsInvalidatedAt(market, id))).resolves.toEqual(
       Temporal.Instant.fromEpochMilliseconds(at.epochMilliseconds),
@@ -426,16 +444,30 @@ describe.each(TEST_MARKETS)('access decisions in market %s (database, slice 9)',
     const stamp = () => inUnit(market, () => sessions.sessionsInvalidatedAt(market, id));
     const ms = (i: Temporal.Instant) => Temporal.Instant.fromEpochMilliseconds(i.epochMilliseconds);
 
-    await inUnit(market, () => sessions.revokeAllOf(market, id, 'password-reset', later, null));
+    await inUnit(market, () =>
+      sessions.revokeAllOf(testCallContext(market, 'system'), id, 'password-reset', later, null),
+    );
     await expect(stamp()).resolves.toEqual(ms(later));
     // A revocation stamped by a slower clock leaves the stamp where it was.
-    await inUnit(market, () => sessions.revokeAllOf(market, id, 'password-reset', earlier, null));
+    await inUnit(market, () =>
+      sessions.revokeAllOf(testCallContext(market, 'system'), id, 'password-reset', earlier, null),
+    );
     await expect(stamp()).resolves.toEqual(ms(later));
     // The same instant again changes nothing.
-    await inUnit(market, () => sessions.revokeAllOf(market, id, 'password-reset', later, null));
+    await inUnit(market, () =>
+      sessions.revokeAllOf(testCallContext(market, 'system'), id, 'password-reset', later, null),
+    );
     await expect(stamp()).resolves.toEqual(ms(later));
     // A later one moves it forward.
-    await inUnit(market, () => sessions.revokeAllOf(market, id, 'password-reset', evenLater, null));
+    await inUnit(market, () =>
+      sessions.revokeAllOf(
+        testCallContext(market, 'system'),
+        id,
+        'password-reset',
+        evenLater,
+        null,
+      ),
+    );
     await expect(stamp()).resolves.toEqual(ms(evenLater));
   });
 

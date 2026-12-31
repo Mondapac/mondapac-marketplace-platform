@@ -132,6 +132,7 @@ describe('the audit key list', () => {
       'identity.admin-team.change-role',
       'identity.admin-team.enable',
       'identity.admin-team.reset-second-factor',
+      'identity.seller-panel.open',
       'identity.platform-roles.change',
       'wallet.credit.approve',
       'wallet.credit.issue',

@@ -1,3 +1,4 @@
+import { prismaSessions } from '../support/acting-sessions';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
@@ -7,7 +8,6 @@ import { Invitation } from '../../src/modules/identity/domain/invitation';
 import { PrismaAgentAccessReader } from '../../src/modules/identity/infrastructure/agent-access/prisma-agent-access.reader';
 import { PrismaAgentAccessWriter } from '../../src/modules/identity/infrastructure/agent-access/prisma-agent-access.writer';
 import { PrismaInvitationRepository } from '../../src/modules/identity/infrastructure/invitations/prisma-invitation.repository';
-import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { TEST_MARKETS } from '../support/test-config';
 import { createPersistence, marketOf, type Persistence } from './persistence-support';
 import { testDatabaseUrl } from './test-database';
@@ -288,7 +288,7 @@ describe('identity: the agent population (database)', () => {
         const customerToken = randomBytes(32);
         await insertSession(market, customerId, 'customer', customerToken);
         const reader = new PrismaAgentAccessReader(db.service);
-        const sessions = new PrismaSessionRepository(db.service);
+        const sessions = prismaSessions(db.service);
 
         const read = await db.unitOfWork.run(
           context,

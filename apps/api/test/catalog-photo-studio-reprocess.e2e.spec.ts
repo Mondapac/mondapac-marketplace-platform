@@ -2,6 +2,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, Id } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
+  testActingAsActor,
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
@@ -431,9 +433,7 @@ describe('Re-process all over HTTP (integration, photo studio 3b)', () => {
       const real = authenticator.authenticate.bind(authenticator);
       const spy = jest.spyOn(authenticator, 'authenticate').mockImplementation(async (m, c) => {
         const result = await real(m, c);
-        return result.ok
-          ? ok({ ...result.value, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } })
-          : result;
+        return result.ok ? ok(testActingAsActor(m, result.value)) : result;
       });
       try {
         const refused = await post(code, session, { expectedVersion: 1 });
@@ -454,11 +454,7 @@ describe('Re-process all over HTTP (integration, photo studio 3b)', () => {
         }),
         'acts-0002',
       );
-      const actingAs = Object.assign(
-        Object.create(Object.getPrototypeOf(own) as object) as object,
-        own,
-        { actor: { ...own.actor, actingAs: { sellerId: '01990000-0000-7000-8000-0000000000aa' } } },
-      ) as typeof own;
+      const actingAs = testActingAsContext(own);
       const direct = await startPhotoStudioReprocess({} as never, actingAs, { expectedVersion: 1 });
       expect(direct).toEqual({ ok: false, error: { code: 'access.denied' } });
       expect(fakes.stepUpProofs).toEqual(proofs);

@@ -57,6 +57,7 @@ export class ViewOffersStock extends UseCase<
     name: 'inventory.view-offers-stock',
     rule: { kind: 'permissions', allOf: [INVENTORY_STOCK_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewOffersStock');

@@ -1205,7 +1205,7 @@ describe.each(TEST_MARKETS)('password reset and change in market %s (identity sl
       const u = useCases();
       const current = sessionOf('customer', 1);
       await fakes.sessionRepository.revoke(
-        market,
+        testCallContext(market, 'system'),
         current.session.id,
         CUSTOMER_ID,
         'sign-out',

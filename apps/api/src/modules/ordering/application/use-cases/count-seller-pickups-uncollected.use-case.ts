@@ -31,6 +31,7 @@ export class CountSellerPickupsUncollected extends UseCase<
     name: 'ordering.count-seller-pickups-uncollected',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

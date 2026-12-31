@@ -292,6 +292,7 @@ describe.each(TEST_MARKETS)('role editor in market %s (slice 10)', (code) => {
       readonly stepUpConsumer: FakeStepUp;
       readonly teamAccess: TeamAccessRepository;
     } = {
+      acting: fakes.acting,
       stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,

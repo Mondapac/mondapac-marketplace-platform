@@ -57,6 +57,7 @@ export class ViewSellerMonthlyGoal extends UseCase<
     name: 'reporting.view-seller-monthly-goal',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

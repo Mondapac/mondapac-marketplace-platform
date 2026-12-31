@@ -67,6 +67,7 @@ export class OwnOfferReadSellUnits extends UseCase<
     name: 'catalog.own-offer-read-sell-units',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

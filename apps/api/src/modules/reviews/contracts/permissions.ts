@@ -50,6 +50,7 @@ export const REVIEWS_SELLER_VIEW = definePermission('reviews', {
   key: 'reviews.seller.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /** Write and edit the shop's one public reply to a review. */

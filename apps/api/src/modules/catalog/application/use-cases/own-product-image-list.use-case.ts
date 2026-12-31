@@ -38,6 +38,7 @@ export class OwnProductImageList extends UseCase<
     name: 'catalog.own-product-image-list',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

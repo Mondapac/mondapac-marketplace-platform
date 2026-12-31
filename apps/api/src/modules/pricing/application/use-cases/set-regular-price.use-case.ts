@@ -174,9 +174,8 @@ interface Checked {
  *
  * The series' `productId` and `sellerId` copies come only from catalog's answer, never from
  * the request (design 2.3; Hassan L4). Not in this part: the Q2 guard against a running or
- * scheduled special (the special stream arrives with slice 5), the acting-as refusal (SEL-08
- * does not exist: `ActorContext` carries no acting-as account yet, design 5.4), the route and
- * its per-account rate limit (part 3c).
+ * scheduled special (the special stream arrives with slice 5), the route and its per-account
+ * rate limit (part 3c). A "Login as Seller" session is refused by the gate (SEL-08, ADR-0088).
  */
 export class SetRegularPrice extends UseCase<
   SetRegularPriceInput,

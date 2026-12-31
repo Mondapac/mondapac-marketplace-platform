@@ -25,6 +25,7 @@ export class StoreProfileClaimTerms extends UseCase<
     name: 'sellers.store-profile-claim-terms',
     rule: { kind: 'permissions', allOf: [SELLERS_STORE_PROFILE_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

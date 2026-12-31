@@ -23,6 +23,7 @@ export class ViewOwnExclusiveCommission extends UseCase<
     name: 'commission-payouts.view-own-exclusive-commission',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

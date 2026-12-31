@@ -8,7 +8,7 @@ import { supportEmail } from '../server/support-email.ts';
 import { SignInLanguage } from './sign-in-language.tsx';
 
 /** The seller Auth template with the Market's name and support address (identity ux 3.1). */
-export async function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
+export async function AuthFrame({ title, children }: { title: ReactNode; children: ReactNode }) {
   const t = await getTranslations();
   const config = panelConfig();
   const email = await supportEmail();

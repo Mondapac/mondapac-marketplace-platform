@@ -261,6 +261,7 @@ describe.each(TEST_MARKETS)('admin team use cases in market %s (slices 8a-2, 8b)
     );
     const stepUp = new FakeStepUp();
     const common = {
+      acting: fakes.acting,
       stepUpConsumer: stepUp,
       unitOfWork,
       accounts: fakes.accountRepository,

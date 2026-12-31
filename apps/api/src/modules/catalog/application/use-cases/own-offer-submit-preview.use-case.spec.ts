@@ -2,6 +2,7 @@ import type { AuthorisationCheck } from '../../../../platform/authz';
 import type { CallContext, MarketContext } from '@mondapac/shared-kernel';
 import { err, Temporal } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -84,11 +85,7 @@ describe.each(['AU', 'ZZ'])('own-offer submit preview guards in market %s', (cod
   });
 
   it('refuses a badge request in an acting-as session, asking certification nothing', async () => {
-    const context = contextOf('seller');
-    const acting = {
-      ...context,
-      actor: { ...context.actor, actingAs: { adminAccountId: ids.next() } },
-    };
+    const acting = testActingAsContext(contextOf('seller'));
     const answer = await build().execute(acting, {
       offerId: ids.next<'Offer'>(),
       requestedTags: ['halal'],

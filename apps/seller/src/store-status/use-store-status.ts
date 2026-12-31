@@ -42,13 +42,23 @@ export function showStoreStatus(view: StoreStatusNow): void {
   publish({ ...shared, view, failed: false });
 }
 
+/** In a support visit (SEL-08): these reads are the frame's own, so they keep no visit open. */
+let inBackground = false;
+
 /** Reads the status again, for example after another part of the page changed it. */
 export async function refreshStoreStatus(): Promise<void> {
   const { sellerId } = shared;
   if (sellerId === '') return;
   round += 1;
   const mine = round;
-  const answer = await callApi<unknown>('GET', STORE_STATUS_PATH);
+  const answer = await callApi<unknown>(
+    'GET',
+    STORE_STATUS_PATH,
+    undefined,
+    undefined,
+    undefined,
+    inBackground,
+  );
   if (mine !== round || shared.sellerId !== sellerId) return;
   const view = answer.ok ? storeStatusNowOf(answer.body) : null;
   if (view !== null) {
@@ -84,7 +94,7 @@ export const useSharedStoreStatus = (): StoreStatusNow | null =>
  * Keeps the store's status fresh: at once, when it changes by itself, every minute while the tab is
  * visible and when the window gets the focus.
  */
-export function useStoreStatus(sellerId: string): Omit<Shared, 'sellerId'> {
+export function useStoreStatus(sellerId: string, background = false): Omit<Shared, 'sellerId'> {
   const now = useSyncExternalStore(
     subscribe,
     () => shared,
@@ -94,13 +104,14 @@ export function useStoreStatus(sellerId: string): Omit<Shared, 'sellerId'> {
   const off = mine && now.view?.enabled === false;
 
   useEffect(() => {
+    inBackground = background;
     if (shared.sellerId !== sellerId) {
       round += 1;
       readAt = 0;
       publish({ sellerId, view: null, failed: false });
     }
     void refreshStoreStatus();
-  }, [sellerId]);
+  }, [sellerId, background]);
 
   const readIfSeen = useCallback(() => {
     if (document.visibilityState === 'visible') void refreshStoreStatus();

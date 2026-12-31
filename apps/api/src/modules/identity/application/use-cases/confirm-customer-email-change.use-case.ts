@@ -191,7 +191,7 @@ export class ConfirmCustomerEmailChange extends UseCase<
     // The former address counts when the account is erased later (marketing 3.2, R22).
     await deps.emailMarks.keepFormer(market, accountId, confirmed.value.normalized);
     const revokedSessions = await deps.sessions.revokeAllOf(
-      market,
+      context,
       accountId,
       'email-changed',
       now,

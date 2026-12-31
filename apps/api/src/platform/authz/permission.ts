@@ -32,6 +32,11 @@ export interface PermissionDeclaration {
   readonly scope: PermissionScope;
   /** R11; always written out, there is no default. */
   readonly protected: boolean;
+  /**
+   * Whether an admin inside a seller's panel ("Login as Seller", SEL-08) holds this key there.
+   * True only on a seller key whose use cases read; absent means never.
+   */
+  readonly readableWhenActingAs?: true;
 }
 
 /** Every permission one module declares, as the CI check and (slice 8a) the registry read it. */
@@ -57,6 +62,7 @@ export function definePermission(
     readonly key: string;
     readonly scope: PermissionScope;
     readonly protected: boolean;
+    readonly readableWhenActingAs?: boolean;
   },
 ): PermissionDeclaration {
   const { key, scope } = declaration;
@@ -74,7 +80,23 @@ export function definePermission(
   if (typeof declaration.protected !== 'boolean') {
     throw new PermissionDeclarationError(`Permission "${key}" must state protected`);
   }
-  return Object.freeze({ key: key as PermissionKey, scope, protected: declaration.protected });
+  const readable = declaration.readableWhenActingAs;
+  if (readable !== undefined && readable !== true) {
+    throw new PermissionDeclarationError(
+      `Permission "${key}" states readableWhenActingAs as true or not at all`,
+    );
+  }
+  if (readable === true && (scope !== 'seller' || declaration.protected)) {
+    throw new PermissionDeclarationError(
+      `Permission "${key}" cannot be readable in a seller's panel: only an unprotected seller key can`,
+    );
+  }
+  return Object.freeze({
+    key: key as PermissionKey,
+    scope,
+    protected: declaration.protected,
+    ...(readable === true ? { readableWhenActingAs: true as const } : {}),
+  });
 }
 
 /**

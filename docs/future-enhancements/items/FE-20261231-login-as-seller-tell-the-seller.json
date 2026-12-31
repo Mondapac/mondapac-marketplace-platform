@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-login-as-seller-tell-the-seller",
+  "area": "seller",
+  "title": "نشان دادن بازدید پشتیبانی به خود فروشنده",
+  "desc": "یک سطر در Activity پنل فروشنده: چه روزی و به چه دلیلی پشتیبانی پنل او را دیده است.",
+  "src": "docs/adr/0088-login-as-seller-is-a-view-only-visit.md، پیامدها",
+  "date": "2026-12-31",
+  "trig": "تصمیم صاحب پروژه",
+  "prio": "پایین",
+  "status": "موکول"
+}

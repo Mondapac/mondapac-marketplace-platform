@@ -54,6 +54,7 @@ export class ViewSellerRegistrationWarning extends UseCase<
     name: 'reporting.view-seller-registration-warning',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewSellerRegistrationWarning');

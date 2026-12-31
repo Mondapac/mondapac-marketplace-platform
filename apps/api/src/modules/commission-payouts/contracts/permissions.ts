@@ -11,6 +11,7 @@ export const COMMISSION_PAYOUTS_EARNINGS_VIEW = definePermission('commission-pay
   key: 'commission-payouts.earnings.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /** See any seller's commission rate and ledger in the Market. */

@@ -12,6 +12,7 @@ export const PRICING_PRICE_VIEW = definePermission('pricing', {
   key: 'pricing.price.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /** Set the regular price; set or withdraw a special price (design 5.2). */

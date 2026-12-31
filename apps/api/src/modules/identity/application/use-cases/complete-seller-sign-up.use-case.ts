@@ -328,7 +328,7 @@ export class CompleteSellerSignUp extends UseCase<
     for (const purpose of LINK_PURPOSES) {
       await this.deps.links.cancelUnused(market, accountId, purpose);
     }
-    await this.deps.sessions.revokeAllOf(market, accountId, 'password-reset', now, null);
+    await this.deps.sessions.revokeAllOf(context, accountId, 'password-reset', now, null);
     await this.record(context, client, accountId, 'password-reset', null, now);
     await this.deps.outbox.append(context, [
       ...account.pendingEvents,

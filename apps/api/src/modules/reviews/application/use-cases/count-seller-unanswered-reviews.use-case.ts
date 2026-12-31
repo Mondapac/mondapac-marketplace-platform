@@ -32,6 +32,7 @@ export class CountSellerUnansweredReviews extends UseCase<
     name: 'reviews.count-seller-unanswered-reviews',
     rule: { kind: 'permissions', allOf: [REVIEWS_SELLER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

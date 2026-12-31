@@ -16,6 +16,7 @@ export class ListOwnDisputes extends UseCase<void, readonly OwnDisputeView[], Di
     rule: { kind: 'own-resources' },
     // A seller whose access was suspended still sees what holds its money.
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

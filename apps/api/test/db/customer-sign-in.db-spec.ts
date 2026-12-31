@@ -1,3 +1,5 @@
+import { prismaActing, prismaSessions } from '../support/acting-sessions';
+import { realEffectiveKeys } from '../support/permission-registry';
 import { FakeRetentionPeriods, TEST_RETENTION } from '../support/fake-retention-periods';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { Logger } from '@nestjs/common';
@@ -24,7 +26,7 @@ import {
   HmacThrottleKeys,
   identityThrottleSecret,
 } from '../../src/modules/identity/infrastructure/sessions/hmac-throttle-keys';
-import { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
+import type { PrismaSessionRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-session.repository';
 import { PrismaSignInRecordRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-sign-in-record.repository';
 import { PrismaOneTimeLinkRepository } from '../../src/modules/identity/infrastructure/links/prisma-one-time-link.repository';
 import { PrismaThrottleRepository } from '../../src/modules/identity/infrastructure/sessions/prisma-throttle.repository';
@@ -120,7 +122,7 @@ describe('customer sign-in (database integration)', () => {
       ),
     );
     uow = db.unitOfWork;
-    sessions = new PrismaSessionRepository(db.service);
+    sessions = prismaSessions(db.service);
     const throttles = new PrismaThrottleRepository(db.service);
     records = new PrismaSignInRecordRepository(db.service);
     const links = new PrismaOneTimeLinkRepository(db.service);
@@ -161,7 +163,13 @@ describe('customer sign-in (database integration)', () => {
       clock,
       ids,
     });
-    signOut = new SignOut(gate, { unitOfWork: db.unitOfWork, sessions, outbox, clock });
+    signOut = new SignOut(gate, {
+      unitOfWork: db.unitOfWork,
+      sessions,
+      outbox,
+      clock,
+      ...prismaActing(db.service),
+    });
     purge = new PurgeExpired(gate, {
       unitOfWork: db.unitOfWork,
       sessions,
@@ -179,6 +187,9 @@ describe('customer sign-in (database integration)', () => {
       sessions,
       tokens,
       clock,
+      grants: { grantsOf: () => Promise.resolve(new Map()) },
+      effectiveKeys: realEffectiveKeys(),
+      ...prismaActing(db.service),
     });
     sql = new Client({ connectionString: testDatabaseUrl() });
     await sql.connect();
@@ -364,7 +375,7 @@ describe('customer sign-in (database integration)', () => {
       await uow.run(market, async () =>
         ok(
           await sessions.revokeAllOf(
-            market,
+            testCallContext(market, 'system'),
             accountId as Id<'Account'>,
             'signed-out-elsewhere',
             clock.now(),

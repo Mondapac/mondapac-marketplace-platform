@@ -10,6 +10,7 @@ import { requireSession } from '../../../../src/server/session.ts';
 import {
   CHECK_PERMISSION,
   DECIDE_PERMISSION,
+  OPEN_PANEL_PERMISSION,
   OWNER_RESET_PERMISSION,
   SUSPEND_PERMISSION,
   REVIEW_PERMISSION,
@@ -485,6 +486,7 @@ export default async function SellerReviewPage({
         access={result.body.access}
         storeUrl={storeUrlOf(panelConfig().storefrontOrigin ?? null, slug)}
         canSeeOrders={permissionKeys.includes(ORDERS_VIEW_PERMISSION)}
+        canOpenPanel={permissionKeys.includes(OPEN_PANEL_PERMISSION)}
         canSuspend={permissionKeys.includes(SUSPEND_PERMISSION)}
         canAllowReapply={
           permissionKeys.includes(DECIDE_PERMISSION) && progress?.mayApplyAgain === false

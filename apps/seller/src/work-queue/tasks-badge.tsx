@@ -28,7 +28,14 @@ export function tasksBadgeCount(answer: WorkQueueAnswer): { count: number; overd
  * gets focus and every 60 seconds while the tab is visible. A failed read clears the badge: the
  * menu never shows an error. Does nothing, and never calls the API, when `enabled` is false.
  */
-export function TasksNavBadge({ enabled }: { readonly enabled: boolean }) {
+export function TasksNavBadge({
+  enabled,
+  background = false,
+}: {
+  readonly enabled: boolean;
+  /** In a support visit (SEL-08): the read is not the person's own, so it keeps no visit open. */
+  readonly background?: boolean;
+}) {
   const t = useTranslations('tasks');
   const setBadge = useSetNavBadge();
   const words = useRef(t);
@@ -43,7 +50,14 @@ export function TasksNavBadge({ enabled }: { readonly enabled: boolean }) {
     let last = 0;
     const refresh = async () => {
       last = Date.now();
-      const result = await callApi<WorkQueueAnswer>('GET', SELLER_TASKS_PATH);
+      const result = await callApi<WorkQueueAnswer>(
+        'GET',
+        SELLER_TASKS_PATH,
+        undefined,
+        undefined,
+        undefined,
+        background,
+      );
       if (!live) return;
       if (!result.ok) {
         setBadge(TASKS_BADGE_SOURCE, null);
@@ -74,7 +88,7 @@ export function TasksNavBadge({ enabled }: { readonly enabled: boolean }) {
       clearInterval(timer);
       window.removeEventListener('focus', onFocus);
     };
-  }, [enabled, setBadge]);
+  }, [enabled, background, setBadge]);
 
   return null;
 }
