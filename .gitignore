@@ -36,3 +36,4 @@ __pycache__/
 
 # Redis snapshot written by a local redis-server
 dump.rdb
+server-config/

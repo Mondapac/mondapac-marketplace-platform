@@ -21,6 +21,22 @@ export function writeState(market, state) {
 }
 
 /**
+ * A set-up goes on only as the profile it began with: another one would add its own data to a
+ * database that is half built, and the handover would close the mixture. `profile` is undefined for
+ * the full scenario; a state of before 31 Dec 2026 does not name its profile.
+ */
+export function assertSameProfile(state, profile = 'full') {
+  if (state.dataVersion === undefined) return;
+  if (state.profile === profile) return;
+  // The older states of the full scenario and of ci go on as before; a set-up must say what it is.
+  if (state.profile === undefined && ['full', 'ci'].includes(profile)) return;
+  throw new Error(
+    `This database was begun with ${state.profile === undefined ? 'a profile it does not name' : `the ${state.profile} profile`}, not with ${profile}. ` +
+      'Go on with the same one, or start over on an empty database.',
+  );
+}
+
+/**
  * The version of the scenario data. A database built with another version is not topped up: the
  * loader stops and asks for a rebuild, so a run never mixes two scenario shapes. Raise it when a
  * change to a scenario would not converge on an existing database (a renamed slug or code).

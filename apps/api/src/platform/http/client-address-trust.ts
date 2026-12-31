@@ -81,6 +81,17 @@ export interface ClientAddressTrust {
   readonly keys: ReadonlyMap<string, ClientAddressKey>;
 }
 
+/**
+ * The deployment's own proxy, from which visitors reach the API without a BFF (ADR-0082): pictures
+ * and the messages of other services. It overwrites `header` on every request.
+ */
+export interface EdgeProxy {
+  /** `EDGE_CIDRS`: single addresses only (/32 or /128), none inside a BFF network. */
+  readonly cidrs: readonly Cidr[];
+  /** `EDGE_CLIENT_ADDRESS_HEADER`, lower case. */
+  readonly header: string;
+}
+
 /** An IPv4 or IPv6 address as a number; null for anything else (a zone index included). */
 export function parseIpAddress(text: string): IpAddress | null {
   if (isIPv4(text)) {
@@ -243,4 +254,49 @@ export function parseClientAddressTrust(
     trust: Object.freeze({ bffCidrs: Object.freeze(bffCidrs), keys }),
     issues: [],
   };
+}
+
+/** Names the edge header may not take: they carry meaning elsewhere (ADR-0037 decision 9). */
+const RESERVED_EDGE_HEADERS: ReadonlySet<string> = new Set([
+  'x-forwarded-for',
+  'forwarded',
+  'x-real-ip',
+  'x-client-address',
+  'x-mp-client-address',
+  'x-market-id',
+]);
+
+/**
+ * Parses `EDGE_CIDRS` and `EDGE_CLIENT_ADDRESS_HEADER` (ADR-0082). Both blank: no edge. The edge
+ * has no key, only its address, so a network of more than one address is refused.
+ */
+export function parseEdgeProxy(
+  cidrsText: string | undefined,
+  headerText: string | undefined,
+  trust: ClientAddressTrust | null,
+): { readonly edge: EdgeProxy | null; readonly issues: readonly string[] } {
+  if (isBlank(cidrsText) && isBlank(headerText)) return { edge: null, issues: [] };
+  if (isBlank(cidrsText) || isBlank(headerText)) {
+    return {
+      edge: null,
+      issues: ['EDGE_CIDRS and EDGE_CLIENT_ADDRESS_HEADER: set both or neither'],
+    };
+  }
+  const issues: string[] = [];
+  const cidrs = parseCidrList(cidrsText!, 'EDGE_CIDRS', issues, true);
+  for (const cidr of cidrs) {
+    if (cidr.prefix !== BITS[cidr.family]) {
+      issues.push(`EDGE_CIDRS: "${cidr.text}" must be one address (/32 or /128)`);
+    } else if (trust?.bffCidrs.some((bff) => cidrWithin(cidr, bff))) {
+      issues.push(`EDGE_CIDRS: "${cidr.text}" is inside TRUSTED_BFF_CIDRS`);
+    }
+  }
+  const header = headerText!.trim();
+  if (!/^[a-z0-9][a-z0-9-]*$/.test(header)) {
+    issues.push('EDGE_CLIENT_ADDRESS_HEADER: must be a lowercase header name');
+  } else if (RESERVED_EDGE_HEADERS.has(header)) {
+    issues.push(`EDGE_CLIENT_ADDRESS_HEADER: cannot be ${header}`);
+  }
+  if (issues.length > 0) return { edge: null, issues };
+  return { edge: Object.freeze({ cidrs: Object.freeze(cidrs), header }), issues: [] };
 }

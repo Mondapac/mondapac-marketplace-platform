@@ -1,9 +1,10 @@
 ---
 title: Release steps
 description: Bring a new version onto a server without a break, and go back when you must.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - docker-compose.prod.yml
+  - scripts/deploy/Caddyfile
   - scripts/check-migrations-reversible.mjs
   - docs/process/speed-mode.md
 ---
@@ -28,23 +29,24 @@ The commands below are long, so give them a short name first:
 alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml'
 ```
 
-1. **Note the version that runs now**, and keep its images under a name. You need the images to go back, and the commit to see what changed:
+1. **Note the version that runs now:** the value of `IMAGE_TAG` in `.env.production` on the server. You need it to go back. Keep a copy of the files of that version too:
 
    ```bash
-   git rev-parse --short HEAD
-   for app in api admin seller web; do docker tag mondapac-staging-$app mondapac-staging-$app:before; done
+   (umask 077; tar czf before-$(date +%F-%H%M).tgz .env.production docker-compose.prod.yml server-config scripts)
    ```
 
-   If you added a worker, write `worker` after `api` in the list of the loop.
+   It holds secrets: delete it when the next release has run well.
 
 2. **Make a backup** of the database, and check that the file is not empty. See [Backup and recovery](/developers/operation/backup/).
-3. **Get the new code and build.** The old version still runs:
+3. **Build the new version on the computer with the repository.** Give it a new `IMAGE_TAG`, never one that was used before, and send the images to the registry. If `config/markets` changed, also write the Market file again, as on [Production stack](/developers/operation/production-stack/). The old version still runs:
 
    ```bash
    git pull --ff-only
-   prod build
-   prod --profile migrate build migrate
+   prod --profile migrate build
+   prod --profile migrate push api migrate admin seller web
    ```
+
+   Then, on the server, set the same `IMAGE_TAG` and run `prod --profile migrate pull`. A private registry asks for `docker login` first, on both computers. Do not copy the other files yet: they belong to the new version, and an old container that starts again would read them.
 
 4. **Migrate.** Read the output to the end. If a migration fails, stop here. The old program goes on:
 
@@ -52,14 +54,19 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
    prod run --rm migrate
    ```
 
-5. **Start the API.** Wait until `/health/ready` answers:
+5. **Copy the other files that changed** to the server: `docker-compose.prod.yml`, `scripts/deploy/Caddyfile`, `server-config` and new values in `.env.production`. Then **start the API and the worker.** Wait until `prod ps` says that `api` is `healthy` and the log of the worker says `worker.started`. Never leave an old worker beside a new API for long:
 
    ```bash
-   prod up -d api
+   prod up -d --no-build api worker
    ```
 
-   If you added a worker, start it now as well, and wait for `worker.started` in its log. Never leave an old worker beside a new API for long.
-6. **Start the panels and the site:** `prod up -d admin seller web`.
+6. **Start the panels and the site**, and then the proxy again, because it reads its file only when it starts:
+
+   ```bash
+   prod up -d --no-build
+   prod up -d --no-build --force-recreate proxy
+   ```
+
 7. **Look.** Open the home page, a product and the cart. Sign in to both panels. Open an order. Watch `prod logs -f api` for a quarter of an hour.
 8. **Set the switches** from your list, one after the other. A new feature is off until somebody turns it on.
 
@@ -69,15 +76,13 @@ The worker stops politely: it finishes what it has begun, for up to ten seconds.
 
 First ask whether you can turn the feature off instead. A switch is faster and safer than an old version.
 
-1. Give the old images their name back, and start them, the panels and the site first:
+1. Put back all files of the old version, with the old `IMAGE_TAG` in them: `tar xzf before-<time>.tgz`. If you made a new secret or key since then, keep it. Then start the panels and the site first:
 
    ```bash
-   for app in api admin seller web; do docker tag mondapac-staging-$app:before mondapac-staging-$app; done
    prod up -d --no-build --no-deps admin seller web
-   prod up -d --no-build api
+   prod up -d --no-build api worker
+   prod up -d --no-build --force-recreate proxy
    ```
-
-   If you added a worker, write `worker` after `api` in the loop and in the last line.
 
 2. **Leave the tables as they are.** They were made so that the old program can use them.
 3. Take a migration back only when it is the cause, and only the newest one first. Its `down.sql` can delete a column with everything in it. Two people decide this, and a backup comes first.

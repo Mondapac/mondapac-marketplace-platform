@@ -8,10 +8,16 @@ import { clientAddressOf, clientOriginOf } from '../rate-limit/client-origin';
 import {
   CLIENT_ADDRESS_EXEMPT_PATHS,
   clientAddressFrom,
+  clientAddressKeyIdOf,
   clientAddressResolver,
   type ClientAddressRefusal,
 } from './client-address';
-import { parseClientAddressTrust, type ClientAddressTrust } from './client-address-trust';
+import {
+  parseClientAddressTrust,
+  parseEdgeProxy,
+  type ClientAddressTrust,
+  type EdgeProxy,
+} from './client-address-trust';
 
 // The HMAC and the comparison are wrapped so a test can see whether, and how, they ran.
 jest.mock('node:crypto', () => {
@@ -90,6 +96,7 @@ function run(
     lines?: readonly [string, string][];
     path?: string;
     trust?: ClientAddressTrust | null;
+    edge?: EdgeProxy | null;
     clock?: FixedClock;
   } = {},
 ): Outcome {
@@ -122,6 +129,7 @@ function run(
   let next = false;
   clientAddressResolver({
     trust: options.trust === undefined ? trust() : options.trust,
+    edge: options.edge,
     clock: options.clock ?? new FixedClock(AT_T),
   })(request, response, () => {
     next = true;
@@ -527,6 +535,68 @@ describe('clientAddressResolver (ADR-0037)', () => {
       ]) {
         expect(logged).not.toContain(secret);
       }
+    });
+  });
+
+  describe("the deployment's own proxy (ADR-0082)", () => {
+    const PROXY = '10.30.9.1';
+    const edge = parseEdgeProxy(`${PROXY}/32`, 'x-edge-address', trust()).edge;
+    const from = (socket: string, ...lines: [string, string][]) => run({ socket, edge, lines });
+
+    it('gives the address the proxy wrote, without a Market or a proof', () => {
+      const outcome = from(`::ffff:${PROXY}`, ['X-Edge-Address', '203.0.113.7']);
+
+      expect(outcome).toMatchObject({ next: true, address: '203.0.113.7' });
+      expect(clientAddressKeyIdOf(outcome.request)).toBeUndefined();
+    });
+
+    it.each<[ClientAddressRefusal, [string, string][]]>([
+      ['edge-missing', []],
+      [
+        'edge-repeated',
+        [
+          ['x-edge-address', '203.0.113.7'],
+          ['X-Edge-Address', '203.0.113.8'],
+        ],
+      ],
+      ['edge-malformed', [['x-edge-address', '203.0.113.7, 203.0.113.8']]],
+      ['edge-malformed', [['x-edge-address', '203.0.113.7:443']]],
+      ['edge-malformed', [['x-edge-address', 'fe80::1%eth0']]],
+      ['edge-malformed', [['x-edge-address', '']]],
+      [
+        'source-untrusted',
+        [
+          ['x-edge-address', '203.0.113.7'],
+          ['x-client-address', 'v1'],
+        ],
+      ],
+    ])('refuses the proxy with %s', (reason, lines) => {
+      expectRefused(from(PROXY, ...lines), reason, null);
+    });
+
+    it.each([PANEL_HOST, OUTSIDE_HOST, '10.30.9.2'])('refuses the header from %s', (socket) => {
+      expectRefused(from(socket, ['x-edge-address', '203.0.113.7']), 'edge-source-untrusted', null);
+    });
+
+    it('changes nothing for a BFF and for a direct request', () => {
+      expect(
+        from(
+          PANEL_HOST,
+          ['x-market-id', 'AU'],
+          ['x-client-address', proof('panel', '203.0.113.7', 'AU')],
+        ),
+      ).toMatchObject({ next: true, address: '203.0.113.7' });
+      expect(from(OUTSIDE_HOST)).toMatchObject({ next: true, address: OUTSIDE_HOST });
+    });
+
+    it('works with the BFF keys off', () => {
+      const outcome = run({
+        trust: null,
+        edge,
+        socket: PROXY,
+        lines: [['x-edge-address', '2001:db8::7']],
+      });
+      expect(outcome).toMatchObject({ next: true, address: '2001:db8::7' });
     });
   });
 

@@ -1,0 +1,59 @@
+# The proxy of docker-compose.prod.yml: HTTPS for the four public names.
+{
+	# A query can carry a token (an unsubscribe link, a sign-in), so no log line keeps one.
+	log default {
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp "[?].*" "?..."
+				request>headers>Referer delete
+			}
+		}
+	}
+}
+
+# A visitor's address goes to every upstream in this header, over whatever the browser sent.
+(to) {
+	reverse_proxy {args[0]} {
+		header_up X-Edge-Client-Address {remote_host}
+	}
+}
+
+(app) {
+	encode zstd gzip
+	import to {args[0]}
+}
+
+{$WEB_DOMAIN} {
+	import app web:3003
+}
+
+{$SELLER_DOMAIN} {
+	import app seller:3001
+}
+
+{$ADMIN_DOMAIN} {
+	import app admin:3002
+}
+
+# Browsers load only public pictures from the API, and only Stripe, the couriers, Amazon SES and
+# a mail program's own Unsubscribe button send to it. Everything else reaches it through the apps.
+{$API_DOMAIN} {
+	@pictures {
+		method GET HEAD
+		path /catalog/public-images/* /catalog/category-images/* /catalog/brand-images/* /blog/public-images/* /blog/preview-images/* /storefront/slide-images/* /storefront/site-logo-images/* /storefront/seo-images/* /storefront/site-icons/* /reviews/public-photos/*
+	}
+	@messages {
+		method POST
+		path /payments/stripe/webhook/* /shipping/carriers/mondapac-drive/webhook/* /shipping/carriers/uber-direct/webhook/* /notifications/mail-events/ses/* /notifications/unsubscribe/*
+	}
+	handle @pictures {
+		import to api:3000
+	}
+	handle @messages {
+		import to api:3000
+	}
+	handle {
+		respond 404
+	}
+}

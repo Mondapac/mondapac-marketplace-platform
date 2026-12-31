@@ -68,6 +68,7 @@ describe('loadAppConfig', () => {
       assistantPreviewTokenKey: null,
       securityOnCallFile: null,
       clientAddressTrust: null,
+      edgeProxy: null,
       aiKillSwitch: false,
       storefrontIndexing: { ceiling: 'off', sampleData: true },
       seedJobsOff: [],
@@ -1038,6 +1039,15 @@ describe('loadAppConfig', () => {
       const message = (error as InvalidConfigError).message;
       expect(message).toMatch(/CLIENT_ADDRESS_KEYS key "panel": the keyId is listed twice/);
       expect(message).not.toContain(SECRET);
+    });
+
+    it('has no edge proxy unless both of its variables are set', () => {
+      const BOTH = { EDGE_CIDRS: '10.20.9.1/32', EDGE_CLIENT_ADDRESS_HEADER: 'x-edge' };
+      const load = (env: Record<string, string>) => loadAppConfig({ HOSTED_MARKETS: 'AU', ...env });
+
+      expect(load({ EDGE_CIDRS: '', EDGE_CLIENT_ADDRESS_HEADER: ' ' }).edgeProxy).toBeNull();
+      expect(load(BOTH).edgeProxy).toMatchObject({ header: 'x-edge' });
+      expect(() => load({ EDGE_CIDRS: BOTH.EDGE_CIDRS })).toThrow(/set both or neither/);
     });
   });
 

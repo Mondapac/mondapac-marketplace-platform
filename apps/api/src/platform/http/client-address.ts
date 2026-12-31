@@ -11,6 +11,7 @@ import {
   parseIpAddress,
   type ClientAddressKey,
   type ClientAddressTrust,
+  type EdgeProxy,
 } from './client-address-trust';
 
 /**
@@ -23,6 +24,9 @@ import {
  * (`TRUSTED_BFF_CIDRS`) with a fresh `x-client-address` proof under a key bound to that network.
  * Every other combination of a BFF network or a proof is refused with
  * `400 client-address.untrusted`, never answered with the socket's address (decision 3).
+ *
+ * A request straight from the deployment's own proxy (`EDGE_CIDRS`, one address) has no BFF to sign
+ * it: its address is the one the proxy wrote into the edge header (ADR-0082).
  */
 
 /** The header a BFF sets (ADR-0037 decision 2). */
@@ -51,7 +55,11 @@ export type ClientAddressRefusal =
   | 'key-unknown'
   | 'key-source-mismatch'
   | 'stale'
-  | 'signature-invalid';
+  | 'signature-invalid'
+  | 'edge-source-untrusted'
+  | 'edge-missing'
+  | 'edge-repeated'
+  | 'edge-malformed';
 
 /** `v1;k=<keyId>;t=<unix-seconds>;a=<address>;s=<base64url, 43 characters>`. */
 const HEADER_FORMAT =
@@ -107,6 +115,8 @@ function lineCount(request: IncomingMessage, name: string): number {
 export interface ClientAddressOptions {
   /** `null` when `TRUSTED_BFF_CIDRS` and `CLIENT_ADDRESS_KEYS` are both empty: the feature is off. */
   readonly trust: ClientAddressTrust | null;
+  /** The deployment's own proxy (ADR-0082); absent or `null` when there is none. */
+  readonly edge?: EdgeProxy | null;
   /** The injected kernel Clock (ADR-0005): the only source of now. */
   readonly clock: Clock;
 }
@@ -114,7 +124,7 @@ export interface ClientAddressOptions {
 /** The middleware `configureApp` mounts after the request logger and the security headers. */
 export function clientAddressResolver(options: ClientAddressOptions): RequestHandler {
   const logger = new Logger('ClientAddress');
-  const { trust, clock } = options;
+  const { trust, clock, edge = null } = options;
 
   const refuse = (
     request: IncomingMessage & { id?: unknown },
@@ -141,6 +151,29 @@ export function clientAddressResolver(options: ClientAddressOptions): RequestHan
     }
     const socketAddress = request.socket.remoteAddress;
     const lines = lineCount(request, CLIENT_ADDRESS_HEADER);
+    const canonical = clientAddressOf(socketAddress);
+    const source = canonical === null ? null : parseIpAddress(canonical);
+
+    if (edge !== null) {
+      const edgeLines = lineCount(request, edge.header);
+      const fromEdge = source !== null && edge.cidrs.some((cidr) => cidrContains(cidr, source));
+      if (!fromEdge && edgeLines > 0) {
+        return refuse(request, response, 'edge-source-untrusted', null);
+      }
+      if (fromEdge) {
+        // The proxy relays strangers: a BFF's proof has no place in what it passes on.
+        if (lines > 0) return refuse(request, response, 'source-untrusted', null);
+        if (edgeLines === 0) return refuse(request, response, 'edge-missing', null);
+        if (edgeLines > 1) return refuse(request, response, 'edge-repeated', null);
+        const address = request.headers[edge.header];
+        if (typeof address !== 'string' || parseIpAddress(address) === null) {
+          return refuse(request, response, 'edge-malformed', null);
+        }
+        resolved.set(request, address);
+        next();
+        return;
+      }
+    }
 
     if (trust === null) {
       if (lines > 0) return refuse(request, response, 'disabled', null);
@@ -149,8 +182,6 @@ export function clientAddressResolver(options: ClientAddressOptions): RequestHan
       return;
     }
 
-    const canonical = clientAddressOf(socketAddress);
-    const source = canonical === null ? null : parseIpAddress(canonical);
     const fromBff = source !== null && trust.bffCidrs.some((cidr) => cidrContains(cidr, source));
     if (!fromBff) {
       if (lines > 0) return refuse(request, response, 'source-untrusted', null);

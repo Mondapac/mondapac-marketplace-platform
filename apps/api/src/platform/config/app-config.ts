@@ -3,7 +3,12 @@ import path from 'node:path';
 import { parseMarketId } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { z } from 'zod';
-import { parseClientAddressTrust, type ClientAddressTrust } from '../http/client-address-trust';
+import {
+  parseClientAddressTrust,
+  parseEdgeProxy,
+  type ClientAddressTrust,
+  type EdgeProxy,
+} from '../http/client-address-trust';
 
 // apps/api/{src|dist}/platform/config -> repository root
 const DEFAULT_MARKET_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/markets');
@@ -479,6 +484,9 @@ const envSchema = z.object({
   // and checked by parseClientAddressTrust below; a secret is never echoed.
   TRUSTED_BFF_CIDRS: z.string().optional(),
   CLIENT_ADDRESS_KEYS: z.string().optional(),
+  // ADR-0082: the deployment's own proxy. Both empty or unset: none. Checked by parseEdgeProxy.
+  EDGE_CIDRS: z.string().optional(),
+  EDGE_CLIENT_ADDRESS_HEADER: z.string().optional(),
   // AI models (ADR-0019 R7, ADR-0052): MARKET=value pairs separated by commas, each Market at most
   // once and only hosted ones. ASSISTANT_MODEL_API_KEY is the key of the anthropic-api route. A
   // Market without the key of a route cannot use that route. Which models a task type uses is the
@@ -877,6 +885,8 @@ export interface AppConfig {
    * socket's. Holds secrets, which print as a marker only; read by `configureApp` alone.
    */
   readonly clientAddressTrust: ClientAddressTrust | null;
+  /** The deployment's own proxy (ADR-0082), from `EDGE_CIDRS` and its header; `null` without one. */
+  readonly edgeProxy: EdgeProxy | null;
   /**
    * The buyer assistant's model configuration per Market (ADR-0019 R7), read by `platform/ai`
    * only. Holds secrets: never log this object whole; the settings report only set or not.
@@ -1527,6 +1537,12 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   issues.push(...webPush.issues);
   const clientAddress = parseClientAddressTrust(env.TRUSTED_BFF_CIDRS, env.CLIENT_ADDRESS_KEYS);
   issues.push(...clientAddress.issues);
+  const edgeProxy = parseEdgeProxy(
+    env.EDGE_CIDRS,
+    env.EDGE_CLIENT_ADDRESS_HEADER,
+    clientAddress.trust,
+  );
+  issues.push(...edgeProxy.issues);
   const webhookSecrets = parsed.success
     ? parseStripeWebhookSecrets(parsed.data.STRIPE_WEBHOOK_SECRET, parsed.data.HOSTED_MARKETS)
     : { secrets: {}, issues: [] };
@@ -1828,6 +1844,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     assistantPreviewTokenKey: parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY ?? null,
     securityOnCallFile: parsed.data.SECURITY_ON_CALL_FILE ?? null,
     clientAddressTrust: clientAddress.trust,
+    edgeProxy: edgeProxy.edge,
     assistantModels: assistant.config,
     googleSignIn:
       parsed.data.GOOGLE_SIGN_IN_CLIENT_ID === undefined ||
