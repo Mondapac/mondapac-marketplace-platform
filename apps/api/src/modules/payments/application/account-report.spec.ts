@@ -31,6 +31,7 @@ const CODE = '123456';
 const OWNER = '01990000-0000-7000-8000-0000000000c1' as Id<'Account'>;
 const OTHER_SELLER = '01990000-0000-7000-8000-0000000000b2';
 const GHOST = '01990000-0000-7000-8000-0000000000ff';
+const NOTED = 'payments.payout-account-report-noted.v1';
 const DAYS_14 = { hours: 14 * 24 };
 const ACTION = PAYMENTS_PAYOUT_ACCOUNT_REPORT_MANAGE.key;
 const refused = (code: string) => err({ code: `payments.payout-account.${code}` });
@@ -79,6 +80,7 @@ describe.each(['AU', 'ZZ'] as const)('"this wasn\'t me" in market %s', (code) =>
       resolution,
     });
   const proven = (changeId: string, step: string) => stepUp.give(ACTION, `${changeId}:${step}`);
+  const identity = () => h.deps.identity as unknown as FakeIdentityFacade;
   const view = () => new ViewPayoutAccount(h.gate, h.deps).execute(owner(), {});
   const sync = () => new SyncPayoutSchedules(h.gate, h.deps).execute(h.system, {});
 
@@ -308,6 +310,65 @@ describe.each(['AU', 'ZZ'] as const)('"this wasn\'t me" in market %s', (code) =>
       proven(first, 'owner-confirmed');
       expect((await resolve(first, 'owner-confirmed')).ok).toBe(true);
       expect(row().payoutsPausedUntil).toEqual(T0.add(DAYS_14));
+    });
+
+    it('tells the admins once, two days ahead, that the pause of an open report ends', async () => {
+      const changeId = await changed();
+      await report(changeId);
+      h.clock.set(T0.add({ hours: 12 * 24 - 1 }));
+      await sync();
+      expect(told()).not.toContain('payments.payout-account-report-noted.v1');
+      h.clock.set(T0.add({ hours: 12 * 24 }));
+      await sync();
+      await sync();
+      expect(told().filter((type) => type === NOTED)).toHaveLength(1);
+      expect(h.outbox.events.at(-1)).toMatchObject({
+        aggregateVersion: 4,
+        payload: { news: 'pause-ending' },
+      });
+    });
+
+    it('says nothing ahead about a settled report or a closed account', async () => {
+      const changeId = await changed();
+      await report(changeId);
+      h.accounts.rows.set(h.accountKey, { ...row(), status: 'rejected' });
+      h.clock.set(T0.add({ hours: 13 * 24 }));
+      await sync();
+      expect(told()).not.toContain(NOTED);
+    });
+
+    it('tells the admins at once of a report that came too late for a pause', async () => {
+      const changeId = await changed();
+      h.clock.set(T0.add(DAYS_14).add({ hours: 1 }));
+      expect((await report(changeId)).ok).toBe(true);
+      expect(h.outbox.events.slice(-2)).toMatchObject([
+        { type: 'payments.payout-account-change-reported.v1' },
+        { type: NOTED, aggregateVersion: 5, payload: { news: 'no-pause' } },
+      ]);
+      expect(row().payoutsPausedUntil).toEqual(T0.add({ hours: 24 }));
+    });
+
+    it('is not told that a report counts again after it was withdrawn or settled', async () => {
+      const changeId = await changed();
+      await report(changeId);
+      // While it is open the answer stays the same.
+      expect((await report(changeId)).ok).toBe(true);
+      await withdraw(changeId);
+      const spent = identity().checks.length;
+      expect(await report(changeId)).toEqual(refused('already-reported'));
+      expect(identity().checks).toHaveLength(spent);
+      proven(changeId, 'owner-confirmed');
+      expect((await resolve(changeId, 'owner-confirmed')).ok).toBe(true);
+      expect(await report(changeId)).toEqual(refused('already-reported'));
+      expect(reports.rows).toHaveLength(1);
+      // Support once more: its first report counts, its second after the settling does not.
+      proven(changeId, 'report');
+      expect((await reportFor(changeId)).ok).toBe(true);
+      h.accounts.rows.set(h.accountKey, { ...row(), status: 'rejected' });
+      proven(changeId, 'account-closed');
+      expect((await resolve(changeId, 'account-closed')).ok).toBe(true);
+      proven(changeId, 'report');
+      expect(await reportFor(changeId)).toEqual(refused('already-reported'));
     });
 
     it('tells the admins once when the pause ends with the report still open', async () => {

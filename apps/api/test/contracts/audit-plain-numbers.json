@@ -209,6 +209,7 @@
   "ordering.refundCount",
   "ordering.rowCount",
   "ordering.version",
+  "payments.accountNumber",
   "payments.attemptsBefore",
   "payments.rowCount",
   "pricing.businesses",

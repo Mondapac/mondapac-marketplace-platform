@@ -144,6 +144,17 @@ export class MinimumOrderStateView {
   minimum!: MoneyView | null;
 }
 
+export class StoreLogoView {
+  @ApiProperty({ description: 'Names the image in `GET sellers/stores/:slug/images/:id/:size`.' })
+  id!: string;
+
+  @ApiProperty({ description: 'Pixels of the `large` size.' })
+  width!: number;
+
+  @ApiProperty({ description: 'Pixels of the `large` size.' })
+  height!: number;
+}
+
 export class SellerGroupView {
   @ApiProperty({ type: String, format: 'uuid', nullable: true })
   sellerId!: string | null;
@@ -162,6 +173,13 @@ export class SellerGroupView {
       "The seller's published store address (/s/<slug>); null when the store page is not published.",
   })
   storeSlug!: string | null;
+
+  @ApiProperty({
+    type: StoreLogoView,
+    nullable: true,
+    description: "The published store's logo; null when it has none or it could not be read.",
+  })
+  logo!: StoreLogoView | null;
 
   @ApiProperty({ type: MoneyView, nullable: true })
   subtotal!: MoneyView | null;

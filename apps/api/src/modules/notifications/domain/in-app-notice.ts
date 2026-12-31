@@ -508,7 +508,13 @@ export const CANCELS_HELD_CAUSE_CODES = ['store-hours', 'acceptance-rules'] as c
  */
 export const ADMIN_PAYOUT_ACCOUNT_REPORTED = 'admin.payout-account-reported';
 /** `reported` from `payments.payout-account-change-reported.v1`, the others from `...-report-noted.v1`. */
-export const PAYOUT_ACCOUNT_REPORT_NEWS_CODES = ['reported', 'withdrawn', 'pause-ended'] as const;
+export const PAYOUT_ACCOUNT_REPORT_NEWS_CODES = [
+  'reported',
+  'withdrawn',
+  'pause-ended',
+  'pause-ending',
+  'no-pause',
+] as const;
 
 /**
  * The store credit of an order waits for a person (marketing 3.1b): the credit part of a refund

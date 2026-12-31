@@ -50,6 +50,7 @@ const STATUS: Readonly<Record<string, number>> = Object.freeze({
   'payments.connected-account.not-found': 404,
   'payments.payout-account.report-not-withdrawn': 409,
   'payments.payout-account.report-settled': 409,
+  'payments.payout-account.already-reported': 409,
   'payments.payout-account.not-closed': 409,
   'second-factor.required': 403,
   'second-factor.enrolment-required': 403,
@@ -88,6 +89,10 @@ export class AdminPayoutReportsController {
   @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
   @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or second-factor.required' })
   @ApiNotFoundResponse({ ...ERROR, description: 'payments.payout-account.change-not-found' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description: 'payments.payout-account.already-reported: support reported it, and it is settled',
+  })
   @ApiServiceUnavailableResponse({ ...ERROR, description: 'access.unavailable' })
   async report(
     @Call() context: CallContext,

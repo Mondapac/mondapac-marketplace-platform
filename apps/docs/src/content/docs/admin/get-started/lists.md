@@ -71,9 +71,9 @@ Every Monday, Dana checks products that differ from the tax of their category. S
 
 ## If something goes wrong
 
-| You see                                                        | Why                                            | What to do                                 |
-| -------------------------------------------------------------- | ---------------------------------------------- | ------------------------------------------ |
-| The list is empty, but you know the row exists                 | A filter or a tab hides it                     | Select **Clear all**, then the tab **All** |
-| "A filter with this name already exists. Choose another name." | Names must differ                              | Type another name                          |
-| "Too many products (…). Narrow the filter to … or fewer."      | One action takes a limited number of rows      | Filter more and do it in parts             |
-| "Narrow the list to see more."                                 | A list stops after a very large number of rows | Add a search or a filter                   |
+| You see | Why | What to do |
+| --- | --- | --- |
+| The list is empty, but you know the row exists | A filter or a tab hides it | Select **Clear all**, then the tab **All** |
+| "A filter with this name already exists. Choose another name." | Names must differ | Type another name |
+| "Too many products (…). Narrow the filter to … or fewer." | One action takes a limited number of rows | Filter more and do it in parts |
+| "Narrow the list to see more." | A list stops after a very large number of rows | Add a search or a filter |

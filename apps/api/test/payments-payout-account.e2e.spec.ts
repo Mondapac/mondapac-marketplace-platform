@@ -11,6 +11,7 @@ import { AdminExportConnectedAccounts } from '../src/modules/payments/applicatio
 import { AdminListConnectedAccounts } from '../src/modules/payments/application/use-cases/admin-list-connected-accounts.use-case';
 import { AdminViewConnectedAccount } from '../src/modules/payments/application/use-cases/admin-view-connected-account.use-case';
 import { CheckConnectedAccount } from '../src/modules/payments/application/use-cases/check-connected-account.use-case';
+import { CloseConnectedAccount } from '../src/modules/payments/application/use-cases/close-connected-account.use-case';
 import { ConnectPayoutAccount } from '../src/modules/payments/application/use-cases/connect-payout-account.use-case';
 import { OpenPayoutAccountLink } from '../src/modules/payments/application/use-cases/open-payout-account-link.use-case';
 import { RemindPayoutAccount } from '../src/modules/payments/application/use-cases/remind-payout-account.use-case';
@@ -78,6 +79,9 @@ const row = (patch: object = {}) => ({
   payoutsPaused: true,
   lastReadAt: START,
   createdAt: START,
+  accountNumber: 1,
+  closedAt: null,
+  closable: true,
   ...patch,
 });
 
@@ -129,6 +133,8 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
           .useValue(stub('admin-view'))
           .overrideProvider(CheckConnectedAccount)
           .useValue(stub('check'))
+          .overrideProvider(CloseConnectedAccount)
+          .useValue(stub('close'))
           .overrideProvider(RemindPayoutAccount)
           .useValue(stub('remind'))
           .overrideProvider(ReportPayoutAccountChange)
@@ -434,6 +440,7 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
             requirementsPastDue: false,
             coolingOffUntil: UNTIL.toString(),
             payoutsPaused: true,
+            closedAt: null,
             lastReadAt: START.toString(),
             createdAt: START.toString(),
             actions: ['open'],
@@ -596,6 +603,41 @@ describe.each(TEST_MARKETS)('payout account over HTTP in market %s', (code) => {
       calls = [];
       expect((await post('remind', { cookie: session.cookie })).status).toBe(403);
       expect(calls).toEqual([]);
+    });
+
+    it('closes an account with the code of that seller, and maps the refusals', async () => {
+      await boot();
+      const session = admin();
+      const close = (headers: Record<string, string> = session) =>
+        call('post', 'admin', `${ADMIN_LIST}/${SELLER}/close`, headers);
+      next = ok({ ...row(), changes: [] });
+      const closed = await close();
+      expect([closed.status, closed.headers['cache-control']]).toEqual([200, 'no-store']);
+      expect(calls).toEqual([{ name: 'close', input: { sellerId: SELLER } }]);
+
+      calls = [];
+      expect((await close({ cookie: session.cookie })).status).toBe(403);
+      expect(calls).toEqual([]);
+
+      const details = { actionKey: 'payments.connected-account.close', subject: `${SELLER}:close` };
+      next = err({ code: 'second-factor.required', ...details });
+      expect((await close()).body).toEqual({
+        statusCode: 403,
+        code: 'second-factor.required',
+        details,
+      });
+      for (const [code, status] of [
+        ['payments.connected-account.not-found', 404],
+        ['payments.connected-account.not-started', 409],
+        ['payments.connected-account.already-closed', 409],
+        ['payments.connected-account.balance-remaining', 409],
+        ['payment.provider-unavailable', 503],
+        ['access.denied', 403],
+      ] as const) {
+        next = err({ code });
+        const refused = await close();
+        expect([refused.status, (refused.body as { code: string }).code]).toEqual([status, code]);
+      }
     });
 
     it('reports a change for the seller and settles it, naming the subject of a missing code', async () => {

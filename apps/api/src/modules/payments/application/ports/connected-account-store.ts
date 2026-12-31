@@ -55,6 +55,12 @@ export interface ConnectedAccountRecord {
    * null until a re-read stamped it. Never the id, never bank data.
    */
   readonly externalAccountHmac: string | null;
+  /** Which account of the seller this is: 1, and one more for each that replaced a closed one. */
+  readonly accountSeq: number;
+  /** When the account was closed at Stripe; null too for one that Stripe only rejected. */
+  readonly closedAt: Temporal.Instant | null;
+  /** A replacement whose first bank account nobody has seen yet: nothing is sent to it. */
+  readonly firstBankPending: boolean;
 }
 
 /**
@@ -67,6 +73,16 @@ export interface ConnectedAccountStore {
 
   /** The account row by Stripe's id, or null. */
   findByRef(market: MarketContext, accountRef: string): Promise<ConnectedAccountRecord | null>;
+
+  /**
+   * Like {@link lockForTransfer}, by Stripe's id: null when no row holds this account now. What an event
+   * says of an account is stored under this lock, so a replacement cannot get in between.
+   */
+  lockByRef(
+    market: MarketContext,
+    accountRef: string,
+    at: Temporal.Instant,
+  ): Promise<ConnectedAccountRecord | null>;
 
   /** Stores the seller's row (status `not-started`, no Stripe id) once; false when it exists. */
   insert(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean>;
@@ -112,10 +128,31 @@ export interface ConnectedAccountStore {
   ): Promise<'recorded' | 'duplicate' | 'conflict'>;
 
   /**
-   * Stripe closed the account and shows it no more: `rejected` (final), nothing active. False when it
-   * was so already.
+   * The account is lost: `rejected` (final), nothing active. With `closed` Stripe has shut it for good
+   * and it can be replaced. `ended`: the state ended now. `confirmed`: it had ended before, only the
+   * closing is new. `already`: nothing is new, or the seller's row holds another account by now.
    */
-  markClosed(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean>;
+  markClosed(
+    market: MarketContext,
+    account: { readonly sellerId: string; readonly accountRef: string },
+    closed: boolean,
+    at: Temporal.Instant,
+  ): Promise<'ended' | 'confirmed' | 'already'>;
+
+  /**
+   * Puts the closed account away and starts the seller's row again with the next number and no Stripe id.
+   * The waiting period, the pause and the history stay. The database refuses it for an account that is not
+   * closed and while a report is open. False when the row moved.
+   */
+  replaceClosed(
+    market: MarketContext,
+    closed: ConnectedAccountRecord,
+    by: string,
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+
+  /** Whether this Stripe id is a closed account that was replaced: nothing of it counts any more. */
+  isReplaced(market: MarketContext, accountRef: string): Promise<boolean>;
 
   /**
    * Moves the end of the pause from `from` to `until`; false when it is not `from` any more. The

@@ -9,7 +9,20 @@ export type ConnectFailure =
       readonly answered?: boolean;
     }
   /** Stripe refused the request: do not repeat it unchanged. */
-  | { readonly code: 'payment.provider-rejected' };
+  | {
+      readonly code: 'payment.provider-rejected';
+      /** Stripe gave one of the reasons the call asked about. */
+      readonly named?: boolean;
+    };
+
+export type CloseFailure = ConnectFailure | { readonly code: 'balance-remaining' };
+
+export interface AccountClosure {
+  readonly closed: boolean;
+  /** Null once the account is closed: Stripe erases the metadata then. */
+  readonly metadataMarketId: string | null;
+  readonly metadataSellerId: string | null;
+}
 
 /** The payout schedules payments sets: `manual` pauses payouts, the other is the Market's own. */
 export type NormalPayoutSchedule = 'daily';
@@ -41,6 +54,21 @@ export interface ConnectGateway {
 
   /** The account as Stripe reports it now. */
   readAccount(accountRef: string): Promise<Result<AccountSnapshot, ConnectFailure>>;
+
+  /**
+   * Whose account this is and whether it is closed. Stripe still says so of a closed account, which
+   * {@link readAccount} no longer shows. Refused for an account the key has nothing to do with.
+   */
+  closureOf(accountRef: string): Promise<Result<AccountClosure, ConnectFailure>>;
+
+  /** Whether money, also money owed, is still in the account at Stripe, in any currency. */
+  hasBalance(accountRef: string): Promise<Result<boolean, ConnectFailure>>;
+
+  /**
+   * Closes the account at Stripe, for good. `balance-remaining`: Stripe keeps it open for money or a
+   * payment that is still in it. A repeated call on a closed account is refused: ask {@link closureOf}.
+   */
+  closeAccount(accountRef: string): Promise<Result<void, CloseFailure>>;
 
   /**
    * Sets the account's payout schedule (`manual` pauses Stripe payouts). The key makes a repeated

@@ -199,7 +199,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched|above-limit-executed)"
+        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched|above-limit-executed|payout-account-closed)"
       }
     },
     {

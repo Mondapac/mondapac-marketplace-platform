@@ -148,4 +148,46 @@ export class PrismaPayoutAccountReportStore implements PayoutAccountReportStore 
     });
     return written.count === 1;
   }
+
+  async endingSoon(
+    market: MarketContext,
+    now: Temporal.Instant,
+    until: Temporal.Instant,
+    limit: number,
+  ): Promise<readonly PayoutAccountReport[]> {
+    const rows = await this.prisma.tx(market).paymentsPayoutAccountChangeReport.findMany({
+      where: {
+        marketId: market.marketId,
+        resolvedAt: null,
+        pauseEndedAt: null,
+        pauseEndingNotedAt: null,
+        change: {
+          account: {
+            status: { not: 'rejected' },
+            payoutsPausedUntil: { gt: toDate(now), lte: toDate(until) },
+          },
+        },
+      },
+      orderBy: [{ reportedAt: 'asc' }, { id: 'asc' }],
+      take: limit,
+    });
+    return rows.map(reportOf);
+  }
+
+  async notePauseEnding(
+    market: MarketContext,
+    reportId: string,
+    at: Temporal.Instant,
+  ): Promise<boolean> {
+    const written = await this.prisma.tx(market).paymentsPayoutAccountChangeReport.updateMany({
+      where: {
+        marketId: market.marketId,
+        id: reportId,
+        pauseEndingNotedAt: null,
+        resolvedAt: null,
+      },
+      data: { pauseEndingNotedAt: toDate(at) },
+    });
+    return written.count === 1;
+  }
 }

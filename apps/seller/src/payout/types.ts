@@ -16,7 +16,14 @@ export const STATUSES = [
 ] as const;
 export type PayoutStatus = (typeof STATUSES)[number];
 
-export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed', 'closed'] as const;
+export const CHANGE_KINDS = [
+  'initial',
+  'added',
+  'updated',
+  'removed',
+  'closed',
+  'replaced',
+] as const;
 
 /** "This wasn't me" about one change. */
 export interface PayoutChangeReport {
@@ -53,6 +60,11 @@ export interface PayoutAccount {
   /** An instant while a waiting period after a bank-account change runs. */
   readonly coolingOffUntil: string | null;
   readonly payoutsPaused: boolean;
+  /**
+   * The account is closed: the owner can connect a new one (`available`), or waits until our team has
+   * settled a report (`under-review`). Null while there is nothing to replace.
+   */
+  readonly replacement: string | null;
   /** Newest first: the last 10, and older ones with an open report. */
   readonly changes: readonly PayoutChange[];
 }

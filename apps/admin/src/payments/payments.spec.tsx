@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { visibleNavItems } from '@mondapac/ui';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -22,6 +22,7 @@ const row = (over: Partial<ConnectedAccountRow> = {}): ConnectedAccountRow => ({
   requirementsPastDue: false,
   coolingOffUntil: null,
   payoutsPaused: false,
+  closedAt: null,
   lastReadAt: '2026-10-13T01:00:00.000Z',
   createdAt: '2026-10-01T00:00:00.000Z',
   ...over,
@@ -35,11 +36,19 @@ const wrap = (node: React.ReactNode) => (
 beforeEach(() => call.mockReset());
 afterEach(cleanup);
 
-const NONE = { followUp: false, reports: false, sellers: false, payouts: false, heldMoney: false };
+const NONE = {
+  followUp: false,
+  reports: false,
+  close: false,
+  sellers: false,
+  payouts: false,
+  heldMoney: false,
+};
 
 describe('connected account detail', () => {
   const detail = (over: Partial<ConnectedAccountDetail> = {}): ConnectedAccountDetail => ({
     ...row({ requirementsDue: 1, requirementsPastDue: true }),
+    ...{ accountNumber: 1, closedAt: null, closable: true },
     changes: [
       {
         id: '0190b000-0000-7000-8000-000000000001',
@@ -66,6 +75,34 @@ describe('connected account detail', () => {
     expect(items[1]).toContain('First bank account added');
   });
 
+  it('says when the check finds the account closed at Stripe', async () => {
+    const closedAt = '2026-12-31T00:00:00Z';
+    const gone = detail({ status: 'rejected', closedAt, closable: false });
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { outcome: 'checked', bankCompared: false, account: gone },
+    });
+    const access = { followUp: true, reports: true, close: true };
+    render(
+      wrap(
+        <AccountDetail
+          account={detail({ status: 'restricted', ready: false })}
+          csrfToken="c"
+          access={{ ...access, sellers: false, payouts: false, heldMoney: false }}
+        />,
+      ),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Check now' }));
+    expect(await screen.findByText(/^Closed at Stripe on /)).toBeTruthy();
+    // The state reads as in the seller panel and takes the focus; what Stripe wanted is gone.
+    const state = screen.getByText('Closed');
+    await waitFor(() => expect(document.activeElement?.contains(state)).toBe(true));
+    expect(document.activeElement).not.toBe(document.body);
+    expect(screen.queryByText('Rejected')).toBeNull();
+    expect(screen.queryByText('Requirements past due')).toBeNull();
+  });
+
   it('checks the account now, shows what it read and says so', async () => {
     const ready = detail({ status: 'enabled', ready: true, requirementsDue: 0 });
     call.mockResolvedValue({
@@ -73,7 +110,14 @@ describe('connected account detail', () => {
       status: 200,
       body: { outcome: 'checked', bankCompared: true, account: ready },
     });
-    const access = { followUp: true, reports: true, sellers: true, payouts: true, heldMoney: true };
+    const access = {
+      followUp: true,
+      reports: true,
+      close: false,
+      sellers: true,
+      payouts: true,
+      heldMoney: true,
+    };
     render(
       wrap(
         <AccountDetail

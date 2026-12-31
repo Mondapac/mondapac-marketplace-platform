@@ -11,9 +11,19 @@ const TONE: Record<string, BadgeTone> = {
   rejected: 'critical',
 };
 
-/** The status of a connected account as a badge; an unlisted value reads "Unknown". */
-export function AccountStatusBadge({ status }: { readonly status: string }) {
+/**
+ * The status of a connected account as a badge; an unlisted value reads "Unknown". Stripe calls an account
+ * that was closed "rejected": it reads "Closed", as in the seller panel.
+ */
+export function AccountStatusBadge({
+  status,
+  closed,
+}: {
+  readonly status: string;
+  readonly closed: boolean;
+}) {
   const t = useTranslations('payments.accounts');
+  if (closed) return <Badge tone="critical">{t('status.closed')}</Badge>;
   const key = known(status, STATUSES);
   return <Badge tone={TONE[key] ?? 'neutral'}>{t(`status.${key}`)}</Badge>;
 }

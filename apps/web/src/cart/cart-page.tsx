@@ -293,7 +293,7 @@ function SellerGroup({
   return (
     <section className="cg" id={groupAnchor(seller.id)} aria-labelledby={heading}>
       <header className="cgh">
-        <SellerLogo logo={seller.logo} />
+        <SellerLogo logo={seller.logo} image={seller.logoImage} />
         <div>
           <h2 id={heading}>{seller.name}</h2>
           <StoreStatus hours={hours} ahead />

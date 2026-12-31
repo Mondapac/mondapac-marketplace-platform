@@ -118,12 +118,43 @@ model PaymentsConnectedAccount {
   /// (Phase 5 package 6c, CHECK). Never the id itself and never bank data (VER-10). A different
   /// value under the same key version is written only together with a payout_account_changes row.
   externalAccountHmac    String?                       @map("external_account_hmac")
+  /// Which account of the seller this is: 1, and one more for each that replaced a closed one.
+  accountSeq             Int                              @default(1) @map("account_seq") @db.SmallInt
+  /// When the account was closed at Stripe. Stripe's own rejection alone does not set it. Final, and only
+  /// a closed account can be replaced (trigger).
+  closedAt               DateTime?                        @map("closed_at") @db.Timestamptz(6)
+  /// True for a replacement until its first bank account is seen, which starts a waiting period.
+  firstBankPending       Boolean                          @default(false) @map("first_bank_pending")
   changes                PaymentsPayoutAccountChange[]
   transfers              PaymentsTransferExecution[]
+  closed                 PaymentsClosedConnectedAccount[]
 
   @@id([marketId, sellerId])
   @@unique([marketId, accountRef])
   @@map("connected_accounts")
+  @@schema("payments")
+}
+
+/// The closed accounts that the seller replaced (condition HP-3). Insert-only; an account in here is never
+/// linked to a seller again (trigger on connected_accounts).
+model PaymentsClosedConnectedAccount {
+  marketId            String   @map("market_id") @db.VarChar(8)
+  sellerId            String   @map("seller_id") @db.Uuid
+  accountSeq          Int      @map("account_seq") @db.SmallInt
+  tenantId            String   @map("tenant_id")
+  /// Stripe's account id (acct_...).
+  accountRef          String   @map("account_ref")
+  createdAt           DateTime @map("created_at") @db.Timestamptz(6)
+  closedAt            DateTime @map("closed_at") @db.Timestamptz(6)
+  replacedAt          DateTime @map("replaced_at") @db.Timestamptz(6)
+  /// The Seller Owner who started the new account.
+  replacedByAccountId String   @map("replaced_by_account_id") @db.Uuid
+
+  account PaymentsConnectedAccount @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Restrict, onUpdate: Restrict)
+
+  @@id([marketId, sellerId, accountSeq])
+  @@unique([marketId, accountRef])
+  @@map("closed_connected_accounts")
   @@schema("payments")
 }
 
@@ -134,7 +165,7 @@ model PaymentsPayoutAccountChange {
   id              String                   @db.Uuid
   tenantId        String                   @map("tenant_id")
   sellerId        String                   @map("seller_id") @db.Uuid
-  /// initial, added, updated, removed or closed (CHECK).
+  /// initial, added, updated, removed, closed or replaced (CHECK).
   kind            String
   detectedAt      DateTime                 @map("detected_at") @db.Timestamptz(6)
   /// The waiting period this change started or extended to; null for the initial destination and for
@@ -173,6 +204,8 @@ model PaymentsPayoutAccountChangeReport {
   ownerWithdrawnAt          DateTime? @map("owner_withdrawn_at") @db.Timestamptz(6)
   /// When Stripe's payouts went on again although nobody had settled the report (after 14 days).
   pauseEndedAt              DateTime? @map("pause_ended_at") @db.Timestamptz(6)
+  /// When the admins were told that the pause ends soon with the report still open.
+  pauseEndingNotedAt        DateTime? @map("pause_ending_noted_at") @db.Timestamptz(6)
   resolvedByAccountId       String?   @map("resolved_by_account_id") @db.Uuid
   /// owner-confirmed (only after the owner withdrew, never for `support`) or account-closed (CHECK).
   resolutionCode            String?   @map("resolution_code")

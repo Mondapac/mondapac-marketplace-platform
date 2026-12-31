@@ -97,8 +97,9 @@ export const PayoutAccountChangeReportedEvent = defineEvent({
 });
 
 /**
- * What an admin has to know of an open report: the Owner withdrew it (version 2), or Stripe's payouts go
- * on again because 14 days are over (version 3). Each at most once per report.
+ * What an admin has to know of an open report: the Owner withdrew it (version 2), Stripe's payouts go on
+ * again because 14 days are over (version 3), that end is two days away (version 4), or the report came
+ * too late to pause Stripe at all (version 5). Each at most once per report.
  */
 export const PayoutAccountReportNotedEvent = defineEvent({
   type: 'payments.payout-account-report-noted.v1',

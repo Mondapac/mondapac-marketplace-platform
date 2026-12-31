@@ -73,6 +73,8 @@ import type {
 import type { ReportResolution } from '../../src/modules/payments/domain/payout-account-report';
 import { laterOf } from '../../src/modules/payments/domain/payout-change';
 import type {
+  AccountClosure,
+  CloseFailure,
   ConnectFailure,
   ConnectGateway,
   NormalPayoutSchedule,
@@ -659,6 +661,9 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ) ?? null,
     );
   }
+  lockByRef(market: MarketContext, accountRef: string) {
+    return this.findByRef(market, accountRef);
+  }
   now: Temporal.Instant | null = null;
   insert(market: MarketContext, sellerId: string, at?: Temporal.Instant) {
     const key = this.key(market, sellerId);
@@ -681,6 +686,9 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       payoutScheduleRevision: 0,
       lastChangeId: null,
       externalAccountHmac: null,
+      accountSeq: 1,
+      closedAt: null,
+      firstBankPending: false,
     });
     return Promise.resolve(true);
   }
@@ -752,21 +760,78 @@ export class MemoryAccountStore implements ConnectedAccountStore {
       ...(change.externalAccountHmac === undefined
         ? {}
         : { externalAccountHmac: change.externalAccountHmac }),
+      ...(change.kind === 'replaced' ? { firstBankPending: false } : {}),
     });
     this.changes.push({ ...change, market: market.marketId, sellerId });
     return Promise.resolve('recorded' as const);
   }
-  markClosed(market: MarketContext, sellerId: string, at: Temporal.Instant) {
+  markClosed(
+    market: MarketContext,
+    { sellerId, accountRef }: { readonly sellerId: string; readonly accountRef: string },
+    closed: boolean,
+    at: Temporal.Instant,
+  ) {
     const row = this.rows.get(this.key(market, sellerId));
-    if (row === undefined || row.status === 'rejected') return Promise.resolve(false);
+    const before = row?.status === 'rejected';
+    if (
+      row === undefined ||
+      row.accountRef !== accountRef ||
+      (before && (!closed || row.closedAt !== null))
+    ) {
+      return Promise.resolve('already' as const);
+    }
     this.rows.set(this.key(market, sellerId), {
       ...row,
       status: 'rejected',
       transfersActive: false,
       payoutsEnabled: false,
       lastReadAt: at,
+      closedAt: closed ? at : row.closedAt,
+    });
+    return Promise.resolve(before ? ('confirmed' as const) : ('ended' as const));
+  }
+  /** The closed accounts that were replaced, as the database keeps them. */
+  readonly replaced: { market: string; sellerId: string; accountRef: string; by: string }[] = [];
+  replaceClosed(
+    market: MarketContext,
+    closed: ConnectedAccountRecord,
+    by: string,
+    at: Temporal.Instant,
+  ) {
+    const key = this.key(market, closed.sellerId);
+    const row = this.rows.get(key);
+    if (row === undefined || row.accountRef === null || row.closedAt === null) {
+      return Promise.resolve(false);
+    }
+    this.replaced.push({
+      market: market.marketId,
+      sellerId: closed.sellerId,
+      accountRef: row.accountRef,
+      by,
+    });
+    this.rows.set(key, {
+      ...row,
+      accountSeq: row.accountSeq + 1,
+      accountRef: null,
+      status: 'not-started',
+      closedAt: null,
+      firstBankPending: true,
+      externalAccountHmac: null,
+      detailsSubmitted: false,
+      transfersActive: false,
+      payoutsEnabled: false,
+      requirementsDue: 0,
+      requirementsPastDue: false,
+      lastReadAt: null,
+      payoutScheduleApplied: null,
+      createdAt: at,
     });
     return Promise.resolve(true);
+  }
+  isReplaced(market: MarketContext, accountRef: string) {
+    return Promise.resolve(
+      this.replaced.some((r) => r.market === market.marketId && r.accountRef === accountRef),
+    );
   }
   movePause(
     market: MarketContext,
@@ -950,6 +1015,32 @@ export class MemoryReportStore implements PayoutAccountReportStore {
   notePauseEnded(market: MarketContext, reportId: string, at: Temporal.Instant) {
     return this.#step(market, reportId, (r) => r.pauseEndedAt === null, { pauseEndedAt: at });
   }
+  /** The reports whose end of the pause the admins were told of ahead. */
+  readonly endingNoted = new Set<string>();
+  endingSoon(market: MarketContext, now: Temporal.Instant, until: Temporal.Instant, limit: number) {
+    return Promise.resolve(
+      this.rows
+        .filter((r) => {
+          const row = this.accounts.rows.get(`${market.marketId}/${r.sellerId}`);
+          const end = row?.payoutsPausedUntil?.epochMilliseconds ?? 0;
+          return (
+            r.market === market.marketId &&
+            r.resolvedAt === null &&
+            r.pauseEndedAt === null &&
+            !this.endingNoted.has(r.id) &&
+            row?.status !== 'rejected' &&
+            end > now.epochMilliseconds &&
+            end <= until.epochMilliseconds
+          );
+        })
+        .slice(0, limit),
+    );
+  }
+  notePauseEnding(_market: MarketContext, reportId: string) {
+    const first = !this.endingNoted.has(reportId);
+    this.endingNoted.add(reportId);
+    return Promise.resolve(first);
+  }
 }
 
 export class FakeConnectGateway implements ConnectGateway {
@@ -993,6 +1084,26 @@ export class FakeConnectGateway implements ConnectGateway {
   readAccount(accountRef: string) {
     this.reads.push(accountRef);
     return Promise.resolve(this.readAnswer);
+  }
+  /** What Stripe says of the account itself; the default is an account the key cannot see. */
+  closureAnswer: Result<AccountClosure, ConnectFailure> = err({
+    code: 'payment.provider-rejected',
+  });
+  balanceAnswer: Result<boolean, ConnectFailure> = ok(false);
+  closeAnswer: Result<void, CloseFailure> = ok(undefined);
+  readonly closes: string[] = [];
+  /** Runs when a close is asked for, for what Stripe does although its answer is lost. */
+  onClose: () => void = () => undefined;
+  closureOf() {
+    return Promise.resolve(this.closureAnswer);
+  }
+  hasBalance() {
+    return Promise.resolve(this.balanceAnswer);
+  }
+  closeAccount(accountRef: string) {
+    this.closes.push(accountRef);
+    this.onClose();
+    return Promise.resolve(this.closeAnswer);
   }
   readonly schedules: { accountRef: string; schedule: PayoutSchedule; idempotencyKey: string }[] =
     [];

@@ -348,7 +348,8 @@ function WhenFields({
                 key={end}
                 label={t(end === 'from' ? 'when.hour-from' : 'when.hour-to')}
                 type="time"
-                value={when[end]}
+                // The end of the day is `24:00` to the API and 00:00 in a time field, as in showcases.
+                value={when[end] === '24:00' ? '00:00' : when[end]}
                 disabled={disabled}
                 {...(end === 'to'
                   ? {
@@ -359,7 +360,10 @@ function WhenFields({
                           : t('when.same-time'),
                     }
                   : {})}
-                onChange={(event) => onChange({ ...when, [end]: event.target.value })}
+                onChange={(event) => {
+                  const typed = event.target.value;
+                  onChange({ ...when, [end]: end === 'to' && typed === '00:00' ? '24:00' : typed });
+                }}
               />
             ))}
           </div>

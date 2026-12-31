@@ -361,6 +361,7 @@
           "account-not-ready": "Payout account not ready",
           "cooling-off": "Bank account changed recently",
           "payouts-paused": "Payouts paused",
+          "account-under-review": "Payout account under review",
           "zone-missing": "Store time zone not set",
           "second-factor-required": "Two-step sign-in needed",
           "business-id-recheck": "Business number being checked",
@@ -5577,6 +5578,7 @@
       "enabled": "Enabled",
       "restricted": "Restricted",
       "rejected": "Rejected",
+      "closed": "Closed",
       "unknown": "Unknown",
       "about": {
         "not-connected": "You have not connected a payout account yet. Connect one to be paid for your orders.",
@@ -5585,8 +5587,11 @@
         "enabled": "Stripe has approved your account for payouts.",
         "restricted": "Stripe needs more information before it can pay you.",
         "rejected": "Stripe did not approve this account, or it was closed. We can't pay into it. Contact Mondapac support.",
+        "closed": "This payout account is closed. Connect a new one to be paid. A waiting period starts when you add its bank account.",
+        "closed-review": "This payout account is closed. You can connect a new one after our team has looked into the report below.",
         "unknown": "We could not read the status of your account.",
-        "waiting": "Account approved. Payouts start after the waiting period."
+        "waiting": "Account approved. Payouts start after the waiting period.",
+        "held": "Stripe has approved your account. Your payouts are on hold."
       }
     },
     "ready": {
@@ -5616,6 +5621,7 @@
     },
     "action": {
       "connect": "Connect payout account",
+      "replace": "Connect a new payout account",
       "continue": "Continue on Stripe",
       "review": "Review details on Stripe",
       "check": "Check status"
@@ -5629,6 +5635,7 @@
         "updated": "Bank account updated",
         "removed": "Bank account removed",
         "closed": "Payout account closed",
+        "replaced": "New payout account connected",
         "unknown": "Change"
       }
     },
@@ -5647,13 +5654,15 @@
       "denied": "You don't have permission to do this.",
       "change-not-found": "We can't find this change any more. Refresh the page.",
       "not-withdrawable": "This report can only be ended by our team. Contact Mondapac support.",
+      "already-reported": "You reported this change before. If it was not yours after all, contact Mondapac support.",
+      "under-review": "Our team is still looking into a report about your payout account. You can connect a new one after that.",
       "unknown": "Something went wrong on our side. Try again."
     },
     "checked": "Checked just now",
     "report": {
       "held": {
         "title": "Your payouts are on hold",
-        "body": "A change of this payout account was reported as not yours. We send you no money until our team has looked into it with you. Your orders and sales go on."
+        "body": "A change of this payout account was reported as not yours. We send you no money until our team has looked into it with you. Your orders and sales go on. If you haven't changed your password yet, do it on the Security page."
       },
       "no-second-factor": "Is one of these changes not yours? Turn on two-step sign-in to report it here, or contact Mondapac support.",
       "cancel": "Cancel",
@@ -5683,7 +5692,7 @@
         "withdrawn": "You said on {date} that this change was yours. Your payouts stay on hold until our team has confirmed it. If you didn't say this, contact Mondapac support right away.",
         "pause-ended": "The pause at Stripe ended on {date}: money already in your Stripe account can be paid to the bank again. We still send no new money.",
         "settled": "Our team confirmed on {date} that this change was yours. Your payouts start again when our team ends the hold.",
-        "closed": "Our team ended this report on {date}: the payout account is closed. Contact Mondapac support to ask how you can be paid."
+        "closed": "Our team ended this report on {date}: the payout account was closed. Your payouts start again when our team ends the hold."
       }
     }
   },
@@ -7063,6 +7072,7 @@
         "account-not-ready": "Your payout account is not ready, so nothing can be paid out yet.",
         "cooling-off": "You changed your bank account recently. Payouts start again once the waiting period ends.",
         "payouts-paused": "Payouts are paused for your store. Contact support if you need help.",
+        "account-under-review": "A change of your payout account was reported as not yours. Payouts start again after our team has looked into it.",
         "zone-missing": "Your store's time zone is not set, so payouts cannot be scheduled yet.",
         "second-factor-required": "The store owner needs two-step sign-in on before payouts can be sent.",
         "business-id-recheck": "We are checking your business number again before we send your payout. Contact support if this takes more than a few days.",
@@ -7075,6 +7085,7 @@
         "account-not-ready": "Payout account not ready",
         "cooling-off": "Bank account changed recently",
         "payouts-paused": "Payouts paused",
+        "account-under-review": "Payout account under review",
         "zone-missing": "Store time zone not set",
         "second-factor-required": "Two-step sign-in needed",
         "business-id-recheck": "Business number being checked",

@@ -15906,6 +15906,7 @@
         "enabled": "Enabled",
         "restricted": "Restricted",
         "rejected": "Rejected",
+        "closed": "Closed",
         "unknown": "Unknown"
       },
       "col": {
@@ -15927,7 +15928,8 @@
       },
       "field": {
         "past-due": "Past due",
-        "created": "Created"
+        "created": "Created",
+        "number": "Account number of this seller"
       },
       "change": {
         "initial": "First bank account added",
@@ -15935,6 +15937,7 @@
         "updated": "Bank account updated",
         "removed": "Bank account removed",
         "closed": "Payout account closed",
+        "replaced": "New payout account connected",
         "unknown": "Change"
       },
       "detail": {
@@ -16077,6 +16080,8 @@
           "title": "Report this change for the seller?",
           "body": "Use this when the store owner tells you that the change was not theirs and cannot use the seller panel, or somebody else may be using it. Mondapac stops sending this seller money right away, and payouts at Stripe are paused for up to 14 days from the change.",
           "last": "The seller panel cannot take this report back. It can only be settled when the payout account is closed at Stripe.",
+          "closed-body": "Use this when the store owner tells you that this change was not theirs. Mondapac stops sending this seller money right away. The account this change was made on is already closed.",
+          "closed-last": "The seller panel cannot take this report back. You can settle it right away, because that account is closed.",
           "confirm": "Report and hold payouts",
           "done": "Reported. The payouts of {store} are on hold."
         },
@@ -16110,11 +16115,39 @@
           "not-found": "This change can't be found any more. Refresh the page.",
           "not-withdrawn": "The store owner has not taken the report back in the seller panel, so it cannot be settled this way.",
           "settled": "Another admin has settled this already. Refresh the page.",
-          "not-closed": "The payout account is not closed at Stripe yet. After you close it, wait a few minutes and refresh the page.",
+          "not-closed": "The payout account is not closed at Stripe yet. Close it on this page first. If you closed it in Stripe, use Check now.",
+          "already-reported": "This change was already reported for the seller, and that report is settled. Refresh the page.",
           "denied": "You don't have permission to do this.",
           "throttled": "Too many tries. Wait a while and try again.",
           "session": "Refresh the page and try again.",
           "unknown": "Something went wrong. Refresh the page to see if it was saved, then try again."
+        }
+      },
+      "close": {
+        "title": "Close this account at Stripe",
+        "about": "Use this when somebody else may control the account, or when the seller needs a new one. Stripe closes only an account with no money in it.",
+        "button": "Close account",
+        "ask": "Close this payout account for good?",
+        "final": "Stripe closes the account and it can't be opened again. Mondapac sends no more money to it.",
+        "next": "The store owner gets an email. After you settle any open report, they can connect a new payout account in the seller panel. A waiting period starts again for its bank account.",
+        "cancel": "Cancel",
+        "confirm": "Close account",
+        "done": "The payout account of {store} is closed.",
+        "closed": {
+          "title": "Closed at Stripe on {date}",
+          "reported": "Reported and closed at Stripe on {date}",
+          "body": "The store owner can now connect a new payout account in the seller panel.",
+          "body-settled": "The store owner can now connect a new payout account in the seller panel. If this seller's payouts are still on hold, release the hold in Payouts when you are sure.",
+          "settle-first": "Mondapac sends this seller no money until the report is settled. Settle it in the change history below. The store owner can then connect a new payout account."
+        },
+        "error": {
+          "balance": "There is still money in this account, or a payment on its way. Nothing was closed. Look at the account in Stripe and try again when it is empty.",
+          "closed": "There is no open account to close any more. Refresh the page.",
+          "provider": "Stripe gave no clear answer. Use Check now to see if the account is closed, then try again.",
+          "denied": "You don't have permission to do this.",
+          "throttled": "Too many tries. Wait a while and try again.",
+          "session": "Refresh the page and try again.",
+          "unknown": "Something went wrong. Refresh the page to see if the account is closed, then try again."
         }
       }
     },
@@ -16123,6 +16156,7 @@
         "running": "Checking the account of {store} at Stripe…",
         "done": "Account of {store} checked. You see what Stripe says now.",
         "recent": "The account of {store} was checked a moment ago. Showing that result.",
+        "closed": "The account of {store} is closed at Stripe.",
         "bank-not-compared": "Account of {store} checked, but its bank account could not be compared with the last one. Look at the account in Stripe.",
         "failed": "The account of {store} could not be checked. Try again."
       },
@@ -16135,7 +16169,7 @@
         "reminded-today": "This seller was already reminded today. You can remind them again tomorrow.",
         "ready": "This account is ready. The seller has nothing to do.",
         "in-review": "Stripe is checking this account. The seller has nothing to do now.",
-        "rejected": "Stripe rejected this account. A reminder cannot fix that.",
+        "rejected": "This account was rejected or closed. A reminder cannot fix that. Open the account to see what to do.",
         "cooling-off": "The bank account changed. Payouts start again by themselves when the waiting period ends.",
         "seller-inactive": "This seller is not active, so no reminder goes out.",
         "seller-not-found": "This seller no longer exists.",
@@ -18674,7 +18708,7 @@
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
-      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
+      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} pause_ending {The payout pause at Stripe ends within 2 days, and a <strong>\"this wasn't me\"</strong> about a payout account is still open. Settle it or close the account before then} no_pause {<strong>\"This wasn't me\"</strong> came more than 14 days after the change, so payouts at Stripe are not paused. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
       "order-credit-stuck": "{step, select, payment {<strong>The payment of an order</strong> is not settled yet: it could not be taken or confirmed. We keep trying. Open the order, and check the payment in Stripe} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
@@ -19079,6 +19113,9 @@
       "payments": {
         "stripe-event": {
           "rerun": "run a failed Stripe event again"
+        },
+        "connected-account": {
+          "close": "close a seller's payout account for good"
         },
         "payout-account-report": {
           "manage": "report or settle a change of a seller's payout account"
@@ -22227,6 +22264,7 @@
       "zone-missing": "Store time zone missing",
       "below-minimum": "Below the minimum",
       "payouts-paused": "Payouts paused",
+      "account-under-review": "Payout account change under review",
       "second-factor-required": "Two-step sign-in needed",
       "business-id-recheck": "Business number being checked",
       "cooling-off": "Bank change waiting period",
@@ -22243,6 +22281,7 @@
       "reminded-today": "Reminded today",
       "in-review": "Stripe is checking. Nothing to do now.",
       "rejected": "Rejected by Stripe.",
+      "under-review": "A change was reported as not theirs.",
       "ready-now": "Ready now. Waits for the next payout run.",
       "open-account": "Open seller account",
       "open-seller": "Open seller",
@@ -49389,6 +49428,7 @@
   "code-words": {
     "field": {
       "abn": "ABN",
+      "account-number": "Account number of this seller",
       "action-key": "Action key",
       "active": "Active",
       "active-model": "Active model",
@@ -50418,7 +50458,10 @@
       },
       "payments": {
         "connected-account": {
-          "checked": "Checked a seller's payout account with Stripe"
+          "checked": "Checked a seller's payout account with Stripe",
+          "close-requested": "Asked Stripe to close a seller's payout account",
+          "closed": "Closed a seller's payout account at Stripe",
+          "replaced": "Connected a new payout account in place of a closed one"
         },
         "customer-disputes": {
           "exported": "Exported a customer's disputes"
@@ -51735,6 +51778,7 @@
       "above-limit-reason": "Reason above the limit",
       "acceptance-id": "Acceptance ID",
       "account-id": "Account ID",
+      "account-number": "Account number of this seller",
       "accreditation-number-given": "Accreditation number given",
       "action": "Action",
       "activities-budget": "Points budget for activities",

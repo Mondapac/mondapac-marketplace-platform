@@ -280,7 +280,7 @@ describe('social sign-in (database integration)', () => {
       const records = async () =>
         (
           await sql.query(
-            `SELECT outcome, population, host(ip) AS address, session_id, correlation_id
+            `SELECT outcome, population, host(origin) AS address, session_id, correlation_id
              FROM identity.sign_in_records WHERE account_id = $1 AND outcome LIKE 'provider.%'`,
             [accountId],
           )

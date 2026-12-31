@@ -1,8 +1,8 @@
 import { governingReport } from '../domain/payout-account-report';
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import type { AccessDenied } from '../../../platform/authz';
-import { PayoutPageRequested } from '../domain/audit';
+import { isActingAs, type AccessDenied } from '../../../platform/authz';
+import { ConnectedAccountReplaced, PayoutPageRequested } from '../domain/audit';
 import { isPayoutReady, type AccountStatus } from '../domain/connected-account';
 import type { ReportChannel, ReportResolution } from '../domain/payout-account-report';
 import { isCoolingOff, type ChangeKind } from '../domain/payout-change';
@@ -48,6 +48,11 @@ export interface PayoutAccountView {
   readonly coolingOffUntil: Temporal.Instant | null;
   /** Stripe payouts are paused for the waiting period. */
   readonly payoutsPaused: boolean;
+  /**
+   * The account is closed at Stripe: the owner can start a new one (`available`), or has to wait until
+   * an admin has settled an open report (`under-review`). Null while there is nothing to replace.
+   */
+  readonly replacement: 'available' | 'under-review' | null;
   /** Newest first: the last {@link CHANGES_SHOWN}, and older ones with an open report. */
   readonly changes: readonly PayoutChangeView[];
 }
@@ -70,6 +75,8 @@ export type PayoutAccountFailure =
   | { readonly code: 'payments.payout-account.not-found' }
   /** Stripe rejected the account: it cannot be used again. */
   | { readonly code: 'payments.payout-account.rejected' }
+  /** The closed account is not replaced while a report about it is open. */
+  | { readonly code: 'payments.payout-account.under-review' }
   /** Changing the payout account needs two-step sign-in, and the seller has not turned it on. */
   | { readonly code: 'payments.payout-account.second-factor-required' }
   /** The code is wrong, missing or malformed. */
@@ -92,9 +99,14 @@ export function notConnected(secondFactorActive: boolean): PayoutAccountView {
     secondFactorActive,
     coolingOffUntil: null,
     payoutsPaused: false,
+    replacement: null,
     changes: [],
   };
 }
+
+/** The list holds every change with an open report, however old it is ({@link changesView}). */
+const hasOpenReport = (changes: readonly PayoutChangeView[]): boolean =>
+  changes.some(({ report }) => report !== null && report.state !== 'settled');
 
 export function viewOf(
   record: ConnectedAccountRecord | null,
@@ -111,6 +123,8 @@ export function viewOf(
     secondFactorActive,
     coolingOffUntil: isCoolingOff(record.coolingOffUntil, now) ? record.coolingOffUntil : null,
     payoutsPaused: isCoolingOff(record.payoutsPausedUntil, now),
+    replacement:
+      record.closedAt === null ? null : hasOpenReport(changes) ? 'under-review' : 'available',
     changes,
   };
 }
@@ -167,9 +181,40 @@ export async function changesView(
 /** Stripe keeps an idempotency key 24 h; a create is repeated only well inside that time. */
 const CREATE_KEY_HOURS = 23;
 
-/** The key of the one create call of a seller: stored (the row) before Stripe is called. */
-const creationKey = (marketId: string, sellerId: string): string =>
-  `connected-account:${marketId}:${sellerId}`;
+/** The key of the one create call of each account of a seller: stored (the row) before Stripe is called. */
+const creationKey = (marketId: string, sellerId: string, accountSeq: number): string =>
+  `connected-account:${marketId}:${sellerId}${accountSeq > 1 ? `:${accountSeq}` : ''}`;
+
+/**
+ * Puts a closed account away for a new one, in the caller's open unit and under the row lock a report
+ * takes too. The waiting period and the pause that were running stay, and the first bank account of the
+ * new one starts its own ({@link storeAccountRead}). Not while a report is open: the closing is what an
+ * admin settles it with.
+ */
+async function replaceClosedAccount(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+): Promise<Result<undefined, PayoutAccountFailure>> {
+  const { actor, market } = context;
+  if (actor.kind !== 'authenticated' || isActingAs(actor)) return err({ code: 'access.denied' });
+  const at = deps.clock.now();
+  const closed = await deps.accounts.lockForTransfer(market, sellerId, at);
+  if (closed === null || closed.closedAt === null) return ok(undefined);
+  if ((await deps.reports.openOf(market, sellerId)).length > 0) {
+    return err({ code: 'payments.payout-account.under-review' });
+  }
+  if (!(await deps.accounts.replaceClosed(market, closed, actor.accountId, at))) {
+    throw new Error('payments: a locked account moved');
+  }
+  await deps.audit.record(
+    context,
+    ConnectedAccountReplaced.entry(sellerId as Id<'Seller'>, {
+      after: { accountNumber: closed.accountSeq + 1 },
+    }),
+  );
+  return ok(undefined);
+}
 
 /** Whether the signed-in seller account has two-step sign-in on, from identity's facade. */
 async function secondFactorActiveOf(
@@ -252,7 +297,7 @@ const recordPageRequested = (
 /**
  * `connect-payout-account` (creates the Stripe account when the seller has none) and
  * `open-payout-account-link` (needs the account): both end with a one-time hosted Stripe page, the
- * onboarding page. The row is stored
+ * onboarding page. An account that is closed at Stripe is replaced by `connect-payout-account`. The row is stored
  * first, then Stripe is called once with the stored key, then the Stripe id is stored: a request
  * that dies half-way is repeated with the same key and finds the same account. The pages Stripe
  * returns the seller to come from Market config, never from the request. No Stripe call runs
@@ -272,6 +317,24 @@ export async function openPayoutAccountLink(
   const urls = deps.policy.onboardingUrls(market);
   if (country === null || urls === null) return err({ code: 'payments.unavailable' });
 
+  if (create) {
+    // Looked at first, so that no code is spent on a refusal.
+    const blocked = await deps.unitOfWork.run<boolean, never>(
+      market,
+      async () => {
+        const row = await deps.accounts.find(market, sellerId);
+        return ok(
+          row !== null &&
+            row.closedAt !== null &&
+            (await deps.reports.openOf(market, sellerId)).length > 0,
+        );
+      },
+      { readOnly: true },
+    );
+    if (!blocked.ok) return blocked;
+    if (blocked.value) return err({ code: 'payments.payout-account.under-review' });
+  }
+
   // Recent confirmation, checked and spent before any write or Stripe call.
   const confirmed = await confirmOwner(deps, context, input?.code);
   if (!confirmed.ok) return confirmed;
@@ -281,7 +344,11 @@ export async function openPayoutAccountLink(
     const stored = await deps.unitOfWork.run<ConnectedAccountRecord | null, PayoutAccountFailure>(
       market,
       async () => {
-        await deps.accounts.insert(market, sellerId, deps.clock.now());
+        const inserted = await deps.accounts.insert(market, sellerId, deps.clock.now());
+        if (!inserted) {
+          const replaced = await replaceClosedAccount(deps, context, sellerId);
+          if (!replaced.ok) return replaced;
+        }
         return ok(await deps.accounts.find(market, sellerId));
       },
     );
@@ -311,7 +378,7 @@ export async function openPayoutAccountLink(
     const contact = await deps.identity.ownOwnerEmail(context);
     if (!contact.ok || contact.value === null) return err({ code: 'payments.unavailable' });
     const created = await deps.connect.createAccount({
-      idempotencyKey: creationKey(market.marketId, sellerId),
+      idempotencyKey: creationKey(market.marketId, sellerId, record.accountSeq),
       country,
       marketId: market.marketId,
       sellerId,

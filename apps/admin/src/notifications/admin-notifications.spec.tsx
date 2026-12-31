@@ -958,7 +958,9 @@ describe('AdminNotifications campaign notice', () => {
 describe('AdminNotifications held cancels notice', () => {
   it('opens the payout account of the seller for each news about "this wasn\'t me"', async () => {
     const sellerId = '0198a000-0000-7000-8000-0000000000a1';
-    const items = (['reported', 'withdrawn', 'pause-ended'] as const).map((news) =>
+    const items = (
+      ['reported', 'withdrawn', 'pause-ended', 'pause-ending', 'no-pause'] as const
+    ).map((news) =>
       notice(news, { kind: 'admin.payout-account-reported', params: { sellerId, news } }),
     );
     call.mockImplementation((method, path) =>
@@ -974,6 +976,8 @@ describe('AdminNotifications held cancels notice', () => {
       /payout account was reported\. Payouts are on hold/,
       /took back .*this wasn't me/,
       /payout pause at Stripe ended/,
+      /payout pause at Stripe ends within 2 days/,
+      /came more than 14 days after the change/,
     ]) {
       const link = await screen.findByRole('link', { name });
       expect(link.getAttribute('href')).toBe(`/payout-accounts/${sellerId}`);

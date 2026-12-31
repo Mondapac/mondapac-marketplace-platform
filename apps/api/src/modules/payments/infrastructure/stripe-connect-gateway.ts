@@ -2,6 +2,8 @@ import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
 import type {
+  AccountClosure,
+  CloseFailure,
   ConnectFailure,
   ConnectGateway,
   PayoutSchedule,
@@ -132,6 +134,54 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
     return ok(fingerprintsIn(body.value.external_accounts));
   }
 
+  async closureOf(accountRef: string): Promise<Result<AccountClosure, ConnectFailure>> {
+    if (!ACCOUNT_ID.test(accountRef)) return err(REJECTED);
+    const body = await this.call('GET', `/v2/core/accounts/${accountRef}`, null, null);
+    if (!body.ok) return body;
+    const account = body.value;
+    if (
+      !isObject(account) ||
+      account.object !== 'v2.core.account' ||
+      account.id !== accountRef ||
+      typeof account.closed !== 'boolean'
+    ) {
+      return err(UNAVAILABLE);
+    }
+    const metadata = isObject(account.metadata) ? account.metadata : {};
+    return ok({
+      closed: account.closed,
+      metadataMarketId: text(metadata.market_id),
+      metadataSellerId: text(metadata.seller_id),
+    });
+  }
+
+  async hasBalance(accountRef: string): Promise<Result<boolean, ConnectFailure>> {
+    if (!ACCOUNT_ID.test(accountRef)) return err(REJECTED);
+    const body = await this.call('GET', '/v1/balance', null, null, accountRef);
+    if (!body.ok) return body;
+    const found = isObject(body.value) ? amountsIn(body.value) : null;
+    return found === null ? err(UNAVAILABLE) : ok(found.some((amount) => amount !== 0));
+  }
+
+  async closeAccount(accountRef: string): Promise<Result<void, CloseFailure>> {
+    if (!ACCOUNT_ID.test(accountRef)) return err(REJECTED);
+    // Stripe closes an account only when every configuration it has is named: ours have `recipient`.
+    const body = await this.call(
+      'POST',
+      `/v2/core/accounts/${accountRef}/close`,
+      { applied_configurations: ['recipient'] },
+      null,
+      null,
+      (code) => MONEY_LEFT.has(code),
+    );
+    if (body.ok) {
+      return isObject(body.value) && body.value.closed === true ? ok(undefined) : err(UNAVAILABLE);
+    }
+    return body.error.code === 'payment.provider-rejected' && body.error.named === true
+      ? err({ code: 'balance-remaining' })
+      : body;
+  }
+
   async setPayoutSchedule(
     accountRef: string,
     schedule: PayoutSchedule,
@@ -149,6 +199,7 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
   /**
    * One Stripe call. A v1 call takes a form; a v2 call (`/v2/...`) takes a JSON body and the
    * pinned Stripe version. `onAccount` sends the call as the connected account (Stripe-Account).
+   * A refusal whose Stripe error code `named` knows is marked as such.
    */
   private async call(
     method: 'GET' | 'POST',
@@ -156,6 +207,7 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
     payload: URLSearchParams | Record<string, unknown> | null,
     idempotencyKey: string | null,
     onAccount: string | null = null,
+    named: (code: string) => boolean = () => false,
   ): Promise<Result<unknown, ConnectFailure>> {
     if (this.secretKey === null) return err(UNAVAILABLE);
     const timeout = new AbortController();
@@ -183,7 +235,11 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
       // The key was cancelled at Stripe and not replaced here yet: nothing about the account. A 403 can
       // be about the account itself (it left the platform), so that one stays a refusal.
       if (response.status === 401) return err(UNAVAILABLE);
-      if (response.status >= 400) return err(REJECTED);
+      if (response.status >= 400) {
+        const answer: unknown = await response.json().catch(() => null);
+        const error = isObject(answer) && isObject(answer.error) ? answer.error : {};
+        return named(text(error.code) ?? '') ? err({ ...REJECTED, named: true }) : err(REJECTED);
+      }
       return ok(await response.json());
     } catch {
       return err(UNAVAILABLE);
@@ -191,6 +247,32 @@ export class StripeConnectGateway implements ConnectGateway, PayoutAccountFinger
       clearTimeout(timer);
     }
   }
+}
+
+/** Stripe's refusals to close an account that still has money, or a payment on its way, in it. */
+const MONEY_LEFT: ReadonlySet<string> = new Set([
+  'cannot_delete_account_with_balance',
+  'pending_transactions_cannot_be_deleted',
+]);
+
+/** Every amount of a balance, in minor units; null when it is not one. */
+function amountsIn(balance: Record<string, unknown>): readonly number[] | null {
+  if (balance.object !== 'balance') return null;
+  const out: number[] = [];
+  for (const [name, needed] of [
+    ['available', true],
+    ['pending', true],
+    ['connect_reserved', false],
+  ] as const) {
+    const list = balance[name];
+    if (list === undefined && !needed) continue;
+    if (!Array.isArray(list)) return null;
+    for (const item of list) {
+      if (!isObject(item) || typeof item.amount !== 'number') return null;
+      out.push(item.amount);
+    }
+  }
+  return out;
 }
 
 /** How many external accounts the object lists; a further page counts as more than one. */

@@ -40,6 +40,7 @@ import { carryTexts, textsToCarry } from './key-moves-flow';
 import { adminAccountId, stepUpFailure, type FieldIssue } from './languages-flow';
 import type { KeyMove } from './ports/translation-manifest-source';
 import type { TranslationsDependencies } from './translations-dependencies';
+import { takeTurns } from './take-turns';
 import type {
   CatalogueKey,
   StatusCounts,
@@ -864,7 +865,7 @@ export interface KeySyncReport {
 
 /**
  * Keys a sync reads per statement, and writes per unit of work. The claim check of 1,000 texts takes
- * about a tenth of a second, so the worker is never busy for longer between two statements.
+ * about a tenth of a second, in turns with the other work of the worker (`take-turns.ts`).
  */
 export const SYNC_READ_KEYS = 1000;
 export const SYNC_BATCH_KEYS = 500;
@@ -879,13 +880,18 @@ const NOTHING_SYNCED: KeySyncReport = {
 };
 
 /** The keys whose stored facts are not what the running code works out. */
-const factsToStore = (keys: readonly CatalogueKey[]) =>
-  keys.flatMap((entry) => {
+async function factsToStore(keys: readonly CatalogueKey[]) {
+  const turn = takeTurns();
+  const stale: ({ readonly key: string } & ReturnType<typeof keyFacts>)[] = [];
+  for (const entry of keys) {
+    await turn();
     const facts = keyFacts(entry.key, entry.english);
-    return facts.area === entry.area && facts.claimWord === entry.claimWord
-      ? []
-      : [{ key: entry.key, ...facts }];
-  });
+    if (facts.area !== entry.area || facts.claimWord !== entry.claimWord) {
+      stale.push({ key: entry.key, ...facts });
+    }
+  }
+  return stale;
+}
 
 /**
  * Every key of the Market, read in key order a page at a time, each page in its own unit; and the
@@ -912,7 +918,7 @@ async function wholeCatalogue(
     );
     if (!page.ok) throw new Error('languages.sync-translation-keys: the read failed');
     keys.push(...page.value);
-    staleFacts.push(...factsToStore(page.value).map((entry) => entry.key));
+    staleFacts.push(...(await factsToStore(page.value)).map((entry) => entry.key));
     if (page.value.length < SYNC_READ_KEYS) return { keys, staleFacts };
   }
 }
@@ -1030,7 +1036,7 @@ export async function syncTranslationKeys(
       const rewritten = new Set([...plan.changed, ...plan.revived].map((entry) => entry.key));
       await deps.translations.storeFacts(
         market,
-        factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
+        await factsToStore(current.filter((entry) => !rewritten.has(entry.key))),
       );
       for (const { language, surface } of taken) {
         await deps.translations.noteChange(

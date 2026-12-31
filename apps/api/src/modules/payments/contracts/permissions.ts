@@ -2,7 +2,7 @@ import { declarePermissions, definePermission } from '../../../platform/authz';
 
 // The permission catalogue of payments (Phase 5 package 3). The two seller keys are protected, so
 // only the Seller Owner holds them by definition (payments design 6.1, 6.3). The admin view key is
-// a plain platform key; closing an account and the settings key join with the use cases that name them.
+// a plain platform key; the settings key joins with the use case that names it.
 
 /** Create the seller's payout account and open Stripe's onboarding or update page. */
 export const PAYMENTS_PAYOUT_ACCOUNT_MANAGE = definePermission('payments', {
@@ -34,6 +34,16 @@ export const PAYMENTS_CONNECTED_ACCOUNT_VIEW = definePermission('payments', {
   key: 'payments.connected-account.view',
   scope: 'platform',
   protected: false,
+});
+
+/**
+ * Close a seller's account at Stripe, for good (condition HP-3). Protected, and behind a two-step code
+ * given for this seller; also needs `payments.connected-account.view`.
+ */
+export const PAYMENTS_CONNECTED_ACCOUNT_CLOSE = definePermission('payments', {
+  key: 'payments.connected-account.close',
+  scope: 'platform',
+  protected: true,
 });
 
 /**
@@ -107,6 +117,7 @@ export const PAYMENTS_STRIPE_EVENT_REVIEW = definePermission('payments', {
 });
 
 export const PAYMENTS_PERMISSIONS = declarePermissions('payments', [
+  PAYMENTS_CONNECTED_ACCOUNT_CLOSE,
   PAYMENTS_CONNECTED_ACCOUNT_FOLLOW_UP,
   PAYMENTS_CONNECTED_ACCOUNT_VIEW,
   PAYMENTS_CUSTOMER_PAYMENT_VIEW,

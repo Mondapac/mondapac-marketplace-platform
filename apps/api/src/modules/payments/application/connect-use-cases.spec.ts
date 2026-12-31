@@ -166,6 +166,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
           url: 'https://connect.stripe.test/setup/s/abc',
         }),
@@ -350,6 +351,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );
@@ -370,6 +372,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );
@@ -382,6 +385,7 @@ describe.each(['AU', 'ZZ'] as const)('payout account in market %s', (code) => {
           secondFactorActive: true,
           coolingOffUntil: null,
           payoutsPaused: false,
+          replacement: null,
           changes: [],
         }),
       );

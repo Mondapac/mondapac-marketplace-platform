@@ -53,6 +53,8 @@ export const PAYOUT_ACCOUNT_STATUS: Readonly<Record<string, number>> = Object.fr
   'payments.payout-account.change-not-found': 404,
   'payments.payout-account.report-not-withdrawable': 409,
   'payments.payout-account.rejected': 409,
+  'payments.payout-account.under-review': 409,
+  'payments.payout-account.already-reported': 409,
   'payments.payout-account.second-factor-required': 403,
   'payments.unavailable': 503,
   'second-factor.invalid': 400,

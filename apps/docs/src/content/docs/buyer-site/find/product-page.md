@@ -1,7 +1,7 @@
 ---
 title: Product page and offers
 description: What stands on a product page, which store wins the first place, and what happens when a product is gone.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 3
 covers:
@@ -34,7 +34,7 @@ A product can be sold by several stores. The page shows the product once, with o
 
 ## How the page behaves
 
-- <i class="i-store"></i> **The chosen store:** a buyer who comes from a store sees that store first ("From the store you were browsing"). **Other sellers** lists the rest with their prices.
+- <i class="i-store"></i> **The chosen store:** its logo and name stand above the price; a store without a logo has a shop icon. A buyer who comes from a store sees that store first ("From the store you were browsing"). **Other sellers** lists the rest with their prices.
 - <i class="i-package"></i> **Sizes and colours:** each choice has its own price and stock. An option without stock is struck through. If two options do not go together, the page says so and sells nothing until the buyer changes one.
 - <i class="i-tag"></i> **Special price:** the old price stands beside it only when the store really asked it for long enough.
 - <i class="i-alert-circle"></i> **Only a few left:** shows when the stock is low. The buyer cannot add more than there is.

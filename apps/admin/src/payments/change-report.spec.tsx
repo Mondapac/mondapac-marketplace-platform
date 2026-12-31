@@ -31,6 +31,7 @@ const detail = (
   ...{ sellerId: SELLER, sellerName: 'Cedar Lane Halal Meats', status, ready: true },
   ...{ requirementsDue: 0, requirementsPastDue: false, coolingOffUntil: null },
   ...{ payoutsPaused: true, lastReadAt: null, createdAt: '2026-10-01T00:00:00.000Z' },
+  ...{ accountNumber: 1, closedAt: null, closable: true },
   changes: [{ id: CHANGE, detectedAt: '2026-10-13T01:00:00.000Z', kind: 'updated', report: told }],
 });
 
@@ -60,6 +61,68 @@ beforeEach(() => {
   };
 });
 afterEach(cleanup);
+
+describe('closing the account at Stripe', () => {
+  const CLOSE = 'payments.connected-account.close';
+  const closed = (told: PayoutChangeReport | null = null): ConnectedAccountDetail => ({
+    ...detail(told, 'rejected'),
+    ...{ closedAt: '2026-10-15T02:00:00.000Z', closable: false },
+  });
+  const card = () => screen.queryByText('Close this account at Stripe');
+
+  it('explains first, closes it and says what the seller can do now', async () => {
+    call.mockResolvedValue({ ok: true, status: 200, body: closed() });
+    mount(detail(), [CLOSE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close account' }));
+    const dialog = screen.getByRole('dialog', { name: 'Close this payout account for good?' });
+    expect(dialog.textContent).toContain('Cedar Lane Halal Meats');
+    expect(call).not.toHaveBeenCalled();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Close account' }));
+    expect(await screen.findByText(/^Closed at Stripe on/)).toBeTruthy();
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      `payments/admin/connected-accounts/${SELLER}/close`,
+      {},
+      'c',
+    );
+    expect(screen.getByText(/can now connect a new payout account/)).toBeTruthy();
+    expect(card()).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('keeps the dialog open with the reason of a refusal', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'payments.connected-account.balance-remaining' },
+    } as never);
+    mount(detail(), [CLOSE]);
+    fireEvent.click(screen.getByRole('button', { name: 'Close account' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog')).getByRole('button', { name: 'Close account' }),
+    );
+    expect(await screen.findByText(/still money in this account/)).toBeTruthy();
+    expect(screen.getByRole('dialog')).toBeTruthy();
+  });
+
+  it('is offered only with the key and for an account that is open at Stripe', () => {
+    mount(detail(), [KEY]);
+    expect(card()).toBeNull();
+    cleanup();
+    mount(closed(report()), [CLOSE, KEY, 'payments.connected-account.follow-up']);
+    expect(card()).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Check now' })).toBeNull();
+    expect(screen.getByText(/^Reported and closed at Stripe on /)).toBeTruthy();
+    expect(screen.queryByText('Reported: "This wasn\'t me"')).toBeNull();
+    cleanup();
+    mount(closed(report({ state: 'settled', resolution: 'account-closed' })), [KEY]);
+    expect(screen.getByText(/release the hold in Payouts when you are sure/)).toBeTruthy();
+    // A late report about it: nothing is left to pause at Stripe.
+    fireEvent.click(screen.getByRole('button', { name: /^Report for the seller/ }));
+    const dialog = screen.getByRole('dialog');
+    expect(within(dialog).getByText(/this change was made on is already closed/)).toBeTruthy();
+    expect(within(dialog).queryByText(/paused for up to 14 days/)).toBeNull();
+  });
+});
 
 describe('a reported payout account change', () => {
   it('reports for the seller and shows the hold', async () => {
@@ -118,6 +181,15 @@ describe('a reported payout account change', () => {
   ])('offers only the steps the server takes: %s', (_name, told, status, expected) => {
     mount(detail(told, status));
     expect(steps()).toEqual(expected);
+  });
+
+  it('settles a report about an earlier account that was closed and replaced', () => {
+    const now = detail(report());
+    mount({ ...now, accountNumber: 2, createdAt: now.changes[0]!.detectedAt });
+    expect(steps()).toContain('Settle: the account is closed');
+    cleanup();
+    mount({ ...now, accountNumber: 2, createdAt: '2020-01-01T00:00:00Z' });
+    expect(steps()).not.toContain('Settle: the account is closed');
   });
 
   it('settles, and says that the hold in Payouts stays', async () => {
