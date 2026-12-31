@@ -49428,6 +49428,7 @@
   "code-words": {
     "field": {
       "abn": "ABN",
+      "account-number": "Account number of this seller",
       "action-key": "Action key",
       "active": "Active",
       "active-model": "Active model",

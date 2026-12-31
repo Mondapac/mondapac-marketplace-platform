@@ -120,6 +120,8 @@ export const PANEL_SENSITIVE_PREFIXES: Readonly<
       'disputes.part.',
       'disputes.review.',
       'orders.actions.',
+      'payments.accounts.close.',
+      'payments.accounts.report.',
       'payouts.account.',
       'payouts.approval.',
       'payouts.approve',
