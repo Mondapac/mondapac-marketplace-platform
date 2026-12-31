@@ -25,6 +25,7 @@ export class DraftingEligibilityOwn extends UseCase<
     name: 'sellers.drafting-eligibility',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

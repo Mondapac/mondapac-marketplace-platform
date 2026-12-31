@@ -93,6 +93,7 @@ export class OwnCertificateRead extends UseCase<
     name: 'certification.own-certificate-read',
     rule: { kind: 'permissions', allOf: [CERTIFICATION_OWN_CERTIFICATE_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

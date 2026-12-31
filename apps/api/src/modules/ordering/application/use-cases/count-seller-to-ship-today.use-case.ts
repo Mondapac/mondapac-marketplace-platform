@@ -50,6 +50,7 @@ export class CountSellerToShipToday extends UseCase<
     name: 'ordering.count-seller-to-ship-today',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

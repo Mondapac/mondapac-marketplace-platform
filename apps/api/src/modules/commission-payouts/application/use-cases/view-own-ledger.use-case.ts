@@ -12,6 +12,7 @@ export class ViewOwnLedger extends UseCase<PageInput, LedgerView, LedgerFailure>
     name: 'commission-payouts.view-own-ledger',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

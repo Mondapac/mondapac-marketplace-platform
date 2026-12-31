@@ -179,7 +179,7 @@ export class ConfirmSellerSecondFactorReset extends UseCase<
         factor.recordReset(now);
         await deps.factors.removeOf(market, accountId);
         const revokedSessions = await deps.sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'second-factor-reset',
           now,

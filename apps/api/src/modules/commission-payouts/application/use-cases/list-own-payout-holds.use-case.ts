@@ -15,6 +15,7 @@ export class ListOwnPayoutHolds extends UseCase<void, readonly OwnHeldView[], Se
     name: 'commission-payouts.list-own-payout-holds',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

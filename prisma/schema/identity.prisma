@@ -91,6 +91,8 @@ model IdentityAccount {
   sessions                IdentitySession[]
   oneTimeLinks            IdentityOneTimeLink[]
   sellerMemberships       IdentitySellerMembership[]
+  actingAsAdmin           IdentityActingSession[]     @relation("actingAdmin")
+  actingOverOwner         IdentityActingSession[]     @relation("actingOwner")
   roleAssignments         IdentityRoleAssignment[]
   secondFactor            IdentitySecondFactor?
   signInChallenges        IdentitySignInChallenge[]
@@ -165,6 +167,8 @@ model IdentitySession {
   stepUpProofs       IdentityStepUpProof[]
   /// Marketing 3.1e: at most one, by its unique key.
   creditConfirmation IdentityCreditConfirmationCode[]
+  /// SEL-08: the seller panels an admin opened from this session.
+  actingSessions     IdentityActingSession[]
 
   /// The composite key the fresh-code proofs refer to (the id alone is already unique).
   @@unique([marketId, id])
@@ -324,6 +328,8 @@ model IdentitySellerAccess {
   invitations    IdentityInvitation[]
   decisions      IdentityAccessDecision[]
   reapplyAllowances IdentityReapplyAllowance[]
+
+  actingSessions IdentityActingSession[]
 
   /// The target of composite foreign keys (data design C3).
   @@unique([marketId, sellerId])
@@ -985,5 +991,76 @@ model IdentityEmailMark {
   account    IdentityAccount? @relation(fields: [marketId, accountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
 
   @@map("email_marks")
+  @@schema("identity")
+}
+
+/// "Login as Seller" (SEL-08, ADR-0088): one opening of a seller's panel by one admin, view only.
+/// Its own table, so nothing that reads `sessions` can take it for a seller's or an admin's own
+/// session. The CHECKs, the partial unique index (one open per admin) and the grants are
+/// hand-written in the migration.
+model IdentityActingSession {
+  /// UUIDv7; the sessionId of the acting actor, never a token.
+  id                 String                      @id @db.Uuid
+  marketId           String                      @map("market_id") @db.VarChar(8)
+  tenantId           String                      @map("tenant_id")
+  /// The real person.
+  adminAccountId     String                      @map("admin_account_id") @db.Uuid
+  /// The admin session it was opened from: it never outlives that session.
+  adminSessionId     String                      @map("admin_session_id") @db.Uuid
+  sellerId           String                      @map("seller_id") @db.Uuid
+  /// The Seller Owner whose view is shown.
+  ownerAccountId     String                      @map("owner_account_id") @db.Uuid
+  /// support-request | fault-check | compliance-check | other.
+  reason             String
+  /// SHA-256 of the hand-over token (32 bytes); NULL once it was used.
+  handoverHash       Bytes?                      @map("handover_hash")
+  handoverExpiresAt  DateTime                    @map("handover_expires_at") @db.Timestamptz(6)
+  /// SHA-256 of the session token (32 bytes); NULL until the hand-over token was used.
+  tokenHash          Bytes?                      @map("token_hash")
+  redeemedAt         DateTime?                   @map("redeemed_at") @db.Timestamptz(6)
+  createdAt          DateTime                    @map("created_at") @db.Timestamptz(6)
+  /// Written at most once a minute; in no index.
+  lastSeenAt         DateTime                    @map("last_seen_at") @db.Timestamptz(6)
+  idleTimeoutSeconds Int                         @map("idle_timeout_seconds")
+  /// Fixed at creation; at most 30 minutes, and never past the admin session.
+  absoluteExpiresAt  DateTime                    @map("absolute_expires_at") @db.Timestamptz(6)
+  endedAt            DateTime?                   @map("ended_at") @db.Timestamptz(6)
+  endedReason        String?                     @map("ended_reason")
+  admin              IdentityAccount             @relation("actingAdmin", fields: [marketId, adminAccountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  owner              IdentityAccount             @relation("actingOwner", fields: [marketId, ownerAccountId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  adminSession       IdentitySession             @relation(fields: [marketId, adminSessionId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+  sellerAccess       IdentitySellerAccess        @relation(fields: [marketId, sellerId], references: [marketId, sellerId], onDelete: Cascade, onUpdate: Restrict)
+  views              IdentityActingSessionView[]
+
+  @@unique([marketId, id])
+  /// The single use of the hand-over token.
+  @@unique([marketId, handoverHash])
+  /// The per-request read of the Authenticator.
+  @@unique([marketId, tokenHash])
+  /// The hourly cap per admin, and ending an admin's openings.
+  @@index([marketId, adminAccountId, createdAt])
+  @@index([marketId, adminSessionId])
+  @@index([marketId, ownerAccountId])
+  @@index([marketId, sellerId])
+  /// identity.purge-expired.
+  @@index([marketId, absoluteExpiresAt])
+  @@map("acting_sessions")
+  @@schema("identity")
+}
+
+/// A page of one opening that is already in the audit log, so each is recorded once.
+model IdentityActingSessionView {
+  marketId        String                @map("market_id") @db.VarChar(8)
+  tenantId        String                @map("tenant_id")
+  actingSessionId String                @map("acting_session_id") @db.Uuid
+  /// A page code from our own closed list (`SellerPanelView`), never a URL.
+  view            String                @db.VarChar(100)
+  /// The record of the page, or the seller for a page with none.
+  targetId        String                @map("target_id") @db.Uuid
+  viewedAt        DateTime              @map("viewed_at") @db.Timestamptz(6)
+  session         IdentityActingSession @relation(fields: [marketId, actingSessionId], references: [marketId, id], onDelete: Cascade, onUpdate: Restrict)
+
+  @@id([marketId, actingSessionId, view, targetId])
+  @@map("acting_session_views")
   @@schema("identity")
 }

@@ -60,6 +60,7 @@ export class SellerViewWaitingOrders extends UseCase<
     name: 'ordering.seller-view-waiting-orders',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -158,6 +158,7 @@ export class OwnProductRead extends UseCase<
     name: 'catalog.own-product-read',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

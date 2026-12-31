@@ -35,6 +35,20 @@ export const POPULATIONS = ['customer', 'seller', 'admin', 'agent'] as const;
 export type Population = (typeof POPULATIONS)[number];
 
 /**
+ * "Login as Seller" (SEL-08, ADR-0088): an admin looks at a seller's panel. The actor that carries
+ * this is of the `seller` population and of that seller, while `accountId` stays the real admin's
+ * account, so nothing an admin does there is ever recorded as the seller's.
+ */
+export interface ActingAs {
+  /** The real person: always equal to the actor's `accountId`. */
+  readonly adminAccountId: Id<'Account'>;
+  /** The seller whose panel is open: always equal to the actor's `sellerId`. */
+  readonly sellerId: Id<'Seller'>;
+  /** The Seller Owner whose view is shown (`acting_as_id` of an audit row). */
+  readonly ownerAccountId: Id<'Account'>;
+}
+
+/**
  * A person signed in through a valid session (identity design 4, rules 1 to 6). `population`
  * fixes the scope of the permissions it may hold and grants nothing by itself.
  */
@@ -48,13 +62,22 @@ export interface AuthenticatedActor extends Minted<'AuthenticatedActor'> {
   readonly sessionId: Id<'Session'>;
   /** Set if and only if `population` is `seller`: the seller of the active membership. */
   readonly sellerId: Id<'Seller'> | null;
+  /** Set only in a "Login as Seller" session; null for everyone acting for themselves. */
+  readonly actingAs: ActingAs | null;
 }
 
 /** The fields of an authenticated actor other than its kind and Market. */
 export type AuthenticatedActorFields = Pick<
   AuthenticatedActor,
   'population' | 'accountId' | 'sessionId' | 'sellerId'
->;
+> & { readonly actingAs?: ActingAs | null };
+
+/** Whether the actor is an admin inside a seller's panel ("Login as Seller", view only). */
+export function isActingAsSeller(
+  actor: ActorContext,
+): actor is AuthenticatedActor & { readonly actingAs: ActingAs } {
+  return actor.kind === 'authenticated' && actor.actingAs !== null;
+}
 
 function marketOf(market: MarketContext, constructor: string): MarketId {
   if (!isMinted(market)) {
@@ -71,6 +94,25 @@ export function anonymousActor(market: MarketContext): AnonymousActor {
 /** The system actor of a Market. Called by the platform's entry adapters only. */
 export function systemActor(market: MarketContext): SystemActor {
   return mint<SystemActor>({ kind: 'system', marketId: marketOf(market, 'systemActor') });
+}
+
+/** The checked, frozen copy of `actingAs`; throws when it disagrees with the actor it is on. */
+function actingAsOf(fields: AuthenticatedActorFields): ActingAs | null {
+  const { actingAs } = fields;
+  if (actingAs === undefined || actingAs === null) return null;
+  const { adminAccountId, sellerId, ownerAccountId } = actingAs;
+  if (
+    fields.population !== 'seller' ||
+    adminAccountId !== fields.accountId ||
+    sellerId !== fields.sellerId ||
+    !parseId(ownerAccountId).ok ||
+    ownerAccountId === adminAccountId
+  ) {
+    throw new TypeError(
+      'authenticatedActor: actingAs needs the seller population, the real account, the same seller and another account as the owner',
+    );
+  }
+  return Object.freeze({ adminAccountId, sellerId, ownerAccountId });
 }
 
 /**
@@ -98,6 +140,7 @@ export function mintAuthenticatedActor(
       'authenticatedActor: a seller id is set if and only if the population is seller',
     );
   }
+  const actingAs = actingAsOf(fields);
   return mint<AuthenticatedActor>({
     kind: 'authenticated',
     marketId,
@@ -105,5 +148,6 @@ export function mintAuthenticatedActor(
     accountId,
     sessionId,
     sellerId,
+    actingAs,
   });
 }

@@ -49,6 +49,7 @@ export class OwnReviewStanding extends UseCase<
     name: 'catalog.own-review-standing',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

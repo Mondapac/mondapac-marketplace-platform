@@ -3964,6 +3964,32 @@
       "copied": "Seller ID copied.",
       "copy-failed": "The seller ID could not be copied."
     },
+    "open-panel": {
+      "action": "Open seller panel",
+      "title": "Open seller panel",
+      "body": "You see the panel of <name>{store}</name> the way the owner does. You can look, but you cannot change anything. Your visit and every page you open are recorded in the audit log.",
+      "reason": "Why do you need to open it?",
+      "reasons": {
+        "support-request": "The seller asked for help",
+        "fault-check": "To check a fault",
+        "compliance-check": "To check that the rules are followed",
+        "other": "Another reason"
+      },
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "open": "Open in a new tab",
+      "ready": "The panel is ready. The button works once, within one minute. The visit ends by itself after 30 minutes, or after 15 minutes without use.",
+      "error": {
+        "reason-invalid": "Choose a reason.",
+        "unknown": "This seller could not be found. Reload the page.",
+        "not-approved": "Only the panel of an approved seller can be opened. Reload the page to see the current state.",
+        "no-owner": "This seller has no active owner account, so there is no panel to show.",
+        "too-many": "You opened too many seller panels in the last hour. Try again later.",
+        "denied": "You do not have permission to open a seller panel.",
+        "link-expired": "The minute has passed. Continue again to get a new button.",
+        "failed": "The panel could not be opened. Try again."
+      }
+    },
     "owner-reset": {
       "title": "Store owner's two-step sign-in",
       "intro": "If the store owner has lost their authenticator app and their recovery codes, start a reset. We email the owner a link. Two‑step sign-in stays on until the owner opens the link and confirms.",
@@ -19256,6 +19282,9 @@
         },
         "platform-roles": {
           "change": "create, edit or delete a role"
+        },
+        "seller-panel": {
+          "open": "open this seller's panel"
         }
       }
     },
@@ -49320,7 +49349,11 @@
       "weight-eta": "Weight of delivery time",
       "weight-price": "Weight of price",
       "weight-reliability": "Weight of reliability",
-      "weights": "Weights"
+      "weights": "Weights",
+      "acting-session-id": "Visit ID",
+      "owner-account-id": "Owner account ID",
+      "page-record-id": "Record on the page",
+      "view": "Page seen"
     },
     "action": {
       "agents": {
@@ -49846,6 +49879,11 @@
         "seller-second-factor-reset": {
           "confirmed": "Confirmed the two-step reset of a seller's owner",
           "requested": "Started the two-step reset of a seller's owner"
+        },
+        "seller-panel": {
+          "closed": "Ended a visit to a seller's panel",
+          "opened": "Opened a seller's panel",
+          "viewed": "Viewed a page of a seller's panel"
         },
         "seller-step-up-policy": {
           "changed": "Changed a seller's two-step code rule"

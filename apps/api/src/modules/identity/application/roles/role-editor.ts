@@ -13,6 +13,8 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { RoleCreatedAudit, RoleDeletedAudit, RoleUpdatedAudit } from '../../domain/audit';
 import { parseRoleName, Role, normalizeRoleName, type RoleScope } from '../../domain/role';
 import type { EffectiveKeyResolver } from '../access/effective-keys';
+import { endUnpermittedActingSessions } from '../acting/end-acting-sessions';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
 import type { AccountRepository } from '../ports/account.repository';
 import type { IdentityMarketPolicy } from '../ports/identity-market-policy';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
@@ -69,6 +71,8 @@ export interface RoleEditorDependencies {
   readonly audit: AuditWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
+  /** SEL-08: an admin who lost the key loses their opening of a seller's panel in this unit. */
+  readonly acting: ActingSessionRepository;
 }
 
 export interface CreateRoleInput {
@@ -397,6 +401,9 @@ export async function editCustomRole(
             now: deps.clock.now(),
           });
           await deps.roles.saveCustom(market, edit);
+          if (role.state.scope === 'platform') {
+            await endUnpermittedActingSessions(deps, context, deps.clock.now());
+          }
           await deps.outbox.append(context, edit.role.pendingEvents);
           await deps.audit.record(
             context,

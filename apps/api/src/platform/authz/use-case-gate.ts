@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { err, isMinted, ok } from '@mondapac/shared-kernel';
+import { err, isActingAsSeller, isMinted, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { anonymousActor, createCallContext } from '@mondapac/shared-kernel/contexts';
 import type { MarketRegistry } from '../market-config/market-registry';
@@ -18,6 +18,7 @@ type DenialReason =
   | 'system-actor-not-allowed'
   | 'authentication-required'
   | 'population-not-allowed'
+  | 'acting-as-not-allowed'
   | 'check-unbound'
   | 'check-denied'
   | 'check-malformed'
@@ -81,6 +82,8 @@ function decisionOf(decision: AccessDecision): Denial | null {
  *    the Market's anonymous actor, so nothing branches on a signed-in visitor (HF9);
  * 5. refuses an agent under `permissions` or `own-resources`, and any other population under
  *    `agent-self` (ADR-0045 decision 6), before asking identity;
+ *    An admin inside a seller's panel ("Login as Seller", ADR-0088) is refused unless the
+ *    declaration says `whenActingAs: 'allow'`;
  * 6. for an authenticated actor under `permissions`, `own-resources` or `agent-self`, asks the
  *    `AuthorisationCheck` port (identity, from slice 2), which decides the same again.
  *
@@ -174,6 +177,11 @@ export class UseCaseGate {
     // an agent may pass `agent-self`. Decided here, so no check can widen it.
     if ((rule.kind === 'agent-self') !== (actor.population === 'agent')) {
       return new Denial('population-not-allowed', DENIED);
+    }
+    // ADR-0088: view only, and only what a use case opens by name. Decided here for every entry
+    // point, before identity is asked.
+    if (isActingAsSeller(actor) && declaration.whenActingAs !== 'allow') {
+      return new Denial('acting-as-not-allowed', DENIED);
     }
     if (this.#authorisation === null) return new Denial('check-unbound', UNAVAILABLE);
     return decisionOf(await this.#authorisation.check(context, declaration)) ?? context;

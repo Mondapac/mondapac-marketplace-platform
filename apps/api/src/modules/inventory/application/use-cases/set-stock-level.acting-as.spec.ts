@@ -1,36 +1,50 @@
-import type { AuthenticatedActor, CallContext } from '@mondapac/shared-kernel';
+import type { Id } from '@mondapac/shared-kernel';
+import {
+  testActingAsContext,
+  testAuthenticatedActor,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
+import {
+  TEST_MARKET_CONFIG_DIRS,
+  TEST_MARKET_IDS,
+  TEST_MARKETS,
+} from '../../../../../test/support/test-config';
+import { createUseCaseGate } from '../../../../platform/authz/use-case-gate';
+import { loadMarketConfigs } from '../../../../platform/market-config/market-config';
+import { MarketRegistry } from '../../../../platform/market-config/market-registry';
+import { PLATFORM_TENANT_ID } from '../../../../platform/market-context/tenant';
+import { SetStockLevel } from './set-stock-level.use-case';
 
-// Hassan (inventory design 6; 4.5, finding 8): stock writes refuse an acting-as (Login as Seller)
-// session, but `AuthenticatedActor` has no acting-as field until SEL-08, so the refusal cannot be
-// written yet. This test is the tripwire, the pattern of pricing's `set-regular-price.acting-as`.
-// It is checked at compile time by `pnpm typecheck` (apps/api/tsconfig.json includes src/): the
-// moment the actor type gains any key (an acting-as account, an impersonator, a delegated flag,
-// ...), the assignment below stops compiling, and the SEL-08 change must add the explicit refusal
-// to `inventory.set-stock-level` (and every later stock write), the `acting_as_account_id` column
-// of the ledger (data design 3.5) and their tests before it updates this list. The run-time `it`
-// only keeps the file a valid suite.
+// Hassan (inventory design 6; 4.5, finding 8): stock writes refuse an acting-as session.
+// "Login as Seller" is view only (SEL-08, ADR-0088): the gate refuses it here before the
+// use case reads its input, even when every permission is held.
 
-/** The string keys of the authenticated actor today (the brand is a symbol and is excluded). */
-type ActorKeys = Extract<keyof AuthenticatedActor, string>;
+const markets = new MarketRegistry(loadMarketConfigs(TEST_MARKET_CONFIG_DIRS, TEST_MARKET_IDS));
+const id = <T extends string>(n: number) =>
+  `01990000-0000-7000-8000-${n.toString(16).padStart(12, '0')}` as Id<T>;
 
-/** Exactly the keys reviewed for inventory's writes: none of them carries an acting-as session. */
-type ReviewedKeys = 'kind' | 'marketId' | 'population' | 'accountId' | 'sessionId' | 'sellerId';
+describe.each(TEST_MARKETS)(
+  'inventory.set-stock-level in a Login as Seller session, Market %s',
+  (code) => {
+    it('is refused before anything is read', async () => {
+      const market = testMarketContext(code, PLATFORM_TENANT_ID);
+      const allowAll = { check: jest.fn().mockResolvedValue({ allowed: true }) };
+      const useCase = new SetStockLevel(createUseCaseGate(markets, allowAll), {} as never);
+      const seller = testAuthenticatedActor(market, {
+        population: 'seller',
+        accountId: id<'Account'>(1),
+        sessionId: id<'Session'>(2),
+        sellerId: id<'Seller'>(3),
+      });
 
-type Exactly<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+      const answer = await useCase.execute(
+        testActingAsContext(testCallContext(market, seller)),
+        {} as never,
+      );
 
-/** Fails to compile when `AuthenticatedActor` gains or loses a key. */
-const actorKeysReviewed: Exactly<ActorKeys, ReviewedKeys> = true;
-
-/** The string keys of the call context: an acting-as session could also arrive here (Hassan L1). */
-type ContextKeys = Extract<keyof CallContext, string>;
-type ReviewedContextKeys = 'market' | 'actor' | 'correlationId';
-
-/** Fails to compile when `CallContext` gains or loses a key. */
-const contextKeysReviewed: Exactly<ContextKeys, ReviewedContextKeys> = true;
-
-describe('inventory stock writes and the acting-as session (Hassan finding 8)', () => {
-  it('compiles only while AuthenticatedActor has exactly the reviewed keys', () => {
-    expect(actorKeysReviewed).toBe(true);
-    expect(contextKeysReviewed).toBe(true);
-  });
-});
+      expect(answer).toEqual({ ok: false, error: { code: 'access.denied' } });
+      expect(SetStockLevel.access).not.toHaveProperty('whenActingAs');
+    });
+  },
+);

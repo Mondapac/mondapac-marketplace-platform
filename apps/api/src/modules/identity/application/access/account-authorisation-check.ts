@@ -1,4 +1,4 @@
-import { ok } from '@mondapac/shared-kernel';
+import { isActingAsSeller, ok } from '@mondapac/shared-kernel';
 import type { CallContext } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type {
@@ -11,6 +11,7 @@ import type { AgentAccessReader } from '../ports/agent-access.reader';
 import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { SellerAccessRepository } from '../ports/seller-access.repository';
 import type { SellerMembershipRepository } from '../ports/seller-team.repository';
+import { SELLER_PANEL_OPEN } from '../../contracts/permissions';
 import { holdsEvery, type EffectiveKeyResolver } from './effective-keys';
 
 const ALLOWED: AccessDecision = Object.freeze({ allowed: true });
@@ -60,6 +61,11 @@ export interface AccountAuthorisationCheckDependencies {
  *   read (it holds no key and owns nothing under `own-resources`), and every other population is
  *   denied `agent-self`; the gate decides the same first.
  *
+ * - an admin inside a seller's panel ("Login as Seller", ADR-0088): only a declaration that says
+ *   `whenActingAs: 'allow'`, the real account an active admin that still holds
+ *   `identity.seller-panel.open`, the seller `approved`, and every listed key one of the readable
+ *   seller keys. No membership is read or pretended.
+ *
  * A customer never holds a key (R2): a `permissions` rule is denied to one before any read. An
  * exception propagates; the gate turns it into `access.unavailable` (fail closed).
  */
@@ -76,6 +82,7 @@ export class AccountAuthorisationCheck implements AuthorisationCheck {
         : DENIED;
     }
     if (rule.kind !== 'own-resources' && rule.kind !== 'permissions') return DENIED;
+    if (isActingAsSeller(actor)) return this.checkActingAs(context, declaration);
     const required = rule.kind === 'permissions' ? rule.allOf : null;
     if (required !== null && actor.population === 'customer') return DENIED;
     const seller = actor.population === 'seller';
@@ -139,6 +146,52 @@ export class AccountAuthorisationCheck implements AuthorisationCheck {
       grant,
     });
     return holdsEvery(held, required) ? ALLOWED : DENIED;
+  }
+
+  /** The acting-as branch (ADR-0088): the admin and the seller, read in one read-only unit. */
+  private async checkActingAs(
+    context: CallContext,
+    declaration: AccessDeclaration,
+  ): Promise<AccessDecision> {
+    const { actor, market } = context;
+    if (!isActingAsSeller(actor) || declaration.whenActingAs !== 'allow') return DENIED;
+    const { adminAccountId, sellerId } = actor.actingAs;
+    const read = await this.deps.unitOfWork.run(
+      market,
+      async () =>
+        ok({
+          admin: await this.deps.accounts.findById(market, adminAccountId),
+          access: await this.deps.sellerAccess.findById(market, sellerId),
+          grant: (await this.deps.grants.grantsOf(market, [adminAccountId])).get(adminAccountId),
+        }),
+      { readOnly: true },
+    );
+    if (!read.ok) return DENIED;
+    const { admin, access, grant } = read.value;
+    if (
+      admin === null ||
+      admin.state.marketId !== market.marketId ||
+      admin.state.population !== 'admin' ||
+      admin.state.status !== 'active' ||
+      access === null ||
+      access.state.state !== 'approved'
+    ) {
+      return DENIED;
+    }
+    const adminKeys = this.deps.effectiveKeys({
+      population: 'admin',
+      accountId: adminAccountId,
+      grant: grant ?? null,
+    });
+    if (!holdsEvery(adminKeys, [SELLER_PANEL_OPEN.key])) return DENIED;
+    if (declaration.rule.kind !== 'permissions') return ALLOWED;
+    const held = this.deps.effectiveKeys({
+      population: 'seller',
+      accountId: adminAccountId,
+      sellerId,
+      actingAs: true,
+    });
+    return holdsEvery(held, declaration.rule.allOf) ? ALLOWED : DENIED;
   }
 
   /**

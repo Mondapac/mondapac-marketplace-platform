@@ -19,6 +19,12 @@ export const SELLER_ACCESS_VIEW = platform('identity.seller-access.view', false)
 export const SELLER_ACCESS_APPROVE = platform('identity.seller-access.approve', false);
 /** Suspend and reinstate (SEL-07). */
 export const SELLER_ACCESS_SUSPEND = platform('identity.seller-access.suspend', false);
+/**
+ * Open an approved seller's panel to look at it ("Login as Seller", SEL-08, ADR-0088): view only,
+ * with a two-step code and a reason, every opening audited. Protected: only the Platform
+ * Administrator holds it, or a custom role it grants it to.
+ */
+export const SELLER_PANEL_OPEN = platform('identity.seller-panel.open', true);
 /** Create a seller by invitation; re-send or revoke that invitation (SEL-06). */
 export const SELLER_ACCOUNT_CREATE = platform('identity.seller-account.create', false);
 /** Start the reset of a seller-side account's second factor (7.3). */
@@ -102,6 +108,7 @@ export const IDENTITY_PERMISSIONS = declarePermissions('identity', [
   SELLER_ACCESS_VIEW,
   SELLER_ACCESS_APPROVE,
   SELLER_ACCESS_SUSPEND,
+  SELLER_PANEL_OPEN,
   SELLER_ACCOUNT_CREATE,
   SELLER_ACCOUNT_RESET_SECOND_FACTOR,
   CUSTOMER_ACCOUNT_VIEW,

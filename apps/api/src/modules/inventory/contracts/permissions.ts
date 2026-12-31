@@ -12,6 +12,7 @@ export const INVENTORY_STOCK_VIEW = definePermission('inventory', {
   key: 'inventory.stock.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /** Add, edit and reorder the seller's stock locations. */

@@ -27,6 +27,7 @@ export class OwnTermsRequest extends UseCase<
     name: 'sellers.own-terms-request',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnTermsRequest');

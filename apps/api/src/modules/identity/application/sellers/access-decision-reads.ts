@@ -1,4 +1,5 @@
 import type { Logger } from '@nestjs/common';
+import { isActingAsSeller } from '@mondapac/shared-kernel';
 import type { ActorContext, CallContext, Id, Temporal } from '@mondapac/shared-kernel';
 import { AccessReasonIntegrityError } from '../ports/access-decision.repository';
 import type { AccessDecisionKind } from '../../domain/access-decision';
@@ -75,18 +76,8 @@ export const RESULTING_STATE: Readonly<Record<AccessDecisionKind, SellerAccessSt
     reinstated: 'approved',
   });
 
-/**
- * Whether the actor is an acting-as (Login as Seller, SEL-08) session. The marker is reserved
- * as `actingAs` on the actor (identity design 3.4 row 6, 4): SEL-08 adds it, and no session
- * carries it yet. Read here by name so that the first actor that does carry one is refused by
- * these reads without a change here (Hassan C1: the marker, not only the actor kind); a seller
- * actor is refused by its population before this is asked.
- */
-export function isActingAsSession(actor: ActorContext): boolean {
-  if (!Object.hasOwn(actor, 'actingAs')) return false;
-  const marker = (actor as { readonly actingAs?: unknown }).actingAs;
-  return marker !== null && marker !== undefined;
-}
+/** Whether the actor is an admin inside a seller's panel (SEL-08, ADR-0088): never these reads. */
+export const isActingAsSession = (actor: ActorContext): boolean => isActingAsSeller(actor);
 
 /**
  * Logs a failed read without its detail and answers `access-decisions.unavailable` (Hassan C2).

@@ -247,7 +247,7 @@ export async function endEveryCustomerSession(
     const account = await deps.accounts.findById(market, accountId);
     if (account === null || account.state.population !== 'customer') return ok(null);
     const revoked = await deps.sessions.revokeAllOf(
-      market,
+      context,
       accountId,
       reason,
       deps.clock.now(),

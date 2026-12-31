@@ -1,7 +1,13 @@
 import type { FactoryProvider } from '@nestjs/common';
 import type { AppConfig } from '../../../../platform/config/app-config';
 import { APP_CONFIG } from '../../../../platform/config/config.module';
+import { AUDIT_WRITER, type AuditWriter } from '../../../../platform/audit/audit-writer';
 import { PrismaService } from '../../../../platform/persistence/prisma.service';
+import {
+  ACTING_SESSION_REPOSITORY,
+  HANDOVER_TOKENS,
+  type ActingSessionRepository,
+} from '../../application/ports/acting-session.repository';
 import {
   SESSION_REPOSITORY,
   type SessionRepository,
@@ -21,10 +27,11 @@ import {
   type ThrottleRepository,
 } from '../../application/ports/throttle.repository';
 import { HmacThrottleKeys, identityThrottleSecret } from './hmac-throttle-keys';
+import { PrismaActingSessionRepository } from './prisma-acting-session.repository';
 import { PrismaSessionRepository } from './prisma-session.repository';
 import { PrismaSignInRecordRepository } from './prisma-sign-in-record.repository';
 import { PrismaThrottleRepository } from './prisma-throttle.repository';
-import { RandomSessionTokens } from './random-session-tokens';
+import { RandomHandoverTokens, RandomSessionTokens } from './random-session-tokens';
 
 /**
  * Binds the session, throttle and sign-in-record ports of slice 2. They live in
@@ -33,9 +40,24 @@ import { RandomSessionTokens } from './random-session-tokens';
  */
 export const sessionProviders: readonly FactoryProvider[] = [
   {
+    // SEL-08 (ADR-0088): ending sessions also ends, and audits, the openings that depend on them.
     provide: SESSION_REPOSITORY,
+    inject: [PrismaService, ACTING_SESSION_REPOSITORY, AUDIT_WRITER],
+    useFactory: (
+      prisma: PrismaService,
+      acting: ActingSessionRepository,
+      audit: AuditWriter,
+    ): SessionRepository => new PrismaSessionRepository(prisma, { acting, audit }),
+  },
+  {
+    provide: ACTING_SESSION_REPOSITORY,
     inject: [PrismaService],
-    useFactory: (prisma: PrismaService): SessionRepository => new PrismaSessionRepository(prisma),
+    useFactory: (prisma: PrismaService): ActingSessionRepository =>
+      new PrismaActingSessionRepository(prisma),
+  },
+  {
+    provide: HANDOVER_TOKENS,
+    useFactory: (): SessionTokens => new RandomHandoverTokens(),
   },
   {
     provide: THROTTLE_REPOSITORY,

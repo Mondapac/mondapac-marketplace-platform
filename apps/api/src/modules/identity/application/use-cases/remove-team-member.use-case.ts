@@ -158,7 +158,7 @@ export class RemoveTeamMember extends UseCase<
         // removal still ends the membership.
         if (assignment !== null) await this.deps.assignments.remove(market, assignment);
         const revokedSessions = await this.deps.sessions.revokeAllOf(
-          market,
+          context,
           input.accountId,
           'membership-removed',
           now,

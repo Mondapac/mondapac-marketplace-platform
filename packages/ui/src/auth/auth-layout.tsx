@@ -11,7 +11,7 @@ export interface AuthLayoutProps {
   readonly panel: AuthPanel;
   /** The badge above the heading, for example "Seller account". */
   readonly badge: string;
-  readonly title: string;
+  readonly title: ReactNode;
   readonly marketName: string;
   readonly supportLine: string;
   /** The choice of language, at the end of the first line; left out where there is one language. */

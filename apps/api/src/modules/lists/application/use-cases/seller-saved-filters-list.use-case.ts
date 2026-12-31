@@ -25,6 +25,7 @@ export class SellerSavedFiltersList extends UseCase<
     name: 'lists.seller-saved-filters-list',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -10,6 +10,7 @@ export {
   AUTHENTICATOR,
   type Authenticator,
   type CredentialRejected,
+  type ActingViewRequest,
   type AuthenticateOptions,
   type SessionCredential,
   type SessionTransport,
@@ -34,6 +35,7 @@ export type {
   AccessDeclaration,
   AccessRule,
   PermissionKey,
+  WhenActingAs,
   WhenSellerNotApproved,
 } from './access-rule';
 export {

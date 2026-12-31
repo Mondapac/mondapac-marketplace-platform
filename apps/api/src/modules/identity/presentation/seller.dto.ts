@@ -1,4 +1,5 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { SellerSessionActingAs } from './seller-panel.dto';
 
 /**
  * The body of a seller sign-up (identity design 3.1, 6.5, 6.7; `ux.md` A2, F4 step 1): name,
@@ -231,6 +232,16 @@ export class SellerSessionSummary {
       "the panel judges a dashboard range against the Market's today, not the seller's.",
   })
   marketTimezone!: string;
+
+  @ApiProperty({
+    type: SellerSessionActingAs,
+    nullable: true,
+    description:
+      'Set when an admin looks at this panel ("Login as Seller", SEL-08): then the account, email ' +
+      "and name are the admin's own, permissionKeys are the readable keys, and every change is " +
+      'refused with access.acting-as-refused. Null for a seller.',
+  })
+  actingAs!: SellerSessionActingAs | null;
 
   @ApiProperty({ type: SellerSessionTimes })
   session!: SellerSessionTimes;

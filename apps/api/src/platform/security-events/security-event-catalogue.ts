@@ -467,6 +467,7 @@ export const AUDITED_SECURITY_ACTIONS: ReadonlyMap<string, SecuritySeverity> = n
   ['identity.seller-member.added', 's4'],
   ['identity.seller-member.removed', 's4'],
   ['identity.seller-member.signed-out', 's4'],
+  ['identity.seller-panel.opened', 's3'],
   ['identity.seller-step-up-policy.changed', 's3'],
   ['wallet.market-status.changed', 's2'],
   ['wallet.limit.requested', 's2'],
