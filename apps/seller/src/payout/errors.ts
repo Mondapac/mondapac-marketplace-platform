@@ -11,6 +11,8 @@ const BY_CODE: Readonly<Record<string, string>> = {
   'payments.payout-account.second-factor-required': 'second-factor-required',
   'payments.payout-account.change-not-found': 'change-not-found',
   'payments.payout-account.report-not-withdrawable': 'not-withdrawable',
+  'payments.payout-account.already-reported': 'already-reported',
+  'payments.payout-account.under-review': 'under-review',
   'payments.unavailable': 'unavailable',
   'validation.failed': 'invalid',
   'request.csrf': 'csrf',

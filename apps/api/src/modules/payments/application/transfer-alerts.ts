@@ -15,6 +15,8 @@ export type TransferAlertKind =
   | 'amount-out-of-range'
   /** Not a fault: money left above the limit, on an admin's permit. */
   | 'above-limit-executed'
+  /** Not a fault: an admin closed a seller's account at Stripe. */
+  | 'payout-account-closed'
   | 'insufficient-platform-balance'
   | 'daily-total-over-threshold'
   | 'fence-breached'

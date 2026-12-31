@@ -1,3 +1,4 @@
+import type { AuditEntry } from '@mondapac/shared-kernel';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
@@ -87,6 +88,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.create in market %s', (co
         return Promise.resolve();
       },
     };
+    const audits: AuditEntry[] = [];
     const handlers = { simple: simpleProductType, configurable: configurableProductType };
     const useCase = new PlatformProductCreate(gate, {
       unitOfWork,
@@ -98,10 +100,16 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.create in market %s', (co
           ? handlers[typeCode as keyof typeof handlers]
           : undefined,
       outbox,
+      audit: {
+        record: (_c, entry) => {
+          audits.push(entry);
+          return Promise.resolve();
+        },
+      },
       clock,
       ids,
     });
-    return { useCase, stored, events, families };
+    return { useCase, stored, events, audits, families };
   }
 
   it('creates a PLATFORM Simple draft in the default family with its one variant', async () => {
@@ -125,6 +133,13 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.create in market %s', (co
     expect(state.variants).toHaveLength(1);
     expect(state.variants[0]!.id).toBe(created.value.variantIds[0]);
     expect(state.variants[0]!.state).toBe('proposed');
+    expect(r.audits).toMatchObject([
+      {
+        action: 'catalog.product.draft-created',
+        targetId: created.value.productId,
+        after: { variantCount: 1 },
+      },
+    ]);
   });
 
   it('ignores every field of the request except the type', async () => {
@@ -240,6 +255,7 @@ describe.each(['AU', 'ZZ'] as const)('platform-product.create in market %s', (co
       policy,
       productTypes: () => simpleProductType,
       outbox: { append: () => Promise.reject(new Error('must not run')) },
+      audit: { record: () => Promise.reject(new Error('must not run')) },
       clock,
       ids,
     });

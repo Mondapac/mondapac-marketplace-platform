@@ -900,6 +900,12 @@ model CommissionPayoutsPayoutFundingCheck {
   neededMinor         BigInt    @map("needed_minor")
   waitingMinor        BigInt    @map("waiting_minor")
   waitingCount        Int       @map("waiting_count")
+  /// What must be added before all that wait can go; null when nothing waits or it is not known.
+  missingMinor        BigInt?   @map("missing_minor")
+  /// The transfer permitted above the limit that has waited longest, and how many such wait.
+  aboveLimitPayoutId  String?   @map("above_limit_payout_id") @db.Uuid
+  aboveLimitMinor     BigInt?   @map("above_limit_minor")
+  aboveLimitCount     Int       @default(0) @map("above_limit_count")
   /// When Stripe last refused a transfer for lack of balance: the runs after it pause.
   refusedAt           DateTime? @map("refused_at") @db.Timestamptz(6)
   shortAlertedAt      DateTime? @map("short_alerted_at") @db.Timestamptz(6)
@@ -943,8 +949,8 @@ model CommissionPayoutsMoneyCheckRun {
   marketId   String   @map("market_id") @db.VarChar(8)
   id         String   @db.Uuid
   tenantId   String   @map("tenant_id")
-  /// seller-transfers | buyer-payments | refunds | stripe-fees | seller-ledger | store-credit |
-  /// commission-rewards (CHECK).
+  /// seller-transfers | buyer-payments | refunds | stripe-fees | disputes | seller-ledger |
+  /// store-credit | commission-rewards (CHECK).
   checkName  String   @map("check_name")
   /// The day in the Market's zone, and its two ends as instants.
   day        DateTime @db.Date
@@ -981,12 +987,12 @@ model CommissionPayoutsMoneyCheckDifference {
   /// What does not agree (CHECK). The `payout-` kinds compare a payout with payments' transfer; the
   /// others compare a row with Stripe. Each book check has kinds of its own.
   kind           String
-  /// order | refund | payout | fee | stripe-object, or for the books payout | seller-order |
+  /// order | refund | payout | fee | dispute | stripe-object, or for the books payout | seller-order |
   /// wallet-account | wallet-journal | commission-reward (CHECK).
   subjectType    String    @map("subject_type")
   /// Our id, or Stripe's for something nothing of ours matches.
   subjectRef     String    @map("subject_ref")
-  /// The Stripe object (ch_, re_, tr_, txn_).
+  /// The Stripe object (ch_, re_, tr_, dp_, txn_).
   providerRef    String?   @map("provider_ref")
   /// Known from our own rows only.
   sellerId       String?   @map("seller_id") @db.Uuid

@@ -2,10 +2,10 @@
   "id": "FE-20261231-dispute-reinstated-on-cancelled-order",
   "area": "orders",
   "title": "Tell the admins when a lost dispute is reversed after the order ended",
-  "desc": "An order that was not confirmed ends when its dispute is lost. If the bank later gives the money back to us (an appeal, funds reinstated), we hold the buyer's money for a cancelled order and nobody is told.",
+  "desc": "An order that was not confirmed ends when its dispute is lost. If the bank later gives the money back to us (an appeal, funds reinstated), we hold the buyer's money for a cancelled order and nobody is told. Done: security event commission-payouts.dispute.money-without-order, once per dispute, when the money of an order that was never confirmed comes back.",
   "src": "PR 2734, security review; docs/design/domain/ordering.md",
   "date": "2026-12-31",
   "trig": "Before live payments",
   "prio": "پایین",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

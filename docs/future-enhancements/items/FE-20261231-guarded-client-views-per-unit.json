@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-guarded-client-views-per-unit",
+  "area": "infra",
+  "title": "Build the guarded client's view of a model only when it is used",
+  "desc": "Each unit of work builds and binds every delegate and operation of all models again (viewOf in platform/persistence/guarded-client.ts). A CPU profile of the worker's start shows 300 to 500 ms of each second there, plus garbage collection. Build a model's view on its first use in the unit.",
+  "src": "PR 2756, CPU profile of the worker's start on a restored database, 31 Dec 2026",
+  "date": "2026-12-31",
+  "trig": "The worker or the API is short of CPU, or the next change of guarded-client.ts",
+  "prio": "بالا",
+  "status": "موکول"
+}

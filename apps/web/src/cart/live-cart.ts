@@ -1,4 +1,5 @@
 import type { PhotoUrl } from '../storefront/photos.ts';
+import { storeLogoOf } from '../storefront/real-sellers.ts';
 import type {
   CartItem,
   CartSource,
@@ -254,11 +255,13 @@ export function liveCartOf(
       }
       items[key] = item;
       const storeSlug = slugOf(group.storeSlug);
+      const logoImage = storeSlug === null ? undefined : storeLogoOf(storeSlug, group.logo);
       sellers[sellerId] ??= {
         id: sellerId,
         name: text(group.sellerName) ?? '',
         ...(minimumOrder === null ? {} : { minimumOrder }),
         ...(storeSlug === null ? {} : { storeSlug }),
+        ...(logoImage === undefined ? {} : { logoImage }),
       };
       cart[key] = { quantity, unitPrice: item.price, limit: lineLimit(item.lowStock) };
     }

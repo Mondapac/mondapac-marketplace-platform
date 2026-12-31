@@ -381,6 +381,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // docs/design/data/identity.md section 7 (PF 4): a tombstone, no DELETE; the identity
     // columns are frozen by the trigger as well.
+    'platform.stripe_server_mode': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'platform.subject_keys': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: ['wrapped_key', 'wrapping_key_id', 'rewrapped_at', 'destroyed_at'],
@@ -1125,8 +1126,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'commission_payouts.payout_funding_checks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'above_limit_count',
+        'above_limit_minor',
+        'above_limit_payout_id',
         'available_minor',
         'checked_at',
+        'missing_minor',
         'needed_minor',
         'outcome',
         'pending_minor',
@@ -3266,13 +3271,25 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // columns change as Stripe reports, the identity columns never. No row is deleted.
     // Payments (Phase 5 package 3 leftovers): the waiting period, the payout pause and its applied
     // state are columns the application moves; the change history is insert-only.
+    // Stripe's own bills (payments.md 4.10): a fact, inserted once; only the place of the reader moves.
+    'payments.account_fee_reads': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_to', 'updated_at'],
+    },
+    'payments.account_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // A closed payout account that was replaced (HP-3): a fact, inserted once.
+    'payments.closed_connected_accounts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.connected_accounts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'account_ref',
+        'account_seq',
+        'closed_at',
         'cooling_off_until',
+        'created_at',
         'details_submitted',
         'external_account_hmac',
+        'first_bank_pending',
         'last_change_id',
         'last_read_at',
         'payout_schedule_applied',
@@ -3328,6 +3345,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'owner_withdrawn_at',
         'owner_withdrawn_by_account_id',
         'pause_ended_at',
+        'pause_ending_noted_at',
         'resolution_code',
         'resolved_at',
         'resolved_by_account_id',
@@ -3361,6 +3379,8 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     },
     // Accounting 1.5: who ran a failed event again; insert-only (a trigger too).
     'payments.stripe_event_reruns': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // Who looked at a refused card payment, with a note; insert-only (a trigger too).
+    'payments.stripe_event_reviews': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     // docs/design/data/catalog.md section 7 (slice 1): the outbox is immutable to the application
     // but for the relay's mark; no DELETE on products or variants, ever (Q-K2: a discard is a
     // status and a retired variant). The identity columns of a product and a variant never change;

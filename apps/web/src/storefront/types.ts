@@ -685,6 +685,8 @@ export interface SellerProfile {
   readonly name: string;
   /** Key of a sample logo; absent for a seller without a profile logo (the default tile shows). */
   readonly logo?: string;
+  /** The logo the store uploaded; it wins over `logo`. Absent: the default tile shows. */
+  readonly logoImage?: StoreImage;
   /** Absent until the seller public read has it (real data); the card then leaves the line out. */
   readonly city?: string;
   readonly sellingSince?: number;
@@ -841,6 +843,8 @@ export interface SellerTerms {
   readonly name: string;
   /** Key of a sample logo; absent for a seller without a profile logo (the default tile shows). */
   readonly logo?: string;
+  /** The logo the store uploaded; it wins over `logo`. Absent: the default tile shows. */
+  readonly logoImage?: StoreImage;
   /** The seller's minimum order; absent when it has none. */
   readonly minimumOrder?: Money;
   /** The published store address (`/s/<slug>`); absent when the store page is not published. */

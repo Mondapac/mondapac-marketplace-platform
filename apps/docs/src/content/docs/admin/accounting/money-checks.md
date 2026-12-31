@@ -27,11 +27,12 @@ Every night Mondapac compares its own records with Stripe, and its own books wit
 | **Refunds** | Our refunds with the refunds at Stripe |
 | **Seller transfers** | Payouts to sellers with the transfers at Stripe |
 | **Stripe fees** | The fees we stored with the fees Stripe took |
+| **Disputes** | The money the bank took for disputes, and gave back, with our disputes |
 | **Seller ledger** | What each payout took for its orders with the seller's balance and our main books |
 | **Store credit** | Every wallet balance with the credit history |
 | **Commission rewards** | What each reward gave with its records |
 
-The work starts at three o'clock at night, in the time zone of the market. The first four checks compare with Stripe. If Stripe answers with test and real payments mixed, they say **Not run**.
+The work starts at three o'clock at night, in the time zone of the market. The first five checks compare with Stripe. If Stripe answers with test and real payments mixed, they say **Not run**.
 
 ## What the result means
 

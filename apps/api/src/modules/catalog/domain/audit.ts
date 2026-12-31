@@ -3,7 +3,7 @@ import type { ProductScope } from './product';
 import { TAX_RULE_CHOICES } from './category-tax-rule';
 import { OFFER_REVIEW_REASONS } from './offer-review-policy';
 import { OFFER_HANDLING_AUDIT_CODES } from './offer-handling';
-import { OFFER_CHANGE_REASONS } from './events';
+import { IMAGE_TAKEDOWN_REASONS, OFFER_CHANGE_REASONS, PRODUCT_CHANGE_REASONS } from './events';
 import { DIET_REVIEW_REJECT_REASONS } from './diet-review';
 import {
   MAX_PROPOSED_TAG_TYPES,
@@ -1689,7 +1689,69 @@ export const DietReviewRejectedAudit = defineAuditAction({
   },
 });
 
+/**
+ * A reviewer published a version of a seller's product (Audit log upgrade, PR 4.1). The version, and
+ * whether it was published with a tax category other than its category's; the reviewer's reason for
+ * that is text and stays with the decision, never here.
+ */
+export const ProductVersionApprovedAudit = defineAuditAction({
+  action: 'catalog.product.version-approved',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { revisionId: auditField.id(), taxCategoryDiffers: auditField.boolean() },
+});
+
+/** A reviewer sent a version of a seller's product back (PR 4.1): the version and the reason code. */
+export const ProductChangesRequestedAudit = defineAuditAction({
+  action: 'catalog.product.changes-requested',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { revisionId: auditField.id(), reasonCode: auditField.enumOf(PRODUCT_CHANGE_REASONS) },
+});
+
+/** A reviewer took a photo of a product down for good (PR 4.1): the photo and the reason code. */
+export const ProductImageTakenDownAudit = defineAuditAction({
+  action: 'catalog.product.image-taken-down',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { imageId: auditField.id(), reasonCode: auditField.enumOf(IMAGE_TAKEDOWN_REASONS) },
+});
+
+/** An admin started a PLATFORM product (PR 4.1): the product itself does not keep who made it. */
+export const ProductDraftCreatedAudit = defineAuditAction({
+  action: 'catalog.product.draft-created',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { variantCount: auditField.integer() },
+});
+
+/** An admin dropped a PLATFORM product that was never published (PR 4.1). */
+export const ProductDraftDiscardedAudit = defineAuditAction({
+  action: 'catalog.product.draft-discarded',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  before: { discarded: auditField.boolean() },
+  after: { discarded: auditField.boolean() },
+});
+
+/**
+ * A seller recorded or took back the declaration that an Offer is the sealed original of its maker
+ * (ADR-0012; PR 4.1): a claim may stand on it, so who declared it is in the log.
+ */
+export const OfferAttestationRecordedAudit = defineAuditAction({
+  action: 'catalog.offer.attestation-recorded',
+  targetType: 'catalog.offer',
+  actors: ['authenticated'],
+  after: { attested: auditField.boolean() },
+});
+
 export const CATALOG_AUDIT_ACTIONS = [
+  ProductVersionApprovedAudit,
+  ProductChangesRequestedAudit,
+  ProductImageTakenDownAudit,
+  ProductDraftCreatedAudit,
+  ProductDraftDiscardedAudit,
+  OfferAttestationRecordedAudit,
   ProductPausedAudit,
   ProductResumedAudit,
   ProductWithdrawnAudit,

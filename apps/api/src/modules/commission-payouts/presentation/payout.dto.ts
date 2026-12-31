@@ -536,6 +536,13 @@ export const ownPayoutHoldsBody = (views: readonly OwnHeldView[]): OwnPayoutHold
   })),
 });
 
+class PayoutFundingAboveLimitBody {
+  @ApiProperty({ format: 'uuid', description: 'The one that has waited longest.' })
+  payoutId!: string;
+  @ApiProperty({ type: MoneyBody, description: 'Its transfer.' }) amount!: MoneyBody;
+  @ApiProperty({ description: 'How many of them wait, this one included.' }) count!: number;
+}
+
 class PayoutFundingCheckBody {
   @ApiProperty({ format: 'date-time', description: 'When the balance was read, or tried.' })
   checkedAt!: string;
@@ -558,6 +565,20 @@ class PayoutFundingCheckBody {
   @ApiProperty({ type: MoneyBody, description: 'Of that, what waits for money.' })
   waiting!: MoneyBody;
   @ApiProperty() waitingCount!: number;
+  @ApiProperty({
+    type: MoneyBody,
+    nullable: true,
+    description:
+      'What must be added before all that wait can go. Null when nothing waits or it is not known.',
+  })
+  missing!: MoneyBody | null;
+  @ApiProperty({
+    type: PayoutFundingAboveLimitBody,
+    nullable: true,
+    description:
+      'Transfers an admin permitted above the limit that wait for money. Smaller payouts may go before them.',
+  })
+  aboveLimit!: PayoutFundingAboveLimitBody | null;
 }
 
 export class PayoutFundingBody {
@@ -582,5 +603,14 @@ export const payoutFundingBody = (view: PayoutFundingView | null): PayoutFunding
           needed: money(view.needed),
           waiting: money(view.waiting),
           waitingCount: view.waitingCount,
+          missing: view.missing === null ? null : money(view.missing),
+          aboveLimit:
+            view.aboveLimit === null
+              ? null
+              : {
+                  payoutId: view.aboveLimit.payoutId,
+                  amount: money(view.aboveLimit.amount),
+                  count: view.aboveLimit.count,
+                },
         },
 });

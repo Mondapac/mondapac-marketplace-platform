@@ -1,7 +1,7 @@
 ---
 title: Finance
 description: See what Mondapac earned in a period, what that is made of, and how many payouts and orders have a problem.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/analytics/finance
 sources:
@@ -39,7 +39,9 @@ The **Finance** page under **Analytics** shows what is left for Mondapac after t
 | **Card and dispute fees** | Takes away |
 | **Lost disputes** | Takes away, after what stores paid back |
 
-Stripe's account and payout fees, and fixed costs such as servers and salaries, are not in it. So net revenue is not profit.
+Stripe also bills fees that belong to no order, such as those for payouts to sellers and for answering a dispute. They are not in net revenue. A line under the table shows their total for the period. It says so when the last days are not read yet, or when the amount is not known. Stripe is read twice a day.
+
+Fixed costs such as servers and salaries are not in net revenue either. So net revenue is not profit.
 
 If you may see the tax report, the page also shows **Mondapac's GST**. It is an estimate, not a BAS, the GST return for the tax office. See [Tax](/admin/analytics/tax/).
 

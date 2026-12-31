@@ -44,7 +44,7 @@ export const SELLER_ACTIVITY_NAMED_IN = {
     'payments.transfer-execution',
     'payments.transfer-permit',
   ],
-  delivery: [],
+  delivery: ['inventory.source'],
   plan: ['memberships.override'],
   'offer-review': [],
   goals: [],

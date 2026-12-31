@@ -33,9 +33,14 @@ export interface DisputeSource {
 
 export const DISPUTE_SOURCE = Symbol('COMMISSION_PAYOUTS_DISPUTE_SOURCE');
 
-/** What ordering says of an order's own PaymentIntent. */
+/** What ordering says of an order's own PaymentIntent, and whether the order was ever confirmed. */
 export type OrderPaymentAnswer =
-  { readonly known: false } | { readonly known: true; readonly paymentIntentId: string | null };
+  | { readonly known: false }
+  | {
+      readonly known: true;
+      readonly paymentIntentId: string | null;
+      readonly confirmed: boolean;
+    };
 
 export interface OrderPaymentLookup {
   paymentIntentOf(

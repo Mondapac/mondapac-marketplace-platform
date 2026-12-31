@@ -2,6 +2,7 @@ import type { Temporal } from '@mondapac/shared-kernel';
 import type {
   MoneyCheckName,
   StripeChargeFact,
+  StripeDisputeFact,
   StripeFeeFact,
   StripeRefundFact,
   StripeTransferFact,
@@ -28,7 +29,8 @@ export interface StripeMovement {
     | { readonly kind: 'charge'; readonly charge: StripeChargeFact }
     | { readonly kind: 'refund'; readonly refund: StripeRefundFact }
     | { readonly kind: 'transfer'; readonly transfer: StripeTransferFact }
-    | { readonly kind: 'dispute' | 'other' | 'unreadable' };
+    | { readonly kind: 'dispute'; readonly dispute: StripeDisputeFact }
+    | { readonly kind: 'other' | 'unreadable' };
   /** Null with `other` and `unreadable`. */
   readonly fee: StripeFeeFact | null;
   /**
@@ -55,7 +57,7 @@ export type StripeRead<T> =
   | Silent;
 
 /**
- * What the money check reads of Stripe: GET only, with a test-mode key only, and nothing of a card,
+ * What the money check reads of Stripe: GET only, with the key of this server's mode, and nothing of a card,
  * a buyer or a payout account except the id the money went to.
  */
 export interface StripeMoneyReader {
@@ -69,6 +71,8 @@ export interface StripeMoneyReader {
   charge(ref: string): Promise<StripeRead<StripeChargeFact>>;
   refund(ref: string): Promise<StripeRead<StripeRefundFact>>;
   transfer(ref: string): Promise<StripeRead<StripeTransferFact>>;
+  /** A dispute (dp_, du_) with the money the bank took and gave back. */
+  dispute(ref: string): Promise<StripeRead<StripeDisputeFact>>;
   /** One balance movement (txn_) with what caused it and its fee. */
   movement(ref: string): Promise<StripeRead<StripeMovement>>;
 }

@@ -1,11 +1,12 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { demoteMembership, type SellerCultureState } from '../../domain/seller-culture';
-import { announce } from '../cultures/seller-culture-views';
+import type { SellerCultureState } from '../../domain/seller-culture';
+import { takeApprovalBack } from '../cultures/culture-guard';
 import type { CultureDirectory } from '../ports/culture-directory';
 import type { SellerCertificateDirectory } from '../ports/seller-certificate-directory';
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
@@ -33,6 +34,7 @@ export interface RecheckCultureCertificatesDependencies {
   readonly cultureDirectory: CultureDirectory;
   readonly certificateDirectory: SellerCertificateDirectory;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -137,16 +139,9 @@ export async function recheckSellerCultures(
       const at = deps.clock.now();
       let moved = 0;
       for (const state of lapsed) {
-        const next = demoteMembership(state, at);
-        const won = await deps.sellerCultures.transition(market, next, {
-          version: state.version,
-          status: 'approved',
-        });
         // Lost: the row changed since (a reviewer or another delivery acted); the next event or
         // the read-time check covers it.
-        if (!won) continue;
-        await announce(deps.outbox, context, next);
-        moved += 1;
+        if (await takeApprovalBack(deps, context, state, at)) moved += 1;
       }
       return ok(moved);
     });

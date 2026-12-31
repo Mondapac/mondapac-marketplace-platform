@@ -164,8 +164,18 @@ describe('cart routes over HTTP', () => {
         ),
       sellerNames: (_c, sellerIds) =>
         Promise.resolve(new Map(sellerIds.map((sellerId) => [sellerId, 'Halal Corner'] as const))),
-      storeSlugs: (_c, sellerIds) =>
-        Promise.resolve(new Map(sellerIds.map((sellerId) => [sellerId, 'halal-corner'] as const))),
+      publicStores: (_c, sellerIds) =>
+        Promise.resolve(
+          new Map(
+            sellerIds.map(
+              (sellerId) =>
+                [
+                  sellerId,
+                  { slug: 'halal-corner', logo: { id: 'logo-1', width: 512, height: 512 } },
+                ] as const,
+            ),
+          ),
+        ),
       evaluate: (_c, refs) =>
         Promise.resolve(
           new Map(
@@ -272,6 +282,8 @@ describe('cart routes over HTTP', () => {
       subtotal: unknown;
       sellerId: string;
       sellerName: string | null;
+      storeSlug: string | null;
+      logo: unknown;
       lines: { display: unknown }[];
       minimumOrder: { state: string; minimum: unknown };
     }[];
@@ -349,6 +361,8 @@ describe('cart routes over HTTP', () => {
       });
       expect(json(viewed).groups[0]!.sellerId).toBe(SELLER);
       expect(json(viewed).groups[0]!.sellerName).toBe('Halal Corner');
+      expect(json(viewed).groups[0]!.storeSlug).toBe('halal-corner');
+      expect(json(viewed).groups[0]!.logo).toEqual({ id: 'logo-1', width: 512, height: 512 });
       expect(json(viewed).groups[0]!.lines[0]!.display).toEqual({
         productId: PRODUCT,
         productName: 'Lamb mince',

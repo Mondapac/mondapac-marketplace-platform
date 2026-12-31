@@ -33,6 +33,9 @@ export interface Row {
   payoutScheduleRevision: number;
   lastChangeId: string | null;
   externalAccountHmac: string | null;
+  accountSeq: number;
+  closedAt: Date | null;
+  firstBankPending: boolean;
 }
 
 const optionalInstant = (date: Date | null): Temporal.Instant | null =>
@@ -55,6 +58,9 @@ export const record = (row: Row): ConnectedAccountRecord => ({
   payoutScheduleRevision: row.payoutScheduleRevision,
   lastChangeId: row.lastChangeId,
   externalAccountHmac: row.externalAccountHmac,
+  accountSeq: row.accountSeq,
+  closedAt: optionalInstant(row.closedAt),
+  firstBankPending: row.firstBankPending,
 });
 
 /** `payments.connected_accounts` through the unit of work's transaction. */
@@ -76,6 +82,18 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
       where: { marketId: market.marketId, accountRef },
     });
     return row === null ? null : record(row);
+  }
+
+  async lockByRef(
+    market: MarketContext,
+    accountRef: string,
+    at: Temporal.Instant,
+  ): Promise<ConnectedAccountRecord | null> {
+    const locked = await this.prisma.tx(market).paymentsConnectedAccount.updateMany({
+      where: { marketId: market.marketId, accountRef },
+      data: { updatedAt: toDate(at) },
+    });
+    return locked.count === 1 ? this.findByRef(market, accountRef) : null;
   }
 
   async insert(market: MarketContext, sellerId: string, at: Temporal.Instant): Promise<boolean> {
@@ -192,6 +210,7 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
         ...(change.externalAccountHmac === undefined
           ? {}
           : { externalAccountHmac: change.externalAccountHmac }),
+        ...(change.kind === 'replaced' ? { firstBankPending: false } : {}),
         updatedAt: toDate(at),
       },
     });
@@ -214,20 +233,87 @@ export class PrismaConnectedAccountStore implements ConnectedAccountStore {
 
   async markClosed(
     market: MarketContext,
-    sellerId: string,
+    { sellerId, accountRef }: { readonly sellerId: string; readonly accountRef: string },
+    closed: boolean,
+    at: Temporal.Instant,
+  ): Promise<'ended' | 'confirmed' | 'already'> {
+    const accounts = this.prisma.tx(market).paymentsConnectedAccount;
+    const seller = { marketId: market.marketId, sellerId, accountRef };
+    const ended = {
+      ...(closed ? { closedAt: toDate(at) } : {}),
+      transfersActive: false,
+      payoutsEnabled: false,
+      lastReadAt: toDate(at),
+      updatedAt: toDate(at),
+    };
+    const moved = await accounts.updateMany({
+      where: { ...seller, status: { not: 'rejected' } },
+      data: { ...ended, status: 'rejected' },
+    });
+    if (moved.count === 1) return 'ended';
+    if (!closed) return 'already';
+    const confirmed = await accounts.updateMany({
+      where: { ...seller, status: 'rejected', closedAt: null },
+      data: ended,
+    });
+    return confirmed.count === 1 ? 'confirmed' : 'already';
+  }
+
+  async replaceClosed(
+    market: MarketContext,
+    closed: ConnectedAccountRecord,
+    by: string,
     at: Temporal.Instant,
   ): Promise<boolean> {
-    const updated = await this.prisma.tx(market).paymentsConnectedAccount.updateMany({
-      where: { marketId: market.marketId, sellerId, status: { not: 'rejected' } },
+    if (closed.accountRef === null || closed.closedAt === null) return false;
+    const tx = this.prisma.tx(market);
+    await tx.paymentsClosedConnectedAccount.create({
       data: {
-        status: 'rejected',
+        marketId: market.marketId,
+        tenantId: market.tenantId,
+        sellerId: closed.sellerId,
+        accountSeq: closed.accountSeq,
+        accountRef: closed.accountRef,
+        createdAt: toDate(closed.createdAt),
+        closedAt: toDate(closed.closedAt),
+        replacedAt: toDate(laterOf(at, closed.closedAt) ?? at),
+        replacedByAccountId: by,
+      },
+    });
+    const moved = await tx.paymentsConnectedAccount.updateMany({
+      where: {
+        marketId: market.marketId,
+        sellerId: closed.sellerId,
+        accountSeq: closed.accountSeq,
+        accountRef: closed.accountRef,
+      },
+      data: {
+        accountSeq: closed.accountSeq + 1,
+        accountRef: null,
+        status: 'not-started',
+        closedAt: null,
+        firstBankPending: true,
+        externalAccountHmac: null,
+        detailsSubmitted: false,
         transfersActive: false,
         payoutsEnabled: false,
-        lastReadAt: toDate(at),
+        requirementsDue: 0,
+        requirementsPastDue: false,
+        lastReadAt: null,
+        payoutScheduleApplied: null,
+        createdAt: toDate(at),
         updatedAt: toDate(at),
       },
     });
-    return updated.count === 1;
+    return moved.count === 1;
+  }
+
+  async isReplaced(market: MarketContext, accountRef: string): Promise<boolean> {
+    const row = await this.prisma.tx(market).paymentsClosedConnectedAccount.findFirst({
+      where: { marketId: market.marketId, accountRef },
+      select: { accountSeq: true },
+    });
+    return row !== null;
   }
 
   async movePause(

@@ -23,10 +23,13 @@ import { ConfigInventoryPolicyProvider } from '../../src/modules/inventory/infra
 import { createUseCaseGate } from '../../src/platform/authz/use-case-gate';
 import { MarketRegistry } from '../../src/platform/market-config/market-registry';
 import { OUTBOX_RELAY, type OutboxRelay } from '../../src/platform/events/event-bus';
+import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
+import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import { EventCatalogue } from '../../src/platform/events/event-catalogue';
 import { EVENT_DISPATCHER, type EventDispatcher } from '../../src/platform/events/event-delivery';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
 import { PrismaOutboxWriterFactory } from '../../src/platform/persistence/outbox/prisma-outbox-writer';
+import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { createTestApp } from '../support/test-app';
 import { TEST_MARKETS } from '../support/test-config';
 import { eventContext, ids } from './outbox-support';
@@ -421,6 +424,12 @@ describe.each(TEST_MARKETS)('inventory sources in market %s (database integratio
         unitOfWork: db.unitOfWork,
         inventories: new PrismaSellerInventoryRepository(db.service),
         policies: new ConfigInventoryPolicyProvider(markets()),
+        audit: PersistenceModule.auditWriterFor('inventory').useFactory(
+          app.get(AuditActionCatalogue),
+          ids,
+          clock,
+          NO_PERMISSION_KEYS,
+        ) as AuditWriter,
       };
       return {
         list: new ListSources(gate, deps),
@@ -511,6 +520,18 @@ describe.each(TEST_MARKETS)('inventory sources in market %s (database integratio
         ['Default', 2],
       ]);
       expect(reordered.version).toBe(list.version + 3);
+      const rows = await sql.query<{ action: string; after: unknown }>(
+        `SELECT action, after FROM platform.audit_log
+          WHERE market_id = $1 AND target_id = $2 ORDER BY action`,
+        [code, added.sources[1]!.id],
+      );
+      expect(rows.rows).toEqual([
+        { action: 'inventory.source.created', after: { sellerId, addressGiven: false } },
+        {
+          action: 'inventory.source.edited',
+          after: { sellerId, changedParts: ['name', 'address', 'time-zone'] },
+        },
+      ]);
       // The other Market's inventory of the same seller id is untouched, and its source ids
       // answer not-found from this Market's context.
       const there = await sourcesOf(other, sellerId);

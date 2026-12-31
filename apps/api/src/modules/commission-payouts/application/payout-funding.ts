@@ -1,10 +1,10 @@
 import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import { PayoutFundingAlert } from '../../../platform/security-events/security-event-catalogue';
 import type { PayoutDependencies } from './payout-dependencies';
 import type { MoneyView, PayoutFailure } from './payout-admin-flow';
 import type { FundingOutcome } from '../domain/payout';
-import type { FundingCheck } from './ports/payout-funding.repository';
+import type { FundingCheck, WaitingAboveLimit } from './ports/payout-funding.repository';
 import type { PlatformBalance } from './ports/payout-gateways';
 
 // The platform's Stripe balance and the payouts of one run (accounting 1.1; design 4.15). Stripe
@@ -72,6 +72,8 @@ export class PayoutFunding {
   #sent = 0n;
   #waiting = 0n;
   #count = 0;
+  /** The permitted transfers above the limit that wait; the first is the one that waited longest. */
+  #aboveLimit: WaitingAboveLimit | null = null;
   #refusedAt: Temporal.Instant | undefined;
 
   private constructor(
@@ -108,11 +110,24 @@ export class PayoutFunding {
     return !this.#closed && this.#left !== null && transfer <= this.#left;
   }
 
-  /** The payout is ready and waits for money. */
-  wait(transfer: bigint, limit: bigint): void {
+  /** The payout is ready and waits for money; `permitted` is one an admin let go already. */
+  wait(transfer: bigint, limit: bigint, permitted?: Id<'Payout'>): void {
     this.#waiting += transfer;
     this.#count += 1;
     if (transfer <= limit) this.#closed = true;
+    else if (permitted !== undefined) {
+      const first = this.#aboveLimit ?? { payoutId: permitted, amountMinor: transfer, count: 0 };
+      this.#aboveLimit = { ...first, count: first.count + 1 };
+    }
+  }
+
+  /**
+   * What must be added so that every payout that waits can go, the permitted ones above the limit
+   * too: smaller ones pass those as long as money is short. Null when the balance does not say.
+   */
+  get #missing(): bigint | null {
+    if (this.#left === null || this.#waiting <= this.#left) return null;
+    return this.#waiting - this.#left;
   }
 
   /** The payout is about to be sent: its money is gone unless payments says otherwise. */
@@ -162,6 +177,8 @@ export class PayoutFunding {
         neededMinor: this.#sent + this.#waiting,
         waitingMinor: this.#waiting,
         waitingCount: this.#count,
+        missingMinor: this.#missing,
+        aboveLimit: this.#aboveLimit,
         ...(this.#refusedAt === undefined ? {} : { refusedAt: this.#refusedAt }),
         shortAlertedAt: alert && outcome === 'short' ? now : (last?.shortAlertedAt ?? null),
         unreadableAlertedAt:
@@ -212,6 +229,14 @@ export interface PayoutFundingView {
   readonly needed: MoneyView;
   readonly waiting: MoneyView;
   readonly waitingCount: number;
+  /** What must be added before all that wait can go; null when nothing waits or it is not known. */
+  readonly missing: MoneyView | null;
+  /** The transfers permitted above the limit that wait: the first of them, and how many. */
+  readonly aboveLimit: {
+    readonly payoutId: Id<'Payout'>;
+    readonly amount: MoneyView;
+    readonly count: number;
+  } | null;
 }
 
 /** What the last run found, for an admin; null before the first one. Asks Stripe nothing. */
@@ -240,5 +265,14 @@ export async function viewPayoutFunding(
     needed: money(check.neededMinor),
     waiting: money(check.waitingMinor),
     waitingCount: check.waitingCount,
+    missing: orNull(check.missingMinor),
+    aboveLimit:
+      check.aboveLimit === null
+        ? null
+        : {
+            payoutId: check.aboveLimit.payoutId,
+            amount: money(check.aboveLimit.amountMinor),
+            count: check.aboveLimit.count,
+          },
   });
 }

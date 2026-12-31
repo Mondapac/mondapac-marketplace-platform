@@ -14,6 +14,12 @@ const files = readdirSync(SRC, { recursive: true, encoding: 'utf8' })
 
 /** The configuration itself, and the one place that offers its values to the key store. */
 const OWNERS = ['platform/config/app-config.ts', 'platform/connections/services/stripe.ts'];
+/**
+ * The self-check of a start (ADR-0086 decision 5) asks Stripe whose live key the server was started
+ * with, before the API listens or a worker runs its jobs, and keeps nothing. A live key comes only
+ * from the configuration (`serverOnly`), so the key store can never hold another one.
+ */
+const START_CHECK = 'check-stripe-mode.ts';
 
 const readsConfiguration = (source: string): boolean =>
   /\bstripe(?:SecretKey|PublishableKey|PaymentMethodConfiguration|WebhookSecrets|ConnectWebhookSecrets)\b|process\.env(?:\.|\[')STRIPE_/.test(
@@ -33,7 +39,7 @@ it('knows a reader of the configuration from a look whether a value is set', () 
 
 it('leaves the Stripe values of the configuration to the key store', () => {
   const readers = files.filter(([, source]) => readsConfiguration(source)).map(([path]) => path);
-  expect(readers.sort()).toEqual(OWNERS);
+  expect(readers.sort()).toEqual([START_CHECK, ...OWNERS]);
 });
 
 it('has every adapter that calls Stripe ask for the key at each call', () => {

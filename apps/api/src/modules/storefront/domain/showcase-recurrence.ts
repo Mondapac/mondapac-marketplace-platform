@@ -137,6 +137,17 @@ const wallClock = (date: Temporal.PlainDate, time: string, zone: string): Tempor
         .toInstant();
 
 /**
+ * When the slot that starts on `day` ends: its `to` on the same day of the Market's clock (`24:00`
+ * is the next day's start), or on the next day when `to` is not after `from`.
+ */
+export const slotEndOf = (
+  slot: Pick<ShowcaseRecurrence, 'from' | 'to'>,
+  day: Temporal.PlainDate,
+  zone: string,
+): Temporal.Instant =>
+  wallClock(minutesOf(slot.to) > minutesOf(slot.from) ? day : day.add({ days: 1 }), slot.to, zone);
+
+/**
  * Whether the recurrence shows at `now` in the Market's `zone`, and when the current slot ends
  * (null when it does not show). Wall-clock times: on a daylight-saving change a slot keeps its
  * local hours. Pure.

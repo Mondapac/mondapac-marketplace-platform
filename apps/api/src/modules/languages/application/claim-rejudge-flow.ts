@@ -9,6 +9,7 @@ import { judgeReviewed } from './judge';
 import { TransactionConflictError } from '../../../platform/unit-of-work/errors';
 import type { KeySyncState, StoredText } from './ports/translation.repository';
 import type { TranslationsDependencies } from './translations-dependencies';
+import { takeTurns } from './take-turns';
 import { noteTextChange } from './translations-flow';
 
 // Claim words are looked at when a text is saved or approved, so a list that grows, or a language
@@ -17,7 +18,7 @@ import { noteTextChange } from './translations-flow';
 
 const logger = new Logger('ClaimRejudgeFlow');
 
-/** Texts judged between two statements: one or two tenths of a second of claim checks. */
+/** Texts read in one statement; their claim checks take one or two tenths of a second, in turns. */
 export const JUDGE_PAGE_TEXTS = 100;
 /** Texts taken back per unit of work. */
 export const TAKE_BACK_TEXTS = 20;
@@ -67,6 +68,7 @@ export async function judgeStoredClaims(
   if (!begun.ok || begun.value === null) return null;
   const { olderSaves } = begun.value;
 
+  const turn = takeTurns();
   let judged = 0;
   let takenBack = 0;
   for (const { code: language, claimWordsCovered } of SUPPORTED_LANGUAGES) {
@@ -77,7 +79,11 @@ export async function judgeStoredClaims(
     for (;;) {
       const page = await readPage(deps, context, language, kinds, after);
       judged += page.length;
-      const found = page.filter(({ key, row }) => judgeReviewed(key, row) !== null);
+      const found: StoredText[] = [];
+      for (const text of page) {
+        await turn();
+        if (judgeReviewed(text.key, text.row) !== null) found.push(text);
+      }
       for (let start = 0; start < found.length; start += TAKE_BACK_TEXTS) {
         const batch = found.slice(start, start + TAKE_BACK_TEXTS);
         const moved = await patiently(() =>

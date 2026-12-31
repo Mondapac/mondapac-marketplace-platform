@@ -16,6 +16,7 @@ export const BLOCKED_REASONS = [
   'zone-missing',
   'below-minimum',
   'payouts-paused',
+  'account-under-review',
   'second-factor-required',
   'business-id-recheck',
   'cooling-off',

@@ -178,6 +178,7 @@ export const SECURITY_RULES: readonly SecurityRule[] = Object.freeze([
       'commission-payouts.payout.funding-alert',
       'commission-payouts.money-check.alert',
       'commission-payouts.dispute.order-mismatch',
+      'commission-payouts.dispute.money-without-order',
     ],
     lookback: hours(1),
   },

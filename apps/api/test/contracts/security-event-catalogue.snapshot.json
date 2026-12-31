@@ -1,6 +1,15 @@
 {
   "recorded": [
     {
+      "type": "commission-payouts.dispute.money-without-order",
+      "owner": "commission-payouts",
+      "severity": "s2",
+      "targetType": null,
+      "targetRequired": false,
+      "ip": false,
+      "payload": { "disputeId": "id", "orderId": "id" }
+    },
+    {
       "ip": false,
       "owner": "commission-payouts",
       "payload": {
@@ -20,7 +29,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)",
+        "check": "enumOf(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)",
         "reason": "enumOf(difference|not-run|day-missed|truncated|many-sellers|not-stored)"
       }
     },
@@ -190,7 +199,7 @@
       "targetRequired": false,
       "ip": false,
       "payload": {
-        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched|above-limit-executed)"
+        "kind": "enumOf(amount-out-of-range|insufficient-platform-balance|daily-total-over-threshold|fence-breached|partial-match|hmac-key-missing|transfer-unmatched|above-limit-executed|payout-account-closed)"
       }
     },
     {

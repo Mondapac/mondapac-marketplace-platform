@@ -30,6 +30,7 @@ import type { SellerCertificateDirectory } from '../ports/seller-certificate-dir
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
 import type { SellerFileRepository } from '../ports/seller-file.repository';
 import { CultureApprovedMembers } from './culture-approved-members.use-case';
+import { SELLERS_AUDIT_ACTIONS } from '../../domain/audit';
 import { CultureDemoteApprovals, DEMOTE_BATCH } from './culture-demote-approvals.use-case';
 import { CultureDemoteApprovalsSystem } from './culture-demote-approvals-system.use-case';
 import { RecheckCultureCertificates } from './recheck-culture-certificates.use-case';
@@ -166,7 +167,14 @@ function setUp(code: string) {
   const audits: AuditEntry[] = [];
   const events: PendingEvent[] = [];
   const audit: AuditWriter = {
-    record: (_c, entry) => {
+    record: (context, entry) => {
+      // As the real writer (W4a): the action takes the actor, and a row without one names a subject.
+      const { kind } = context.actor;
+      const definition = SELLERS_AUDIT_ACTIONS.find(({ action }) => action === entry.action);
+      if (definition?.actors.includes(kind) !== true) throw new Error('actor-not-allowed');
+      if (kind === 'anonymous' && !Object.hasOwn(entry.after ?? {}, 'boundSubjectId')) {
+        throw new Error('bound-subject-missing');
+      }
       audits.push(entry);
       return Promise.resolve();
     },
@@ -308,7 +316,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
     }),
-    decide: new SellerCultureDecide(gate, { ...base, certificateDirectory }),
+    decide: new SellerCultureDecide(gate, { ...base, audit, certificateDirectory }),
     applySignup,
     seed: new SeedSellerCultures(gate, {
       unitOfWork,
@@ -322,12 +330,14 @@ function setUp(code: string) {
       unitOfWork,
       sellerCultures: rows,
       outbox,
+      audit,
       clock,
     }),
     demoteApprovalsSystem: new CultureDemoteApprovalsSystem(gate, {
       unitOfWork,
       sellerCultures: rows,
       outbox,
+      audit,
       clock,
     }),
     recheck: new RecheckCultureCertificates(gate, {
@@ -336,6 +346,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
       outbox,
+      audit,
       clock,
     }),
     recheckIssuer: new RecheckCulturesOfIssuer(gate, {
@@ -344,6 +355,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
       outbox,
+      audit,
       clock,
     }),
     approvedCultures: new SellerApprovedCultures(gate, { unitOfWork, sellerCultures: rows }),
@@ -375,6 +387,14 @@ function setUp(code: string) {
   };
 }
 type Setup = ReturnType<typeof setUp>;
+
+/** The audit row of an approval that was taken back. */
+const takenBack = (sellerId: Id<'Seller'>, cultureId: Id<'Culture'>) => ({
+  action: 'sellers.seller-culture.approval-taken-back',
+  targetId: sellerId,
+  before: { status: 'approved' },
+  after: { cultureId, status: 'requested', boundSubjectId: sellerId },
+});
 
 beforeAll(() => {
   for (const level of ['log', 'warn', 'error'] as const) {
@@ -527,6 +547,15 @@ describe.each([
         cultureId: plain.id,
         body: { decision: 'reject', reason: 'Wrong standard' },
       });
+      // The row says what was decided, never the reviewer's words.
+      expect(t.audits).toMatchObject([
+        {
+          action: 'sellers.seller-culture.decided',
+          targetId: sellerId,
+          after: { cultureId: plain.id, status: 'rejected' },
+        },
+      ]);
+      expect(JSON.stringify(t.audits)).not.toContain('Wrong standard');
       const mine = await t.own.execute(t.seller(sellerId), {});
       expect(mine.ok && mine.value.cultures).toMatchObject([
         {
@@ -568,6 +597,14 @@ describe.each([
         version: 2,
         status: 'approved',
       });
+      expect(t.audits).toMatchObject([
+        {
+          action: 'sellers.seller-culture.decided',
+          targetId: sellerId,
+          before: { status: 'requested' },
+          after: { cultureId: plain.id, status: 'approved' },
+        },
+      ]);
       const stored = [...t.rows.rows.values()][0]!;
       expect(stored.decidedBy).toBe(
         admin.actor.kind === 'authenticated' ? admin.actor.accountId : '',
@@ -840,6 +877,7 @@ describe.each([
       expect(statusEvents(t).filter((e) => e.version === 2)).toEqual([
         { type: 'sellers.seller-culture-status-changed.v1', version: 2, status: 'requested' },
       ]);
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, plain.id));
     });
 
     it('takes a signup approval back when the culture went inactive, or cannot be read again', async () => {
@@ -932,9 +970,18 @@ describe.each([
       );
       const before = t.events.length;
 
+      // Another writer won the row: nothing was taken back here, so nothing is written.
+      const rowsBefore = t.audits.length;
+      t.rows.loseNextTransition = true;
+      expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
+        ok({ demoted: 0, remaining: true }),
+      );
+      expect(t.audits).toHaveLength(rowsBefore);
+
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok({ demoted: 1, remaining: false }),
       );
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, plain.id));
       expect(await t.approvedMembers.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok(false),
       );
@@ -942,6 +989,9 @@ describe.each([
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok({ demoted: 0, remaining: false }),
       );
+      expect(
+        t.audits.filter((row) => row.action === takenBack(sellerId, plain.id).action),
+      ).toHaveLength(1);
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: 'nope' })).toMatchObject({
         ok: false,
       });
@@ -1028,9 +1078,12 @@ describe.each([
       expect(statusEvents(t).slice(before)).toEqual([
         { type: 'sellers.seller-culture-status-changed.v1', version: 3, status: 'requested' },
       ]);
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, certified.id));
       // A repeated delivery converges.
+      const rowsBefore = t.audits.length;
       expect(await t.recheck.execute(t.system, { sellerId })).toEqual(ok({ demoted: 0 }));
       expect(t.events.length).toBe(before + 1);
+      expect(t.audits).toHaveLength(rowsBefore);
     });
 
     it('re-check: a certificate of another type is no certificate of the culture type', async () => {

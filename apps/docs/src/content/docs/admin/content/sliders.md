@@ -1,7 +1,7 @@
 ---
 title: Sliders
 description: Build a slider with several slides, plan its slides over time, and take one off the site at once.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 4
 covers:
@@ -42,7 +42,7 @@ A slider holds several slides that take turns in one place of a page, such as th
 4. Write what the picture shows under **Describe the picture**. If the words are in the picture, write all of them.
 5. Add the headline, the text and the button.
 6. Under **Opens**, choose a page, category, product, store or brand.
-7. Under **When**, choose **Always**, **Dates**, **Every week** or **With an offer**. A slide with an offer shows only while the offer runs.
+7. Under **When**, choose **Always**, **Dates**, **Every week** or **With an offer**. For **Every week**, an end of 00:00 is the end of the day. A slide with an offer shows only while the offer runs.
 8. Close the slide with **Done**, then select **Save draft**.
 9. Select **Preview slider**. With **Show as on** you see another day. **Preview page** shows the whole page.
 10. Select **Publish**.

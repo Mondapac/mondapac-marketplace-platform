@@ -99,7 +99,9 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
     // Opening them is a change of its own, with the security review (ADR-0086 decision 4).
     it('keeps real payouts closed in live mode, also for a seller who passes every check', async () => {
       answer('done');
-      await expect(provided(true).check(context, SELLER)).resolves.toBe('unavailable');
+      await expect(provided(true).check(context, SELLER)).resolves.toBe('not-open');
+      expect(provided(true).notOpen()).toBe(true);
+      expect(provided(false).notOpen()).toBe(false);
     });
   });
 

@@ -88,6 +88,21 @@ export class NetRevenueDeltasBody {
   takeRateBp!: DeltaBody;
 }
 
+export class AccountFeesBody {
+  @ApiProperty({
+    type: MoneyBody,
+    description: 'Below zero when Stripe gave back more than it took.',
+  })
+  amount!: MoneyBody;
+  @ApiProperty({
+    nullable: true,
+    type: String,
+    format: 'date',
+    description: 'The last Market day that was read, when later days of the period were not yet.',
+  })
+  readUntil!: string | null;
+}
+
 export class NetRevenueKpiBody {
   @ApiProperty({
     enum: [
@@ -111,6 +126,14 @@ export class NetRevenueKpiBody {
       'the current range is withheld.',
   })
   estimatedDeliveries!: number | null;
+  @ApiProperty({
+    nullable: true,
+    type: AccountFeesBody,
+    description:
+      'What Stripe billed in the current range besides the fees of payments and disputes. Not part ' +
+      'of net revenue. Null while it is not known.',
+  })
+  accountFees!: AccountFeesBody | null;
 }
 
 export class NetRevenueSectionBody {
@@ -187,6 +210,13 @@ export function netRevenueSection(
       previous: rangeBody(value.previous, value.currency),
       deltas: { ...value.deltas },
       estimatedDeliveries: value.estimatedDeliveries,
+      accountFees:
+        value.accountFees === null
+          ? null
+          : {
+              amount: money(value.accountFees.amount, value.currency),
+              readUntil: value.accountFees.readUntil,
+            },
     },
   };
 }

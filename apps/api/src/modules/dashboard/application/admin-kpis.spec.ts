@@ -476,6 +476,7 @@ const netRevenue = {
   },
   deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
   estimatedDeliveries: 212,
+  accountFees: { amount: -2_500n, readUntil: null },
 } as unknown as NetRevenueBreakdownAnswer;
 const sellerSignUps = {
   period: finance.period,
@@ -1225,6 +1226,7 @@ describe.each(TEST_MARKETS)('the admin KPIs composer in market %s', (code) => {
           },
           deltas: { total: { ...NET_DELTA, state: 'na' }, takeRateBp: NET_DELTA },
           estimatedDeliveries: 212,
+          accountFees: { amount: { amountMinor: '-2500', currency: 'AUD' }, readUntil: null },
         },
       });
     });

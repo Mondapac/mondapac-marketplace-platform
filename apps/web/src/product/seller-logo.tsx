@@ -38,5 +38,6 @@ export function SellerLogo({
       </svg>
     </span>
   );
-  return image === undefined ? tile : <LogoPicture image={image} fallback={tile} />;
+  // Keyed by its address: a picture that failed to load says nothing about the next seller's.
+  return image === undefined ? tile : <LogoPicture key={image.src} image={image} fallback={tile} />;
 }

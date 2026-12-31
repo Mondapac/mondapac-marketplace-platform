@@ -45,7 +45,7 @@ const moneyOf = (amountMinor: bigint, currency: string): MoneyView => ({ amountM
 // The next payout
 
 export interface NextPayoutView {
-  /** When the next payout is looked at, in the seller's zone; null while the zone is missing. */
+  /** When the next payout is looked at, in the seller's zone; null while the zone is missing or payouts are not open. */
   readonly slotAt: Temporal.Instant | null;
   readonly zone: string | null;
   /** What would be transferred; null when nothing would. */
@@ -59,6 +59,7 @@ const LASTING_REASONS: readonly BlockReason[] = [
   'account-not-ready',
   'cooling-off',
   'payouts-paused',
+  'account-under-review',
   'second-factor-required',
   'business-id-recheck',
 ];
@@ -127,11 +128,17 @@ export async function viewNextPayout(
         // A payout in several transfers: what is still to come of it, and never how it is cut.
         const { payouts } = await stillToGo(deps, market, live, []);
         const coming = payouts.reduce((sum, part) => sum + part.transfer, 0n);
+        const waits = live.state === 'awaiting-approval' || live.state === 'approved';
+        const closed = waits && deps.prerequisites.notOpen();
         return ok({
-          slotAt,
+          slotAt: closed ? null : slotAt,
           zone,
           estimatedAmount: coming > 0n ? moneyOf(coming, live.currency) : null,
-          blockReason: live.state === 'awaiting-approval' ? 'awaiting-approval' : null,
+          blockReason: closed
+            ? 'payouts-not-open'
+            : live.state === 'awaiting-approval'
+              ? 'awaiting-approval'
+              : null,
         });
       }
       const plan = await planSeller(
@@ -143,15 +150,19 @@ export async function viewNextPayout(
         Temporal.Instant.compare(slotAt, now) > 0 ? slotAt : now,
       );
       const stored = cursor?.blockReason ?? null;
+      const lasting = stored !== null && LASTING_REASONS.includes(stored) ? stored : null;
+      const notOpen = deps.prerequisites.notOpen();
       const blockReason: BlockReason | null = plan.plan.sellerHeld
         ? 'payouts-paused'
-        : plan.plan.transfer > 0n && plan.plan.belowMinimum
-          ? 'below-minimum'
-          : stored !== null && LASTING_REASONS.includes(stored)
-            ? stored
-            : null;
+        : notOpen
+          ? // What the seller can put right comes first; it is needed once payouts open.
+            (lasting ?? 'payouts-not-open')
+          : plan.plan.transfer > 0n && plan.plan.belowMinimum
+            ? 'below-minimum'
+            : lasting;
       return ok({
-        slotAt,
+        // No day is promised while nobody can be paid.
+        slotAt: notOpen ? null : slotAt,
         zone,
         estimatedAmount:
           plan.plan.transfer > 0n ? moneyOf(plan.plan.transfer, settings.currency) : null,

@@ -641,6 +641,13 @@ export class ProductDetailUnitBody {
   @ApiProperty({ type: ProductDetailStockBody }) stock!: ProductDetailStockBody;
 }
 
+export class ProductDetailSellerLogoBody {
+  @ApiProperty({ description: 'Names the image in `GET sellers/stores/:slug/images/:id/:size`.' })
+  id!: string;
+  @ApiProperty({ description: 'Pixels of the `large` size.' }) width!: number;
+  @ApiProperty({ description: 'Pixels of the `large` size.' }) height!: number;
+}
+
 export class ProductDetailSellerBody {
   @ApiProperty({ nullable: true, type: String, description: 'The seller public store name.' })
   storeName!: string | null;
@@ -649,6 +656,11 @@ export class ProductDetailSellerBody {
     description: 'The URL slug of the seller public page (/s/<slug>); absent when it has none.',
   })
   storeSlug?: string;
+  @ApiPropertyOptional({
+    type: ProductDetailSellerLogoBody,
+    description: 'The published store logo; absent when it has none or it could not be read.',
+  })
+  logo?: ProductDetailSellerLogoBody;
   @ApiPropertyOptional({
     type: MoneyBody,
     nullable: true,

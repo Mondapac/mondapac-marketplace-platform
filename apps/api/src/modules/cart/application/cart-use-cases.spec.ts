@@ -69,6 +69,7 @@ const VARIANT = id<'Variant'>(3);
 const SELLER = id<'Seller'>(4);
 const ACCOUNT = id<'Account'>(5);
 const ORIGIN = '203.0.113.7';
+const LOGO = { id: 'logo-1', width: 512, height: 512 };
 const DISPLAY: LineDisplay = {
   productId: id<'Product'>(20),
   productName: 'Lamb mince',
@@ -221,9 +222,15 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
       Promise.resolve(
         new Map(factsDown ? [] : sellerIds.map((sellerId) => [sellerId, 'Halal Corner'] as const)),
       ),
-    storeSlugs: (_c, sellerIds) =>
+    publicStores: (_c, sellerIds) =>
       Promise.resolve(
-        new Map(factsDown ? [] : sellerIds.map((sellerId) => [sellerId, 'halal-corner'] as const)),
+        new Map(
+          factsDown
+            ? []
+            : sellerIds.map(
+                (sellerId) => [sellerId, { slug: 'halal-corner', logo: LOGO }] as const,
+              ),
+        ),
       ),
     offerSellUnits: () => Promise.resolve(factsDown ? null : offerUnits),
   };
@@ -496,6 +503,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
     const group = viewed.ok ? viewed.value.groups[0]! : undefined;
     expect(group?.sellerName).toBe('Halal Corner');
     expect(group?.storeSlug).toBe('halal-corner');
+    expect(group?.storeLogo).toEqual(LOGO);
     expect(group?.lines.map((l) => l.display)).toEqual([DISPLAY, null]);
   });
 
@@ -508,6 +516,7 @@ describe.each([['AU'], ['ZZ']] as const)('cart use cases in market %s', (code) =
     const group = viewed.ok ? viewed.value.groups[0]! : undefined;
     expect(group?.sellerName).toBeNull();
     expect(group?.storeSlug).toBeNull();
+    expect(group?.storeLogo).toBeNull();
     expect(group?.lines[0]).toMatchObject({ state: 'check-unavailable', display: null });
   });
 

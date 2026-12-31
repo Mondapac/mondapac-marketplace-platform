@@ -2,10 +2,10 @@
   "id": "FE-20261227-funding-notice-names-above-limit",
   "area": "orders",
   "title": "Payouts notice: say when a permitted transfer above the limit waits for money",
-  "desc": "The notice about the Stripe balance counts all waiting payouts together. A transfer an admin permitted above the limit can be passed by smaller ones for as long as money is short, so the notice should name it and say how much must be added.",
+  "desc": "Built on 31 December 2026: the notice names a permitted transfer above the limit that waits, with a link, and says how much more must be available before all that wait can go (docs/design/domain/commission-payouts.md 4.15).",
   "src": "Accounting 1.1, review by Ali (27 Dec 2026)",
   "date": "2026-12-27",
   "trig": "Before live payouts open",
   "prio": "بالا",
-  "status": "موکول"
+  "status": "انجام‌شد"
 }

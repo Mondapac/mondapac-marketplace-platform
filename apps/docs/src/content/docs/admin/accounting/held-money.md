@@ -36,12 +36,13 @@ A blocked seller leaves the list after the next payout run that can pay. Until t
 
 | Why | What to do |
 | --- | --- |
-| **Account not ready** | Remind the seller, unless Stripe is still checking. If Stripe rejected the account, open the seller account |
+| **Account not ready** | Remind the seller, unless Stripe is still checking. If Stripe rejected the account or it is closed, open the seller account |
 | **Store time zone missing** | Open the seller and add the store address, so we know when their payout day starts |
 | **Below the minimum** | Nothing. It is paid when it reaches the minimum the row shows |
 | **Payouts paused** | Open the seller and look at the payout settings |
 | **Two-step sign-in needed** | The store owner must turn on two-step sign-in in the seller panel |
 | **Business number being checked** | Open the seller and check that the business number is right. The next answer of the business register ends it. A check by hand does not count |
+| **Payout account change under review** | A change was reported with [This wasn't me](/admin/accounting/seller-accounts/). Open the seller account and settle the report |
 | **Bank change waiting period** | Nothing. It ends on the date in the row |
 | **Payment disputed** | Open the dispute. The hold ends with the dispute |
 | **Refund in progress** | Nothing, or open the order. The hold ends with the refund |

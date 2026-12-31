@@ -30,11 +30,17 @@ only its environment holds; the panel still takes test keys only).
    seller's money waits with the platform and is not lost. Opening them is a change of its own with the security review; the
    conditions are in the runbook.
 5. **One database, one mode.** A live server starts with a new database. Orders, seller accounts and money rows of
-   test mode name objects that live mode does not have, and no row says its mode. The start does not check this yet (FE-20261231-stripe-live-checks-at-start); the runbook does.
+   test mode name objects that live mode does not have, and no row of theirs says its mode.
+   The database therefore says it once (`platform.stripe_server_mode`, 2026-12-31): the first start writes the mode, and a database that
+   already held orders, seller accounts or Stripe events when the table came is a test one. Every start of the API and both workers
+   compares it with `STRIPE_MODE`, and in live mode also the account with `STRIPE_ACCOUNT_ID` and with the account Stripe names for the
+   key. A difference refuses the start. So does no answer from Stripe after five tries: taking payments for an unknown account is
+   worse than waiting. A live server without a key, or with one that Stripe cancelled, starts and takes no payment.
 
 ## Consequences
 - With live keys on a production server, buyers can pay with real cards and get refunds. Merging this turns nothing on.
 - The keys are as safe as the server's environment. A changed key needs a restart.
+- A live server cannot start while Stripe does not answer. One that runs goes on.
 - Sellers can be paid only after a further change. Do not open to many sellers long before it: we hold their money meanwhile.
 - The database CHECK on `livemode` that the design planned (HY1) was never built, so there is none to remove.
 

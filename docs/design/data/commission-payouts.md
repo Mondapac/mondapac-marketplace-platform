@@ -25,7 +25,7 @@ ADR-0009 patterns: **V2** (effective-dated, no overlap) for rate and terms recor
 | `payouts`, `payout_items`, `payout_state_history` | `Payout` (PD8) | Live; V4; V4 | W5 / 5 |
 | `bank_payout_observations` | `payments.payout-paid/-failed.v1` observations (`bankPayoutId`) | Live, observed | W5 / 5 |
 | `assessment_reversals` | Cumulative reversals of an assessment (D 4.8; TX-data 10.2) | V4 | W6 / 6 |
-| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.19) | Live, one row per Market and currency | `20261225190700` |
+| `payout_funding_checks` | The platform's Stripe balance as the last payout run found it (3.19) | Live, one row per Market and currency | `20261225190700`, `20261225197700` |
 | `dispute_cases`, `dispute_case_seller_orders` | `DisputeCase` and its per-sub-order attribution (11.1 L10) | Live | W6 / 6 |
 | `recovery_actions` | `RecoveryAction` (D 4.11) | Live | W6 / 6 |
 | `statement_sequences`, `payout_statements`, `payout_statement_lines` | `PayoutStatement`, `StatementSequence` (PD10) | V3 | W7 / 7 (gated) |
@@ -173,7 +173,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 
 ### 3.3b `money_check_runs` and `money_check_differences` (accounting 1.3; D 4.9a; migration 20261225191200)
 
-**`money_check_runs`**: one row for each time a check looked at a day. PK `(market_id, id)`; `check_name`, `day` (Market-local), `day_from` and `day_to` (its two instants), `state` (`match`, `differences`, `not-run`), `reason_code`, `compared`, `found`, `truncated`, `started_at`, `finished_at`. A CHECK ties them: `match` has no difference, `not-run` has a reason and no numbers. Insert only, for the owner too. Index `(market_id, check_name, day, finished_at DESC)`. About 12 rows a night per Market, and up to 4 an hour while Stripe is silent.
+**`money_check_runs`**: one row for each time a check looked at a day. PK `(market_id, id)`; `check_name`, `day` (Market-local), `day_from` and `day_to` (its two instants), `state` (`match`, `differences`, `not-run`), `reason_code`, `compared`, `found`, `truncated`, `started_at`, `finished_at`. A CHECK ties them: `match` has no difference, `not-run` has a reason and no numbers. Insert only, for the owner too. Index `(market_id, check_name, day, finished_at DESC)`. About 15 rows a night per Market, and up to 5 an hour while Stripe is silent.
 
 **`money_check_differences`**: PK `(market_id, id)`.
 
@@ -189,6 +189,7 @@ The journal of payout money, as built. One row is one balanced posting; there is
 - **The guards.** A row begins live (neither gone nor closed). Every change of what was found is refused, `gone_at` is set once, and nothing of the closing or `gone_at` changes once it is closed. DELETE and TRUNCATE are refused for the owner too.
 - **Two unique indexes**, both `NULLS NOT DISTINCT`: `..._found_key` over the subject, the kind and all values of the rows that are not gone (the same difference is one row: a live one until it is gone, and one that is back is a new row; a closed one for ever, so the same values stay silent after an admin closed them), and `..._live_key` over the subject and the kind of the live rows (neither gone nor closed). `..._market_id_last_found_at_live_idx` serves the nightly second look.
 - **Indexes for the day reads**, each built `CONCURRENTLY` in a migration of its own (20261225191210 to 191250): `payout_postings (market_id, posted_at, payout_id)`, `payments.fee_charges (market_id, provider_created_at, id)`, `payments.transfer_executions (market_id, executed_at, id) WHERE executed_at IS NOT NULL`, the unique `payments.transfer_executions (market_id, provider_transfer_ref) WHERE provider_transfer_ref IS NOT NULL` (one Stripe transfer, one row; the build fails if two rows share one, which is a fault to look at), `ordering.refunds (market_id, settled_at, id) WHERE state = 'succeeded'`. Confirmed orders already have theirs.
+- **Disputes (migration `20261225197740_commission_payouts_dispute_money`, 2026-12-31).** `check_name` also takes `disputes` and `subject_type` `dispute`; `provider_ref` also takes `dp_` and `du_`. `dispute_cases.status` also takes `appeal_needs_response` and `appeal_under_review`. Its down refuses while a dispute is in an appeal or a difference of `disputes` is stored; the CHECK of the runs then comes back `NOT VALID`.
 - **Down** refuses once a difference is stored: what an admin decided about it is kept nowhere else. Without one it also drops the runs, the proof of which days agreed.
 
 ### 3.3c The checks of our own books, and closing (accounting 1.4; D 4.9b; migration 20261225191300)
@@ -503,7 +504,7 @@ One row per decision about a Market's commission value. Nothing here is in force
 - Size: one small row per Offer. The job reads all Offers twice an hour, 200 at a time; look again near 200,000 Offers.
 - The migration back is refused while a seller who was told waits for a start.
 
-### 3.19 `payout_funding_checks` (accounting 1.1; migration 20261225190700)
+### 3.19 `payout_funding_checks` (accounting 1.1; migrations 20261225190700, 20261225197700)
 
 Domain: D 4.15. What the last payout run found about the platform's Stripe balance. One row per
 `(market_id, currency)`, overwritten by each run; it is a state, not a history (each alert is a security event).
@@ -513,6 +514,8 @@ Domain: D 4.15. What the last payout run found about the platform's Stripe balan
 | `checked_at`, `outcome` | `enough`, `short` (payouts wait) or `unreadable` |
 | `available_minor`, `pending_minor` | NULL exactly when `unreadable`: unknown is never zero. May be negative |
 | `needed_minor`, `waiting_minor`, `waiting_count` | sent plus waiting; waiting alone. Not checked against the available amount: Stripe may refuse what the balance seemed to cover |
+| `missing_minor` | above zero, or NULL: what must be added before all that wait can go |
+| `above_limit_payout_id`, `above_limit_minor`, `above_limit_count` | the transfer permitted above the limit that has waited longest, and how many such wait; both NULL exactly when the count is 0. Not compared with `waiting_count`: an older worker writes that one alone |
 | `refused_at` | the last refusal for lack of balance; no run sends within an hour of it |
 | `short_alerted_at`, `unreadable_alerted_at` | when each alert was last raised; one time per kind, so one kind does not silence the other |
 

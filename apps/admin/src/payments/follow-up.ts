@@ -123,6 +123,8 @@ export function useAccountFollowUp(csrfToken: string) {
           if (answer === null || typeof answer === 'string') return null;
           const id = `account-check-${sellerId}`;
           if (answer.outcome === 'recent') toast.info(t('check.recent', { store }), { id });
+          else if (answer.account.closedAt !== null)
+            toast.info(t('check.closed', { store }), { id });
           // Before the account works, having no bank account yet is normal.
           else if (answer.bankCompared === false && answer.account.status !== 'pending') {
             toast.warning(t('check.bank-not-compared', { store }), { id });

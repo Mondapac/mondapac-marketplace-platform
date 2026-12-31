@@ -1883,7 +1883,7 @@
         "take": "Mondapac net revenue as a share of GMV without GST, both of the orders that are counted in net revenue.",
         "holds": "Payout holds that are active right now, whatever period the page shows. This is a count of holds, not of money.",
         "disputes": "Card disputes opened in the period, divided by the seller orders paid in the same period. A dispute can be about an order from an earlier period.",
-        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's account and payout fees and fixed costs are not in it.",
+        "breakdown": "Net revenue is commission plus the delivery result, less the five costs under them. An order counts with all its parts or not at all: one with a cost still to come is left out and counted under the table. No amount shows while fewer than 80% of the orders, or of their GMV, are counted. Everything about an order counts on the day it was paid, so a month that has ended can still change. Credit given without an order, such as store credit taken with points, counts on the day it is given, even if it ends unused. Stripe's other fees, shown under the table, and fixed costs are not in it.",
         "sellers": "Stores ranked by goods sold with GST in the period. On time is shipped orders shipped on time; refunds is the share of goods refunded.",
         "status": "Seller orders paid in the period, by where they are now. Cancelled and refunded orders were paid first. Same-day share is paid orders whose buyer chose same-day delivery.",
         "target": "GMV with GST of this calendar month in the Market's time zone, against the Market's monthly revenue target. The forecast is an estimate: the month to date divided by the time passed, times the length of the month. It shows from the 4th. The month does not follow the period above.",
@@ -1995,6 +1995,12 @@
           },
           "note": "Not part of Net revenue. GST counts on the day of each sale, refund or cost, so it can differ from the orders above. An estimate, not a BAS.",
           "report": "Open Tax report"
+        },
+        "account-fees": {
+          "amount": "Not in Net revenue: {amount} of other Stripe fees in this period, such as payouts to sellers and answering a dispute.",
+          "returned": "Not in Net revenue: Stripe gave back {amount} more in other fees than it charged in this period.",
+          "read-until": "Counted up to {day}; later days are not read yet.",
+          "unknown": "Not in Net revenue: other Stripe fees, such as payouts to sellers and answering a dispute. Their amount is not known yet."
         },
         "left-out": {
           "lead": "{count, plural, one {# order} other {# orders}} left out: {reasons}.",
@@ -15905,6 +15911,7 @@
         "enabled": "Enabled",
         "restricted": "Restricted",
         "rejected": "Rejected",
+        "closed": "Closed",
         "unknown": "Unknown"
       },
       "col": {
@@ -15926,7 +15933,8 @@
       },
       "field": {
         "past-due": "Past due",
-        "created": "Created"
+        "created": "Created",
+        "number": "Account number of this seller"
       },
       "change": {
         "initial": "First bank account added",
@@ -15934,6 +15942,7 @@
         "updated": "Bank account updated",
         "removed": "Bank account removed",
         "closed": "Payout account closed",
+        "replaced": "New payout account connected",
         "unknown": "Change"
       },
       "detail": {
@@ -16076,6 +16085,8 @@
           "title": "Report this change for the seller?",
           "body": "Use this when the store owner tells you that the change was not theirs and cannot use the seller panel, or somebody else may be using it. Mondapac stops sending this seller money right away, and payouts at Stripe are paused for up to 14 days from the change.",
           "last": "The seller panel cannot take this report back. It can only be settled when the payout account is closed at Stripe.",
+          "closed-body": "Use this when the store owner tells you that this change was not theirs. Mondapac stops sending this seller money right away. The account this change was made on is already closed.",
+          "closed-last": "The seller panel cannot take this report back. You can settle it right away, because that account is closed.",
           "confirm": "Report and hold payouts",
           "done": "Reported. The payouts of {store} are on hold."
         },
@@ -16109,11 +16120,39 @@
           "not-found": "This change can't be found any more. Refresh the page.",
           "not-withdrawn": "The store owner has not taken the report back in the seller panel, so it cannot be settled this way.",
           "settled": "Another admin has settled this already. Refresh the page.",
-          "not-closed": "The payout account is not closed at Stripe yet. After you close it, wait a few minutes and refresh the page.",
+          "not-closed": "The payout account is not closed at Stripe yet. Close it on this page first. If you closed it in Stripe, use Check now.",
+          "already-reported": "This change was already reported for the seller, and that report is settled. Refresh the page.",
           "denied": "You don't have permission to do this.",
           "throttled": "Too many tries. Wait a while and try again.",
           "session": "Refresh the page and try again.",
           "unknown": "Something went wrong. Refresh the page to see if it was saved, then try again."
+        }
+      },
+      "close": {
+        "title": "Close this account at Stripe",
+        "about": "Use this when somebody else may control the account, or when the seller needs a new one. Stripe closes only an account with no money in it.",
+        "button": "Close account",
+        "ask": "Close this payout account for good?",
+        "final": "Stripe closes the account and it can't be opened again. Mondapac sends no more money to it.",
+        "next": "The store owner gets an email. After you settle any open report, they can connect a new payout account in the seller panel. A waiting period starts again for its bank account.",
+        "cancel": "Cancel",
+        "confirm": "Close account",
+        "done": "The payout account of {store} is closed.",
+        "closed": {
+          "title": "Closed at Stripe on {date}",
+          "reported": "Reported and closed at Stripe on {date}",
+          "body": "The store owner can now connect a new payout account in the seller panel.",
+          "body-settled": "The store owner can now connect a new payout account in the seller panel. If this seller's payouts are still on hold, release the hold in Payouts when you are sure.",
+          "settle-first": "Mondapac sends this seller no money until the report is settled. Settle it in the change history below. The store owner can then connect a new payout account."
+        },
+        "error": {
+          "balance": "There is still money in this account, or a payment on its way. Nothing was closed. Look at the account in Stripe and try again when it is empty.",
+          "closed": "There is no open account to close any more. Refresh the page.",
+          "provider": "Stripe gave no clear answer. Use Check now to see if the account is closed, then try again.",
+          "denied": "You don't have permission to do this.",
+          "throttled": "Too many tries. Wait a while and try again.",
+          "session": "Refresh the page and try again.",
+          "unknown": "Something went wrong. Refresh the page to see if the account is closed, then try again."
         }
       }
     },
@@ -16122,6 +16161,7 @@
         "running": "Checking the account of {store} at Stripe…",
         "done": "Account of {store} checked. You see what Stripe says now.",
         "recent": "The account of {store} was checked a moment ago. Showing that result.",
+        "closed": "The account of {store} is closed at Stripe.",
         "bank-not-compared": "Account of {store} checked, but its bank account could not be compared with the last one. Look at the account in Stripe.",
         "failed": "The account of {store} could not be checked. Try again."
       },
@@ -16134,7 +16174,7 @@
         "reminded-today": "This seller was already reminded today. You can remind them again tomorrow.",
         "ready": "This account is ready. The seller has nothing to do.",
         "in-review": "Stripe is checking this account. The seller has nothing to do now.",
-        "rejected": "Stripe rejected this account. A reminder cannot fix that.",
+        "rejected": "This account was rejected or closed. A reminder cannot fix that. Open the account to see what to do.",
         "cooling-off": "The bank account changed. Payouts start again by themselves when the waiting period ends.",
         "seller-inactive": "This seller is not active, so no reminder goes out.",
         "seller-not-found": "This seller no longer exists.",
@@ -16764,6 +16804,8 @@
             "warning_closed": "Inquiry: closed",
             "needs_response": "Needs response",
             "under_review": "Under review",
+            "appeal_needs_response": "Appeal: needs response",
+            "appeal_under_review": "Appeal: under review",
             "won": "Won",
             "lost": "Lost",
             "prevented": "Prevented"
@@ -18671,7 +18713,7 @@
       "wallet-limit-changed": "<strong>Customer wallet</strong>: {news, select, waiting {a change needs a second admin} scheduled {a change is scheduled} changed {a limit or time changed} cancelled {a change was cancelled} started {a scheduled change is now in force} other {a limit or time changed}} ({setting, select, balance_cap {the most credit a customer can hold} promo_expiry_months {how long promotional credit lasts} admin_issue_cap {the most credit an admin gives alone} admin_daily_cap {the most credit an admin gives in a day} request_expiry_days {the time to decide a credit request} expiring_soon_days {when credit shows as expiring soon} spend_confirm_above {when a customer confirms spending credit} other {a limit or time}}). If nobody in your team meant it, open Customer wallet and look at its history",
       "email-code-cap": "{state, select, half {Half of this hour's <strong>log-in code emails</strong> are used. If the shop is not busy, someone may be asking for codes on purpose} most {80% of this hour's <strong>log-in code emails</strong> are used. If they run out, buyers cannot log in or sign up with an emailed code for up to an hour} reached {This hour's <strong>log-in code emails</strong> are used up. For up to an hour, buyers cannot log in or sign up with an emailed code. Passwords and other sign-in methods still work} popup {The <strong>sign-up popup</strong> used its share of this hour's code emails and sends no more for up to an hour. Log-in and checkout still send codes} other {Check the <strong>log-in code emails</strong>}}",
       "cancels-held": "{cause, select, store_hours {The <strong>opening hours</strong> of a store cannot be read, so its seller cannot accept orders} acceptance_rules {The <strong>order acceptance</strong> settings cannot be read, so sellers cannot accept orders} other {Sellers <strong>cannot accept orders</strong>}}. Unanswered orders are not cancelled until this is fixed. Ask a developer to look",
-      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
+      "payout-account-reported": "{news, select, withdrawn {A store owner took back <strong>\"this wasn't me\"</strong> about their payout account. Payouts stay on hold until you settle it} pause_ended {The payout pause at Stripe ended, but a <strong>\"this wasn't me\"</strong> about a payout account is still open. Money in the Stripe account can be paid out now} pause_ending {The payout pause at Stripe ends within 2 days, and a <strong>\"this wasn't me\"</strong> about a payout account is still open. Settle it or close the account before then} no_pause {<strong>\"This wasn't me\"</strong> came more than 14 days after the change, so payouts at Stripe are not paused. Money in the Stripe account can be paid out now} other {<strong>\"This wasn't me\"</strong>: a change of a seller's payout account was reported. Payouts are on hold. Look into it now}}",
       "order-credit-stuck": "{step, select, payment {<strong>The payment of an order</strong> is not settled yet: it could not be taken or confirmed. We keep trying. Open the order, and check the payment in Stripe} other {The <strong>store credit part of a refund</strong> could not be given back yet, for example because the buyer closed their account. We keep trying. Open the order to see the refund}}",
       "push-delivery-failing": "{reason, select, refused {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} refuses Mondapac's key} other {<strong>Phone notifications</strong> are not going out: {service, select, google {Google} apple {Apple} mozilla {Mozilla} microsoft {Microsoft} other {a push service}} doesn't answer}}. Sellers may miss new orders on their phones",
       "offer-queue-backlog": "{reason, select, age {The <strong>Offer review queue</strong> is behind: the oldest Offer has waited {hours, plural, one {# business hour} other {# business hours}}} size {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting} both {The <strong>Offer review queue</strong> is behind: {count, plural, one {# Offer is} other {# Offers are}} waiting, the oldest for {hours, plural, one {# business hour} other {# business hours}}} other {The <strong>Offer review queue</strong> is behind. Open the queue to check}}"
@@ -19079,6 +19121,9 @@
       "payments": {
         "stripe-event": {
           "rerun": "run a failed Stripe event again"
+        },
+        "connected-account": {
+          "close": "close a seller's payout account for good"
         },
         "payout-account-report": {
           "manage": "report or settle a change of a seller's payout account"
@@ -20161,6 +20206,8 @@
           "warning_closed": "Inquiry: closed",
           "needs_response": "Needs response",
           "under_review": "Under review",
+          "appeal_needs_response": "Appeal: needs response",
+          "appeal_under_review": "Appeal: under review",
           "won": "Won",
           "lost": "Lost",
           "prevented": "Prevented before a dispute"
@@ -20592,6 +20639,10 @@
         "name": "Stripe fees",
         "compares": "Stored fees with Stripe fees"
       },
+      "disputes": {
+        "name": "Disputes",
+        "compares": "Dispute money the bank took or gave back, with our records"
+      },
       "seller-ledger": {
         "name": "Seller ledger",
         "compares": "Seller balances and payouts with our main books"
@@ -20652,6 +20703,10 @@
       "paid": "Paid",
       "not-sent": "Not sent",
       "settled-by-netting": "Settled without a transfer",
+      "not-taken": "Not taken",
+      "taken": "Taken by the bank",
+      "part-returned": "Partly given back",
+      "returned": "Given back",
       "unknown": "Unknown"
     },
     "status": {
@@ -20691,6 +20746,7 @@
       "refund": "Refund {id}",
       "payout": "Payout {id}",
       "fee": "Fee {id}",
+      "dispute": "Dispute {id}",
       "stripe-object": "Stripe {id}",
       "seller-order": "Seller order {id}",
       "wallet-account": "Wallet {id}",
@@ -20946,7 +21002,9 @@
       "finished": "Ended",
       "outcome": "Result",
       "run-again": "Run again",
-      "reruns": "Who ran it again"
+      "reruns": "Who ran it again",
+      "mark-reviewed": "Mark as reviewed",
+      "review": "Reviewed"
     },
     "rerun": {
       "title": "Run this event again?",
@@ -20967,6 +21025,31 @@
         "stripe": "Stripe did not answer, so nothing was changed. Try again.",
         "denied": "You do not have access to run an event again.",
         "unknown": "The event could not be run again. Try again."
+      }
+    },
+    "review": {
+      "title": "Mark this payment as reviewed?",
+      "check-first": "Look at this payment and its order first. If the card was charged or the money is held, and the order is not confirmed, give the money back in the Stripe Dashboard. This button moves no money and changes no order.",
+      "note": "What did you find and do?",
+      "note-help": "Write no card number and no details of the buyer. The note can't be changed later.",
+      "note-counter": "{count} of {max} characters",
+      "note-error": {
+        "required": "Write a short note.",
+        "too-long": "Use {max} characters or fewer.",
+        "format": "This note has characters that can't be saved. Type it again without copying.",
+        "card-number": "This looks like a card number. Remove it, because the note is kept for good."
+      },
+      "cancel": "Cancel",
+      "done-button": "Done",
+      "submit": "Mark as reviewed",
+      "done": "Marked as reviewed",
+      "done-stale": "The event is marked as reviewed, but this page could not refresh. Reload it to see the latest.",
+      "error": {
+        "already-reviewed": "Another admin already reviewed this event. The page shows the latest.",
+        "not-reviewable": "Only a refused card payment can be marked as reviewed.",
+        "not-found": "This event no longer exists.",
+        "denied": "You do not have access to mark an event as reviewed.",
+        "unknown": "The event could not be marked as reviewed. Try again."
       }
     },
     "list": {
@@ -21029,7 +21112,7 @@
         "waiting": "No waiting events",
         "refused": "No refused events",
         "rerun": "No event has been run again yet",
-        "attention-help": "Events that failed in the last 7 days, or that wait for more than an hour, show here.",
+        "attention-help": "Events that failed in the last 7 days, that wait for more than an hour, and refused card payments that nobody has reviewed show here.",
         "no-match": "No events match",
         "no-match-id-help": "Only this tab was searched. Look in the other tabs too. An event that is done has no tab: search for its event ID (evt_…) to open it.",
         "no-match-help": "Try other filters or clear them.",
@@ -21056,7 +21139,8 @@
       "actions": {
         "for": "Actions for {name}",
         "open": "Open event",
-        "rerun": "Run again…"
+        "rerun": "Run again…",
+        "review": "Mark as reviewed…"
       }
     }
   },
@@ -21248,6 +21332,8 @@
       "short-title": "{count, plural, one {# payout is} other {# payouts are}} waiting for money in Stripe: {waiting}",
       "short": "Payouts are sent automatically, longest waiting first, once the balance covers them.",
       "amounts": "At the last check, {time}: {available} available, {needed} needed for all payouts due, {pending} not yet available.",
+      "missing": "At least {missing} more must be available in Stripe before all of them can go.",
+      "above-limit": "{count, plural, one {A payout you approved above the limit per transfer waits: <link>{ref}</link>, {amount}.} other {# payouts you approved above the limit per transfer wait. The first is <link>{ref}</link>, {amount}.}} Smaller payouts can go first while money is short. To be sure that all of them go, add the missing amount to the Stripe balance.",
       "unreadable-title": "Stripe balance could not be read. {count, plural, one {# payout is} other {# payouts are}} waiting: {waiting}",
       "unreadable": "Nothing is sent until the balance can be read. Last tried {time}.",
       "next-try": "The next try is within 15 minutes.",
@@ -22186,6 +22272,7 @@
       "zone-missing": "Store time zone missing",
       "below-minimum": "Below the minimum",
       "payouts-paused": "Payouts paused",
+      "account-under-review": "Payout account change under review",
       "second-factor-required": "Two-step sign-in needed",
       "business-id-recheck": "Business number being checked",
       "cooling-off": "Bank change waiting period",
@@ -22202,6 +22289,7 @@
       "reminded-today": "Reminded today",
       "in-review": "Stripe is checking. Nothing to do now.",
       "rejected": "Rejected by Stripe.",
+      "under-review": "A change was reported as not theirs.",
       "ready-now": "Ready now. Waits for the next payout run.",
       "open-account": "Open seller account",
       "open-seller": "Open seller",
@@ -37305,8 +37393,8 @@
           "We try each event up to 12 times, over about three and a half hours. After the last try it is Failed. An alert is sent for a failed event and for a refused card payment.",
           "Find the cause first, then choose Run again. We read the current state from Stripe and do only what is still to be done.",
           "If a buyer paid and the order cannot be confirmed, give all of the money back in the Stripe Dashboard, then run the event again. The order is cancelled.",
-          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken.",
-          "Needs attention shows events that failed in the last 7 days and events that we received more than an hour ago and still wait. Older ones are under Failed.",
+          "Refused means that what Stripe answered does not fit this market or our records. We changed nothing, and it cannot be run again. For a card payment, check it in the Stripe Dashboard: the buyer's money may be held or taken. Then choose Mark as reviewed and write what you did.",
+          "Needs attention shows events that failed in the last 7 days, events that we received more than an hour ago and still wait, and refused card payments until an admin has reviewed them. Older failed ones are under Failed.",
           "Dates and times are in your time zone ({zone}). Change it in My profile."
         ],
         "related": [
@@ -37326,10 +37414,11 @@
       },
       "stripe-events-eventId": {
         "title": "Stripe event",
-        "about": "What one event is about, how far it got, and who ran it again.",
+        "about": "What one event is about, how far it got, and who ran it again or reviewed it.",
         "good": [
           "Only a failed event can be run again.",
-          "You need your two-step code. It counts for this event only.",
+          "You need your two-step code to run an event again. It counts for that event only.",
+          "A refused card payment can be marked as reviewed once. The note can't be changed.",
           "The event goes back in the queue and usually runs within a minute. Reload the page to see the result."
         ],
         "related": [
@@ -49669,6 +49758,7 @@
   "code-words": {
     "field": {
       "abn": "ABN",
+      "account-number": "Account number of this seller",
       "action-key": "Action key",
       "active": "Active",
       "active-model": "Active model",
@@ -49883,7 +49973,9 @@
       "acting-session-id": "Visit ID",
       "owner-account-id": "Owner account ID",
       "page-record-id": "Record on the page",
-      "view": "Page seen"
+      "view": "Page seen",
+      "culture-id": "Culture ID",
+      "resubmission": "Sent again"
     },
     "action": {
       "agents": {
@@ -50032,6 +50124,7 @@
           "withdrawn": "Withdrew an offer change"
         },
         "offer": {
+          "attestation-recorded": "Recorded a seller's sealed original statement",
           "post-review-approved": "Approved an offer in the check after publishing",
           "review-referred": "Checked an offer against the review rules",
           "taken-down": "Took down an offer"
@@ -50071,13 +50164,17 @@
         },
         "product": {
           "category-overridden": "Moved a product to another category",
+          "changes-requested": "Asked for changes to a seller's product",
           "diet-review-approved": "Approved the diet facts of a product",
           "diet-review-rejected": "Rejected the diet facts of a product",
+          "draft-created": "Started a platform product",
+          "draft-discarded": "Discarded a draft platform product",
           "image-deleted": "Deleted a product photo",
           "image-looks-fine-changed": "Changed whether a product photo is marked as fine",
           "image-original-forced-changed": "Changed whether a product photo must stay original",
           "image-studio-choice-changed": "Chose which version of a product photo to show",
           "image-studio-reprocess-requested": "Asked to process a product photo again",
+          "image-taken-down": "Took down a product photo",
           "links-changed": "Changed the related products of a product",
           "paused": "Paused a product",
           "resumed": "Resumed a product",
@@ -50086,6 +50183,7 @@
           "tax-difference-accepted": "Accepted a product's tax that differs from its category",
           "tax-difference-reopened": "Reopened a product's tax difference",
           "type-changed": "Changed the type of a product",
+          "version-approved": "Approved a version of a seller's product",
           "withdrawn": "Withdrew a seller's product"
         },
         "saved-filter": {
@@ -50341,7 +50439,9 @@
           "enabled": "Enabled an account",
           "erased": "Erased an account",
           "other-sessions-signed-out": "Signed out of all other devices",
+          "password-changed": "Changed the password of an account",
           "password-reset-sent-by-admin": "Sent a customer a password reset email",
+          "renamed": "Changed the name of an account",
           "renamed-by-admin": "Changed a customer's name",
           "sessions-ended-by-admin": "Signed a customer out of every device",
           "sessions-ended-for-erasure": "Signed a customer out before the account deletion",
@@ -50420,6 +50520,15 @@
         },
         "team-access": {
           "confirmed": "Confirmed the updated access of a seller's team"
+        }
+      },
+      "inventory": {
+        "source": {
+          "created": "Added a stock location",
+          "edited": "Edited a stock location"
+        },
+        "sources": {
+          "reordered": "Changed the order of the stock locations"
         }
       },
       "languages": {
@@ -50675,7 +50784,10 @@
       },
       "payments": {
         "connected-account": {
-          "checked": "Checked a seller's payout account with Stripe"
+          "checked": "Checked a seller's payout account with Stripe",
+          "close-requested": "Asked Stripe to close a seller's payout account",
+          "closed": "Closed a seller's payout account at Stripe",
+          "replaced": "Connected a new payout account in place of a closed one"
         },
         "customer-disputes": {
           "exported": "Exported a customer's disputes"
@@ -50702,7 +50814,8 @@
           "resumed": "Resumed a seller's payouts"
         },
         "stripe-event": {
-          "rerun": "Ran a failed Stripe event again"
+          "rerun": "Ran a failed Stripe event again",
+          "review": "Marked a refused card payment as reviewed"
         },
         "transfer-permit": {
           "granted": "Allowed a transfer above the limit"
@@ -50941,9 +51054,15 @@
         "seller-activity": {
           "exported": "Exported a seller's activity"
         },
+        "seller-culture": {
+          "approval-taken-back": "Took back a seller's approval in a culture",
+          "decided": "Decided a seller's request to join a culture"
+        },
         "seller-file": {
           "changes-requested": "Asked a seller to change the application",
-          "purged": "Deleted an abandoned seller application"
+          "purged": "Deleted an abandoned seller application",
+          "submitted": "Sent a seller application for review",
+          "withdrawn": "Withdrew a seller application"
         },
         "seller-map": {
           "postcode-opened": "Viewed the sellers of a postcode on the map"
@@ -51798,6 +51917,10 @@
         "second-factor": "Two-step sign-in",
         "seller-access": "Seller access"
       },
+      "inventory": {
+        "seller-inventory": "Seller's stock",
+        "source": "Stock location"
+      },
       "languages": {
         "market-language": "Site language",
         "panel-language": "Panel language",
@@ -51859,6 +51982,7 @@
         "connected-account": "Payout account",
         "customer-account": "Customer payments",
         "stripe-event-rerun": "Stripe event",
+        "stripe-event-review": "Stripe event review",
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
       },
@@ -51978,6 +52102,7 @@
       "above-limit-reason": "Reason above the limit",
       "acceptance-id": "Acceptance ID",
       "account-id": "Account ID",
+      "account-number": "Account number of this seller",
       "accreditation-number-given": "Accreditation number given",
       "action": "Action",
       "activities-budget": "Points budget for activities",
@@ -51988,6 +52113,7 @@
       "added": "Added",
       "added-keys": "Permissions added",
       "added-tag-ids": "Added tag IDs",
+      "address-given": "Address given",
       "address-id": "Address ID",
       "affected-certificates": "Certificates affected",
       "after-payout-id": "Previous payout ID",
@@ -52010,6 +52136,7 @@
       "asked-at": "Asked",
       "attempts-before": "Attempts before",
       "attention": "Problem",
+      "attested": "Sealed original stated",
       "attribute-count": "Number of attributes",
       "audience": "Audience",
       "author": "Written by",
@@ -52049,6 +52176,7 @@
       "certification-mark": "Certificate mark",
       "change": "Change",
       "change-id": "Change ID",
+      "changed-parts": "Changed parts",
       "channel": "Channel",
       "check": "Check",
       "check-id": "Check ID",
@@ -52083,6 +52211,7 @@
       "credit": "Store credit",
       "credit-note-id": "Credit note ID",
       "credit-request-id": "Store credit request ID",
+      "culture-id": "Culture ID",
       "customer-account-id": "Customer account ID",
       "customers": "Customers included",
       "cutoff": "Older than",
@@ -52109,6 +52238,7 @@
       "difference-accepted": "Difference accepted",
       "difference-bps": "Difference from the standard rate",
       "difference-days": "Time to fix a difference",
+      "discarded": "Discarded",
       "display-style": "Display style",
       "dispute-id": "Dispute ID",
       "disputed-count": "Lines disputed",
@@ -52144,6 +52274,7 @@
       "filter-count": "Number of filters",
       "findings": "Findings",
       "first-save": "First save",
+      "first-source-id": "First stock location ID",
       "fleet": "Courier",
       "fleet-count": "Number of couriers",
       "fleets": "Couriers changed",
@@ -52194,6 +52325,7 @@
       "hours-until-minute": "Until time",
       "hours-weekdays": "Weekdays",
       "human-review": "Only texts that need a human review",
+      "image-id": "Photo ID",
       "images-changed": "Pictures changed",
       "in-force-answer-id": "Answer in force ID",
       "in-force-period-id": "Period in force ID",
@@ -52240,6 +52372,7 @@
       "live-segment-use": "Used by a live promotion",
       "local-minute": "Time of day",
       "locale-count": "Number of languages",
+      "locations": "Stock locations",
       "looks-fine": "Marked as fine",
       "loss-bearer": "Loss paid by",
       "loss-reason-code": "Reason for the loss",
@@ -52448,12 +52581,14 @@
       "restored": "Restored",
       "restored-from": "Restored from version",
       "restored-revision-id": "Restored revision ID",
+      "resubmission": "Sent again",
       "result": "Result",
       "retention-days": "Kept for",
       "retouch-strength": "Retouch strength",
       "reversal": "Changes an earlier decision",
       "review-due-at": "Review due",
       "review-due-days": "Time to review",
+      "revision-id": "Version ID",
       "revision-ids": "Revision IDs",
       "reward-amount": "Discount amount",
       "reward-bps": "Discount rate",
@@ -52569,6 +52704,7 @@
       "target-category-id": "New category ID",
       "tax": "Tax",
       "tax-categories-changed": "Tax categories changed",
+      "tax-category-differs": "Tax category differs from its category",
       "tax-draft-id": "Tax draft ID",
       "template": "Template",
       "terms-updated-at": "Terms updated",
@@ -52597,6 +52733,7 @@
       "updated": "Updated",
       "uses": "Uses",
       "values": "Values",
+      "variant-count": "Variants",
       "variant-id": "Variant ID",
       "verdict": "Verdict",
       "version-changed": "Version changed",

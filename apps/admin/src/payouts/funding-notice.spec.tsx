@@ -40,6 +40,8 @@ const short: NonNullable<PayoutFunding['check']> = {
   needed: aud('310000'),
   waiting: aud('190000'),
   waitingCount: 2,
+  missing: aud('190000'),
+  aboveLimit: null,
 };
 
 async function show(keys: string[], funding: unknown) {
@@ -83,12 +85,45 @@ describe('payouts that wait for money in Stripe', () => {
     expect(page()).not.toContain('Tell the technical team');
   });
 
+  it('says what must be added, and names a payout approved above the limit', async () => {
+    const payoutId = '01990000-0000-7000-8000-0000abcd1234';
+    await show(
+      [VIEW, BALANCE],
+      found({ ...short, aboveLimit: { payoutId, amount: aud('150000'), count: 1 } }),
+    );
+    expect(page()).toContain('At least $1,900.00 more must be available in Stripe');
+    expect(page()).toContain('above the limit per transfer waits: ABCD1234, $1,500.00.');
+    expect(page()).toContain('Smaller payouts can go first');
+    expect(screen.getByRole('link', { name: 'ABCD1234' }).getAttribute('href')).toBe(
+      `/payouts/${payoutId}`,
+    );
+  });
+
+  it('names no amount to add when it is not known', async () => {
+    await show([VIEW, BALANCE], found({ ...short, missing: null }));
+    expect(page()).not.toContain('must be available');
+    expect(page()).not.toContain('above the limit');
+  });
+
   it('says that the balance could not be read, and never shows it as zero', async () => {
     await show(
       [VIEW, BALANCE],
-      found({ ...short, outcome: 'unreadable', available: null, pending: null, waitingCount: 1 }),
+      found({
+        ...short,
+        outcome: 'unreadable',
+        available: null,
+        pending: null,
+        waitingCount: 1,
+        aboveLimit: {
+          payoutId: '01990000-0000-7000-8000-0000abcd1234',
+          amount: aud('150000'),
+          count: 1,
+        },
+      }),
     );
     expect(page()).toContain('Stripe balance could not be read. 1 payout is waiting');
+    // Whether that payout still waits is not known either.
+    expect(page()).not.toContain('above the limit');
     expect(page()).toContain('Nothing is sent until the balance can be read.');
     expect(page()).toContain('The next try is within 15 minutes.');
     expect(page()).not.toContain('$0');

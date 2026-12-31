@@ -8,13 +8,15 @@ export interface PayoutReadiness {
   readonly ready: boolean;
 }
 
-/** Stripe's dispute statuses; `warning_*` is an inquiry. */
+/** Stripe's dispute statuses; `warning_*` is an inquiry, `appeal_*` an appeal that is still open. */
 export type DisputeStatus =
   | 'warning_needs_response'
   | 'warning_under_review'
   | 'warning_closed'
   | 'needs_response'
   | 'under_review'
+  | 'appeal_needs_response'
+  | 'appeal_under_review'
   | 'won'
   | 'lost'
   | 'prevented';

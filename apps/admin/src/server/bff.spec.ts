@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
 import { DEFAULT_QUERY, queryString as ordersQueryString } from '../orders/orders-query.ts';
 import { pictureUrlOf } from '../content/sliders/slider-tools.ts';
+import { CHECKS } from '../money-checks/types.ts';
 import { REVIEW_REASONS } from '../offer-review/types.ts';
 import { HOLD_REASONS } from '../referrals/types.ts';
 import { CLOSED_FOR, HELD_FOR } from '../seller-referral/types.ts';
@@ -5134,6 +5135,12 @@ describe('relay of the wallet and step-up routes', () => {
       readHeaders,
     );
     expect(dropped.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${base}`);
+    for (const check of CHECKS) {
+      for (const path of [base, `${base}/export`]) {
+        const sent = await run('GET', `${path}?check=${check}`, readHeaders);
+        expect(sent.upstream.mock.calls[0]?.[0]).toBe(`http://api.test/${path}?check=${check}`);
+      }
+    }
     // One seller or one record: refused, never dropped, or the list would show every seller.
     for (const query of ['sellerId=nope', 'sellerId=', 'q=a%27b', 'q=']) {
       const refused = await run('GET', `${base}?${query}`, readHeaders);
@@ -5531,6 +5538,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'commission-payouts/admin/held-money'],
     ['POST', `payments/admin/connected-accounts/${id}/check`],
     ['POST', `payments/admin/connected-accounts/${id}/remind`],
+    ['POST', `payments/admin/connected-accounts/${id}/close`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/report`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/resolve`],
   ])('relays the payout route %s %s', async (method, path) => {

@@ -5,6 +5,7 @@ import { intlLocale } from '../i18n/locale.ts';
 import { isBrandSlug } from './brands.ts';
 import { categoryTrailOf, type CategoryNode } from './category-path.ts';
 import { imageRefsOf, photoSetOf, zoomPhotoOf, type PhotoUrl } from './photos.ts';
+import { storeLogoOf } from './real-sellers.ts';
 import { defaultVariantOf } from './variants.ts';
 import { isShowableSale, packDateOf } from './pack-date.ts';
 import { onSale } from './sale.ts';
@@ -51,6 +52,8 @@ export interface ProductDetailBody {
       readonly storeName: string | null;
       /** The URL slug of the seller's public page; absent when the store has none. */
       readonly storeSlug?: string;
+      /** The published store's logo; untrusted, read through `storeLogoOf`. */
+      readonly logo?: unknown;
       readonly minimumOrder?: MoneyBody | null;
     };
     /** Certification badges (live from certification); untrusted, read through {@link badgesOf}. */
@@ -286,6 +289,8 @@ function offerOf(
 ): ProductOffer | null {
   const name = offer.seller.storeName;
   const slug = storeSlugOf(offer.seller.storeSlug);
+  // The picture's address is under the store's own page, so a store without one shows the tile.
+  const logoImage = slug === undefined ? undefined : storeLogoOf(slug, offer.seller.logo);
   const price = moneyOf(unit.price);
   if (price === null || name === null) return null;
   const minimum = offer.seller.minimumOrder;
@@ -305,6 +310,7 @@ function offerOf(
       id: offer.sellerId,
       ...(slug === undefined ? {} : { slug }),
       name,
+      ...(logoImage === undefined ? {} : { logoImage }),
       certificates: badges
         .filter((badge) => badge.basis === 'SELLER' && badge.sellerClaim !== true)
         .map((badge) => ({ type: badge.type, name: badge.label })),

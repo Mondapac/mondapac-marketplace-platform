@@ -49,6 +49,7 @@ import {
   type LineDisplay,
   type LineFactsSource,
   type LineVerdict,
+  type StoreLogo,
   type UnavailableReason,
 } from './ports/line-facts';
 
@@ -122,6 +123,8 @@ export interface SellerGroupView {
   readonly sellerName: string | null;
   /** The published store address for a link to the store page; null when it has none. */
   readonly storeSlug: string | null;
+  /** The current logo of a published store; null when it has none or it was not answered. */
+  readonly storeLogo: StoreLogo | null;
   /** Sum of the buyable lines at the current price; null when there are none or prices mix. */
   readonly subtotal: Money | null;
   readonly minimumOrder: MinimumOrderView;
@@ -437,13 +440,13 @@ export async function viewCart(
   ]);
   const groups = groupLines(cart, verdicts, displays);
   const sellerIds = groups.flatMap((group) => (group.sellerId === null ? [] : [group.sellerId]));
-  const none = new Map<Id<'Seller'>, string>();
+  const none = new Map<Id<'Seller'>, never>();
   const taxLines = withFigures ? taxLinesOf(groups) : [];
   const discountLines = withFigures ? discountLinesOf(cart, groups) : [];
-  const [evaluations, names, slugs, includedTax, discount] = await Promise.all([
+  const [evaluations, names, stores, includedTax, discount] = await Promise.all([
     evaluateGroups(deps, context, groups),
     sellerIds.length === 0 ? none : deps.facts.sellerNames(context, sellerIds),
-    sellerIds.length === 0 ? none : deps.facts.storeSlugs(context, sellerIds),
+    sellerIds.length === 0 ? none : deps.facts.publicStores(context, sellerIds),
     taxLines.length === 0 ? null : deps.tax.includedTax(context, taxLines),
     discountLines.length === 0 ? null : deps.discount.automaticDiscount(context, discountLines),
   ]);
@@ -451,7 +454,8 @@ export async function viewCart(
     groups: groups.map((group, index) => ({
       sellerId: group.sellerId,
       sellerName: group.sellerId === null ? null : (names.get(group.sellerId) ?? null),
-      storeSlug: group.sellerId === null ? null : (slugs.get(group.sellerId) ?? null),
+      storeSlug: group.sellerId === null ? null : (stores.get(group.sellerId)?.slug ?? null),
+      storeLogo: group.sellerId === null ? null : (stores.get(group.sellerId)?.logo ?? null),
       subtotal: group.currency === null || group.mixed ? null : money(group.sum, group.currency),
       minimumOrder: {
         state: evaluations[index]!.state,

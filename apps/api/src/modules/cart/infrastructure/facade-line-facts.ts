@@ -10,6 +10,7 @@ import {
   type LineDisplay,
   type LineFactsSource,
   type LineVerdict,
+  type PublicStore,
   type SellUnitRef,
 } from '../application/ports/line-facts';
 
@@ -309,21 +310,31 @@ export class FacadeLineFacts implements LineFactsSource {
     return names;
   }
 
-  async storeSlugs(
+  async publicStores(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
-  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
-    const slugs = new Map<Id<'Seller'>, string>();
-    const answers = await Promise.all(
-      chunks([...new Set(sellerIds)], BATCH).map((ids) =>
-        this.safe(() => this.sellers.publishedStoreSlugs(context, ids)),
-      ),
+  ): Promise<ReadonlyMap<Id<'Seller'>, PublicStore>> {
+    const stores = new Map<Id<'Seller'>, PublicStore>();
+    await Promise.all(
+      chunks([...new Set(sellerIds)], BATCH).map(async (ids) => {
+        const cards = await this.safe(() => this.sellers.publishedStoreCards(context, ids));
+        if (cards?.ok) {
+          for (const [sellerId, { slug, logo }] of cards.value) {
+            stores.set(sellerId, {
+              slug,
+              logo: logo === null ? null : { id: logo.id, width: logo.width, height: logo.height },
+            });
+          }
+          return;
+        }
+        // The logos could not be read: the link to the store must not go with them.
+        const slugs = await this.safe(() => this.sellers.publishedStoreSlugs(context, ids));
+        if (slugs?.ok) {
+          for (const [sellerId, slug] of slugs.value) stores.set(sellerId, { slug, logo: null });
+        }
+      }),
     );
-    for (const answer of answers) {
-      if (answer === null || !answer.ok) continue;
-      for (const [sellerId, slug] of answer.value) slugs.set(sellerId, slug);
-    }
-    return slugs;
+    return stores;
   }
 
   /** A facade that throws is a failed facade (fail closed). */

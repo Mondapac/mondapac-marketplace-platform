@@ -44,7 +44,7 @@ describe.each(TEST_MARKETS)('payments count statements in market %s', (code) => 
     total = 2;
   });
 
-  it('counts the events stuck since before the age limit or given up within 7 days', async () => {
+  it('counts the events stuck since before the age limit or given up within 7 days, and refused card payments nobody reviewed', async () => {
     expect(await reader.failedWebhooks(market, NOW, STALE)).toEqual({
       count: 2,
       overdue: 1,
@@ -56,6 +56,15 @@ describe.each(TEST_MARKETS)('payments count statements in market %s', (code) => 
         { processedAt: null, receivedAt: { lt: date(STALE) } },
         // By when it was given up, not when it came: an event run again days later still counts.
         { outcome: 'failed', processedAt: { gte: date(NOW.subtract({ hours: 7 * 24 })) } },
+        // A refused card payment stays until an admin has marked it as reviewed.
+        {
+          outcome: 'rejected',
+          OR: [
+            { type: { startsWith: 'payment_intent.' } },
+            { type: { startsWith: 'checkout.session.' } },
+          ],
+          review: { is: null },
+        },
       ],
     };
     expect(calls).toEqual([

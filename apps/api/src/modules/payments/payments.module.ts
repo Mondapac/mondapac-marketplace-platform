@@ -1,10 +1,18 @@
 import type { AdminStripeEventDependencies } from './application/admin-stripe-event-flow';
+import type { AccountFeeDependencies } from './application/account-fee-flow';
+import { ACCOUNT_FEE_STORE } from './application/ports/account-fee-store';
+import { STRIPE_ACCOUNT_FEE_READER } from './application/ports/stripe-account-fee-reader';
+import { AccountFeeTotalQuery } from './application/use-cases/account-fee-total.use-case';
+import { ReadAccountFees } from './application/use-cases/read-account-fees.use-case';
+import { readAccountFeesJob } from './presentation/jobs/read-account-fees.job';
 import { ADMIN_NAMES } from './application/ports/admin-names';
 import { STRIPE_EVENT_LIST_STORE } from './application/ports/stripe-event-list.store';
 import { ExportStripeEvents } from './application/use-cases/export-stripe-events.use-case';
 import { ListStripeEvents } from './application/use-cases/list-stripe-events.use-case';
 import { RerunStripeEvent } from './application/use-cases/rerun-stripe-event.use-case';
+import { ReviewStripeEvent } from './application/use-cases/review-stripe-event.use-case';
 import { StripeEventRerunProbe } from './application/use-cases/stripe-event-rerun-probe.use-case';
+import { StripeEventReviewProbe } from './application/use-cases/stripe-event-review-probe.use-case';
 import { ViewStripeEvent } from './application/use-cases/view-stripe-event.use-case';
 import { AdminStripeEventsController } from './presentation/admin-stripe-events.controller';
 import { CountFailedWebhooks } from './application/use-cases/count-failed-webhooks.use-case';
@@ -92,6 +100,7 @@ import { ConnectPayoutAccount } from './application/use-cases/connect-payout-acc
 import { DisputeOfQuery } from './application/use-cases/dispute-of.use-case';
 import { EnqueueFeeRead } from './application/use-cases/enqueue-fee-read.use-case';
 import { InstructTransfer } from './application/use-cases/instruct-transfer.use-case';
+import { CloseConnectedAccount } from './application/use-cases/close-connected-account.use-case';
 import { CompareOrderCard } from './application/use-cases/compare-order-card.use-case';
 import { DisputesOfOrderQuery } from './application/use-cases/disputes-of-order.use-case';
 import { OpenDisputeAmong } from './application/use-cases/open-dispute-among.use-case';
@@ -144,7 +153,11 @@ import {
   PAYMENTS_MONEY_CHECK_FACADE,
   type PaymentsMoneyCheckFacade,
 } from './contracts/payments-money-check.facade';
-import { PAYMENTS_PERMISSIONS, PAYMENTS_STRIPE_EVENT_RERUN } from './contracts/permissions';
+import {
+  PAYMENTS_PERMISSIONS,
+  PAYMENTS_STRIPE_EVENT_RERUN,
+  PAYMENTS_STRIPE_EVENT_REVIEW,
+} from './contracts/permissions';
 import { PAYMENTS_STEP_UP_ACTIONS } from './contracts/step-up';
 import { PAYMENTS_AUDIT_ACTIONS } from './domain/audit';
 import { PAYMENTS_EVENTS } from './domain/events';
@@ -180,17 +193,30 @@ const STRIPE_EVENT_PORTS: readonly [
   ['clock', CLOCK],
 ];
 
-/** The admin page Stripe events (accounting 1.5): their own ports, and who may run one again. */
+/** The admin page Stripe events (accounting 1.5): their own ports, and who may run one again or review it. */
 function stripeEventUseCaseProvider<U>(
   type: new (gate: UseCaseGate, deps: AdminStripeEventDependencies) => U,
 ): FactoryProvider<U> {
   return {
     provide: type,
-    inject: [USE_CASE_GATE, StripeEventRerunProbe, ...STRIPE_EVENT_PORTS.map(([, token]) => token)],
-    useFactory: (gate: UseCaseGate, rerun: StripeEventRerunProbe, ...values: unknown[]) =>
+    inject: [
+      USE_CASE_GATE,
+      StripeEventRerunProbe,
+      StripeEventReviewProbe,
+      ...STRIPE_EVENT_PORTS.map(([, token]) => token),
+    ],
+    useFactory: (
+      gate: UseCaseGate,
+      rerun: StripeEventRerunProbe,
+      review: StripeEventReviewProbe,
+      ...values: unknown[]
+    ) =>
       new type(gate, {
         ...Object.fromEntries(STRIPE_EVENT_PORTS.map(([name], index) => [name, values[index]])),
-        probes: { [PAYMENTS_STRIPE_EVENT_RERUN.key]: rerun },
+        probes: {
+          [PAYMENTS_STRIPE_EVENT_RERUN.key]: rerun,
+          [PAYMENTS_STRIPE_EVENT_REVIEW.key]: review,
+        },
       } as unknown as AdminStripeEventDependencies),
   };
 }
@@ -267,7 +293,7 @@ const REPORT_PORTS: readonly [keyof AdminReportDependencies, InjectionToken][] =
   ['stepUp', STEP_UP_CONSUMER],
 ];
 
-/** An admin's steps on a "this wasn't me" (condition HP-2): the one-account view and the code. */
+/** An admin's steps with a code on a payout account (conditions HP-2, HP-3), and the one-account view. */
 function reportUseCaseProvider<U>(type: ReportUseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
@@ -369,7 +395,8 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
  * and the transfer webhooks record what Stripe created; `payments.transfer-changed.v1` tells the
  * outcome. Net revenue PR 1.3: the worker reads the fee Stripe took on each captured payment and
  * dispute into `payments.fee_charges` (`payments.fee-charged.v1`), and `PAYMENTS_REPORTING_FACADE`
- * answers fees and disputes by order for `reporting`. Test mode only.
+ * answers fees and disputes by order for `reporting`. All in the mode of this server
+ * (ADR-0086).
  */
 @Module({
   imports: [OrderingModule, IdentityModule, ListsModule, SellersModule],
@@ -422,6 +449,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ViewPayoutAccount),
     useCaseProvider(ReportPayoutAccountChange),
     useCaseProvider(WithdrawPayoutAccountReport),
+    reportUseCaseProvider(CloseConnectedAccount),
     reportUseCaseProvider(ReportPayoutAccountChangeForSeller),
     reportUseCaseProvider(ResolvePayoutAccountReport),
     useCaseProvider(PayoutReadinessQuery),
@@ -440,6 +468,27 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ReadFees),
     useCaseProvider(ReconcileCardPayments),
     useCaseProvider(BackfillFees),
+    ...[ReadAccountFees, AccountFeeTotalQuery].map((type) => ({
+      provide: type,
+      inject: [
+        USE_CASE_GATE,
+        UNIT_OF_WORK,
+        ACCOUNT_FEE_STORE,
+        STRIPE_ACCOUNT_FEE_READER,
+        PAYMENTS_POLICY,
+        ID_GENERATOR,
+        CLOCK,
+      ],
+      useFactory: (
+        gate: UseCaseGate,
+        unitOfWork: AccountFeeDependencies['unitOfWork'],
+        fees: AccountFeeDependencies['fees'],
+        reader: AccountFeeDependencies['reader'],
+        policy: AccountFeeDependencies['policy'],
+        ids: AccountFeeDependencies['ids'],
+        clock: AccountFeeDependencies['clock'],
+      ) => new type(gate, { unitOfWork, fees, reader, policy, ids, clock }),
+    })),
     useCaseProvider(OrderFeeFactsQuery),
     useCaseProvider(OrderDisputeFactsQuery),
     useCaseProvider(LastPayoutAccountChange),
@@ -513,10 +562,16 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
       inject: [USE_CASE_GATE],
       useFactory: (gate: UseCaseGate) => new StripeEventRerunProbe(gate),
     },
+    {
+      provide: StripeEventReviewProbe,
+      inject: [USE_CASE_GATE],
+      useFactory: (gate: UseCaseGate) => new StripeEventReviewProbe(gate),
+    },
     stripeEventUseCaseProvider(ListStripeEvents),
     stripeEventUseCaseProvider(ExportStripeEvents),
     stripeEventUseCaseProvider(ViewStripeEvent),
     stripeEventUseCaseProvider(RerunStripeEvent),
+    stripeEventUseCaseProvider(ReviewStripeEvent),
     followUpUseCaseProvider(CheckConnectedAccount),
     followUpUseCaseProvider(RemindPayoutAccount),
     followUpUseCaseProvider(AccountFollowUps),
@@ -634,9 +689,12 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     },
     {
       provide: PAYMENTS_REPORTING_FACADE,
-      inject: [OrderFeeFactsQuery, OrderDisputeFactsQuery],
-      useFactory: (fees: OrderFeeFactsQuery, disputes: OrderDisputeFactsQuery) =>
-        new PaymentsReportingFacadeImplementation(fees, disputes),
+      inject: [OrderFeeFactsQuery, OrderDisputeFactsQuery, AccountFeeTotalQuery],
+      useFactory: (
+        fees: OrderFeeFactsQuery,
+        disputes: OrderDisputeFactsQuery,
+        accountFees: AccountFeeTotalQuery,
+      ) => new PaymentsReportingFacadeImplementation(fees, disputes, accountFees),
     },
     registerJobsFrom(
       'payments',
@@ -647,6 +705,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         ReadFees,
         BackfillFees,
         ReconcileCardPayments,
+        ReadAccountFees,
       ],
       (
         apply: ApplyStripeEvents,
@@ -655,6 +714,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         readFees: ReadFees,
         backfill: BackfillFees,
         reconcile: ReconcileCardPayments,
+        accountFees: ReadAccountFees,
       ) => [
         applyStripeEventsJob(apply),
         syncPayoutSchedulesJob(sync),
@@ -662,6 +722,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
         readFeesJob(readFees),
         backfillFeesJob(backfill),
         reconcileCardPaymentsJob(reconcile),
+        readAccountFeesJob(accountFees),
       ],
     ),
     registerSubscriptionsFrom('payments', [EnqueueFeeRead], (enqueue: EnqueueFeeRead) =>

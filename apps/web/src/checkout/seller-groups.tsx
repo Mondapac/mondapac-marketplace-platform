@@ -143,7 +143,7 @@ function SellerHeader({
   const href = sellerHref(seller.storeSlug);
   const body = (
     <>
-      <SellerLogo logo={seller.logo} />
+      <SellerLogo logo={seller.logo} image={seller.logoImage} />
       <div>
         <strong id={titleId}>{seller.name}</strong>
         <small>{t('summary-items', { count: items })}</small>

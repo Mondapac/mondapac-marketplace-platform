@@ -449,9 +449,13 @@ export const BLOCK_REASONS = [
   'account-not-ready',
   'cooling-off',
   'payouts-paused',
+  // Somebody said a change of the payout account was not theirs: an admin has to look first.
+  'account-under-review',
   'zone-missing',
   'second-factor-required',
   'business-id-recheck',
+  // Never on a cursor (its CHECK has no such value): worked out when the seller looks.
+  'payouts-not-open',
 ] as const;
 export type BlockReason = (typeof BLOCK_REASONS)[number];
 
@@ -459,14 +463,16 @@ export const isBlockReason = (value: unknown): value is BlockReason =>
   typeof value === 'string' && (BLOCK_REASONS as readonly string[]).includes(value);
 
 /**
- * What a seller is shown for a definite refusal of payments (the codes as given, Ali PC). Two the
- * seller can act on are specific; an amount above the limit waits for an admin; every other refusal
+ * What a seller is shown for a definite refusal of payments (the codes as given, Ali PC). Those
+ * about the seller's own account are specific; an amount above the limit waits for an admin; every other refusal
  * is the platform's to sort out and reads as a pause.
  */
 export function blockReasonOfRefusal(code: string): BlockReason {
   switch (code) {
     case 'payments.transfer.account-not-ready':
       return 'account-not-ready';
+    case 'payments.transfer.account-under-review':
+      return 'account-under-review';
     case 'payments.transfer.cooling-off':
       return 'cooling-off';
     case 'payments.transfer.amount-out-of-range':

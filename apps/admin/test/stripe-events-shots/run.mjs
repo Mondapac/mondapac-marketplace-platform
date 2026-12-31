@@ -29,17 +29,24 @@ const server = createServer((req, res) => {
 }).listen(0);
 const port = server.address().port;
 const { chromium } = createRequire(import.meta.url)('playwright');
+const HASH = {
+  list: '',
+  detail: '#detail',
+  rerun: '#detail',
+  review: '#refused',
+  reviewed: '#reviewed',
+};
 const browser = await chromium.launch();
 for (const scheme of ['light', 'dark']) {
   for (const width of [1280, 768, 375]) {
-    for (const name of ['list', 'detail', 'rerun']) {
+    for (const name of ['list', 'detail', 'rerun', 'review', 'reviewed']) {
       const ctx = await browser.newContext({
         viewport: { width, height: 900 },
         colorScheme: scheme,
         deviceScaleFactor: 2,
       });
       const page = await ctx.newPage();
-      await page.goto(`http://localhost:${port}/${name === 'list' ? '' : '#detail'}`);
+      await page.goto(`http://localhost:${port}/${HASH[name]}`);
       await page.evaluate(
         (s) => globalThis.document.documentElement.setAttribute('data-theme', s),
         scheme,
@@ -48,8 +55,10 @@ for (const scheme of ['light', 'dark']) {
         .getByText(name === 'list' ? 'dp_1Pq7' : 'Type at Stripe')
         .first()
         .waitFor();
-      if (name === 'rerun') {
-        await page.getByRole('button', { name: 'Run again' }).click();
+      if (name === 'rerun' || name === 'review') {
+        await page
+          .getByRole('button', { name: name === 'rerun' ? 'Run again' : 'Mark as reviewed' })
+          .click();
         await page.getByRole('dialog').waitFor();
       }
       await page.waitForTimeout(300);

@@ -16,7 +16,9 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   `CatalogIndexFacade` (`offerSearchFacts`, `publishedOfferIds`; system only) and upserts or deletes, so
   repeated and out-of-order deliveries converge (no inbox needed). The job `search.rebuild-index` runs
   at worker start and every six hours: it backfills all published Offers and deletes documents it did
-  not touch. Run it after changing `textSearchConfig`.
+  not touch. Run it after changing `textSearchConfig`. A start run that fails, or whose lock
+  transaction cannot start, runs again after 15 s, then 30 s and so on (the scheduler). A sync writes at
+  most 40 documents and 40 store rows per unit (`WRITE_BATCH`): 200 documents in one unit ran past its 5 s in a worker that is busy, as at its start.
 - **Suspended sellers (seller operations P-D):** a sync also asks the may-sell contract, so an Offer
   whose seller may not sell gets no document (a rebuild keeps it out too). `identity.seller-access-
 suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's
@@ -339,8 +341,8 @@ index, the answer carries counts, and the use cases talk to a port.
   `pageSize` 1 to 48 (24), `page` 1 to 100, unknown parameters 400). Answer `{ items: [{ slug, name,
 productCount }], page, pageSize, hasMore }`. Read model `search.store_documents` (migration
   `20261111030000_search_store_documents`): one row per public store that has an indexed Offer, name
-  vector (weight A) built by a trigger, address unique per Market. It is written in the same unit as the
-  Offers of the sync (a seller with a public store is upserted; a seller met in the batch with none is
+  vector (weight A) built by a trigger, address unique per Market. It is written by the sync that
+  writes its Offers, in small units of their own when there are many (a seller with a public store is upserted; a seller met in the batch with none is
   removed) and the rebuild deletes rows it did not touch. The query (`search.store-search`) needs an
   indexed Offer, ranks by `ts_rank`, ties by seller id. The page is re-checked with sellers
   (`publishedStoreSlugs`): the live name and address are shown and a store that is not public now is

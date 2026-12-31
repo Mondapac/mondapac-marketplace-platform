@@ -170,6 +170,24 @@ describe('Analytics > Finance', () => {
     ).toBeTruthy();
   });
 
+  it('tells the other Stripe fees beside net revenue, how far they were read, or that they are not known', () => {
+    const beside = (accountFees: typeof NET.accountFees) => {
+      page(answer({ netRevenue: okSection({ ...NET, accountFees }) }));
+      const text = breakdown()!.textContent;
+      cleanup();
+      return text;
+    };
+    const known = beside({ amount: { amountMinor: '4200', currency: 'AUD' }, readUntil: null });
+    expect(known).toContain('Not in Net revenue: $42.00 of other Stripe fees in this period');
+    expect(known).not.toContain('Counted up to');
+    expect(
+      beside({ amount: { amountMinor: '-2500', currency: 'AUD' }, readUntil: '2026-11-20' }),
+    ).toContain(
+      'Stripe gave back $25.00 more in other fees than it charged in this period. Counted up to 20 Nov; later days are not read yet.',
+    );
+    expect(beside(null)).toContain('Their amount is not known yet.');
+  });
+
   it('opens the delivery report on the same period or range', () => {
     const report = () =>
       within(breakdown()!).getByRole('link', { name: 'View report' }).getAttribute('href');

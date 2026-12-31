@@ -250,6 +250,7 @@ export const TransferAlert = defineSecurityEvent({
       'hmac-key-missing',
       'transfer-unmatched',
       'above-limit-executed',
+      'payout-account-closed',
     ] as const),
   },
 });
@@ -273,6 +274,19 @@ export const DisputeOrderMismatch = defineSecurityEvent({
       'order-changed',
     ] as const),
   },
+});
+
+/**
+ * The bank gave the disputed money back to us for an order that was never confirmed: it ended when
+ * the dispute was lost, or still waits for its payment. We hold the buyer's money for nothing, so an
+ * admin gives it back in the Stripe Dashboard.
+ */
+export const DisputeMoneyWithoutOrder = defineSecurityEvent({
+  type: 'commission-payouts.dispute.money-without-order',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: { disputeId: eventField.id(), orderId: eventField.id() },
 });
 
 /**
@@ -339,6 +353,7 @@ export const MoneyCheckAlert = defineSecurityEvent({
       'buyer-payments',
       'refunds',
       'stripe-fees',
+      'disputes',
       'seller-ledger',
       'store-credit',
       'commission-rewards',
@@ -461,6 +476,7 @@ export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefiniti
       TransferAlert,
       LiveCheckFailed,
       DisputeOrderMismatch,
+      DisputeMoneyWithoutOrder,
       PayoutAlert,
       PayoutFundingAlert,
       MoneyCheckAlert,

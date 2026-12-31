@@ -4,7 +4,15 @@ import { Temporal } from '@mondapac/shared-kernel';
 // Pure rules over instants; the callers pass the instants they read from the injected Clock.
 
 /** What happened to the seller's payout destination, never which bank or account. */
-export const CHANGE_KINDS = ['initial', 'added', 'updated', 'removed', 'closed'] as const;
+export const CHANGE_KINDS = [
+  'initial',
+  'added',
+  'updated',
+  'removed',
+  'closed',
+  // The first bank account of an account that took the place of a closed one (condition HP-3).
+  'replaced',
+] as const;
 export type ChangeKind = (typeof CHANGE_KINDS)[number];
 
 /**

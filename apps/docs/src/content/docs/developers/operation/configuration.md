@@ -84,6 +84,7 @@ A saved key does not turn the service on. Most services have a switch of their o
 - Never in the repository, in a chat, in a ticket or on a picture of the screen. The repository is public.
 - Every place has its own keys: your computer, staging, production.
 - Stripe keys are test keys. A live key stops the start, except on a production server with `STRIPE_MODE=live`. Read the runbook `docs/security/runbooks/stripe-live.md` before you set that. Live keys are never saved in the admin panel.
+- A database belongs to one mode for good. A live server also asks Stripe whose key it has: a key of another account stops the start.
 - A key gets only the rights it needs.
 - Write down who has access, not the key.
 - A key that somebody saw is not secret any more. Replace it at once: see [Incident response](/developers/operation/incident-response/).

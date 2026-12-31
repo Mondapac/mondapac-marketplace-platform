@@ -254,6 +254,7 @@ describe.each(TEST_MARKETS)(
         requests: new PrismaTagReevaluationRequests(persistence.service),
       });
       approve = new ProductRevisionApprove(gate, {
+        audit: { record: () => Promise.resolve() },
         treeReader: emptyCategoryTree,
         taxRules: fixedTaxRules(),
         taxAcceptances: new MemoryTaxAcceptances(),

@@ -37,6 +37,7 @@ const SECTIONS = [
   'code-words.action.identity.seller-second-factor-reset',
   'code-words.action.identity.seller-step-up-policy',
   'code-words.action.identity.team-access',
+  'code-words.action.inventory.source',
   'code-words.action.marketing.seller-referral',
   'code-words.action.marketing.seller-referral-link',
   'code-words.action.memberships.override',

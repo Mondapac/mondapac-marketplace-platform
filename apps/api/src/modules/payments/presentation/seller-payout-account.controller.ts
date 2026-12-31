@@ -53,6 +53,8 @@ export const PAYOUT_ACCOUNT_STATUS: Readonly<Record<string, number>> = Object.fr
   'payments.payout-account.change-not-found': 404,
   'payments.payout-account.report-not-withdrawable': 409,
   'payments.payout-account.rejected': 409,
+  'payments.payout-account.under-review': 409,
+  'payments.payout-account.already-reported': 409,
   'payments.payout-account.second-factor-required': 403,
   'payments.unavailable': 503,
   'second-factor.invalid': 400,
@@ -83,7 +85,7 @@ function codeOf(request: Request, body: unknown): { code?: unknown } | HttpExcep
 }
 
 /**
- * The seller's payout account (Stripe Connect Express, test mode): `GET` its state, `POST` to
+ * The seller's payout account (Stripe Connect Express): `GET` its state, `POST` to
  * create it and get the hosted onboarding page, `POST .../link` for a fresh page, and "this wasn't me"
  * for one change (`.../changes/{changeId}/report`, `.../withdraw`). Thin adapters:
  * the seller comes from the session, never from the request, and each use case does its work
