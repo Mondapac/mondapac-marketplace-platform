@@ -216,6 +216,47 @@ describe('subject keys (database integration)', () => {
       ).rejects.toMatchObject({ code: '23001' });
     });
 
+    it('takes the live keys of a prepared database over, once, and keeps what they sealed', async () => {
+      const store = new PrismaSubjectKeyStore(db.service, db.unitOfWork);
+      const subject = await committedSubject();
+      const destroyed = await committedSubject();
+      await db.unitOfWork.run(market, async () => ok(await service.destroyKey(market, destroyed)));
+      const sealed = await service.encrypt(market, subject, FIELD, 'JBSWY3DPEHPK3PXP');
+      if (!sealed.ok) throw new Error('not sealed');
+      const from = (await store.find(market, subject))!;
+      const to = { wrappedKey: 'kms1.x', wrappingKeyId: 'arn:test' };
+
+      expect((await store.live(market, 1000)).map((key) => key.subjectId)).toContain(subject);
+      expect((await store.live(market, 1000)).map((key) => key.subjectId)).not.toContain(destroyed);
+      expect(await store.live(market, 1)).toHaveLength(1);
+      const rewrap = (where: typeof market) =>
+        db.unitOfWork.run(where, async () => ok(await store.rewrap(where, from, to, clock.now())));
+      expect(await rewrap(other)).toEqual(ok(false));
+      expect(await rewrap(market)).toEqual(ok(true));
+      expect(await rewrap(market)).toEqual(ok(false));
+      expect(await rowOf(subject)).toMatchObject({
+        wrapped_key: 'kms1.x',
+        wrapping_key_id: 'arn:test',
+        rewrapped_at: new Date('2026-10-07T00:00:00.000Z'),
+      });
+
+      // Back again, as a second server key would: the same data key still opens the field.
+      const now = (await store.find(market, subject))!;
+      await db.unitOfWork.run(market, async () =>
+        ok(
+          await store.rewrap(
+            market,
+            now,
+            { wrappedKey: from.wrappedKey!, wrappingKeyId: from.wrappingKeyId },
+            clock.now(),
+          ),
+        ),
+      );
+      expect(await service.decrypt(market, subject, FIELD, sealed.value)).toEqual(
+        ok('JBSWY3DPEHPK3PXP'),
+      );
+    });
+
     it('refuses the application role a DELETE and an update of an identity column', async () => {
       const subject = await committedSubject();
 

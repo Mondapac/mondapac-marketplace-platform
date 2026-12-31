@@ -134,6 +134,7 @@ describe('mailTransportFor', () => {
           ...base,
           NODE_ENV: 'production',
           CLAMD_HOST: 'clamav',
+          STACK_SECRET: '0123456789abcdef'.repeat(4),
           // Production needs a Redis for the rate-limit counters, or the rollback switch (ADR-0054).
           RATE_LIMIT_STORE: 'postgres',
         }),

@@ -39,3 +39,25 @@ export interface SubjectKeyStore {
 
 /** Nest token of the {@link SubjectKeyStore}; provided by the persistence module. */
 export const SUBJECT_KEY_STORE = Symbol('SUBJECT_KEY_STORE');
+
+/**
+ * What taking over a database built elsewhere needs of the key table ({@link SubjectKeyAdoption});
+ * the same class implements it. Not part of {@link SubjectKeyStore}, so the service cannot rewrap.
+ */
+export interface SubjectKeyRewrapStore {
+  /** The keys of the Market that are not destroyed, at most `limit`, by subject. */
+  live(market: MarketContext, limit: number): Promise<readonly StoredSubjectKey[]>;
+  /**
+   * Replaces the wrapped form of one key, in the caller's open read-write unit. False when the row
+   * is no longer as `from` says (destroyed, or wrapped again meanwhile): nothing was written.
+   */
+  rewrap(
+    market: MarketContext,
+    from: StoredSubjectKey,
+    to: { readonly wrappedKey: string; readonly wrappingKeyId: string },
+    at: Temporal.Instant,
+  ): Promise<boolean>;
+}
+
+/** Nest token of the {@link SubjectKeyRewrapStore}; bound by the subject-keys module, not exported. */
+export const SUBJECT_KEY_REWRAP_STORE = Symbol('SUBJECT_KEY_REWRAP_STORE');

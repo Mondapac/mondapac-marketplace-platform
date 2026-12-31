@@ -10,7 +10,7 @@ import {
   CREDIT_CONFIRMATION_REPOSITORY,
   type CreditConfirmationRepository,
 } from '../../application/ports/credit-confirmation.repository';
-import { localThrottleSecret } from '../sessions/hmac-throttle-keys';
+import { identityThrottleSecret } from '../sessions/hmac-throttle-keys';
 import { HmacCreditConfirmationCodes } from './hmac-credit-confirmation-codes';
 import { PrismaCreditConfirmationRepository } from './prisma-credit-confirmation.repository';
 
@@ -26,6 +26,6 @@ export const creditConfirmationProviders: Provider[] = [
     provide: CREDIT_CONFIRMATION_CODES,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): CreditConfirmationCodes =>
-      new HmacCreditConfirmationCodes(localThrottleSecret(config)),
+      new HmacCreditConfirmationCodes(identityThrottleSecret(config)),
   },
 ];
