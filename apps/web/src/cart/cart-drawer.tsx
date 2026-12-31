@@ -91,7 +91,7 @@ export function CartDrawer() {
                 return (
                   <section className="dg" key={seller.id} aria-labelledby={`drawer-${seller.id}`}>
                     <div className="dgh">
-                      <SellerLogo logo={seller.logo} />
+                      <SellerLogo logo={seller.logo} image={seller.logoImage} />
                       <div>
                         <b id={`drawer-${seller.id}`}>{seller.name}</b>
                       </div>

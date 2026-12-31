@@ -5,6 +5,19 @@ import type { SellerMinimum } from '../../domain/cart-evaluator';
 export type UnavailableReason =
   'offer-unavailable' | 'seller-not-eligible' | 'no-valid-price' | 'out-of-stock';
 
+/** A store's current logo: the picture's id and its pixels at the large size, never a URL. */
+export interface StoreLogo {
+  readonly id: string;
+  readonly width: number;
+  readonly height: number;
+}
+
+/** What the cart shows of a published store beside its name. `logo` is null when it has none. */
+export interface PublicStore {
+  readonly slug: string;
+  readonly logo: StoreLogo | null;
+}
+
 /**
  * What the other modules say about one sell unit right now (cart design 3.2, 6.2). Composed at
  * read time, never stored. `check-unavailable`: a facade failed, so the line is not buyable
@@ -104,14 +117,15 @@ export interface LineFactsSource {
   ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
 
   /**
-   * The public store address (slug) of each seller, from `sellers.publishedStoreSlugs`: only a
-   * seller whose store page is published has one, so a link never points at a missing page. A
-   * seller that has none, or a failed call, is absent. Never throws.
+   * The public store address (slug) and current logo of each seller, from
+   * `sellers.publishedStoreCards`: only a seller whose store page is published has one, so a link
+   * never points at a missing page. A seller that has none, or a failed call, is absent; when only
+   * the logos cannot be read, the addresses still come, without a logo. Never throws.
    */
-  storeSlugs(
+  publicStores(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
-  ): Promise<ReadonlyMap<Id<'Seller'>, string>>;
+  ): Promise<ReadonlyMap<Id<'Seller'>, PublicStore>>;
 }
 
 export const LINE_FACTS_SOURCE = Symbol('LINE_FACTS_SOURCE');

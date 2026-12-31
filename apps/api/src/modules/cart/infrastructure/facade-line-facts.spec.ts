@@ -424,4 +424,52 @@ describe.each([
       expect((await withSummaries(answer).sellerNames(context, [SELLER])).size).toBe(0);
     });
   });
+
+  describe('publicStores', () => {
+    const OTHER = id<'Seller'>(6);
+    const logo = { id: 'logo-1', width: 512, height: 512 };
+    const down = () => Promise.reject(new Error('down'));
+    const refused = () => Promise.resolve(err({ code: 'sellers.unavailable' } as never));
+    const withStores = (cards: () => Promise<unknown>, slugs: () => Promise<unknown> = down) =>
+      new FacadeLineFacts(
+        {} as CatalogFacade,
+        { publishedStoreCards: cards, publishedStoreSlugs: slugs } as unknown as SellersFacade,
+        {} as PricingFacade,
+        {} as InventoryFacade,
+        markets,
+      );
+
+    it('answers the address and the logo ref only, null for a store without a logo', async () => {
+      const stores = await withStores(() =>
+        Promise.resolve(
+          ok(
+            new Map([
+              [SELLER, { slug: 'halal-corner', name: 'Halal Corner', logo: { ...logo, key: 'x' } }],
+              [OTHER, { slug: 'corner-two', name: 'Corner Two', logo: null }],
+            ]),
+          ),
+        ),
+      ).publicStores(context, [SELLER, OTHER, SELLER]);
+
+      expect([...stores]).toEqual([
+        [SELLER, { slug: 'halal-corner', logo }],
+        [OTHER, { slug: 'corner-two', logo: null }],
+      ]);
+    });
+
+    it.each([
+      ['refused', refused],
+      ['thrown', down],
+    ])('loses only the logo when the logo read is %s', async (_name, cards) => {
+      const stores = await withStores(cards, () =>
+        Promise.resolve(ok(new Map([[SELLER, 'halal-corner']]))),
+      ).publicStores(context, [SELLER]);
+
+      expect([...stores]).toEqual([[SELLER, { slug: 'halal-corner', logo: null }]]);
+    });
+
+    it('answers no store when both reads fail', async () => {
+      expect((await withStores(down, refused).publicStores(context, [SELLER])).size).toBe(0);
+    });
+  });
 });
