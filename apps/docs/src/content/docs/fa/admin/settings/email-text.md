@@ -6,7 +6,7 @@ offByDefault:
   switch: متن‌های ویرایش‌شدهٔ ایمیل‌ها (Edited texts of the emails)
   where: notifications.mailTexts.editing در config/markets/AU.json
   before:
-    - API، workerها و پنل مدیریت این نسخه همه‌جا در حال اجرا باشند
+    - API و همهٔ workerها و پنل مدیریت این نسخه همه‌جا در حال اجرا باشند
     - مدیرانی که منتشر می‌کنند مجوز آن را داشته باشند، که در آغاز هیچ نقشی جز مدیر پلتفرم ندارد
     - کل مسیر یک بار روی سامانهٔ staging آزمایش شده باشد، با لوگو در پیش‌نمایش
 ---

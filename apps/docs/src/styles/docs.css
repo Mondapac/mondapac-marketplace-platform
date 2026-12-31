@@ -66,7 +66,9 @@
   direction: rtl;
 }
 /* A code or an English name in brackets stays on one line. */
-bdi {
+bdi,
+.sl-markdown-content td code.mp-short,
+code.mp-short {
   white-space: nowrap;
 }
 /* The search places its icon, its clear button and its field for left to right only. */
@@ -283,6 +285,10 @@ header.header > div:first-child {
   min-width: 8rem;
 }
 @container (max-width: 40rem) {
+  /* Persian names have more and longer words than the English ones. */
+  [dir='rtl'] .sl-markdown-content .mp-table-plain td:first-child {
+    min-width: 6.5rem;
+  }
   .sl-markdown-content :is(.mp-table-wide, .mp-table-names),
   .sl-markdown-content :is(.mp-table-wide, .mp-table-names) :is(tbody, tr, td) {
     display: block;

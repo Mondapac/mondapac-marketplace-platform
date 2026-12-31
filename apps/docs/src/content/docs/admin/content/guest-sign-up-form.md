@@ -1,7 +1,7 @@
 ---
 title: Guest sign-up form
 description: Invite guests to make an account with a popup, with or without the first-order discount.
-reviewed: 2026-12-26
+reviewed: 2026-12-31
 offByDefault:
   switch: Guest sign-up forms, and the first-order discount in them
   where: the topics Sign-up forms for guests and Discounts Mondapac pays in Settings, Adviser answers
@@ -17,7 +17,7 @@ sources:
 
 A guest sign-up form is a popup in which a guest makes an account with an email address and a code. You write the words above the form. The form itself belongs to the site. You can promise the first-order discount in it.
 
-- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **Popups**, then make a new popup and choose **Guest sign-up**.
+- <i class="i-layout"></i> **Where:** in the menu of the admin panel, open **CMS**, then **Popups**, then make a new popup and choose **Guest sign-up**.
 - <i class="i-users"></i> **Who can use it:** admins who may edit popups. Another admin, who may approve popups, makes it live.
 
 ## Make a form

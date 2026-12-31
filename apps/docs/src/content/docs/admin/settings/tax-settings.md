@@ -1,7 +1,7 @@
 ---
 title: Tax settings and Mondapac's GST registration
 description: See what tax still needs before real sales, and record from which day Mondapac is registered for GST.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/settings/tax
 sources:
@@ -80,7 +80,7 @@ Change a setting and select **Save changes**. The yearly sales at which a seller
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "The status before or after it says the same" | Two days in a row cannot say the same | Choose the other status, or correct the one that is there |
+| "The status before or after it says the same" | Two statuses in a row cannot say the same | Choose the other status, or correct the one that is there |
 | "Choose a day after the first day of the status before it" | A correction must stay between the days beside it | Choose a later day, or correct the earlier status first |
 | "A change is prepared already" | Another admin prepared one | Record it or discard it first |
 | "Tax is not available right now" | The orders could not be counted, or tax could not be read. Nothing was saved | Try again shortly |

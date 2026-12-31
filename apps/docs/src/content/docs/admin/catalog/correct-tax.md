@@ -1,7 +1,7 @@
 ---
 title: Correct the tax of products
 description: Give one product, or many at once, the right tax category, and tell the sellers.
-reviewed: 2026-12-26
+reviewed: 2026-12-31
 sources:
   - apps/admin/messages/en.json#catalog.products.correct-tax
   - apps/admin/src/catalog/products-correct-tax-dialog.tsx
@@ -13,7 +13,7 @@ The tax category of a product decides the GST on it. When a seller's product has
 - <i class="i-package"></i> **Where:** in the menu of the admin panel, under **Catalogue**, select **Products**.
 - <i class="i-users"></i> **Who can use it:** Platform Administrators, and admins with a role that has **Override** under **Tax category**. You also need two-step verification.
 
-To let another admin do it, a Platform Administrator opens **Settings**, then **Roles & permissions**, and selects **New role** or edits a custom role. Under **Tax category**, tick **Override**. The default roles from Mondapac do not have it and cannot be changed.
+To let another admin do it, a Platform Administrator opens **Settings**, then **Roles & permissions**, and selects **New role** or edits a custom role. Under **Tax category**, tick **Override**. The other default roles from Mondapac do not have it and cannot be changed.
 
 ## Correct one product or many
 

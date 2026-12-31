@@ -1,12 +1,12 @@
 ---
 title: Promotion rules
 description: Turn promotions on for a Market, set the first-order discount and free delivery, and change the limits for discounts, rewards and coupons.
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 covers:
   - admin:/settings/promotions
 offByDefault:
   switch: The first-order discount and free delivery that Mondapac pays for
-  where: promotions.gstRulingConfirmed in config/markets/AU.json
+  where: Settings, Adviser answers
   before:
     - The tax adviser has confirmed how GST works on a discount that Mondapac pays for
     - The amounts on this page and the monthly budget were checked by the owner
