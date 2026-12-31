@@ -58,6 +58,8 @@ const check = (over: Partial<Check> = {}): Check => ({
   needed: aud('0'),
   waiting: aud('0'),
   waitingCount: 0,
+  missing: null,
+  aboveLimit: null,
   ...over,
 });
 const queue = (key: string, level: string, count: number, oldestAt: string, overdue = 0) => ({

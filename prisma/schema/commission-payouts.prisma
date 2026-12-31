@@ -900,6 +900,12 @@ model CommissionPayoutsPayoutFundingCheck {
   neededMinor         BigInt    @map("needed_minor")
   waitingMinor        BigInt    @map("waiting_minor")
   waitingCount        Int       @map("waiting_count")
+  /// What must be added before all that wait can go; null when nothing waits or it is not known.
+  missingMinor        BigInt?   @map("missing_minor")
+  /// The transfer permitted above the limit that has waited longest, and how many such wait.
+  aboveLimitPayoutId  String?   @map("above_limit_payout_id") @db.Uuid
+  aboveLimitMinor     BigInt?   @map("above_limit_minor")
+  aboveLimitCount     Int       @default(0) @map("above_limit_count")
   /// When Stripe last refused a transfer for lack of balance: the runs after it pause.
   refusedAt           DateTime? @map("refused_at") @db.Timestamptz(6)
   shortAlertedAt      DateTime? @map("short_alerted_at") @db.Timestamptz(6)

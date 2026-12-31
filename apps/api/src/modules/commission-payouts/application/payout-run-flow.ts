@@ -910,7 +910,7 @@ async function revalidateOne(
     await sendFromRun(deps, context, outcome.value, funding, tally, now);
   }
   if (outcome.value.state === 'approved') {
-    if (inDoubtSince === null) funding.wait(payout.transfer, limit);
+    if (inDoubtSince === null) funding.wait(payout.transfer, limit, payout.id);
     else {
       const { sellerId } = payout;
       await alertInDoubt(deps, context, sellerId, inDoubtSince, now, RUN_INTERVAL, tally);

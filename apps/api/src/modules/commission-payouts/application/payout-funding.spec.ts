@@ -354,7 +354,42 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     await nextRun();
     expect(sentTo()).toEqual([seller(2)]);
     expect(states(1)).toEqual(['approved']);
-    expect(check()).toMatchObject({ outcome: 'short', waitingMinor: 600_000n, waitingCount: 1 });
+    // The 80,000 that is left does not pay it: 520,000 must be added.
+    expect(check()).toMatchObject({
+      outcome: 'short',
+      waitingMinor: 600_000n,
+      waitingCount: 1,
+      missingMinor: 520_000n,
+      aboveLimit: { payoutId: part.id, amountMinor: 600_000n, count: 1 },
+    });
+
+    // A smaller one that waits too: the amount covers both.
+    await addSeller(3, 90_000n);
+    has(80_000n);
+    await nextRun();
+    expect(check()).toMatchObject({ waitingCount: 2, missingMinor: 610_000n });
+    has(80_000n + 610_000n);
+    await nextRun();
+    expect(states(1)).toEqual(['instructed']);
+    expect(states(3)).toEqual(['instructed']);
+    expect(check()).toMatchObject({ outcome: 'enough', missingMinor: null, aboveLimit: null });
+  });
+
+  it('names the transfer above the limit, but no amount to add, while the balance is unread', async () => {
+    await addSeller(1, 600_000n, 'MANUAL');
+    await run();
+    const part = made(1)[0]!;
+    await payouts.change(market, part, {
+      ...must(approve(part, part.transfer, ADMIN, clock.now())),
+      aboveLimitReason: 'order-checked',
+    });
+    payments.balance = 'unavailable';
+    await nextRun();
+    expect(check()).toMatchObject({
+      outcome: 'unreadable',
+      missingMinor: null,
+      aboveLimit: { payoutId: part.id, count: 1 },
+    });
   });
 
   it('takes off what is being sent and has no answer yet', async () => {

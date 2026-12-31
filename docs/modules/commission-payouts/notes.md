@@ -184,7 +184,8 @@ Design: `docs/design/domain/commission-payouts.md` 4.15. Code: `application/payo
 - Deploy every API node and worker before the admin panel. A worker of the old version sends without
   the check; Stripe's refusal is then the guard, as before.
 - A payout that waits for money gives the seller no reason, only "planned".
-- Before live payouts open: `FE-20261227-funding-notice-names-above-limit`.
+- The notice names a transfer permitted above the limit that waits and what must be added (2026-12-31, migration 20261225197700):
+  smaller payouts pass it for as long as money is short. Deploy the workers first, else the amounts stay empty.
 
 ## The history of a payout, and when an approval ends (accounting 1.6, 2026-12-27)
 

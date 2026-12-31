@@ -23339,6 +23339,11 @@
 "admin-panel.wallet.list.reject-reason.duplicate":["02cdaabfca80","تکراری"],
 "admin-panel.wallet.list.view.decided":["30ba702eee51","تصمیم‌گیری‌شده"],
 "admin-panel.wallet.settlements.reject-reason.duplicate":["02cdaabfca80","تکراری"]
+}},
+{"model":"claude-opus-5-6","run":"before-live-payouts-2026-12-31",
+"texts":{
+"556f71d7a623":"برای این‌که همه بتوانند بروند، دست‌کم {missing} دیگر باید در Stripe آزاد باشد.",
+"8499a539c271":"{count, plural, one {یک پرداخت که بالاتر از سقف هر انتقال تأیید کرده‌اید منتظر است: <link>{ref}</link>، {amount}.} other {# پرداخت که بالاتر از سقف هر انتقال تأیید کرده‌اید منتظرند. اولی <link>{ref}</link> است، {amount}.}} تا وقتی پول کم است، پرداخت‌های کوچک‌تر می‌توانند پیش از آن بروند. برای این‌که حتماً فرستاده شود، به ماندهٔ Stripe پول اضافه کنید."
 }}],
 "doubts":{
 "0028ca932022":["claim"],

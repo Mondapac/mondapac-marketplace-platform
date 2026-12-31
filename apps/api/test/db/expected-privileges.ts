@@ -1061,8 +1061,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     'commission_payouts.payout_funding_checks': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
+        'above_limit_count',
+        'above_limit_minor',
+        'above_limit_payout_id',
         'available_minor',
         'checked_at',
+        'missing_minor',
         'needed_minor',
         'outcome',
         'pending_minor',

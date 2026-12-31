@@ -48,6 +48,14 @@ export interface PayoutFunding {
     readonly needed: PayoutMoney;
     readonly waiting: PayoutMoney;
     readonly waitingCount: number;
+    /** What must be added before all that wait can go; null when it is not known. */
+    readonly missing: PayoutMoney | null;
+    /** Approved above the limit per transfer and waiting: the first of them, and how many. */
+    readonly aboveLimit: {
+      readonly payoutId: string;
+      readonly amount: PayoutMoney;
+      readonly count: number;
+    } | null;
   } | null;
 }
 

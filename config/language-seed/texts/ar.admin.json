@@ -23321,6 +23321,11 @@
 "admin-panel.wallet.list.view.decided":["30ba702eee51","تم البت فيها"],
 "admin-panel.wallet.settlements.reject-reason.duplicate":["02cdaabfca80","مكرر"],
 "admin-panel.work-queue.page.col.due":["9071738f1459","موعد الاستحقاق"]
+}},
+{"model":"claude-opus-5-6","run":"before-live-payouts-2026-12-31",
+"texts":{
+"556f71d7a623":"يجب أن يتوفر في Stripe ما لا يقل عن {missing} إضافية قبل أن يمكن إرسالها كلها.",
+"8499a539c271":"{count, plural, zero {# دفعة وافقت عليها فوق حد التحويل الواحد تنتظر. الأولى هي <link>{ref}</link>، {amount}.} one {دفعة وافقت عليها فوق حد التحويل الواحد تنتظر: <link>{ref}</link>، {amount}.} two {دفعتان وافقت عليهما فوق حد التحويل الواحد تنتظران. الأولى هي <link>{ref}</link>، {amount}.} few {# دفعات وافقت عليها فوق حد التحويل الواحد تنتظر. الأولى هي <link>{ref}</link>، {amount}.} many {# دفعة وافقت عليها فوق حد التحويل الواحد تنتظر. الأولى هي <link>{ref}</link>، {amount}.} other {# دفعة وافقت عليها فوق حد التحويل الواحد تنتظر. الأولى هي <link>{ref}</link>، {amount}.}} يمكن أن تُرسل الدفعات الأصغر قبلها ما دام المال قليلاً. للتأكد من إرسالها، أضف مالاً إلى رصيد Stripe."
 }}],
 "doubts":{
 "0028ca932022":["claim"],
