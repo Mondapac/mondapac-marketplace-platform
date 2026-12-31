@@ -8,6 +8,7 @@ import { forgetPendingLink, pendingLink, takePendingLink } from '../campaign-lin
 import { isPagePreviewPath } from '../page-preview/frame-origins.ts';
 import { isPopupPreviewPath } from '../popup/preview-path.ts';
 import { mustAsk, type Consent } from './consent.ts';
+import { CookieIcon } from './cookie-icon.tsx';
 import { saveConsent } from './save-consent.ts';
 
 /** What Accept agrees to depends on the Market; each text says all of it. */
@@ -78,28 +79,31 @@ export function ConsentBar({
   const text = TEXTS[`${analyticsAvailable}-${campaignsAvailable}`];
   return (
     <section className="consent" aria-labelledby="consent-title">
-      <div className="consent-text">
-        <h2 id="consent-title">{t('title')}</h2>
-        <p className="consent-long">
-          {t(text.long)}
-          {googleAvailable ? <> {t('google')}</> : null}
-        </p>
-        <p className="consent-short">
-          {t.rich(text.short, {
-            // The link stays last.
-            settings: (chunks) => (
-              <>
-                {googleAvailable ? <>{t('google-short')} </> : null}
-                <Link href="/cookies">{chunks}</Link>
-              </>
-            ),
-          })}
-        </p>
-        {failed ? (
-          <p className="consent-error" role="alert">
-            {t('error')}
+      <div className="consent-lead">
+        <CookieIcon />
+        <div className="consent-text">
+          <h2 id="consent-title">{t('title')}</h2>
+          <p className="consent-long">
+            {t(text.long)}
+            {googleAvailable ? <> {t('google')}</> : null}
           </p>
-        ) : null}
+          <p className="consent-short">
+            {t.rich(text.short, {
+              // The link stays last.
+              settings: (chunks) => (
+                <>
+                  {googleAvailable ? <>{t('google-short')} </> : null}
+                  <Link href="/cookies">{chunks}</Link>
+                </>
+              ),
+            })}
+          </p>
+          {failed ? (
+            <p className="consent-error" role="alert">
+              {t('error')}
+            </p>
+          ) : null}
+        </div>
       </div>
       <div className="consent-actions">
         <button className="btn" type="button" disabled={pending} onClick={() => choose(true)}>

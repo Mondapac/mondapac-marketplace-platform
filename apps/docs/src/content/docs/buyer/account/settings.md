@@ -1,7 +1,7 @@
 ---
 title: Settings and privacy
 description: Change your name and password, choose which emails you get, and decide which cookies we may use.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 3
 covers:
@@ -58,7 +58,7 @@ Every marketing email also has a link to unsubscribe. Open it and select **Unsub
 
 ## Choose which cookies we use
 
-On your first visit a bar asks for your choice: **Accept all**, **Necessary only** or **Cookie settings**. The shop works with every choice. We keep it for one year.
+On your first visit a bar with a small cookie picture asks for your choice: **Accept all**, **Necessary only** or **Cookie settings**. The shop works with every choice. We keep it for one year.
 
 | Kind | What it does |
 | --- | --- |
