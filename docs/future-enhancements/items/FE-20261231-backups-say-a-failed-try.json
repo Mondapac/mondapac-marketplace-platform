@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-backups-say-a-failed-try",
+  "area": "admin",
+  "title": "Backups page: say when the last nightly backup failed",
+  "desc": "After a failed nightly backup the page may still say All is well: the last good backup is younger than 30 hours and the next try comes after half an hour. The failure is in the log below. Decide if the card should say 'The last try failed. It is tried again.'",
+  "src": "PR 2743, UI review",
+  "date": "2026-12-31",
+  "trig": "Before the first real start with backups switched on",
+  "prio": "پایین",
+  "status": "موکول"
+}

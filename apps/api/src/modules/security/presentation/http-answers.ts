@@ -9,6 +9,7 @@ import { ACCESS_DENIED_STATUS } from '../../../platform/authz';
 export const SECURITY_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'security.alert-not-found': 404,
+  'security.backup-run-not-found': 404,
   'security.audit-entry-not-found': 404,
   'security.conflict': 409,
   'security.alert-state': 409,
