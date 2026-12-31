@@ -411,7 +411,10 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
     it('goes on past one day that is always silent', async () => {
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
       for (const check of STRIPE_CHECKS) source.answer(check, silent, startOf(1));
-      expect(must(await pass())).toMatchObject({ daysCompared: DAYS_BACK - 1, checksNotRun: STRIPE_CHECKS.length });
+      expect(must(await pass())).toMatchObject({
+        daysCompared: DAYS_BACK - 1,
+        checksNotRun: STRIPE_CHECKS.length,
+      });
     });
 
     it.each(['no-key', 'live-mode'] as const)('stops at the first day with %s', async (reason) => {
@@ -439,7 +442,10 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       const silent = { state: 'not-run', reason: 'provider-unavailable' } as const;
       for (const check of STRIPE_CHECKS) source.answer(check, silent);
       for (let hours = 0; hours < 3; hours += 1) {
-        expect(must(await pass())).toMatchObject({ daysCompared: 0, checksNotRun: 2 * STRIPE_CHECKS.length });
+        expect(must(await pass())).toMatchObject({
+          daysCompared: 0,
+          checksNotRun: 2 * STRIPE_CHECKS.length,
+        });
         clock.advance(HOUR);
       }
       expect(source.asked).toHaveLength(6);

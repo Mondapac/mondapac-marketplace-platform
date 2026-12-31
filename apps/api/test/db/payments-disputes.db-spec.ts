@@ -116,7 +116,9 @@ describe.each(TEST_MARKETS)('dispute store in market %s (database)', (code) => {
 
   it('names each dispute whose money moved in a window once, in pages, in its own Market', async () => {
     // A window nobody else writes into.
-    const from = T0.add({ hours: 24 * (4000 + (process.pid % 1000) * 4 + (code === 'AU' ? 0 : 2)) });
+    const from = T0.add({
+      hours: 24 * (4000 + (process.pid % 1000) * 4 + (code === 'AU' ? 0 : 2)),
+    });
     const to = from.add({ hours: 24 });
     const at = (hours: number) => from.add({ hours });
     const moved = (withdrawn: Temporal.Instant, reinstated: Temporal.Instant | null) =>

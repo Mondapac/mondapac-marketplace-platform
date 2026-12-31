@@ -12,7 +12,21 @@ const failed: EventRow = {
   nextTryAt: null,
   finishedAt: '2026-12-27T00:41:00Z',
   runAgain: false,
+  reviewedAt: null,
   actions: ['open', 'rerun'],
+};
+
+const refused: EventRow = {
+  ...failed,
+  eventId: 'evt_1Qx1ZaLkdIwHu7ixT5bNc9kR',
+  type: 'payment_intent.succeeded',
+  objectId: 'pi_3Qx1ZbLkdIwHu7ix1mWrQe7L',
+  state: 'refused',
+  outcome: 'rejected',
+  receivedAt: '2026-12-26T18:02:00Z',
+  tries: 1,
+  finishedAt: '2026-12-26T18:02:00Z',
+  actions: ['open', 'review'],
 };
 
 export const events: readonly EventRow[] = [
@@ -48,6 +62,7 @@ export const events: readonly EventRow[] = [
     objectId: 'tr_1Qu5XrLkdIwHu7ixB8kSm3wZ',
     receivedAt: '2026-12-22T11:52:00Z',
   },
+  refused,
 ];
 
 export const detail: EventDetail = {
@@ -60,4 +75,20 @@ export const detail: EventDetail = {
       requestedByName: 'Sara Ahmadi',
     },
   ],
+  review: null,
+};
+
+export const refusedDetail: EventDetail = { ...refused, reruns: [], review: null };
+
+export const reviewedDetail: EventDetail = {
+  ...refused,
+  actions: ['open'],
+  reviewedAt: '2026-12-27T00:10:00Z',
+  reruns: [],
+  review: {
+    reviewedAt: '2026-12-27T00:10:00Z',
+    reviewedBy: '01990000-0000-7000-8000-000000000001',
+    reviewedByName: 'Sara Ahmadi',
+    note: 'The money was taken, but the order is not ours any more. Gave all of it back in the Stripe Dashboard.',
+  },
 };
