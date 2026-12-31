@@ -14,6 +14,9 @@ export const ADMIN_RESET_SECOND_FACTOR_STEP_UP = 'identity.admin-team.reset-seco
 /** Creating, editing or deleting a platform role (`Create/Edit/DeletePlatformRole`). */
 export const PLATFORM_ROLES_CHANGE_STEP_UP = 'identity.platform-roles.change';
 
+/** Opening a seller's panel (`POST .../sellers/:id/panel`, `OpenSellerPanel`); subject: the seller. */
+export const SELLER_PANEL_OPEN_STEP_UP = 'identity.seller-panel.open';
+
 /**
  * The step-up actions identity owns (seller OTP policy proposal, 2026-10-16). Other modules
  * declare their own the same way and register them in their module file. `locked` rows are the
@@ -38,6 +41,13 @@ export const IDENTITY_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     defaultRequired: true,
     locked: true,
     audience: 'admin',
+  },
+  {
+    key: SELLER_PANEL_OPEN_STEP_UP,
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
   },
   { key: PLATFORM_ROLES_CHANGE_STEP_UP, defaultRequired: true, locked: true, audience: 'admin' },
 ];

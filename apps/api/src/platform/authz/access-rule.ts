@@ -48,12 +48,23 @@ export type AccessRuleKind = AccessRule['kind'];
 export type WhenSellerNotApproved = 'deny' | 'allow';
 
 /**
+ * What an admin inside a seller's panel may do ("Login as Seller", SEL-08, ADR-0088): only what a
+ * use case opens by name. Left out, the use case is closed to them.
+ */
+export type WhenActingAs = 'allow' | 'deny';
+
+/**
  * The static declaration of a use case (identity design 5.2): readable without running
  * anything, held as an own property `access` of the concrete class (HF4).
  *
  * `whenSellerNotApproved` is required, with no default, on an `own-resources` rule and on a
  * `permissions` rule whose keys are of seller scope; it is refused on `anonymous`, `system` and
  * `agent-self` (an agent is not seller-side).
+ *
+ * `whenActingAs` is optional and its absence means `deny`: a "Login as Seller" session is view
+ * only, so only a read says `allow`, and under a `permissions` rule every key must also be
+ * declared `readableWhenActingAs`. The CI check holds the list of the use cases that say it.
+ *
  * The seller scope of a key is known to the CI check (from the modules' `contracts/`) and, from
  * slice 8a, to the permission registry.
  */
@@ -62,6 +73,7 @@ export interface AccessDeclaration {
   readonly name: string;
   readonly rule: AccessRule;
   readonly whenSellerNotApproved?: WhenSellerNotApproved;
+  readonly whenActingAs?: WhenActingAs;
 }
 
 /** `<module>.<use-case>`: the module's folder name, then the use case's file stem. */
@@ -81,9 +93,11 @@ export type DeclarationProblem =
   | 'key-duplicate'
   | 'seller-state-missing'
   | 'seller-state-invalid'
-  | 'seller-state-not-applicable';
+  | 'seller-state-not-applicable'
+  | 'acting-as-invalid'
+  | 'acting-as-not-applicable';
 
-const DECLARATION_FIELDS = new Set(['name', 'rule', 'whenSellerNotApproved']);
+const DECLARATION_FIELDS = new Set(['name', 'rule', 'whenSellerNotApproved', 'whenActingAs']);
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -130,6 +144,13 @@ export function checkAccessDeclaration(
     'whenSellerNotApproved' in value
   ) {
     return err({ code: 'seller-state-not-applicable' });
+  }
+  const actingAs = value.whenActingAs;
+  if (actingAs !== undefined && actingAs !== 'deny' && actingAs !== 'allow') {
+    return err({ code: 'acting-as-invalid' });
+  }
+  if (kind !== 'own-resources' && kind !== 'permissions' && 'whenActingAs' in value) {
+    return err({ code: 'acting-as-not-applicable' });
   }
   if (kind === 'own-resources' && sellerState === undefined) {
     return err({ code: 'seller-state-missing' });

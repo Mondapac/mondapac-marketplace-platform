@@ -32,6 +32,7 @@ export class CountSellerPayoutHolds extends UseCase<
     name: 'commission-payouts.count-seller-payout-holds',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

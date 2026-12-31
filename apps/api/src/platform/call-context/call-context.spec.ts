@@ -2,8 +2,15 @@ import { Controller, HttpException, Logger } from '@nestjs/common';
 import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { err, ok, parseId, POPULATIONS } from '@mondapac/shared-kernel';
-import type { AuthenticatedActor, Id, MarketContext, Population } from '@mondapac/shared-kernel';
+import type {
+  AuthenticatedActor,
+  CallContext,
+  Id,
+  MarketContext,
+  Population,
+} from '@mondapac/shared-kernel';
 import {
+  testActingAsActor,
   testAuthenticatedActor,
   testCallContext,
   testMarketContext,
@@ -14,7 +21,12 @@ import {
   TEST_MARKET_IDS,
   TEST_MARKETS,
 } from '../../../test/support/test-config';
-import type { AuthenticateOptions, Authenticator, SessionCredential } from '../authz/authenticator';
+import type {
+  ActingViewRequest,
+  AuthenticateOptions,
+  Authenticator,
+  SessionCredential,
+} from '../authz/authenticator';
 import { loadMarketConfigs } from '../market-config/market-config';
 import { MarketRegistry } from '../market-config/market-registry';
 import { attachMarketContext } from '../market-context/attached-market-context';
@@ -26,7 +38,12 @@ import { BACKGROUND_POLL_HEADER, MayPollInBackground } from './background-poll';
 import { callContextOf, MissingCorrelationIdError } from './call-context.decorator';
 import { csrfTokenFor, ORIGIN_HEADERS_REQUIRED } from './csrf';
 import { actorOf, attachActor, MissingActorError } from './request-actor';
-import { ReadsSession, RoutePopulation } from './route-population.decorator';
+import {
+  OPEN_TO_ACTING_AS,
+  READS_SESSION,
+  ReadsSession,
+  RoutePopulation,
+} from './route-population.decorator';
 import { sessionCsrfTokenOf } from './session-csrf-token';
 
 // platform-foundations 5.2 rules 1 and 4; identity design 6.2 to 6.4 (slice 2): the actor and
@@ -152,10 +169,18 @@ const actorOfPopulation = (market: MarketContext, population: Population): Authe
   });
 
 class FakeAuthenticator implements Authenticator {
+  readonly views: ActingViewRequest[] = [];
+  viewFails = false;
   readonly calls: SessionCredential[] = [];
   readonly background: boolean[] = [];
   answer: Population | 'rejected' | 'throws' | AuthenticatedActor = 'customer';
   constructor(private readonly market: MarketContext) {}
+
+  recordActingView(_context: CallContext, request: ActingViewRequest): Promise<void> {
+    if (this.viewFails) return Promise.reject(new Error('audit down'));
+    this.views.push(request);
+    return Promise.resolve();
+  }
 
   authenticate(
     _market: MarketContext,
@@ -226,6 +251,50 @@ describe.each(TEST_MARKETS)('the actor and CallContext of a request in %s', (cod
     warnings = jest.spyOn(Logger.prototype, 'warn').mockImplementation(() => undefined);
   });
   afterEach(() => warnings.mockRestore());
+
+  describe('an admin inside a seller panel (SEL-08, ADR-0088)', () => {
+    const ask = (method: string, context: (request: object) => ExecutionContext) => {
+      authenticator.answer = testActingAsActor(market, actorOfPopulation(market, 'seller'));
+      const req = request({
+        method,
+        headers: {
+          cookie: cookieOf('seller'),
+          origin: originOf('seller'),
+          'sec-fetch-site': 'same-origin',
+          'x-csrf-token': csrfTokenFor(TOKEN),
+        },
+      });
+      return { req, answer: panelGuard.canActivate(context(req)) };
+    };
+    const sessionRoute = (req: object) => httpContext(req, 'sessionRoute', CONTROLLER_OF.seller);
+
+    it('puts a read in the audit log before the route runs', async () => {
+      const { req, answer } = ask('GET', sessionRoute);
+      await expect(answer).resolves.toBe(true);
+      expect(actorOf(req as never)).toBe(authenticator.answer);
+      expect(authenticator.views).toEqual([{ route: 'seller', recordId: null }]);
+    });
+
+    it('answers 503 when the read cannot be recorded', async () => {
+      authenticator.viewFails = true;
+      const refused = await refusal(ask('GET', sessionRoute).answer);
+      expect(refused).toMatchObject({ status: 503, body: { code: 'access.unavailable' } });
+    });
+
+    it.each(['POST', 'PUT', 'PATCH', 'DELETE'])('refuses every %s with 403', async (method) => {
+      const refused = await refusal(ask(method, sessionRoute).answer);
+      expect(refused).toMatchObject({ status: 403, body: { code: 'access.acting-as-refused' } });
+      expect(authenticator.views).toEqual([]);
+    });
+
+    it('lets the one marked route through', async () => {
+      const marked = () => undefined;
+      Reflect.defineMetadata(OPEN_TO_ACTING_AS, true, marked);
+      const open = (req: object) => ({ ...sessionRoute(req), getHandler: () => marked });
+      Reflect.defineMetadata(READS_SESSION, true, marked);
+      await expect(ask('POST', open as never).answer).resolves.toBe(true);
+    });
+  });
 
   it('logs a refusal with its reason and the correlation id, never the token', async () => {
     const req = request({ headers: { cookie: `${cookieName}=${TOKEN}; ${cookieName}=x` } });

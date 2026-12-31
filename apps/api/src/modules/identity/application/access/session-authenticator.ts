@@ -1,9 +1,16 @@
 import { Logger } from '@nestjs/common';
-import { err, ok, Temporal } from '@mondapac/shared-kernel';
-import type { AuthenticatedActor, Clock, MarketContext, Result } from '@mondapac/shared-kernel';
+import { err, isActingAsSeller, ok, parseId, Temporal } from '@mondapac/shared-kernel';
+import type {
+  AuthenticatedActor,
+  CallContext,
+  Clock,
+  MarketContext,
+  Result,
+} from '@mondapac/shared-kernel';
 import { authenticatedActor } from '@mondapac/shared-kernel/authenticated-actor';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import type {
+  ActingViewRequest,
   AuthenticateOptions,
   Authenticator,
   CredentialRejected,
@@ -16,8 +23,17 @@ import {
   lastSeenIsDue,
   LAST_SEEN_INTERVAL_SECONDS,
   sessionIsLive,
+  type Session,
   type SessionRevokedReason,
 } from '../../domain/session';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import { actingSessionIsLive } from '../../domain/acting-session';
+import { SellerPanelViewedAudit } from '../../domain/audit';
+import { actingSessionHolds } from '../acting/acting-session-holds';
+import { sellerPanelViewOf } from '../acting/seller-panel-views';
+import type { EffectiveKeyResolver } from './effective-keys';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
+import type { RoleGrantReader } from '../ports/role-grant-reader';
 import type { AccountRepository } from '../ports/account.repository';
 import type { SellerMembershipRepository } from '../ports/seller-team.repository';
 import type { SessionRepository } from '../ports/session.repository';
@@ -30,6 +46,11 @@ export interface SessionAuthenticatorDependencies {
   readonly sessions: SessionRepository;
   readonly tokens: SessionTokens;
   readonly clock: Clock;
+  /** SEL-08 (ADR-0088): what an acting session is checked against on every request. */
+  readonly acting: ActingSessionRepository;
+  readonly grants: RoleGrantReader;
+  readonly effectiveKeys: EffectiveKeyResolver;
+  readonly audit: AuditWriter;
 }
 
 /**
@@ -45,6 +66,11 @@ export interface SessionAuthenticatorDependencies {
  * not suspended (slice 5); an agent session's account must have its agent access `active`
  * (ADR-0045 decision 5). The actor carries the session's seller. Every
  * cause is the same `credential.rejected`; nothing is cached; the token is never logged.
+ *
+ * A token that is no session's may be an acting session's ("Login as Seller", SEL-08, ADR-0088):
+ * then the opening must be live and everything it stands on must still hold
+ * ({@link actingSessionHolds}), and the actor is of the seller population and that seller, with the
+ * real admin's account and `actingAs` set.
  *
  * The once-a-minute `lastSeenAt` write runs afterwards in its own short read-write unit; a
  * failure there is logged and does not refuse the request (the read already decided). A background
@@ -69,7 +95,9 @@ export class SessionAuthenticator implements Authenticator {
       async () => ok(await this.deps.sessions.findForAuthentication(market, tokenHash)),
       { readOnly: true },
     );
-    if (!found.ok || found.value === null) return err(REJECTED);
+    if (!found.ok) return err(REJECTED);
+    if (found.value === null)
+      return this.authenticateActing(market, credential, options, tokenHash);
     const {
       session,
       accountStatus,
@@ -107,26 +135,103 @@ export class SessionAuthenticator implements Authenticator {
       sessionId: session.id,
       sellerId: session.sellerId,
     });
-    if (options.background !== true && lastSeenIsDue(session, now)) {
-      try {
-        await this.deps.unitOfWork.run(market, async () => {
-          await this.deps.sessions.touch(
-            market,
-            session.id,
-            now,
-            now.subtract({ seconds: LAST_SEEN_INTERVAL_SECONDS }),
-          );
-          return ok(undefined);
-        });
-      } catch {
-        this.#logger.warn({
-          msg: 'identity.session.last-seen-not-written',
-          marketId: market.marketId,
-          sessionId: session.id,
-        });
-      }
-    }
+    await this.touch(market, this.deps.sessions, session, options, now);
     return ok(actor);
+  }
+
+  private async authenticateActing(
+    market: MarketContext,
+    credential: SessionCredential,
+    options: AuthenticateOptions,
+    tokenHash: Uint8Array,
+  ): Promise<Result<AuthenticatedActor, CredentialRejected>> {
+    if (credential.transport !== 'cookie') return err(REJECTED);
+    const now = this.deps.clock.now();
+    const read = await this.deps.unitOfWork.run(
+      market,
+      async () => {
+        const found = await this.deps.acting.findForAuthentication(market, tokenHash);
+        const holds =
+          found !== null &&
+          actingSessionIsLive(found.session, now) &&
+          (await actingSessionHolds(this.deps, market, found, now));
+        return ok(holds ? found.session : null);
+      },
+      { readOnly: true },
+    );
+    if (!read.ok || read.value === null) return err(REJECTED);
+    const session = read.value;
+    const { adminAccountId, sellerId, ownerAccountId } = session;
+    const actor = authenticatedActor(market, {
+      population: 'seller',
+      accountId: adminAccountId,
+      sessionId: session.id,
+      sellerId,
+      actingAs: { adminAccountId, sellerId, ownerAccountId },
+    });
+    await this.touch(market, this.deps.acting, session, options, now);
+    return ok(actor);
+  }
+
+  /**
+   * ADR-0088: the first time an acting admin asks for a page of the seller's panel, one
+   * `identity.seller-panel.viewed` row, in its own unit and before anything is answered. A failure
+   * throws, and the guard refuses the request.
+   */
+  async recordActingView(context: CallContext, request: ActingViewRequest): Promise<void> {
+    const { actor, market } = context;
+    if (!isActingAsSeller(actor)) return;
+    const view = sellerPanelViewOf(request.route);
+    if (view === null) return;
+    const record = request.recordId === null ? null : parseId(request.recordId);
+    const recordId = record?.ok === true ? record.value : null;
+    const { sellerId } = actor.actingAs;
+    const written = await this.deps.unitOfWork.run(market, async () => {
+      const first = await this.deps.acting.markViewed(
+        market,
+        actor.sessionId,
+        view,
+        recordId ?? sellerId,
+        this.deps.clock.now(),
+      );
+      if (first) {
+        await this.deps.audit.record(
+          context,
+          SellerPanelViewedAudit.entry(sellerId, {
+            after: { actingSessionId: actor.sessionId, view, recordId },
+          }),
+        );
+      }
+      return ok(undefined);
+    });
+    if (!written.ok) throw new Error('identity: the view of an acting session was not recorded');
+  }
+
+  private async touch(
+    market: MarketContext,
+    sessions: Pick<SessionRepository, 'touch'>,
+    session: Pick<Session, 'id' | 'lastSeenAt'>,
+    options: AuthenticateOptions,
+    now: Temporal.Instant,
+  ): Promise<void> {
+    if (options.background === true || !lastSeenIsDue(session, now)) return;
+    try {
+      await this.deps.unitOfWork.run(market, async () => {
+        await sessions.touch(
+          market,
+          session.id,
+          now,
+          now.subtract({ seconds: LAST_SEEN_INTERVAL_SECONDS }),
+        );
+        return ok(undefined);
+      });
+    } catch {
+      this.#logger.warn({
+        msg: 'identity.session.last-seen-not-written',
+        marketId: market.marketId,
+        sessionId: session.id,
+      });
+    }
   }
 }
 

@@ -34,7 +34,8 @@ interface AuditRow {
   readonly occurredAt: Date;
   readonly actorType: 'USER' | 'SYSTEM' | 'ANONYMOUS';
   readonly actorId: string | null;
-  readonly actingAsId: null;
+  /** The Seller Owner an admin acts as ("Login as Seller", ADR-0088); null for everyone else. */
+  readonly actingAsId: string | null;
   readonly action: string;
   readonly targetType: string;
   readonly targetId: string;
@@ -43,15 +44,22 @@ interface AuditRow {
   readonly correlationId: string;
 }
 
-/** PA W2: the actor columns come from the context only. */
-function actorColumns(actor: ActorContext): Pick<AuditRow, 'actorType' | 'actorId'> {
+/**
+ * PA W2: the actor columns come from the context only. In a seller's panel `actorId` stays the real
+ * admin, and `actingAsId` names the owner whose panel it is.
+ */
+function actorColumns(actor: ActorContext): Pick<AuditRow, 'actorType' | 'actorId' | 'actingAsId'> {
   switch (actor.kind) {
     case 'authenticated':
-      return { actorType: 'USER', actorId: actor.accountId };
+      return {
+        actorType: 'USER',
+        actorId: actor.accountId,
+        actingAsId: actor.actingAs?.ownerAccountId ?? null,
+      };
     case 'system':
-      return { actorType: 'SYSTEM', actorId: null };
+      return { actorType: 'SYSTEM', actorId: null, actingAsId: null };
     case 'anonymous':
-      return { actorType: 'ANONYMOUS', actorId: null };
+      return { actorType: 'ANONYMOUS', actorId: null, actingAsId: null };
   }
 }
 
@@ -145,7 +153,6 @@ class PrismaAuditWriter implements AuditWriter {
       tenantId: context.market.tenantId,
       occurredAt,
       ...actorColumns(actor),
-      actingAsId: null,
       action: definition.action,
       targetType: definition.targetType,
       targetId: targetId as string,

@@ -106,7 +106,7 @@ export class ResetAdminSecondFactor extends UseCase<
         factor.recordReset(now);
         await this.deps.factors.removeOf(market, accountId);
         const revokedSessions = await this.deps.sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'second-factor-reset',
           now,

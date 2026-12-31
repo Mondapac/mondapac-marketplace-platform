@@ -69,6 +69,7 @@ export class ViewTypicalPrices extends UseCase<
     name: 'pricing.view-typical-prices',
     rule: { kind: 'permissions', allOf: [PRICING_PRICE_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewTypicalPrices');

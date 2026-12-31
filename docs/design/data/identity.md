@@ -731,6 +731,21 @@ admin seller page, the last activity the purge of abandoned applications asks fo
   lists filter on it beside `reapply_count`, on one row and without a comparison of two columns.
 - Append-only by privilege. The rows of an erased seller stay with its decisions; the key of the reasons is destroyed.
 
+### 3.18 `identity.acting_sessions` and `identity.acting_session_views` (SEL-08, ADR-0088, 31 Dec 2026)
+
+One opening of an approved seller's panel by one admin, and the pages of it that are already in the audit log.
+
+- `acting_sessions`: the admin's account and session, the seller, the owner's account, the reason (closed list), and
+  **one secret at a time** (CHECK): the hash of the hand-over token until it is used, then the hash of the session token.
+  At most 30 minutes (CHECK). One row with `ended_at IS NULL` per admin (hand-written partial unique index).
+- Every foreign key is `(market_id, …)` and cascades: the rows have no meaning without the admin session, the accounts
+  or the seller's access. The history is the audit log, which refers to none of them.
+- `acting_session_views`: primary key `(market_id, acting_session_id, view, target_id)`; the nil UUID stands for "no
+  record". `INSERT … ON CONFLICT DO NOTHING` decides which of two reads writes the audit row.
+- The application may change only the secret, `redeemed_at`, `last_seen_at` and the end. Who, whose, why and until when
+  are fixed by privilege.
+- The nightly purge of expired sessions first ends and deletes the openings, then the admin sessions they refer to.
+
 ## 4. What is never stored
 
 | Never in the database | Instead |

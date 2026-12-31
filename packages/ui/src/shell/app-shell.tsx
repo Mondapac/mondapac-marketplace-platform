@@ -38,6 +38,11 @@ export interface AppShellProps {
   readonly bottomTabs?: readonly BottomTab[];
   /** True when none of the tabs is active, so "More" shows as the active one. */
   readonly moreActive?: boolean;
+  /**
+   * A notice that must be seen wherever the user is: above the top bar, always in view, and inside
+   * the phone drawer, which covers it (an admin who looks at a seller's panel).
+   */
+  readonly notice?: ReactNode;
 }
 
 /**
@@ -59,6 +64,7 @@ export function AppShell({
   labels,
   bottomTabs,
   moreActive,
+  notice,
   collapsed: savedCollapsed = false,
 }: AppShellProps) {
   const [open, setOpen] = useState(false);
@@ -157,6 +163,7 @@ export function AppShell({
       <div className="flex min-w-0 flex-col">
         {/* The top bar stays in view while the page scrolls, as the sidebar does. */}
         <div className="sticky top-0 z-30">
+          {notice}
           <div className="flex items-stretch border-b border-line bg-surface">
             <button
               type="button"
@@ -201,7 +208,14 @@ export function AppShell({
           >
             <Icon name="x" />
           </button>
-          {open ? sidebar : null}
+          {open && notice !== undefined ? (
+            <>
+              <div className="min-h-0 flex-1">{sidebar}</div>
+              {notice}
+            </>
+          ) : open ? (
+            sidebar
+          ) : null}
         </div>
       </dialog>
       {hasBar ? (

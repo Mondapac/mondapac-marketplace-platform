@@ -92,7 +92,7 @@ The shop switch at the top of the sidebar appears only when an account belongs t
 
 A seller who is not approved signs in to a limited shell (identity decisions 6 and 9). Its items come only from the server allow-list (identity DD 5.2): in Phase 2 that is **Your seller account** (`s_setup`, route `/account-setup`, S1 with the steps S2 to S6 from `sellers`), Account security and Sign out, plus Help. **Certifications** is added only when the certification G2 adds its use case to the allow-list. Any other route goes to S1, not B5 (identity DD 8.5). The Topbar hides search and notifications (`Topbar` booleans, library 1.1.0) and makes no badge call. Below 760 px it uses `PhoneTopbar` Workspace=Seller with the menu-button and notifications slots hidden (not a separate component), with no drawer and no bottom bar (identity ux F5). Store profile, Team and every other item appear on approval.
 
-**Acting-as (Login as Seller, SEL-08)** is not in Phase 2 or 3 scope. Its shell is defined by the SEL-08 mini-review; until then it has no nav config. When it comes: a permanent banner naming the admin, read-only identity, team and payout items (sellers DD 6.4), and AI switched off on the server (`actingAs` in `ActorContext`, ADR-0019 R3), not only hidden in the UI.
+**Acting-as (Login as Seller, SEL-08)** is built (ADR-0088, 2026-12-31): the seller's own shell with the banner on top, without the bell, the assistant and the account menu. The first plan: its shell is defined by the SEL-08 mini-review; until then it has no nav config. When it comes: a permanent banner naming the admin, read-only identity, team and payout items (sellers DD 6.4), and AI switched off on the server (`actingAs` in `ActorContext`, ADR-0019 R3), not only hidden in the UI.
 
 ### 3.4 Topbar
 

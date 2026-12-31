@@ -1,7 +1,12 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
-import { FixedClock, testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
+import {
+  testActingAsActor,
+  FixedClock,
+  testCallContext,
+  testMarketContext,
+} from '@mondapac/shared-kernel/testing';
 import request from 'supertest';
 import { CUSTOMER_LIST_READER } from '../src/modules/customers/application/ports/customer-list.reader';
 import { CUSTOMER_TIMELINE_REPOSITORY } from '../src/modules/customers/application/ports/customer-timeline.repository';
@@ -389,7 +394,7 @@ describe.each(TEST_MARKETS)('customer page reviews sections over HTTP in market 
     const real = authenticator.authenticate.bind(authenticator);
     const spy = jest.spyOn(authenticator, 'authenticate').mockImplementation(async (m, c) => {
       const result = await real(m, c);
-      return result.ok ? ok({ ...result.value, actingAs: { sellerId: SELLER } }) : result;
+      return result.ok ? ok(testActingAsActor(m, result.value)) : result;
     });
     try {
       for (const route of ROUTES) {

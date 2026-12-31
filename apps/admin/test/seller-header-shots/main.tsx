@@ -93,6 +93,7 @@ createRoot(document.getElementById('root')!).render(
         access={rejected ? 'rejected' : suspended ? 'suspended' : pending ? 'pending' : 'approved'}
         storeUrl="https://shop.example.test/s/cedar-lane"
         canSeeOrders
+        canOpenPanel
         canSuspend
         canAllowReapply={rejected}
         canResetOwner

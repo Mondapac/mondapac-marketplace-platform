@@ -79,6 +79,7 @@ export const SELLERS_STORE_PROFILE_VIEW = definePermission('sellers', {
   key: 'sellers.store-profile.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /**
@@ -246,6 +247,7 @@ export const SELLERS_STORE_HOURS_VIEW = definePermission('sellers', {
   key: 'sellers.store-hours.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /**

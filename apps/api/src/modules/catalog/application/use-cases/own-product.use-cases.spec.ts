@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -1018,10 +1019,9 @@ describe.each(FIXTURES)(
         const product = newProduct();
         r.seed(product);
         const context = contextOf('seller');
-        const actor = { ...context.actor, actingAs: { adminAccountId: ids.next() } };
         expect(
           await r.useCase.execute(
-            { ...context, actor: actor },
+            testActingAsContext(context),
             withTags(product.state.id, [typeCode]),
           ),
         ).toEqual({ ok: false, error: { code: 'access.denied' } });

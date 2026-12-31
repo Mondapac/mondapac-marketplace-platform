@@ -1,3 +1,6 @@
+import { InMemoryActingSessions } from './acting-sessions';
+import { endActingSessions } from '../../src/modules/identity/application/acting/end-acting-sessions';
+import { ACTING_SESSION_REPOSITORY } from '../../src/modules/identity/application/ports/acting-session.repository';
 import { FakeRetentionPeriods } from './fake-retention-periods';
 import {
   AGENT_ACCESS_READER,
@@ -1776,6 +1779,24 @@ export class IdentityFakes {
     },
   };
 
+  /** The openings of a seller's panel by an admin (SEL-08). */
+  readonly acting = new InMemoryActingSessions({
+    account: (market, id) => {
+      const account = this.accounts.get(id);
+      return account?.marketId === market.marketId ? account : null;
+    },
+    sessionsInvalidatedAt: (id) => this.sessionsInvalidatedAt.get(id) ?? null,
+    session: (id) => this.sessions.get(id)?.session ?? null,
+    activeSellerOf: (market, id) =>
+      [...this.memberships.values()].find(
+        (m) => m.marketId === market.marketId && m.accountId === id && m.state === 'active',
+      )?.sellerId ?? null,
+    sellerAccess: (market, id) => {
+      const access = this.sellerAccess.get(id);
+      return access?.marketId === market.marketId ? access.state : null;
+    },
+  });
+
   readonly sessionRepository: SessionRepository = {
     add: (_market: MarketContext, session: Session, tokenHash: Uint8Array) => {
       this.sessions.set(session.id, { session, tokenHash: hex(tokenHash) });
@@ -1836,7 +1857,8 @@ export class IdentityFakes {
       }
       return Promise.resolve();
     },
-    revoke: (market, id, accountId, reason, now) => {
+    revoke: async (context, id, accountId, reason, now) => {
+      const { market } = context;
       const found = this.sessions.get(id);
       if (
         found === undefined ||
@@ -1844,12 +1866,14 @@ export class IdentityFakes {
         found.session.accountId !== accountId ||
         found.session.revokedAt !== null
       ) {
-        return Promise.resolve(false);
+        return false;
       }
       found.session = { ...found.session, revokedAt: now, revokedReason: reason };
-      return Promise.resolve(true);
+      await endActingSessions(this, context, { adminSessionId: id }, 'admin-session-ended', now);
+      return true;
     },
-    revokeAllOf: (market, accountId, reason, now, exceptId) => {
+    revokeAllOf: async (context, accountId, reason, now, exceptId) => {
+      const { market } = context;
       let count = 0;
       for (const found of this.sessions.values()) {
         const s = found.session;
@@ -1867,11 +1891,17 @@ export class IdentityFakes {
       if (stamped === undefined || Temporal.Instant.compare(stamped, now) < 0) {
         this.sessionsInvalidatedAt.set(accountId, now);
       }
-      return Promise.resolve(count);
+      const ends = [
+        [{ adminAccountId: accountId }, 'admin-session-ended'],
+        [{ ownerAccountId: accountId }, 'owner-sessions-ended'],
+      ] as const;
+      for (const [who, why] of ends) await endActingSessions(this, context, who, why, now);
+      return count;
     },
     sessionsInvalidatedAt: (_market, accountId) =>
       Promise.resolve(this.sessionsInvalidatedAt.get(accountId) ?? null),
-    revokeAllOfSeller: (market, sellerId, reason, now) => {
+    revokeAllOfSeller: async (context, sellerId, reason, now) => {
+      const { market } = context;
       let count = 0;
       for (const found of this.sessions.values()) {
         const s = found.session;
@@ -1880,7 +1910,8 @@ export class IdentityFakes {
           count += 1;
         }
       }
-      return Promise.resolve(count);
+      await endActingSessions(this, context, { sellerId }, 'seller-access-changed', now);
+      return count;
     },
     rotate: (market, id, accountId, tokenHash) => {
       const found = this.sessions.get(id);
@@ -2958,6 +2989,8 @@ export class IdentityFakes {
       .useValue(this.emailChangeStore)
       .overrideProvider(EMAIL_MARKS)
       .useValue(this.emailMarks)
+      .overrideProvider(ACTING_SESSION_REPOSITORY)
+      .useValue(this.acting)
       .overrideProvider(SESSION_REPOSITORY)
       .useValue(this.sessionRepository)
       .overrideProvider(STEP_UP_REPOSITORY)

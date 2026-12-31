@@ -1,11 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { HttpException, Inject, Injectable, Logger } from '@nestjs/common';
 import type { CanActivate, ExecutionContext } from '@nestjs/common';
+import { PATH_METADATA } from '@nestjs/common/constants';
 import { Reflector } from '@nestjs/core';
-import { isMinted } from '@mondapac/shared-kernel';
+import { isActingAsSeller, isMinted, parseId } from '@mondapac/shared-kernel';
 import type { MarketContext, Population } from '@mondapac/shared-kernel';
 import { anonymousActor } from '@mondapac/shared-kernel/contexts';
-import { AUTHENTICATOR, type Authenticator } from '../authz/authenticator';
+import { AUTHENTICATOR, type ActingViewRequest, type Authenticator } from '../authz/authenticator';
 import { MarketRegistry } from '../market-config/market-registry';
 import { isMarketContextExempt } from '../market-context/market-context.guard';
 import { marketContextOf } from '../market-context/market.decorator';
@@ -19,23 +20,49 @@ import {
   originRefused,
   storefrontOriginMatches,
 } from './csrf';
+import { callContextOf } from './call-context.decorator';
 import { attachActor } from './request-actor';
 import { clearedSessionCookie, readCookie, sessionCookieName } from './session-cookie';
 import { recordSessionCsrfToken } from './session-csrf-token';
 import { BACKGROUND_POLL_HEADER, MAY_POLL_IN_BACKGROUND } from './background-poll';
-import { READS_SESSION, routePopulationOf, STOREFRONT_ORIGIN } from './route-population.decorator';
+import {
+  OPEN_TO_ACTING_AS,
+  READS_SESSION,
+  routePopulationOf,
+  STOREFRONT_ORIGIN,
+} from './route-population.decorator';
 
 /** The answer codes of this guard (identity design 5.2). */
 export const SESSION_INVALID = 'session.invalid';
 export const REQUEST_CSRF = 'request.csrf';
+/** An admin inside a seller's panel asked to change something (ADR-0088): they may only look. */
+export const ACTING_AS_REFUSED = 'access.acting-as-refused';
 const UNAVAILABLE = 'access.unavailable';
 
-type Refusal = 'session.invalid' | 'request.csrf' | 'access.unavailable';
+type Refusal =
+  'session.invalid' | 'request.csrf' | 'access.acting-as-refused' | 'access.unavailable';
 const STATUS: Readonly<Record<Refusal, number>> = {
   'session.invalid': 401,
   'request.csrf': 403,
+  'access.acting-as-refused': 403,
   'access.unavailable': 503,
 };
+
+/** The route of a request, from our own decorators, and the record it names (ADR-0088). */
+function viewOf(context: ExecutionContext): ActingViewRequest {
+  const pathOf = (target: object): string => {
+    const path: unknown = Reflect.getMetadata(PATH_METADATA, target);
+    return typeof path === 'string' ? path.replace(/^\/+|\/+$/g, '') : '';
+  };
+  const params = context.switchToHttp().getRequest<{ params?: Record<string, unknown> }>().params;
+  const recordId = Object.values(params ?? {}).find(
+    (value): value is string => typeof value === 'string' && parseId(value).ok,
+  );
+  return {
+    route: [pathOf(context.getClass()), pathOf(context.getHandler())].filter(Boolean).join('/'),
+    recordId: recordId ?? null,
+  };
+}
 
 /**
  * Attaches the actor of every market-scoped request (platform-foundations 5.2 rule 4; identity
@@ -66,6 +93,11 @@ const STATUS: Readonly<Record<Refusal, number>> = {
  *    route's population and of the request's Market. On a route marked `@MayPollInBackground`, a
  *    request that says it is a hidden tab's poll does not refresh the session's last-seen time;
  *    everywhere else that header is ignored.
+ *
+ * 6. **An admin inside a seller's panel** ("Login as Seller", SEL-08, ADR-0088) may only look: an
+ *    unsafe method is `access.acting-as-refused` (403) on every route but the one marked
+ *    `@OpenToActingAs` (closing the panel), and a read is first put in the audit log; when it
+ *    cannot be, the answer is `access.unavailable`.
  *
  * Forwarded headers are never read (Hassan I4). The token is never logged; a refusal is logged
  * with its reason and the correlation id.
@@ -171,6 +203,21 @@ export class ActorGuard implements CanActivate {
       return refuse(SESSION_INVALID, 'actor-mismatch');
     }
     attachActor(request, actor);
+    if (isActingAsSeller(actor)) {
+      if (unsafe) {
+        const open = this.reflector.get<boolean | undefined>(
+          OPEN_TO_ACTING_AS,
+          context.getHandler(),
+        );
+        if (open !== true) refuse(ACTING_AS_REFUSED, 'acting-as-changes-nothing');
+      } else {
+        try {
+          await this.authenticator.recordActingView(callContextOf(request), viewOf(context));
+        } catch {
+          refuse(UNAVAILABLE, 'acting-view-not-recorded');
+        }
+      }
+    }
     recordSessionCsrfToken(request, csrfTokenFor(cookie.value));
     return true;
   }

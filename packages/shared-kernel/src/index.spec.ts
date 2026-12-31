@@ -145,6 +145,8 @@ describe('the public surface of the kernel', () => {
       'FixedClock',
       'SequenceIdGenerator',
       'TEST_CORRELATION_ID',
+      'testActingAsActor',
+      'testActingAsContext',
       'testAuthenticatedActor',
       'testCallContext',
       'testMarketContext',

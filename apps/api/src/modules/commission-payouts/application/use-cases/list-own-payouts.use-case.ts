@@ -21,6 +21,7 @@ export class ListOwnPayouts extends UseCase<Input, OwnPayoutListPage, OwnPayoutL
     name: 'commission-payouts.list-own-payouts',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

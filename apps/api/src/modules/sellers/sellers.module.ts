@@ -1246,7 +1246,7 @@ const REVIEW_DECISION_PORTS = {
       ...PUBLISHED_STORE_PORTS,
       businessActivities: true,
     }),
-    useCaseProvider(OwnZoneRead, { unitOfWork: true, revisions: true }),
+    useCaseProvider(OwnZoneRead, { unitOfWork: true, revisions: true, adminStoreNames: true }),
     useCaseProvider(StoreSettingsRead, {
       unitOfWork: true,
       storeProfiles: true,

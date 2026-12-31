@@ -294,6 +294,8 @@ const ALLOWED: Readonly<Record<string, ReadonlySet<string>>> = {
     // Anonymous: the token of a reminder mail's link is in the body (seller sign-up PR 4.1).
     'sellers/application-reminders/stop',
     'identity/seller/sign-out',
+    // Anonymous: the one-use secret of the admin panel's button is in the body (SEL-08, ADR-0088).
+    'identity/seller/support-session',
     'identity/seller/team/invitations',
     // The owner's one confirmation of "Update team access"; body `{revision}`.
     'identity/seller/team-access-update',

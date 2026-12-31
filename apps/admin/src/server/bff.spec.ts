@@ -197,6 +197,7 @@ describe('relay', () => {
       ['identity', 'admin', 'customers', id, 'disable'],
       ['identity', 'admin', 'customers', id, 'enable'],
       ['identity', 'admin', 'sellers', id, 'second-factor', 'reset'],
+      ['identity', 'admin', 'sellers', id, 'panel'],
     ]) {
       const ok = upstreamOk();
       expect((await relay(config, post(path.join('/')), path, ok)).status).toBe(200);

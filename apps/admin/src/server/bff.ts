@@ -1384,6 +1384,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     'identity/admin/invitations/:id/revoke',
     'identity/admin/sellers/:id/invitations',
     'identity/admin/sellers/:id/second-factor/reset',
+    // Open an approved seller's panel to look at it (identity SEL-08): the answer holds a secret.
+    'identity/admin/sellers/:id/panel',
     // Suspend an approved seller with a reason, or lift a suspension (identity SEL-07).
     'identity/admin/sellers/:id/suspend',
     'identity/admin/sellers/:id/reinstate',

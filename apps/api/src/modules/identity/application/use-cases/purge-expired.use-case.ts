@@ -6,6 +6,9 @@ import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work'
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import { ALL_INVITATION_KINDS, type InvitationKind } from '../../domain/invitation';
 import { lastPurgedSignUpDay } from '../../domain/sign-up-source';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import { endActingSessions } from '../acting/end-acting-sessions';
+import type { ActingSessionRepository } from '../ports/acting-session.repository';
 import type { EmailMarks } from '../accounts/email-marks';
 import type { EmailChangeStore } from '../ports/account.repository';
 import type { CreditConfirmationRepository } from '../ports/credit-confirmation.repository';
@@ -60,6 +63,8 @@ export interface PurgeExpiredOutput {
   readonly sellerSignUpJourneys?: number;
   /** Guest sign-up phase 4: used One Tap nonces and confirm tickets past their time. */
   readonly oneTapTokens?: number;
+  /** SEL-08: openings of a seller's panel deleted 30 days after they expired. */
+  readonly actingSessions?: number;
 }
 
 export type PurgeExpiredFailure = { readonly code: 'access.denied' };
@@ -94,6 +99,9 @@ export interface PurgeExpiredDependencies {
   readonly sellerSignUpJourneys?: SellerSignUpJourneyRepository;
   /** Guest sign-up phase 4: the One Tap nonces and tickets (absent in tests that predate them). */
   readonly oneTapTokens?: OneTapTokenRepository;
+  /** SEL-08 (absent in tests that predate it): openings of a seller's panel past their time. */
+  readonly acting?: ActingSessionRepository;
+  readonly audit?: AuditWriter;
 }
 
 const logger = new Logger('PurgeExpired');
@@ -117,6 +125,9 @@ const logger = new Logger('PurgeExpired');
  *   counted them (guest sign-up PR 1.2);
  * - how far seller sign-ups got, 35 days after they started (seller sign-up 4.2);
  * - used One Tap nonces and confirm tickets past their time (guest sign-up phase 4).
+ *
+ * It also ends the openings of a seller's panel whose time ran out, each with its audit row, and
+ * deletes them 30 days later (SEL-08, ADR-0088).
  *
  * Each statement runs in its own short unit. Rule `system`: run by the hourly job only.
  */
@@ -186,6 +197,19 @@ export class PurgeExpired extends UseCase<
         ),
       ),
     );
+    const { acting, audit } = this.deps;
+    const purgedActing =
+      acting === undefined || audit === undefined
+        ? null
+        : await unitOfWork.run(market, async () => {
+            await endActingSessions({ acting, audit }, context, { expiredAt: now }, 'expired', now);
+            return ok(
+              await acting.purgeExpired(
+                market,
+                now.subtract({ hours: SESSION_KEPT_AFTER_EXPIRY_HOURS }),
+              ),
+            );
+          });
     const purgedThrottles = await unitOfWork.run(market, async () =>
       ok(await throttles.purge(market, now.subtract({ hours: THROTTLE_KEPT_HOURS }), now)),
     );
@@ -295,6 +319,9 @@ export class PurgeExpired extends UseCase<
             ok(await oneTapTokens.purgeExpired(market, now)),
           );
     return ok({
+      ...(purgedActing === null
+        ? {}
+        : { actingSessions: purgedActing.ok ? purgedActing.value : 0 }),
       ...(purgedOneTap === null ? {} : { oneTapTokens: purgedOneTap.ok ? purgedOneTap.value : 0 }),
       ...(purgedSources === null
         ? {}

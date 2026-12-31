@@ -122,7 +122,7 @@ export class SignOutTeamMember extends UseCase<
         );
         if (!verdict.ok) return err(verdict.error);
         const revokedSessions = await this.deps.sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'owner-signed-out',
           this.deps.clock.now(),

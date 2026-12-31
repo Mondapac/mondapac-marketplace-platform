@@ -25,6 +25,7 @@ export class OwnOrderOfReferenceQuery extends UseCase<
     name: 'ordering.own-order-of-reference',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

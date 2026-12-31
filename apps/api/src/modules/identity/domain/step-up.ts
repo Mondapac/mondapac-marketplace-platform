@@ -44,6 +44,7 @@ export const STEP_UP_ACTION_KEYS = [
   'identity.admin-team.reset-second-factor',
   'identity.platform-roles.change',
   'identity.second-factor.manage',
+  'identity.seller-panel.open',
   'identity.team.change-role',
   'identity.team.invite-remove',
   'languages.language.publish',
