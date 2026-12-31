@@ -268,6 +268,12 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
   - `platform/audit` owns the read use case, behind a protected (R11) key `platform.audit-log.view`, and the read writes a `platform.audit-log.viewed` row (ADR-0026 decision 3 is the precedent);
   - `platform/` imports no module, so it returns ids and codes only. Names are resolved in the panel or composition layer through each module's own permissioned reads, never inside `platform/audit`;
   - the final decision is recorded in that slice's design. If it departs from ADR-0008 ("audit is platform infrastructure"), it needs an ADR. Nothing in Phase 2 depends on it.
+- **Words, areas and kinds built** (Audit log upgrade PR 1.2, 2026-12-31), before the page that shows them. Every action has a
+  label, one area and a kind (`change`, `view`, `export`, `refusal`): `AUDIT_ACTION_LABELS` in
+  `modules/security/infrastructure/audit-action-labels.ts`, the rules in `modules/security/domain/audit-areas.ts`. The English
+  is written once, in the admin panel's `messages/en.json`, and reaches the API with the translation manifest
+  (`platform/audit/audit-action-words.ts`). A new action adds its label there; a new subject of `identity`, `notifications`,
+  `ordering`, `reporting`, `sellers` or `settings` also names its area. A contract test fails until both are done.
 - The verifier reads only as the system actor. It is logged, not audited.
 
 ## 11. Retention and erasure (ADR-0009 decision 6)
