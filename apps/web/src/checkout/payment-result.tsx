@@ -364,7 +364,7 @@ function PlacedConfirmation({
                 method: g.delivery?.method ?? 'scheduled',
               })}
             </small>
-            <ul>
+            <ul role="list">
               {g.lines.map((l) => (
                 <li key={l.id}>
                   <ItemThumb item={l.item} />

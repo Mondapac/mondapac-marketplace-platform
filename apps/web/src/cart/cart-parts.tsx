@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import * as api from '../account/customer-api.ts';
 import { formatMoney } from '../format/money.ts';
+import { checkLoaded } from '../icons/check-loaded.ts';
 import { CategoryArt } from '../icons/category-icon.tsx';
 import { isolate, ltr } from '../i18n/bidi.ts';
 import { Icon } from '../icons/icon.tsx';
@@ -44,6 +45,7 @@ export function ItemThumb({
           height={64}
           loading="lazy"
           decoding="async"
+          ref={(el) => checkLoaded(el, () => setBroken(item.imageUrl ?? null))}
           onError={() => setBroken(item.imageUrl ?? null)}
         />
       ) : (
