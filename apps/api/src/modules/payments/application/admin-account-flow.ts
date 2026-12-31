@@ -28,6 +28,12 @@ export interface ConnectedAccountRow {
 }
 
 export interface ConnectedAccountDetail extends ConnectedAccountRow {
+  /** 1, and one more for each account that replaced a closed one. */
+  readonly accountNumber: number;
+  /** When the account was closed at Stripe; null too for one that Stripe only rejected. */
+  readonly closedAt: Temporal.Instant | null;
+  /** There is an account at Stripe that can be closed. */
+  readonly closable: boolean;
   /** Newest first, at most 10. */
   readonly changes: readonly PayoutChangeView[];
 }
@@ -114,6 +120,9 @@ export async function viewConnectedAccount(
       if (record === null) return err({ code: 'payments.connected-account.not-found' });
       return ok({
         ...rowOf(record, deps.clock.now()),
+        accountNumber: record.accountSeq,
+        closedAt: record.closedAt,
+        closable: record.accountRef !== null && record.closedAt === null,
         changes: await changesView(deps, context, sellerId),
       });
     },

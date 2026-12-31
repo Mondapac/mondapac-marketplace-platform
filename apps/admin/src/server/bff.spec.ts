@@ -5530,6 +5530,7 @@ describe('relay of the wallet and step-up routes', () => {
     ['GET', 'commission-payouts/admin/held-money'],
     ['POST', `payments/admin/connected-accounts/${id}/check`],
     ['POST', `payments/admin/connected-accounts/${id}/remind`],
+    ['POST', `payments/admin/connected-accounts/${id}/close`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/report`],
     ['POST', `payments/admin/connected-accounts/${id}/changes/${id}/resolve`],
   ])('relays the payout route %s %s', async (method, path) => {

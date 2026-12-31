@@ -21,7 +21,7 @@ import type { PaymentsDependencies } from './payments-dependencies';
 import type { FollowUpAction, FollowUpLimits } from './ports/follow-up-limits';
 import type { PayoutAccountReminderStore } from './ports/payout-account-reminder-store';
 import type { SellerStanding } from './ports/seller-standing';
-import { storeAccountRead, type StoredRead } from './store-account-read';
+import { storeAccountLeft, storeAccountRead, type StoredRead } from './store-account-read';
 
 // What an admin can do about a payout account that holds a seller's money back (accounting 2.2):
 // have it read from Stripe now, and ask for a reminder to the seller's Owner. Neither changes a
@@ -149,6 +149,8 @@ export async function checkConnectedAccount(
   if (found.value === null || accountRef === null) {
     return err({ code: 'payments.connected-account.not-started' });
   }
+  // Closed for good: there is nothing left to read.
+  if (found.value.closedAt !== null) return answer('recent', null);
   // Before the call: whatever Stripe changes while it answers counts as newer than this read.
   const readAt = deps.clock.now();
   const last = found.value.lastReadAt;
@@ -156,6 +158,15 @@ export async function checkConnectedAccount(
     return answer('recent', null);
   }
   const read = await deps.connect.readAccount(accountRef);
+  // Stripe shows a closed account no more and refuses the read; whether it is closed it still says.
+  if (!read.ok && read.error.code === 'payment.provider-rejected') {
+    if (await closedAtStripe(deps, context, sellerId, accountRef)) {
+      const left = await keepClosing(deps, context, sellerId, accountRef, () =>
+        deps.audit.record(context, checkedEntry(sellerId, 'updated')),
+      );
+      if (left) return answer('checked', false);
+    }
+  }
   if (!read.ok || !isOnRecord(read.value, accountRef, sellerId, market)) {
     logger.warn({
       msg: 'payments.connected-account.check-failed',
@@ -173,6 +184,52 @@ export async function checkConnectedAccount(
     return err({ code: 'payment.provider-unavailable' });
   }
   return kept.stored ? answer('checked', kept.bankCompared) : answer('recent', null);
+}
+
+/** Whether Stripe says, of this seller's own account, that it is closed. Anything less is no proof. */
+export async function closedAtStripe(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+  accountRef: string,
+): Promise<boolean> {
+  const closure = await deps.connect.closureOf(accountRef);
+  return (
+    closure.ok &&
+    closure.value.closed &&
+    closure.value.metadataMarketId === context.market.marketId &&
+    closure.value.metadataSellerId === sellerId
+  );
+}
+
+/**
+ * Stores that the account is closed at Stripe, with what `also` writes, in one unit. False when the
+ * seller has another account by now, or other changes kept getting in first.
+ */
+export async function keepClosing(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  sellerId: string,
+  accountRef: string,
+  also: () => Promise<void>,
+): Promise<boolean> {
+  const { market } = context;
+  for (let attempt = 0; attempt < STORE_ATTEMPTS; attempt += 1) {
+    const kept = await deps.unitOfWork.run<undefined, { readonly code: 'conflict' }>(
+      market,
+      async () => {
+        const at = deps.clock.now();
+        const row = await deps.accounts.lockForTransfer(market, sellerId, at);
+        if (row === null || row.accountRef !== accountRef) return err({ code: 'conflict' });
+        const left = await storeAccountLeft(deps, context, row, at, true, null);
+        if (!left.ok) return left;
+        await also();
+        return ok(undefined);
+      },
+    );
+    if (kept.ok) return true;
+  }
+  return false;
 }
 
 const checkedEntry = (sellerId: Id<'Seller'>, outcome: (typeof ACCOUNT_CHECK_OUTCOMES)[number]) =>

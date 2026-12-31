@@ -3222,13 +3222,19 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
       columnUpdate: ['read_to', 'updated_at'],
     },
     'payments.account_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
+    // A closed payout account that was replaced (HP-3): a fact, inserted once.
+    'payments.closed_connected_accounts': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.connected_accounts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [
         'account_ref',
+        'account_seq',
+        'closed_at',
         'cooling_off_until',
+        'created_at',
         'details_submitted',
         'external_account_hmac',
+        'first_bank_pending',
         'last_change_id',
         'last_read_at',
         'payout_schedule_applied',
@@ -3284,6 +3290,7 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
         'owner_withdrawn_at',
         'owner_withdrawn_by_account_id',
         'pause_ended_at',
+        'pause_ending_noted_at',
         'resolution_code',
         'resolved_at',
         'resolved_by_account_id',

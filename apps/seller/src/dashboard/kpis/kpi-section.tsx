@@ -42,6 +42,7 @@ const BLOCK_REASONS = [
   'account-not-ready',
   'cooling-off',
   'payouts-paused',
+  'account-under-review',
   'zone-missing',
   'second-factor-required',
   'business-id-recheck',

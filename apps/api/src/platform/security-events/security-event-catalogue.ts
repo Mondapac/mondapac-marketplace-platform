@@ -250,6 +250,7 @@ export const TransferAlert = defineSecurityEvent({
       'hmac-key-missing',
       'transfer-unmatched',
       'above-limit-executed',
+      'payout-account-closed',
     ] as const),
   },
 });

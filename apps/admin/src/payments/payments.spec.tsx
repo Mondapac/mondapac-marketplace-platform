@@ -35,11 +35,19 @@ const wrap = (node: React.ReactNode) => (
 beforeEach(() => call.mockReset());
 afterEach(cleanup);
 
-const NONE = { followUp: false, reports: false, sellers: false, payouts: false, heldMoney: false };
+const NONE = {
+  followUp: false,
+  reports: false,
+  close: false,
+  sellers: false,
+  payouts: false,
+  heldMoney: false,
+};
 
 describe('connected account detail', () => {
   const detail = (over: Partial<ConnectedAccountDetail> = {}): ConnectedAccountDetail => ({
     ...row({ requirementsDue: 1, requirementsPastDue: true }),
+    ...{ accountNumber: 1, closedAt: null, closable: true },
     changes: [
       {
         id: '0190b000-0000-7000-8000-000000000001',
@@ -73,7 +81,14 @@ describe('connected account detail', () => {
       status: 200,
       body: { outcome: 'checked', bankCompared: true, account: ready },
     });
-    const access = { followUp: true, reports: true, sellers: true, payouts: true, heldMoney: true };
+    const access = {
+      followUp: true,
+      reports: true,
+      close: false,
+      sellers: true,
+      payouts: true,
+      heldMoney: true,
+    };
     render(
       wrap(
         <AccountDetail

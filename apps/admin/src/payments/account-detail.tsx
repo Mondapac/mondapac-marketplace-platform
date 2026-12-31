@@ -2,10 +2,11 @@
 
 import { Banner, Button, Card, PageHeader } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { known } from '../sellers/format.ts';
 import { ChangeReport } from './change-report.tsx';
+import { CloseAccount } from './close-account.tsx';
 import { AccountStatusBadge } from './status-badge.tsx';
 import { canCheck, canRemind, useAccountFollowUp } from './follow-up.ts';
 import { CHANGE_KINDS, type AccountsAccess, type ConnectedAccountDetail } from './types.ts';
@@ -28,6 +29,10 @@ export function AccountDetail({
   const followUp = useAccountFollowUp(csrfToken);
   const t = useTranslations('payments.accounts');
   const instant = useInstant();
+  const state = useRef<HTMLDivElement>(null);
+  const reported = account.changes.some(
+    ({ report }) => report !== null && report.state !== 'settled',
+  );
   const rows: readonly { readonly label: string; readonly value: string }[] = [
     { label: t('col.ready'), value: t(account.ready ? 'yes' : 'no') },
     { label: t('col.requirements'), value: String(account.requirementsDue) },
@@ -36,6 +41,9 @@ export function AccountDetail({
     { label: t('col.paused'), value: t(account.payoutsPaused ? 'yes' : 'no') },
     { label: t('col.last-read'), value: instant(account.lastReadAt) },
     { label: t('field.created'), value: instant(account.createdAt) },
+    ...(account.accountNumber > 1
+      ? [{ label: t('field.number'), value: String(account.accountNumber) }]
+      : []),
   ];
   const seller = encodeURIComponent(account.sellerId);
   const links = [
@@ -83,7 +91,7 @@ export function AccountDetail({
                     {t('detail.remind')}
                   </Button>
                 ) : null}
-                {canCheck(account) ? (
+                {canCheck(account) && account.closedAt === null ? (
                   <Button
                     variant="secondary"
                     loading={running === 'check'}
@@ -113,15 +121,20 @@ export function AccountDetail({
         )}
       </div>
       <Card title={t('detail.title')}>
-        <div>
+        <div ref={state} tabIndex={-1}>
           <AccountStatusBadge status={account.status} />
         </div>
-        {account.requirementsPastDue ? (
+        {account.closedAt === null ? null : (
+          <Banner tone="info" title={t('close.closed.title', { date: instant(account.closedAt) })}>
+            {t(reported ? 'close.closed.settle-first' : 'close.closed.body')}
+          </Banner>
+        )}
+        {account.requirementsPastDue && account.closedAt === null ? (
           <Banner tone="critical" title={t('detail.past-due-title')}>
             {t('detail.past-due')}
           </Banner>
         ) : null}
-        {account.changes.some(({ report }) => report !== null && report.state !== 'settled') ? (
+        {reported ? (
           <Banner tone="critical" title={t('report.banner.title')}>
             {t('report.banner.body')}
           </Banner>
@@ -164,6 +177,17 @@ export function AccountDetail({
           </ul>
         )}
       </Card>
+      {access.close && account.closable ? (
+        <CloseAccount
+          account={account}
+          store={store}
+          csrfToken={csrfToken}
+          onAccount={(closed) => {
+            setAccount(closed);
+            setTimeout(() => state.current?.focus(), 0);
+          }}
+        />
+      ) : null}
     </div>
   );
 }

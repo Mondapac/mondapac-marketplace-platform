@@ -26,6 +26,22 @@ export const PayoutChangeRecorded = defineAuditAction({
   },
 });
 
+/** An admin closed a seller's account at Stripe (condition HP-3). */
+export const ConnectedAccountClosed = defineAuditAction({
+  action: 'payments.connected-account.closed',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
+/** The Seller Owner started a new account in place of a closed one; the number is the new one's. */
+export const ConnectedAccountReplaced = defineAuditAction({
+  action: 'payments.connected-account.replaced',
+  targetType: CONNECTED_ACCOUNT_TARGET,
+  actors: ['authenticated'],
+  after: { accountNumber: auditField.integer() },
+});
+
 /** What a "Check now" that reached for Stripe ended in. */
 export const ACCOUNT_CHECK_OUTCOMES = ['updated', 'superseded', 'unavailable'] as const;
 
@@ -207,6 +223,8 @@ export const CustomerDisputesExported = defineAuditAction({
 export const PAYMENTS_AUDIT_ACTIONS = [
   PayoutChangeRecorded,
   ConnectedAccountChecked,
+  ConnectedAccountClosed,
+  ConnectedAccountReplaced,
   PayoutAccountReminderRequested,
   PayoutChangeReported,
   PayoutChangeReportWithdrawn,

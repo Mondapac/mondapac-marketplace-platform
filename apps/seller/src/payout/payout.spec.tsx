@@ -23,6 +23,7 @@ const account = (over: Partial<PayoutAccount> = {}): PayoutAccount => ({
   secondFactorActive: true,
   coolingOffUntil: null,
   payoutsPaused: false,
+  replacement: null,
   changes: [],
   ...over,
 });
@@ -71,6 +72,48 @@ const enterBackup = (dialog: HTMLElement, code: string) => {
   fireEvent.change(within(dialog).getByLabelText('Backup code'), { target: { value: code } });
   fireEvent.click(within(dialog).getByRole('button', { name: 'Verify' }));
 };
+
+describe('a closed payout account', () => {
+  const closed = (replacement: string, over: Partial<PayoutAccount> = {}) =>
+    account({ status: 'rejected', requirementsDue: 2, replacement, ...over });
+
+  it('is replaced with a code: the new account opens at Stripe', async () => {
+    call.mockResolvedValue({
+      ok: true,
+      status: 200,
+      body: { ...account({ status: 'not-started' }), url: 'https://connect.stripe.com/setup/x' },
+    });
+    mount(closed('available'));
+    expect(screen.getByText('Closed')).toBeTruthy();
+    expect(screen.queryByText('Details still needed')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Review details on Stripe' })).toBeNull();
+    enter(open('Connect a new payout account'), '123456');
+    await waitFor(() => expect(assign).toHaveBeenCalled());
+    expect(call).toHaveBeenCalledWith(
+      'POST',
+      'payments/seller/payout-account',
+      { code: '123456' },
+      'csrf-1',
+    );
+  });
+
+  it('waits while our team looks into a report', () => {
+    mount(closed('under-review'));
+    expect(screen.getByText(/after our team has looked into the report below/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Connect a new payout account' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Check status' })).toBeTruthy();
+  });
+
+  it('names a report that came in meanwhile', async () => {
+    call.mockResolvedValue({
+      ok: false,
+      failure: { status: 409, code: 'payments.payout-account.under-review' },
+    } as never);
+    mount(closed('available'));
+    enter(open('Connect a new payout account'), '123456');
+    expect(await screen.findByText(/still looking into a report/)).toBeTruthy();
+  });
+});
 
 describe('payout account page frame', () => {
   it('uses the settings template: a header, two sections, and no save bar', () => {
@@ -394,7 +437,7 @@ describe('"This wasn\'t me"', () => {
     ],
     [
       { state: 'settled', resolution: 'account-closed', resolvedAt: '2026-10-15T01:00:00.000Z' },
-      /the payout account is closed/,
+      /the payout account was closed/,
       false,
     ],
   ])('offers no step for %j', (over, text, held) => {

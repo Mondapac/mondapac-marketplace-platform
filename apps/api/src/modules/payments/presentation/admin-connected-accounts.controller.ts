@@ -37,6 +37,7 @@ import { AdminExportConnectedAccounts } from '../application/use-cases/admin-exp
 import { AdminListConnectedAccounts } from '../application/use-cases/admin-list-connected-accounts.use-case';
 import { AdminViewConnectedAccount } from '../application/use-cases/admin-view-connected-account.use-case';
 import { CheckConnectedAccount } from '../application/use-cases/check-connected-account.use-case';
+import { CloseConnectedAccount } from '../application/use-cases/close-connected-account.use-case';
 import { RemindPayoutAccount } from '../application/use-cases/remind-payout-account.use-case';
 import { ACCOUNT_STATUSES } from '../domain/connected-account';
 import {
@@ -74,6 +75,10 @@ const STATUS: Readonly<Record<string, number>> = Object.freeze({
   'batch.too-large': 413,
   'payments.search-unavailable': 503,
   'payments.connected-account.not-started': 409,
+  'payments.connected-account.already-closed': 409,
+  'payments.connected-account.balance-remaining': 409,
+  'second-factor.required': 403,
+  'second-factor.enrolment-required': 403,
   'payments.reminder.seller-not-found': 404,
   'payments.reminder.not-needed': 409,
   'payment.provider-unavailable': 503,
@@ -85,7 +90,8 @@ const STATUS: Readonly<Record<string, number>> = Object.freeze({
  * The admin's view of the Market's seller connected accounts: state, the bank-change waiting period
  * and the kind and time of each change, with "Check now" and "Remind" (accounting 2.2). The
  * controller authenticates only; each use case's gate needs `payments.connected-account.view`, the
- * two actions also `payments.connected-account.follow-up`. No Stripe id, bank detail or
+ * two actions also `payments.connected-account.follow-up`; "Close" (condition HP-3) needs
+ * `payments.connected-account.close` and a two-step code. No Stripe id, bank detail or
  * requirement content is ever answered. Every answer is `Cache-Control: no-store`.
  */
 @ApiTags('payments')
@@ -101,6 +107,7 @@ export class AdminConnectedAccountsController {
     private readonly exporter: AdminExportConnectedAccounts,
     private readonly checker: CheckConnectedAccount,
     private readonly reminder: RemindPayoutAccount,
+    private readonly closer: CloseConnectedAccount,
   ) {}
 
   @Get()
@@ -250,6 +257,42 @@ export class AdminConnectedAccountsController {
     return { outcome, bankCompared, account: connectedAccountDetailBody(account) };
   }
 
+  @Post(':sellerId/close')
+  @HttpCode(200)
+  @ApiOperation({
+    summary: "Close one seller's connected account at Stripe, for good (admin)",
+    description:
+      'Needs payments.connected-account.view, payments.connected-account.close and a two-step code ' +
+      'given for this seller (403 second-factor.required without one, details.subject names it). ' +
+      'Stripe closes only an account without money in it. The Seller Owner can then connect a new one.',
+  })
+  @ApiParam({ name: 'sellerId', format: 'uuid' })
+  @ApiOkResponse({ type: ConnectedAccountDetailBody })
+  @ApiBadRequestResponse({ ...ERROR, description: 'validation.failed' })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied or second-factor.required' })
+  @ApiConflictResponse({
+    ...ERROR,
+    description:
+      'payments.connected-account.not-started, .already-closed or .balance-remaining: nothing changed',
+  })
+  @ApiServiceUnavailableResponse({
+    ...ERROR,
+    description:
+      'access.unavailable, or payment.provider-unavailable (Stripe gave no clear answer)',
+  })
+  async close(
+    @Call() context: CallContext,
+    @Param('sellerId') sellerId: string,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<ConnectedAccountDetailBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.closer.execute(context, { sellerId });
+    this.log('payments.close-connected-account-route', context, result);
+    if (!result.ok) throw this.refusal(result.error, context);
+    return connectedAccountDetailBody(result.value);
+  }
+
   @Post(':sellerId/remind')
   @HttpCode(200)
   @ApiOperation({
@@ -352,6 +395,8 @@ export class AdminConnectedAccountsController {
       total?: number;
       reason?: string;
       retryAfterSeconds?: number;
+      actionKey?: string;
+      subject?: string;
     },
     context: CallContext,
   ): HttpException {
@@ -370,6 +415,9 @@ export class AdminConnectedAccountsController {
         statusCode: status,
         code: error.code,
         ...(error.fields === undefined ? {} : { details: { fields: error.fields } }),
+        ...(error.actionKey === undefined
+          ? {}
+          : { details: { actionKey: error.actionKey, subject: error.subject } }),
         ...(error.reason === undefined ? {} : { details: { reason: error.reason } }),
         ...(error.retryAfterSeconds === undefined
           ? {}

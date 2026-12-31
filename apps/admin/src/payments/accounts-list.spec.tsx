@@ -99,6 +99,7 @@ const lastParams = () => {
 const NO_ACCESS = {
   followUp: false,
   reports: false,
+  close: false,
   sellers: false,
   payouts: false,
   heldMoney: false,
@@ -695,7 +696,14 @@ describe('Seller accounts list: saved filters', () => {
 });
 
 describe('Seller accounts list: check, remind and links', () => {
-  const ALL = { followUp: true, reports: true, sellers: true, payouts: true, heldMoney: true };
+  const ALL = {
+    followUp: true,
+    reports: true,
+    close: false,
+    sellers: true,
+    payouts: true,
+    heldMoney: true,
+  };
   const menu = async () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Actions for/ }));
     return (await screen.findAllByRole('menuitem')).map((item) => item.textContent);

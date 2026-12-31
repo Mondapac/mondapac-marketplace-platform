@@ -66,7 +66,7 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
   /** One recorded change; a `closed` one has no waiting period. */
   const change = async (
     sellerId: string,
-    kind: 'updated' | 'closed' = 'updated',
+    kind: 'updated' | 'closed' | 'replaced' = 'updated',
     at: Temporal.Instant = NOW,
   ) => {
     const before = await row(sellerId);
@@ -252,14 +252,115 @@ describe.each(TEST_MARKETS)('payout account reports in market %s (database)', (c
     expect(
       await value(market, () => accounts.movePause(market, sellerId, NOW, until.add(HOUR), NOW)),
     ).toBe(false);
-    const close = () => value(market, () => accounts.markClosed(market, sellerId, NOW));
-    expect(await close()).toBe(true);
-    expect(await close()).toBe(false);
+    const close = () => value(market, () => accounts.markClosed(market, sellerId, false, NOW));
+    expect(await close()).toBe('ended');
+    expect(await close()).toBe('already');
     expect(await row(sellerId)).toMatchObject({
       ...{ status: 'rejected', transfersActive: false, payoutsEnabled: false },
     });
     const due = await value(market, () => accounts.dueForScheduleSync(market, NOW, 200));
     expect(due.map((r) => r.sellerId)).not.toContain(sellerId);
+  });
+
+  const markClosed = (sellerId: string) =>
+    value(market, () => accounts.markClosed(market, sellerId, true, NOW));
+  const replace = async (sellerId: string) => {
+    const closed = await row(sellerId);
+    return value(market, () => accounts.replaceClosed(market, closed, OWNER, NOW.add(HOUR)));
+  };
+
+  it('replaces only a closed account without an open report, and keeps the closed one', async () => {
+    const sellerId = await seller();
+    const changeId = await change(sellerId);
+    const before = await row(sellerId);
+    expect(await replace(sellerId)).toBe(false);
+    expect(await value(market, () => accounts.markClosed(market, sellerId, false, NOW))).toBe(
+      'ended',
+    );
+    expect(await markClosed(sellerId)).toBe('confirmed');
+    expect(await markClosed(sellerId)).toBe('already');
+    const id = (await report(sellerId, changeId))!;
+    await expect(replace(sellerId)).rejects.toThrow();
+    await value(market, () =>
+      reports.resolve(market, id, 'account-closed', ADMIN, NOW.add({ hours: 2 })),
+    );
+    expect(await replace(sellerId)).toBe(true);
+    expect(await row(sellerId)).toMatchObject({
+      ...{ accountRef: null, accountSeq: 2, status: 'not-started', closedAt: null },
+      ...{ firstBankPending: true, lastChangeId: before.lastChangeId },
+      ...{ coolingOffUntil: before.coolingOffUntil, createdAt: NOW.add(HOUR) },
+    });
+    const ref = before.accountRef!;
+    expect(await value(market, () => accounts.isReplaced(market, ref))).toBe(true);
+    expect(await value(other, () => accounts.isReplaced(other, ref))).toBe(false);
+    // The closed account is never linked to anybody again.
+    await expect(
+      value(market, () => accounts.linkRef(market, sellerId, ref, NOW)),
+    ).rejects.toThrow();
+    const stranger = randomUUID();
+    await value(market, () => accounts.insert(market, stranger, NOW));
+    await expect(
+      value(market, () => accounts.linkRef(market, stranger, ref, NOW)),
+    ).rejects.toThrow();
+    // The first bank account of the new one is seen only together with its waiting period.
+    await value(market, () => accounts.linkRef(market, sellerId, nextRef('acct'), NOW));
+    await expect(
+      sql.query(
+        'UPDATE payments.connected_accounts SET first_bank_pending = false WHERE seller_id = $1',
+        [sellerId],
+      ),
+    ).rejects.toMatchObject({ code: RESTRICT });
+    await change(sellerId, 'replaced', NOW.add({ hours: 2 }));
+    expect(await row(sellerId)).toMatchObject({ firstBankPending: false, accountSeq: 2 });
+  });
+
+  it('lets nobody go around the replacement', async () => {
+    const sellerId = await seller();
+    const set = (what: string) =>
+      sql.query(`UPDATE payments.connected_accounts SET ${what} WHERE seller_id = $1`, [sellerId]);
+    for (const what of [
+      `account_ref = '${nextRef('acct')}'`,
+      'account_ref = NULL',
+      'account_seq = 2',
+      "created_at = now() + interval '1 day'",
+      `account_seq = 2, account_ref = NULL, status = 'not-started', first_bank_pending = true`,
+    ]) {
+      await expect(set(what)).rejects.toMatchObject({ code: RESTRICT });
+    }
+    await expect(set('closed_at = now()')).rejects.toMatchObject({ code: CHECK });
+    await markClosed(sellerId);
+    // Closed, but not kept anywhere; reopened; opened as another account.
+    for (const what of [
+      `account_seq = 2, account_ref = NULL, status = 'not-started', closed_at = NULL, first_bank_pending = true`,
+      `closed_at = NULL`,
+      `status = 'enabled', closed_at = NULL`,
+    ]) {
+      await expect(set(what)).rejects.toMatchObject({ code: RESTRICT });
+    }
+    await replace(sellerId);
+    for (const statement of [
+      `UPDATE payments.closed_connected_accounts SET closed_at = now()`,
+      `DELETE FROM payments.closed_connected_accounts`,
+    ]) {
+      await expect(sql.query(statement)).rejects.toMatchObject({ code: DENIED });
+    }
+  });
+
+  it('finds once the open reports whose pause ends soon', async () => {
+    const sellerId = await seller();
+    const id = (await report(sellerId, await change(sellerId)))!;
+    const until = await pause(sellerId);
+    const soon = async (now: Temporal.Instant) =>
+      (
+        await value(market, () => reports.endingSoon(market, now, now.add({ hours: 48 }), 200))
+      ).some((r) => r.id === id);
+    expect(await soon(until.subtract({ hours: 49 }))).toBe(false);
+    expect(await soon(until.subtract({ hours: 48 }))).toBe(true);
+    expect(await soon(until)).toBe(false);
+    const at = until.subtract(HOUR);
+    expect(await value(market, () => reports.notePauseEnding(market, id, at))).toBe(true);
+    expect(await value(market, () => reports.notePauseEnding(market, id, at))).toBe(false);
+    expect(await soon(at)).toBe(false);
   });
 
   it('keeps the event of an account that left', async () => {

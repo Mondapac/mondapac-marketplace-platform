@@ -1704,6 +1704,8 @@ const ALLOWED_WITH_ID: Readonly<Record<string, readonly string[]>> = {
     // Read one seller account at Stripe now, and ask for the one reminder of the day (payments).
     'payments/admin/connected-accounts/:id/check',
     'payments/admin/connected-accounts/:id/remind',
+    // Close a seller's account at Stripe, behind a two-step code for this seller (payments).
+    'payments/admin/connected-accounts/:id/close',
     // "This wasn't me" about a payout account change: for the owner, and settling it (payments); both
     // behind a two-step code for this change.
     'payments/admin/connected-accounts/:id/changes/:id/report',
@@ -3890,7 +3892,7 @@ const HELD_MONEY_SHAPES: Readonly<Record<string, RegExp>> = {
   q: /^[^\u0000-\u001f\u007f]{1,80}$/u,
   sellerId: UUID,
   reason:
-    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|second-factor-required|business-id-recheck|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
+    /^(account-not-ready|zone-missing|below-minimum|payouts-paused|account-under-review|second-factor-required|business-id-recheck|cooling-off|dispute|refund-pending|admin-review|bank-change|seller-suspended)$/,
   scope: /^(seller|order)$/,
   from: ISO_INSTANT,
   to: ISO_INSTANT,

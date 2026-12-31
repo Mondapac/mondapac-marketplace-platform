@@ -76,6 +76,9 @@ export function PayoutAccountView({
 
   const status = known(account.status, STATUSES);
   const connected = status !== 'not-connected';
+  /** Closed at Stripe: only a new account helps, and not before our team has settled a report. */
+  const closed = account.replacement !== null;
+  const replaceable = account.replacement === 'available';
   const held = isHeld(account.changes);
   // A report holds the money whatever the waiting period says.
   const coolingOff =
@@ -83,8 +86,9 @@ export function PayoutAccountView({
     account.coolingOffUntil !== null &&
     new Date(account.coolingOffUntil).getTime() > Date.now();
   const reportable = account.changes.some((change) => change.report === null);
-  const actionKey =
-    status === 'not-connected'
+  const actionKey = replaceable
+    ? 'replace'
+    : status === 'not-connected'
       ? 'connect'
       : status === 'enabled' || status === 'rejected'
         ? 'review'
@@ -93,7 +97,9 @@ export function PayoutAccountView({
   async function submit(code: string): Promise<StepUpCodeOutcome> {
     const result = await callApi<PayoutLink>(
       'POST',
-      connected ? 'payments/seller/payout-account/link' : 'payments/seller/payout-account',
+      connected && !closed
+        ? 'payments/seller/payout-account/link'
+        : 'payments/seller/payout-account',
       { code },
       csrfToken,
     );
@@ -162,18 +168,24 @@ export function PayoutAccountView({
       <SettingsSection title={t('status.title')}>
         <SettingRow label={t('status.account')} plain>
           <div className="flex flex-wrap items-center gap-2">
-            <Badge tone={TONE[status] ?? 'neutral'}>{t(`status.${status}`)}</Badge>
-            {connected && !coolingOff ? (
+            <Badge tone={TONE[status] ?? 'neutral'}>
+              {t(`status.${closed ? 'closed' : status}`)}
+            </Badge>
+            {connected && !closed && !coolingOff ? (
               <Badge tone={account.ready && !held ? 'success' : 'neutral'}>
                 {t(account.ready && !held ? 'ready.yes' : 'ready.no')}
               </Badge>
             ) : null}
           </div>
           <p className="mt-2 text-fg-secondary">
-            {t(`status.about.${status === 'enabled' && coolingOff ? 'waiting' : status}`)}
+            {t(
+              closed
+                ? `status.about.${replaceable ? 'closed' : 'closed-review'}`
+                : `status.about.${status === 'enabled' && coolingOff ? 'waiting' : status}`,
+            )}
           </p>
         </SettingRow>
-        {connected ? (
+        {connected && !closed ? (
           <>
             <SettingRow label={t('field.requirements')} plain>
               <p className="font-medium">
@@ -188,7 +200,9 @@ export function PayoutAccountView({
           </>
         ) : null}
         <div className="flex flex-col gap-3 px-5 py-4 empty:hidden">
-          {account.requirementsPastDue ? <Banner tone="critical">{t('past-due')}</Banner> : null}
+          {account.requirementsPastDue && !closed ? (
+            <Banner tone="critical">{t('past-due')}</Banner>
+          ) : null}
           {held ? (
             <Banner tone="attention" title={t('report.held.title')}>
               {t('report.held.body')}
@@ -208,9 +222,11 @@ export function PayoutAccountView({
           {canManage ? (
             account.secondFactorActive ? (
               <ActionRow>
-                <Button type="button" onClick={() => setOpen(true)}>
-                  {t(`action.${actionKey}`)}
-                </Button>
+                {closed && !replaceable ? null : (
+                  <Button type="button" onClick={() => setOpen(true)}>
+                    {t(`action.${actionKey}`)}
+                  </Button>
+                )}
                 {connected ? (
                   <Button
                     type="button"

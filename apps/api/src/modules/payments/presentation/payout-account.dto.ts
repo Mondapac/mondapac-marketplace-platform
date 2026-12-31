@@ -97,6 +97,16 @@ export class PayoutAccountBody {
   payoutsPaused!: boolean;
 
   @ApiProperty({
+    type: String,
+    enum: ['available', 'under-review'],
+    nullable: true,
+    description:
+      'Set when the account is closed at Stripe: the owner can connect a new one, or waits until an ' +
+      'open report is settled.',
+  })
+  replacement!: string | null;
+
+  @ApiProperty({
     type: [PayoutChangeBody],
     description: 'Newest first: the last 10, and older ones with an open report.',
   })
@@ -148,6 +158,19 @@ export class ConnectedAccountRowBody {
 }
 
 export class ConnectedAccountDetailBody extends ConnectedAccountRowBody {
+  @ApiProperty({ description: '1, and one more for each account that replaced a closed one.' })
+  accountNumber!: number;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'When the account was closed at Stripe; null too for one Stripe only rejected.',
+  })
+  closedAt!: string | null;
+
+  @ApiProperty({ description: 'There is an account at Stripe that can be closed.' })
+  closable!: boolean;
+
   @ApiProperty({
     type: [PayoutChangeBody],
     description: 'Newest first: the last 10, and older ones with an open report.',
@@ -261,6 +284,7 @@ export const payoutAccountBody = (view: PayoutAccountView): PayoutAccountBody =>
   secondFactorActive: view.secondFactorActive,
   coolingOffUntil: optionalText(view.coolingOffUntil),
   payoutsPaused: view.payoutsPaused,
+  replacement: view.replacement,
   changes: view.changes.map(changeBody),
 });
 
@@ -286,6 +310,9 @@ export const connectedAccountDetailBody = (
   detail: ConnectedAccountDetail,
 ): ConnectedAccountDetailBody => ({
   ...connectedAccountRowBody(detail),
+  accountNumber: detail.accountNumber,
+  closedAt: optionalText(detail.closedAt),
+  closable: detail.closable,
   changes: detail.changes.map(changeBody),
 });
 

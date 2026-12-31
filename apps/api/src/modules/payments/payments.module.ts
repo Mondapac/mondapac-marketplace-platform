@@ -98,6 +98,7 @@ import { ConnectPayoutAccount } from './application/use-cases/connect-payout-acc
 import { DisputeOfQuery } from './application/use-cases/dispute-of.use-case';
 import { EnqueueFeeRead } from './application/use-cases/enqueue-fee-read.use-case';
 import { InstructTransfer } from './application/use-cases/instruct-transfer.use-case';
+import { CloseConnectedAccount } from './application/use-cases/close-connected-account.use-case';
 import { CompareOrderCard } from './application/use-cases/compare-order-card.use-case';
 import { DisputesOfOrderQuery } from './application/use-cases/disputes-of-order.use-case';
 import { OpenDisputeAmong } from './application/use-cases/open-dispute-among.use-case';
@@ -273,7 +274,7 @@ const REPORT_PORTS: readonly [keyof AdminReportDependencies, InjectionToken][] =
   ['stepUp', STEP_UP_CONSUMER],
 ];
 
-/** An admin's steps on a "this wasn't me" (condition HP-2): the one-account view and the code. */
+/** An admin's steps with a code on a payout account (conditions HP-2, HP-3), and the one-account view. */
 function reportUseCaseProvider<U>(type: ReportUseCaseClass<U>): FactoryProvider<U> {
   return {
     provide: type,
@@ -428,6 +429,7 @@ function listUseCaseProvider<U>(type: ListUseCaseClass<U>): FactoryProvider<U> {
     useCaseProvider(ViewPayoutAccount),
     useCaseProvider(ReportPayoutAccountChange),
     useCaseProvider(WithdrawPayoutAccountReport),
+    reportUseCaseProvider(CloseConnectedAccount),
     reportUseCaseProvider(ReportPayoutAccountChangeForSeller),
     reportUseCaseProvider(ResolvePayoutAccountReport),
     useCaseProvider(PayoutReadinessQuery),

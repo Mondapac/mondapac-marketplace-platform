@@ -16,6 +16,14 @@ export const PAYMENTS_STEP_UP_ACTIONS: readonly StepUpActionDeclaration[] = [
     subjectBound: true,
   },
   {
+    // The code is given for one seller's account.
+    key: 'payments.connected-account.close',
+    defaultRequired: true,
+    locked: true,
+    audience: 'admin',
+    subjectBound: true,
+  },
+  {
     // The code is given for one event and its last round.
     key: 'payments.stripe-event.rerun',
     defaultRequired: true,

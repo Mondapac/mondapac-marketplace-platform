@@ -15,6 +15,7 @@ const PROBLEMS: Readonly<Record<string, string>> = {
   'payments.payout-account.report-not-withdrawn': 'not-withdrawn',
   'payments.payout-account.report-settled': 'settled',
   'payments.payout-account.not-closed': 'not-closed',
+  'payments.payout-account.already-reported': 'already-reported',
   'access.denied': 'denied',
   'request.throttled': 'throttled',
   'request.csrf': 'session',

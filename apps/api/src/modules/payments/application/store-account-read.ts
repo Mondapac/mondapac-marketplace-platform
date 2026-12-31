@@ -10,7 +10,7 @@ import {
   startsCoolingOff,
   type ChangeKind,
 } from '../domain/payout-change';
-import { decideHmac } from './external-account-check';
+import { decideHmac, type HmacDecision } from './external-account-check';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
 import { announceChange } from './payout-change-news';
@@ -96,12 +96,26 @@ export async function storeAccountRead(
     }
     return recorded;
   };
+  /** The first bank account of an account that replaced a closed one is a change, never an onboarding. */
+  const firstBank =
+    row.firstBankPending &&
+    (snapshot.defaultExternalAccountId !== null ||
+      (snapshot.externalAccountCount ?? 0) > 0 ||
+      status === 'enabled' ||
+      (source.kind === 'webhook' && source.type === 'account.external_account.created'));
   let hmacWritten = false;
   if (applied && status === 'rejected' && row.status !== 'rejected') {
     // Stripe closed the account: the one change of this read, whatever event brought it.
     if ((await record('closed')) === 'conflict') return err({ code: 'conflict' });
     hmacWritten = true;
-  } else if (source.kind === 'webhook' && isExternalAccountEvent(source.type)) {
+  } else if (firstBank) {
+    if ((await record('replaced')) === 'conflict') return err({ code: 'conflict' });
+    hmacWritten = true;
+  } else if (
+    source.kind === 'webhook' &&
+    isExternalAccountEvent(source.type) &&
+    !(await isRecordedReplacement(deps, context, row, snapshot, source.type, decision))
+  ) {
     const kind = kindOf(source.type, {
       hasEarlierChange: row.lastChangeId !== null,
       neverEnabled:
@@ -150,25 +164,50 @@ export async function storeAccountRead(
 }
 
 /**
- * The account left the platform or was closed at Stripe, which shows it no more
- * (`account.application.deauthorized`): the stored state ends and the closing is recorded once.
- * `conflict` as in {@link storeAccountRead}.
+ * Stripe reports the first bank account of a replacement twice: in the state of the account, and as an
+ * event of its own. The second report of the same bank account is no second change.
+ */
+async function isRecordedReplacement(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  row: ConnectedAccountRecord,
+  snapshot: AccountSnapshot,
+  type: string,
+  decision: HmacDecision,
+): Promise<boolean> {
+  if (
+    type !== 'account.external_account.created' ||
+    snapshot.externalAccountCount !== 1 ||
+    (decision.kind !== 'same' && decision.kind !== 'restamp')
+  ) {
+    return false;
+  }
+  const [last] = await deps.accounts.changesOf(context.market, row.sellerId, 1);
+  return last?.id === row.lastChangeId && last?.kind === 'replaced';
+}
+
+/**
+ * The account left the platform or was closed at Stripe: the stored state ends and the closing is recorded
+ * once. `closed`: Stripe shows the account no more, so it can be replaced. `conflict` as in
+ * {@link storeAccountRead}.
  */
 export async function storeAccountLeft(
   deps: PaymentsDependencies,
   context: CallContext,
   row: ConnectedAccountRecord,
   at: Temporal.Instant,
-  eventId: string,
+  closed: boolean,
+  eventId: string | null,
 ): Promise<Result<undefined, { readonly code: 'conflict' }>> {
-  if (!(await deps.accounts.markClosed(context.market, row.sellerId, at))) return ok(undefined);
+  const marked = await deps.accounts.markClosed(context.market, row.sellerId, closed, at);
+  if (marked !== 'ended') return ok(undefined);
   const change = {
     id: deps.ids.next<'PayoutChange'>(),
     kind: 'closed' as const,
     detectedAt: at,
     coolingOffUntil: null,
     sourceEventId: eventId,
-    detectedBy: 'webhook' as const,
+    detectedBy: eventId === null ? ('live-check' as const) : ('webhook' as const),
   };
   const recorded = await deps.accounts.recordChange(
     context.market,

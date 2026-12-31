@@ -90,7 +90,7 @@ async function applyAccountLeft(
       // By the account's id only. Every Market's endpoint gets the event of every account.
       const row = await deps.accounts.findByRef(market, event.objectId);
       if (row === null) return ok('other-market');
-      const left = await storeAccountLeft(deps, context, row, at, event.eventId);
+      const left = await storeAccountLeft(deps, context, row, at, !read.ok, event.eventId);
       return left.ok ? ok('account-updated') : left;
     },
   );
@@ -123,6 +123,8 @@ async function applyAccountEvent(
     async () => {
       let row = await deps.accounts.findByRef(market, snapshot.id);
       if (row === null) {
+        // A closed account that was replaced: whatever Stripe still says of it, the new one is untouched.
+        if (await deps.accounts.isReplaced(market, snapshot.id)) return ok(false);
         const bySeller = await deps.accounts.find(market, sellerId);
         if (bySeller === null || bySeller.accountRef !== null) return ok(false);
         await deps.accounts.linkRef(market, sellerId, snapshot.id, readAt);

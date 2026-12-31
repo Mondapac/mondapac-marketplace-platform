@@ -1,8 +1,9 @@
-import { ok } from '@mondapac/shared-kernel';
+import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import type { AccessDenied } from '../../../platform/authz';
 import { PayoutPauseFailed, PayoutSchedulePaused, PayoutScheduleResumed } from '../domain/audit';
 import { desiredSchedule, scheduleKey } from '../domain/payout-change';
+import { PAUSE_ENDING_NOTICE_HOURS } from '../domain/payout-account-report';
 import { noteReport } from './account-report-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
@@ -24,6 +25,24 @@ export interface ScheduleSyncSummary {
 export type ScheduleSyncFailure = AccessDenied;
 
 /**
+ * Tells the admins two days ahead that the pause of a report they have not settled ends: until then they
+ * can close the account. Once per report.
+ */
+async function notePausesEnding(deps: PaymentsDependencies, context: CallContext): Promise<void> {
+  const { market } = context;
+  await deps.unitOfWork.run<undefined, never>(market, async () => {
+    const at = deps.clock.now();
+    const until = at.add(Temporal.Duration.from({ hours: PAUSE_ENDING_NOTICE_HOURS }));
+    for (const report of await deps.reports.endingSoon(market, at, until, SCHEDULE_BATCH)) {
+      if (await deps.reports.notePauseEnding(market, report.id, at)) {
+        await noteReport(deps, context, report, 'pause-ending', at);
+      }
+    }
+    return ok(undefined);
+  });
+}
+
+/**
  * `sync-payout-schedules`: the one place that writes a payout schedule to Stripe. Per account it
  * compares what is wanted now (manual while `payouts_paused_until` is in the future, else the
  * Market's own schedule) with what was last applied, writes the difference with an idempotency
@@ -41,6 +60,7 @@ export async function syncPayoutSchedules(
   const market = context.market;
   const normal = deps.policy.normalPayoutSchedule(market);
   if (normal === null) return ok({ paused: 0, resumed: 0, problems: [] });
+  await notePausesEnding(deps, context);
   const due = await deps.unitOfWork.run<readonly ConnectedAccountRecord[], never>(
     market,
     async () =>

@@ -221,7 +221,12 @@ export async function instructTransfer(
   }));
   // The owner said a change of the account was not theirs: nothing is sent until an admin settles it.
   if (reported) return refused('payments.transfer.account-under-review');
-  if (account === null || account.accountRef === null || !isReady(account.status)) {
+  if (
+    account === null ||
+    account.accountRef === null ||
+    account.firstBankPending ||
+    !isReady(account.status)
+  ) {
     return refused('payments.transfer.account-not-ready');
   }
   if (isCoolingOff(account.coolingOffUntil, deps.clock.now())) {
@@ -306,6 +311,7 @@ export async function instructTransfer(
     if (
       locked === null ||
       locked.accountRef !== account.accountRef ||
+      locked.firstBankPending ||
       !isReady(locked.status) ||
       locked.externalAccountHmac === null ||
       // A change recorded since the live check (a webhook) was not part of what was verified.

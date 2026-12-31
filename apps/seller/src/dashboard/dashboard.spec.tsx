@@ -136,6 +136,7 @@ const full: SellerDashboardData = {
     locale: null,
     coolingOffUntil: null,
     payoutsPaused: false,
+    replacement: null,
     changes: [],
   }),
   sources: ok({
@@ -367,6 +368,7 @@ describe('seller dashboard', () => {
         locale: null,
         coolingOffUntil: null,
         payoutsPaused: false,
+        replacement: null,
         changes: [],
       }),
       sources: ok({ version: 1, max: 5, sources: [] }),
