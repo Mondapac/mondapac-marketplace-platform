@@ -1,3 +1,4 @@
+import { deliveredWithoutInbox } from '../../../../platform/events/event-delivery';
 import {
   subscription,
   type RegisteredSubscription,
@@ -26,21 +27,24 @@ export function dietReviewSubscriptions(
     subscription({
       name: DIET_REVIEW_INTAKE,
       event: ProductRevisionPublished,
-      handle: async (event, _delivery, context) => {
+      handle: async (event, delivery, context) => {
         const result = await intake.execute(context, { productId: event.payload.productId });
         if (!result.ok) throw new Error(`${DIET_REVIEW_INTAKE} refused: ${result.error.code}`);
+        // Both use cases may run again for one event with the same end, so none keeps an inbox row.
+        deliveredWithoutInbox(delivery);
       },
     }),
     subscription({
       name: FOOD_VERIFICATION_INTAKE,
       event: ProductRevisionPublished,
-      handle: async (event, _delivery, context) => {
+      handle: async (event, delivery, context) => {
         const result = await verification.execute(context, {
           productId: event.payload.productId,
         });
         if (!result.ok) {
           throw new Error(`${FOOD_VERIFICATION_INTAKE} refused: ${result.error.code}`);
         }
+        deliveredWithoutInbox(delivery);
       },
     }),
   ];

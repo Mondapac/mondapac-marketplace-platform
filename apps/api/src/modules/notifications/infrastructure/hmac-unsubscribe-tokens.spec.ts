@@ -4,7 +4,7 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import {
   HmacUnsubscribeTokens,
   LocalNotificationsSecretRefusedError,
-  localNotificationsSecret,
+  notificationsStackSecret,
 } from './hmac-unsubscribe-tokens';
 
 const id = (n: number): Id<'Account'> => {
@@ -53,12 +53,12 @@ describe('HmacUnsubscribeTokens (personalization 1b)', () => {
   });
 
   it('starts its stand-in secret only in an explicit development or test environment', () => {
-    expect(localNotificationsSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
+    expect(notificationsStackSecret({ nodeEnv: 'test', nodeEnvExplicit: true })).toHaveLength(32);
     for (const environment of [
       { nodeEnv: 'production', nodeEnvExplicit: true },
       { nodeEnv: 'test', nodeEnvExplicit: false },
     ] as const) {
-      expect(() => localNotificationsSecret(environment as never)).toThrow(
+      expect(() => notificationsStackSecret(environment as never)).toThrow(
         LocalNotificationsSecretRefusedError,
       );
     }

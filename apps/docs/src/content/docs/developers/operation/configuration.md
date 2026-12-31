@@ -1,7 +1,7 @@
 ---
 title: Configuration and secrets
 description: "The three places for a setting, which one wins, and how to handle a key."
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - .env.example
   - apps/api/src/platform/config/app-config.ts
@@ -31,6 +31,14 @@ For the same value, the admin panel wins over the Market file, where the panel h
 The program stops instead of guessing. `APP_ROLE` says what this process is. `HOSTED_MARKETS` says for which Markets it works. A wrong value also stops it, and the message names the variable, but never shows the value.
 
 Some values are refused on a server, for example a test route for AI, or the local way to protect personal keys. So a setting that is only for your computer cannot slip into production.
+
+## The server's own secret
+
+`STACK_SECRET` is a random value that belongs to one server. The program makes several keys from it: for the counters of attempts, for the links to unsubscribe, and to notice a business number or a certificate number that is used twice. A server does not start without it. On your computer you do not need it.
+
+Make it once with `openssl rand -hex 32`, before the first start. Give the API, the worker and the operator commands the same value. Keep a copy in the password manager, not beside a backup of the database.
+
+Do not change it without a reason. After a change, the links to unsubscribe in old emails stop working, and an old number is not noticed as used twice. If somebody saw the value, change it all the same.
 
 ## Keys of other services
 

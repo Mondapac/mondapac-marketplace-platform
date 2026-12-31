@@ -9,6 +9,7 @@ import {
   type ClientAddressTrust,
   type EdgeProxy,
 } from '../http/client-address-trust';
+import { STACK_SECRET_FORMAT } from './stack-secret';
 
 // apps/api/{src|dist}/platform/config -> repository root
 const DEFAULT_MARKET_CONFIG_DIR = path.resolve(__dirname, '../../../../../config/markets');
@@ -307,6 +308,10 @@ const envSchema = z.object({
   // Promotions phase 2: the pepper that keys the HMAC of generated single-use codes. A server
   // secret, never stored in the database or echoed; without it no batch of codes is generated and
   // none is looked up.
+  STACK_SECRET: z
+    .string()
+    .regex(STACK_SECRET_FORMAT, 'must be 32 random bytes in hex, 64 characters of 0-9 a-f')
+    .optional(),
   PROMOTIONS_CODE_PEPPER: z.string().regex(HMAC_KEY, HMAC_KEY_MESSAGE).optional(),
   // Buyer assistant stage 0 (B4): the key that signs the internal preview token an admin takes to
   // the storefront. A server secret, never echoed or logged; without it no preview token is issued
@@ -767,6 +772,11 @@ export interface AppConfig {
    */
   readonly localeConfigDirs: readonly string[];
   /** PostgreSQL connection URL. Contains credentials: never log it. */
+  /**
+   * `STACK_SECRET` (ADR-0084): the root of the secrets every module derives for its counters, lookup
+   * indexes and links. Required in production. A secret: read it only through `deployedStackSecret`.
+   */
+  readonly stackSecret: string | null;
   readonly databaseUrl: string;
   /**
    * The most pooled connections this process opens (platform persistence design 3.1 row 8).
@@ -1736,6 +1746,15 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
   if (
     parsed.success &&
     parsed.data.NODE_ENV === 'production' &&
+    parsed.data.STACK_SECRET === undefined
+  ) {
+    issues.push(
+      'STACK_SECRET: required when NODE_ENV is production (32 random bytes in hex, from openssl rand -hex 32)',
+    );
+  }
+  if (
+    parsed.success &&
+    parsed.data.NODE_ENV === 'production' &&
     parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY?.startsWith('dev-only-') === true
   ) {
     issues.push(
@@ -1840,6 +1859,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     externalAccountHmac: externalAccountHmac.value,
     agentsHmac: agentsHmac.value,
     emailMarkHmac: emailMarkHmac.value,
+    stackSecret: parsed.data.STACK_SECRET ?? null,
     promotionsCodePepper: parsed.data.PROMOTIONS_CODE_PEPPER ?? null,
     assistantPreviewTokenKey: parsed.data.ASSISTANT_PREVIEW_TOKEN_KEY ?? null,
     securityOnCallFile: parsed.data.SECURITY_ON_CALL_FILE ?? null,
