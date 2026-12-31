@@ -1,7 +1,7 @@
 ---
 title: Previews
 description: Look at a page, a post, a popup or a language on the real site before buyers see it.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 3
 covers:
@@ -28,7 +28,7 @@ A preview shows the real buyer site with something that is not published yet. Th
 | Page or slider | 15 minutes | No. Ask for a new one |
 | Post of the blog | 15 minutes | No |
 | Popup | 10 minutes | No |
-| Language | One hour, for the whole site in your browser | Select **Exit** in the bar to stop |
+| Language | One hour, for the whole site in your browser | Select **Exit preview** in the bar to stop |
 
 ## Good to know
 

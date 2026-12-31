@@ -1,7 +1,7 @@
 ---
 title: Certificates and badges
 description: When the buyer site shows a badge, what the details say, and what the team never writes.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 5
 covers:
@@ -41,7 +41,7 @@ For some types a seller can declare something without a certificate. The buyer t
 | An admin suspended or revoked it | At once |
 | The seller sent a new one | When an admin has approved it |
 
-The offer itself stays on sale without the badge.
+The offer goes off sale with it. It comes back when a certificate is valid again, or when the seller takes the badge off the offer.
 
 ## What you may say to a buyer
 

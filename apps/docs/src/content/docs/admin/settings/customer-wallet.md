@@ -1,7 +1,7 @@
 ---
 title: Customer wallet settings
 description: Switch store credit on or off for a Market, and change its limits and times.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 offByDefault:
   switch: The customer wallet, and paying with store credit
   where: Settings, Customer wallet. Paying with it also needs wallet.spendAtCheckout.enabled in config/markets/AU.json
@@ -89,7 +89,7 @@ Before Christmas, Sara wants admins to give up to $75 without help. She selects 
 
 | What you see | Why | What to do |
 | --- | --- | --- |
-| "This change needs a second admin, and fewer than two Platform Administrators count." | Nobody could approve it | Give a second person the role, let them switch on two-step codes, and wait 3 days |
+| "No second Platform Administrator can approve this yet." | Nobody could approve it | Give a second person the role, let them switch on two-step codes, and wait 3 days |
 | "Another admin changed this meanwhile." | Someone was faster | Select **Load again** and look at the row |
 | "This change has started, or starts within a minute" | It is too late to cancel | Make a new change back to the old value |
 | "The limits and times could not be loaded." | The values could not be read. The page never shows a guess | Select **Load again** |
