@@ -233,7 +233,7 @@ export function CartActionCardView({
     <section className="ascc" aria-label={title}>
       <div className="ascc-h">
         {card.productId !== null ? (
-          <Link href={productHref(card.productId, name)} onClick={onNavigate}>
+          <Link href={productHref(card.productId, name)} prefetch={false} onClick={onNavigate}>
             {name}
           </Link>
         ) : (
@@ -395,7 +395,11 @@ export function CartSummaryCardView({
               <li key={line.lineId}>
                 <span>
                   {line.productId !== null && line.name ? (
-                    <Link href={productHref(line.productId, line.name)} onClick={onNavigate}>
+                    <Link
+                      href={productHref(line.productId, line.name)}
+                      prefetch={false}
+                      onClick={onNavigate}
+                    >
                       {line.name}
                     </Link>
                   ) : (
@@ -671,7 +675,11 @@ export function BasketProposalCardView({
       <li key={row.itemIndex} className={row.off ? 'ascb-off' : undefined}>
         <div className="ascb-main">
           <span className="ascb-wish">{row.wish}</span>
-          <Link href={productHref(row.pick.productId, row.pick.name)} onClick={onNavigate}>
+          <Link
+            href={productHref(row.pick.productId, row.pick.name)}
+            prefetch={false}
+            onClick={onNavigate}
+          >
             {row.pick.name}
           </Link>
           <small>

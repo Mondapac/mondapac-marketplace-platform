@@ -278,7 +278,7 @@ function OwnReviewRow({
     <div className="rv-own">
       <div className="rv-todo-row">
         <span>
-          <Link href={productHref(review.productId, knownName)}>
+          <Link href={productHref(review.productId, knownName)} prefetch={false}>
             <b>{name}</b>
           </Link>
           <Stars value={review.rating} label={t('rating-label', { stars: review.rating })} />

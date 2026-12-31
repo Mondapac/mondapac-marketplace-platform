@@ -964,6 +964,7 @@ export function AssistantWidget({
                   <li key={card.offerId}>
                     <Link
                       href={productHref(card.productId, card.name)}
+                      prefetch={false}
                       onClick={() => sheet && setOpen(false)}
                     >
                       {card.name}

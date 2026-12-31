@@ -701,6 +701,7 @@ export function SellerGift({
           <Link
             className="lnk"
             href={`${productHref(productId, gift.productName)}${productQuery({ sellerId })}`}
+            prefetch={false}
           >
             {t('gift-add')}
           </Link>

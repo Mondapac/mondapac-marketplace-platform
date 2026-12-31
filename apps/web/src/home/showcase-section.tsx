@@ -202,7 +202,7 @@ function Ranked({ view }: { readonly view: ShowcaseView }) {
               )}
             </span>
             <span className="sc-info">
-              <Link href={href} className="sc-name">
+              <Link href={href} prefetch={false} className="sc-name">
                 <bdi>{item.name}</bdi>
               </Link>
               {price === undefined ? null : (

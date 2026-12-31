@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-category-page-fewer-api-reads",
+  "area": "storefront",
+  "title": "Fewer API reads for one category visit",
+  "desc": "One category visit made about 165 API calls. Product links are no longer prefetched, which removes about 100 of them; about 62 remain. Break them down first (probably prefetched menu and category links, and the shell reads of each page), then join, cache or stop prefetching what the page does not need.",
+  "src": "Measured on the trial copy, 31 Dec 2026 (one category visit)",
+  "date": "2026-12-31",
+  "trig": "Before launch traffic, or when a list page passes its read time limit again",
+  "prio": "پایین",
+  "status": "موکول"
+}

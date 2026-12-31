@@ -294,6 +294,7 @@ function SuggestPanel(props: PanelProps) {
                   aria-selected={i === activeRow}
                   tabIndex={-1}
                   href={p.href}
+                  prefetch={false}
                   className={`tarow${i === activeRow ? ' on' : ''}`}
                   onClick={() => props.onChoose({ kind: 'product', index: i })}
                   {...keepFocus}

@@ -89,7 +89,7 @@ function Goods({ line }: { readonly line: StoreOfferLine }) {
               {' · '}
             </span>
           )}
-          <Link href={productHref(product.id, product.name)}>
+          <Link href={productHref(product.id, product.name)} prefetch={false}>
             <bdi>{product.name}</bdi>
             {product.quantity === null || product.quantity === 1 ? null : (
               <>
