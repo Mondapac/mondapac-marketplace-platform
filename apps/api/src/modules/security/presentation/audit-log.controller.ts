@@ -83,7 +83,13 @@ export class AdminAuditLogController {
     description: 'A seller id: rows on the seller, and rows whose fields name it.',
   })
   @ApiQuery({ name: 'targetType', required: false })
-  @ApiQuery({ name: 'target', required: false, description: 'The id of the changed record.' })
+  @ApiQuery({
+    name: 'target',
+    required: false,
+    description:
+      'The id of the changed record. Without targetType, rows of a type that no module registers ' +
+      'any more are not found.',
+  })
   @ApiQuery({ name: 'request', required: false, description: 'Rows of one request.' })
   @ApiQuery({ name: 'sort', required: false, enum: ['occurred'] })
   @ApiQuery({ name: 'direction', required: false, enum: ['asc', 'desc'] })
