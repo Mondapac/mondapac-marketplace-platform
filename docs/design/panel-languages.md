@@ -61,6 +61,14 @@ The buyer site follows the same rules through `apps/web/src/format`; it keeps th
   spelled out in English; a courier's unknown status is shown as it was sent, and the raw one is always the hint.
 - `code-words.spec.tsx` reads the lists from the API's code: a new permission, Activity action or field, kind of
   system request, allergen or courier status fails there until it has a word.
+- The audit log has words for everything it can name: `code-words.action` (every audited action), `target-type`,
+  `audit-field`, `audit-area`, `audit-kind` and `audit-value`, read through `apps/admin/src/audit/` (`audit-words.ts`,
+  `audit-value.ts`). An action reads "<past-tense verb> a/the <object>" ("Changed a seller's commission"), without who did
+  it and without a full stop. The API's `audit-action-words.contract.spec.ts` fails for an action, a target type or a field
+  without words, and for words of an action that is gone.
+- A field's name in the audit log is `audit-field` first, then the shared `field`. Put a new one in `audit-field`: the pages
+  that send `field` do not carry it. A whole number with a unit (`...Bps`, `...Days`) also needs a line in
+  `audit-units.ts`.
 - The seller panel names conditions and product types the same way (`catalog/code-names.ts`, `catalog.condition-name` and
   `catalog.type-name`); `code-names.spec.ts` compares them with the Market's configuration.
 - Countries: `useCountries()` (seller panel: `useCountryOptions()`) gives the names (`countries` in `messages/en.json`) and the options in their order.

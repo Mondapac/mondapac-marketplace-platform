@@ -5,7 +5,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import type { OptionalColumn } from './activity-columns.ts';
-import { actionWords, type ActivityRow } from './activity-types.ts';
+import type { ActivityRow } from './activity-types.ts';
+import { useSellerActionWords } from './activity-words.ts';
 import { listText, midSentenceStart } from '../../shared/intl.ts';
 import { useFieldWords } from '../../shared/code-words.ts';
 
@@ -32,13 +33,8 @@ export function ActivityTable({
 }) {
   const pageLocale = useLocale();
   const t = useTranslations('sellers.activity');
-  const ta = useTranslations('code-words.action');
+  const actionOf = useSellerActionWords();
   const fieldOf = useFieldWords();
-  /** What was done in the panel's words; an action without them by its own code. */
-  const actionOf = (action: string) =>
-    ta.has(action as 'sellers.store-hours.changed')
-      ? ta(action as 'sellers.store-hours.changed')
-      : actionWords(action);
 
   const who = (row: ActivityRow): ReactNode => (
     <>

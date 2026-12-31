@@ -3,8 +3,8 @@ import type { AuditActionCatalogue } from '../../../platform/audit/audit-action-
 
 // The names of the audited actions, in memory (platform-audit.md 10). The views, the area filter
 // and the text search become a list of actions here, and the database is asked for those actions;
-// no text ever reaches it. The readable texts are data the module is given (PR 1.2 of the audit log
-// brief); an action without one is shown by the words of its code.
+// no text ever reaches it. The readable texts are data the module is given (`AUDIT_ACTION_LABELS`); an
+// action without one, such as one that is gone, is shown by the words of its code.
 
 export const AUDIT_LOG_VIEWS = [
   'all',
