@@ -58,6 +58,18 @@ export const noProductYetMail = (
 ): EnglishMail =>
   englishMail('notifications.seller-no-product-yet', null, { signInPage: facts.panelUrl }, edited);
 
+/** The seller's payout account changed or was closed (condition HP-2). It says nothing of the change itself. */
+export const payoutAccountChangedMail = (
+  facts: { readonly panelUrl: string },
+  edited: EditedMailTexts,
+): EnglishMail =>
+  englishMail(
+    'notifications.seller-payout-account-changed',
+    null,
+    { signInPage: facts.panelUrl },
+    edited,
+  );
+
 /** An admin asked the seller to finish the payout account (accounting 2.2). It names no detail of it. */
 export const payoutAccountReminderMail = (
   facts: { readonly panelUrl: string },

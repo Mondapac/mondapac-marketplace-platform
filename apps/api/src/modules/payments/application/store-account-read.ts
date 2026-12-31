@@ -1,17 +1,19 @@
 import { err, ok, type Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
-import { PayoutChangeRecorded } from '../domain/audit';
+import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { statusOf, type AccountSnapshot } from '../domain/connected-account';
 import {
   coolingOffAfter,
   isCoolingOff,
   isExternalAccountEvent,
   kindOf,
+  laterOf,
+  startsCoolingOff,
   type ChangeKind,
 } from '../domain/payout-change';
 import { decideHmac } from './external-account-check';
 import type { PaymentsDependencies } from './payments-dependencies';
 import type { ConnectedAccountRecord } from './ports/connected-account-store';
+import { announceChange } from './payout-change-news';
 import { alertHmacKeyMissing } from './transfer-alerts';
 
 /** Why the account was read: a Connect event, or an admin's "Check now" (no event at all). */
@@ -29,7 +31,7 @@ export interface StoredRead {
 /**
  * Stores what one read of a connected account showed, in the caller's open unit: the state, the
  * hash of the default external account, a detected bank change with its waiting period and pause,
- * and a pause Stripe does not show. The one way a read is stored, whoever asked for it. `conflict`:
+ * Stripe's closing of the account, and a pause Stripe does not show. The one way a read is stored, whoever asked for it. `conflict`:
  * another change got in first; the caller rolls the unit back and starts again.
  */
 export async function storeAccountRead(
@@ -42,13 +44,8 @@ export async function storeAccountRead(
 ): Promise<Result<StoredRead, { readonly code: 'conflict' }>> {
   const { market } = context;
   const { sellerId } = row;
-  const applied = await deps.accounts.applyRead(
-    market,
-    sellerId,
-    snapshot,
-    statusOf(snapshot, row.status),
-    readAt,
-  );
+  const status = statusOf(snapshot, row.status);
+  const applied = await deps.accounts.applyRead(market, sellerId, snapshot, status, readAt);
   // A live check that a newer read overtook decides nothing: its bank account may be the old one.
   // An event still goes on: it reports a change, which is recorded once by its own id.
   if (!applied && source.kind === 'live-check') return ok({ stored: false, bankCompared: true });
@@ -80,7 +77,7 @@ export async function storeAccountRead(
       id: changeId,
       kind,
       detectedAt: readAt,
-      coolingOffUntil: kind === 'initial' ? null : until,
+      coolingOffUntil: startsCoolingOff(kind) ? until : null,
       sourceEventId: source.kind === 'webhook' ? source.eventId : null,
       detectedBy: source.kind,
       ...(nextHmac === undefined ? {} : { externalAccountHmac: nextHmac }),
@@ -94,18 +91,17 @@ export async function storeAccountRead(
       readAt,
     );
     if (recorded === 'recorded') {
-      pausedUntil = until;
-      await deps.audit.record(
-        context,
-        PayoutChangeRecorded.entry(sellerId as Id<'Seller'>, {
-          after: { changeId, kind, coolingOffUntil: change.coolingOffUntil },
-        }),
-      );
+      pausedUntil = laterOf(row.payoutsPausedUntil, until);
+      await announceChange(deps, context, sellerId, change);
     }
     return recorded;
   };
   let hmacWritten = false;
-  if (source.kind === 'webhook' && isExternalAccountEvent(source.type)) {
+  if (applied && status === 'rejected' && row.status !== 'rejected') {
+    // Stripe closed the account: the one change of this read, whatever event brought it.
+    if ((await record('closed')) === 'conflict') return err({ code: 'conflict' });
+    hmacWritten = true;
+  } else if (source.kind === 'webhook' && isExternalAccountEvent(source.type)) {
     const kind = kindOf(source.type, {
       hasEarlierChange: row.lastChangeId !== null,
       neverEnabled:
@@ -140,6 +136,7 @@ export async function storeAccountRead(
   // A pause that Stripe does not show (never applied, or the schedule was changed back) is
   // written again, whatever the applied state is.
   if (
+    status !== 'rejected' &&
     isCoolingOff(pausedUntil, readAt) &&
     snapshot.payoutScheduleInterval !== null &&
     snapshot.payoutScheduleInterval !== 'manual'
@@ -150,4 +147,38 @@ export async function storeAccountRead(
     stored: true, // Nothing was compared without the key, or when Stripe shows no bank account.
     bankCompared: decision.kind !== 'key-missing' && decision.kind !== 'no-account',
   });
+}
+
+/**
+ * The account left the platform or was closed at Stripe, which shows it no more
+ * (`account.application.deauthorized`): the stored state ends and the closing is recorded once.
+ * `conflict` as in {@link storeAccountRead}.
+ */
+export async function storeAccountLeft(
+  deps: PaymentsDependencies,
+  context: CallContext,
+  row: ConnectedAccountRecord,
+  at: Temporal.Instant,
+  eventId: string,
+): Promise<Result<undefined, { readonly code: 'conflict' }>> {
+  if (!(await deps.accounts.markClosed(context.market, row.sellerId, at))) return ok(undefined);
+  const change = {
+    id: deps.ids.next<'PayoutChange'>(),
+    kind: 'closed' as const,
+    detectedAt: at,
+    coolingOffUntil: null,
+    sourceEventId: eventId,
+    detectedBy: 'webhook' as const,
+  };
+  const recorded = await deps.accounts.recordChange(
+    context.market,
+    row.sellerId,
+    change,
+    row.lastChangeId,
+    row.coolingOffUntil,
+    at,
+  );
+  if (recorded === 'conflict') return err({ code: 'conflict' });
+  if (recorded === 'recorded') await announceChange(deps, context, row.sellerId, change);
+  return ok(undefined);
 }

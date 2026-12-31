@@ -290,6 +290,7 @@ import { OwnCommissionOn } from './application/use-cases/own-commission-on.use-c
 import { ListSellerPayoutHolds } from './application/use-cases/list-seller-payout-holds.use-case';
 import { NoteSellerReinstated } from './application/use-cases/note-seller-reinstated.use-case';
 import { PlacePayoutHold } from './application/use-cases/place-payout-hold.use-case';
+import { PlacePayoutReportHold } from './application/use-cases/place-payout-report-hold.use-case';
 import { PlacePayoutReviewHold } from './application/use-cases/place-payout-review-hold.use-case';
 import { PlaceSellerSuspendedHold } from './application/use-cases/place-seller-suspended-hold.use-case';
 import { RecordRefund } from './application/use-cases/record-refund.use-case';
@@ -1191,6 +1192,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
       RecordSellerOrderDelivered,
       PlaceSellerSuspendedHold,
       PlacePayoutReviewHold,
+      PlacePayoutReportHold,
       NoteSellerReinstated,
       ViewCommissionRate,
       ViewGeneralCommissionRate,
@@ -1447,6 +1449,7 @@ function useCaseProvider<U>(type: UseCaseClass<U>): FactoryProvider<U> {
     DISPUTE_SOURCE,
     ORDER_PAYMENT_LOOKUP,
     ApplyTransferChange,
+    PlacePayoutReportHold,
     PAYMENTS_PAYOUTS,
     MONEY_CHECK_SOURCE,
     CREDIT_BOOKS,

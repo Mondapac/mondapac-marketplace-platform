@@ -27,6 +27,7 @@ import type { SellerFirstDaysDependencies } from './seller-first-days-flow';
 import { RecordApprovedSeller } from './use-cases/record-approved-seller.use-case';
 import { SendFirstProductLiveMail } from './use-cases/send-first-product-live-mail.use-case';
 import { SendNoProductReminders } from './use-cases/send-no-product-reminders.use-case';
+import { SendPayoutAccountChangedMail } from './use-cases/send-payout-account-changed-mail.use-case';
 import { SendPayoutAccountReminderMail } from './use-cases/send-payout-account-reminder-mail.use-case';
 
 // The mails of a seller's first days (seller sign-up PR 3.4) in memory on both Market fixtures: one
@@ -156,6 +157,11 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     new SendPayoutAccountReminderMail(gate, deps).execute(context, {
       delivery: delivery('notifications.payout-account-reminder-mail', n),
       sellerId: SELLER,
+    });
+  const tellChanged = (n: number, sellerId: string = SELLER, context: CallContext = system) =>
+    new SendPayoutAccountChangedMail(gate, deps).execute(context, {
+      delivery: delivery('notifications.payout-account-changed-mail', n),
+      sellerId,
     });
   const remindAfter = (hours: number) => {
     clock.set(APPROVED.add({ hours }));
@@ -400,5 +406,45 @@ describe.each([['AU'], ['ZZ']] as const)('the first days of a seller in market %
     expect(await new SendNoProductReminders(gate, deps).execute(person, {})).toEqual(
       err({ code: 'access.denied' }),
     );
+  });
+
+  describe('the mail about a changed payout account', () => {
+    it('goes to the sign-in address of identity, with the panel as its one link', async () => {
+      expect(await tellChanged(1)).toEqual(ok({ code: 'payout-account-changed-mail.sent' }));
+      expect(sent).toHaveLength(1);
+      expect(sent[0]).toMatchObject({
+        to: 'owner@example.test',
+        subject: 'Your payout account on Mondapac was changed',
+      });
+      const text = JSON.stringify(sent[0]);
+      expect(new Set(text.match(/https?:\/\/[^\s"\\]+/gu))).toEqual(new Set([signIn]));
+    });
+
+    it('goes to a seller who may not sell any more, and asks sellers nothing', async () => {
+      approvedSellers = new Set();
+      selling = new Set();
+      sellersDown = true;
+      expect(await tellChanged(2)).toEqual(ok({ code: 'payout-account-changed-mail.sent' }));
+      expect(sent).toHaveLength(1);
+    });
+
+    it('is tried again when it cannot be sent or the Market has no sign-in page', async () => {
+      failSend = true;
+      await expect(tellChanged(3)).rejects.toThrow();
+      failSend = false;
+      panelUrl = null;
+      await expect(tellChanged(3)).rejects.toThrow('no sign-in page is set');
+      expect(sent).toHaveLength(0);
+    });
+
+    it('ends without a mail for a seller without an owner, and refuses every other actor', async () => {
+      owners = new Map();
+      expect(await tellChanged(4)).toEqual(
+        ok({ code: 'payout-account-changed-mail.no-recipient' }),
+      );
+      const anonymous = testCallContext(market, 'anonymous', 'changed-mail-0001');
+      expect((await tellChanged(5, SELLER, anonymous)).ok).toBe(false);
+      expect(sent).toHaveLength(0);
+    });
   });
 });

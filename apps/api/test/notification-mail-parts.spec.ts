@@ -16,6 +16,7 @@ import {
 import {
   firstProductLiveMail,
   noProductYetMail,
+  payoutAccountChangedMail,
   payoutAccountReminderMail,
   sellerNewOrderMail,
   sellerOrderDisputedMail,
@@ -80,6 +81,7 @@ function mails(): Readonly<Record<string, EnglishMail>> {
       NONE,
     ),
     'first-product-live:no-name': firstProductLiveMail({ productName: null, panelUrl }, NONE),
+    'payout-account-changed': payoutAccountChangedMail({ panelUrl }, NONE),
     'payout-account-reminder': payoutAccountReminderMail({ panelUrl }, NONE),
     'no-product-yet': noProductYetMail({ panelUrl }, NONE),
     ...commissionChangeMails(panelUrl),

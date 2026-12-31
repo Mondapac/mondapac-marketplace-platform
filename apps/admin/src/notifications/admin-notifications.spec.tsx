@@ -956,6 +956,30 @@ describe('AdminNotifications campaign notice', () => {
 });
 
 describe('AdminNotifications held cancels notice', () => {
+  it('opens the payout account of the seller for each news about "this wasn\'t me"', async () => {
+    const sellerId = '0198a000-0000-7000-8000-0000000000a1';
+    const items = (['reported', 'withdrawn', 'pause-ended'] as const).map((news) =>
+      notice(news, { kind: 'admin.payout-account-reported', params: { sellerId, news } }),
+    );
+    call.mockImplementation((method, path) =>
+      Promise.resolve(
+        path.endsWith('/unread-count') || method === 'POST'
+          ? answer(path, method)
+          : { ok: true as const, status: 200, body: { items, next: null } },
+      ),
+    );
+    mount();
+    fireEvent.click(await screen.findByRole('button', { name: /^Notifications/ }));
+    for (const name of [
+      /payout account was reported\. Payouts are on hold/,
+      /took back .*this wasn't me/,
+      /payout pause at Stripe ended/,
+    ]) {
+      const link = await screen.findByRole('link', { name });
+      expect(link.getAttribute('href')).toBe(`/payout-accounts/${sellerId}`);
+    }
+  });
+
   it('says why sellers cannot accept orders and opens the store or the settings', async () => {
     const sellerId = '0198a000-0000-7000-8000-0000000000a1';
     const items = (['store-hours', 'acceptance-rules'] as const).map((cause) =>

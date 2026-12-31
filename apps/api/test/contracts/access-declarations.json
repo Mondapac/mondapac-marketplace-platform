@@ -1093,6 +1093,10 @@
     "whenSellerNotApproved": "deny"
   },
   {
+    "name": "commission-payouts.place-payout-report-hold",
+    "rule": "system"
+  },
+  {
     "name": "commission-payouts.place-payout-review-hold",
     "rule": "system"
   },
@@ -2845,6 +2849,10 @@
     "rule": "system"
   },
   {
+    "name": "notifications.send-payout-account-changed-mail",
+    "rule": "system"
+  },
+  {
     "name": "notifications.send-payout-account-reminder-mail",
     "rule": "system"
   },
@@ -3388,6 +3396,11 @@
     "rule": "system"
   },
   {
+    "name": "payments.report-payout-account-change",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
     "name": "payments.resolve-transfers",
     "rule": "system"
   },
@@ -3409,6 +3422,11 @@
   },
   {
     "name": "payments.view-payout-account",
+    "rule": "permissions",
+    "whenSellerNotApproved": "allow"
+  },
+  {
+    "name": "payments.withdraw-payout-account-change-report",
     "rule": "permissions",
     "whenSellerNotApproved": "allow"
   },

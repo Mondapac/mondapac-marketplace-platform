@@ -28,6 +28,7 @@ import { ORDER_LABELS } from './application/ports/order-labels';
 import { PAYOUT_ACCOUNT_STATES } from './application/ports/payout-account-states';
 import { PAYMENTS_PAYOUTS } from './application/ports/payout-gateways';
 import { ApplyTransferChange } from './application/use-cases/apply-transfer-change.use-case';
+import { PlacePayoutReportHold } from './application/use-cases/place-payout-report-hold.use-case';
 import { ReleaseCancelledRewards } from './application/use-cases/release-cancelled-rewards.use-case';
 import { SyncDispute } from './application/use-cases/sync-dispute.use-case';
 import { CommissionPayoutsModule } from './commission-payouts.module';
@@ -48,6 +49,7 @@ import { PaymentsFacadePayouts } from './infrastructure/payments-payouts';
 import { PaymentsDisputeSource } from './infrastructure/payments-dispute-source';
 import { WalletCreditBooks } from './infrastructure/wallet-credit-books';
 import { disputeSubscriptions } from './presentation/subscribers/dispute.subscriptions';
+import { payoutReportSubscriptions } from './presentation/subscribers/payout-report.subscriptions';
 import { rewardSubscriptions } from './presentation/subscribers/reward.subscriptions';
 import { transferSubscriptions } from './presentation/subscribers/transfer.subscriptions';
 
@@ -79,6 +81,12 @@ import { transferSubscriptions } from './presentation/subscribers/transfer.subsc
       'commission-payouts',
       [ApplyTransferChange],
       (apply: ApplyTransferChange) => transferSubscriptions(apply),
+    ),
+    // Condition HP-2: "this wasn't me" about the payout account holds the seller's payouts.
+    registerSubscriptionsFrom(
+      'commission-payouts',
+      [PlacePayoutReportHold],
+      (place: PlacePayoutReportHold) => payoutReportSubscriptions(place),
     ),
   ],
 })

@@ -11,17 +11,61 @@ import type {
   PayoutChangeView,
 } from '../application/use-cases/view-payout-account.use-case';
 import { ACCOUNT_STATUSES } from '../domain/connected-account';
+import { REPORT_CHANNELS, REPORT_RESOLUTIONS } from '../domain/payout-account-report';
 import { CHANGE_KINDS } from '../domain/payout-change';
 
 // Answers of the payout-account routes: a status, counts, flags and the kind and time of each
 // bank change. No Stripe id, bank detail or requirement content ever leaves the module.
 
+export class PayoutChangeReportBody {
+  @ApiProperty({
+    enum: ['open', 'withdrawn', 'settled'],
+    description: '`withdrawn`: the owner took it back; payouts wait until an admin has settled it.',
+  })
+  state!: string;
+
+  @ApiProperty({
+    enum: [...REPORT_CHANNELS],
+    description: 'A report that support made cannot be taken back in the seller panel.',
+  })
+  channel!: string;
+
+  @ApiProperty({ description: 'ISO 8601 instant (UTC).' })
+  reportedAt!: string;
+
+  @ApiProperty({ type: String, nullable: true })
+  withdrawnAt!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "When Stripe's payouts went on again (after 14 days) with the report still open.",
+  })
+  pauseEndedAt!: string | null;
+
+  @ApiProperty({ type: String, enum: [...REPORT_RESOLUTIONS], nullable: true })
+  resolution!: string | null;
+
+  @ApiProperty({ type: String, nullable: true })
+  resolvedAt!: string | null;
+}
+
 export class PayoutChangeBody {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
   @ApiProperty({ description: 'ISO 8601 instant (UTC).' })
   detectedAt!: string;
 
   @ApiProperty({ enum: [...CHANGE_KINDS] })
   kind!: string;
+
+  @ApiProperty({
+    type: PayoutChangeReportBody,
+    nullable: true,
+    description: '"This wasn\'t me": the report of this change, or null.',
+  })
+  report!: PayoutChangeReportBody | null;
 }
 
 export class PayoutAccountBody {
@@ -52,7 +96,10 @@ export class PayoutAccountBody {
   @ApiProperty({ description: 'Stripe payouts are paused for the waiting period.' })
   payoutsPaused!: boolean;
 
-  @ApiProperty({ type: [PayoutChangeBody], description: 'Newest first, at most 10.' })
+  @ApiProperty({
+    type: [PayoutChangeBody],
+    description: 'Newest first: the last 10, and older ones with an open report.',
+  })
   changes!: PayoutChangeBody[];
 }
 
@@ -101,7 +148,10 @@ export class ConnectedAccountRowBody {
 }
 
 export class ConnectedAccountDetailBody extends ConnectedAccountRowBody {
-  @ApiProperty({ type: [PayoutChangeBody], description: 'Newest first, at most 10.' })
+  @ApiProperty({
+    type: [PayoutChangeBody],
+    description: 'Newest first: the last 10, and older ones with an open report.',
+  })
   changes!: PayoutChangeBody[];
 }
 
@@ -186,8 +236,21 @@ const optionalText = (instant: Temporal.Instant | null): string | null =>
   instant === null ? null : text(instant);
 
 const changeBody = (change: PayoutChangeView): PayoutChangeBody => ({
+  id: change.id,
   detectedAt: text(change.detectedAt),
   kind: change.kind,
+  report:
+    change.report === null
+      ? null
+      : {
+          state: change.report.state,
+          channel: change.report.channel,
+          reportedAt: text(change.report.reportedAt),
+          withdrawnAt: optionalText(change.report.withdrawnAt),
+          pauseEndedAt: optionalText(change.report.pauseEndedAt),
+          resolution: change.report.resolution,
+          resolvedAt: optionalText(change.report.resolvedAt),
+        },
 });
 
 export const payoutAccountBody = (view: PayoutAccountView): PayoutAccountBody => ({
@@ -243,4 +306,14 @@ export class PayoutAccountCodeRequest {
     description: 'A current 6-digit code from the authenticator app, or a recovery code.',
   })
   code!: string;
+}
+
+export class ResolvePayoutReportRequest {
+  @ApiProperty({
+    enum: [...REPORT_RESOLUTIONS],
+    description:
+      '`owner-confirmed` only after the owner took the report back; `account-closed` only for an ' +
+      'account that Stripe closed.',
+  })
+  resolution!: string;
 }

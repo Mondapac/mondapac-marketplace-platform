@@ -35,6 +35,7 @@ export const SELLER_SETTING_CHANGE = 'admin.seller-setting-change';
 export const SELLER_RATE_CHANGE = 'admin.seller-rate-change';
 export const WALLET_LIMIT_CHANGED = 'admin.wallet-limit-changed';
 export const EMAIL_CODE_CAP = 'admin.email-code-cap';
+export const PAYOUT_ACCOUNT_REPORTED = 'admin.payout-account-reported';
 export const CANCELS_HELD = 'admin.cancels-held';
 export const ORDER_CREDIT_STUCK = 'admin.order-credit-stuck';
 export const MAIL_DELIVERY_PROBLEM = 'admin.mail-delivery-problem';
@@ -120,6 +121,7 @@ export const NOTICES_PERMISSIONS: readonly string[] = [
   'storefront.slide.edit',
   'settings.order-alerts.view',
   'settings.order-acceptance.view',
+  'payments.payout-account-report.manage',
   'system-requests.people.review',
   'system-requests.money.review',
   'system-requests.delivery.review',

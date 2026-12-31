@@ -44,6 +44,8 @@ const RUNTIME_LAST: Readonly<Record<string, readonly string[]>> = {
     'second-factor/remove',
     'second-factor/recovery-codes',
   ],
+  // change-report.tsx: "This wasn't me" about one change of the payout account, and taking it back.
+  [`payments/seller/payout-account/changes/${ID} current`]: ['report', 'withdraw'],
   // address-lookup.ts ask(): the address search of the setup.
   ['shipping/seller-address-search route']: ['streets', 'keep'],
 };

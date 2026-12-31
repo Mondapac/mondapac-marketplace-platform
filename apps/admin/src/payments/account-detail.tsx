@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { useInstant } from '../shared/panel-zone.tsx';
 import { known } from '../sellers/format.ts';
+import { ChangeReport } from './change-report.tsx';
 import { AccountStatusBadge } from './status-badge.tsx';
 import { canCheck, canRemind, useAccountFollowUp } from './follow-up.ts';
 import { CHANGE_KINDS, type AccountsAccess, type ConnectedAccountDetail } from './types.ts';
@@ -120,6 +121,11 @@ export function AccountDetail({
             {t('detail.past-due')}
           </Banner>
         ) : null}
+        {account.changes.some(({ report }) => report !== null && report.state !== 'settled') ? (
+          <Banner tone="critical" title={t('report.banner.title')}>
+            {t('report.banner.body')}
+          </Banner>
+        ) : null}
         <dl className="flex flex-col gap-3 sm:grid sm:grid-cols-[max-content_1fr] sm:gap-x-6">
           {rows.map((row) => (
             <div key={row.label} className="flex flex-col sm:contents">
@@ -136,13 +142,23 @@ export function AccountDetail({
           <ul className="flex flex-col divide-y divide-line-row">
             {account.changes.map((change) => (
               <li
-                key={`${change.detectedAt}-${change.kind}`}
+                key={change.id}
                 className="flex flex-col gap-1 py-2 first:pt-0 last:pb-0 sm:grid sm:grid-cols-[minmax(0,var(--mp-size-data-label))_minmax(0,1fr)] sm:gap-x-6"
               >
                 <span className="text-fg-muted">{instant(change.detectedAt)}</span>
-                <span className="font-medium">
-                  {t(`change.${known(change.kind, CHANGE_KINDS)}`)}
-                </span>
+                <div className="flex flex-col gap-2">
+                  <span className="font-medium">
+                    {t(`change.${known(change.kind, CHANGE_KINDS)}`)}
+                  </span>
+                  <ChangeReport
+                    account={account}
+                    change={change}
+                    store={store}
+                    csrfToken={csrfToken}
+                    canManage={access.reports}
+                    onAccount={setAccount}
+                  />
+                </div>
               </li>
             ))}
           </ul>

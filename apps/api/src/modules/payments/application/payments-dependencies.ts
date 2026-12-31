@@ -11,6 +11,7 @@ import type { DisputeStore } from './ports/dispute-store';
 import type { ExternalAccountKeyring } from './ports/external-account-keyring';
 import type { FeeStore } from './ports/fee-store';
 import type { PaymentsPolicy } from './ports/payments-policy';
+import type { PayoutAccountReportStore } from './ports/payout-account-report-store';
 import type { StripeDisputeReader } from './ports/stripe-dispute-reader';
 import type { StripeEventInbox } from './ports/stripe-event-inbox';
 import type { StripeIntentReader } from './ports/stripe-intent-reader';
@@ -36,6 +37,8 @@ export interface PaymentsDependencies {
   readonly ordering: OrderingFacade;
   readonly accounts: ConnectedAccountStore;
   readonly connect: ConnectGateway;
+  /** "This wasn't me": the reported changes of payout accounts (condition HP-2). */
+  readonly reports: PayoutAccountReportStore;
   /** Package 6c: the transfers to sellers, Stripe's transfers API and the keys of the account hash. */
   readonly transfers: TransferStore;
   /** The one-time permits of transfers above the Market's limit (accounting 0.4). */
