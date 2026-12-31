@@ -61,7 +61,12 @@ async function reconcileOne(
   const read = await deps.reader.readPaymentIntent(waiting.paymentIntentId);
   if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';
   const intent = read.value;
-  const orderId = ownCardPaymentOrder(intent, waiting.paymentIntentId, context.market);
+  const orderId = ownCardPaymentOrder(
+    intent,
+    waiting.paymentIntentId,
+    context.market,
+    deps.liveMode,
+  );
   if (orderId !== waiting.orderId) return 'not-ours';
   // The first try: how often it is repeated from here is counted by ordering.
   const confirmed = await confirmHeld(deps, context, intent, orderId, 1);

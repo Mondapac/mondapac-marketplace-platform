@@ -5,6 +5,7 @@ import { StripeCheckoutGateway, type StripeFetch } from './stripe-checkout-gatew
 // mode only, and that no secret, token or client secret reaches an error.
 
 const KEY = 'sk_test_unit_secret_1234567890';
+const LIVE_KEY = 'rk_live_unit_secret_1234567890';
 const PMC = 'pmc_unitCardsOnly12345';
 const TOKEN = 'ctoken_1UnitTestToken';
 const ORDER = '01990000-0000-7000-8000-0000000000aa';
@@ -67,7 +68,7 @@ describe('StripeCheckoutGateway card payment', () => {
 
       expect(read).toEqual({
         ok: true,
-        value: { livemode: false, methodType: 'card', cardBrand: 'visa' },
+        value: { methodType: 'card', cardBrand: 'visa' },
       });
       expect(calls[0]).toMatchObject({
         url: `https://api.stripe.com/v1/confirmation_tokens/${TOKEN}`,
@@ -82,7 +83,7 @@ describe('StripeCheckoutGateway card payment', () => {
 
       expect(read).toEqual({
         ok: true,
-        value: { livemode: false, methodType: 'au_becs_debit', cardBrand: null },
+        value: { methodType: 'au_becs_debit', cardBrand: null },
       });
     });
 
@@ -108,14 +109,26 @@ describe('StripeCheckoutGateway card payment', () => {
       expect(none.calls).toEqual([]);
     });
 
-    it('does not call Stripe with a live key', async () => {
+    it('takes a token of the mode of its key only', async () => {
+      const read = (key: string, livemode: boolean) =>
+        new StripeCheckoutGateway(
+          key,
+          PMC,
+          fake(200, token({ livemode })).fetchFn,
+        ).readConfirmationToken(TOKEN);
+
+      expect((await read(LIVE_KEY, true)).ok).toBe(true);
+      for (const wrong of [read(LIVE_KEY, false), read(KEY, true)]) {
+        expect(await wrong).toEqual({ ok: false, error: { code: 'payment.provider-rejected' } });
+      }
+    });
+
+    it('does not call Stripe with a key that is none of its API keys', async () => {
       const { calls, fetchFn } = fake(200, token());
 
-      const read = await new StripeCheckoutGateway(
-        'sk_live_x1234567890',
-        PMC,
-        fetchFn,
-      ).readConfirmationToken(TOKEN);
+      const read = await new StripeCheckoutGateway('whatever', PMC, fetchFn).readConfirmationToken(
+        TOKEN,
+      );
 
       expect(read).toEqual({ ok: false, error: { code: 'payment.provider-rejected' } });
       expect(calls).toEqual([]);
@@ -269,8 +282,7 @@ describe('StripeCheckoutGateway card payment', () => {
         error: { code: 'payment.provider-unavailable' },
       });
       expect(
-        (await new StripeCheckoutGateway('sk_live_x1234567890', PMC, fetchFn).payByCard(REQUEST))
-          .ok,
+        (await new StripeCheckoutGateway('whatever', PMC, fetchFn).payByCard(REQUEST)).ok,
       ).toBe(false);
       expect((await new StripeCheckoutGateway(null, PMC, fetchFn).payByCard(REQUEST)).ok).toBe(
         false,

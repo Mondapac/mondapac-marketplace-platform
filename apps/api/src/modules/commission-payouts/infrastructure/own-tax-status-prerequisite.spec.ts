@@ -8,7 +8,7 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
   const seller = '01990000-0000-7000-8000-000000000051' as Id<'Seller'>;
   const others = { check: jest.fn(() => Promise.resolve('second-factor-required' as const)) };
   const asked = jest.fn();
-  const check = (live: boolean, status: OwnTaxStatus | null) =>
+  const check = (live: boolean, status: OwnTaxStatus | null, open = true) =>
     new OwnTaxStatusPrerequisite(
       () => live,
       {
@@ -19,6 +19,7 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
         ownRegistrations: () => Promise.reject(new Error('not asked here')),
       },
       others,
+      open,
     ).check(context, seller);
   beforeEach(() => jest.clearAllMocks());
 
@@ -35,6 +36,12 @@ describe.each([['AU'], ['ZZ']])('payouts and the tax status of Mondapac in marke
       expect(others.check).toHaveBeenCalledWith(context, seller);
     },
   );
+
+  it('sends no real payout while real payouts are not open, whatever the other checks say', async () => {
+    await expect(check(true, 'registered', false)).resolves.toBe('unavailable');
+    expect(others.check).not.toHaveBeenCalled();
+    await expect(check(false, 'registered', false)).resolves.toBe('second-factor-required');
+  });
 
   it('does not ask in the test mode of the provider', async () => {
     await expect(check(false, 'unknown')).resolves.toBe('second-factor-required');

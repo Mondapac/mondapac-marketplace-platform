@@ -171,6 +171,7 @@ describe.each([
     proof = { ok: true };
     deps = {
       unitOfWork: unit,
+      liveMode: false,
       events,
       reader: {
         readPaymentIntent: (intentId) => {
@@ -205,6 +206,7 @@ describe.each([
     };
     worker = {
       unitOfWork: unit,
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),

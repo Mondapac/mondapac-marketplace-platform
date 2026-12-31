@@ -43,7 +43,7 @@ export async function recordStripeTransfer(
     return unmatched(deps, context);
   }
   const transfer = read.value;
-  if (transfer.id !== transferId || transfer.livemode !== false) {
+  if (transfer.id !== transferId || transfer.livemode !== deps.liveMode) {
     return unmatched(deps, context);
   }
   // Stripe sends every event to every endpoint: another Market's transfer is not ours to judge.

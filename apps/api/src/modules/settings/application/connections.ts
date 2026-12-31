@@ -94,6 +94,8 @@ export type ConnectionBlock =
   | 'settings.connection-not-offered'
   /** This server is not told which account at the service is ours. */
   | 'settings.connection-account-not-set'
+  /** The service's keys are set on this server only (Stripe in live mode, ADR-0086). */
+  | 'settings.connection-server-only'
   /** This server lacks its own part of the set-up, which is not a value of the panel. */
   | 'settings.connection-server-not-ready';
 
@@ -226,6 +228,7 @@ function blockOf(
   if (isSharedByMarkets(deps, service)) {
     return 'settings.connection-shared-by-markets';
   }
+  if (service.serverOnly?.(deps.config) === true) return 'settings.connection-server-only';
   if (service.canSave?.(deps.config) === false) return 'settings.connection-account-not-set';
   if (deps.vault.mode === 'none') return 'settings.connections-no-key-store';
   if (deps.vault.mode === 'file' && service.highRisk === true) {
@@ -1012,6 +1015,10 @@ export async function runConnectionCommand(
         // With no row, taking away the server's value would switch it off for every Market, for good.
         if (record === null && onServer && isSharedByMarkets(deps, service)) {
           return err({ code: 'settings.connection-shared-by-markets' });
+        }
+        // Nothing here could bring it back, and no row counts for it.
+        if (record === null && service.serverOnly?.(deps.config) === true) {
+          return err({ code: 'settings.connection-server-only' });
         }
         const something =
           currentValueId !== null ||

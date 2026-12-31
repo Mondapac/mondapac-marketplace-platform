@@ -204,11 +204,13 @@ export function ConnectionPanel({
   const leftover = reason === 'not-offered' && holdsUnusedKey(connection);
   const notOffered = connection.blockedBy === 'settings.connection-not-offered';
   const canEnter = canManage && connection.blockedBy === null && reason !== 'starting';
-  // A server's value that several Markets share stays: nobody could set it again here.
-  const sharedOnServer =
-    source === 'server' && connection.blockedBy === 'settings.connection-shared-by-markets';
+  // A server's value stays where nobody could set it again here.
+  const staysOnServer =
+    source === 'server' &&
+    (connection.blockedBy === 'settings.connection-shared-by-markets' ||
+      connection.blockedBy === 'settings.connection-server-only');
   // A key that cannot be read, or that this server does not use, can still be taken away.
-  const canRemove = canManage && !sharedOnServer && (has || holdsUnusedKey(connection));
+  const canRemove = canManage && !staysOnServer && (has || holdsUnusedKey(connection));
   const inUseHelp =
     connection.inUse === 'off'
       ? t('in-use-help', { keys })

@@ -59,6 +59,8 @@ import { FAILED_WEBHOOK_WINDOW_HOURS } from './ports/work-queue-count.reader';
 
 export interface AdminStripeEventDependencies {
   readonly unitOfWork: UnitOfWork;
+  /** Whether this server takes real money: a payment of the other mode is not ours (ADR-0086). */
+  readonly liveMode: boolean;
   readonly events: StripeEventListStore;
   readonly reader: Pick<StripeIntentReader, 'readPaymentIntent'>;
   readonly adminNames: AdminNames;
@@ -390,7 +392,7 @@ export type RerunStripeEventFailure =
   | StripeEventPageFailure
   /** Only an event that was given up can be run again: it waits, or it was settled. */
   | { readonly code: 'payments.stripe-event.not-failed' }
-  /** Stripe says that this payment is not a test-mode payment of an order of this Market. */
+  /** Stripe says that this payment is not a payment of this server's mode for an order of this Market. */
   | { readonly code: 'payments.stripe-event.not-ours' }
   /** Stripe cannot be asked now: nothing was changed. */
   | { readonly code: 'payments.stripe-unavailable' }
@@ -453,7 +455,7 @@ export async function rerunStripeEvent(
             : 'payments.stripe-event.not-ours',
       });
     }
-    if (ownCardPaymentOrder(read.value, seen.value.objectId, market) === null) {
+    if (ownCardPaymentOrder(read.value, seen.value.objectId, market, deps.liveMode) === null) {
       return err({ code: 'payments.stripe-event.not-ours' });
     }
   }

@@ -487,15 +487,15 @@ export const orderingProviders: readonly FactoryProvider[] = [
           'STRIPE_SECRET_KEY is set without STRIPE_PAYMENT_METHOD_CONFIGURATION: checkout answers unavailable',
         );
       }
-      const keys = stripeKeysFrom(connections);
+      const keys = stripeKeysFrom(connections, config);
       return new StripeCheckoutGateway(keys.secretKey, keys.paymentMethodConfiguration);
     },
   },
   {
     provide: CARD_FORM_KEYS,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): CardFormKeys => ({
-      now: stripeKeysFrom(connections).browserKeys,
+    inject: [CONNECTIONS, APP_CONFIG],
+    useFactory: (connections: Connections, config: AppConfig): CardFormKeys => ({
+      now: stripeKeysFrom(connections, config).browserKeys,
     }),
   },
   {

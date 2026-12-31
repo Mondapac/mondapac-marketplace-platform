@@ -1,7 +1,7 @@
 ---
 title: Money, tax and payments
 description: The rules for amounts, and which module does what when money moves.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sources:
   - packages/shared-kernel/src/**
   - apps/api/src/modules/tax/**
@@ -63,7 +63,7 @@ Each night the program compares our books with Stripe's, and our books with each
 
 ## What is not open yet
 
-- The platform works with Stripe in test mode. A live key stops the start.
+- **Real card payments are off by default.** A production server takes them with `STRIPE_MODE=live` and live keys. Every other server stays in test mode, and a live key stops its start. One database is for one mode only.
 - Payouts to stores with real money are closed in code. There is a list of conditions, and the owner opens them.
 
 ## If something goes wrong

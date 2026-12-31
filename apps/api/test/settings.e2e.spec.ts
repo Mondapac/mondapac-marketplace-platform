@@ -106,6 +106,7 @@ it('maps every refusal code of the settings routes to its exact status', () => {
     'tax.second-admin-missing': 409,
     'settings.connection-not-found': 404,
     'settings.connection-account-not-set': 409,
+    'settings.connection-server-only': 409,
     'settings.connection-draft-not-found': 404,
     'settings.connection-nothing-to-restore': 409,
     'settings.connection-nothing-to-remove': 409,

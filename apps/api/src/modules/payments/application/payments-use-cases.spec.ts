@@ -103,6 +103,7 @@ describe.each([
     ordering = new FakeOrderingFacade();
     deps = {
       unitOfWork: new FakeUnitOfWork(),
+      liveMode: false,
       inbox,
       signature: new StripeWebhookSignature(
         fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),

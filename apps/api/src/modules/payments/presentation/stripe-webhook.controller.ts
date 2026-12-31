@@ -64,7 +64,7 @@ export class StripeWebhookController {
   @ApiOperation({
     summary: 'Receive a Stripe webhook event (called by Stripe only)',
     description:
-      'Verifies the Stripe-Signature header over the raw body, refuses live-mode and ' +
+      'Verifies the Stripe-Signature header over the raw body, refuses other-mode and ' +
       'connected-account events and events of another Market, and stores each Checkout event ' +
       'once by its id. Other event types are acknowledged and dropped.',
   })

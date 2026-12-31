@@ -12,8 +12,7 @@ import {
   PAYOUT_PREREQUISITES,
   type PayoutPrerequisites,
 } from '../application/ports/payout-gateways';
-import { ConnectionValues } from '../../../platform/connections/connection-values';
-import type { Connections } from '../../../platform/connections/connections';
+import { testAppConfig } from '../../../../test/support/test-config';
 import { commissionPayoutsProviders } from './commission-payouts-providers';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
 
@@ -78,47 +77,29 @@ describe.each(['AU', 'ZZ'])('the payout prerequisites in market %s', (code) => {
 
   describe('as the module provides it', () => {
     const provider = commissionPayoutsProviders.find((one) => one.provide === PAYOUT_PREREQUISITES);
-    let key = '';
-    const connections: Pick<Connections, 'siteStateOf'> = {
-      siteStateOf: () => ({
-        source: 'panel',
-        revision: key,
-        overlap: null,
-        values: new ConnectionValues({ 'secret-key': key }),
-      }),
-    };
-    const provided = (stripeSecretKey: string, status: OwnTaxStatus = 'registered') => {
-      key = stripeSecretKey;
+    const provided = (stripeLiveMode: boolean, status: OwnTaxStatus = 'registered') => {
       const tax: OwnTaxStatusFacade = {
         ownTaxStatus: () => Promise.resolve(ok(status)),
         ownRegistrations: () => Promise.reject(new Error('not asked here')),
       };
-      return provider!.useFactory(owners, businesses, connections, tax) as PayoutPrerequisites;
+      const config = { ...testAppConfig(), stripeLiveMode };
+      return provider!.useFactory(owners, businesses, tax, config) as PayoutPrerequisites;
     };
 
-    it('lets a live payout through when all three checks say yes, and holds it when one does not', async () => {
-      const live = (status?: OwnTaxStatus) => provided('sk_live_x', status).check(context, SELLER);
-      await expect(live()).resolves.toBe('ok');
-      await expect(live('unknown')).resolves.toBe('unavailable');
-      answer('not-done');
-      await expect(live()).resolves.toBe('business-id-recheck');
+    it('runs every check in test mode, except the one on the own tax status', async () => {
+      const test = provided(false, 'unknown');
       answer('done');
+      await expect(test.check(context, SELLER)).resolves.toBe('ok');
+      answer('not-done');
+      await expect(test.check(context, SELLER)).resolves.toBe('business-id-recheck');
       owners.ownersSecured.mockResolvedValueOnce(ok(new Map([[SELLER, false]])));
-      await expect(live()).resolves.toBe('second-factor-required');
-      await expect(live()).resolves.toBe('ok');
+      await expect(test.check(context, SELLER)).resolves.toBe('second-factor-required');
     });
 
-    it('takes live from the Stripe key in use, also after it changed', async () => {
-      answer('no-register');
-      const hold = provided('sk_live_x').check(context, SELLER);
-      await expect(hold).resolves.toBe('business-id-recheck');
-      const pass = provided('sk_test_x', 'unknown').check(context, SELLER);
-      await expect(pass).resolves.toBe('ok');
-
-      const same = provided('sk_test_x');
-      await expect(same.check(context, SELLER)).resolves.toBe('ok');
-      key = 'sk_live_x';
-      await expect(same.check(context, SELLER)).resolves.toBe('business-id-recheck');
+    // Opening them is a change of its own, with the security review (ADR-0086 decision 4).
+    it('keeps real payouts closed in live mode, also for a seller who passes every check', async () => {
+      answer('done');
+      await expect(provided(true).check(context, SELLER)).resolves.toBe('unavailable');
     });
   });
 

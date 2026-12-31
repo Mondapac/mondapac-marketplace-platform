@@ -951,7 +951,7 @@ export type PaymentMethod = 'card';
 
 /**
  * How the Card tile takes a card: Stripe's Payment Element (card numbers go to Stripe only; a
- * test-mode key, `pk_test_`) or, with no key, the sample stand-in that shows no card fields.
+ * publishable key of the server's mode) or, with no key in test mode, the sample stand-in that shows no card fields.
  * `paymentMethodConfiguration` is the API's own `pmc_` configuration: Stripe refuses a
  * confirmation token whose Elements options differ from the PaymentIntent it confirms. The API says
  * which keys count (its Connections page); this site's environment serves an API that knows none.
