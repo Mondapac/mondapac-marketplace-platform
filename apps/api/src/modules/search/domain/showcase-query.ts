@@ -1,6 +1,6 @@
 import { err, ok, parseId, parseIdList } from '@mondapac/shared-kernel';
 import type { Id, Result } from '@mondapac/shared-kernel';
-import type { SearchValidationFailed } from './search-query';
+import { MAX_PAGE_SIZE, type SearchValidationFailed } from './search-query';
 
 // The buyer read of showcases (design v5, section 8; Hassan, design review must 1): the request
 // names only showcase ids, the page's category and the buyer's language. What each showcase shows
@@ -110,6 +110,21 @@ export const SHOWCASE_RELATED_CACHE_ENTRIES = 500;
 
 /** How many candidates a source reads before checks, filters and the per-seller cap. */
 export const SHOWCASE_CANDIDATE_DEPTH = 120;
+/**
+ * How many documents a source that browses (a category, a brand, a seller, the newest) reads: twice
+ * the candidates, because the showcase's own filters drop some of them.
+ */
+export const SHOWCASE_BROWSE_DEPTH = SHOWCASE_CANDIDATE_DEPTH * 2;
+/**
+ * The most documents one browse of the search index may ask for: a buyer's page and the one more
+ * that tells whether a next page exists, or what a showcase source reads. Made from the callers'
+ * own depths, so the reader's bound can never be below what one of them asks.
+ */
+export const MAX_BROWSE_LIMIT = Math.max(
+  MAX_PAGE_SIZE + 1,
+  SHOWCASE_BROWSE_DEPTH,
+  SIMILAR_CANDIDATE_CAP,
+);
 /** How many sales ranks are read per page; a category filter pages through every rank. */
 export const SALES_RANK_PAGE = 1000;
 /** The most ranks read for one showcase (ordering keeps at most 5000 per period). */

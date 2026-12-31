@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-activity-page-docs-picture",
+  "area": "admin",
+  "title": "Activity page: take the picture for the docs site",
+  "desc": "The Activity page of the documentation has no picture yet. The shot admin/rest/activity is written; it needs the picture stack (about half an hour). Take it with the pictures of Integrity and Backups, look at it, and add it to the page.",
+  "src": "Audit log upgrade PR 1.3, apps/docs/pictures/shots/admin-rest.mjs",
+  "date": "2026-12-31",
+  "trig": "The next run of the picture stack",
+  "prio": "پایین",
+  "status": "موکول"
+}

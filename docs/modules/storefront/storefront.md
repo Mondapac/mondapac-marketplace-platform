@@ -1310,7 +1310,8 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   saved filters (phase 2), custom-title translations (phase 2, needs a `showcase.` key prefix in
   languages), the buyer site (phases 3 and 4). Item ids are not checked against catalog here;
   the buyer read drops ids that are not live.
-- Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`): RRP price,
+- Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`; the reason a live
+  showcase is hidden, in the Showcases list: `FE-20261231-showcases-list-health`): RRP price,
   sponsored showcases, rank windows under 24 hours, A/B tests and customer groups, the four-image
   card, seller showcases.
 - Buyer read (phase 1 PR 3): `StorefrontFacade.liveShowcases` (use case

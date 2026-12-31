@@ -3,7 +3,7 @@ title: Backups
 description: See whether the automatic backups of the database work, and read the log of every backup, restore test and restore.
 reviewed: 2026-12-31
 sidebar:
-  order: 3
+  order: 5
 covers:
   - admin:/security/backups
 offByDefault:

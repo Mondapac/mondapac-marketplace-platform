@@ -13,6 +13,10 @@ export interface OfferSearchRequest {
    * `MAX_FILTER_CATEGORIES`; null for no category filter. Never empty.
    */
   readonly categoryIds: readonly Id<'Category'>[] | null;
+  /**
+   * 1 to `MAX_PAGE_SIZE + 1` for a text search, 1 to `MAX_BROWSE_LIMIT` for a browse; the reader
+   * refuses more (`RangeError`).
+   */
   readonly limit: number;
   readonly offset: number;
   /**

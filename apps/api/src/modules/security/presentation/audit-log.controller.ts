@@ -17,9 +17,12 @@ import {
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
+import { ListAuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
 import { AUDIT_LOG_VIEWS, ListAuditLog } from '../application/use-cases/list-audit-log.use-case';
 import { ViewAuditLogEntry } from '../application/use-cases/view-audit-log-entry.use-case';
 import {
+  AuditLogChoicesBody,
+  auditLogChoicesBody,
   AuditLogEntryBody,
   auditLogEntryBody,
   AuditLogPageBody,
@@ -44,6 +47,7 @@ export class AdminAuditLogController {
   constructor(
     private readonly list: ListAuditLog,
     private readonly view: ViewAuditLogEntry,
+    private readonly choices: ListAuditLogChoices,
   ) {}
 
   #log(msg: string, context: CallContext, outcome: string): void {
@@ -110,6 +114,31 @@ export class AdminAuditLogController {
     this.#log('security.list-audit-log-route', context, result.ok ? 'listed' : result.error.code);
     if (!result.ok) throw refusal({ ...result.error }, context, this.#logger);
     return auditLogPageBody(result.value);
+  }
+
+  @Get('filters')
+  @ApiOperation({
+    summary: 'What the filters of the audit list offer (admin)',
+    description:
+      'Needs security.audit-log.view. The modules, areas, record types and actions the audit knows, ' +
+      'for the pickers of the list. Codes with the English name of each action; no record is read.',
+  })
+  @ApiOkResponse({ type: AuditLogChoicesBody })
+  @ApiUnauthorizedResponse({ ...ERROR, description: 'access.unauthenticated or session.invalid' })
+  @ApiForbiddenResponse({ ...ERROR, description: 'access.denied' })
+  async getFilters(
+    @Call() context: CallContext,
+    @Res({ passthrough: true }) response: Response,
+  ): Promise<AuditLogChoicesBody> {
+    response.setHeader('Cache-Control', 'no-store');
+    const result = await this.choices.execute(context, undefined);
+    this.#log(
+      'security.audit-log-filters-route',
+      context,
+      result.ok ? 'listed' : result.error.code,
+    );
+    if (!result.ok) throw refusal({ ...result.error }, context, this.#logger);
+    return auditLogChoicesBody(result.value);
   }
 
   @Get(':entryId')
