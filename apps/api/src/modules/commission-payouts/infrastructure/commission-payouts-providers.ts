@@ -175,7 +175,7 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
-import { LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/stripe/stripe-mode';
+import { LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/config/stripe-mode';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
 import {
   SELLER_OWNER_SECOND_FACTOR,

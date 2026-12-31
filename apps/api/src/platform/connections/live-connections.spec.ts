@@ -186,7 +186,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
   });
 
   it("uses the server's own value, whatever is stored, where the keys are set on the server only", async () => {
-    const own = `server-${market.marketId}`;
+    const own = `server:server-${market.marketId}`;
     await write(FIXED, 'saved', 'panel-key-1');
     await live.refresh();
     expect(seen('fixed')).toBe(own);

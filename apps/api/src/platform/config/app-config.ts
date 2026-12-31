@@ -3,7 +3,7 @@ import path from 'node:path';
 import { parseMarketId } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { z } from 'zod';
-import { isLiveStripeKey } from '../stripe/stripe-mode';
+import { isLiveStripeKey } from './stripe-mode';
 import {
   parseClientAddressTrust,
   parseEdgeProxy,
@@ -1424,14 +1424,18 @@ export class InvalidConfigError extends Error {
  * mode, and live mode needs a production server that says whose account its key must be of. No value
  * is echoed.
  */
-function stripeModeIssues(env: {
-  readonly NODE_ENV: string;
-  readonly STRIPE_MODE: 'test' | 'live';
-  readonly STRIPE_SECRET_KEY?: string | undefined;
-  readonly STRIPE_ACCOUNT_ID?: string | undefined;
-  readonly STRIPE_TEST_PUBLISHABLE_KEY?: string | undefined;
-  readonly STRIPE_LIVE_PUBLISHABLE_KEY?: string | undefined;
-}): string[] {
+function stripeModeIssues(
+  env: {
+    readonly NODE_ENV: string;
+    readonly STRIPE_MODE: 'test' | 'live';
+    readonly STRIPE_SECRET_KEY?: string | undefined;
+    readonly STRIPE_ACCOUNT_ID?: string | undefined;
+    readonly STRIPE_TEST_PUBLISHABLE_KEY?: string | undefined;
+    readonly STRIPE_LIVE_PUBLISHABLE_KEY?: string | undefined;
+    readonly HOSTED_MARKETS: readonly string[];
+  },
+  webhookSecrets: Readonly<Record<string, string>>,
+): string[] {
   const issues: string[] = [];
   const live = env.STRIPE_MODE === 'live';
   if (env.STRIPE_SECRET_KEY !== undefined && isLiveStripeKey(env.STRIPE_SECRET_KEY) !== live) {
@@ -1455,6 +1459,13 @@ function stripeModeIssues(env: {
   }
   if (env.STRIPE_TEST_PUBLISHABLE_KEY !== undefined) {
     issues.push('STRIPE_TEST_PUBLISHABLE_KEY: must not be set when STRIPE_MODE is live');
+  }
+  // An order is confirmed by the payment event: without it a real card is held and the order waits.
+  const unsigned = env.HOSTED_MARKETS.filter((market) => !Object.hasOwn(webhookSecrets, market));
+  if (env.STRIPE_SECRET_KEY !== undefined && unsigned.length > 0) {
+    issues.push(
+      `STRIPE_WEBHOOK_SECRET: required for ${unsigned.join(', ')} when STRIPE_MODE is live`,
+    );
   }
   return issues;
 }
@@ -1600,10 +1611,10 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     clientAddress.trust,
   );
   issues.push(...edgeProxy.issues);
-  if (parsed.success) issues.push(...stripeModeIssues(parsed.data));
   const webhookSecrets = parsed.success
     ? parseStripeWebhookSecrets(parsed.data.STRIPE_WEBHOOK_SECRET, parsed.data.HOSTED_MARKETS)
     : { secrets: {}, issues: [] };
+  if (parsed.success) issues.push(...stripeModeIssues(parsed.data, webhookSecrets.secrets));
   issues.push(...webhookSecrets.issues);
   const connectSecrets = parsed.success
     ? parseStripeWebhookSecrets(

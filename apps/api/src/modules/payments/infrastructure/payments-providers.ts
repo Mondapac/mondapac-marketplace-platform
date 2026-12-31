@@ -64,7 +64,7 @@ import { SELLERS_FACADE, type SellersFacade } from '../../sellers';
 import { SHEET_WRITER, ExceljsSheetWriter, type SheetWriter } from '../../../platform/list-export';
 import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
 import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
-import { STRIPE_LIVE_MODE } from '../../../platform/stripe/stripe-mode';
+import { STRIPE_LIVE_MODE } from '../../../platform/config/stripe-mode';
 import {
   PAYOUT_ACCOUNT_REMINDER_STORE,
   type PayoutAccountReminderStore,

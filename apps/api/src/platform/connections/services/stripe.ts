@@ -1,12 +1,13 @@
 import type { ConnectionProbe } from '../connection-probe';
 import type { ConnectionService } from '../connection-service';
+import { isLiveStripeKey } from '../../config/stripe-mode';
 import { jsonObject, ownValue } from './unknown-record';
 
 const STRIPE_API = 'https://api.stripe.com/v1';
 
 /**
  * Asks Stripe whose key it is, and compares the account with the one this server is set to; then
- * whether the payment method configuration is one of that account, for tests, and in use. Both only
+ * whether the payment method configuration is one of that account, of the mode of the key, and in use. Both only
  * read. A test cannot say whose the publishable key is: Stripe answers that to a browser only.
  */
 const probe: ConnectionProbe = async (values, ask, _marketId, { stripeAccountId }) => {
@@ -24,7 +25,9 @@ const probe: ConnectionProbe = async (values, ask, _marketId, { stripeAccountId 
   if (answer?.status === 404) return 'refused';
   const found = jsonObject(answer?.text ?? '');
   if (answer?.status !== 200 || found.id !== configuration) return 'no-answer';
-  return found.active === true && found.livemode === false ? 'working' : 'refused';
+  return found.active === true && found.livemode === isLiveStripeKey(values['secret-key']!)
+    ? 'working'
+    : 'refused';
 };
 
 /**

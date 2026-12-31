@@ -45,7 +45,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
-import { STRIPE_LIVE_MODE } from '../../platform/stripe/stripe-mode';
+import { STRIPE_LIVE_MODE } from '../../platform/config/stripe-mode';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { ORDERING_FACADE, ORDERING_MONEY_CHECK_FACADE, OrderingModule } from '../ordering';

@@ -1,7 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
-import { isLiveStripeKey, LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/stripe/stripe-mode';
+import { isLiveStripeKey, LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/config/stripe-mode';
 import type {
   PlatformBalance,
   StripeTransferGateway,

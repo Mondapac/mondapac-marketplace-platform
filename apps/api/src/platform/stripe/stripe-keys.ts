@@ -1,6 +1,6 @@
 import type { AppConfig } from '../config/app-config';
 import type { Connections } from '../connections/connections';
-import { isLiveStripeKey } from './stripe-mode';
+import { isLiveStripeKey } from '../config/stripe-mode';
 
 /**
  * The Stripe keys that count now, from the Connections page or the server's environment (ADR-0080).

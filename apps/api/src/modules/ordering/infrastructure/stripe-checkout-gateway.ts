@@ -1,7 +1,7 @@
 import { err, ok } from '@mondapac/shared-kernel';
 import type { Result } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
-import { isLiveStripeKey, isStripeApiKey } from '../../../platform/stripe/stripe-mode';
+import { isLiveStripeKey, isStripeApiKey } from '../../../platform/config/stripe-mode';
 import type {
   CheckoutGateway,
   CardPaymentAnswer,
