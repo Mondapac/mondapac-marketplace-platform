@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Tries the backups for real, on this computer and without AWS: a stand-in for S3 that refuses every
-# deletion, a database, and what can happen to them. From the repository root, with Docker, in about nine
+# deletion, a database, and what can happen to them. From the repository root, with Docker, in about eleven
 # minutes (WAL-G looks once a minute whether a full backup is complete):
 #   docker build -f scripts/backup/Dockerfile -t mondapac-backup:local .
 #   scripts/backup/try/try.sh [dump]     (dump: a pg_dump -Fc of the platform; without it, a small database)
@@ -149,6 +149,15 @@ before=$(count '"drill.finished"')
 quiet dc up -d --no-build postgres; wait_db
 sql 'create table public._prisma_migrations as select now() as finished_at'
 wait_for '"drill.finished"' "$before"
+
+step 'the server came back from a copy of its disk: the database gets a new name'
+old=$(name); before=$(count '"backup.finished"')
+quiet dc stop postgres
+quiet dc run --rm --no-deps --entrypoint sh postgres -c 'cd /var/lib/postgresql/data &&
+  rm -rf "/var/run/postgresql/wal-spool/$(cat mondapac_backup_name)" && rm mondapac_backup_name'
+quiet dc up -d --no-build postgres; wait_db
+wait_for '"backup.finished"' "$before"
+[ "$(name)" != "$old" ] || fail 'still the old name'
 
 step 'a piece of the change log is missing in the storage: the drill notices, and the alarm would ring'
 hand_over

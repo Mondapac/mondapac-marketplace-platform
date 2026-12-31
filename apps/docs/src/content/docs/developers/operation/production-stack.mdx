@@ -127,14 +127,10 @@ The file is kept small. Before a setup serves real people, add:
 - <i class="i-mail"></i> the sending of emails: no mail goes out until an admin saved the key of
   Amazon SES and switched it on ([Configuration and secrets](/developers/operation/configuration/))
 - <i class="i-user"></i> the first admin: the invitation is an email, so on a new, empty server
-<<<<<<< HEAD
-  nobody can sign in before mail works. A way without mail is not built yet
+  nobody can sign in before mail works. A database that was prepared on a computer brings its admin
+  along: `docs/security/runbooks/subject-keys-kms.md`, "A prepared database"
 - <i class="i-file"></i> the backups: they are built, in a file of their own, and off until a
-  command names it ([Backup and recovery](/developers/operation/backup/)) ======= nobody can sign in
-  before mail works. A database that was prepared on a computer brings its admin along:
-  `docs/security/runbooks/subject-keys-kms.md`, "A prepared database"
-- <i class="i-file"></i> the backups of [Backup and recovery](/developers/operation/backup/)
->>>>>>> origin/main
+  command names it ([Backup and recovery](/developers/operation/backup/))
 - <i class="i-lock"></i> a firewall of the provider that lets in only the ports 80 and 443
 - <i class="i-image"></i> the `photo-worker`, if the photo studio is used
 

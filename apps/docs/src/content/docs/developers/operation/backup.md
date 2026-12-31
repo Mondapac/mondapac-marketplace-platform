@@ -28,7 +28,7 @@ A server can lose everything in one second: a broken disk, a wrong command, a br
 | The key in KMS | Nobody may delete it | Personal data can never be read again |
 | `.env.production` and `server-config` | By hand, in the password store of the company | No restore works without them |
 
-Two secrets are **not** in the backup, and a restored database is useless without them: the key in KMS (`SUBJECT_KEY_KMS_KEY_ARN` names it) and `STACK_SECRET` in `.env.production`. Both must be the same as before the loss.
+Two secrets are **not** in the backup, and a restored database needs them: the key in KMS (`SUBJECT_KEY_KMS_KEY_ARN` names it) and `STACK_SECRET` in `.env.production`. Keep both the same after a loss. Only after a break-in `STACK_SECRET` gets a new value.
 
 Redis needs no backup. Neither do the images: they are built from the code.
 
@@ -50,7 +50,7 @@ Redis needs no backup. Neither do the images: they are built from the code.
    docker compose --env-file .env.production -f docker-compose.prod.yml -f docker-compose.backup.yml push backup
    ```
 
-3. Copy `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh` to the folder on the server, and fill in the `BACKUP_` lines of `.env.production`.
+3. Copy `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh` to the folder on the server. Give the second one the right to run (`chmod 755`), and fill in the `BACKUP_` lines of `.env.production`.
 4. Start. PostgreSQL starts again once, so the site is away for some seconds:
 
    ```bash
@@ -133,14 +133,14 @@ Two people do this together. One acts, and one reads the steps aloud and writes 
    - old roles, marketing consent and removed keys
    - all sessions: end them. Old passwords and old two-step codes work again too, so reset those that were changed because of an incident
    - erased accounts: ask for the deletion again. It finishes only after the waiting time and with the worker running, so tell the owner
-8. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last, with `dc up -d --no-build`.
+8. Wait until `dc logs backup` shows `backup.finished`: before that, a second loss would take these changes again. Look at the payout holds once more, then start the worker. It will send events and emails that were waiting, perhaps a second time. Open the site and the seller panel last, with `dc up -d --no-build`.
 9. Leave the line of step 3 in `.env.production`: without it the old database starts again. Delete the old volume **within 35 days**, with `docker volume rm`. It still holds the data of people whose account was erased.
 
 ### On a new server
 
 The old server is gone. Do **not** start the platform on the new one before the restore.
 
-1. Install Docker, copy the files as in steps 3 to 5 of [Production stack](/developers/operation/production-stack/), and bring `.env.production` and `server-config` from the password store. Use this saved file, with the same `STACK_SECRET` and the same KMS key. Never make new ones here.
+1. Install Docker, copy the files as in steps 3 to 5 of [Production stack](/developers/operation/production-stack/), and also `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh`, and bring `.env.production` and `server-config` from the password store. Use this saved file, with the same `STACK_SECRET` and the same KMS key. Never make new ones here.
 2. Change the address of the server in the rule of the backup key, or the storage refuses it (`docs/security/runbooks/server-backups.md`, step 3). Point the four public names at the new server.
 3. Get the images: `dc --profile migrate --profile restore pull`.
 4. Restore the newest state: `dc run --rm restore --latest`. If it asks for a database, take the one that was in use.
@@ -150,8 +150,8 @@ The old server is gone. Do **not** start the platform on the new one before the 
 
 Somebody else had the server. They could not delete the backups, but they could add files, also under the names of old ones. So the newest state is **not** to be trusted.
 
-1. Delete the key of the backup user at AWS, and suspend the lifecycle rule of the backup bucket. S3 keeps the older versions only until that rule removes them, about 35 days after they were made: a break-in must be noticed in this time.
-2. An administrator of the AWS account copies the versions **from before the break-in** into a new bucket.
+1. Delete the key of the backup user at AWS, and suspend the lifecycle rule of the backup bucket. S3 keeps the older versions only until that rule removes them, about 30 days after they were made: a break-in must be noticed in this time.
+2. An administrator of the AWS account copies the versions **from before the break-in** into a new bucket. Make a new backup user for it, and write the new bucket and key into `.env.production`.
 3. Restore on a new, clean server from the new bucket, with `--to` and a moment before the break-in. Never with `--latest`.
 4. Replace every secret in `.env.production`. For `STACK_SECRET`, [Configuration](/developers/operation/configuration/) says what stops working then. A restore brings back the old passwords of the database too, so set them again with `ALTER ROLE mondapac_api PASSWORD '...'`, and the same for `mondapac_migrator` and `postgres`.
 5. Follow `docs/security/runbooks/customer-data-breach.md`.
@@ -213,7 +213,22 @@ On Tuesday at 14:10 somebody deletes many products by mistake. The team stops th
 | `changes-not-sent` | The storage was not reached for 15 minutes | Look for `backup.sending-failed`: the key, the bucket, the address of the server |
 | `archiving-off` | PostgreSQL was started without the second file | Start again with both files |
 | `archiving-stuck` | PostgreSQL cannot hand over its changes | Free disk space, then `dc logs postgres` |
+| `changes-not-sent` after the server came back from a copy of its disk | The copy uses the name of the old database, and the storage refuses it | Give it a new name, [see below](#after-a-copy-of-the-disk) |
+| No `service.started`, but `backup.waiting-for-name` in the log | PostgreSQL cannot run `archive-wal.sh` | Give the file the right to run, then `dc logs postgres` |
 | `database-not-reached` | PostgreSQL does not answer | `dc ps` and `dc logs postgres` |
 | `restore-drill-failed`, `no-restore-drill-yet`, `restore-drill-too-old` | The test did not pass. It is tried again each hour | Look for `drill.failed`. Until it passes, treat the backups as broken |
+
+### After a copy of the disk
+
+Did the server come back from a snapshot of its disk? Then the storage already has other changes under the same name. Take the old name away. PostgreSQL then makes a new one, and a full backup starts by itself:
+
+```bash
+dc stop postgres
+dc run --rm --no-deps --entrypoint sh postgres -c 'cd /var/lib/postgresql/data &&
+  rm -rf "/var/run/postgresql/wal-spool/$(cat mondapac_backup_name)" && rm mondapac_backup_name'
+dc up -d --no-build postgres backup
+```
+
+### When the storage is away
 
 While the storage is away, the changes wait on the disk of the server. Nothing is lost, but the disk fills.

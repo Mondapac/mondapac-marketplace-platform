@@ -105,7 +105,7 @@ Without this key a restored database holds no readable personal data.
 
 `.env.production` and `server-config` are in no backup, on purpose. Keep a copy in the password store of
 the company, and renew it after each change. A restore needs both, above all `STACK_SECRET` (ADR-0084): it and the
-KMS key must be the same as before, and neither is stored in the backup.
+KMS key stay the same after a loss (a new `STACK_SECRET` only after a break-in), and neither is stored in the backup.
 
 ## 7. On the server
 

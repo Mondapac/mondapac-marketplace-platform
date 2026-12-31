@@ -71,6 +71,12 @@ describe('the automatic backups of a server', () => {
     expect(plan(`plan.leavesGap('${last}', '${name}')`)).toBe(gap);
   });
 
+  it('tries a failed drill again after an hour, also when the last good one is not old', () => {
+    const failed = { ...well, failed: { drill: { at: '2027-01-11T09:00:00Z' } } };
+    expect(due(failed, '2027-01-11T09:59:00Z')).toBeNull();
+    expect(due(failed, '2027-01-11T10:00:00Z')).toBe('drill');
+  });
+
   it('makes a restore drill after the first backup and each month, never before a backup', () => {
     expect(due({ backup: well.backup }, '2027-01-10T17:00:00Z')).toBe('drill');
     expect(due(well, '2027-01-11T02:00:00Z')).toBeNull();
@@ -143,6 +149,26 @@ describe('the automatic backups of a server', () => {
     expect(read('docker-compose.prod.yml')).not.toMatch(/archive_mode|BACKUP_/);
     const overlay = read('docker-compose.backup.yml');
     expect(overlay.match(/networks: \[.*\]/g)).toEqual(['networks: [backup]']);
+  });
+});
+
+describe('the reading of the change log in a restore', () => {
+  // PostgreSQL opens the database at 1 to 125, and stops above. Only "does not exist" may open it.
+  it.each([
+    [0, 0],
+    [74, 1],
+    [1, 255],
+  ])('WAL-G ends with %s: the script ends with %s', (walg, code) => {
+    const folder = mkdtempSync(path.join(tmpdir(), 'fetch-wal-'));
+    try {
+      writeFileSync(path.join(folder, 'wal-g'), `#!/bin/sh\nexit ${walg}\n`, { mode: 0o755 });
+      writeFileSync(path.join(folder, 'sleep'), '#!/bin/sh\n', { mode: 0o755 });
+      const script = path.join(REPO_ROOT, 'scripts/backup/fetch-wal.sh');
+      const env = { ...process.env, PATH: `${folder}:${process.env.PATH}` };
+      expect(spawnSync('sh', [script, 'a', 'b'], { env }).status).toBe(code);
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
   });
 });
 

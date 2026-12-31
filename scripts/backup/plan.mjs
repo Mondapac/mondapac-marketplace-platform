@@ -56,7 +56,9 @@ export function dueJob(state, now, hourUtc, asked = []) {
   if (wanted && !waits('backup')) return 'backup';
   if (backup === null || hasGap(state)) return null;
   const drill = time(state.drill?.at);
-  if ((drill === null || now - drill >= DRILL_EVERY) && !waits('drill')) return 'drill';
+  // A failed one is tried again, also when a person started it and the last good one is not old.
+  const due = drill === null || now - drill >= DRILL_EVERY || state.failed?.drill;
+  if (due && !waits('drill')) return 'drill';
   return null;
 }
 

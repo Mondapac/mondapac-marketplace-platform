@@ -167,20 +167,30 @@ const unsent = () =>
     entries(path.join(SPOOL, database), isWalName).map((name) => ({ database, name })),
   );
 
-/** Each piece goes to the database it came from, also when another one runs by now, or none. */
+/** Each piece goes to the database it came from, also when another one runs by now, or none. When one
+ *  database cannot be sent, the others still are. */
 async function send() {
+  const failed = new Set();
   for (const { database, name } of unsent()) {
+    if (failed.has(database)) continue;
     const file = path.join(SPOOL, database, name);
-    // One at a time: with more, WAL-G looks for PostgreSQL's own list of files, which is not here.
-    await walg(database, ['wal-push', file], 5 * MINUTE, { WALG_UPLOAD_CONCURRENCY: '1' });
-    const { lastSent } = readState(database);
-    if (leavesGap(lastSent, name)) {
-      say('backup.changes-missing', { after: lastSent, before: name });
-      saveState(database, { gapAt: new Date().toISOString() });
+    try {
+      // One at a time: with more, WAL-G looks for PostgreSQL's own list of files, which is not here.
+      await walg(database, ['wal-push', file], 5 * MINUTE, { WALG_UPLOAD_CONCURRENCY: '1' });
+      const { lastSent } = readState(database);
+      if (leavesGap(lastSent, name)) {
+        say('backup.changes-missing', { after: lastSent, before: name });
+        saveState(database, { gapAt: new Date().toISOString() });
+      }
+      if (/^[0-9A-F]{24}$/.test(name) && !(name <= lastSent))
+        saveState(database, { lastSent: name });
+      fs.unlinkSync(file);
+    } catch (error) {
+      failed.add(database);
+      say('backup.sending-failed', { database, error: error.message });
     }
-    if (/^[0-9A-F]{24}$/.test(name) && !(name <= lastSent)) saveState(database, { lastSent: name });
-    fs.unlinkSync(file);
   }
+  return failed.size === 0;
 }
 
 /** The last checkpoint of the audit log's chain in each Market. Kept outside the database, it shows after a
@@ -203,14 +213,14 @@ async function fullBackup(database) {
   const startedAt = new Date().toISOString();
   // The name makes sure that the backup found below is this one.
   const id = randomUUID();
+  // Useful, but no reason to go without a backup.
+  const audit = await auditHeads().catch((error) => {
+    say('backup.audit-not-read', { error: error.message });
+    return [];
+  });
   await walg(
     database,
-    [
-      'backup-push',
-      '--wait-for-archive',
-      '--add-user-data',
-      JSON.stringify({ id, audit: await auditHeads() }),
-    ],
+    ['backup-push', '--wait-for-archive', '--add-user-data', JSON.stringify({ id, audit })],
     6 * 60 * MINUTE,
   );
   const made = (await backups(database)).find((backup) => backup.user_data?.id === id);
@@ -458,8 +468,7 @@ async function service() {
   const sending = async () => {
     for (;;) {
       try {
-        await send();
-        await sleep(1000);
+        await sleep((await send()) ? 1000 : 15_000);
       } catch (error) {
         say('backup.sending-failed', { error: error.message });
         await sleep(15_000);
@@ -469,11 +478,17 @@ async function service() {
 
   const working = async () => {
     let name = '';
+    let nudged = false;
     while (!name) {
       try {
         name = await databaseName();
+        if (!name && nudged) say('backup.waiting-for-name');
         // Something to hand over, so that a new database gets its name now and not with its first change.
-        if (!name) await psql(`${MARK}; select pg_switch_wal()`);
+        // Once only: when the hand-over does not work, PostgreSQL keeps each piece and fills the disk.
+        if (!name && !nudged) {
+          await psql(`${MARK}; select pg_switch_wal()`);
+          nudged = true;
+        }
       } catch (error) {
         say('backup.waiting-for-database', { error: error.message });
       }
@@ -581,6 +596,9 @@ async function restore(args) {
   undo = emptyDataFolder;
   try {
     await fetchBackup(database, DATA_DIR, from.backup_name);
+    // Now, not at the end: a folder left by a crash must never carry on under the old name.
+    const name = `${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}-${randomBytes(4).toString('hex')}`;
+    fs.writeFileSync(path.join(DATA_DIR, NAME_FILE), name, { flush: true });
     const server = await recover(database, DATA_DIR, '/tmp', { to, within: 24 * HOUR });
     let facts;
     try {
@@ -590,11 +608,9 @@ async function restore(args) {
     }
     if (!to && !(await reachedTheEnd(database, facts.end)))
       throw new Error(
-        `a piece of the change log is missing after ${facts.lastChange}. The storage holds later ones that cannot be used. To take what there is: --to ${facts.lastChange}`,
+        `a piece of the change log is missing after ${facts.lastChange}. The storage holds later ones that cannot be used. To take what there is: --to ${new Date(Date.parse(facts.lastChange) + 1).toISOString()}`,
       );
     fs.rmSync(path.join(DATA_DIR, 'pg_wal/.wal-g'), { recursive: true, force: true });
-    const name = `${new Date().toISOString().replace(/[-:]|\.\d+/g, '')}-${randomBytes(4).toString('hex')}`;
-    fs.writeFileSync(path.join(DATA_DIR, NAME_FILE), name, { flush: true });
     undo = null;
     say('restore.finished', { ...facts, newName: name });
   } catch (error) {

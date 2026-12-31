@@ -62,7 +62,7 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
    prod run --rm migrate
    ```
 
-5. **Copy the other files that changed** to the server: `docker-compose.prod.yml`, `scripts/deploy/Caddyfile`, `server-config` and new values in `.env.production`. Then **start the API and the worker.** Wait until `prod ps` says that `api` is `healthy` and the log of the worker says `worker.started`. Never leave an old worker beside a new API for long:
+5. **Copy the other files that changed** to the server: `docker-compose.prod.yml`, `scripts/deploy/Caddyfile`, `server-config`, with the automatic backups also `docker-compose.backup.yml` and `scripts/backup/archive-wal.sh`, and new values in `.env.production`. Then **start the API and the worker.** Wait until `prod ps` says that `api` is `healthy` and the log of the worker says `worker.started`. Never leave an old worker beside a new API for long:
 
    ```bash
    prod up -d --no-build api worker
