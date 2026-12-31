@@ -399,6 +399,39 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
       expect(await holds()).toHaveLength(1);
     });
 
+    it('does not take what paid another debt for this one', async () => {
+      paymentsHolds();
+      await deliver();
+      // A refund on another paid order: the seller owes twice, and a payout keeps back one of the two.
+      const paidOrder = id<'SellerOrder'>(0x2f1);
+      const paid = id<'Payout'>(0x2f2);
+      const items = [{ sellerOrderId: paidOrder, amount: AMOUNT }];
+      const opened = openPayout({
+        id: paid,
+        sellerId: SELLER,
+        currency: fixture.currency,
+        items,
+        netted: 0n,
+        approvalMode: 'AUTO',
+        firstPayout: false,
+        minimum: 3000n,
+        slotAt: T0,
+        now: T0,
+      });
+      await payouts.insert(market, { ...opened, state: 'paid', instructingAt: T0 }, items);
+      ledger.set(SELLER, paidOrder, 0n);
+      await owe(ORDER, AMOUNT);
+      await run();
+      expect(others().filter(({ id: other }) => other !== paid)).toMatchObject([
+        { state: 'settled-by-netting', netted: AMOUNT },
+      ]);
+      clock.advance(Temporal.Duration.from({ hours: 960 }));
+      payments.accountChanges.set(SELLER, clock.now());
+      await owe(ORDER_2, 9000n);
+      await run();
+      expect(await holds()).toHaveLength(1);
+    });
+
     it('decides nothing while payments cannot say, and pays in the next run', async () => {
       paymentsHolds();
       await deliver();
