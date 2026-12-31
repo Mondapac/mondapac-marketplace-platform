@@ -28,6 +28,13 @@ const syncLogger = new Logger('SyncOffers');
 /** Offers per catalog read (its facade takes at most 200). */
 export const SYNC_BATCH = 200;
 
+/**
+ * Documents per write unit. Each document is five or six statements, so a unit of a whole
+ * {@link SYNC_BATCH} is over a thousand: on a cold database (the first rebuild after an install) it ran
+ * past the unit's 5 s and failed (P2028). Small units also hold their row locks for less time.
+ */
+export const WRITE_BATCH = 40;
+
 /** Attempts of one batch when its store rows meet a concurrent sync (a handed-over address). */
 export const STORE_CONFLICT_ATTEMPTS = 3;
 
@@ -132,7 +139,7 @@ export function documentOf(
  * Brings the documents of these Offers in line with catalog and sellers: re-reads each Offer's
  * current state through the index facade (never trusts an event's payload for content), asks
  * the may-sell contract about their sellers and inventory and pricing about their sell units, then upserts the sellable ones and deletes the
- * others in one write unit. Idempotent, so a repeated or
+ * others in small write units ({@link WRITE_BATCH}). Idempotent, so a repeated or
  * out-of-order delivery converges. A failed read or write throws (the delivery is retried).
  */
 export async function syncOffers(
@@ -165,7 +172,7 @@ export async function syncOffers(
   return { upserted, deleted };
 }
 
-/** One batch of {@link syncOffers}: read, then one write unit. Throws on a failed read or write. */
+/** One batch of {@link syncOffers}: read, then its write units. Throws on a failed read or write. */
 async function syncBatch(
   deps: SearchDependencies,
   context: CallContext,
@@ -283,12 +290,23 @@ async function syncBatch(
       [...facts.values()].map((f) => f.sellerId).filter((sellerId) => !stores.has(sellerId)),
     ),
   ];
+  // Offer id order, like the store rows' seller id order: concurrent syncs lock rows in one order.
+  const ordered = [...documents].sort((a, b) =>
+    a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0,
+  );
+  const upsertAll = async (some: readonly OfferDocument[]) => {
+    for (const document of some) await deps.documents.upsert(market, document, indexedAt);
+  };
+  // Every full unit but the last. One that fails leaves the units before it written, which is safe:
+  // each document stands alone, and the retry writes the batch again.
+  let at = 0;
+  for (; ordered.length - at > WRITE_BATCH; at += WRITE_BATCH) {
+    const some = ordered.slice(at, at + WRITE_BATCH);
+    const part = await deps.unitOfWork.run(market, async () => ok(await upsertAll(some)));
+    if (!part.ok) throw new Error('search: the index write failed');
+  }
   const written = await deps.unitOfWork.run(market, async () => {
-    // Offer id order, like the store rows' seller id order: concurrent syncs lock rows in one order.
-    const ordered = [...documents].sort((a, b) =>
-      a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0,
-    );
-    for (const document of ordered) await deps.documents.upsert(market, document, indexedAt);
+    await upsertAll(ordered.slice(at));
     const removed = await deps.documents.deleteMany(market, removals, indexedAt);
     await deps.storeDocuments.upsertMany(market, storeRows, indexedAt);
     await deps.storeDocuments.deleteMany(market, storeRemovals);

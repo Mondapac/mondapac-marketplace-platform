@@ -220,6 +220,25 @@ describe.each([
     );
   });
 
+  it.each([
+    ['17:00', local(25, '17:00')],
+    ['00:00', local(25, '00:00')],
+  ])('ends at 24:00, the end of the same day, when it starts at %s', (hour, start) => {
+    // Friday 25 December.
+    const document = parse([slide(1, weekly([5], hour, '24:00'))]);
+    expect(slideSpans(document.slides[0]!, local(23, '00:00'), local(30, '00:00'), zone)).toEqual([
+      { start, end: local(26, '00:00') },
+    ]);
+  });
+
+  it('counts slides that end at 24:00 and slides that start then as one after the other', () => {
+    const full = (from: number, days: number[], hours: [string, string]) =>
+      Array.from({ length: 6 }, (_, i) => slide(from + i, weekly(days, ...hours)));
+    // The publish check: six until Friday midnight, six from then on, never twelve at once.
+    const after = parse([...full(1, [5], ['17:00', '24:00']), ...full(7, [6], ['00:00', '09:00'])]);
+    expect(tooManyLive(after, none, NOW, zone)).toBe(false);
+  });
+
   it('warns of a weekly slide whose last day is near', () => {
     const document = parse([
       slide(1, weekly([3], '09:00', '12:00', { endsAt: local(24, '12:00').toString() })),

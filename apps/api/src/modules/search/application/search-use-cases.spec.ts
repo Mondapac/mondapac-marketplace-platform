@@ -37,7 +37,7 @@ import type { CategorySubtreeSource } from './ports/category-subtree';
 import type { StoreResolver } from './ports/store-resolver';
 import type { BrandProducts } from './ports/brand-products';
 import type { SearchDependencies } from './search-dependencies';
-import { SYNC_BATCH } from './sync-offers';
+import { SYNC_BATCH, WRITE_BATCH } from './sync-offers';
 import { RebuildOfferIndex } from './use-cases/rebuild-offer-index.use-case';
 import { SearchProducts } from './use-cases/search-products.use-case';
 import { MemoryZeroResultLog } from './testing/memory-zero-result-log';
@@ -1116,6 +1116,32 @@ describe.each([
       });
       expect(documents.rows.size).toBe(total - 1);
       expect(documents.rows.has(`${code}:${offer(9999)}`)).toBe(false);
+    });
+
+    it('writes in small units, so a slow (cold) database stays inside the time of a unit', async () => {
+      const total = SYNC_BATCH + 50;
+      for (let n = 1; n <= total; n += 1) {
+        feed.facts_.set(offer(n), sellable());
+        feed.published.push(offer(n));
+      }
+      const perUnit: number[] = [];
+      const run = deps.unitOfWork.run.bind(deps.unitOfWork);
+      const upsert = documents.upsert.bind(documents);
+      jest.spyOn(deps.unitOfWork, 'run').mockImplementation((...args) => {
+        perUnit.push(0);
+        return run(...args);
+      });
+      jest.spyOn(documents, 'upsert').mockImplementation((...args) => {
+        perUnit[perUnit.length - 1]! += 1;
+        return upsert(...args);
+      });
+
+      const result = await new RebuildOfferIndex(gate, deps).execute(system, {});
+
+      expect(result).toMatchObject({ ok: true, value: { upserted: total } });
+      expect(documents.rows.size).toBe(total);
+      expect(Math.max(...perUnit)).toBe(WRITE_BATCH);
+      expect(perUnit.reduce((sum, count) => sum + count, 0)).toBe(total);
     });
 
     it("leaves a suspended seller's Offers out, so a rebuild does not bring them back", async () => {

@@ -15,6 +15,7 @@ import { flag } from './link-fields';
 import {
   parseRecurrence,
   recurrenceSlotAt,
+  slotEndOf,
   type ShowcaseRecurrence,
   type Weekday,
 } from './showcase-recurrence';
@@ -932,19 +933,14 @@ export function joinedSpans(spans: readonly TimeSpan[]): TimeSpan[] {
 }
 
 /**
- * Where the slide's hours end when they start at `start`: its `to` on the same day of the Market's
- * clock, or the next day when `to` is not after `from` (the showcase rule). Read from the wall clock
- * directly: the shared rule's lookup is far too slow to run per slot (Mohammad, PR 3.1 review).
+ * Where the slide's hours end when they start at `start` (the showcase rule, {@link slotEndOf}).
+ * Read from the wall clock directly: the shared rule's lookup at a moment is far too slow to run per
+ * slot (Mohammad, PR 3.1 review).
  */
 function slotEnd(slide: SliderSlide, start: Temporal.Instant, zone: string): Temporal.Instant {
   const { when } = slide;
   if (when.kind !== 'weekly') return start;
-  const day = start.toZonedDateTimeISO(zone).toPlainDate();
-  const to = Temporal.PlainTime.from(when.to);
-  const next = Temporal.PlainTime.compare(to, Temporal.PlainTime.from(when.from)) <= 0;
-  return (next ? day.add({ days: 1 }) : day)
-    .toZonedDateTime({ timeZone: zone, plainTime: to })
-    .toInstant();
+  return slotEndOf(when, start.toZonedDateTimeISO(zone).toPlainDate(), zone);
 }
 
 /**

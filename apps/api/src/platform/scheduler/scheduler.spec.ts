@@ -232,6 +232,54 @@ describe('Scheduler.start and stop', () => {
     errors.mockRestore();
   });
 
+  it('runs a runAtStart job again soon when its lock could not be taken (a cold database)', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const run = jest.fn(() => Promise.resolve());
+    const { scheduler, lock } = setup(run, { runAtStart: true });
+    const p2028 = new Error('Unable to start a transaction in the given time.');
+    const take = jest
+      .spyOn(lock, 'runExclusive')
+      .mockRejectedValueOnce(p2028)
+      .mockRejectedValueOnce(p2028);
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(errors).toHaveBeenCalledWith({ msg: 'job.run-failed', job: NAME, err: p2028 });
+    await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+    expect(take).toHaveBeenCalledTimes(2);
+    expect(run).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(2 * FIRST_RETRY_MS);
+    expect(run).toHaveBeenCalledTimes(2); // AU and ZZ
+    // It succeeded: nothing more before the interval.
+    await jest.advanceTimersByTimeAsync(3_600_000 - 3 * FIRST_RETRY_MS - 1);
+    expect(take).toHaveBeenCalledTimes(3);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
+  it('leaves a run whose lock was lost during the work to the next interval', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const run = jest.fn(() => Promise.resolve());
+    const { scheduler, lock } = setup(run, { runAtStart: true });
+    const take = jest
+      .spyOn(lock, 'runExclusive')
+      .mockImplementationOnce(async (_key, _ms, work) => {
+        await work();
+        throw new Error('Transaction already closed');
+      });
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(3_600_000 - 1);
+    expect(run).toHaveBeenCalledTimes(2);
+    expect(take).toHaveBeenCalledTimes(1);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
   it('leaves a failed job without runAtStart to its next interval', async () => {
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const run = jest.fn(() => Promise.reject(new Error('not ready')));

@@ -16,7 +16,9 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   `CatalogIndexFacade` (`offerSearchFacts`, `publishedOfferIds`; system only) and upserts or deletes, so
   repeated and out-of-order deliveries converge (no inbox needed). The job `search.rebuild-index` runs
   at worker start and every six hours: it backfills all published Offers and deletes documents it did
-  not touch. Run it after changing `textSearchConfig`.
+  not touch. Run it after changing `textSearchConfig`. A start run that fails, or cannot get its job lock,
+  runs again after 15 s, then 30 s and so on (the scheduler). A sync writes 40 documents per unit
+  (`WRITE_BATCH`): 200 in one unit ran past its 5 s on a cold database just after an install.
 - **Suspended sellers (seller operations P-D):** a sync also asks the may-sell contract, so an Offer
   whose seller may not sell gets no document (a rebuild keeps it out too). `identity.seller-access-
 suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's

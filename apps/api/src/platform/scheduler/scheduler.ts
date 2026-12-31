@@ -74,7 +74,10 @@ export function jobRunBoundsOf(poolMax: number): JobRunBounds {
  * job declared `runAtStart`. A `runAtStart` run that fails for a Market is run again after
  * {@link FIRST_RETRY_MS}, then after twice that and so on while that stays below the interval: at
  * the first start on an empty database the seeds run together, and one that needs what another
- * creates (the catalogue needs the certification types) would otherwise wait a day. A run takes the
+ * creates (the catalogue needs the certification types) would otherwise wait a day. The same holds for
+ * a run that never got its lock because the lock's transaction did not start in time (P2028: a busy
+ * pool or a cold database at start-up), which would otherwise wait the whole interval too. A run whose
+ * lock ended at `maxRunMs` is not retried: its work may still be running. A run takes the
  * job's lock (one runner across processes, skipped when taken) and then, for each hosted
  * Market in turn: the Market's context from the factory, a newly generated correlation id, and
  * `run(context)`. One Market's failure is logged with job, Market and correlation id, and the
@@ -120,6 +123,11 @@ export class Scheduler {
   ) {}
 
   async runJobOnce(name: string): Promise<JobRunResult> {
+    return this.runOnce(name, () => undefined);
+  }
+
+  /** `onWork` is called when the lock is held and the job's work begins. */
+  private async runOnce(name: string, onWork: () => void): Promise<JobRunResult> {
     const job = this.registry.get(name);
     if (job === undefined) throw new UnknownJobError();
     const failedMarkets: string[] = [];
@@ -127,6 +135,7 @@ export class Scheduler {
       jobLockKey(job.name),
       job.maxRunMs ?? DEFAULT_MAX_RUN_MS,
       async () => {
+        onWork();
         for (const marketId of this.markets.hostedMarketIds()) {
           if (!(await this.runForMarket(job, marketId))) failedMarkets.push(marketId);
         }
@@ -197,7 +206,10 @@ export class Scheduler {
     }
     this.running.add(name);
     this.runningIn[lane] += 1;
-    const run = this.runJobOnce(name)
+    let began = false;
+    const run = this.runOnce(name, () => {
+      began = true;
+    })
       .then((result) => {
         if (result.outcome === 'skipped') {
           this.logger.debug({ msg: 'job.skipped', job: name });
@@ -207,8 +219,10 @@ export class Scheduler {
         else this.retryLater(name);
       })
       .catch((error: unknown) => {
-        // The lock transaction failed or ended at maxRunMs; the next tick picks the work up.
+        // The lock transaction did not start (retried soon, as nothing ran), or it failed or ended at
+        // maxRunMs during the work; then the next tick picks the work up.
         this.logger.error({ msg: 'job.run-failed', job: name, err: error });
+        if (!began) this.retryLater(name);
       })
       .finally(() => {
         this.inFlight.delete(run);
@@ -220,7 +234,7 @@ export class Scheduler {
     this.inFlight.add(run);
   }
 
-  /** Ticks a failed `runAtStart` job again before its interval, each time after a longer wait. */
+  /** Ticks a `runAtStart` job that failed or never got its lock again before its interval, each time after a longer wait. */
   private retryLater(name: string): void {
     const job = this.registry.get(name)!;
     const wait = this.retryIn.get(name) ?? FIRST_RETRY_MS;
