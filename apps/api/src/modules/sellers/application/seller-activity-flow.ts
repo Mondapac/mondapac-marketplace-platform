@@ -1,5 +1,6 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import { AUDIT_ACTION_WORDS } from '../../../platform/audit/audit-action-words';
 import type { ChangeActorLabel, ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
 import {
@@ -522,7 +523,7 @@ export async function exportSellerActivity(
           [
             item.occurredAt.toString(),
             item.actor.name ?? ACTOR_WORDS[item.actor.kind],
-            actionWords(item.action),
+            AUDIT_ACTION_WORDS.get(item.action) ?? actionWords(item.action),
             item.fields.join(', '),
             ...chosen.map((column) => cell(column, item)),
           ],

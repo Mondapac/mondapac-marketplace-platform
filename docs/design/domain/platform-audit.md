@@ -282,6 +282,12 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
   - **Names** come from `AuditTargetNames` (`platform/audit/audit-target-names.ts`): a module registers a namer for its target types (today shops, order numbers and team members), 100 ids at a time and 1.5 seconds at most; the search by order number has the same limit. A namer that fails leaves the id; it never fails the page. A buyer or a person of a seller's team is not named.
   - **Viewed rows.** Opening the list writes `security.audit-log.viewed` once per admin, Market and hour; opening a record writes `security.audit-log.entry-viewed` once per admin, record and hour. The read runs in a read-only unit, the row is written in a second unit before the answer (ADR-0025), so a read that cannot be recorded is not answered. Two first requests at the same moment may write two rows. Records are limited to 300 an hour for each admin (class `admin-audit-entry`).
   - Export, integrity and their keys are later parts of the same plan.
+- **Words, areas and kinds built** (Audit log upgrade PR 1.2, 2026-12-31), read by the list's text search, area filter and views. Every action has a
+  label, one area and a kind (`change`, `view`, `export`, `refusal`): `AUDIT_ACTION_LABELS` in
+  `modules/security/infrastructure/audit-action-labels.ts`, the rules in `modules/security/domain/audit-areas.ts`. The English
+  is written once, in the admin panel's `messages/en.json`, and reaches the API with the translation manifest
+  (`platform/audit/audit-action-words.ts`). A new action adds its label there; a new subject of `identity`, `notifications`,
+  `ordering`, `reporting`, `sellers` or `settings` also names its area. A contract test fails until both are done.
 - The verifier reads only as the system actor. It is logged, not audited.
 
 ## 11. Retention and erasure (ADR-0009 decision 6)
