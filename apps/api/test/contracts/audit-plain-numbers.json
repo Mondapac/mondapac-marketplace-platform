@@ -95,6 +95,7 @@
   "catalog.treeVersion",
   "catalog.unchanged",
   "catalog.updated",
+  "catalog.variantCount",
   "catalog.version",
   "catalog.waiting",
   "certification.affectedCertificates",

@@ -3391,6 +3391,7 @@ export const CATALOGUE_APPLIER_PERMISSIONS: ReadonlyMap<string, readonly string[
       policy: true,
       productTypes: true,
       outbox: true,
+      audit: true,
       clock: true,
       ids: true,
     }),

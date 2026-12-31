@@ -1,11 +1,11 @@
 import { Logger } from '@nestjs/common';
 import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
-import { AuditWriteRefusedError, type AuditWriter } from '../../../../platform/audit/audit-writer';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
-import { takeApprovalBack } from '../cultures/culture-guard';
+import { failureOf, takeApprovalBack } from '../cultures/culture-guard';
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
 
 export interface CultureDemoteApprovalsInput {
@@ -119,8 +119,7 @@ export async function demoteApprovals(
     // The approvals stay as they were and the caller tries again: the cause must be visible.
     logger.error({
       msg: 'sellers.culture-demote-approvals.failed',
-      error: error instanceof Error ? error.name : 'unknown',
-      ...(error instanceof AuditWriteRefusedError ? { reason: error.reason } : {}),
+      ...failureOf(error),
       cultureId: id.value,
       demoted,
       marketId: market.marketId,

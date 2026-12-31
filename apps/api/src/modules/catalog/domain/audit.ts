@@ -1717,6 +1717,14 @@ export const ProductImageTakenDownAudit = defineAuditAction({
   after: { imageId: auditField.id(), reasonCode: auditField.enumOf(IMAGE_TAKEDOWN_REASONS) },
 });
 
+/** An admin started a PLATFORM product (PR 4.1): the product itself does not keep who made it. */
+export const ProductDraftCreatedAudit = defineAuditAction({
+  action: 'catalog.product.draft-created',
+  targetType: CATALOG_PRODUCT_TARGET,
+  actors: ['authenticated'],
+  after: { variantCount: auditField.integer() },
+});
+
 /** An admin dropped a PLATFORM product that was never published (PR 4.1). */
 export const ProductDraftDiscardedAudit = defineAuditAction({
   action: 'catalog.product.draft-discarded',
@@ -1741,6 +1749,7 @@ export const CATALOG_AUDIT_ACTIONS = [
   ProductVersionApprovedAudit,
   ProductChangesRequestedAudit,
   ProductImageTakenDownAudit,
+  ProductDraftCreatedAudit,
   ProductDraftDiscardedAudit,
   OfferAttestationRecordedAudit,
   ProductPausedAudit,

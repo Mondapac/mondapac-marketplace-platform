@@ -2,9 +2,11 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, IdGenerator, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { CATALOG_PLATFORM_PRODUCT_EDIT } from '../../contracts/permissions';
+import { ProductDraftCreatedAudit } from '../../domain/audit';
 import { Product, type ProductRefusal } from '../../domain/product';
 import type { AttributeRepository } from '../ports/attribute.repository';
 import type { CatalogMarketPolicy } from '../ports/catalog-market-policy';
@@ -42,6 +44,7 @@ export interface PlatformProductCreateDependencies {
   readonly policy: CatalogMarketPolicy;
   readonly productTypes: ProductTypeLookup;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
   readonly ids: IdGenerator;
 }
@@ -108,7 +111,7 @@ export class PlatformProductCreate extends UseCase<
       };
     }
     const { typeCode } = input;
-    const { policy, attributes, products, outbox, clock, ids } = this.deps;
+    const { policy, attributes, products, outbox, audit, clock, ids } = this.deps;
 
     let offered: readonly string[];
     let familyCode: string;
@@ -146,6 +149,12 @@ export class PlatformProductCreate extends UseCase<
       });
       if (!product.ok) return err(product.error);
       await products.add(market, product.value);
+      await audit.record(
+        context,
+        ProductDraftCreatedAudit.entry(product.value.state.id, {
+          after: { variantCount: product.value.state.variants.length },
+        }),
+      );
       await outbox.append(context, product.value.pendingEvents);
       return ok({
         productId: product.value.state.id,

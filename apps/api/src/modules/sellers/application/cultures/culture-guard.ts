@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import type { CallContext, Clock, Id, Temporal } from '@mondapac/shared-kernel';
-import type { AuditWriter } from '../../../../platform/audit/audit-writer';
+import { AuditWriteRefusedError, type AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { SellerCultureApprovalTakenBackAudit } from '../../domain/audit';
@@ -24,6 +24,12 @@ export interface CultureGuardDependencies {
   readonly audit: AuditWriter;
   readonly clock: Clock;
 }
+
+/** Why a unit failed, for the log: a name and a code, never a message. */
+export const failureOf = (error: unknown): { error: string; reason?: string } => ({
+  error: error instanceof Error ? error.name : 'unknown',
+  ...(error instanceof AuditWriteRefusedError ? { reason: error.reason } : {}),
+});
 
 export interface GuardOutcome {
   /** The cultures whose approval was taken back, because the culture changed after the read. */
@@ -99,6 +105,7 @@ export async function demoteStaleApprovals(
   });
   const demoted = new Set<Id<'Culture'>>();
   let demoteFailed = false;
+  let cause: unknown;
   if (stale.length > 0) {
     // One retry: a failed demotion rolls back its whole unit, so the second try starts clean.
     const attempt = () =>
@@ -115,13 +122,15 @@ export async function demoteStaleApprovals(
         await attempt();
         demoteFailed = false;
         break;
-      } catch {
+      } catch (error) {
         demoteFailed = true;
+        cause = error;
       }
     }
     if (demoteFailed) {
       logger.error({
         msg: 'sellers.culture-guard.demote-failed',
+        ...failureOf(cause),
         approvals: stale.length,
         marketId: market.marketId,
         correlationId: context.correlationId,

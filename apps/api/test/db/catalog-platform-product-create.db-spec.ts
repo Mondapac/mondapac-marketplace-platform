@@ -86,6 +86,7 @@ describe.each(TEST_MARKETS)(
         } as unknown as AttributeRepository,
         policy: new ConfigCatalogMarketPolicy(markets),
         productTypes: (typeCode) => handlers[typeCode as keyof typeof handlers],
+        audit: { record: () => Promise.resolve() },
         outbox: {
           append: (_context, events) => {
             if (failOutbox) return Promise.reject(new Error('outbox down'));

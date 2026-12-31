@@ -89,8 +89,6 @@
       "catalog.own-import-discard",
       "catalog.own-import-resume",
       "catalog.own-import-row-save",
-      "catalog.own-product-create",
-      "catalog.own-product-delete",
       "catalog.own-product-image-delete",
       "catalog.own-product-image-remove-background",
       "catalog.own-product-image-studio-choice",
@@ -103,7 +101,6 @@
       "catalog.platform-import-discard",
       "catalog.platform-import-resume",
       "catalog.platform-import-row-save",
-      "catalog.platform-product-create",
       "catalog.platform-product-image-upload",
       "catalog.platform-product-save-draft"
     ]
@@ -160,7 +157,8 @@
     ]
   },
   {
-    "reason": "The connected account at Stripe is made with the email of the owner, or its page is opened. The payment account keeps when it was made; the person enters the payout details at Stripe, and a change of them has its own audited use case.",
+    "reason": "The connected account at Stripe is made with the email of the owner, or its page is opened. The payment account keeps when it was made; the person enters the payout details at Stripe, and a change of them has its own audited use case. Who opened the page is only in the log so far.",
+    "later": "FE-20261231-audit-row-payout-page-opened",
     "useCases": ["payments.connect-payout-account", "payments.open-payout-account-link"]
   },
   {
@@ -197,7 +195,6 @@
       "identity.register-seller",
       "identity.sign-in-with-one-tap",
       "identity.sign-in-with-provider",
-      "identity.verify-credit-confirmation",
       "identity.verify-email-sign-in-code",
       "identity.verify-seller-sign-up-code"
     ]
@@ -300,13 +297,15 @@
     ]
   },
   {
-    "reason": "A change of the seller's own Offer that puts no claim on it: the Offer is made, put on a shelf, or loses a tag. The history of the Offer keeps each change with the account and the time; the submission and every decision on it have their own rows.",
+    "reason": "A change of the seller's own Offer that puts no claim on it: the Offer is made or deleted, alone or with the draft of its product, is put on a shelf, or loses a tag. The history of the Offer keeps each change with the account and the time; the submission and every decision on it have their own rows.",
     "later": "FE-20261231-audit-rows-of-daily-steps",
     "useCases": [
       "catalog.own-offer-create-on-platform-product",
       "catalog.own-offer-remove-suspended-tag",
       "catalog.own-offer-remove-tag",
-      "catalog.own-offer-set-shelf"
+      "catalog.own-offer-set-shelf",
+      "catalog.own-product-create",
+      "catalog.own-product-delete"
     ]
   },
   {
@@ -346,10 +345,11 @@
     "useCases": ["settings.test-connection"]
   },
   {
-    "reason": "Proves the second factor again before a sensitive act, or starts the change to a new device. The act that needed the proof, and the change of the device, write their own rows; a wrong code is counted and locks the account's codes.",
+    "reason": "Proves again who acts, by the second factor or by a mailed code, before a sensitive act, or starts the change to a new device. Nothing else changes; a wrong code is counted and locks the codes. The act has its own row, or stands on this list under its own reason (the payout page, a buyer's own credit).",
     "useCases": [
       "identity.confirm-seller-second-factor",
       "identity.start-second-factor-replacement",
+      "identity.verify-credit-confirmation",
       "identity.verify-seller-step-up"
     ]
   },
