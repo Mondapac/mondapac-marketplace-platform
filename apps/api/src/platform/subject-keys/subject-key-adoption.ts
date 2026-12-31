@@ -14,6 +14,8 @@ export type SubjectKeyAdoptionRefusal =
   | 'subject-keys.too-many'
   /** A key is wrapped by a third key, of another server: this database is not a prepared one. */
   | 'subject-keys.wrapped-by-another-key'
+  /** The server's key wrapped some keys already: the server was used before the takeover. */
+  | 'subject-keys.already-in-use'
   /** A row changed between the reading and the writing: nothing was written, run it again. */
   | 'subject-keys.changed-meanwhile';
 
@@ -40,25 +42,27 @@ export class SubjectKeyAdoption {
     private readonly wrapper: KeyWrapper,
     private readonly unitOfWork: UnitOfWork,
     private readonly clock: Clock,
-    private readonly driver: 'local' | 'kms',
+    /** The id of the server's own key, or null when this process uses the local stand-in. */
+    private readonly serverKeyId: string | null,
   ) {}
 
   async execute(
     market: MarketContext,
   ): Promise<Result<SubjectKeyAdoptionResult, SubjectKeyAdoptionRefusal>> {
-    if (this.driver !== 'kms') return err('subject-keys.server-key-required');
+    if (this.serverKeyId === null) return err('subject-keys.server-key-required');
     const live = await this.store.live(market, ADOPTION_MAX_KEYS + 1);
     if (live.length > ADOPTION_MAX_KEYS) return err('subject-keys.too-many');
     const local = live.filter((key) => key.wrappingKeyId === LOCAL_WRAPPING_KEY_ID);
     const rest = live.filter((key) => key.wrappingKeyId !== LOCAL_WRAPPING_KEY_ID);
 
-    const next: { from: StoredSubjectKey; to: WrappedKey }[] = [];
-    for (const from of local) next.push({ from, to: await this.wrapAgain(market, from) });
-    const own = next[0]?.to.wrappingKeyId ?? rest[0]?.wrappingKeyId;
-    if (rest.some((key) => key.wrappingKeyId !== own)) {
+    if (rest.some((key) => key.wrappingKeyId !== this.serverKeyId)) {
       return err('subject-keys.wrapped-by-another-key');
     }
-    if (next.length === 0) return ok({ adopted: 0, already: rest.length });
+    if (local.length === 0) return ok({ adopted: 0, already: rest.length });
+    if (rest.length > 0) return err('subject-keys.already-in-use');
+
+    const next: { from: StoredSubjectKey; to: WrappedKey }[] = [];
+    for (const from of local) next.push({ from, to: await this.wrapAgain(market, from) });
 
     const at = this.clock.now();
     return this.unitOfWork.run(market, async () => {
@@ -67,7 +71,7 @@ export class SubjectKeyAdoption {
           return err('subject-keys.changed-meanwhile' as const);
         }
       }
-      return ok({ adopted: next.length, already: rest.length });
+      return ok({ adopted: next.length, already: 0 });
     });
   }
 
@@ -86,6 +90,7 @@ export class SubjectKeyAdoption {
     try {
       const to = await this.wrapper.wrap(binding, dataKey);
       back = await this.wrapper.unwrap(binding, to);
+      if (to.wrappingKeyId !== this.serverKeyId) throw new Error('Wrapped by an unexpected key');
       if (!Buffer.from(back).equals(dataKey)) throw new Error('The new wrap opens to another key');
       return to;
     } finally {

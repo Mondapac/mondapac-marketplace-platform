@@ -65,7 +65,14 @@ export async function keyWrapperFor(config: AppConfig, client?: KMSClient): Prom
         unitOfWork: UnitOfWork,
         clock: Clock,
         config: AppConfig,
-      ) => new SubjectKeyAdoption(store, wrapper, unitOfWork, clock, config.keyWrapper.driver),
+      ) =>
+        new SubjectKeyAdoption(
+          store,
+          wrapper,
+          unitOfWork,
+          clock,
+          config.keyWrapper.driver === 'kms' ? config.keyWrapper.keyArn : null,
+        ),
     },
   ],
   exports: [SUBJECT_KEY_SERVICE],

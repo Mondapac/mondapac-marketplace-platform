@@ -82,8 +82,8 @@ describe.each(TEST_MARKETS)('taking a prepared database over, in market %s', (co
       return result;
     },
   } as unknown as UnitOfWork;
-  const adoption = (driver: 'local' | 'kms' = 'kms') =>
-    new SubjectKeyAdoption(store, server, unitOfWork, new FixedClock(NOW), driver);
+  const adoption = (serverKeyId: string | null = SERVER) =>
+    new SubjectKeyAdoption(store, server, unitOfWork, new FixedClock(NOW), serverKeyId);
 
   beforeEach(() => {
     store = new MemoryStore();
@@ -114,7 +114,7 @@ describe.each(TEST_MARKETS)('taking a prepared database over, in market %s', (co
 
   it('refuses without a server key, and changes nothing', async () => {
     await add(1);
-    expect(await adoption('local').execute(market)).toMatchObject({
+    expect(await adoption(null).execute(market)).toMatchObject({
       error: 'subject-keys.server-key-required',
     });
     expect(store.rows[0]!.wrappingKeyId).toBe(LOCAL_WRAPPING_KEY_ID);
@@ -127,9 +127,24 @@ describe.each(TEST_MARKETS)('taking a prepared database over, in market %s', (co
       error: 'subject-keys.wrapped-by-another-key',
     });
     expect(store.rows[0]!.wrappingKeyId).toBe(LOCAL_WRAPPING_KEY_ID);
+    // Also when no local row is left to compare with: it is the configured key that counts.
+    store.rows.shift();
+    expect(await adoption().execute(market)).toMatchObject({
+      error: 'subject-keys.wrapped-by-another-key',
+    });
 
+    await add(1);
     store.rows = Array.from({ length: ADOPTION_MAX_KEYS + 1 }, () => store.rows[0]!);
     expect(await adoption().execute(market)).toMatchObject({ error: 'subject-keys.too-many' });
+  });
+
+  it('refuses a database the server was used with before the takeover', async () => {
+    await add(1);
+    await add(2, { wrappedKey: 'kms1.x', wrappingKeyId: SERVER });
+    expect(await adoption().execute(market)).toMatchObject({
+      error: 'subject-keys.already-in-use',
+    });
+    expect(store.rows[0]!.wrappingKeyId).toBe(LOCAL_WRAPPING_KEY_ID);
   });
 
   it('writes no row when one of them cannot be opened, or opens to another key', async () => {
