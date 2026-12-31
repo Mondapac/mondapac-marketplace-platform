@@ -4912,7 +4912,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
   'commission-payouts/admin/money-checks/differences': {
     view: /^(open|closed|cleared|all)$/,
     check:
-      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)$/,
     // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
     q: /^[A-Za-z0-9:_-]{1,204}$/,
     sellerId: UUID,
@@ -4935,7 +4935,7 @@ const QUERY_SHAPES: Readonly<Record<string, Readonly<Record<string, RegExp>>>> =
     ids: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(,[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}){0,199}$/i,
     view: /^(open|closed|cleared|all)$/,
     check:
-      /^(seller-transfers|buyer-payments|refunds|stripe-fees|seller-ledger|store-credit|commission-rewards)$/,
+      /^(seller-transfers|buyer-payments|refunds|stripe-fees|disputes|seller-ledger|store-credit|commission-rewards)$/,
     // A full id, exact: of the difference, of what it is about, or of an object of Stripe.
     q: /^[A-Za-z0-9:_-]{1,204}$/,
     sellerId: UUID,

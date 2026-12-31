@@ -412,7 +412,7 @@ describe('Stripe events: a refused card payment', () => {
 
   it.each([
     ['   ', 'Write a short note.'],
-    ['x'.repeat(501), 'This note is too long.'],
+    ['x'.repeat(501), 'Use 500 characters or fewer.'],
   ])('sends nothing without a fitting note', async (note, words) => {
     const dialog = await ask();
     send(dialog, note);
@@ -435,6 +435,34 @@ describe('Stripe events: a refused card payment', () => {
     expect(await within(dialog).findByText(new RegExp(words))).toBeTruthy();
     expect(within(dialog).queryByRole('button', { name: 'Mark as reviewed' }) !== null).toBe(again);
     if (again) expect(noteOf(dialog).value).toBe('Refunded in Stripe.');
+  });
+
+  it('says that a card number is refused', async () => {
+    const dialog = await ask();
+    call.mockResolvedValueOnce({
+      ok: false,
+      failure: {
+        status: 422,
+        code: 'validation.failed',
+        details: { fields: [{ path: 'note', code: 'card-number' }] },
+      },
+    } as never);
+    send(dialog, '4242 4242 4242 4242');
+    expect(await within(dialog).findByText(/looks like a card number/)).toBeTruthy();
+  });
+
+  it('keeps the note when the dialog is closed and opened again, and focuses Done at the end', async () => {
+    const dialog = await ask();
+    fireEvent.change(noteOf(dialog), { target: { value: 'Refunded' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: new RegExp(NAME) }));
+    fireEvent.click(await screen.findByRole('menuitem', { name: 'Mark as reviewed…' }));
+    const again = await screen.findByRole('dialog');
+    expect(noteOf(again).value).toBe('Refunded');
+    call.mockResolvedValueOnce(fail(409, 'payments.stripe-event.already-reviewed') as never);
+    send(again);
+    const done = await within(again).findByRole('button', { name: 'Done' });
+    expect(document.activeElement).toBe(done);
   });
 
   it('says in the list which one was reviewed', async () => {

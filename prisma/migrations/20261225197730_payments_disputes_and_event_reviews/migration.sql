@@ -4,7 +4,8 @@
 -- 3. An admin's "Reviewed" on a refused card payment event: who, when and a note, written once.
 --
 -- `disputes` holds at most some hundred rows, so the wider CHECK is validated and the two partial
--- indexes are built at once. `stripe_events` is not changed.
+-- indexes are built at once. `stripe_events` keeps its shape; the foreign key to it only blocks its
+-- writes for the moment this migration runs.
 SET lock_timeout = '5s';
 
 ALTER TABLE "payments"."disputes"

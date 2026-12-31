@@ -55,6 +55,11 @@ export function RerunDialog({
   }, [id]);
 
   const over = problem !== null && FINAL.includes(problem);
+  const end = useRef<HTMLButtonElement>(null);
+  // The button that had the focus is gone then: the one that is left takes it.
+  useEffect(() => {
+    if (over) end.current?.focus();
+  }, [over]);
 
   async function send() {
     if (id === null || busy.current) return;
@@ -93,7 +98,7 @@ export function RerunDialog({
       }}
       actions={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={pending}>
+          <Button ref={end} variant="secondary" onClick={onClose} disabled={pending}>
             {t(over ? 'done-button' : 'cancel')}
           </Button>
           {over ? null : (

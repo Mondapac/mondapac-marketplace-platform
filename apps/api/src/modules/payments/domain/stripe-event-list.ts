@@ -131,18 +131,37 @@ export interface StripeEventReview {
 
 export const REVIEW_NOTE_MAX_LENGTH = 500;
 
+/** 13 to 19 digits, also with spaces or dashes between them, that pass the check of a card number. */
+function holdsCardNumber(note: string): boolean {
+  for (const [run] of note.normalize('NFKC').matchAll(/\d(?:[ -]?\d){12,18}(?!\d)/g)) {
+    const digits = run.replace(/\D/g, '');
+    let sum = 0;
+    for (let index = 0; index < digits.length; index += 1) {
+      const digit = Number(digits[digits.length - 1 - index]);
+      const twice = digit * 2;
+      sum += index % 2 === 0 ? digit : twice > 9 ? twice - 9 : twice;
+    }
+    if (sum % 10 === 0) return true;
+  }
+  return false;
+}
+
 // Control characters but tab and line break, and those that change the direction or hide text.
+// eslint-disable-next-line no-control-regex
 const HIDDEN =
-  // eslint-disable-next-line no-control-regex
   /[\u0000-\u0008\u000b-\u001f\u007f-\u009f\u061c\u200b\u200e\u200f\u2028-\u202e\u2060-\u2064\u2066-\u2069\ufeff]/;
 
 /** The note, trimmed and with plain line breaks, or why it is refused. */
 export function parseReviewNote(
   value: unknown,
-): { readonly note: string } | { readonly code: 'type' | 'required' | 'too-long' | 'format' } {
+):
+  | { readonly note: string }
+  | { readonly code: 'type' | 'required' | 'too-long' | 'format' | 'card-number' } {
   if (typeof value !== 'string') return { code: value === undefined ? 'required' : 'type' };
   const note = value.replace(/\r\n?/g, '\n').trim();
   if (note === '') return { code: 'required' };
   if (Array.from(note).length > REVIEW_NOTE_MAX_LENGTH) return { code: 'too-long' };
-  return HIDDEN.test(note) ? { code: 'format' } : { note };
+  if (HIDDEN.test(note)) return { code: 'format' };
+  // A note is kept for good, so a card number never gets in.
+  return holdsCardNumber(note) ? { code: 'card-number' } : { note };
 }

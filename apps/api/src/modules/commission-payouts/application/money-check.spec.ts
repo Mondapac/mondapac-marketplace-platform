@@ -499,6 +499,24 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
       expect(alerts()).toEqual(['refunds: day-missed']);
     });
 
+    it('does not miss the days before a check existed', async () => {
+      await quietNight();
+      checks.runs.splice(
+        0,
+        checks.runs.length,
+        ...checks.runs.filter(({ check }) => check !== 'disputes'),
+      );
+      for (let nights = 0; nights < DAYS_BACK; nights += 1) nextNight();
+      must(await pass());
+      expect(alerts()).not.toContain('disputes: day-missed');
+      // The others were away for that long: what they looked at then and what follows has no gap.
+      clock.advance(HOUR);
+      await quietNight();
+      expect((await checks.firstDays(market)).get('disputes')?.toString()).toBe(
+        NEWEST.add({ days: 1 }).toString(),
+      );
+    });
+
     it('goes on when one result cannot be written, says the job failed, and writes it an hour later', async () => {
       checks.failNext = 'buyer-payments';
       expect(await pass()).toEqual(err({ code: 'commission-payouts.money-check-failed' }));
@@ -882,6 +900,6 @@ describe.each([['AU'], ['ZZ']] as const)('the nightly money check in market %s',
     must(await pass());
     const other = testMarketContext(code === 'AU' ? 'ZZ' : 'AU', 'default');
     expect(checks.ofMarket(other)).toEqual([]);
-    expect(await checks.firstDay(other)).toBeNull();
+    expect((await checks.firstDays(other)).size).toBe(0);
   });
 });

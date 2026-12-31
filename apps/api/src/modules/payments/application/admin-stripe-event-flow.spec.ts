@@ -630,9 +630,17 @@ describe.each([
       ['x'.repeat(501), 'too-long'],
       ['pay \u202e me', 'format'],
       ['a\u0000b', 'format'],
+      ['Card 4242 4242-4242 4242, refunded', 'card-number'],
+      ['4242424242424242', 'card-number'],
     ])('refuses the note %j', async (note, code) => {
       expect(await reviewStripeEvent(deps, admin, { eventId: 'evt_card', note })).toEqual(
         err({ code: 'validation.failed', fields: [{ path: 'note', code }] }),
+      );
+    });
+
+    it('takes long numbers that are no card number', async () => {
+      expect((await review('evt_card', 'Order 4242 4242 4242 4243, called 0412 345 678')).ok).toBe(
+        true,
       );
     });
 

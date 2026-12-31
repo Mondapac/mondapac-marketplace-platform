@@ -143,7 +143,9 @@ describe.each(TEST_MARKETS)('money check in market %s (database)', (code) => {
       T0.add({ hours: 1 }).toString(),
     );
     expect(coverage.has(coverageKey('refunds', failed))).toBe(false);
-    expect((await value(market, () => store.firstDay(market)))?.toString()).toBe(early.toString());
+    const firstDays = await value(market, () => store.firstDays(market));
+    expect(firstDays.get('refunds')?.toString()).toBe(early.toString());
+    expect(firstDays.has('disputes')).toBe(false);
     const failedSince = (since: Temporal.Instant, target = market) =>
       value(target, () => store.hasFailedSince(target, 'refunds', since));
     expect(await failedSince(T0)).toBe(true);

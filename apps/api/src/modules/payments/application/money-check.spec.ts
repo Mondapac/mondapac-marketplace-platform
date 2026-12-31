@@ -798,14 +798,21 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
         'state',
         [-4000, 1000],
         returned,
-        { amountMinor: 4000n, state: 'taken' },
+        { amountMinor: 4000n, state: 'part-returned' },
+      ],
+      [
+        'a part that came back and that we do not know of',
+        'state',
+        [-4000, 1000],
+        {},
+        { amountMinor: 4000n, state: 'part-returned' },
       ],
       [
         'money that was taken again',
         'state',
         [-4000, 4000, -4000],
         returned,
-        { amountMinor: 8000n, state: 'taken' },
+        { amountMinor: 8000n, state: 'part-returned' },
       ],
     ])('tells %s', async (_name, kind, amounts, ours, there) => {
       contest({ balance_transactions: moves(...amounts) });

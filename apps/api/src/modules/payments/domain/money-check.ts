@@ -393,7 +393,7 @@ export function judgeTransfer(
 }
 
 /** Where the disputed money is: with us still, at the bank, or back with us. */
-type DisputeMoney = 'not-taken' | 'taken' | 'returned';
+type DisputeMoney = 'not-taken' | 'taken' | 'part-returned' | 'returned';
 
 /**
  * Compares where the money is, and how much moved. A dispute whose money never moved is not
@@ -429,7 +429,14 @@ export function judgeDispute(
   }
   const { withdrawnMinor, returnedMinor } = dispute;
   const state: DisputeMoney =
-    withdrawnMinor === 0n ? 'not-taken' : returnedMinor >= withdrawnMinor ? 'returned' : 'taken';
+    withdrawnMinor === 0n
+      ? 'not-taken'
+      : returnedMinor >= withdrawnMinor
+        ? 'returned'
+        : // Our books know no part of it, so this is always a difference.
+          returnedMinor > 0n
+          ? 'part-returned'
+          : 'taken';
   const moved = state === 'returned' ? returnedMinor : withdrawnMinor;
   const stripe = {
     amountMinor: state === 'not-taken' || !dispute.sameCurrency ? dispute.amountMinor : moved,

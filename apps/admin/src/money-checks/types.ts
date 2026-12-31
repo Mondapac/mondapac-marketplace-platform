@@ -79,6 +79,7 @@ export const STATES = [
   'settled-by-netting',
   'not-taken',
   'taken',
+  'part-returned',
   'returned',
 ] as const;
 

@@ -46,9 +46,9 @@ The event goes back in the queue and gets up to 12 new tries. Reload the page af
 A card payment is refused when what Stripe answered does not fit an order of this market. We changed nothing, but the buyer's money may be held or taken. So it stays under **Needs attention** until an admin has looked at it.
 
 1. Open the event, copy the **Stripe ID** and find the payment in the Stripe Dashboard.
-2. If the money is held or taken, give it back there.
+2. If the money is held or taken and the order is not confirmed, give it back there.
 3. Select **Mark as reviewed**. In the list, it is **Mark as reviewed…** in the **Actions** menu of the row.
-4. Write what you found and did, in up to 500 characters. Write no card number and nothing about the buyer.
+4. Write what you found and did, in up to 500 characters. Write nothing about the buyer. A note with a card number is refused.
 5. Select **Mark as reviewed**.
 
 This moves no money. The note, your name and the time stay on the page of the event and cannot be changed. The event leaves **Needs attention** and stays under **Refused**.

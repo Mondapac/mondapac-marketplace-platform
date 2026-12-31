@@ -74,12 +74,7 @@ export interface AdminStripeEventDependencies {
   readonly stepUp: StepUpProofConsumer;
   readonly audit: AuditWriter;
   /** Whether the caller may run an event again or review it, so that a row's menu says so. */
-  readonly probes: Readonly<
-    Record<
-      typeof PAYMENTS_STRIPE_EVENT_RERUN.key | typeof PAYMENTS_STRIPE_EVENT_REVIEW.key,
-      PermissionProbe
-    >
-  >;
+  readonly probes: Readonly<Record<typeof PAYMENTS_STRIPE_EVENT_RERUN.key, PermissionProbe>>;
   readonly sheetWriter: SheetWriter;
   readonly ids: IdGenerator;
   readonly clock: Clock;

@@ -7,6 +7,7 @@ import { callApi } from '../api/client.ts';
 import { REVIEW_NOTE_MAX, type EventRow } from './types.ts';
 import { useEventText } from './use-event-text.ts';
 
+type Wrong = 'required' | 'too-long' | 'format' | 'card-number';
 type Problem = 'already-reviewed' | 'not-reviewable' | 'not-found' | 'denied' | 'unknown';
 
 /** The refusals that asking again cannot change. */
@@ -39,29 +40,38 @@ export function ReviewDialog({
   readonly onStale: () => void;
 }) {
   const t = useTranslations('stripe-events.review');
+  const tp = useTranslations('stripe-events.detail');
   const text = useEventText();
   const locale = useLocale();
   const [note, setNote] = useState('');
-  const [wrong, setWrong] = useState<'required' | 'too-long' | 'format' | null>(null);
+  const [wrong, setWrong] = useState<Wrong | null>(null);
   const [problem, setProblem] = useState<Problem | null>(null);
   const [pending, setPending] = useState(false);
   const busy = useRef(false);
   const field = useRef<HTMLDivElement>(null);
+  const intro = useRef<HTMLParagraphElement>(null);
+  const end = useRef<HTMLButtonElement>(null);
+  const last = useRef<string | null>(null);
   const id = event?.eventId ?? null;
 
-  // Every opening starts clean.
+  // Every opening starts clean, but a note that was typed for the same event is still there.
   useEffect(() => {
     if (id === null) return;
-    setNote('');
+    if (last.current !== id) setNote('');
+    last.current = id;
     setWrong(null);
     setProblem(null);
   }, [id]);
 
   const over = problem !== null && FINAL.includes(problem);
+  // Its button and field are gone then: the one that is left takes the focus.
+  useEffect(() => {
+    if (over) end.current?.focus();
+  }, [over]);
   const length = Array.from(note.trim()).length;
   const number = (value: number) => new Intl.NumberFormat(locale).format(value);
 
-  function refuse(why: 'required' | 'too-long' | 'format') {
+  function refuse(why: Wrong) {
     setWrong(why);
     field.current?.querySelector('textarea')?.focus();
   }
@@ -83,6 +93,7 @@ export function ReviewDialog({
     busy.current = false;
     setPending(false);
     if (result.ok) {
+      last.current = null;
       onReviewed();
       return;
     }
@@ -91,7 +102,12 @@ export function ReviewDialog({
       window.location.assign('/session-ended');
       return;
     }
-    if (code === 'validation.failed') return refuse('format');
+    if (code === 'validation.failed') {
+      const cardNumber = result.failure.details.fields.some(
+        (field) => field.code === 'card-number',
+      );
+      return refuse(cardNumber ? 'card-number' : 'format');
+    }
     const found = problemOf(status, code);
     setProblem(found);
     if (FINAL.includes(found) && found !== 'denied') onStale();
@@ -101,12 +117,14 @@ export function ReviewDialog({
     <Dialog
       open={event !== null}
       title={t('title')}
+      size="form"
+      initialFocus={intro}
       onClose={() => {
         if (!busy.current) onClose();
       }}
       actions={
         <>
-          <Button variant="secondary" onClick={onClose} disabled={pending}>
+          <Button ref={end} variant="secondary" onClick={onClose} disabled={pending}>
             {t(over ? 'done-button' : 'cancel')}
           </Button>
           {over ? null : (
@@ -122,12 +140,14 @@ export function ReviewDialog({
           <p className="[overflow-wrap:anywhere]">
             <span className="font-medium">{text.kind(event.kind)}</span>
             <br />
-            <bdi>{event.objectId}</bdi>
+            {tp('object')}: <bdi>{event.objectId}</bdi>
           </p>
           {problem === null ? null : <Banner tone="critical">{t(`error.${problem}`)}</Banner>}
           {over ? null : (
             <>
-              <p>{t('check-first')}</p>
+              <p ref={intro} tabIndex={-1} className="outline-none">
+                {t('check-first')}
+              </p>
               <div ref={field}>
                 <TextAreaField
                   label={t('note')}
@@ -140,7 +160,11 @@ export function ReviewDialog({
                     count: number(length),
                     max: number(REVIEW_NOTE_MAX),
                   })}
-                  error={wrong === null ? undefined : t(`note-error.${wrong}`)}
+                  error={
+                    wrong === null
+                      ? undefined
+                      : t(`note-error.${wrong}`, { max: number(REVIEW_NOTE_MAX) })
+                  }
                   onChange={(change) => {
                     setNote(change.target.value);
                     setWrong(null);

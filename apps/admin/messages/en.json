@@ -20590,7 +20590,7 @@
       },
       "disputes": {
         "name": "Disputes",
-        "compares": "Money the bank took and gave back with our disputes"
+        "compares": "Dispute money the bank took or gave back, with our records"
       },
       "seller-ledger": {
         "name": "Seller ledger",
@@ -20654,6 +20654,7 @@
       "settled-by-netting": "Settled without a transfer",
       "not-taken": "Not taken",
       "taken": "Taken by the bank",
+      "part-returned": "Partly given back",
       "returned": "Given back",
       "unknown": "Unknown"
     },
@@ -20977,14 +20978,15 @@
     },
     "review": {
       "title": "Mark this payment as reviewed?",
-      "check-first": "Look at this payment in the Stripe Dashboard first. If the card was charged or the money is held, give it back there. This button moves no money and changes no order.",
+      "check-first": "Look at this payment and its order first. If the card was charged or the money is held, and the order is not confirmed, give the money back in the Stripe Dashboard. This button moves no money and changes no order.",
       "note": "What did you find and do?",
       "note-help": "Write no card number and no details of the buyer. The note can't be changed later.",
       "note-counter": "{count} of {max} characters",
       "note-error": {
         "required": "Write a short note.",
-        "too-long": "This note is too long.",
-        "format": "This note has characters that can't be saved. Type it again without copying."
+        "too-long": "Use {max} characters or fewer.",
+        "format": "This note has characters that can't be saved. Type it again without copying.",
+        "card-number": "This looks like a card number. Remove it, because the note is kept for good."
       },
       "cancel": "Cancel",
       "done-button": "Done",
@@ -36837,7 +36839,8 @@
         "about": "What one event is about, how far it got, and who ran it again or reviewed it.",
         "good": [
           "Only a failed event can be run again.",
-          "You need your two-step code. It counts for this event only.",
+          "You need your two-step code to run an event again. It counts for that event only.",
+          "A refused card payment can be marked as reviewed once. The note can't be changed.",
           "The event goes back in the queue and usually runs within a minute. Reload the page to see the result."
         ],
         "related": [
