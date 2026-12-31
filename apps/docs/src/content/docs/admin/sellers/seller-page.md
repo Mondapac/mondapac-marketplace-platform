@@ -35,7 +35,7 @@ Everything Mondapac knows and decides about one store is on this page.
 | **Money** | Payout holds, the commission rate, payout terms and the ledger |
 | **Plan & features** | The membership plan, the photo studio, AI writing help and the blog |
 | **Owner & security** | The owner, the invitation, two-step sign-in and past suspensions |
-| **Activity** | Who changed what, and when |
+| **Activity** | Who changed what, and when, in plain words such as "Changed a seller's commission" |
 
 Some cards work at once when you move a switch. Others wait until you select **Save**. The heading above each group says which: **Takes effect now**, **Saved with Save** or **Saved on its own**.
 
