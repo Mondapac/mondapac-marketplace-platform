@@ -25,6 +25,7 @@
 #   docker compose --env-file .env.production -f docker-compose.prod.yml --profile migrate pull
 #   docker compose --env-file .env.production -f docker-compose.prod.yml run --rm migrate
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
+# Automatic backups are in a file of their own and off without it: docker-compose.backup.yml.
 # Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
 # restarting the app containers.
 name: mondapac-staging
@@ -391,6 +392,8 @@ networks:
           ip_range: 172.30.20.128/25
 
 volumes:
+  # A restore fills a new volume and leaves this one alone (docker-compose.backup.yml).
   postgres-data:
+    name: ${POSTGRES_DATA_VOLUME:-mondapac-staging_postgres-data}
   clamav-data:
   proxy-data:

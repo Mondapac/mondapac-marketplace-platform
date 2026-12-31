@@ -1,0 +1,26 @@
+# Only for scripts/backup/try/try.sh: a local stand-in for S3, and logs that stay on this computer.
+services:
+  storage:
+    image: mirror.gcr.io/chrislusf/seaweedfs:latest
+    command: server -dir=/data -s3 -s3.config=/storage.json
+    volumes:
+      - ./scripts/backup/try/storage.json:/storage.json:ro
+    networks: [backup]
+  storage-guard:
+    image: mirror.gcr.io/library/node:24-alpine
+    command: node /storage-guard.mjs
+    volumes:
+      - ./scripts/backup/try/storage-guard.mjs:/storage-guard.mjs:ro
+    networks: [backup]
+  backup:
+    environment: &endpoint
+      BACKUP_S3_ENDPOINT: http://storage-guard:9000
+    logging: !override
+      driver: json-file
+  restore:
+    environment: *endpoint
+
+# Networks without the fixed addresses of the server, so that this runs beside another copy of the stack.
+networks:
+  back:
+    ipam: !reset null
