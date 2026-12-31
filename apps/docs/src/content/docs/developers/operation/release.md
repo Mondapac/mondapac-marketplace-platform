@@ -32,9 +32,10 @@ alias prod='docker compose --env-file .env.production -f docker-compose.prod.yml
 1. **Note the version that runs now:** the value of `IMAGE_TAG` in `.env.production` on the server. You need it to go back. Keep a copy of the files of that version too:
 
    ```bash
-   tar czf before-$(date +%F).tgz .env.production docker-compose.prod.yml server-config scripts
-   chmod 600 before-*.tgz
+   (umask 077; tar czf before-$(date +%F-%H%M).tgz .env.production docker-compose.prod.yml server-config scripts)
    ```
+
+   It holds secrets: delete it when the next release has run well.
 
 2. **Make a backup** of the database, and check that the file is not empty. See [Backup and recovery](/developers/operation/backup/).
 3. **Build the new version on the computer with the repository.** Give it a new `IMAGE_TAG`, never one that was used before, and send the images to the registry. If `config/markets` changed, also write the Market file again, as on [Production stack](/developers/operation/production-stack/). The old version still runs:
@@ -75,7 +76,7 @@ The worker stops politely: it finishes what it has begun, for up to ten seconds.
 
 First ask whether you can turn the feature off instead. A switch is faster and safer than an old version.
 
-1. Put back all files of the old version, with the old `IMAGE_TAG` in them: `tar xzf before-<day>.tgz`. If you made a new secret or key since then, keep it. Then start the panels and the site first:
+1. Put back all files of the old version, with the old `IMAGE_TAG` in them: `tar xzf before-<time>.tgz`. If you made a new secret or key since then, keep it. Then start the panels and the site first:
 
    ```bash
    prod up -d --no-build --no-deps admin seller web

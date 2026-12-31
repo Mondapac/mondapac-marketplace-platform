@@ -16,12 +16,16 @@ function routes(): string[] {
   const files = readdirSync(root, { recursive: true, encoding: 'utf8' }).filter((file) =>
     file.endsWith('.controller.ts'),
   );
-  return files.flatMap((file) =>
-    readFileSync(path.join(root, file), 'utf8')
+  const texts = files.map((file) => readFileSync(path.join(root, file), 'utf8'));
+  const marked = texts.join('\n').match(/^ *@MarketFromPath\(\)$/gm)!.length;
+  let read = 0;
+  const found = texts.flatMap((text) =>
+    text
       .split(/^@RoutePopulation\(/m)
       .slice(1)
       .filter((part) => /^@MarketFromPath\(\)$/m.test(part))
       .flatMap((part) => {
+        read += 1;
         const base = /^@Controller\('([^']+)'\)/m.exec(part)![1]!;
         return [...part.matchAll(/^ {2}@(Get|Post|Put|Patch|Delete)\('([^']*)'\)/gm)].map(
           ([, method, route]) =>
@@ -29,6 +33,9 @@ function routes(): string[] {
         );
       }),
   );
+  // One that stands above @RoutePopulation, or on a method, would be missed: read it here too.
+  expect(read).toBe(marked);
+  return found;
 }
 
 describe('the public paths of the production proxy', () => {
