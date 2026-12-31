@@ -1,0 +1,48 @@
+// The Persian names of the guides and the menu groups: the names the panels use in Persian
+// (config/language-seed/texts/fa.*.json) where the group is one of theirs.
+export const FA = {
+  'Start here': 'شروع از اینجا',
+  'Seller guide': 'راهنمای فروشنده',
+  'Buyer guide': 'راهنمای خریدار',
+  'Admin guide': 'راهنمای مدیریت',
+  'Buyer site': 'سایت خریدار',
+  Developers: 'توسعه‌دهندگان',
+  'API reference': 'مرجع API',
+  'Words we use': 'واژه‌های ما',
+
+  'Get started': 'شروع کار',
+  Sales: 'فروش',
+  Catalogue: 'کاتالوگ',
+  Catalog: 'کاتالوگ',
+  Marketing: 'بازاریابی',
+  Requests: 'درخواست‌ها',
+  Customers: 'مشتریان',
+  Accounting: 'حسابداری',
+  Settings: 'تنظیمات',
+  Inbox: 'صندوق ورودی',
+  Analytics: 'تحلیل آماری',
+  Fulfilment: 'آماده‌سازی و ارسال',
+  Sellers: 'فروشندگان',
+  Memberships: 'عضویت‌ها',
+  CMS: 'مدیریت محتوا',
+  'Audit Logs': 'گزارش‌های رویدادها',
+
+  'Find and buy': 'پیدا کردن و خرید',
+  'After you buy': 'پس از خرید',
+  'Your account': 'حساب کاربری شما',
+  'Offers, points and reviews': 'پیشنهاد، امتیاز و نظر',
+
+  'Find a product': 'پیدا کردن محصول',
+  'Buy and receive': 'خرید و دریافت',
+  'The buyer': 'خریدار',
+  'Content of the site': 'محتوای سایت',
+
+  'Working on the code': 'کار روی کد',
+  Architecture: 'معماری',
+  Modules: 'ماژول‌ها',
+  'Apps and packages': 'برنامه‌ها و بسته‌ها',
+  Quality: 'کیفیت',
+  'Deployment and operation': 'استقرار و بهره‌برداری',
+  Start: 'شروع',
+  Endpoints: 'نشانی‌های API',
+};

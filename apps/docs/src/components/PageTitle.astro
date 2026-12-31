@@ -1,22 +1,36 @@
 ---
+import { join } from 'node:path';
 import Default from '@astrojs/starlight/components/PageTitle.astro';
+import { isBehind } from '../../scripts/lib/translations.mjs';
 import { audience, iconOfPage } from '../guides.mjs';
-const off = Astro.locals.starlightRoute.entry.data.offByDefault;
-const icon = iconOfPage(Astro.url.pathname);
+import { englishPath, ENGLISH, languageOf, textsOf } from '../i18n.mjs';
+const { pathname } = Astro.url;
+const { entry, isFallback } = Astro.locals.starlightRoute;
+const off = entry.data.offByDefault;
+const icon = iconOfPage(pathname);
+const texts = textsOf(pathname);
+// A page without a translation is the English one, so it is never behind.
+const behind =
+  languageOf(pathname) !== ENGLISH &&
+  !isFallback &&
+  isBehind(entry.data.english, englishPath(pathname), join(import.meta.env.DOCS_ROOT, 'src/content/docs'));
 ---
 
 <div class="mp-page-title">
   {icon && <span class="mp-tile"><i class={`i-${icon}`}></i></span>}
   <Default><slot /></Default>
 </div>
+{behind && 'behind' in texts && (
+  <aside class="mp-off"><p>{texts.behind} <a href={englishPath(pathname)}>{texts.readEnglish}</a></p></aside>
+)}
 {off && (
-  <aside class="mp-off" aria-label="Off by default">
-    <p><strong>Off by default.</strong> This feature is built, but it is not switched on yet.</p>
+  <aside class="mp-off" aria-label={texts.off}>
+    <p><strong>{texts.off}.</strong> {texts.offText}</p>
     {audience === 'team' && (
       <dl>
-        <dt>Switch</dt><dd>{off.switch}</dd>
-        <dt>Where</dt><dd>{off.where}</dd>
-        {off.before.length > 0 && <><dt>Before you switch it on</dt><dd><ul>{off.before.map((line) => <li>{line}</li>)}</ul></dd></>}
+        <dt>{texts.switch}</dt><dd>{off.switch}</dd>
+        <dt>{texts.where}</dt><dd>{off.where}</dd>
+        {off.before.length > 0 && <><dt>{texts.before}</dt><dd><ul>{off.before.map((line) => <li>{line}</li>)}</ul></dd></>}
       </dl>
     )}
   </aside>

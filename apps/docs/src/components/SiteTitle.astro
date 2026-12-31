@@ -1,14 +1,17 @@
 ---
-import { guideOf, guides } from '../guides.mjs';
+import { guideOf, guidesAt } from '../guides.mjs';
+import { languageOf, localPath, textsOf } from '../i18n.mjs';
 const { pathname } = Astro.url;
 const open = guideOf(pathname);
+const home = localPath('/', languageOf(pathname));
+const texts = textsOf(pathname);
 ---
 
 <div class="mp-title">
-  <a class="mp-name" href="/">Mondapac <span>Docs</span></a>
-  <nav aria-label="Guides">
-    <a href="/" aria-current={pathname === '/' ? 'page' : undefined}>Home</a>
-    {guides.map((guide) => (
+  <a class="mp-name" href={home} dir="ltr">Mondapac <span>Docs</span></a>
+  <nav aria-label={texts.guides}>
+    <a href={home} aria-current={pathname === home ? 'page' : undefined}>{texts.home}</a>
+    {guidesAt(pathname).map((guide) => (
       <a href={guide.href} aria-current={open?.id === guide.id ? 'true' : undefined}>{guide.label}</a>
     ))}
   </nav>

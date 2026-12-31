@@ -1,20 +1,34 @@
 ---
+import { join } from 'node:path';
 import Default from '@astrojs/starlight/components/Footer.astro';
-const { reviewed, generated } = Astro.locals.starlightRoute.entry.data;
-const day = reviewed?.toLocaleDateString('en-AU', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' });
+import { englishPage } from '../../scripts/lib/translations.mjs';
+import { englishPath, ENGLISH, languageOf, textsOf } from '../i18n.mjs';
+const { pathname } = Astro.url;
+const { entry, isFallback } = Astro.locals.starlightRoute;
+const { generated } = entry.data;
+const texts = textsOf(pathname);
+const translated = languageOf(pathname) !== ENGLISH && !isFallback;
+// A translation follows its English page, so the day is the one of that page.
+const reviewed = translated
+  ? englishPage(englishPath(pathname), join(import.meta.env.DOCS_ROOT, 'src/content/docs'))?.data.reviewed
+  : entry.data.reviewed;
+const day = reviewed && new Date(reviewed);
+const pictures = translated && 'pictures' in texts && /!\[[^\]]*\]\(/.test(entry.body ?? '');
 ---
 
-{generated && <p class="mp-reviewed">This page is made from the code at every build.</p>}
-{!generated && day && <p class="mp-reviewed">Checked against the platform on {day}.</p>}
+{pictures && <p class="mp-reviewed">{texts.pictures}</p>}
+{generated && <p class="mp-reviewed">{texts.generated}</p>}
+{!generated && day && <p class="mp-reviewed">{texts.checked(day)}</p>}
 <Default><slot /></Default>
 
 <script>
+  import { textsOf } from '../i18n.mjs';
   // A picture opens in full size, because its text is too small to read on a phone.
   for (const picture of document.querySelectorAll<HTMLImageElement>('.sl-markdown-content img')) {
     const link = document.createElement('a');
     link.href = picture.getAttribute('src') ?? '';
     link.className = 'mp-picture';
-    link.title = 'Open the picture in full size';
+    link.title = textsOf(location.pathname).openPicture;
     picture.replaceWith(link);
     link.append(picture);
   }

@@ -8,6 +8,7 @@ import { existsSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
 import { AUDIENCES, GUIDES } from '../audience.mjs';
+import { TRANSLATIONS } from '../src/i18n.mjs';
 import { generate } from './generate.mjs';
 import { brokenLinks } from './lib/links.mjs';
 import { DOCS } from './lib/repo.mjs';
@@ -37,8 +38,10 @@ for (const audience of wanted) {
   const problems = brokenLinks(out);
   if (audience === 'public') {
     for (const guide of GUIDES) {
-      if (!guide.public && existsSync(join(out, guide.folder))) {
-        problems.push(`${guide.label} is in the public edition`);
+      for (const start of ['', ...TRANSLATIONS]) {
+        if (!guide.public && existsSync(join(out, start, guide.folder))) {
+          problems.push(`${guide.label} is in the public edition`);
+        }
       }
     }
   }

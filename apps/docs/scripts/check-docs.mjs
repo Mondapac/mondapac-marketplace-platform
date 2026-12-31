@@ -2,16 +2,19 @@
 // Checks the documentation against the code. Runs in `pnpm test` of apps/docs, so also in CI.
 //   - every page of the panels, the buyer site and every API module has a page here, or a line in
 //     apps/docs/pending/ that says its page is still to be written;
-//   - every page names code that exists, has a review day and is in the side menu.
+//   - every page names code that exists, has a review day and is in the side menu;
+//   - a translation has the same parts as its English page. One that is behind is named, never an error.
 import { globSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { GUIDES } from '../audience.mjs';
+import { TRANSLATIONS, unnamed } from '../src/i18n.mjs';
 import { GROUPS, START } from '../src/nav/index.mjs';
 import { iconsIn, panelIcons } from './lib/panel-icons.mjs';
 import { dayOf, readPages } from './lib/pages.mjs';
 import { REPO } from './lib/repo.mjs';
 import { parseSource } from './lib/sources.mjs';
 import { readPending, subjects } from './lib/subjects.mjs';
+import { stateOf } from './translations.mjs';
 
 export function sourceProblem(source) {
   const { path, part } = parseSource(source);
@@ -97,6 +100,17 @@ if (import.meta.main) {
           `${place}: the panels have no icon "${icon}" (packages/ui/src/icon/icon.tsx)`,
       ),
   ];
+  const labels = [START, ...GUIDES, ...Object.values(GROUPS).flat()].map((one) => one.label);
+  for (const language of TRANSLATIONS) {
+    const state = stateOf(language, pages);
+    problems.push(...state.problems);
+    for (const path of state.behind)
+      console.warn(`docs: the English page changed after its translation: ${path}`);
+    for (const label of unnamed(labels, language))
+      console.warn(`docs: the menu name "${label}" has no translation in src/nav/${language}.mjs`);
+    if (state.missing.length > 0)
+      console.warn(`docs: ${state.missing.length} pages are not translated to "${language}" yet`);
+  }
   const unknown = unknownPending({ known, pending });
   for (const line of unknown)
     console.warn(`docs: no such screen or module now, in pending/${line}`);

@@ -1,5 +1,6 @@
 import { defineRouteMiddleware } from '@astrojs/starlight/route-data';
 import { guideOf } from './guides.mjs';
+import { languageOf, nameIn } from './i18n.mjs';
 import { START } from './nav/index.mjs';
 
 const linksOf = (entries) =>
@@ -8,7 +9,8 @@ const linksOf = (entries) =>
 /** Shows only the menu of the open guide, and keeps Previous and Next inside that guide. */
 export const onRequest = defineRouteMiddleware((context) => {
   const route = context.locals.starlightRoute;
-  const label = guideOf(context.url.pathname)?.label ?? START.label;
+  const { pathname } = context.url;
+  const label = guideOf(pathname)?.label ?? nameIn(START.label, languageOf(pathname));
   const group = route.sidebar.find((entry) => entry.type === 'group' && entry.label === label);
   if (group === undefined) return;
   route.sidebar = group.entries;

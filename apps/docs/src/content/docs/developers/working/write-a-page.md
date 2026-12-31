@@ -1,7 +1,7 @@
 ---
 title: How to write a documentation page
 description: The rules every page follows, with an example you can copy.
-reviewed: 2026-12-26
+reviewed: 2026-12-31
 sources:
   - apps/docs/src/page-fields.mjs
   - apps/docs/src/nav/index.mjs
@@ -112,6 +112,10 @@ The maps in [Modules and events](/developers/architecture/domains/) are made fro
 ## Two editions
 
 The site is built twice. The **public** edition has the Home pages, the Seller guide and the Buyer guide. The **team** edition has everything. A seller or buyer page must not link to a team page: the build stops when it does.
+
+## Persian
+
+The Home, Words and Buyer guide pages also exist in Persian; the other guides follow. A change to an English page never waits for its translation: the Persian page shows a notice until somebody corrects it. See [Translate a page](/developers/working/translate-a-page/).
 
 ## See your page
 
