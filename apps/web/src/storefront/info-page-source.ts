@@ -1,7 +1,7 @@
 import { pageLayoutOf, type LayoutSection } from './page-layout.ts';
 import 'server-only';
 import { DEFAULT_LOCALE } from '../i18n/locale.ts';
-import { apiGet, type ApiRead, type ReadOptions } from './api.ts';
+import { apiGet, MAIN_READ_TIMEOUT_MS, type ApiRead, type ReadOptions } from './api.ts';
 import { isObject, safeHref, textOf } from './checks.ts';
 import { languageQuery } from './language-query.ts';
 import type { KeepRule } from './page-read-cache.ts';
@@ -335,6 +335,7 @@ export async function loadInfoPage(
     `storefront/pages/${encodeURIComponent(key)}${languageQuery(language)}`,
     {
       share: keepInfoAnswer,
+      timeoutMs: MAIN_READ_TIMEOUT_MS,
     },
   );
   if (answer.kind === 'off') return { kind: 'none' };

@@ -1,5 +1,5 @@
 import 'server-only';
-import { apiGet, type ApiRead } from './api.ts';
+import { apiGet, READ_TIMEOUT_MS, type ApiRead, type ReadOptions } from './api.ts';
 import { isObject, textOf, safeHref } from './checks.ts';
 import { storefrontApiConfig } from './config.ts';
 import { NO_BRAND_IMAGES, type BrandImageSource } from './brands.ts';
@@ -876,7 +876,10 @@ export function homeFrom(
 }
 
 /** A read of one public route, as `apiGet` answers it. */
-export type HomeReader = (path: string) => Promise<ApiRead<unknown>>;
+export type HomeReader = (path: string, options?: ReadOptions) => Promise<ApiRead<unknown>>;
+
+/** A shelf or the seller tiles are a part of the page: a slow one says so and the rest shows. */
+export const SHELF_READ: ReadOptions = { timeoutMs: READ_TIMEOUT_MS };
 
 /**
  * The content of any published layout of home-page modules (banner, shelves, showcases, seller
@@ -898,7 +901,7 @@ export async function loadLayoutContent(
   const paths = shelfPaths(page, tree);
   const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
   const [answers, showcases] = await Promise.all([
-    Promise.all(paths.map((path) => read(path))),
+    Promise.all(paths.map((path) => read(path, SHELF_READ))),
     showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds, language)),
   ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));
@@ -933,7 +936,7 @@ export async function loadHome(
   const paths = shelfPaths(page, tree);
   const showcaseIds = page.kind === 'ok' ? showcaseIdsOf(placedModules(page.body) ?? []) : [];
   const [answers, showcases] = await Promise.all([
-    Promise.all(paths.map((path) => read(path))),
+    Promise.all(paths.map((path) => read(path, SHELF_READ))),
     showcaseIds.length === 0 ? undefined : read(showcasesPath(showcaseIds, language)),
   ]);
   const shelves = new Map(paths.map((path, i) => [path, answers[i]!]));

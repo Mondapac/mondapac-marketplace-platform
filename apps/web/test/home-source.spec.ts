@@ -135,6 +135,18 @@ const shelf = (sections: readonly HomeSection[], title: string) =>
   sections.find((s) => s.kind === 'products' && s.title === title);
 
 describe('home source: configuration', () => {
+  it('waits only the short time for a shelf, which is a part of the page', async () => {
+    serve(REAL);
+    const asked = new Map<string, number | undefined>();
+    await loadHome((path, options) => {
+      asked.set(path.split('?')[0]!, options?.timeoutMs);
+      return read(path);
+    });
+    expect(asked.get('search/specials')).toBe(3000);
+    expect(asked.get('sellers/stores')).toBe(3000);
+    expect(asked.get('storefront/pages/home')).toBeUndefined();
+  });
+
   it('leaves a category the menus hide out of the tiles, also when it was chosen by hand', async () => {
     const HOUSEHOLD = 'c0000000-0000-4000-8000-00000000000c';
     const categories = [

@@ -15,7 +15,8 @@ const reads = vi.hoisted(() => ({
   timeouts: [] as number[],
 }));
 
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: (path: string, options?: { timeoutMs?: number }) => {
     reads.paths.push(path);
     if (options?.timeoutMs !== undefined) reads.timeouts.push(options.timeoutMs);

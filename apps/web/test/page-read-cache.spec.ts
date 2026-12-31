@@ -155,7 +155,7 @@ describe('one API read per page view', () => {
     expect(timeout).toHaveBeenLastCalledWith(1000);
     clearPageReadCache();
     await loadSeller('kedron');
-    expect(timeout).toHaveBeenLastCalledWith(3000);
+    expect(timeout).toHaveBeenLastCalledWith(10_000);
   });
 });
 

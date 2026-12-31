@@ -3,7 +3,7 @@ import type { Invoice } from '@mondapac/ui';
 import { cookies, headers } from 'next/headers';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { friendOfferOf, type FriendOffer } from '../invite/friend-offer.ts';
-import { apiGet, apiGetBytes, type ApiRead } from './api.ts';
+import { apiGet, apiGetBytes, READ_TIMEOUT_MS, type ApiRead } from './api.ts';
 import { hasSessionCookie, sessionGet } from './session.ts';
 import { sessionCookieNames } from './session-relay.ts';
 import { isProductId, productDetailOf, type ProductDetailBody } from './product-detail.ts';
@@ -687,7 +687,7 @@ async function loadStoreOffers(
   departments: Promise<ReadonlyMap<string, string>>,
 ): Promise<StoreOffers | undefined> {
   const [answer, slugs, photo] = await Promise.all([
-    apiGet<unknown>(offersPath(1, { store: slug })),
+    apiGet<unknown>(offersPath(1, { store: slug }), { timeoutMs: READ_TIMEOUT_MS }),
     departments,
     photoUrls(),
   ]);

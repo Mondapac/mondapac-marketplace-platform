@@ -13,7 +13,8 @@ vi.mock('next-intl/server', () => ({ getLocale: () => Promise.resolve('en') }));
 // half-empty page as if there were no stores. The read throws and the route's error card shows,
 // with Try again.
 
-vi.mock('../src/storefront/api.ts', () => ({
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   apiGet: () => Promise.resolve({ kind: 'failed', status: 503, code: 'sellers.unavailable' }),
   apiGetBytes: () => Promise.resolve({ kind: 'failed', status: 503, code: 'sellers.unavailable' }),
 }));

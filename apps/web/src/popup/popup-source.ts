@@ -1,7 +1,7 @@
 import 'server-only';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { DEFAULT_LOCALE, languageTag } from '../i18n/locale.ts';
-import { apiGet } from '../storefront/api.ts';
+import { apiGet, READ_TIMEOUT_MS } from '../storefront/api.ts';
 import { storefrontApiConfig } from '../storefront/config.ts';
 import { findInTree, treeOf } from '../storefront/category-tree.ts';
 import { loadLandingId } from '../storefront/landing-source.ts';
@@ -44,14 +44,17 @@ async function askOf(path: string, device: PopupDevice): Promise<string | null> 
 const ID_OF = {
   category: async (slug: string): Promise<string | undefined> => {
     // Ids and slugs only: no language.
-    const answer = await apiGet<unknown>('catalog/categories');
+    const answer = await apiGet<unknown>('catalog/categories', { timeoutMs: READ_TIMEOUT_MS });
     const rows = answer.kind === 'ok' ? treeOf(answer.body) : null;
     return rows === null ? undefined : findInTree(rows, slug)?.node.id;
   },
   // The store and landing pages read the same answers, so these mostly come from the page-read
   // cache. A store that takes no orders now has no public answer, so its page has no popup.
   seller: async (slug: string): Promise<string | undefined> => {
-    const answer = await apiGet<unknown>(`sellers/stores/${slug}`, { share: keepStoreAnswer });
+    const answer = await apiGet<unknown>(`sellers/stores/${slug}`, {
+      share: keepStoreAnswer,
+      timeoutMs: READ_TIMEOUT_MS,
+    });
     return answer.kind === 'ok' ? publicStoreOf(answer.body).sellerId : undefined;
   },
   landing: loadLandingId,

@@ -19,14 +19,37 @@ import { cachedPageRead, keepPageRead, type KeepRule } from './page-read-cache.t
 export const READ_TIMEOUT_MS = 3000;
 
 /**
+ * How long a page's main read may take ({@link MAIN_READS}). Without it the page can only show its
+ * error, so it waits longer. Straight after the server starts, all reads of a page are slow
+ * together (measured 31 Dec 2026: the tree took up to 5.6 s, the product list just over 3 s, and
+ * the next visit was fine).
+ */
+export const MAIN_READ_TIMEOUT_MS = 10_000;
+
+/**
+ * The public GET routes a page cannot be drawn without. Everything else is left out when slow. A
+ * caller for which one of them is only a part (a shelf, a popup) passes {@link READ_TIMEOUT_MS}.
+ */
+const MAIN_READS: readonly RegExp[] = [
+  /^catalog\/categories$/u,
+  /^search\/(?:products|offers|stores\/directory)$/u,
+  /^search\/product-detail\/[^/]+$/u,
+  /^sellers\/stores(?:\/[^/]+)?$/u,
+  /^catalog\/brands(?:\/[^/]+)?$/u,
+  /^storefront\/pages\/home$/u,
+  /^storefront\/landing\/[^/]+$/u,
+  /^blog\/posts(?:\/[^/]+)?$/u,
+];
+
+/**
  * How long the proxy waits for its "does this page exist" read. A time-out leaves the request to
- * the page, which reads again with the full {@link READ_TIMEOUT_MS} and shows its own error state.
+ * the page, which reads again with its full limit ({@link readLimitOf}) and shows its own error state.
  */
 export const PROXY_READ_TIMEOUT_MS = 1000;
 
 /** How one read behaves beyond the defaults. */
 export interface ReadOptions {
-  /** Abort after this many milliseconds instead of {@link READ_TIMEOUT_MS}. */
+  /** Abort after this many milliseconds instead of the route's own limit ({@link readLimitOf}). */
   readonly timeoutMs?: number;
   /**
    * Share the answer through the short page-read cache (./page-read-cache.ts), keyed by the
@@ -58,6 +81,12 @@ const log = (line: Readonly<Record<string, unknown>>): void => {
 const routeOf = (path: string): string =>
   // An invite token is a credential: the log names the route, not the link.
   (path.split('?')[0] ?? '').replace(/^(customers\/store-invitations\/).+$/, '$1:token');
+
+/** How long a GET of this path may take when the caller names no limit. */
+export const readLimitOf = (path: string): number => {
+  const route = path.split('?')[0] ?? '';
+  return MAIN_READS.some((main) => main.test(route)) ? MAIN_READ_TIMEOUT_MS : READ_TIMEOUT_MS;
+};
 
 /**
  * The URL of a path relative to the API root, or null when the path could leave the route meant:
@@ -103,7 +132,7 @@ async function readWith<T>(
   nowMilliseconds: () => number,
   accept: string,
   readBody: ReadBody<T>,
-  timeoutMs: number = READ_TIMEOUT_MS,
+  timeoutMs: number,
   send?: ApiSend,
 ): Promise<ApiRead<T>> {
   if (config === null) return { kind: 'off' };
@@ -205,7 +234,7 @@ export async function apiGetWith<T>(
       nowMilliseconds,
       'application/json',
       async (response) => (await response.json()) as T,
-      options.timeoutMs,
+      options.timeoutMs ?? readLimitOf(path),
     );
   const keep = options.share;
   // The Market of the listed host the request came to; an unlisted host is never cached (its read
@@ -266,12 +295,20 @@ export async function apiGetBytesWith(
   path: string,
   nowMilliseconds: () => number = Date.now,
 ): Promise<ApiRead<ApiBytes>> {
-  return readWith(config, incoming, path, nowMilliseconds, 'image/jpeg', async (response) => {
-    const declared = Number(response.headers.get('content-length') ?? '0');
-    if (declared > MAX_IMAGE_BYTES) throw new RangeError('the picture is too large');
-    const bytes = await readCapped(response, MAX_IMAGE_BYTES);
-    return { bytes, contentType: response.headers.get('content-type') ?? '' };
-  });
+  return readWith(
+    config,
+    incoming,
+    path,
+    nowMilliseconds,
+    'image/jpeg',
+    async (response) => {
+      const declared = Number(response.headers.get('content-length') ?? '0');
+      if (declared > MAX_IMAGE_BYTES) throw new RangeError('the picture is too large');
+      const bytes = await readCapped(response, MAX_IMAGE_BYTES);
+      return { bytes, contentType: response.headers.get('content-type') ?? '' };
+    },
+    READ_TIMEOUT_MS,
+  );
 }
 
 /**

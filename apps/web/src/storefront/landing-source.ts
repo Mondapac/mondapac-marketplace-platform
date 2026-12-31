@@ -1,5 +1,5 @@
 import 'server-only';
-import { apiGet, type ApiRead } from './api.ts';
+import { apiGet, READ_TIMEOUT_MS, type ApiRead, type ReadOptions } from './api.ts';
 import { getLocale } from 'next-intl/server';
 import { isObject, loadLayoutContent, textOf, safeHref, type HomeContent } from './home-source.ts';
 import { UUID } from './category-tree.ts';
@@ -59,15 +59,19 @@ export function landingFrom(
 }
 
 /** The landing read in one language, through the short page-read cache. */
-const readLanding = (path: string, language: string): Promise<ApiRead<unknown>> =>
+const readLanding = (
+  path: string,
+  language: string,
+  options: ReadOptions = {},
+): Promise<ApiRead<unknown>> =>
   // Another language asks for the page's Reviewed texts and section titles (page editor PR 5.1).
-  apiGet<unknown>(`${path}${languageQuery(language)}`, { share: keepInfoAnswer });
+  apiGet<unknown>(`${path}${languageQuery(language)}`, { ...options, share: keepInfoAnswer });
 
 /** The id of the landing page buyers can open at this slug now; undefined when there is none. */
 export async function loadLandingId(slug: string): Promise<string | undefined> {
   const path = landingPath(slug);
   if (path === null) return undefined;
-  const answer = await readLanding(path, await getLocale());
+  const answer = await readLanding(path, await getLocale(), { timeoutMs: READ_TIMEOUT_MS });
   if (answer.kind !== 'ok' || !isObject(answer.body) || answer.body.kind !== 'page') {
     return undefined;
   }

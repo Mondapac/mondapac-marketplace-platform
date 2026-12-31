@@ -32,7 +32,10 @@ type Customer = typeof SAMPLE_CHECKOUT.customer;
 
 const api = vi.hoisted(() => ({ read: vi.fn<() => Promise<ApiRead<unknown>>>() }));
 vi.mock('server-only', () => ({}));
-vi.mock('../src/storefront/api.ts', () => ({ apiGetWith: api.read }));
+vi.mock('../src/storefront/api.ts', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  apiGetWith: api.read,
+}));
 const { areaFor, drawn } = vi.hoisted(() => ({
   areaFor: vi.fn<(postcode: string) => Promise<DeliveryAreaAnswer>>(),
   drawn: vi.fn<(props: DeliveryMapProps) => null>(() => null),

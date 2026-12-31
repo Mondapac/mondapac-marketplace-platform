@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-api-warm-first-reads",
+  "area": "storefront",
+  "title": "Read the heavy public routes once before the API says it is ready",
+  "desc": "The first visits after a start are slow: every read runs its code for the first time while the worker starts its jobs beside it. In one pair of runs with 0.2 CPU, three product and category reads before the first visit cut it from 35 to 19 seconds. Decide whether the API reads them for each hosted Market before /health answers, with a time limit, and whether the worker waits a little.",
+  "src": "Cold start measured with the trial data, 31 Dec 2026",
+  "date": "2026-12-31",
+  "trig": "When the first visits after the daily start of the demo server are still slow",
+  "prio": "پایین",
+  "status": "موکول"
+}
