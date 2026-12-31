@@ -141,13 +141,13 @@ export class FacadeProductDetailSources implements ProductDetailSources {
     try {
       const result = await this.sellersFacade.sellerSummaries(context, [...new Set(sellerIds)]);
       if (!result.ok) return null;
-      const slugs = await this.storeSlugs(context, [...new Set(sellerIds)]);
+      const stores = await this.publicStores(context, [...new Set(sellerIds)]);
       const sellers = new Map<Id<'Seller'>, DetailSeller>();
       for (const summary of result.value) {
-        const storeSlug = slugs.get(summary.sellerId);
+        const store = stores.get(summary.sellerId);
         sellers.set(summary.sellerId, {
           storeName: summary.storeName,
-          ...(storeSlug === undefined ? {} : { storeSlug }),
+          ...store,
           ...('minimumOrder' in summary ? { minimumOrder: summary.minimumOrder ?? null } : {}),
         });
       }
@@ -157,14 +157,37 @@ export class FacadeProductDetailSources implements ProductDetailSources {
     }
   }
 
-  /** The public page slugs of the published stores; a failure only leaves the link out. */
-  private async storeSlugs(
+  /**
+   * The public page slug and logo of the published stores. A failure only leaves them out; when
+   * only the logos cannot be read, the slugs still come.
+   */
+  private async publicStores(
     context: CallContext,
     sellerIds: readonly Id<'Seller'>[],
-  ): Promise<ReadonlyMap<Id<'Seller'>, string>> {
+  ): Promise<ReadonlyMap<Id<'Seller'>, Pick<DetailSeller, 'storeSlug' | 'logo'>>> {
+    try {
+      const cards = await this.sellersFacade.publishedStoreCards(context, sellerIds);
+      if (cards.ok) {
+        return new Map(
+          [...cards.value].map(([sellerId, { slug, logo }]) => [
+            sellerId,
+            {
+              storeSlug: slug,
+              ...(logo === null
+                ? {}
+                : { logo: { id: logo.id, width: logo.width, height: logo.height } }),
+            },
+          ]),
+        );
+      }
+    } catch {
+      // The slugs alone, below.
+    }
     try {
       const slugs = await this.sellersFacade.publishedStoreSlugs(context, sellerIds);
-      return slugs.ok ? slugs.value : new Map();
+      return slugs.ok
+        ? new Map([...slugs.value].map(([sellerId, storeSlug]) => [sellerId, { storeSlug }]))
+        : new Map();
     } catch {
       return new Map();
     }
