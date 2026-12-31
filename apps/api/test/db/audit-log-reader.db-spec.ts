@@ -31,6 +31,7 @@ import {
   otherMarketOf,
   type Persistence,
 } from './persistence-support';
+import { asWorkerLogin, testDatabaseUrl } from './test-database';
 
 // `AuditLogReader` on PostgreSQL as the application role, for both Market fixtures: every way it
 // finds rows (Prisma, a list of actions, the rows about one id) gives the same answer as a plain
@@ -276,8 +277,10 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
   it('gives the place in the chain once a record is sealed', async () => {
     const row = all[0]!;
     const at = new Date(row.occurredAt.epochMilliseconds);
-    // Rolled back: the sealer's own specs read the chain of the same Market.
-    const read = await db.unitOfWork.run(market, async () => {
+    // Only the worker may write a seal. Rolled back: the sealer's own specs read the chain of the
+    // same Market.
+    const worker = createPersistence({ databaseUrl: asWorkerLogin(testDatabaseUrl()) });
+    const read = await worker.unitOfWork.run(market, async () => {
       await auditTx(market).auditLogSeal.create({
         data: {
           marketId: market.marketId,
@@ -295,6 +298,7 @@ describe.each(TEST_MARKETS)('the audit log reader in market %s', (code) => {
       });
       return err(await reader.entry(market, row.id));
     });
+    await worker.close();
     expect(!read.ok && read.error?.seal).toEqual({
       epoch: 1,
       chainSeq: 1_000_007,

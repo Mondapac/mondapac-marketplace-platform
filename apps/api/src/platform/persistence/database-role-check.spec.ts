@@ -1,7 +1,7 @@
 import {
   findRoleProblems,
   ROLE_CONFIG_SQL,
-  ROLE_PROBLEMS_SQL,
+  roleProblemsSql,
   roleTimeoutProblems,
   SESSION_TIMEOUTS_SQL,
   sessionTimeoutProblems,
@@ -9,9 +9,14 @@ import {
 } from './database-role-check';
 
 // docs/design/data/platform.md 10.8, reason `role_timeouts` (K1a): presence and ceiling of
-// the three timeouts in the connected role's own settings.
+// the four timeouts in the connected role's own settings.
 
-const SET = ['statement_timeout=30s', 'lock_timeout=3s', 'idle_in_transaction_session_timeout=60s'];
+const SET = [
+  'statement_timeout=30s',
+  'lock_timeout=3s',
+  'idle_in_transaction_session_timeout=60s',
+  'transaction_timeout=40s',
+];
 
 describe('settingMilliseconds', () => {
   it.each([
@@ -44,6 +49,8 @@ describe('sessionTimeoutProblems (the values in force on the connection)', () =>
     statement_timeout: '30s',
     lock_timeout: '3s',
     idle_in_transaction_session_timeout: '1min',
+    transaction_timeout: '40s',
+    server_version: 170_002,
   };
 
   it('accepts the K1a values as current_setting shows them', () => {
@@ -60,7 +67,19 @@ describe('sessionTimeoutProblems (the values in force on the connection)', () =>
   });
 
   it('refuses every timeout when the row is missing', () => {
-    expect(sessionTimeoutProblems(undefined)).toHaveLength(3);
+    expect(sessionTimeoutProblems(undefined)).toHaveLength(4);
+  });
+
+  it('asks for transaction_timeout from PostgreSQL 17 on, where the setting exists', () => {
+    const without = { ...inForce, transaction_timeout: null };
+    expect(sessionTimeoutProblems(without)).toEqual([
+      { code: 'role_timeouts', subject: 'session.transaction_timeout' },
+    ]);
+    expect(sessionTimeoutProblems({ ...without, server_version: 160_009 })).toEqual([]);
+    expect(roleTimeoutProblems(SET.slice(0, 3), 160_009)).toEqual([]);
+    expect(roleTimeoutProblems(SET.slice(0, 3), 170_002)).toEqual([
+      { code: 'role_timeouts', subject: 'transaction_timeout' },
+    ]);
   });
 });
 
@@ -73,6 +92,7 @@ describe('roleTimeoutProblems (10.8 role_timeouts)', () => {
         'statement_timeout=10000',
         'lock_timeout=500ms',
         'idle_in_transaction_session_timeout=1min',
+        'transaction_timeout=40000',
       ]),
     ).toEqual([]);
   });
@@ -82,6 +102,7 @@ describe('roleTimeoutProblems (10.8 role_timeouts)', () => {
       { code: 'role_timeouts', subject: 'statement_timeout' },
       { code: 'role_timeouts', subject: 'lock_timeout' },
       { code: 'role_timeouts', subject: 'idle_in_transaction_session_timeout' },
+      { code: 'role_timeouts', subject: 'transaction_timeout' },
     ];
     expect(roleTimeoutProblems(null)).toEqual(missing);
     expect(roleTimeoutProblems([])).toEqual(missing);
@@ -105,6 +126,7 @@ describe('roleTimeoutProblems (10.8 role_timeouts)', () => {
         'statement_timeout=30000ms',
         'lock_timeout=3000',
         'idle_in_transaction_session_timeout=1min',
+        'transaction_timeout=40000',
       ]),
     ).toEqual([]);
   });
@@ -114,22 +136,24 @@ describe('findRoleProblems', () => {
   it('runs the three queries and appends the role_timeouts problems', async () => {
     const asked: string[] = [];
     const answers: Record<string, Record<string, unknown>[]> = {
-      [ROLE_PROBLEMS_SQL]: [{ code: 'create_on_database', subject: null }],
+      [roleProblemsSql('application')]: [{ code: 'create_on_database', subject: null }],
       [ROLE_CONFIG_SQL]: [{ rolconfig: SET.filter((s) => !s.startsWith('statement_timeout')) }],
       [SESSION_TIMEOUTS_SQL]: [
         {
           statement_timeout: '30s',
           lock_timeout: '0',
           idle_in_transaction_session_timeout: '1min',
+          transaction_timeout: '40s',
+          server_version: 170_002,
         },
       ],
     };
-    const problems = await findRoleProblems((sql) => {
+    const problems = await findRoleProblems('application', (sql) => {
       asked.push(sql);
       return Promise.resolve(answers[sql] ?? []);
     });
 
-    expect(asked).toEqual([ROLE_PROBLEMS_SQL, ROLE_CONFIG_SQL, SESSION_TIMEOUTS_SQL]);
+    expect(asked).toEqual([roleProblemsSql('application'), ROLE_CONFIG_SQL, SESSION_TIMEOUTS_SQL]);
     expect(problems).toEqual([
       { code: 'create_on_database', subject: null },
       { code: 'role_timeouts', subject: 'statement_timeout' },
@@ -138,8 +162,8 @@ describe('findRoleProblems', () => {
   });
 
   it('refuses when the role row is missing', async () => {
-    const problems = await findRoleProblems(() => Promise.resolve([]));
+    const problems = await findRoleProblems('application', () => Promise.resolve([]));
 
-    expect(problems.map((p) => p.code)).toEqual(Array(6).fill('role_timeouts'));
+    expect(problems.map((p) => p.code)).toEqual(Array(8).fill('role_timeouts'));
   });
 });

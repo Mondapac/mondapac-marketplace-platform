@@ -2,17 +2,22 @@ import type { LoggerService } from '@nestjs/common';
 import type { DatabaseProbe } from './platform/persistence/database-probe';
 
 type RoleProblem = Awaited<ReturnType<DatabaseProbe['roleProblems']>>[number];
+type RoleProblems = Pick<DatabaseProbe, 'roleProblems'>;
+type LoginKind = Parameters<DatabaseProbe['roleProblems']>[0];
 
 /**
  * The start-up self-check (docs/design/data/platform.md 10.8): `main.ts` runs it once,
  * before the server listens. It logs each reason code with its role or schema name, never
- * the URL, and answers whether the process may go on.
+ * the URL, and answers whether the process may go on. The worker has a database login of its own
+ * (`login` is `worker` there); every other process runs as the application's, the operator commands
+ * included.
  */
 export async function databaseRoleAccepted(
-  probe: { roleProblems(): Promise<readonly RoleProblem[]> },
+  probe: RoleProblems,
   logger: LoggerService,
+  login: LoginKind,
 ): Promise<boolean> {
-  const problems = await probe.roleProblems();
+  const problems: readonly RoleProblem[] = await probe.roleProblems(login);
   if (problems.length === 0) return true;
   const reasons = problems.map(({ code, subject }) =>
     subject === null ? code : `${code}(${subject})`,
@@ -53,13 +58,12 @@ export async function databaseIsolationAccepted(
  * (10.8), then the default isolation (ADR-0025). False when either refuses; the reason is logged.
  */
 export async function databaseAccepted(
-  probe: {
-    roleProblems(): Promise<readonly RoleProblem[]>;
-    defaultTransactionIsolation(): Promise<string>;
-  },
+  probe: Pick<DatabaseProbe, 'roleProblems' | 'defaultTransactionIsolation'>,
   logger: LoggerService,
+  login: LoginKind,
 ): Promise<boolean> {
   return (
-    (await databaseRoleAccepted(probe, logger)) && (await databaseIsolationAccepted(probe, logger))
+    (await databaseRoleAccepted(probe, logger, login)) &&
+    (await databaseIsolationAccepted(probe, logger))
   );
 }

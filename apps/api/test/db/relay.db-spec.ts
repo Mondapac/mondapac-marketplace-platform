@@ -33,7 +33,7 @@ import {
   modelMap,
   type Persistence,
 } from './persistence-support';
-import { relayTestDatabaseUrl } from './test-database';
+import { asWorkerLogin, relayTestDatabaseUrl } from './test-database';
 
 // Platform persistence design ("P") 6 and the rows "Relay", "Crash between commit and
 // publish" and "Roles" of 13, for both Market fixtures, as the application role. This file
@@ -275,7 +275,8 @@ describe('relay (database integration)', () => {
     const config = async (role: 'api' | 'worker') =>
       testAppConfig({
         APP_ROLE: role,
-        DATABASE_URL: relayTestDatabaseUrl(),
+        DATABASE_URL:
+          role === 'worker' ? asWorkerLogin(relayTestDatabaseUrl()) : relayTestDatabaseUrl(),
         PORT: String(await freePort()),
       });
 
@@ -317,6 +318,18 @@ describe('relay (database integration)', () => {
         await worker?.stop();
         expect(Date.now() - started).toBeLessThan(10_500);
       }
+    });
+
+    it("refuse each other's database login before doing anything (10.8)", async () => {
+      const api = await config('api');
+      const worker = await config('worker');
+
+      await expect(
+        startWorker({ ...worker, databaseUrl: api.databaseUrl }, { logDestination: pinoNull() }),
+      ).resolves.toBeUndefined();
+      await expect(
+        startApi({ ...api, databaseUrl: worker.databaseUrl }, { logDestination: pinoNull() }),
+      ).resolves.toBeUndefined();
     });
   });
 });

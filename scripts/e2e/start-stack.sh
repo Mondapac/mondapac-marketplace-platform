@@ -44,6 +44,8 @@ esac
 
 export NODE_ENV=test HOSTED_MARKETS=AU
 export DATABASE_URL="${DATABASE_URL:-postgresql://mondapac_api:mondapac_api@localhost:5432/mondapac}"
+WORKER_URL="${WORKER_DATABASE_URL:-postgresql://mondapac_worker_login:mondapac_worker_login@localhost:5432/mondapac}"
+unset WORKER_DATABASE_URL # the application refuses it; the worker below gets it as its DATABASE_URL
 export REDIS_URL="${REDIS_URL:-redis://127.0.0.1:6379}"
 export MAIL_CATCHER_URL="${MAIL_CATCHER_URL:-http://localhost:8025}"
 export OBJECT_STORE_DRIVER=disk OBJECT_STORE_DIR=./.object-store
@@ -118,7 +120,7 @@ echo "[3/7] API and worker"
   export CLIENT_ADDRESS_KEYS="storefront:$BFF_IP/32:$STOREFRONT_ADDRESS_SECRET;panel-seller:$BFF_IP/32:$SELLER_ADDRESS_SECRET"
   unset MIGRATION_DATABASE_URL OPS_SUPERUSER_DATABASE_URL STRIPE_TEST_PUBLISHABLE_KEY
   APP_ROLE=api PORT=3000 nohup node apps/api/dist/main > "$LOGS/api.log" 2>&1 &
-  APP_ROLE=worker PORT=3100 nohup node apps/api/dist/main > "$LOGS/worker.log" 2>&1 &
+  APP_ROLE=worker PORT=3100 DATABASE_URL="$WORKER_URL" nohup node apps/api/dist/main > "$LOGS/worker.log" 2>&1 &
 )
 wait_ready http://localhost:3000/health/ready API 90 "$LOGS/api.log"
 

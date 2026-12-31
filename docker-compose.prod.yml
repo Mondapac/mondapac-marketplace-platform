@@ -4,8 +4,7 @@
 # open); treat this as a staging-only simplification until that lands:
 #   - RATE_LIMIT_STORE=postgres (an officially supported rollback switch, ADR-0054) so Redis stays
 #     plain redis:// with no TLS/ACL user, which NODE_ENV=production would otherwise require.
-#   - DB role passwords are read from POSTGRES_API_PASSWORD/POSTGRES_MIGRATOR_PASSWORD (see
-#     .env.production.example), not Phase 7's eventual secrets-store process.
+#   - DB role passwords are read from the POSTGRES_*_PASSWORD values (see .env.production.example), not Phase 7's eventual secrets-store process.
 #   - Mail goes out only through Amazon SES, and only after an admin saved its key and switched it on
 #     (docs/security/runbooks/amazon-ses.md). Until then mail is not sent.
 #   - No `photo-worker` container: the photo studio's queue does not run.
@@ -27,8 +26,76 @@
 #   docker compose --env-file .env.production -f docker-compose.prod.yml up -d --no-build
 # Automatic backups are in a file of their own and off without it: docker-compose.backup.yml.
 # Re-run the `migrate` step (it is idempotent) after every deploy that adds a migration, before
-# restarting the app containers.
+# restarting the app containers. A release that adds a database role runs scripts/db/bootstrap-staging.sh by
+# hand before that step (the page "Releases" of the documentation).
 name: mondapac-staging
+
+# What `api` and `worker` both get. Each adds its own role and its own database login below; a secret that
+# only one of them may hold is written there, never here.
+x-app-environment: &app-environment
+  # A variable without a value here is passed on from .env.production, and left OUT of the container
+  # while it is unset there: app-config.ts reads an empty value as set but wrong, not as absent.
+  NODE_ENV: production
+  PORT: '3000'
+  API_DOCS_ENABLED: 'false'
+  LOG_LEVEL: info
+  HOSTED_MARKETS: ${HOSTED_MARKETS:?set in .env.production}
+  # The Market file with this server's names (scripts/deploy/server-market.mjs).
+  MARKET_CONFIG_DIR: /server-config/markets
+  DATABASE_POOL_MAX: '10'
+  REDIS_URL: redis://redis:6379
+  RATE_LIMIT_STORE: postgres
+  CLAMD_HOST: clamav
+  CLAMD_PORT: '3310'
+  OBJECT_STORE_DRIVER: ${OBJECT_STORE_DRIVER:-s3}
+  OBJECT_STORE_S3_REGION: ${OBJECT_STORE_S3_REGION:-ap-southeast-2}
+  # The server's own secret, from which each module derives its keys (ADR-0084).
+  STACK_SECRET: ${STACK_SECRET:?set in .env.production}
+  # AWS KMS wraps subject keys (docs/security/runbooks/subject-keys-kms.md); credentials come
+  # ONLY from the EC2 instance role (IMDS hop limit 2) — never set an AWS_* env var here, the
+  # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.
+  SUBJECT_KEY_WRAPPER: kms
+  SUBJECT_KEY_KMS_KEY_ARN: ${SUBJECT_KEY_KMS_KEY_ARN:?set in .env.production}
+  # Keys saved in the admin panel (ADR-0080): off until both are set in .env.production.
+  CONNECTION_KEY_WRAPPER:
+  CONNECTION_KEY_KMS_KEY_ARN:
+  # AI break-glass (ADR-0026 decision 8): "true" keeps every AI capability off, whatever the panel
+  # says. It never turns AI on. Left out of the container while unset.
+  AI_KILL_SWITCH:
+  # Address search (Mapbox): the value it had as the seller panel's own.
+  MAPBOX_SEARCH_TOKEN: ${SELLER_MAPBOX_SEARCH_TOKEN:-}
+  OBJECT_STORE_S3_BUCKET:
+  OBJECT_STORE_S3_ACCESS_KEY_ID:
+  OBJECT_STORE_S3_SECRET_ACCESS_KEY:
+  # Requests from `back` must carry the visitor's address, signed by the app that sends them.
+  TRUSTED_BFF_CIDRS: 172.30.20.0/24
+  CLIENT_ADDRESS_KEYS: panel:172.30.20.0/24:${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production};storefront:172.30.20.0/24:${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
+  # Requests from the proxy's own IP carry the visitor's address in the header the proxy writes.
+  EDGE_CIDRS: 172.30.10.10/32
+  EDGE_CLIENT_ADDRESS_HEADER: x-edge-client-address
+  # Stripe, Amazon SES and the other optional services: left out of the container while unset.
+  STRIPE_MODE:
+  STRIPE_SECRET_KEY:
+  STRIPE_ACCOUNT_ID:
+  STRIPE_TEST_PUBLISHABLE_KEY:
+  STRIPE_LIVE_PUBLISHABLE_KEY:
+  STRIPE_PAYMENT_METHOD_CONFIGURATION:
+  STRIPE_WEBHOOK_SECRET:
+  STRIPE_CONNECT_WEBHOOK_SECRET:
+  MAIL_SES_EVENTS_TOPIC_ARN:
+  MAIL_SES_CONFIGURATION_SET:
+  PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1:
+  PAYMENTS_EXTERNAL_ACCOUNT_HMAC_CURRENT_VERSION:
+  MAIL_BLOCK_HMAC_KEY_K1:
+  MAIL_BLOCK_HMAC_CURRENT_VERSION:
+  AGENTS_HMAC_KEY_K1:
+  AGENTS_HMAC_CURRENT_VERSION:
+  IDENTITY_EMAIL_MARK_HMAC_KEY_K1:
+  IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION:
+  PROMOTIONS_CODE_PEPPER:
+  ASSISTANT_PREVIEW_TOKEN_KEY:
+  # Search engines stay out unless this is on; `web` gets the same value.
+  STOREFRONT_INDEXING:
 
 services:
   postgres:
@@ -40,12 +107,14 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?set in .env.production}
       POSTGRES_DB: mondapac
       POSTGRES_API_PASSWORD: ${POSTGRES_API_PASSWORD:?set in .env.production}
+      POSTGRES_WORKER_PASSWORD: ${POSTGRES_WORKER_PASSWORD:?set in .env.production}
+      POSTGRES_OPERATOR_PASSWORD: ${POSTGRES_OPERATOR_PASSWORD:?set in .env.production}
       POSTGRES_MIGRATOR_PASSWORD: ${POSTGRES_MIGRATOR_PASSWORD:?set in .env.production}
     volumes:
       - postgres-data:/var/lib/postgresql/data
       # Staging-only bootstrap (scripts/db/bootstrap-staging.sh): same role model as
-      # bootstrap-dev.sql, passwords from the environment above instead of hardcoded. Runs once,
-      # on an empty data directory.
+      # bootstrap-dev.sql, passwords from the environment above instead of hardcoded. Runs by
+      # itself once, on an empty data directory.
       - type: bind
         source: ./scripts/db/bootstrap-staging.sh
         target: /docker-entrypoint-initdb.d/10-bootstrap-staging.sh
@@ -125,73 +194,10 @@ services:
         read_only: true
         bind:
           create_host_path: false
-    environment: &api-environment
-      # List form below (not key: value) so an unset OBJECT_STORE_S3_* is left OUT of the
-      # container, not passed through as an empty string: app-config.ts's Zod schema treats ""
-      # as a set-but-invalid value, not as absent, for these optional fields.
-      - NODE_ENV=production
-      - PORT=3000
-      - APP_ROLE=api
-      - API_DOCS_ENABLED=false
-      - LOG_LEVEL=info
-      - HOSTED_MARKETS=${HOSTED_MARKETS:?set in .env.production}
-      # The Market file with this server's names (scripts/deploy/server-market.mjs).
-      - MARKET_CONFIG_DIR=/server-config/markets
-      - DATABASE_URL=postgresql://mondapac_api:${POSTGRES_API_PASSWORD:?set in .env.production}@postgres:5432/mondapac
-      - DATABASE_POOL_MAX=10
-      - REDIS_URL=redis://redis:6379
-      - RATE_LIMIT_STORE=postgres
-      - CLAMD_HOST=clamav
-      - CLAMD_PORT=3310
-      - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
-      - OBJECT_STORE_S3_REGION=${OBJECT_STORE_S3_REGION:-ap-southeast-2}
-      # The server's own secret, from which each module derives its keys (ADR-0084).
-      - STACK_SECRET=${STACK_SECRET:?set in .env.production}
-      # AWS KMS wraps subject keys (docs/security/runbooks/subject-keys-kms.md); credentials come
-      # ONLY from the EC2 instance role (IMDS hop limit 2) — never set an AWS_* env var here, the
-      # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.
-      - SUBJECT_KEY_WRAPPER=kms
-      - SUBJECT_KEY_KMS_KEY_ARN=${SUBJECT_KEY_KMS_KEY_ARN:?set in .env.production}
-      # Keys saved in the admin panel (ADR-0080): off until both are set in .env.production.
-      - CONNECTION_KEY_WRAPPER
-      - CONNECTION_KEY_KMS_KEY_ARN
-      # AI break-glass (ADR-0026 decision 8): "true" keeps every AI capability off, whatever the panel
-      # says. It never turns AI on. Left out of the container while unset.
-      - AI_KILL_SWITCH
-      # Address search (Mapbox): the value it had as the seller panel's own.
-      - MAPBOX_SEARCH_TOKEN=${SELLER_MAPBOX_SEARCH_TOKEN:-}
-      - OBJECT_STORE_S3_BUCKET
-      - OBJECT_STORE_S3_ACCESS_KEY_ID
-      - OBJECT_STORE_S3_SECRET_ACCESS_KEY
-      # Requests from `back` must carry the visitor's address, signed by the app that sends them.
-      - TRUSTED_BFF_CIDRS=172.30.20.0/24
-      - CLIENT_ADDRESS_KEYS=panel:172.30.20.0/24:${PANEL_CLIENT_ADDRESS_SECRET:?set in .env.production};storefront:172.30.20.0/24:${STOREFRONT_CLIENT_ADDRESS_SECRET:?set in .env.production}
-      # Requests from the proxy's own IP carry the visitor's address in the header the proxy writes.
-      - EDGE_CIDRS=172.30.10.10/32
-      - EDGE_CLIENT_ADDRESS_HEADER=x-edge-client-address
-      # Stripe, Amazon SES and the other optional services: left out of the container while unset.
-      - STRIPE_MODE
-      - STRIPE_SECRET_KEY
-      - STRIPE_ACCOUNT_ID
-      - STRIPE_TEST_PUBLISHABLE_KEY
-      - STRIPE_LIVE_PUBLISHABLE_KEY
-      - STRIPE_PAYMENT_METHOD_CONFIGURATION
-      - STRIPE_WEBHOOK_SECRET
-      - STRIPE_CONNECT_WEBHOOK_SECRET
-      - MAIL_SES_EVENTS_TOPIC_ARN
-      - MAIL_SES_CONFIGURATION_SET
-      - PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1
-      - PAYMENTS_EXTERNAL_ACCOUNT_HMAC_CURRENT_VERSION
-      - MAIL_BLOCK_HMAC_KEY_K1
-      - MAIL_BLOCK_HMAC_CURRENT_VERSION
-      - AGENTS_HMAC_KEY_K1
-      - AGENTS_HMAC_CURRENT_VERSION
-      - IDENTITY_EMAIL_MARK_HMAC_KEY_K1
-      - IDENTITY_EMAIL_MARK_HMAC_CURRENT_VERSION
-      - PROMOTIONS_CODE_PEPPER
-      - ASSISTANT_PREVIEW_TOKEN_KEY
-      # Search engines stay out unless this is on; `web` gets the same value.
-      - STOREFRONT_INDEXING
+    environment:
+      <<: *app-environment
+      APP_ROLE: api
+      DATABASE_URL: postgresql://mondapac_api:${POSTGRES_API_PASSWORD:?set in .env.production}@postgres:5432/mondapac
     healthcheck:
       test:
         [
@@ -331,7 +337,7 @@ services:
       api:
         condition: service_healthy
 
-  # Events, timed jobs and emails. The same image and the same values as `api`, only the role differs;
+  # Events, timed jobs and emails. The same image as `api`, with the role and the database login of its own;
   # it answers no request, so it has no health check. One is enough.
   worker:
     image: ${IMAGE_PREFIX:-mondapac-}api:${IMAGE_TAG:-local}
@@ -339,9 +345,12 @@ services:
     networks:
       back:
         ipv4_address: 172.30.20.21
-    command: ['sh', '-c', 'APP_ROLE=worker exec node dist/main']
     volumes: *market-files
-    environment: *api-environment
+    environment:
+      <<: *app-environment
+      APP_ROLE: worker
+      # Its own login, which alone may write the seals of the audit log.
+      DATABASE_URL: postgresql://mondapac_worker_login:${POSTGRES_WORKER_PASSWORD:?set in .env.production}@postgres:5432/mondapac
     depends_on:
       api:
         condition: service_healthy

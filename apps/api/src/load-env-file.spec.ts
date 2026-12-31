@@ -16,6 +16,7 @@ describe('loadEnvFile', () => {
         'HOSTED_MARKETS=AU',
         'DATABASE_URL=postgresql://mondapac_api:x@localhost:5432/mondapac',
         'MIGRATION_DATABASE_URL=postgresql://mondapac_migrator:x@localhost:5432/mondapac',
+        'WORKER_DATABASE_URL=postgresql://mondapac_worker_login:y@localhost:5432/mondapac',
         'LOG_LEVEL=debug',
       ].join('\n'),
     );
@@ -25,7 +26,7 @@ describe('loadEnvFile', () => {
     rmSync(dir, { recursive: true, force: true });
   });
 
-  it('never hands the migration role URL to the application', () => {
+  it("never hands the migration role's or the worker's URL to the application", () => {
     const env: NodeJS.ProcessEnv = {};
 
     loadEnvFile(file, env);
@@ -35,6 +36,18 @@ describe('loadEnvFile', () => {
       DATABASE_URL: 'postgresql://mondapac_api:x@localhost:5432/mondapac',
       LOG_LEVEL: 'debug',
     });
+  });
+
+  it('gives the worker its own login as DATABASE_URL, unless the environment has one', () => {
+    const local: NodeJS.ProcessEnv = { APP_ROLE: 'worker' };
+    const deployed: NodeJS.ProcessEnv = { APP_ROLE: 'worker', DATABASE_URL: 'postgresql://own' };
+
+    loadEnvFile(file, local);
+    loadEnvFile(file, deployed);
+
+    expect(local.DATABASE_URL).toBe('postgresql://mondapac_worker_login:y@localhost:5432/mondapac');
+    expect(local).not.toHaveProperty('WORKER_DATABASE_URL');
+    expect(deployed.DATABASE_URL).toBe('postgresql://own');
   });
 
   it('keeps variables the environment already has', () => {
