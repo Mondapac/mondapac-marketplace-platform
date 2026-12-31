@@ -15,12 +15,15 @@ import { testMarketContext } from '@mondapac/shared-kernel/testing';
 import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { auditTx } from '../../src/platform/persistence/audit/audit-transaction';
 import { DatabaseProbe } from '../../src/platform/persistence/database-probe';
-import { findRoleProblems } from '../../src/platform/persistence/database-role-check';
+import {
+  findRoleProblems,
+  type LoginKind,
+} from '../../src/platform/persistence/database-role-check';
 import { PrismaRoot } from '../../src/platform/persistence/prisma-root';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
 import { EXPECTED_PRIVILEGES } from './expected-privileges';
-import { ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import { asWorkerLogin, ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
 
 const RESTRICT_VIOLATION = '23001';
 const FEATURE_NOT_SUPPORTED = '0A000';
@@ -397,18 +400,22 @@ describe('platform persistence (database integration)', () => {
   });
 
   describe('the start-up self-check (docs/design/data/platform.md 10.8)', () => {
-    const run = (client: Client) =>
-      findRoleProblems(async (text) => (await client.query<Record<string, unknown>>(text)).rows);
+    const run = (client: Client, login: LoginKind = 'application') =>
+      findRoleProblems(
+        login,
+        async (text) => (await client.query<Record<string, unknown>>(text)).rows,
+      );
 
     it('passes on the application connection', async () => {
       await expect(run(sql)).resolves.toEqual([]);
     });
 
-    it('refuses the owner connection under every reason code', async () => {
+    it('refuses the owner connection under every reason code of the application login', async () => {
       const codes = new Set((await run(owner)).map((problem) => problem.code));
 
       expect([...codes].sort()).toEqual([
         'audit_log_privilege',
+        'audit_seal_insert',
         'create_on_database',
         'create_on_schema',
         'owner_membership',
@@ -417,6 +424,42 @@ describe('platform persistence (database integration)', () => {
         'role_timeouts',
         'security_events_privilege',
         'temporary_on_database',
+      ]);
+    });
+
+    it("passes the worker's login as the worker, and refuses it as anything else", async () => {
+      const worker = new Client({ connectionString: asWorkerLogin(testDatabaseUrl()) });
+      await worker.connect();
+      try {
+        await expect(run(worker, 'worker')).resolves.toEqual([]);
+        await expect(run(worker)).resolves.toEqual([
+          { code: 'audit_seal_insert', subject: 'platform.audit_chain_checkpoint' },
+          { code: 'audit_seal_insert', subject: 'platform.audit_log_seal' },
+          { code: 'role_membership', subject: 'mondapac_worker' },
+        ]);
+      } finally {
+        await worker.end();
+      }
+    });
+
+    it('gives the operator login the rights of the application and no more, and no process yet', async () => {
+      const url = new URL(testDatabaseUrl());
+      url.username = 'mondapac_operator_login';
+      url.password = 'mondapac_operator_login';
+      const operator = new Client({ connectionString: url.toString() });
+      await operator.connect();
+      try {
+        await expect(run(operator)).resolves.toEqual([
+          { code: 'role_membership', subject: 'mondapac_operator' },
+        ]);
+      } finally {
+        await operator.end();
+      }
+    });
+
+    it('refuses the application login as the worker: it could not seal', async () => {
+      await expect(run(sql, 'worker')).resolves.toEqual([
+        { code: 'worker_group_missing', subject: 'mondapac_worker' },
       ]);
     });
 
@@ -446,9 +489,11 @@ describe('platform persistence (database integration)', () => {
         { code: 'role_timeouts', subject: 'statement_timeout' },
         { code: 'role_timeouts', subject: 'lock_timeout' },
         { code: 'role_timeouts', subject: 'idle_in_transaction_session_timeout' },
+        { code: 'role_timeouts', subject: 'transaction_timeout' },
         { code: 'role_timeouts', subject: 'session.statement_timeout' },
         { code: 'role_timeouts', subject: 'session.lock_timeout' },
         { code: 'role_timeouts', subject: 'session.idle_in_transaction_session_timeout' },
+        { code: 'role_timeouts', subject: 'session.transaction_timeout' },
       ]);
     });
 
@@ -457,7 +502,7 @@ describe('platform persistence (database integration)', () => {
       url.searchParams.set('options', '-c statement_timeout=0');
       const root = new PrismaRoot(testAppConfig({ DATABASE_URL: url.toString() }));
       try {
-        await expect(new DatabaseProbe(root).roleProblems()).resolves.toEqual([
+        await expect(new DatabaseProbe(root).roleProblems('application')).resolves.toEqual([
           { code: 'role_timeouts', subject: 'session.statement_timeout' },
         ]);
       } finally {
@@ -468,7 +513,7 @@ describe('platform persistence (database integration)', () => {
     it('passes the API pool built from the plain application URL', async () => {
       const root = new PrismaRoot(testAppConfig({ DATABASE_URL: testDatabaseUrl() }));
       try {
-        await expect(new DatabaseProbe(root).roleProblems()).resolves.toEqual([]);
+        await expect(new DatabaseProbe(root).roleProblems('application')).resolves.toEqual([]);
       } finally {
         await root.$disconnect();
       }

@@ -16,6 +16,8 @@ const FILES = [
   'docs/architecture/a.md',
   'design/icon.svg',
   'scripts/ops-data/index.mjs',
+  'scripts/db/bootstrap.mjs',
+  'scripts/db/require-roles.sql',
   'CLAUDE.md',
   'PLAYBOOK-fa.md',
   'prisma/schema/base.prisma',
@@ -90,13 +92,14 @@ describe('the files a production image keeps', () => {
     ]);
   });
 
-  it('keeps only the schema and the migrations for the migration step', () => {
+  it('keeps only the schema, the migrations and the check of the roles for the migration step', () => {
     expect(run('migrate').status).toBe(0);
     expect(kept()).toEqual([
       'package.json',
       'pnpm-workspace.yaml',
       'prisma.config.ts',
       'node_modules/lib/README.md',
+      'scripts/db/require-roles.sql',
       'prisma/schema/base.prisma',
       'prisma/migrations/1/migration.sql',
     ]);

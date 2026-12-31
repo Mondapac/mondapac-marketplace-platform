@@ -116,6 +116,8 @@ Two people do this together. One acts, and one reads the steps aloud and writes 
    dc up -d --no-build --no-deps proxy
    ```
 
+   If the backup is from before the worker had its own database login, the API stops with "The database role was refused". Do steps 4 and 5 of [Release steps](/developers/operation/release/) with `dc`, then start again.
+
    The other two names show an error, and that is right for now. A first full backup of the restored database starts by itself. Until it is finished, the alarm may ring.
 
 6. Compare payments, refunds **and transfers to stores** with Stripe before you start the worker. Our database does not know what happened after the moment you chose, so money could be sent a second time.
@@ -153,7 +155,7 @@ Somebody else had the server. They could not delete the backups, but they could 
 1. Delete the key of the backup user at AWS, and suspend the lifecycle rule of the backup bucket. S3 keeps the older versions only until that rule removes them, about 30 days after they were made: a break-in must be noticed in this time.
 2. An administrator of the AWS account copies the versions **from before the break-in** into a new bucket. Make a new backup user for it, and write the new bucket and key into `.env.production`.
 3. Restore on a new, clean server from the new bucket, with `--to` and a moment before the break-in. Never with `--latest`.
-4. Replace every secret in `.env.production`. For `STACK_SECRET`, [Configuration](/developers/operation/configuration/) says what stops working then. A restore brings back the old passwords of the database too, so set them again with `ALTER ROLE mondapac_api PASSWORD '...'`, and the same for `mondapac_migrator` and `postgres`.
+4. Replace every secret in `.env.production`. For `STACK_SECRET`, [Configuration](/developers/operation/configuration/) says what stops working then. A restore brings back the old passwords of the database too, so set them again with `ALTER ROLE mondapac_api PASSWORD '...'`, and the same for `mondapac_worker_login`, `mondapac_operator_login`, `mondapac_migrator` and `postgres`.
 5. Follow `docs/security/runbooks/customer-data-breach.md`.
 
 ### The files
@@ -188,7 +190,7 @@ docker compose --env-file .env.production -f docker-compose.prod.yml exec postgr
   -c 'GRANT CONNECT ON DATABASE mondapac_restore TO mondapac_app'
 ```
 
-Then change the name of the database at the end of `DATABASE_URL` and `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. Steps 5 to 8 above hold here too. The automatic backups look only at the database with the name `mondapac`: before you switch them on, give this one that name.
+Then change the name of the database at the end of both `DATABASE_URL` lines and of `MIGRATION_DATABASE_URL` in `docker-compose.prod.yml`. If `pg_restore` says that the role `mondapac_worker` does not exist, make the roles first, with step 4 of [Release steps](/developers/operation/release/). Steps 5 to 8 above hold here too. The automatic backups look only at the database with the name `mondapac`: before you switch them on, give this one that name.
 
 ## Never do this
 

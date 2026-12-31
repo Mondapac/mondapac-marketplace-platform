@@ -142,4 +142,25 @@ describe('scheduler (database integration)', () => {
       await short.close();
     }
   });
+
+  it("keeps the lock transaction open past the login's transaction timeout, and only that one", async () => {
+    // Like the 40 s of the login role (10.7), in small: the timer runs before the lock switches it off.
+    const short = createPersistence({
+      urlParameters: { options: '-c transaction_timeout=1000' },
+    });
+    try {
+      const result = await schedulerOn(short, async () => {
+        await new Promise((resolve) => setTimeout(resolve, 1500));
+      }).runJobOnce(NAME);
+
+      expect(result).toEqual({ outcome: 'ran', failedMarkets: [] });
+      expect(await holdersOf(sql)).toBe(0);
+      const after = await short.root.$queryRaw<
+        { transaction_timeout: string }[]
+      >`SHOW transaction_timeout`;
+      expect(after).toEqual([{ transaction_timeout: '1s' }]);
+    } finally {
+      await short.close();
+    }
+  });
 });

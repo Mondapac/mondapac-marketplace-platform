@@ -38,3 +38,6 @@ The owner wants to show the platform to a few invited people before the hardenin
 5. **Accepted for the demo, not for the real start.** The api and the worker run on one host with the same environment and database login. Whoever has root on that host can read every secret there. If the anchor of decision 2 is switched on there, that includes both of its keys, the one that writes and the one that reads. An anchor on such a host is no proof against the people who run it. During the demo the audit log is a record, not evidence.
 
 QC refuses the opening of the demo while a condition of 2 is missing, and refuses the real start until 4 is done and the whole set of decision 1 is in place.
+
+## Progress of the set (a record, no new decision)
+- 2026-12-31, audit log PR 3.1: the worker-only database group and `transaction_timeout` (40 s) on the login roles are built. The measurement decision 3 asks for is done: setting it to 0 inside an open transaction cancels the running timer on PostgreSQL 17 (docs/design/data/platform.md 11.14). Since then the api and the worker have separate database logins, also on one host; point 5 of the amendment holds for the rest of it.

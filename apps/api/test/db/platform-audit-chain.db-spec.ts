@@ -35,11 +35,11 @@ import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { RecordingAnchor } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
-import { auditOwnerTestDatabaseUrl, auditTestDatabaseUrl } from './test-database';
+import { asWorkerLogin, auditOwnerTestDatabaseUrl, auditTestDatabaseUrl } from './test-database';
 
 // Identity slice 6b, database half of docs/design/domain/platform-audit.md 16 ("Database"): the
 // sealer and the verifier on the real tables of docs/design/data/platform.md 11, through the
-// application login, for both Market fixtures. The owner connection plays the attacker (and
+// worker's login, for both Market fixtures. The owner connection plays the attacker (and
 // resets the chain between cases) with the user triggers off, in a copy of the run database
 // that no other file uses (global-setup.ts, `audit`).
 
@@ -60,7 +60,7 @@ describe('the audit chain on the database (slice 6b)', () => {
   let store: AuditChainStore;
   /** The owner of the copy: the migration role. */
   let owner: Client;
-  /** The application login, which may INSERT into the chain tables (DP 11.6). */
+  /** The worker's login, which alone may INSERT into the chain tables (DP 11.6). */
   let sql: Client;
   let errors: jest.SpyInstance;
 
@@ -68,7 +68,7 @@ describe('the audit chain on the database (slice 6b)', () => {
     const moduleRef = await Test.createTestingModule({
       imports: [
         AppModule.register({
-          config: testAppConfig({ DATABASE_URL: auditTestDatabaseUrl() }),
+          config: testAppConfig({ DATABASE_URL: asWorkerLogin(auditTestDatabaseUrl()) }),
           logDestination: pino.destination(devNull),
         }),
       ],
@@ -81,7 +81,7 @@ describe('the audit chain on the database (slice 6b)', () => {
     store = app.get<AuditChainStore>(AUDIT_CHAIN_STORE);
     owner = new Client({ connectionString: auditOwnerTestDatabaseUrl() });
     await owner.connect();
-    sql = new Client({ connectionString: auditTestDatabaseUrl() });
+    sql = new Client({ connectionString: asWorkerLogin(auditTestDatabaseUrl()) });
     await sql.connect();
   });
 
