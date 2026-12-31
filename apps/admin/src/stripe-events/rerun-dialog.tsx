@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { isStepUpCancelled, useGuardedCall } from '../step-up/step-up.tsx';
 import type { EventRow } from './types.ts';
 import { useEventText } from './use-event-text.ts';
@@ -57,7 +57,7 @@ export function RerunDialog({
   const over = problem !== null && FINAL.includes(problem);
   const end = useRef<HTMLButtonElement>(null);
   // The button that had the focus is gone then: the one that is left takes it.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (over) end.current?.focus();
   }, [over]);
 

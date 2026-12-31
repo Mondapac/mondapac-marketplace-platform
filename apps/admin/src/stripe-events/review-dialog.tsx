@@ -2,7 +2,7 @@
 
 import { Banner, Button, Dialog, TextAreaField } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { REVIEW_NOTE_MAX, type EventRow } from './types.ts';
 import { useEventText } from './use-event-text.ts';
@@ -65,7 +65,7 @@ export function ReviewDialog({
 
   const over = problem !== null && FINAL.includes(problem);
   // Its button and field are gone then: the one that is left takes the focus.
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (over) end.current?.focus();
   }, [over]);
   const length = Array.from(note.trim()).length;
