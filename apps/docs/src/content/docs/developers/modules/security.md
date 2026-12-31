@@ -8,6 +8,7 @@ sources:
   - apps/api/src/modules/security/domain/severity.ts
   - apps/api/src/modules/security/contracts/permissions.ts
   - apps/api/src/modules/security/domain/audit-log-fields.ts
+  - apps/api/test/contracts/audit-coverage.contract.spec.ts
 ---
 
 Every module writes **security events**: a sign-in that failed, a role that changed, a refused request. `security` reads them, looks for patterns and opens an alert. It is the engine of the **Security centre** in the admin panel.
@@ -35,6 +36,8 @@ Every module writes an **audit record** when somebody changes something. `securi
 A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. Any other new whole number goes on the list `audit-plain-numbers.json`. A test fails when one is missing.
 
 A new audit action also needs words, or a test fails. Write them in `apps/admin/messages/en.json` under `code-words`: the action, such as "Changed a seller's commission", and a name for a new target type or a new field. The search and the filters of the list read the same words. The file `audit-areas.ts` gives each action its area, and says which actions are a view, an export or a refusal.
+
+A use case that changes something must write an audit record. `pnpm test` follows every use case, and fails for one that changes something and writes no record. Write the record then. Sometimes there is a good reason not to: the use case only counts, or saves a draft. Then add its name under that reason in `apps/api/test/contracts/audit-coverage.json`. Money, access and personal data always get a record.
 
 ## What talks to it
 
