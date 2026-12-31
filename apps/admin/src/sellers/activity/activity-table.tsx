@@ -3,7 +3,7 @@
 import { SuperTable, type RowSelectionState, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { auditEntry } from '../../activity-log/audit-link.tsx';
+import { auditEntryOfSeller } from '../../activity-log/audit-link.tsx';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import type { OptionalColumn } from './activity-columns.ts';
 import type { ActivityRow } from './activity-types.ts';
@@ -18,6 +18,7 @@ import { useAuditFieldWords } from '../../audit/audit-field-words.ts';
  * it each row is a card with labelled lines (the action first, the time in its corner).
  */
 export function ActivityTable({
+  sellerId,
   rows,
   columns,
   zone,
@@ -26,6 +27,7 @@ export function ActivityTable({
   empty,
   skeletonRows,
 }: {
+  readonly sellerId: string;
   readonly rows: readonly ActivityRow[];
   readonly columns: readonly OptionalColumn[];
   readonly zone: string;
@@ -71,7 +73,7 @@ export function ActivityTable({
         <>
           {auditLog ? (
             <a
-              href={auditEntry(row.id)}
+              href={auditEntryOfSeller(sellerId, row.id)}
               className="font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
             >
               {actionOf(row.action)}

@@ -242,7 +242,7 @@ export function AlertDetailView({
             {auditLog && alert.keyType === 'account' && isUuid(alert.keyValue) ? (
               <a
                 href={auditOfPerson(alert.keyValue)}
-                className="font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+                className="inline-flex min-h-11 items-center font-medium text-link lg:min-h-0 lg:py-1 hover:underline focus-visible:outline-2 focus-visible:outline-focus"
               >
                 {ta('account')}
               </a>

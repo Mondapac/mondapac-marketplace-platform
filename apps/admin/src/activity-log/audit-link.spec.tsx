@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import messages from '../../messages/en.json';
 import { readAddress } from './address.ts';
 import {
-  auditEntry,
+  auditEntryOfSeller,
   auditOfPerson,
   auditOfRecord,
   auditOfSeller,
@@ -28,7 +28,10 @@ describe('links to the Audit log', () => {
     expect(read(auditOfRecord(ID)).filters).toEqual({ target: ID });
     expect(read(auditOfPerson(ID)).filters).toEqual({ actor: ID });
     expect(read(auditOfSeller(ID)).filters).toEqual({ seller: ID });
-    expect(read(auditEntry(ID)).entry).toBe(ID);
+    expect(read(auditEntryOfSeller(ID, ID))).toMatchObject({
+      filters: { seller: ID },
+      entry: ID,
+    });
   });
 
   it('are for the key of that page only', () => {

@@ -352,6 +352,7 @@ export function ActivityList({
         className="outline-none"
       >
         <ActivityTable
+          sellerId={sellerId}
           rows={shown}
           columns={columns}
           zone={zone}

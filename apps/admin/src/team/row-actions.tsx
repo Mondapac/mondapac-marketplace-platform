@@ -229,7 +229,9 @@ export function RowActions({
   }
 
   if (target.kind === 'account' && auditLog) {
-    items.unshift({
+    // After the actions, but above the critical one, which stays last.
+    const critical = items.findIndex((item) => item.tone === 'critical');
+    items.splice(critical === -1 ? items.length : critical, 0, {
       id: 'audit-log',
       label: ta('open'),
       onSelect: () => router.push(auditOfPerson(target.id)),

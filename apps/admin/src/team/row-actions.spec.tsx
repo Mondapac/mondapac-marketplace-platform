@@ -86,6 +86,11 @@ describe('team row actions', () => {
   it('opens what an admin did in the Audit log, only for a role that may read it', () => {
     show(account(), true);
     openMenu();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Reset two-step verification…',
+      'Audit log',
+      'Deactivate account…',
+    ]);
     fireEvent.click(screen.getByRole('menuitem', { name: 'Audit log' }));
     expect(router.push).toHaveBeenCalledWith(`/security/activity?when=all&actor=${ID}`);
   });

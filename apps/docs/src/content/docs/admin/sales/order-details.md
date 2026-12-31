@@ -28,7 +28,7 @@ Everything about one order stands on one page: what was bought from which store,
 - <i class="i-user"></i> **Customer**: the name leads to the page of the customer.
 - <i class="i-file"></i> **Documents**: the order confirmation, the invoices and the credit notes.
 - <i class="i-clock"></i> **Activity**: what happened, and when.
-- <i class="i-lock"></i> **Audit log**: who changed something on the order, on the part of one store or on a refund. You see these links only if your role may open the [audit log](/admin/audit-logs/activity/).
+- <i class="i-lock"></i> **Audit log**: links at the top, on the part of each store and on each refund. They show who changed what. You see them only if your role may open the [audit log](/admin/audit-logs/activity/).
 - <i class="i-pencil"></i> **Internal notes**: only admins see them. The buyer and the store never do.
 
 ## Help a delivery that is stuck

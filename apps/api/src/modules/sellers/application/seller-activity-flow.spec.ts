@@ -273,6 +273,8 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
       { sellerId: SELLER, q: 'rate%' },
       { sellerId: SELLER, sort: 'who' },
       { sellerId: SELLER, from: '2026-12-02T00:00:00Z', to: '2026-12-01T00:00:00Z' },
+      { sellerId: SELLER, from: '0000-06-01T00:00:00Z' },
+      { sellerId: SELLER, to: '9999-12-31T23:59:59-10:00' },
     ]) {
       const result = await listSellerActivity(deps, admin, input);
       expect(!result.ok && result.error.code).toBe('validation.failed');

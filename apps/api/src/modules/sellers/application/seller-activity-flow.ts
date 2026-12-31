@@ -1,3 +1,4 @@
+import { inAuditTimeRange } from '../../../platform/audit/audit-chain-policy';
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
 import type { AuthorisationCheck } from '../../../platform/authz';
@@ -179,7 +180,11 @@ function instant(fields: Fields, input: Input, path: 'from' | 'to'): Temporal.In
   if (value === undefined || value === '') return null;
   try {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(value)) {
-      return Temporal.Instant.from(value);
+      const moment = Temporal.Instant.from(value);
+      // Outside it PostgreSQL cannot read the instant, and the log holds no row.
+      if (inAuditTimeRange(moment)) return moment;
+      fields.push({ path, code: 'range' });
+      return null;
     }
   } catch {
     // refused below

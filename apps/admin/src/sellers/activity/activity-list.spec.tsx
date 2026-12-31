@@ -138,7 +138,7 @@ describe('seller Activity tab', () => {
     mount(true);
     await screen.findByText('commission-payouts.commission-rate.set');
     expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
-      `/security/activity?entry=${id(1)}`,
+      `/security/activity?when=all&seller=${SELLER}&entry=${id(1)}`,
     ]);
     expect(await areas()).toBe(2);
   });
