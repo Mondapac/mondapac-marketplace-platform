@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { JobContext, JobDefinition } from '../../../../platform/scheduler/job-registry';
+import type { AuditBackupRuns } from '../../application/use-cases/audit-backup-runs.use-case';
 import type { DeliverSecurityAlerts } from '../../application/use-cases/deliver-security-alerts.use-case';
 import type { EvaluateSecurityRules } from '../../application/use-cases/evaluate-security-rules.use-case';
 import type { SendSecurityDigests } from '../../application/use-cases/send-security-digests.use-case';
@@ -8,6 +9,7 @@ import type { SendSecurityDigests } from '../../application/use-cases/send-secur
 export const EVALUATE_RULES_JOB = 'security.evaluate-rules';
 export const DELIVER_ALERTS_JOB = 'security.deliver-alerts';
 export const SEND_DIGESTS_JOB = 'security.send-digests';
+export const AUDIT_BACKUPS_JOB = 'security.audit-backup-runs';
 
 function log(logger: Logger, name: string, context: JobContext, report: object): void {
   logger.log({
@@ -64,6 +66,23 @@ export function sendDigestsJob(send: SendSecurityDigests): JobDefinition {
       const result = await send.execute(context, {});
       if (!result.ok) throw new Error(`${SEND_DIGESTS_JOB} refused`);
       if (result.value.sent > 0) log(logger, SEND_DIGESTS_JOB, context, result.value);
+    },
+  };
+}
+
+/** `security.audit-backup-runs`, every five minutes, per hosted Market ({@link AuditBackupRuns}). */
+export function auditBackupRunsJob(audit: AuditBackupRuns): JobDefinition {
+  const logger = new Logger('SecurityAuditBackupRunsJob');
+  return {
+    name: AUDIT_BACKUPS_JOB,
+    every: Temporal.Duration.from({ minutes: 5 }),
+    async run(context: JobContext): Promise<void> {
+      const result = await audit.execute(context, {});
+      if (!result.ok) throw new Error(`${AUDIT_BACKUPS_JOB} refused`);
+      const { recorded, refused } = result.value;
+      if (recorded > 0) log(logger, AUDIT_BACKUPS_JOB, context, { recorded });
+      if (refused.length > 0)
+        throw new Error(`${AUDIT_BACKUPS_JOB}: the audit log refuses ${refused.join(', ')}`);
     },
   };
 }

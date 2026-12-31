@@ -32,6 +32,20 @@ export const SECURITY_ALERTS_SAVED_FILTER_SHARE = definePermission('security', {
   protected: true,
 });
 
+/** See the log and the state of the automatic backups. Protected: it tells when a server is unprotected. */
+export const SECURITY_BACKUPS_VIEW = definePermission('security', {
+  key: 'security.backups.view',
+  scope: 'platform',
+  protected: true,
+});
+
+/** Share a saved filter of the backup log with every admin who can see it. */
+export const SECURITY_BACKUPS_SAVED_FILTER_SHARE = definePermission('security', {
+  key: 'security.backups-saved-filter.share',
+  scope: 'platform',
+  protected: true,
+});
+
 /**
  * Read the audit of the Market: who did what, when, on which record. Protected, and seeded for the
  * Platform Administrator only: the audit covers every module, whatever else the reader may see.
@@ -61,6 +75,8 @@ export const SECURITY_AUDIT_INTEGRITY_RUN = definePermission('security', {
 });
 
 export const SECURITY_PERMISSIONS = declarePermissions('security', [
+  SECURITY_BACKUPS_SAVED_FILTER_SHARE,
+  SECURITY_BACKUPS_VIEW,
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
   SECURITY_AUDIT_INTEGRITY_RUN,
   SECURITY_AUDIT_INTEGRITY_VIEW,
