@@ -34,7 +34,10 @@ export async function withStoreHoursSwitch(session: SellerSession): Promise<Sell
   const shown =
     session.sellerAccessState === 'approved' &&
     session.permissionKeys.includes(STORE_HOURS_VIEW_PERMISSION) &&
-    (await switchedOn(STORE_HOURS_PATH, storeHoursOf));
+    // In a support visit (SEL-08) the status tells it: a read of the hours is a page the admin opened.
+    (await (session.actingAs == null
+      ? switchedOn(STORE_HOURS_PATH, storeHoursOf)
+      : storeStatusShown(session)));
   if (shown) return session;
   return {
     ...session,
@@ -48,17 +51,22 @@ export async function withStoreHoursSwitch(session: SellerSession): Promise<Sell
  */
 export const storeStatusShown = async (session: SellerSession): Promise<boolean> =>
   session.sellerAccessState === 'approved' &&
-  (await switchedOn(STORE_STATUS_PATH, storeStatusNowOf));
+  (await switchedOn(
+    STORE_STATUS_PATH,
+    storeStatusNowOf,
+    session.actingAs == null ? {} : { 'x-background-poll': '1' },
+  ));
 
 async function switchedOn(
   path: string,
   viewOf: (body: unknown) => { readonly enabled: boolean } | null,
+  own: Readonly<Record<string, string>> = {},
 ): Promise<boolean> {
   const marketId = panelHostFor(panelConfig(), (await headers()).get('host'))?.marketId;
   if (marketId === undefined) return false;
   const last = kept.get(marketId);
   if (last !== undefined && last.until > Date.now()) return last.enabled;
-  const read = await serverGet<unknown>(path, { timeoutMs: READ_TIMEOUT_MS });
+  const read = await serverGet<unknown>(path, { timeoutMs: READ_TIMEOUT_MS, headers: own });
   const view = read.kind === 'ok' ? viewOf(read.body) : null;
   if (view === null) return false;
   kept.set(marketId, { enabled: view.enabled, until: Date.now() + SWITCH_TTL_MS });

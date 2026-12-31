@@ -95,8 +95,8 @@ const NOT_FOUND = Object.freeze({ code: 'inventory.not-found' as const });
  *
  * Every refusal about the Offer, the Variant, the source or the seller answers the same
  * `inventory.not-found`, so an id cannot be probed (AC 11). Setting the stored level is not a
- * change: nothing is written and the version does not rise (M4). Not in this part: the acting-as
- * refusal (SEL-08 does not exist; see the tripwire spec) and the route.
+ * change: nothing is written and the version does not rise (M4). Not in this part: the route.
+ * A "Login as Seller" session is refused by the gate (SEL-08, ADR-0088).
  */
 export class SetStockLevel extends UseCase<
   SetStockLevelInput,

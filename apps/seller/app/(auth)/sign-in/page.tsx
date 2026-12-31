@@ -2,6 +2,7 @@ import { safeReturnTo } from '@mondapac/panel-server/return-to';
 import { getTranslations } from 'next-intl/server';
 import { AuthFrame } from '../../../src/auth/auth-frame.tsx';
 import { SignInForm, type SignInNotice } from '../../../src/auth/sign-in-form.tsx';
+import { SupportVisitEnded } from '../../../src/support/support-visit-ended.tsx';
 
 const NOTICES: readonly SignInNotice[] = [
   'session-ended',
@@ -25,6 +26,7 @@ export default async function SignInPage({
   const shown = NOTICES.find((candidate) => candidate === notice) ?? null;
   return (
     <AuthFrame title={t('title')}>
+      {shown === 'session-ended' ? <SupportVisitEnded /> : null}
       <SignInForm notice={shown} returnTo={safeReturnTo(next)} />
     </AuthFrame>
   );

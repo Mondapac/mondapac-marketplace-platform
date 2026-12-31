@@ -18,6 +18,7 @@ export class ViewOwnPayout extends UseCase<Input, OwnPayoutDetailView, PayoutOrd
     name: 'commission-payouts.view-own-payout',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

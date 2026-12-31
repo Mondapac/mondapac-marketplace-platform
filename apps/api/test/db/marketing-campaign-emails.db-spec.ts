@@ -1,6 +1,7 @@
 import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, CallContext, Id } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   testAuthenticatedActor,
   testCallContext,
@@ -928,9 +929,9 @@ describe.each(TEST_MARKETS)('campaign emails in market %s (database)', (code) =>
         accountId: ids.next<'Account'>(),
         sessionId: ids.next<'Session'>(),
         sellerId: population === 'seller' ? sellerId : null,
-        ...(acting ? { actingAs: { adminAccountId: ids.next<'Account'>(), sellerId } } : {}),
       });
-      const as = testCallContext(market, actor);
+      const own = testCallContext(market, actor);
+      const as = acting ? testActingAsContext(own) : own;
       const results = [
         await make(ViewCampaignEmails).execute(as, { campaignId: campaign.id }),
         await make(ScheduleCampaignEmail).execute(as, { ...target(email), sendAt: SEND_AT }),

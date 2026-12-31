@@ -60,6 +60,7 @@ export class ViewSellerNetEarnings extends UseCase<
     name: 'reporting.view-seller-net-earnings',
     rule: { kind: 'permissions', allOf: [COMMISSION_PAYOUTS_EARNINGS_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

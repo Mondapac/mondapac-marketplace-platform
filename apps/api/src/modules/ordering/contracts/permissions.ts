@@ -17,6 +17,7 @@ export const ORDERING_SELLER_ORDER_VIEW = definePermission('ordering', {
   key: 'ordering.seller-order.view',
   scope: 'seller',
   protected: false,
+  readableWhenActingAs: true,
 });
 
 /** Tell the platform that a paid seller order is ready (the seller never delivers). */

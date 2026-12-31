@@ -350,6 +350,10 @@
       "severity": "s4"
     },
     {
+      "action": "identity.seller-panel.opened",
+      "severity": "s3"
+    },
+    {
       "action": "identity.seller-second-factor-reset.confirmed",
       "severity": "s2"
     },

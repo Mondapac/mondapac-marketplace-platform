@@ -16,6 +16,7 @@ export class ViewSellerReviewStats extends UseCase<void, SellerStats, ReviewsFai
     name: 'reviews.view-seller-review-stats',
     rule: { kind: 'permissions', allOf: [REVIEWS_SELLER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -30,6 +30,7 @@ import { CSRF_HEADER } from '../../../platform/call-context/csrf';
 import { clearedSessionCookie } from '../../../platform/call-context/session-cookie';
 import { SessionCsrfToken } from '../../../platform/call-context/session-csrf-token';
 import {
+  OpenToActingAs,
   ReadsSession,
   RoutePopulation,
 } from '../../../platform/call-context/route-population.decorator';
@@ -144,6 +145,7 @@ export class SellerSessionController {
   @Post('sign-out')
   @HttpCode(200)
   @ReadsSession()
+  @OpenToActingAs()
   @ApiOperation({
     summary: 'Sign out of the current seller session',
     description: 'Revokes the session of the cookie and clears the cookie.',
@@ -213,6 +215,7 @@ export class SellerSessionController {
       displayName: summary.displayName,
       sellerAccessState: summary.sellerAccessState,
       permissionKeys: [...summary.permissionKeys],
+      actingAs: summary.actingAs,
       csrfToken,
     };
   }

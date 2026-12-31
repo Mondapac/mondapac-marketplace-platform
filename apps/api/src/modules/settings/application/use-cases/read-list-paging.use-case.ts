@@ -14,6 +14,7 @@ export class ReadListPaging extends UseCase<Record<string, never>, ListPaging, n
     name: 'settings.read-list-paging',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
 
   constructor(

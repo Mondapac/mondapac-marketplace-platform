@@ -1,4 +1,10 @@
-import { anonymousActor, mintAuthenticatedActor, POPULATIONS, systemActor } from './actor-context';
+import {
+  anonymousActor,
+  isActingAsSeller,
+  mintAuthenticatedActor,
+  POPULATIONS,
+  systemActor,
+} from './actor-context';
 import type { ActorContext, AuthenticatedActorFields } from './actor-context';
 import { parseId } from './id';
 import type { Id } from './id';
@@ -63,7 +69,7 @@ describe.each(MARKETS)('actors of market %s (identity design 4; foundations 3.4)
   it('mints an authenticated actor of the population customer, without a seller', () => {
     const actor = mintAuthenticatedActor(context, customer());
 
-    expect(actor).toEqual({ kind: 'authenticated', marketId: code, ...customer() });
+    expect(actor).toEqual({ kind: 'authenticated', marketId: code, ...customer(), actingAs: null });
     expect(isMinted(actor)).toBe(true);
     expect(Object.isFrozen(actor)).toBe(true);
   });
@@ -107,8 +113,50 @@ describe.each(MARKETS)('actors of market %s (identity design 4; foundations 3.4)
     } as AuthenticatedActorFields);
 
     expect(Object.keys(actor).sort()).toEqual(
-      ['accountId', 'kind', 'marketId', 'population', 'sellerId', 'sessionId'].sort(),
+      ['accountId', 'actingAs', 'kind', 'marketId', 'population', 'sellerId', 'sessionId'].sort(),
     );
+  });
+});
+
+describe.each(MARKETS)('acting-as in market %s (Login as Seller, SEL-08)', (code) => {
+  const context = market(code);
+  const OWNER = '01890a5d-ac96-774b-bcce-b302099a8099' as Id<'Account'>;
+  const acting = (): AuthenticatedActorFields => ({
+    ...customer(),
+    population: 'seller',
+    sellerId: SELLER,
+    actingAs: { adminAccountId: customer().accountId, sellerId: SELLER, ownerAccountId: OWNER },
+  });
+
+  it('carries the real admin as the account and the owner beside it', () => {
+    const actor = mintAuthenticatedActor(context, acting());
+
+    expect(isActingAsSeller(actor)).toBe(true);
+    expect(actor.accountId).toBe(customer().accountId);
+    expect(actor.actingAs).toEqual(acting().actingAs);
+    expect(Object.isFrozen(actor.actingAs)).toBe(true);
+  });
+
+  it('is false for everyone who acts for themselves', () => {
+    expect(isActingAsSeller(mintAuthenticatedActor(context, customer()))).toBe(false);
+    expect(isActingAsSeller(anonymousActor(context))).toBe(false);
+    expect(isActingAsSeller(systemActor(context))).toBe(false);
+  });
+
+  it.each<[string, Partial<Record<keyof AuthenticatedActorFields, unknown>>]>([
+    ['another population', { population: 'customer', sellerId: null }],
+    ['an admin population', { population: 'admin', sellerId: null }],
+    ['another real account', { accountId: OWNER }],
+    ['a malformed owner', { actingAs: { ...acting().actingAs, ownerAccountId: 'x' } }],
+    [
+      'the owner as the admin',
+      { actingAs: { ...acting().actingAs, ownerAccountId: customer().accountId } },
+    ],
+    ['another seller', { actingAs: { ...acting().actingAs, sellerId: OWNER } }],
+  ])('refuses %s', (_case, override) => {
+    expect(() =>
+      mintAuthenticatedActor(context, { ...acting(), ...override } as AuthenticatedActorFields),
+    ).toThrow(TypeError);
   });
 });
 

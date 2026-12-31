@@ -107,7 +107,7 @@ export async function writeAccountStatus(
   let revokedSessions = 0;
   if (to === 'disabled') {
     revokedSessions = await deps.sessions.revokeAllOf(
-      market,
+      context,
       account.state.id,
       'account-disabled',
       now,

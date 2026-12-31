@@ -13,6 +13,7 @@ import {
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -96,12 +97,8 @@ describe.each([
       }),
     );
 
-  /** A seller context whose actor carries the reserved acting-as marker (SEL-08). */
-  const actingAs = (): CallContext => {
-    const context = contextOf('seller');
-    const actor = { ...context.actor, actingAs: { adminAccountId: ids.next() } };
-    return { ...context, actor: actor };
-  };
+  /** A seller context whose actor carries the acting-as marker (SEL-08). */
+  const actingAs = (): CallContext => testActingAsContext(contextOf('seller'));
 
   const offerState = (overrides: Partial<OfferState> = {}): OfferState => ({
     id: ids.next<'Offer'>(),

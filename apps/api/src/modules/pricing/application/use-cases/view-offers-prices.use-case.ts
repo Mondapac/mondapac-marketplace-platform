@@ -61,6 +61,7 @@ export class ViewOffersPrices extends UseCase<
     name: 'pricing.view-offers-prices',
     rule: { kind: 'permissions', allOf: [PRICING_PRICE_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('ViewOffersPrices');

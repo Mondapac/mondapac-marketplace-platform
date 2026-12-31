@@ -31,6 +31,7 @@ export class OwnProductRevisionHistory extends UseCase<
     name: 'catalog.own-product-revision-history',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'allow',
+    whenActingAs: 'allow',
   };
   readonly #logger = new Logger('OwnProductRevisionHistory');
 

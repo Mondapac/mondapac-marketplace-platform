@@ -61,6 +61,7 @@ export class OwnBuyingStatus extends UseCase<
     name: 'sellers.own-buying-status',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   readonly #logger = new Logger('OwnBuyingStatus');

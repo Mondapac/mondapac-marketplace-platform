@@ -22,6 +22,7 @@ export class OwnFoodVerification extends UseCase<
     name: 'catalog.own-food-verification',
     rule: { kind: 'permissions', allOf: [CATALOG_OWN_PRODUCT_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

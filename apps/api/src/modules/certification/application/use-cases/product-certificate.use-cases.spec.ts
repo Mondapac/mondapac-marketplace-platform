@@ -1,6 +1,7 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Id, MarketContext } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -203,9 +204,7 @@ describe.each(['AU', 'ZZ'] as const)('manufacturer certificate use cases in mark
       sessionId: ID as Id<'Session'>,
       sellerId: null,
     });
-    // As review/review.shared.spec.ts: a minted actor carries acting-as only by this spread.
-    const marked = { ...actor, actingAs: { accountId: ID, sellerId: ID } };
-    const actingAs: CallContext = { ...testCallContext(market, actor), actor: marked };
+    const actingAs = testActingAsContext(testCallContext(market, actor));
     for (const [useCase, input] of [
       [new ProductCertificateSuspend(gate, d), { certificateId: ID, version: 1, reasonCode: 'x' }],
       [new ProductCertificateRevoke(gate, d), { certificateId: ID, version: 1, reasonCode: 'x' }],

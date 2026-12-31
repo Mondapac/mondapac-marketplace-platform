@@ -29,7 +29,7 @@ export class SignOutAgent extends UseCase<Record<string, never>, SignOutOutput, 
     }
     await this.deps.unitOfWork.run(market, async () => {
       await this.deps.sessions.revoke(
-        market,
+        context,
         actor.sessionId,
         actor.accountId,
         'sign-out',

@@ -57,6 +57,7 @@ export class ReadOwnSellerHealth extends UseCase<
     name: 'sellers.read-own-seller-health',
     rule: { kind: 'own-resources' },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

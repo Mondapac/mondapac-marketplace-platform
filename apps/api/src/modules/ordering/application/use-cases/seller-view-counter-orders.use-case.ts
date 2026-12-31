@@ -73,6 +73,7 @@ export class SellerViewCounterOrders extends UseCase<
     name: 'ordering.seller-view-counter-orders',
     rule: { kind: 'permissions', allOf: [ORDERING_SELLER_ORDER_VIEW.key] },
     whenSellerNotApproved: 'deny',
+    whenActingAs: 'allow',
   };
 
   constructor(

@@ -90,6 +90,18 @@ describe('the store status of every page (PR 1.5)', () => {
     expect(mocks.serverGet).toHaveBeenCalledWith('sellers/store-status', expect.anything());
   });
 
+  it('is all a support visit asks for, as the own read of the frame: no page the admin opened', async () => {
+    mocks.serverGet.mockResolvedValue(status(true));
+    const visit = { ...session([VIEW]), actingAs: { adminName: null } };
+    expect((await withStoreHoursSwitch(visit)).permissionKeys).toEqual([VIEW]);
+    expect(mocks.serverGet.mock.calls).toEqual([
+      [
+        'sellers/store-status',
+        expect.objectContaining({ headers: { 'x-background-poll': '1' } }) as unknown,
+      ],
+    ]);
+  });
+
   it('is hidden while the switch is off, when it cannot be read, and before approval', async () => {
     mocks.serverGet.mockResolvedValue({ kind: 'unavailable' });
     expect(await storeStatusShown(session([OTHER]))).toBe(false);

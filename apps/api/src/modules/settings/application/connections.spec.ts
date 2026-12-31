@@ -11,6 +11,7 @@ import type {
   Result,
 } from '@mondapac/shared-kernel';
 import {
+  testActingAsContext,
   FixedClock,
   SequenceIdGenerator,
   testAuthenticatedActor,
@@ -127,8 +128,7 @@ describe.each(TEST_MARKETS)('the Connections page in market %s', (code) => {
       }),
       'connections-abcd',
     );
-    const actor = { ...context.actor, actingAs: { adminAccountId: TOM } };
-    return actingAs ? { ...context, actor } : context;
+    return actingAs ? testActingAsContext(context) : context;
   };
 
   let clock: FixedClock;

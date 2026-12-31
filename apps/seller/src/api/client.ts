@@ -43,6 +43,8 @@ export async function callApi<T>(
   csrfToken?: string,
   /** Aborts the request (a Stop button); the answer is then a `network` failure to ignore. */
   signal?: AbortSignal,
+  /** A read the frame makes by itself: the server does not take it for the person's activity. */
+  background = false,
 ): Promise<ApiResult<T>> {
   let response: Response;
   try {
@@ -52,6 +54,7 @@ export async function callApi<T>(
         accept: 'application/json',
         ...(body === undefined ? {} : { 'content-type': 'application/json' }),
         ...(csrfToken === undefined ? {} : { 'x-csrf-token': csrfToken }),
+        ...(background ? { 'x-background-poll': '1' } : {}),
       },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
       credentials: 'same-origin',

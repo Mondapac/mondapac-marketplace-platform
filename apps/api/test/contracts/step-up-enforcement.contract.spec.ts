@@ -27,6 +27,7 @@ import type { StepUpActionDeclaration } from '../../src/platform/authz';
 // use case that spends a code in the request itself. A typo in a decorator key would otherwise
 // fail closed (503) only at request time.
 const ENFORCED_INSIDE_THE_FLOW = [
+  'identity.seller-panel.open', // OpenSellerPanel: every opening, for that seller only
   'identity.second-factor.manage', // second-factor remove and recovery-codes use cases
   'commission-payouts.market-commission.schedule', // scheduleMarketCommission: every one, for that value, start and predecessor only
   'commission-payouts.market-commission.cancel', // cancelMarketCommission: every one, for that version only

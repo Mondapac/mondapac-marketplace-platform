@@ -89,7 +89,7 @@ export class CompleteSecondFactorReplacement extends UseCase<
         const session = await sessions.findById(market, actor.sessionId);
         if (session === null) return err({ code: 'session.invalid' });
         await sessions.revokeAllOf(
-          market,
+          context,
           accountId,
           'second-factor-replaced',
           now,

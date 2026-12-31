@@ -27,6 +27,13 @@ export interface SellerSession {
    * that does not send it yet leaves the dashboard on the seller's own zone.
    */
   readonly marketTimezone?: string;
+  /**
+   * Set when a Mondapac admin looks at this panel ("Login as Seller", SEL-08, ADR-0088): view only,
+   * and `accountId`, `email` and `displayName` are the admin's own.
+   */
+  readonly actingAs?: { readonly adminName: string | null } | null;
+  /** The times of the session; `absoluteExpiresAt` is ISO 8601, UTC. */
+  readonly session?: { readonly absoluteExpiresAt: string };
   readonly csrfToken: string;
 }
 
