@@ -49475,7 +49475,9 @@
           "enabled": "Enabled an account",
           "erased": "Erased an account",
           "other-sessions-signed-out": "Signed out of all other devices",
+          "password-changed": "Changed the password of an account",
           "password-reset-sent-by-admin": "Sent a customer a password reset email",
+          "renamed": "Changed the name of an account",
           "renamed-by-admin": "Changed a customer's name",
           "sessions-ended-by-admin": "Signed a customer out of every device",
           "sessions-ended-for-erasure": "Signed a customer out before the account deletion",
@@ -49549,6 +49551,12 @@
         },
         "team-access": {
           "confirmed": "Confirmed the updated access of a seller's team"
+        }
+      },
+      "inventory": {
+        "source": {
+          "created": "Added a stock location",
+          "edited": "Edited a stock location"
         }
       },
       "languages": {
@@ -50054,9 +50062,15 @@
         "seller-activity": {
           "exported": "Exported a seller's activity"
         },
+        "seller-culture": {
+          "approval-taken-back": "Took back a seller's approval in a culture",
+          "decided": "Decided a seller's request to join a culture"
+        },
         "seller-file": {
           "changes-requested": "Asked a seller to change the application",
-          "purged": "Deleted an abandoned seller application"
+          "purged": "Deleted an abandoned seller application",
+          "submitted": "Sent a seller application for review",
+          "withdrawn": "Withdrew a seller application"
         },
         "seller-map": {
           "postcode-opened": "Viewed the sellers of a postcode on the map"
@@ -50901,6 +50915,9 @@
         "second-factor": "Two-step sign-in",
         "seller-access": "Seller access"
       },
+      "inventory": {
+        "source": "Stock location"
+      },
       "languages": {
         "market-language": "Site language",
         "panel-language": "Panel language",
@@ -51089,6 +51106,7 @@
       "added": "Added",
       "added-keys": "Permissions added",
       "added-tag-ids": "Added tag IDs",
+      "address-given": "Address given",
       "address-id": "Address ID",
       "affected-certificates": "Certificates affected",
       "after-payout-id": "Previous payout ID",
@@ -51149,6 +51167,7 @@
       "certification-mark": "Certificate mark",
       "change": "Change",
       "change-id": "Change ID",
+      "changed-parts": "Changed parts",
       "channel": "Channel",
       "check": "Check",
       "check-id": "Check ID",
@@ -51183,6 +51202,7 @@
       "credit": "Store credit",
       "credit-note-id": "Credit note ID",
       "credit-request-id": "Store credit request ID",
+      "culture-id": "Culture ID",
       "customer-account-id": "Customer account ID",
       "customers": "Customers included",
       "cutoff": "Older than",
@@ -51547,6 +51567,7 @@
       "restored": "Restored",
       "restored-from": "Restored from version",
       "restored-revision-id": "Restored revision ID",
+      "resubmission": "Sent again",
       "result": "Result",
       "retention-days": "Kept for",
       "retouch-strength": "Retouch strength",

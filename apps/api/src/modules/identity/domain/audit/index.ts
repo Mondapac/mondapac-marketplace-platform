@@ -899,7 +899,43 @@ export const AccountEmailChangedAudit = defineAuditAction({
   after: { boundSubjectId: auditField.id(), revokedSessions: auditField.integer() },
 });
 
-/** Every audited action of identity, for its module's registration. */
+/** Who a row about an own account is written for: staff and sellers, never a buyer. */
+export const AUDITED_POPULATIONS = ['admin', 'seller', 'agent'] as const;
+export type AuditedPopulation = (typeof AUDITED_POPULATIONS)[number];
+
+/** The population for the row of an own-account change, or null for a buyer, who has none. */
+export const auditedPopulation = (population: string): AuditedPopulation | null =>
+  AUDITED_POPULATIONS.find((audited) => audited === population) ?? null;
+
+/**
+ * A panel account's password was replaced (Audit log upgrade, PR 4.1). Target: the account. `change`:
+ * the signed-in holder did it; `reset`: the mailed link is the credential, so the actor is
+ * `ANONYMOUS`. `boundSubjectId` names the account in both (W4a). A buyer's own change has no row: it is
+ * in the sign-in records. Never the password, a hash or an address.
+ */
+export const AccountPasswordChangedAudit = defineAuditAction({
+  action: 'identity.account.password-changed',
+  targetType: 'identity.account',
+  actors: ['authenticated', 'anonymous'],
+  after: {
+    population: auditField.enumOf(AUDITED_POPULATIONS),
+    cause: auditField.enumOf(['change', 'reset'] as const),
+    revokedSessions: auditField.integer(),
+    boundSubjectId: auditField.id(),
+  },
+});
+
+/**
+ * A panel user changed the own display name (Audit log upgrade, PR 4.1). Target: the account. The
+ * name is personal data and never audited (R5). A buyer's own change has no row.
+ */
+export const AccountRenamedAudit = defineAuditAction({
+  action: 'identity.account.renamed',
+  targetType: 'identity.account',
+  actors: ['authenticated'],
+  after: { population: auditField.enumOf(AUDITED_POPULATIONS) },
+});
+
 /**
  * An admin changed a customer account's display name from the customer page (customers management
  * phase 2; customers' key `customers.customers.edit`). Target: the account. The name is personal
@@ -961,6 +997,7 @@ export const SellerOwnerEmailRevealedAudit = defineAuditAction({
   after: { sellerId: auditField.id() },
 });
 
+/** Every audited action of identity, for its module's registration. */
 export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.freeze([
   RoleSeeded,
   RoleSeedApplied,
@@ -996,6 +1033,8 @@ export const IDENTITY_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.f
   InvitationApprovedAudit,
   InvitationAcceptedAudit,
   SecondFactorActivatedAudit,
+  AccountPasswordChangedAudit,
+  AccountRenamedAudit,
   SecondFactorReplacedAudit,
   RecoveryCodesRegeneratedAudit,
   SecondFactorResetAudit,

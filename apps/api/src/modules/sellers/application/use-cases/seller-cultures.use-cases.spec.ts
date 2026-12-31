@@ -308,7 +308,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
     }),
-    decide: new SellerCultureDecide(gate, { ...base, certificateDirectory }),
+    decide: new SellerCultureDecide(gate, { ...base, audit, certificateDirectory }),
     applySignup,
     seed: new SeedSellerCultures(gate, {
       unitOfWork,
@@ -322,12 +322,14 @@ function setUp(code: string) {
       unitOfWork,
       sellerCultures: rows,
       outbox,
+      audit,
       clock,
     }),
     demoteApprovalsSystem: new CultureDemoteApprovalsSystem(gate, {
       unitOfWork,
       sellerCultures: rows,
       outbox,
+      audit,
       clock,
     }),
     recheck: new RecheckCultureCertificates(gate, {
@@ -336,6 +338,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
       outbox,
+      audit,
       clock,
     }),
     recheckIssuer: new RecheckCulturesOfIssuer(gate, {
@@ -344,6 +347,7 @@ function setUp(code: string) {
       cultureDirectory,
       certificateDirectory,
       outbox,
+      audit,
       clock,
     }),
     approvedCultures: new SellerApprovedCultures(gate, { unitOfWork, sellerCultures: rows }),
@@ -375,6 +379,14 @@ function setUp(code: string) {
   };
 }
 type Setup = ReturnType<typeof setUp>;
+
+/** The audit row of an approval that was taken back. */
+const takenBack = (sellerId: Id<'Seller'>, cultureId: Id<'Culture'>) => ({
+  action: 'sellers.seller-culture.approval-taken-back',
+  targetId: sellerId,
+  before: { status: 'approved' },
+  after: { cultureId, status: 'requested' },
+});
 
 beforeAll(() => {
   for (const level of ['log', 'warn', 'error'] as const) {
@@ -568,6 +580,14 @@ describe.each([
         version: 2,
         status: 'approved',
       });
+      expect(t.audits).toMatchObject([
+        {
+          action: 'sellers.seller-culture.decided',
+          targetId: sellerId,
+          before: { status: 'requested' },
+          after: { cultureId: plain.id, status: 'approved' },
+        },
+      ]);
       const stored = [...t.rows.rows.values()][0]!;
       expect(stored.decidedBy).toBe(
         admin.actor.kind === 'authenticated' ? admin.actor.accountId : '',
@@ -840,6 +860,7 @@ describe.each([
       expect(statusEvents(t).filter((e) => e.version === 2)).toEqual([
         { type: 'sellers.seller-culture-status-changed.v1', version: 2, status: 'requested' },
       ]);
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, plain.id));
     });
 
     it('takes a signup approval back when the culture went inactive, or cannot be read again', async () => {
@@ -935,6 +956,7 @@ describe.each([
       expect(await t.demoteApprovals.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok({ demoted: 1, remaining: false }),
       );
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, plain.id));
       expect(await t.approvedMembers.execute(t.anonymous, { cultureId: plain.id })).toEqual(
         ok(false),
       );
@@ -1028,6 +1050,7 @@ describe.each([
       expect(statusEvents(t).slice(before)).toEqual([
         { type: 'sellers.seller-culture-status-changed.v1', version: 3, status: 'requested' },
       ]);
+      expect(t.audits.at(-1)).toMatchObject(takenBack(sellerId, certified.id));
       // A repeated delivery converges.
       expect(await t.recheck.execute(t.system, { sellerId })).toEqual(ok({ demoted: 0 }));
       expect(t.events.length).toBe(before + 1);

@@ -1,6 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
-import type { CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { AuditEntry, CallContext, Id, MarketContext, Result } from '@mondapac/shared-kernel';
 import {
   FixedClock,
   SequenceIdGenerator,
@@ -86,12 +86,20 @@ function setUp() {
     },
     runOnce: () => Promise.reject(new Error('not used')),
   };
-  const deps = { unitOfWork, inventories, policies };
+  const audits: AuditEntry[] = [];
+  const audit = {
+    record: (_c: CallContext, entry: AuditEntry) => {
+      audits.push(entry);
+      return Promise.resolve();
+    },
+  };
+  const deps = { unitOfWork, inventories, policies, audit };
   return {
     clock,
     ids,
     inventories,
     units,
+    audits,
     list: new ListSources(gate, deps),
     create: new CreateSource(gate, { ...deps, ids, clock }),
     edit: new EditSource(gate, deps),
@@ -206,6 +214,42 @@ describe.each(['AU', 'ZZ'] as const)('inventory source use cases in market %s', 
       isDefault: false,
     });
     expect(t.units).toEqual([{}]);
+  });
+
+  it('audits a new and an edited source: ids and changed parts, never the name or address', async () => {
+    const t = setUp();
+    const s = seller(t);
+    const added = view(
+      await t.create.execute(s.context, { expectedVersion: 1, ...body('Garage'), address: null }),
+    );
+    const sourceId = added.sources[1]!.id;
+    const edited = {
+      sourceId,
+      name: 'Annex',
+      address: { line1: '1 Test St' },
+      timeZone: 'Australia/Brisbane',
+    };
+    const saved = view(await t.edit.execute(s.context, { expectedVersion: 2, ...edited }));
+    // The same values again change nothing, so they leave no row.
+    view(await t.edit.execute(s.context, { expectedVersion: saved.version, ...edited }));
+    // A stale write is refused, so it leaves none either.
+    t.inventories.staleOnSave = true;
+    await t.create.execute(s.context, { expectedVersion: saved.version, ...body('Late') });
+
+    expect(t.audits).toEqual([
+      expect.objectContaining({
+        action: 'inventory.source.created',
+        targetType: 'inventory.source',
+        targetId: sourceId,
+        after: { sellerId: s.sellerId, addressGiven: false },
+      }),
+      expect.objectContaining({
+        action: 'inventory.source.edited',
+        targetId: sourceId,
+        after: { sellerId: s.sellerId, changedParts: ['name', 'address', 'time-zone'] },
+      }),
+    ]);
+    expect(JSON.stringify(t.audits)).not.toMatch(/Garage|Annex|Test St|Brisbane/);
   });
 
   it(`refuses the ${max + 1}th source with the limit in details (Market limit ${max})`, async () => {

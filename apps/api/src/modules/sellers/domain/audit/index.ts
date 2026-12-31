@@ -56,6 +56,58 @@ export const ManualRegisterCheckRecorded = defineAuditAction({
 });
 
 /**
+ * The Seller Owner sent the business file for review (Audit log upgrade, PR 4.1): the revision that
+ * now waits. Ids and codes only; what the file says is in the revision, sealed.
+ */
+export const SellerFileSubmittedAudit = defineAuditAction({
+  action: 'sellers.seller-file.submitted',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: {
+    revisionId: auditField.id(),
+    resubmission: auditField.boolean(),
+  },
+});
+
+/** The Seller Owner took the waiting business file back before a decision (PR 4.1). */
+export const SellerFileWithdrawnAudit = defineAuditAction({
+  action: 'sellers.seller-file.withdrawn',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  after: { revisionId: auditField.id() },
+});
+
+/**
+ * A reviewer decided a seller's request to join a culture (ADR-0047 decision 3; PR 4.1). Target: the
+ * seller. Never the reason text.
+ */
+export const SellerCultureDecidedAudit = defineAuditAction({
+  action: 'sellers.seller-culture.decided',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated'],
+  before: { status: auditField.enumOf(['requested'] as const) },
+  after: {
+    cultureId: auditField.id(),
+    status: auditField.enumOf(['approved', 'rejected'] as const),
+  },
+});
+
+/**
+ * An approval was taken back right after it was written, because the culture had changed meanwhile
+ * (the guard of ADR-0048; PR 4.1): without this row the log would end on "approved".
+ */
+export const SellerCultureApprovalTakenBackAudit = defineAuditAction({
+  action: 'sellers.seller-culture.approval-taken-back',
+  targetType: SELLER_TARGET,
+  actors: ['authenticated', 'system'],
+  before: { status: auditField.enumOf(['approved'] as const) },
+  after: {
+    cultureId: auditField.id(),
+    status: auditField.enumOf(['requested'] as const),
+  },
+});
+
+/**
  * A reviewer asked a seller to change parts of the application (ADR-0071 decision 1): the revision,
  * the part codes and, in the same order, the reason codes. Never a text the reviewer wrote.
  */
@@ -757,6 +809,10 @@ export const SELLERS_AUDIT_ACTIONS: readonly AuditActionDefinition[] = Object.fr
   BusinessDetailsViewed,
   ManualRegisterCheckRecorded,
   ChangesRequested,
+  SellerFileSubmittedAudit,
+  SellerFileWithdrawnAudit,
+  SellerCultureDecidedAudit,
+  SellerCultureApprovalTakenBackAudit,
   RegisterRelookupRequested,
   RegisterNameRemoved,
   ApplicationReminderSent,

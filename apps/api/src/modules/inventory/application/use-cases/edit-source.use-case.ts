@@ -2,8 +2,10 @@ import { Logger } from '@nestjs/common';
 import { err, ok } from '@mondapac/shared-kernel';
 import type { CallContext, Result } from '@mondapac/shared-kernel';
 import { UseCase, type AccessDeclaration, type UseCaseGate } from '../../../../platform/authz';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
 import { INVENTORY_SOURCE_EDIT } from '../../contracts/permissions';
+import { SourceEditedAudit } from '../../domain/audit';
 import type { SellerInventory } from '../../domain/seller-inventory';
 import type { InventoryPolicyProvider } from '../ports/inventory-policy-provider';
 import type { SellerInventoryRepository } from '../ports/seller-inventory.repository';
@@ -41,6 +43,7 @@ export interface EditSourceDependencies {
   readonly unitOfWork: UnitOfWork;
   readonly inventories: SellerInventoryRepository;
   readonly policies: InventoryPolicyProvider;
+  readonly audit: AuditWriter;
 }
 
 /**
@@ -100,6 +103,12 @@ export class EditSource extends UseCase<EditSourceInput, SourcesView, EditSource
           return ok(sourcesViewOf(inventory, max));
         }
         if ((await this.deps.inventories.save(market, changed)) === 'stale') return err(STALE);
+        await this.deps.audit.record(
+          context,
+          SourceEditedAudit.entry(checked.sourceId, {
+            after: { sellerId, changedParts: inventory.changedPartsOf(checked) },
+          }),
+        );
         return ok(sourcesViewOf(changed, max));
       },
     );

@@ -1,7 +1,9 @@
 import { Logger } from '@nestjs/common';
-import type { CallContext, Clock, Id } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Id, Temporal } from '@mondapac/shared-kernel';
+import type { AuditWriter } from '../../../../platform/audit/audit-writer';
 import type { OutboxWriter } from '../../../../platform/events/outbox-writer';
 import type { UnitOfWork } from '../../../../platform/unit-of-work/unit-of-work';
+import { SellerCultureApprovalTakenBackAudit } from '../../domain/audit';
 import { demoteMembership, type SellerCultureState } from '../../domain/seller-culture';
 import type { CultureDirectory } from '../ports/culture-directory';
 import type { SellerCultureRepository } from '../ports/seller-culture.repository';
@@ -19,6 +21,7 @@ export interface CultureGuardDependencies {
   readonly sellerCultures: SellerCultureRepository;
   readonly cultureDirectory: CultureDirectory;
   readonly outbox: OutboxWriter;
+  readonly audit: AuditWriter;
   readonly clock: Clock;
 }
 
@@ -32,6 +35,33 @@ export interface GuardOutcome {
 }
 
 const logger = new Logger('CultureGuard');
+
+/**
+ * Takes one approval back to requested, inside the caller's unit: the row under its version, its
+ * event and its audit row. False when the row changed since it was read, and nothing is written.
+ */
+export async function takeApprovalBack(
+  deps: Pick<CultureGuardDependencies, 'sellerCultures' | 'outbox' | 'audit'>,
+  context: CallContext,
+  approved: SellerCultureState,
+  at: Temporal.Instant,
+): Promise<boolean> {
+  const next = demoteMembership(approved, at);
+  const won = await deps.sellerCultures.transition(context.market, next, {
+    version: approved.version,
+    status: 'approved',
+  });
+  if (!won) return false;
+  await announce(deps.outbox, context, next);
+  await deps.audit.record(
+    context,
+    SellerCultureApprovalTakenBackAudit.entry(approved.sellerId, {
+      before: { status: 'approved' },
+      after: { cultureId: approved.cultureId, status: 'requested' },
+    }),
+  );
+  return true;
+}
 
 /**
  * The guard against a stale read (ADR-0048, security review M1). A membership is approved on a read
@@ -71,14 +101,7 @@ export async function demoteStaleApprovals(
       deps.unitOfWork.run(market, async () => {
         const at = deps.clock.now();
         for (const { state } of stale) {
-          const next = demoteMembership(state, at);
-          const won = await deps.sellerCultures.transition(market, next, {
-            version: state.version,
-            status: 'approved',
-          });
-          if (!won) continue;
-          await announce(deps.outbox, context, next);
-          demoted.add(state.cultureId);
+          if (await takeApprovalBack(deps, context, state, at)) demoted.add(state.cultureId);
         }
         return { ok: true as const, value: undefined };
       });

@@ -1,4 +1,6 @@
 import { Module, type FactoryProvider, type InjectionToken } from '@nestjs/common';
+import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { registerPermissions, USE_CASE_GATE, type UseCaseGate } from '../../platform/authz';
 import { CLOCK } from '../../platform/clock/clock.module';
 import { registerEvents } from '../../platform/events/event-catalogue';
@@ -41,6 +43,7 @@ import { ViewOfferStock } from './application/use-cases/view-offer-stock.use-cas
 import { ViewOffersStock } from './application/use-cases/view-offers-stock.use-case';
 import { ListLowStock } from './application/use-cases/list-low-stock.use-case';
 import { SetStockLevel } from './application/use-cases/set-stock-level.use-case';
+import { INVENTORY_AUDIT_ACTIONS } from './domain/audit';
 import { INVENTORY_EVENTS } from './domain/events';
 import { INVENTORY_POLICY_PROVIDER } from './application/ports/inventory-policy-provider';
 import { SELLER_INVENTORY_REPOSITORY } from './application/ports/seller-inventory.repository';
@@ -87,6 +90,7 @@ const PORT = {
   offers: OFFER_SELL_UNITS_SOURCE,
   labels: SELL_UNIT_LABELS_SOURCE,
   outbox: OUTBOX_WRITER,
+  audit: AUDIT_WRITER,
   ids: ID_GENERATOR,
   clock: CLOCK,
 } as const satisfies Record<string, InjectionToken>;
@@ -139,6 +143,8 @@ function useCaseProvider<D, U>(
   providers: [
     PersistenceModule.outboxWriterFor('inventory'),
     registerEvents('inventory', INVENTORY_EVENTS),
+    PersistenceModule.auditWriterFor('inventory'),
+    registerAuditActions('inventory', INVENTORY_AUDIT_ACTIONS),
     ...inventoryProviders,
     {
       provide: 'INVENTORY_MARKET_CONFIG_CHECK',
@@ -152,13 +158,19 @@ function useCaseProvider<D, U>(
     registerPermissions('inventory', INVENTORY_PERMISSIONS),
     useCaseProvider(ListSources, { unitOfWork: true, inventories: true, policies: true }),
     useCaseProvider(CreateSource, {
+      audit: true,
       unitOfWork: true,
       inventories: true,
       policies: true,
       ids: true,
       clock: true,
     }),
-    useCaseProvider(EditSource, { unitOfWork: true, inventories: true, policies: true }),
+    useCaseProvider(EditSource, {
+      unitOfWork: true,
+      inventories: true,
+      policies: true,
+      audit: true,
+    }),
     useCaseProvider(ReorderSources, { unitOfWork: true, inventories: true, policies: true }),
     useCaseProvider(SetStockLevel, {
       unitOfWork: true,

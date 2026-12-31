@@ -117,6 +117,7 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
 | 10 | Role create, edit, delete | `identity.role.created`, `.updated`, `.deleted` | authenticated | `addedKeys`, `removedKeys`; never the name (R5) |
 | 11 | Staff invitation; member removed or signed out; role change | `identity.invitation.*`, `identity.seller-member.removed`, `identity.seller-member.signed-out`; `identity.account-role.changed` for a signed-in role change, `identity.account-role.assigned` only at acceptance | authenticated or anonymous (acceptance) | ids; `boundSubjectId` on anonymous rows |
 | 12 | Seller factor enable, disable, reset; owner confirms a reset by link | `identity.second-factor.*` | authenticated or anonymous | state codes; `boundSubjectId` on anonymous rows |
+| Audit log 4.1 | A panel user (admin, seller, agent) changes the own password, resets it by the mailed link, or changes the own display name | `identity.account.password-changed`, `identity.account.renamed` (target: the account) | authenticated; anonymous for a reset | after `{population, cause, revokedSessions, boundSubjectId}`; `{population}`. Never the password, the name or an address. A buyer's own change has no row: it is in `identity.sign_in_records` and in the events |
 
 - **Sign-in outcomes.** Only a **successful admin** sign-in becomes an audit row. Every attempt, successful or not, goes to `identity.sign_in_records`, which has retention.
 - **Founding rows** (Q1, decided by Ali 2026-10-08). They are written at verification, because the membership and the assignment take effect only then (`registered_at`, `seller-registered.v1`). The founding is still not a grant under R3; it is a change of access that must be traceable (AC 27, IMP-10). Conditions:
@@ -124,6 +125,13 @@ Rejected alternative: writing audit through the outbox, with a consumer writing 
   - each row targets the account or the seller access record, and `after` holds `sellerId` and `accountId` (and `boundSubjectId`, W4a), so a reader can follow the founding from the row alone;
   - **no backfill:** roles seeded and sellers verified before 6b get no row after the fact. A backdated row is exactly what the chain flags. Dev databases are reset instead.
 - Unverified sign-ups write nothing, and the purge of unverified accounts writes nothing: those rows never took effect.
+
+### 5.1 Coverage: every change has a row or a written reason (Audit log upgrade, PR 4.1)
+- **Rule.** Every use case that a person runs and that changes something writes an audit row, or stands on the checked-in list `apps/api/test/contracts/audit-coverage.json` with the reason why not. Money, access and personal data always get a row. A reason that means "not yet" names its item of docs/future-enhancements.
+- **Check.** `apps/api/test/contracts/audit-coverage.contract.spec.ts` reads the source through the TypeScript type checker (`test/authz/audit-coverage.ts`). It follows each use case from `handle` through functions, bound ports and system use cases. A read-write unit on the way means "changes"; a call of `AuditWriter.record` means "audits". The list is checked both ways: a new silent use case fails, and so does an entry that writes a row now, changes nothing or is gone.
+- **What it does not prove.** It finds the use case nobody thought about. Whether the row is written on every branch, in the same unit, with the right values, is the job of the use case's own tests. A use case that only reads is not on the list; the exports of lists without a row are FE-20261231-audit-rows-of-list-exports. A use case with the `system` rule counts where a person's use case runs it.
+- **Rows added with the rule.** Identity: the two above. Sellers: `sellers.seller-file.submitted` and `.withdrawn` (the seller's side of the application), `sellers.seller-culture.decided` and `.approval-taken-back` (also when a certificate lapses or the culture changes). Inventory: `inventory.source.created` and `.edited` (which parts changed, never the name or the address).
+- **Not yet.** Daily steps that only their own record holds (orders, stock levels, replies to reviews, a seller's own certificate steps, drafts of products): FE-20261231-audit-rows-of-daily-steps.
 
 ## 6. Hash chain
 
