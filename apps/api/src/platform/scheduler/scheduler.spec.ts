@@ -169,6 +169,28 @@ describe('Scheduler.start and stop', () => {
     jest.useRealTimers();
   });
 
+  it('starts the count of skips again also when a run got its lock and lost it', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const { scheduler, lock } = setup(() => Promise.resolve());
+    const take = jest.spyOn(lock, 'runExclusive').mockResolvedValue('skipped');
+    const lost = async (_key: bigint, _ms: number, work: () => Promise<void>) => {
+      await work();
+      throw new Error('Transaction already closed');
+    };
+    take.mockResolvedValueOnce('skipped').mockResolvedValueOnce('skipped');
+    take.mockImplementationOnce(lost);
+    const instance = scheduler();
+    instance.start();
+
+    // Two skips, the run that lost its lock, two skips: never three in a row.
+    await jest.advanceTimersByTimeAsync(4 * 3_600_000);
+    expect(take).toHaveBeenCalledTimes(5);
+    expect(errors).not.toHaveBeenCalledWith(expect.objectContaining({ msg: 'job.starved' }));
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
   it('alerts a job whose lock somebody else keeps: after 3 hourly skips, then at each doubling', async () => {
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
     const { scheduler, lock } = setup(() => Promise.resolve());
@@ -260,6 +282,60 @@ describe('Scheduler.start and stop', () => {
     // It succeeded: nothing more before the interval.
     await jest.advanceTimersByTimeAsync(3_600_000 - 3 * FIRST_RETRY_MS - 1);
     expect(run).toHaveBeenCalledTimes(6);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
+  it('runs a runAtStart job again soon when its lock could not be taken (a cold database)', async () => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    const run = jest.fn(() => Promise.resolve());
+    const { scheduler, lock } = setup(run, { runAtStart: true });
+    const p2028 = new Error('Unable to start a transaction in the given time.');
+    const take = jest
+      .spyOn(lock, 'runExclusive')
+      .mockRejectedValueOnce(p2028)
+      .mockRejectedValueOnce(p2028);
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(0);
+    expect(errors).toHaveBeenCalledWith({ msg: 'job.run-failed', job: NAME, err: p2028 });
+    await jest.advanceTimersByTimeAsync(FIRST_RETRY_MS);
+    expect(take).toHaveBeenCalledTimes(2);
+    expect(run).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(2 * FIRST_RETRY_MS);
+    expect(run).toHaveBeenCalledTimes(2); // AU and ZZ
+    // It succeeded: nothing more before the interval.
+    await jest.advanceTimersByTimeAsync(3_600_000 - 3 * FIRST_RETRY_MS - 1);
+    expect(take).toHaveBeenCalledTimes(3);
+
+    await instance.stop(10_000);
+    errors.mockRestore();
+  });
+
+  it.each([
+    ['leaves a run that succeeded and then lost its lock to the next interval', 0, 2],
+    ['runs a job again soon that failed for a Market and lost its lock', 1, 4],
+  ])('%s', async (_name, failures, runs) => {
+    const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
+    let left = failures;
+    const run = jest.fn(() =>
+      left-- > 0 ? Promise.reject(new Error('not ready')) : Promise.resolve(),
+    );
+    const { scheduler, lock } = setup(run, { runAtStart: true });
+    const take = jest
+      .spyOn(lock, 'runExclusive')
+      .mockImplementationOnce(async (_key, _ms, work) => {
+        await work();
+        throw new Error('Transaction already closed');
+      });
+    const instance = scheduler();
+
+    instance.start();
+    await jest.advanceTimersByTimeAsync(3_600_000 - 1);
+    expect(run).toHaveBeenCalledTimes(runs);
+    expect(take).toHaveBeenCalledTimes(runs / 2);
 
     await instance.stop(10_000);
     errors.mockRestore();

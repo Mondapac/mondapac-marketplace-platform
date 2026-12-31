@@ -470,7 +470,8 @@ pictures between Markets (see Deferred).
 
 **Weekly** `when`: `{ kind: "weekly", days: [1-7] (Monday 1), from: "HH:MM", to: "HH:MM", startsAt, endsAt }`.
 The hours are on the **Market's clock** (`MARKET_ZONES`), the same for every buyer, with the showcase rule
-(`domain/showcase-recurrence.ts`): `to` before `from` runs past midnight; `startsAt` and `endsAt` (instants, either
+(`domain/showcase-recurrence.ts`): `to` before `from` runs past midnight, `24:00` is the end
+of the day (00:00 in the panel's To field); `startsAt` and `endsAt` (instants, either
 may be null) bound the weeks. Without a Market zone a weekly slide is `unknown` (hidden), never guessed.
 Between its hours a weekly slide is `scheduled`; the room check counts the slot starts within 8 days of each edge.
 Ending soon (4.2) also warns, while it shows, for a weekly slide whose last week ends within the same window.

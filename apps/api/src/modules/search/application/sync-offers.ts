@@ -28,6 +28,13 @@ const syncLogger = new Logger('SyncOffers');
 /** Offers per catalog read (its facade takes at most 200). */
 export const SYNC_BATCH = 200;
 
+/**
+ * Documents, and store rows, per write unit. Each document is five or six statements, so a unit of a whole
+ * {@link SYNC_BATCH} is over a thousand: when the worker is busy, right after its start for one, that runs
+ * past the unit's 5 s and fails (P2028). Small units also hold their row locks for less time.
+ */
+export const WRITE_BATCH = 40;
+
 /** Attempts of one batch when its store rows meet a concurrent sync (a handed-over address). */
 export const STORE_CONFLICT_ATTEMPTS = 3;
 
@@ -132,7 +139,7 @@ export function documentOf(
  * Brings the documents of these Offers in line with catalog and sellers: re-reads each Offer's
  * current state through the index facade (never trusts an event's payload for content), asks
  * the may-sell contract about their sellers and inventory and pricing about their sell units, then upserts the sellable ones and deletes the
- * others in one write unit. Idempotent, so a repeated or
+ * others in small write units ({@link WRITE_BATCH}). Idempotent, so a repeated or
  * out-of-order delivery converges. A failed read or write throws (the delivery is retried).
  */
 export async function syncOffers(
@@ -165,7 +172,7 @@ export async function syncOffers(
   return { upserted, deleted };
 }
 
-/** One batch of {@link syncOffers}: read, then one write unit. Throws on a failed read or write. */
+/** One batch of {@link syncOffers}: read, then its write units. Throws on a failed read or write. */
 async function syncBatch(
   deps: SearchDependencies,
   context: CallContext,
@@ -283,17 +290,37 @@ async function syncBatch(
       [...facts.values()].map((f) => f.sellerId).filter((sellerId) => !stores.has(sellerId)),
     ),
   ];
-  const written = await deps.unitOfWork.run(market, async () => {
-    // Offer id order, like the store rows' seller id order: concurrent syncs lock rows in one order.
-    const ordered = [...documents].sort((a, b) =>
-      a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0,
-    );
-    for (const document of ordered) await deps.documents.upsert(market, document, indexedAt);
-    const removed = await deps.documents.deleteMany(market, removals, indexedAt);
-    await deps.storeDocuments.upsertMany(market, storeRows, indexedAt);
+  // Offer id order, like the store rows' seller id order: concurrent syncs lock rows in one order.
+  const ordered = [...documents].sort((a, b) =>
+    a.offerId < b.offerId ? -1 : a.offerId > b.offerId ? 1 : 0,
+  );
+  const upsertAll = async (some: readonly OfferDocument[]) => {
+    for (const document of some) await deps.documents.upsert(market, document, indexedAt);
+  };
+  const storesInOrder = [...storeRows].sort((a, b) =>
+    a.sellerId < b.sellerId ? -1 : a.sellerId > b.sellerId ? 1 : 0,
+  );
+  const write = async <T>(work: () => Promise<T>): Promise<T> => {
+    const unit = await deps.unitOfWork.run(market, async () => ok(await work()));
+    if (!unit.ok) throw new Error('search: the index write failed');
+    return unit.value;
+  };
+  // The full units first, then one with what is left. A failure leaves the units before it written,
+  // which is safe: each document and each store row stands alone, and the retry writes all again.
+  while (ordered.length > WRITE_BATCH) {
+    const some = ordered.splice(0, WRITE_BATCH);
+    await write(() => upsertAll(some));
+  }
+  while (storesInOrder.length > WRITE_BATCH) {
+    const some = storesInOrder.splice(0, WRITE_BATCH);
+    await write(() => deps.storeDocuments.upsertMany(market, some, indexedAt));
+  }
+  const removed = await write(async () => {
+    await upsertAll(ordered);
+    const count = await deps.documents.deleteMany(market, removals, indexedAt);
+    await deps.storeDocuments.upsertMany(market, storesInOrder, indexedAt);
     await deps.storeDocuments.deleteMany(market, storeRemovals);
-    return ok(removed);
+    return count;
   });
-  if (!written.ok) throw new Error('search: the index write failed');
-  return { upserted: documents.length, deleted: written.value };
+  return { upserted: documents.length, deleted: removed };
 }
