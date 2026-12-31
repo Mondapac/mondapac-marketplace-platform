@@ -3,6 +3,9 @@ import type { Clock, IdGenerator } from '@mondapac/shared-kernel';
 import { MODEL_MAP } from '../../generated/model-map';
 import { AuditActionCatalogue } from '../audit/audit-action-catalogue';
 import { AUDIT_CHAIN_STORE, type AuditChainStore } from '../audit/audit-chain-store';
+import { AUDIT_CHECK_STORE, type AuditCheckStore } from '../audit/audit-check-store';
+import { AUDIT_CHECK_CONSUMERS, AUDIT_CHECKS, type AuditChecks } from '../audit/audit-checks';
+import { AUDIT_FINDING_EVENTS, type AuditFindingEvents } from '../audit/audit-finding-events';
 import { AUDIT_TRAIL_READER, type AuditTrailReader } from '../audit/audit-trail-reader';
 import {
   SUBJECT_ACTIVITY_CONSUMERS,
@@ -60,11 +63,13 @@ import { configuredFleetsByArea } from '../market-config/service-area-fleets';
 import { SERVICE_AREA_READER, type ServiceAreaReader } from '../market-config/service-area-reader';
 import { SERVICE_AREA_STORE, type ServiceAreaStore } from '../market-config/service-area-store';
 import { PrismaAuditChainStore } from './audit/prisma-audit-chain-store';
+import { PrismaAuditChecks } from './audit/prisma-audit-checks';
+import { PrismaAuditCheckStore } from './audit/prisma-audit-check-store';
 import { createAuditTrailReader } from './audit/prisma-audit-trail-reader';
 import { createAuditWriter } from './audit/prisma-audit-writer';
 import { PrismaSecurityEventFeed } from './audit/prisma-security-event-feed';
 import { PrismaSecurityEventStore } from './audit/prisma-security-event-store';
-import { createSecurityEvents } from './audit/prisma-security-events';
+import { createAuditFindingEvents, createSecurityEvents } from './audit/prisma-security-events';
 import { DatabaseProbe } from './database-probe';
 import { createGuardedClient, GUARDED_CLIENT, type GuardedClient } from './guarded-client';
 import type { ModelMap } from './model-map';
@@ -422,6 +427,41 @@ export class PersistenceModule {
    */
   static auditChainStore(): FactoryProvider<AuditChainStore> {
     return { provide: AUDIT_CHAIN_STORE, useFactory: () => new PrismaAuditChainStore() };
+  }
+
+  /**
+   * The results of the audit check (docs/design/data/platform.md 11.16), bound only by
+   * `AuditModule` and not exported: a module sees them through `auditChecksFor`.
+   */
+  static auditCheckStore(): FactoryProvider<AuditCheckStore> {
+    return {
+      provide: AUDIT_CHECK_STORE,
+      inject: [ID_GENERATOR],
+      useFactory: (ids: IdGenerator) => new PrismaAuditCheckStore(ids),
+    };
+  }
+
+  /**
+   * The results of the audit check for a consumer listed in `AUDIT_CHECK_CONSUMERS`: it reads them
+   * and may ask for a check. A module never exports the token.
+   */
+  static auditChecksFor(consumer: string): FactoryProvider<AuditChecks> {
+    if (!AUDIT_CHECK_CONSUMERS.includes(consumer)) {
+      throw new Error(`"${consumer}" may not see the checks of the audit log`);
+    }
+    return { provide: AUDIT_CHECKS, useFactory: () => new PrismaAuditChecks() };
+  }
+
+  /**
+   * The recorder of the one security event of the platform itself, `platform.audit.finding`
+   * (platform-audit.md 8.1), bound only by `AuditModule`: `securityEventsFor` stays for modules.
+   */
+  static auditFindingEvents(): FactoryProvider<AuditFindingEvents> {
+    return {
+      provide: AUDIT_FINDING_EVENTS,
+      inject: [ID_GENERATOR, CLOCK],
+      useFactory: (ids: IdGenerator, clock: Clock) => createAuditFindingEvents({ ids, clock }),
+    };
   }
 
   /**

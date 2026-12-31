@@ -393,10 +393,60 @@ export const AdminBulkPiiReveal = defineSecurityEvent({
   payload: { reveals: eventField.integer() },
 });
 
+/**
+ * The audit check or the sealer found something about the audit log itself
+ * (docs/design/domain/platform-audit.md 8.1): one event per code, Market and run, when a finding is
+ * new or is back, and once a day while one of severity s1 is open. `severity` is the finding's own
+ * and picks the alert rule; the event's own severity is the same for all. A code and a number only:
+ * the places are in `platform.audit_check_findings`.
+ */
+export const AuditFindingReported = defineSecurityEvent({
+  type: 'platform.audit.finding',
+  severity: 's2',
+  targetType: null,
+  ip: false,
+  payload: {
+    code: eventField.enumOf([
+      'chain-broken',
+      'chain-gap',
+      'row-mismatch',
+      'row-missing',
+      'row-unsealed',
+      'row-future',
+      'row-out-of-range',
+      'seal-unknown-epoch',
+      'seal-time-mismatch',
+      'seal-out-of-order',
+      'seal-hash-version',
+      'seal-out-of-range',
+      'seal-watermark-future',
+      'checkpoint-mismatch',
+      'checkpoint-out-of-range',
+      'checkpoint-conflict',
+      'anchor-mismatch',
+      'seal-lagging',
+      'seal-stalled',
+      'seal-failed',
+      'seal-duplicate-row',
+      'anchor-failed',
+      'anchor-unreadable',
+      'verify-incomplete',
+      'seal-late-row',
+      'row-noncanonical',
+    ] as const),
+    severity: eventField.enumOf(['s1', 's2', 's3'] as const),
+    count: eventField.integer(),
+  },
+});
+
+/** The codes {@link AuditFindingReported} may carry. */
+export type AuditFindingEventCode = PayloadOf<typeof AuditFindingReported.payload>['code'];
+
 /** Every recorded type, by type. */
 export const RECORDED_SECURITY_EVENTS: ReadonlyMap<string, SecurityEventDefinition> = new Map(
   (
     [
+      AuditFindingReported,
       SignInSucceeded,
       SignInFailed,
       SignInThrottled,

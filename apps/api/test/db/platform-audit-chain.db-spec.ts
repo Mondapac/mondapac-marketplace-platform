@@ -16,6 +16,7 @@ import {
   type SealRecord,
 } from '../../src/platform/audit/audit-chain-store';
 import { chainHashOf, genesisPrev, hashAuditRow } from '../../src/platform/audit/audit-hash';
+import { AuditCheckRunner } from '../../src/platform/audit/audit-check-runner';
 import { AuditSealer } from '../../src/platform/audit/audit-sealer';
 import { AuditVerifier } from '../../src/platform/audit/audit-verifier';
 import {
@@ -33,7 +34,7 @@ import {
 import { CLOCK } from '../../src/platform/clock/clock.module';
 import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
-import { RecordingAnchor } from '../support/in-memory-audit-chain';
+import { RecordingAnchor, RecordingSealerFindings } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
 import { asWorkerLogin, auditOwnerTestDatabaseUrl, auditTestDatabaseUrl } from './test-database';
 
@@ -165,7 +166,7 @@ describe('the audit chain on the database (slice 6b)', () => {
   }
 
   const sealerOf = (anchor = new RecordingAnchor()) =>
-    new AuditSealer(unitOfWork, store, anchor, clock);
+    new AuditSealer(unitOfWork, store, anchor, clock, new RecordingSealerFindings());
   const verifierOf = (anchor: RecordingAnchor | null = null) =>
     new AuditVerifier(unitOfWork, store, clock, anchor);
 
@@ -229,6 +230,44 @@ describe('the audit chain on the database (slice 6b)', () => {
       });
     });
 
+    it('keeps a changed row as a finding with one alert, from the sealer to the security event', async () => {
+      const ids = await rows(market, 3);
+      await app.get(AuditSealer).run(context);
+      const runner = app.get(AuditCheckRunner);
+      await runner.scheduled(context);
+      await asOwnerWithoutTriggers(async () => {
+        await owner.query(`UPDATE platform.audit_log SET after = '{"n": 9}' WHERE id = $1`, [
+          ids[1],
+        ]);
+      });
+      // A day later the check is full again; it stays one finding with one alert the second time.
+      for (const wait of ['PT25H', 'PT1H']) {
+        clock.advance(Temporal.Duration.from(wait));
+        await runner.scheduled(context);
+      }
+
+      const { rows: found } = await owner.query(
+        `SELECT f.code, f.chain_seq, f.audit_log_id, octet_length(f.observed_hash) AS hash,
+                f.state, e.payload, r.state AS run
+           FROM platform.audit_check_findings f
+           JOIN platform.security_events e ON e.id = f.alert_event_id AND e.market_id = f.market_id
+           JOIN platform.audit_check_runs r ON r.id = f.first_run_id
+          WHERE f.market_id = $1`,
+        [code],
+      );
+      expect(found).toEqual([
+        {
+          code: 'audit.row.mismatch',
+          chain_seq: '2',
+          audit_log_id: ids[1],
+          hash: 32,
+          state: 'open',
+          payload: { code: 'row-mismatch', count: 1, severity: 's1' },
+          run: 'complete',
+        },
+      ]);
+    });
+
     it('lets two sealers race without a fork: every row is sealed once and the chain verifies', async () => {
       await rows(market, 1200);
       const infos = jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
@@ -236,8 +275,20 @@ describe('the audit chain on the database (slice 6b)', () => {
       // the contention (Sajad L2).
       const racing = barrierStore(2);
       const outcomes = await Promise.all([
-        new AuditSealer(unitOfWork, racing, new RecordingAnchor(), clock).run(context),
-        new AuditSealer(unitOfWork, racing, new RecordingAnchor(), clock).run(context),
+        new AuditSealer(
+          unitOfWork,
+          racing,
+          new RecordingAnchor(),
+          clock,
+          new RecordingSealerFindings(),
+        ).run(context),
+        new AuditSealer(
+          unitOfWork,
+          racing,
+          new RecordingAnchor(),
+          clock,
+          new RecordingSealerFindings(),
+        ).run(context),
       ]);
       for (;;) {
         const run = await sealerOf().run(context);

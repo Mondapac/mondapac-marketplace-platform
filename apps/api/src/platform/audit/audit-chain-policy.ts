@@ -58,6 +58,9 @@ export const VERIFY_JOB_EVERY = Temporal.Duration.from({ hours: 1 });
 export const FULL_VERIFY_EVERY = Temporal.Duration.from({ hours: 24 });
 export const VERIFY_JOB_MAX_RUN_MS = 600_000;
 
+/** How soon the worker sees an admin's request for a check (PA 8.1). */
+export const CHECK_REQUEST_JOB_EVERY = Temporal.Duration.from({ seconds: 15 });
+
 /** Seals the verifier reads per read-only unit (DP 11.7: 1 000 seals in 2.4 ms). */
 export const VERIFY_BATCH_SIZE = 1000;
 

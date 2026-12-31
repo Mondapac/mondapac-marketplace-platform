@@ -10,6 +10,7 @@ export const SECURITY_STATUS: Readonly<Record<string, number>> = Object.freeze({
   'validation.failed': 400,
   'security.alert-not-found': 404,
   'security.audit-entry-not-found': 404,
+  'security.audit-check-open': 409,
   'security.conflict': 409,
   'security.alert-state': 409,
   'security.s1-resolver-only': 403,

@@ -47,9 +47,17 @@ export const AuditLogEntryViewed = defineAuditAction({
   actors: ['authenticated'],
 });
 
+/** An admin asked for a check of the audit log. The target is the request. */
+export const AuditCheckRequested = defineAuditAction({
+  action: 'security.audit-integrity.check-requested',
+  targetType: 'security.audit-check',
+  actors: ['authenticated'],
+});
+
 export const SECURITY_AUDIT_ACTIONS = [
   AlertAcknowledged,
   AlertResolved,
+  AuditCheckRequested,
   AuditLogEntryViewed,
   AuditLogViewed,
 ] as const;

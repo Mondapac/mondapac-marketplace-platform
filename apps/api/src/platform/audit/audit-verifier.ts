@@ -3,6 +3,7 @@ import { ok, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, MarketContext, MarketId, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../unit-of-work/unit-of-work';
 import { logAuditAlert, type AuditAlertCode } from './audit-alerts';
+import type { AuditAnchorState } from './audit-check-store';
 import {
   CURRENT_EPOCH,
   KNOWN_EPOCHS,
@@ -44,6 +45,8 @@ export interface AuditFinding {
   readonly epoch: number | null;
   readonly chainSeq: bigint | null;
   readonly auditLogId: string | null;
+  /** The hash found there, so another change of the same place is another finding. */
+  readonly observed: Uint8Array | null;
 }
 
 /** What one verification of one Market found. */
@@ -63,6 +66,8 @@ export interface VerifyReport {
   readonly findingTotals: Readonly<Partial<Record<AuditAlertCode, number>>>;
   /** Codes whose total is a lower bound: their read stopped at its limit. */
   readonly totalsAtLeast: readonly AuditAlertCode[];
+  /** The copy outside the database: not bound, read, or not (all) readable this time. */
+  readonly anchors: AuditAnchorState;
   /** False when the budget ran out or the anchors could not be read (`audit.verify.incomplete`). */
   readonly complete: boolean;
 }
@@ -80,6 +85,7 @@ type Find = (
   code: AuditAlertCode,
   chainSeq: bigint | null,
   auditLogId: string | null,
+  observed?: Uint8Array | null,
   findingEpoch?: number | null,
 ) => void;
 
@@ -108,8 +114,8 @@ type Find = (
  * - (f) with a bound `AnchorSource`: the head is at or past every anchor, the chain hash at
  *   each anchor equals it, and every version of an anchor key is identical and undamaged
  *   (`audit.anchor.mismatch`). An hourly run reads the recent anchors, also the ones below its
- *   starting checkpoint. Anchors that cannot be read are `audit.anchor.failed` and leave the
- *   run incomplete; the ones that were read are still compared.
+ *   starting checkpoint. Anchors that cannot be read are `audit.anchor.unreadable` and leave
+ *   the run incomplete; the ones that were read are still compared.
  * - (g) `audit_occurred_at` equals the row's `occurred_at` (`audit.seal.time-mismatch`).
  * - (h) non-late seals strictly ascend in `(occurred_at, id)`, and every late seal lies below
  *   the non-late seal before it (`audit.seal.out-of-order`); every late seal is reported each
@@ -144,11 +150,11 @@ export class AuditVerifier {
     const findings: AuditFinding[] = [];
     const totals = new Map<AuditAlertCode, number>();
     const atLeast = new Set<AuditAlertCode>();
-    const find: Find = (code, chainSeq, auditLogId, findingEpoch = epoch) => {
+    const find: Find = (code, chainSeq, auditLogId, observed = null, findingEpoch = epoch) => {
       const count = (totals.get(code) ?? 0) + 1;
       totals.set(code, count);
       if (count > MAX_FINDINGS_PER_CODE) return;
-      const finding = { code, marketId, epoch: findingEpoch, chainSeq, auditLogId };
+      const finding = { code, marketId, epoch: findingEpoch, chainSeq, auditLogId, observed };
       findings.push(finding);
       logAuditAlert(this.logger, code, finding);
     };
@@ -168,9 +174,9 @@ export class AuditVerifier {
     if (missing !== null) {
       logAuditAlert(
         this.logger,
-        'audit.anchor.failed',
+        'audit.anchor.unreadable',
         { marketId, epoch },
-        { anchor: 'read', reason: missing },
+        { reason: missing },
       );
     }
     // The same for the newest checkpoint row: read before the head, it is at or below it.
@@ -188,7 +194,7 @@ export class AuditVerifier {
       this.store.sealsAboveEpoch(market, Math.max(...KNOWN_EPOCHS), MAX_FINDINGS_PER_CODE),
     );
     findAll('audit.seal.unknown-epoch', foreign, (seal) =>
-      find('audit.seal.unknown-epoch', seal.chainSeq, seal.auditLogId, seal.epoch),
+      find('audit.seal.unknown-epoch', seal.chainSeq, seal.auditLogId, seal.chainHash, seal.epoch),
     );
 
     // A watermark the sealer would stop at (PA 7.1 step 2): (d) never looks above now - S.
@@ -197,7 +203,7 @@ export class AuditVerifier {
     }
 
     if (topCheckpoint !== null && (pinned === null || topCheckpoint.chainSeq > pinned.chainSeq)) {
-      find('audit.checkpoint.mismatch', topCheckpoint.chainSeq, null);
+      find('audit.checkpoint.mismatch', topCheckpoint.chainSeq, null, topCheckpoint.chainHash);
     }
 
     // The starting point of the walk.
@@ -223,7 +229,12 @@ export class AuditVerifier {
           !sameHash(seal.seal.chainHash, checkpoint.chainHash) ||
           seal.seal.hashVersion !== checkpoint.hashVersion
         ) {
-          find('audit.checkpoint.mismatch', checkpoint.chainSeq, seal.seal.auditLogId);
+          find(
+            'audit.checkpoint.mismatch',
+            checkpoint.chainSeq,
+            seal.seal.auditLogId,
+            checkpoint.chainHash,
+          );
         } else {
           start = seal.seal;
         }
@@ -286,7 +297,7 @@ export class AuditVerifier {
             !KNOWN_HASH_VERSIONS.includes(seal.hashVersion) ||
             seal.hashVersion < walk.hashVersion
           ) {
-            find('audit.seal.hash-version', seal.chainSeq, seal.auditLogId);
+            find('audit.seal.hash-version', seal.chainSeq, seal.auditLogId, seal.chainHash);
           }
           walk.hashVersion = Math.max(walk.hashVersion, seal.hashVersion);
 
@@ -303,10 +314,10 @@ export class AuditVerifier {
             rowHash = recomputed.hash;
             if (!sameHash(recomputed.hash, seal.rowHash)) {
               rowMismatch = true;
-              find('audit.row.mismatch', seal.chainSeq, seal.auditLogId);
+              find('audit.row.mismatch', seal.chainSeq, seal.auditLogId, recomputed.hash);
             }
             if (!recomputed.canonical) {
-              find('audit.row.noncanonical', seal.chainSeq, seal.auditLogId);
+              find('audit.row.noncanonical', seal.chainSeq, seal.auditLogId, recomputed.hash);
             }
           }
 
@@ -320,11 +331,12 @@ export class AuditVerifier {
               // hash still links: the stored chain is intact, the row is not.
               const viaStored = rowMismatch ? this.link(seal, prev, seal.rowHash) : null;
               const storedLinks = viaStored !== null && sameHash(viaStored, seal.chainHash);
-              if (!storedLinks) find('audit.chain.broken', seal.chainSeq, seal.auditLogId);
+              if (!storedLinks)
+                find('audit.chain.broken', seal.chainSeq, seal.auditLogId, seal.chainHash);
             }
           }
           if (seal.chainSeq === 1n && seal.late) {
-            find('audit.chain.broken', seal.chainSeq, seal.auditLogId);
+            find('audit.chain.broken', seal.chainSeq, seal.auditLogId, seal.chainHash);
           }
           // Re-synchronise on the stored hash, so a break is reported where it is.
           walk.prev = seal.chainHash;
@@ -362,7 +374,7 @@ export class AuditVerifier {
               !sameHash(checkpoint.chainHash, atSeq) ||
               checkpoint.hashVersion !== seal.hashVersion)
           ) {
-            find('audit.checkpoint.mismatch', seal.chainSeq, seal.auditLogId);
+            find('audit.checkpoint.mismatch', seal.chainSeq, seal.auditLogId, checkpoint.chainHash);
           }
           checkpoints.delete(seal.chainSeq);
           // Differing versions of one key were reported above; here the first is compared.
@@ -387,7 +399,7 @@ export class AuditVerifier {
       // Checkpoints at walked positions with no seal (a gap) do not match the chain.
       for (const checkpoint of checkpoints.values()) {
         if (checkpoint.chainSeq <= walkedTo) {
-          find('audit.checkpoint.mismatch', checkpoint.chainSeq, null);
+          find('audit.checkpoint.mismatch', checkpoint.chainSeq, null, checkpoint.chainHash);
         }
       }
     }
@@ -425,12 +437,14 @@ export class AuditVerifier {
     const future = await this.read(market, () =>
       this.store.rowsAfter(market, now.add(SETTLE_WINDOW), MAX_FINDINGS_PER_CODE),
     );
-    findAll('audit.row.future', future, (row) => find('audit.row.future', null, row.id, null));
+    findAll('audit.row.future', future, (row) =>
+      find('audit.row.future', null, row.id, null, null),
+    );
     const rowsOut = await this.read(market, () =>
       this.store.rowsOutOfRange(market, MAX_FINDINGS_PER_CODE),
     );
     findAll('audit.row.out-of-range', rowsOut, (id) =>
-      find('audit.row.out-of-range', null, id, null),
+      find('audit.row.out-of-range', null, id, null, null),
     );
     // An incremental run looks from its walk's start up and in the unknown epochs (Mojtaba D1).
     const sealsOut = await this.read(market, () =>
@@ -443,13 +457,13 @@ export class AuditVerifier {
       ),
     );
     findAll('audit.seal.out-of-range', sealsOut, (seal) =>
-      find('audit.seal.out-of-range', seal.chainSeq, seal.auditLogId, seal.epoch),
+      find('audit.seal.out-of-range', seal.chainSeq, seal.auditLogId, null, seal.epoch),
     );
     const checkpointsOut = await this.read(market, () =>
       this.store.checkpointsOutOfRange(market, MAX_FINDINGS_PER_CODE),
     );
     findAll('audit.checkpoint.out-of-range', checkpointsOut, (checkpoint) =>
-      find('audit.checkpoint.out-of-range', checkpoint.chainSeq, null, checkpoint.epoch),
+      find('audit.checkpoint.out-of-range', checkpoint.chainSeq, null, null, checkpoint.epoch),
     );
 
     // One line per code whose findings were not all listed.
@@ -485,6 +499,7 @@ export class AuditVerifier {
       findings,
       findingTotals,
       totalsAtLeast: [...atLeast],
+      anchors: this.anchorSource === null ? 'not-set-up' : missing === null ? 'read' : 'unreadable',
       complete,
     };
     this.logger.log({

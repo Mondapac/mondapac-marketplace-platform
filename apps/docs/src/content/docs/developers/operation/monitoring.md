@@ -54,6 +54,7 @@ Example: a seller reports an error at 10:42.
 | `rate-limit.store-degraded` | Redis is away. The API goes on with its own counting |
 | `connections.not-opened` | A saved key cannot be read |
 | `audit.…` with `"alert": true` | The check of the audit log found something, such as a changed or missing row. Treat it as an incident |
+| `audit.finding.not-recorded` | The check of the audit log found something and could not write it into the database. The line `audit.…` before it says what |
 
 ## The alerts in the panel
 
@@ -63,7 +64,9 @@ Some alerts also go by email. That works only when emails are sent.
 
 ## Check the audit log
 
-Every important change leaves a row with a seal over the rows before it, so the check finds a row that was changed later. To check all rows of a Market, from the repository on your computer:
+Every important change leaves a row with a seal over the rows before it, so the check finds a row that was changed later. The worker makes this check by itself: every hour for the new rows, and once a day for all of them. What it finds opens an alert in the panel, and its error lines stay in the logs. The result in the database is only a report, because somebody who can change the log can change the report too.
+
+To check all rows of a Market yourself, from the repository on your computer:
 
 ```bash
 APP_ROLE=api node apps/api/dist/audit-verify.js --market AU --full

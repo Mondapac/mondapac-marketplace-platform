@@ -131,6 +131,7 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
           epoch: 1,
           chainSeq: 2n,
           auditLogId: '01990000-0000-7000-8000-000000000002',
+          observed: null,
         },
       ],
     });
@@ -192,6 +193,7 @@ describe.each(TEST_MARKETS)('runAuditVerifyCommand for market %s', (code) => {
           epoch: 1,
           chainSeq: 7n,
           auditLogId: '01990000-0000-7000-8000-000000000007',
+          observed: null,
         },
       ],
     });

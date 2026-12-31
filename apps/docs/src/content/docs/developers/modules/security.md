@@ -8,6 +8,8 @@ sources:
   - apps/api/src/modules/security/domain/severity.ts
   - apps/api/src/modules/security/contracts/permissions.ts
   - apps/api/src/modules/security/domain/audit-log-fields.ts
+  - apps/api/src/modules/security/domain/audit-integrity.ts
+  - apps/api/src/platform/audit/audit-finding-policy.ts
 ---
 
 Every module writes **security events**: a sign-in that failed, a role that changed, a refused request. `security` reads them, looks for patterns and opens an alert. It is the engine of the **Security centre** in the admin panel.
@@ -36,10 +38,21 @@ A new audit action with an amount, a rate, points or a postcode needs a line in 
 
 A new audit action also needs words, or a test fails. Write them in `apps/admin/messages/en.json` under `code-words`: the action, such as "Changed a seller's commission", and a name for a new target type or a new field. The search and the filters of the list read the same words. The file `audit-areas.ts` gives each action its area, and says which actions are a view, an export or a refusal.
 
+## The checks of the audit log
+
+The worker seals the audit records in a chain and checks that chain: every hour from the last checkpoint, and once a day in full. `security` shows the results. The page of the panel is not built yet; the API is ready.
+
+- **What the last checks found.** The answer has a state: `findings`, `never`, `overdue`, `unfinished` or `nothing-found`. It is a report kept in the same database, so a page may say "the last check found nothing" with the age of the check. It must not say that the log is intact.
+- **Check now.** An admin asks for a full check. The worker starts it within seconds. One request can be open at a time, and one an hour. Asking is recorded in the audit log.
+- **Permissions.** `security.audit-integrity.view` to see the results and `security.audit-integrity.run` to ask for a check. Only a Platform Administrator has them.
+- **Alerts.** A new problem opens one alert, not one every hour. If the log may have been changed, the alert comes again every day until a full check no longer finds the problem.
+
+A new code of a finding needs a severity in `apps/api/src/platform/audit/audit-finding-policy.ts`, or the build fails.
+
 ## What talks to it
 
 - The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.
-- The [activity log](/api/reference/security/admin/), for the coming page **Audit Logs › Activity**.
+- The [activity log](/api/reference/security/admin/), for the coming page **Audit Logs › Activity**, and the checks of the audit log, for the coming page **Audit Logs › Integrity**.
 - The home page of the admin panel shows how many alerts are open.
 
 Events are written through the platform's writer for security events, not by a call to this module.
