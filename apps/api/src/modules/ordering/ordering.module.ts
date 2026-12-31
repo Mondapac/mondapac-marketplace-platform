@@ -4,6 +4,8 @@ import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits
 import { registerEvents } from '../../platform/events/event-catalogue';
 import { registerSubscriptionsFrom } from '../../platform/events/event-subscriptions';
 import { registerAuditActions } from '../../platform/audit/audit-action-catalogue';
+import { registerAuditTargetNamer } from '../../platform/audit/audit-target-names';
+import { orderAuditNamer } from './infrastructure/order-audit-namer';
 import { AUDIT_WRITER } from '../../platform/audit/audit-writer';
 import { CHANGE_TRAIL } from '../../platform/audit/change-trail';
 import { OUTBOX_WRITER } from '../../platform/events/outbox-writer';
@@ -1742,6 +1744,11 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
           labels: OrderLabelsDependencies['labels'],
         ) => new type(gate, { unitOfWork, labels }),
       }),
+    ),
+    registerAuditTargetNamer<[OrderingOrderLabelsFacade]>(
+      'ordering',
+      [ORDERING_ORDER_LABELS_FACADE],
+      orderAuditNamer,
     ),
     {
       provide: ORDERING_ORDER_LABELS_FACADE,

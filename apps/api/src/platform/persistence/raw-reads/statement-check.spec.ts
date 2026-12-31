@@ -521,6 +521,28 @@ describe('raw read statement check: full-text search (ADR-0030 amendment, search
     ).toEqual([]);
   });
 
+  // The audit log of the admin (`platform`): a jsonb field as text, by a fixed name only.
+  describe('a field of a jsonb column', () => {
+    it('passes a column of a relation and a literal name', async () => {
+      expect(await checkSearch(base("d.facts ->> 'sellerId' = $2::text"), [{}])).toEqual([]);
+    });
+
+    it.each([
+      ['a name from a parameter', 'd.facts ->> $2::text = $2::text'],
+      ['a number', 'd.facts ->> 0 = $2::text'],
+      ['a bare name, which may be the whole row', "d ->> 'sellerId' = $2::text"],
+      ['a cast expression', "d.facts::text ->> 'sellerId' = $2::text"],
+    ])('refuses %s', async (_name, where) => {
+      expect(await checkSearch(base(where), [{}])).not.toEqual([]);
+    });
+
+    it('refuses the operator that answers jsonb', async () => {
+      expect(await checkSearch(base("d.facts -> 'sellerId' = $2::text"), [{}])).toContain(
+        'operator-not-allowed:->',
+      );
+    });
+  });
+
   // Package 5 (reviews): the one multiplication, `ts_rank(...) * COALESCE(<column>, <integer>)`.
   describe('the rating factor multiplication', () => {
     const ratedOwner: StatementOwner = {

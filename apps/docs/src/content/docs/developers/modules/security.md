@@ -1,15 +1,18 @@
 ---
 title: security
-description: Rules that watch the security events, the alerts they open and who is told.
-reviewed: 2026-12-30
+description: Rules that watch the security events, the alerts they open, and the activity log of the admin panel.
+reviewed: 2026-12-31
 covers:
   - module:security
 sources:
   - apps/api/src/modules/security/domain/severity.ts
   - apps/api/src/modules/security/contracts/permissions.ts
+  - apps/api/src/modules/security/domain/audit-log-fields.ts
 ---
 
 Every module writes **security events**: a sign-in that failed, a role that changed, a refused request. `security` reads them, looks for patterns and opens an alert. It is the engine of the **Security centre** in the admin panel.
+
+It also answers the **activity log**: who did what, and when, across every module.
 
 It does not block anybody. Limits and refusals belong to the platform code and to `identity`.
 
@@ -20,9 +23,21 @@ It does not block anybody. Limits and refusals belong to the platform code and t
 - <i class="i-flag"></i> **Severity.** S1 is critical and is for now, also at night. S2 is high, S3 medium, S4 low.
 - <i class="i-users"></i> **On-call list.** Who is told, in which order.
 
+## The activity log
+
+Every module writes an **audit record** when somebody changes something. `security` reads those records for the admin panel: a list, and one record in full. The page of the panel is not built yet; the API is ready.
+
+- **Who may read it.** Only a Platform Administrator, with the permission `security.audit-log.view`.
+- **The list** shows the time, the person, the action, the record it is about and the names of the changed fields. It never shows a value. The filters are time, person, kind of actor, module, area, action, seller, record and request. The total stops at 10,000.
+- **One record** also shows the values from before and after. An amount, a rate, points and a postcode need the permission of the module they come from; without it the answer says `withheld`. Session ids are never shown.
+- **Reading is recorded too.** Opening the list writes one record for each admin in an hour. Opening a record writes one for each admin and record in an hour. An admin can open 300 records in an hour.
+
+A new audit action with an amount, a rate, points or a postcode needs a line in `AUDIT_VALUE_KEYS`. A test fails without it.
+
 ## What talks to it
 
 - The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.
+- The [activity log](/api/reference/security/admin/), for the coming page **Audit Logs › Activity**.
 - The home page of the admin panel shows how many alerts are open.
 
 Events are written through the platform's writer for security events, not by a call to this module.

@@ -47,6 +47,12 @@ model AuditLog {
   @@index([marketId, targetType, targetId, occurredAt], map: "audit_log_market_id_target_type_target_id_occurred_at_idx")
   /// What one actor did (IMP-06: review of an admin's actions and impersonation sessions).
   @@index([marketId, actorId, occurredAt], map: "audit_log_market_id_actor_id_occurred_at_idx")
+  /// The admin Activity list by action: a chosen action, module, area, view or text search is a list of actions.
+  @@index([marketId, action, occurredAt, id], map: "audit_log_market_id_action_occurred_at_id_idx")
+  /// Every row of one request.
+  @@index([marketId, correlationId, occurredAt], map: "audit_log_market_id_correlation_id_occurred_at_idx")
+  /// Hand-written, Prisma cannot express them (platform.md 11.7): two partial expression indexes on
+  /// after ->> 'sellerId' and before ->> 'sellerId', with occurred_at and id, for the filter by seller.
   @@map("audit_log")
   @@schema("platform")
 }

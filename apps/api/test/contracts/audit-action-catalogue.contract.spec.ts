@@ -17,6 +17,11 @@ import {
   AuditActionCatalogue,
   compareAuditCatalogueWithSnapshot,
 } from '../../src/platform/audit/audit-action-catalogue';
+import { AuditTargetNames } from '../../src/platform/audit/audit-target-names';
+import {
+  auditValueKeyOf,
+  hasGuardedValue,
+} from '../../src/modules/security/domain/audit-log-fields';
 import { AUDIT_WRITER } from '../../src/platform/audit/audit-writer';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
 import { testAppConfig } from '../support/test-config';
@@ -398,6 +403,35 @@ describe('audit action catalogue of the booted application (PA 3.2)', () => {
 
   afterAll(async () => {
     for (const graph of graphs.values()) await graph.close();
+  });
+
+  // The admin Activity page (PA 10, D3): an amount, a rate, points or a postcode is shown with the
+  // key of the module that wrote it. These have none, and stay closed to everybody on purpose.
+  it('has a key for every action with a guarded value, or keeps it closed on purpose', () => {
+    const catalogue = graphs.get('api')!.get(AuditActionCatalogue);
+    const closed = catalogue
+      .snapshot()
+      .map(({ action }) => action)
+      .filter((action) => hasGuardedValue(catalogue.get(action)))
+      .filter((action) => auditValueKeyOf(action) === null);
+    expect(closed).toEqual([
+      // The admin page of the join codes is paused with the agents hub.
+      'agents.join-code.issued',
+      // The plan page has no key of its own for the AI budget of a plan.
+      'memberships.override.granted',
+      'memberships.plan-entitlement.changed',
+      // A seller's own sales goal: no admin page shows it.
+      'reporting.seller-goal.changed',
+    ]);
+  });
+
+  it('names shops, orders and the team only: a buyer has no namer (PA 10, D4)', () => {
+    expect(graphs.get('api')!.get(AuditTargetNames).targetTypes).toEqual([
+      'identity.account',
+      'ordering.order',
+      'ordering.seller-order',
+      'sellers.seller',
+    ]);
   });
 
   it('matches the checked-in snapshot of every action and its shape', () => {

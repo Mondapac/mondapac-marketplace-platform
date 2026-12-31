@@ -27,6 +27,8 @@ export const SUBJECT_LIMIT_WINDOWS = Object.freeze({
   // The samples of a campaign email an admin sends themselves (marketing PR 5.3), per account. The tests of
   // email texts (SubjectMailTestLimit) are counted in it too, and rely on the hour.
   'campaign-email-sample': 3600,
+  // The records of the audit log one admin opens, per Market and account (platform-audit.md 10).
+  'admin-audit-entry': 3600,
 } as const);
 export type SubjectLimitClass = keyof typeof SUBJECT_LIMIT_WINDOWS;
 
