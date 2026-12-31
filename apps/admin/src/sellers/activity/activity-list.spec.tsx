@@ -100,9 +100,9 @@ describe('seller Activity tab', () => {
     mount();
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Sara Admin')).toBeTruthy();
-    expect(within(table).getByText('Commission rate set')).toBeTruthy();
+    expect(within(table).getByText("Changed a seller's commission")).toBeTruthy();
     expect(within(table).getByText('commission rate')).toBeTruthy();
-    expect(within(table).getByText('Seller access suspended')).toBeTruthy();
+    expect(within(table).getByText('Suspended a seller')).toBeTruthy();
     expect(within(table).getAllByText('System').length).toBeGreaterThan(0);
     const first = new URL(`http://x/${listUrls()[0]!}`).searchParams;
     expect(Object.fromEntries(first)).toEqual({

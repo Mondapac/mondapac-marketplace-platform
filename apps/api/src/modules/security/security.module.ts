@@ -69,6 +69,7 @@ import { ViewOnCall } from './application/use-cases/view-on-call.use-case';
 import { ViewSecurityAlert } from './application/use-cases/view-security-alert.use-case';
 import { ViewSecuritySummary } from './application/use-cases/view-security-summary.use-case';
 import { SECURITY_AUDIT_ACTIONS, SECURITY_PERMISSIONS } from './contracts';
+import { AUDIT_ACTION_LABELS } from './infrastructure/audit-action-labels';
 import { SubjectAuditEntryLimit } from './infrastructure/subject-audit-entry-limit';
 import { securityProviders } from './infrastructure/security-providers';
 import {
@@ -240,8 +241,7 @@ function auditLogUseCaseProvider<U>(
       useFactory: (counters: SubjectRateLimits): AuditEntryLimit =>
         new SubjectAuditEntryLimit(counters),
     },
-    // The readable names come with PR 1.2 of the audit log; until then the words of the code.
-    { provide: AUDIT_ACTION_TEXTS, useValue: {} satisfies AuditActionTexts },
+    { provide: AUDIT_ACTION_TEXTS, useValue: AUDIT_ACTION_LABELS satisfies AuditActionTexts },
     {
       provide: AuditLogDirectory,
       inject: [AuditActionCatalogue, AUDIT_ACTION_TEXTS],

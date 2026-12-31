@@ -238,7 +238,7 @@ describe.each(['AU', 'ZZ'])('the seller Activity list in market %s', (code) => {
     for await (const chunk of file.value.chunks) lines.push(String(chunk));
     const text = lines.join('');
     expect(text).toContain('When,Who,Action,Fields changed,Area,Row ID');
-    expect(text).toContain('Dana Admin,Commission rate set,rateBps,Money');
+    expect(text).toContain("Dana Admin,Changed a seller's commission,rateBps,Money");
     expect(recorded).toHaveLength(1);
     expect(recorded[0]).toMatchObject({ after: { format: 'csv', selection: 'ids', rowCount: 1 } });
   });
