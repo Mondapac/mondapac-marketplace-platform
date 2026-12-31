@@ -19,6 +19,7 @@ export type CloseFailure = ConnectFailure | { readonly code: 'balance-remaining'
 
 export interface AccountClosure {
   readonly closed: boolean;
+  /** Null once the account is closed: Stripe erases the metadata then. */
   readonly metadataMarketId: string | null;
   readonly metadataSellerId: string | null;
 }

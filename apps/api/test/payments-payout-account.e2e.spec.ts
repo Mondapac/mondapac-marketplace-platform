@@ -79,6 +79,9 @@ const row = (patch: object = {}) => ({
   payoutsPaused: true,
   lastReadAt: START,
   createdAt: START,
+  accountNumber: 1,
+  closedAt: null,
+  closable: true,
   ...patch,
 });
 

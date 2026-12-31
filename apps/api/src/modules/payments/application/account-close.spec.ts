@@ -46,9 +46,10 @@ describe.each(['AU', 'ZZ'] as const)('closing a payout account in market %s', (c
     h.connect.closureAnswer = ok(closure(false));
   });
 
-  const closure = (closed: boolean, sellerId: string = SELLER) => ({
+  /** As Stripe answers: the metadata of a closed account is gone. */
+  const closure = (closed: boolean, sellerId: string | null = closed ? null : SELLER) => ({
     closed,
-    metadataMarketId: code,
+    metadataMarketId: sellerId === null ? null : code,
     metadataSellerId: sellerId,
   });
   const actor = (population: 'seller' | 'admin', actingAs = false): CallContext =>

@@ -5256,7 +5256,7 @@
     "after": {
       "changeId": "id",
       "coolingOffUntil": "optional(instant)",
-      "kind": "enumOf(initial|added|updated|removed|closed)"
+      "kind": "enumOf(initial|added|updated|removed|closed|replaced)"
     }
   },
   {

@@ -321,21 +321,21 @@ describe('StripeConnectGateway', () => {
     const v2 = {
       id: 'acct_test_a1',
       object: 'v2.core.account',
-      closed: true,
+      closed: false,
       contact_email: 'should-not-be-kept@example.test',
       metadata: { market_id: 'AU', seller_id: 'seller-1' },
     };
     expect(await reading(200, v2)).toEqual({
       ok: true,
-      value: { closed: true, metadataMarketId: 'AU', metadataSellerId: 'seller-1' },
+      value: { closed: false, metadataMarketId: 'AU', metadataSellerId: 'seller-1' },
     });
     expect(calls[0]?.url).toBe('https://api.stripe.com/v2/core/accounts/acct_test_a1');
     expect(calls[0]?.init.method).toBe('GET');
     expect(calls[0]?.init.headers).toMatchObject({ 'Stripe-Version': STRIPE_V2_VERSION });
-    // Without metadata the caller sees that it is nobody's.
-    expect(await reading(200, { ...v2, closed: false, metadata: null })).toEqual({
+    // Stripe erases the metadata when an account is closed.
+    expect(await reading(200, { ...v2, closed: true, metadata: null })).toEqual({
       ok: true,
-      value: { closed: false, metadataMarketId: null, metadataSellerId: null },
+      value: { closed: true, metadataMarketId: null, metadataSellerId: null },
     });
     // Another account, another object or no word about `closed` is no answer.
     for (const body of [

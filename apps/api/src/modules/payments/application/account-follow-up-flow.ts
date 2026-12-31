@@ -18,6 +18,7 @@ import {
   type ConnectedAccountDetail,
 } from './admin-account-flow';
 import type { PaymentsDependencies } from './payments-dependencies';
+import type { AccountClosure } from './ports/connect-gateway';
 import type { FollowUpAction, FollowUpLimits } from './ports/follow-up-limits';
 import type { PayoutAccountReminderStore } from './ports/payout-account-reminder-store';
 import type { SellerStanding } from './ports/seller-standing';
@@ -186,7 +187,22 @@ export async function checkConnectedAccount(
   return kept.stored ? answer('checked', kept.bankCompared) : answer('recent', null);
 }
 
-/** Whether Stripe says, of this seller's own account, that it is closed. Anything less is no proof. */
+/**
+ * Whether Stripe's own word is that this seller's account is closed. Stripe erases the metadata of an
+ * account when it closes it (tried in test mode, 2026-12-31), so none is no contradiction: the id comes
+ * from our own record, and Stripe refuses the read of an account that was never on this platform.
+ * Metadata that names another seller or Market is one.
+ */
+export const provesClosed = (
+  closure: AccountClosure,
+  market: MarketContext,
+  sellerId: string,
+): boolean =>
+  closure.closed &&
+  (closure.metadataMarketId ?? market.marketId) === market.marketId &&
+  (closure.metadataSellerId ?? sellerId) === sellerId;
+
+/** Asks Stripe whether the account is closed ({@link provesClosed}). Anything less is no proof. */
 export async function closedAtStripe(
   deps: PaymentsDependencies,
   context: CallContext,
@@ -194,12 +210,7 @@ export async function closedAtStripe(
   accountRef: string,
 ): Promise<boolean> {
   const closure = await deps.connect.closureOf(accountRef);
-  return (
-    closure.ok &&
-    closure.value.closed &&
-    closure.value.metadataMarketId === context.market.marketId &&
-    closure.value.metadataSellerId === sellerId
-  );
+  return closure.ok && provesClosed(closure.value, context.market, sellerId);
 }
 
 /**

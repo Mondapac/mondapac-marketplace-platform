@@ -385,8 +385,9 @@ This section wins over 3.4, 4.6 and data 3.7 where they differ.
 - **Closed at Stripe** is `closed_at` on `payments.connected_accounts`; the status is `rejected` too. An account that Stripe only rejected has no
   `closed_at` and cannot be replaced before an admin closes it.
 - **Proof.** Stripe no longer shows a closed account through its v1 API and answers the same as for an account it never knew. `GET /v2/core/accounts/{id}`
-  still answers with `closed: true` and our metadata. Only that counts, and only with this Market and this seller in the metadata. A refused v1
-  read alone proves nothing. The event `account.application.deauthorized` counts as closed when Stripe also refuses to show the account.
+  still answers with `closed: true`. Only that counts, for the account id on our own record: Stripe erases the metadata of an account when it
+  closes it (tried in test mode, 2026-12-31) and refuses the read of an account that was never on this platform. Metadata that names another
+  seller or Market is refused. A refused v1 read alone proves nothing. The event `account.application.deauthorized` counts as closed when Stripe also refuses to show the account.
 - **Close** (`payments.close-connected-account`): `payments.connected-account.view` and `.close`, and a two-step code for `<sellerId>:close`, spent before
   Stripe is asked for anything. Refused with `payments.connected-account.balance-remaining` while any balance in any currency is not zero, in
   our own read and by Stripe. After an unclear answer Stripe is asked again whether the account is closed. The change `closed`, the owner's

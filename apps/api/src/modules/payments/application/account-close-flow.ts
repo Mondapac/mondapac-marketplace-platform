@@ -4,7 +4,7 @@ import type { CallContext, Id, Result } from '@mondapac/shared-kernel';
 import { isPlatformAdminActor } from '../../../platform/authz';
 import { PAYMENTS_CONNECTED_ACCOUNT_CLOSE } from '../contracts/permissions';
 import { ConnectedAccountClosed } from '../domain/audit';
-import { closedAtStripe, keepClosing } from './account-follow-up-flow';
+import { closedAtStripe, keepClosing, provesClosed } from './account-follow-up-flow';
 import type { AdminReportDependencies, AdminReportFailure } from './account-report-flow';
 import {
   viewConnectedAccount,
@@ -115,13 +115,14 @@ async function closeAtStripe(
   };
   const now = await deps.connect.closureOf(accountRef);
   if (!now.ok) return failed('read', now.error.code);
+  // Closed by an earlier try that ended before it was stored, or closed in Stripe.
+  if (provesClosed(now.value, context.market, sellerId)) return ok(undefined);
   if (
     now.value.metadataMarketId !== context.market.marketId ||
     now.value.metadataSellerId !== sellerId
   ) {
     return failed('read', 'not-on-record');
   }
-  if (now.value.closed) return ok(undefined);
   const balance = await deps.connect.hasBalance(accountRef);
   if (!balance.ok) return failed('balance', balance.error.code);
   if (balance.value) return err({ code: 'payments.connected-account.balance-remaining' });
