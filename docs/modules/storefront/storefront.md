@@ -1310,7 +1310,8 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   saved filters (phase 2), custom-title translations (phase 2, needs a `showcase.` key prefix in
   languages), the buyer site (phases 3 and 4). Item ids are not checked against catalog here;
   the buyer read drops ids that are not live.
-- Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`): RRP price,
+- Future (register `docs/future-enhancements/items/FE-20261222-showcase-*.json`; the reason a live
+  showcase is hidden, in the Showcases list: `FE-20261231-showcases-list-health`): RRP price,
   sponsored showcases, rank windows under 24 hours, A/B tests and customer groups, the four-image
   card, seller showcases.
 - Buyer read (phase 1 PR 3): `StorefrontFacade.liveShowcases` (use case
@@ -1334,7 +1335,10 @@ showcase's live version. Migration `20261222050000_storefront_showcases`.
   else the built-in art; without `STOREFRONT_IMAGE_ORIGIN` a category picture is dropped and the built-in art shows); the name is always written. A category showcase in the home `categories` slot replaces
   the category strip (the strip is drawn only for a `category-circles` module). Subcategories of one category
   are titled with that category's name and link to it. A failed read shows one "didn't load" message. Layouts: carousel (row with
-  arrows, native scroll, Tab brings a card into view), grid (rows x 2/3/4/6 columns), ranked list (real ordered
+  arrows, native scroll, Tab brings a card into view; no scrollbar, and with a mouse the arrows show at
+  every width, `src/slider/arrow-row.tsx`, also for the category strip; `test/sideways-rows.spec.ts` keeps
+  every sideways row without a bar; a showcase has no margin of its own:
+  the parent's gap spaces it, 36px and 28px under 700px, also in a layout column), grid (rows x 2/3/4/6 columns), ranked list (real ordered
   list, three places a column for each row of the setting, 1/2/3 columns), deal band (side panel; one shared
   time only when every special ends at the same instant). Colours: ready presets or the checked custom colour
   as `--sc-bg` / `--sc-fg`; cards keep their own ink. Countdown only from the special's real end

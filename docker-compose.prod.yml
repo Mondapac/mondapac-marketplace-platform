@@ -351,6 +351,14 @@ services:
       APP_ROLE: worker
       # Its own login, which alone may write the seals of the audit log.
       DATABASE_URL: postgresql://mondapac_worker_login:${POSTGRES_WORKER_PASSWORD:?set in .env.production}@postgres:5432/mondapac
+      # The copy of the audit log outside the server (docs/security/runbooks/audit-anchor.md), off while
+      # unset. The keys stay with the worker: the API refuses to start with one of them.
+      AUDIT_ANCHOR_BUCKET:
+      AUDIT_ANCHOR_REGION:
+      AUDIT_ANCHOR_WRITE_ACCESS_KEY_ID:
+      AUDIT_ANCHOR_WRITE_SECRET_ACCESS_KEY:
+      AUDIT_ANCHOR_READ_ACCESS_KEY_ID:
+      AUDIT_ANCHOR_READ_SECRET_ACCESS_KEY:
     depends_on:
       api:
         condition: service_healthy

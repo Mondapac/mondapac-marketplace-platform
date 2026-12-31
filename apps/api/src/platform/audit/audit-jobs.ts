@@ -1,6 +1,9 @@
+import { Logger } from '@nestjs/common';
 import { Temporal } from '@mondapac/shared-kernel';
 import type { Clock } from '@mondapac/shared-kernel';
 import type { JobContext, JobDefinition } from '../scheduler/job-registry';
+import { AnchorStoreUnavailableError, type AnchorSink } from './anchor-sink';
+import { logAuditAlert } from './audit-alerts';
 import {
   FULL_VERIFY_EVERY,
   SEAL_JOB_EVERY,
@@ -37,9 +40,19 @@ export function auditSealJob(sealer: AuditSealer): JobDefinition {
  * and a full check when this process has not completed one for that Market in the last 24
  * hours, so the first run after the worker starts is full; a full run that did not complete
  * is not counted. Findings are alerts only.
+ *
+ * A full run that compared the chain with the whole outside copy and found nothing says so there
+ * ({@link AnchorSink.verified}). When that cannot be sent, the run is not counted either.
  */
-export function auditVerifyJob(verifier: AuditVerifier, clock: Clock): JobDefinition {
+export function auditVerifyJob(
+  verifier: AuditVerifier,
+  clock: Clock,
+  anchors: AnchorSink,
+): JobDefinition {
+  const logger = new Logger('AuditVerifier');
   const lastFull = new Map<string, Temporal.Instant>();
+  /** Markets whose full verification takes several runs, with a finding in an earlier one. */
+  const foundOnTheWay = new Set<string>();
   return {
     name: AUDIT_VERIFY_JOB,
     every: VERIFY_JOB_EVERY,
@@ -56,7 +69,31 @@ export function auditVerifyJob(verifier: AuditVerifier, clock: Clock): JobDefini
       const report = await verifier.verify(context, mode);
       // Only a completed full run counts: one that ran out of budget is retried full on the
       // next tick (Mohammad, round 2 C1).
-      if (mode === 'full' && report.complete) lastFull.set(marketId, started);
+      if (mode !== 'full') return;
+      const { outsideCopy, epoch, pinnedHead: chainSeq, findings } = report;
+      if (!report.complete) {
+        if (findings.length > 0) foundOnTheWay.add(marketId);
+        return;
+      }
+      if (outsideCopy === 'read' && findings.length === 0) {
+        // This run may have read only the rest of the copy. And a chain that is still empty gets
+        // its sign as soon as it has a head, not a day later.
+        if (foundOnTheWay.delete(marketId) || chainSeq === null) return;
+        try {
+          await anchors.verified({ marketId, epoch, chainSeq, at: clock.now() });
+        } catch (error) {
+          const reason = error instanceof AnchorStoreUnavailableError ? error.reason : 'Unknown';
+          logAuditAlert(
+            logger,
+            'audit.anchor.failed',
+            { marketId, epoch },
+            { anchor: 'verified', reason },
+          );
+          return;
+        }
+      }
+      foundOnTheWay.delete(marketId);
+      lastFull.set(marketId, started);
     },
   };
 }

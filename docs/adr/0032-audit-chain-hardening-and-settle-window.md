@@ -41,3 +41,4 @@ QC refuses the opening of the demo while a condition of 2 is missing, and refuse
 
 ## Progress of the set (a record, no new decision)
 - 2026-12-31, audit log PR 3.1: the worker-only database group and `transaction_timeout` (40 s) on the login roles are built. The measurement decision 3 asks for is done: setting it to 0 inside an open transaction cancels the running timer on PostgreSQL 17 (docs/design/data/platform.md 11.14). Since then the api and the worker have separate database logins, also on one host; point 5 of the amendment holds for the rest of it.
+- 2026-12-31, audit log PR 3.2: the outside anchor of decision 2 is built and off: the worker's store with its two credentials, the template of the bucket for an AWS account of its own, and the monitor outside the application (item d). The item is **not done** until the real bucket exists and the checks of docs/security/runbooks/audit-anchor.md 5 are ticked. The owner approves the price and the retention first.

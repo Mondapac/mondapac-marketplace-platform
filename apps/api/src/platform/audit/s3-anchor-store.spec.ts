@@ -12,7 +12,7 @@ import { TEST_MARKETS, testMarketId } from '../../../test/support/test-config';
 import { anchorKey, encodeAnchor, type AnchorKind } from './anchor-object';
 import type { ChainAnchor } from './anchor-sink';
 import { chainHashText } from './audit-hash';
-import { S3AnchorSink, S3AnchorSource } from './s3-anchor-store';
+import { S3AnchorSink, S3AnchorSource, type AnchorReadLimits } from './s3-anchor-store';
 
 // The S3 anchor store on an in-memory versioned bucket: which requests it sends and what it makes
 // of the answers. That a real server answers so is test/anchor/s3-anchor-store.anchor-spec.ts.
@@ -33,6 +33,8 @@ class Bucket {
   readonly refuses = new Map<string, S3ServiceException>();
   /** Keys whose content never ends. */
   readonly stalls = new Set<string>();
+  /** After this many reads no content ends any more. */
+  readsUntilStall = Infinity;
 
   add(key: string, body: string, written = NOW): void {
     this.versions.push({
@@ -94,7 +96,7 @@ class Bucket {
       this.gets.push(input.Key);
       const refused = this.refuses.get(input.Key);
       if (refused !== undefined) throw refused;
-      if (this.stalls.has(input.Key)) {
+      if (this.stalls.has(input.Key) || this.gets.length > this.readsUntilStall) {
         return { Body: { transformToString: () => new Promise<string>(() => undefined) } };
       }
       const found = this.versions.find((v) => v.key === input.Key && v.id === input.VersionId);
@@ -119,6 +121,12 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
     at: NOW,
     ...over,
   });
+  // Pages of two, so every reading below also proves the paging.
+  const sourceWith = (limits: Partial<AnchorReadLimits>) =>
+    new S3AnchorSource(new S3Client({ region: 'ap-southeast-2' }), BUCKET, new FixedClock(NOW), {
+      pageSize: 2,
+      ...limits,
+    });
   const store = (kind: AnchorKind, anchor: ChainAnchor) =>
     bucket.add(anchorKey(kind, anchor), encodeAnchor(kind, anchor), anchor.at);
 
@@ -127,7 +135,7 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
     bucket = new Bucket();
     bucket.serve(mock);
     const client = new S3Client({ region: 'ap-southeast-2' });
-    source = new S3AnchorSource(client, BUCKET, new FixedClock(NOW));
+    source = sourceWith({});
     sink = new S3AnchorSink(client, BUCKET, source);
   });
   afterAll(() => mock.restore());
@@ -144,6 +152,25 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
         ContentType: 'application/json',
         ChecksumAlgorithm: 'SHA256',
         IfNoneMatch: '*',
+      });
+    });
+
+    it('a clean full verification under its hour, once', async () => {
+      const chain = {
+        marketId,
+        epoch: 1,
+        chainSeq: 3n,
+        at: Temporal.Instant.from('2026-10-08T06:12:00Z'),
+      };
+      await sink.verified(chain);
+      await sink.verified({ ...chain, at: chain.at.add({ minutes: 9 }) });
+      expect(bucket.versions.map(({ key }) => key)).toEqual([
+        `audit-anchors/${marketId}/verified/2026-10-08T06`,
+      ]);
+      expect(JSON.parse(bucket.versions[0]!.body)).toMatchObject({
+        kind: 'verified',
+        marketId,
+        chainSeq: '3',
       });
     });
 
@@ -413,14 +440,8 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       for (const seq of [1n, 2n]) store('checkpoint', anchorAt(seq));
       store('heartbeat', anchorAt(2n));
       bucket.stalls.add(anchorKey('heartbeat', anchorAt(2n)));
-      const impatient = new S3AnchorSource(
-        new S3Client({ region: 'ap-southeast-2' }),
-        BUCKET,
-        new FixedClock(NOW),
-        20,
-      );
 
-      const reading = await impatient.anchors(marketId, 1, 'all');
+      const reading = await sourceWith({ requestMs: 20 }).anchors(marketId, 1, 'all');
 
       expect(reading.missing).toBe('TimeoutError');
       expect(reading.anchors.map((a) => a.chainSeq)).toEqual([1n, 2n]);
@@ -433,6 +454,66 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       await source.anchors(marketId, 1, 'all');
       expect(bucket.gets[0]).toBe(anchorKey('checkpoint', anchorAt(60n)));
       expect(bucket.gets).toHaveLength(60);
+    });
+
+    describe('beside a flood of planted objects', () => {
+      it('reads the recent heartbeats by their exact keys and says that it stopped at the cap', async () => {
+        store('heartbeat', anchorAt(5n));
+        for (let seq = 5n; seq <= 40n; seq += 1n) {
+          bucket.add(anchorKey('checkpoint', anchorAt(seq)), 'junk');
+        }
+        for (let index = 0; index < 50; index += 1) {
+          bucket.add(`audit-anchors/${code}/heartbeat/2026-10-07x${index}`, 'junk');
+        }
+
+        const reading = await sourceWith({ recentVersions: 6 }).anchors(marketId, 1, 'recent');
+
+        expect(reading.missing).toBe('TooManyRecentAnchors');
+        expect(reading.anchors[0]).toEqual({ chainSeq: 5n, versions: [hashOf(5)], damaged: true });
+        expect(bucket.gets).toHaveLength(7);
+      });
+
+      it('goes on where the last full reading stopped, and is complete at the end of the round', async () => {
+        store('heartbeat', anchorAt(12n));
+        for (let seq = 1n; seq <= 12n; seq += 1n) store('checkpoint', anchorAt(seq));
+        const slow = sourceWith({ readMs: 50 });
+        const seen = new Set<bigint | null>();
+        // The heartbeat, the checkpoint beside it and two pages more; then the time ends.
+        bucket.readsUntilStall = 6;
+        const first = await slow.anchors(marketId, 1, 'all');
+        expect(first.missing).toBe('ReadingContinues');
+        for (const anchor of first.anchors) seen.add(anchor.chainSeq);
+        expect(seen).toEqual(new Set([1n, 2n, 3n, 4n, 12n]));
+
+        bucket.readsUntilStall = Infinity;
+        bucket.gets.length = 0;
+        const second = await slow.anchors(marketId, 1, 'all');
+
+        expect(second.missing).toBeNull();
+        for (const anchor of second.anchors) seen.add(anchor.chainSeq);
+        expect(seen.size).toBe(12);
+        expect(bucket.gets).not.toContain(anchorKey('checkpoint', anchorAt(1n)));
+
+        // The next round starts at the first anchor again.
+        const third = await slow.anchors(marketId, 1, 'all');
+        expect(third.anchors).toHaveLength(12);
+      });
+
+      it('does not call a round complete when an earlier part of it had a gap', async () => {
+        for (let seq = 1n; seq <= 12n; seq += 1n) store('checkpoint', anchorAt(seq));
+        const failing = anchorKey('checkpoint', anchorAt(2n));
+        bucket.refuses.set(failing, refusal('SlowDown', 503));
+        const slow = sourceWith({ readMs: 50, recentVersions: 2 });
+        bucket.readsUntilStall = 6;
+        await slow.anchors(marketId, 1, 'all');
+
+        bucket.readsUntilStall = Infinity;
+        bucket.refuses.clear();
+        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({
+          missing: 'SlowDown',
+        });
+        await expect(slow.anchors(marketId, 1, 'all')).resolves.toMatchObject({ missing: null });
+      });
     });
 
     it('names a listing that was cut short', async () => {

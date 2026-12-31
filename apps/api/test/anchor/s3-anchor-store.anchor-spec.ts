@@ -161,7 +161,6 @@ describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code
     const large = new S3AnchorSink(writer, LARGE_BUCKET, sourceOf(LARGE_BUCKET));
     const at = (seq: bigint) => anchorAt(seq, { chainHash: hashOf(1) });
     await large.heartbeat(at(500n));
-    // S3 lists 1 000 versions a page.
     const seqs = Array.from({ length: 1100 }, (_, index) => BigInt(index + 499));
     for (let index = 0; index < seqs.length; index += 50) {
       await Promise.all(seqs.slice(index, index + 50).map((seq) => large.checkpoint(at(seq))));
