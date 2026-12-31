@@ -67,8 +67,10 @@ You can take records out as a CSV or XLSX file, for example for an accountant or
 4. Enter the code from your authenticator app.
 
 - **What is in the file:** the columns you see, the values from before and after, whether a two-step code was given, and the IDs.
+- **Before** and **After** use the names of the log. For example, `rateBps: 1200` is a rate of 12%. Money is written as an amount, such as `20.00 AUD`.
 - **Times** are in UTC, so a file reads the same everywhere.
 - **Values your role can't see** stay out here too. The cell says so.
+- **On** can be empty when a name was not available. The record ID is always there.
 - **Limits:** up to 200 records that you select one by one, or up to 10,000 records that match the filters. If more match, you get no file. Choose a shorter time and export in parts.
 
 Every export is recorded with your name, the format and the number of records.

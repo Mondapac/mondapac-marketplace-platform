@@ -18952,7 +18952,7 @@
       },
       "security": {
         "audit-log": {
-          "export": "export records of the audit log"
+          "export": "export records from the audit log"
         }
       },
       "memberships": {
@@ -34013,7 +34013,7 @@
     "export": {
       "title": "Export {count, plural, one {# record} other {# records}}",
       "title-all": "Export all matching records",
-      "body": "The file has the columns shown, and what your role may see of the values before and after. One file holds up to 10,000 records. The export asks for your two-step code and is recorded.",
+      "body": "The file has the columns shown, plus IDs, whether a two-step code was given, and the values before and after that your role may see. One file holds up to 10,000 records. The export asks for your two-step code and is recorded.",
       "done": "{count, plural, one {Exported # record.} other {Exported # records.}}",
       "error": {
         "too-large": "Too many records to export: one file holds up to {max, number}. Choose a shorter time, add a filter or select fewer records.",

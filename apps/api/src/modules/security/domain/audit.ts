@@ -104,6 +104,8 @@ export const AuditLogExported = defineAuditAction({
     format: auditField.enumOf(['csv', 'xlsx']),
     rowCount: auditField.integer(),
     selection: auditField.enumOf(['rows', 'filter']),
+    stepUpSessionId: auditField.id(),
+    stepUpVerifiedAt: auditField.instant(),
   },
 });
 

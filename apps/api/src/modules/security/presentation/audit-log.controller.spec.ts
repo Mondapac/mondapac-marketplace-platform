@@ -1,3 +1,4 @@
+import { PassThrough } from 'node:stream';
 import { HttpException, Logger } from '@nestjs/common';
 import type { Request, Response } from 'express';
 import { testCallContext, testMarketContext } from '@mondapac/shared-kernel/testing';
@@ -136,6 +137,39 @@ describe('audit log routes', () => {
     expect(failure.status).toBe(status);
     expect(failure.body).toMatchObject({ code: error.code, ...(details && { details }) });
     expect(headers['Cache-Control']).toBe('no-store');
+  });
+
+  it.each([[false], [true]])('sends the file as an attachment (broken off: %s)', async (breaks) => {
+    async function* chunks() {
+      yield await Promise.resolve('When\r\n');
+      if (breaks) throw new Error('names unavailable');
+    }
+    const value = {
+      filename: 'activity-2026-12-20.csv',
+      contentType: 'text/csv',
+      chunks: chunks(),
+    };
+    const { controller, headers } = controllerWith({
+      file: { execute: jest.fn().mockResolvedValue({ ok: true, value }) },
+    });
+    const response = Object.assign(new PassThrough(), {
+      setHeader: (name: string, text: string) => (headers[name] = text),
+      status: jest.fn(),
+    });
+    let sent = '';
+    response.on('data', (chunk: Buffer) => (sent += chunk.toString()));
+    const closed = new Promise((resolve) => response.once('close', resolve));
+    await controller.download(context, request, response as unknown as Response, {});
+    await closed;
+    expect(headers).toMatchObject({
+      'Cache-Control': 'no-store',
+      'Content-Type': 'text/csv',
+      'Content-Disposition': 'attachment; filename="activity-2026-12-20.csv"',
+      'X-Content-Type-Options': 'nosniff',
+    });
+    // A file that broke off never ends as if it were whole.
+    expect(response.writableFinished).toBe(!breaks);
+    if (!breaks) expect(sent).toBe('When\r\n');
   });
 
   it('takes a closed body: another key never reaches the use case', async () => {

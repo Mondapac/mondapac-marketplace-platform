@@ -6622,7 +6622,9 @@
     "after": {
       "format": "enumOf(csv|xlsx)",
       "rowCount": "integer",
-      "selection": "enumOf(rows|filter)"
+      "selection": "enumOf(rows|filter)",
+      "stepUpSessionId": "id",
+      "stepUpVerifiedAt": "instant"
     }
   },
   {

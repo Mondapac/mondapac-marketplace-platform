@@ -37,7 +37,10 @@ export function exportBody(
   paging: ListPagingMode,
 ): { readonly format: ExportFormat } & Readonly<Record<string, unknown>> {
   const shown = { format, ...(columns.length === 0 ? {} : { columns: columns.join(',') }) };
-  if (selection.kind === 'ids') return { ...shown, ids: selection.ids };
+  if (selection.kind === 'ids') {
+    const { ids, direction } = selection;
+    return { ...shown, ids, ...(direction === undefined ? {} : { direction }) };
+  }
   const dates: PagedDateRanges = {
     fields: [WHEN],
     resolve: (when) => whenRange(when, zone, new Date()),
