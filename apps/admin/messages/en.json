@@ -34143,7 +34143,7 @@
         },
         "help": {
           "findings": "{count, plural, one {# finding is open.} other {# findings are open.}}",
-          "never": "No full check has finished yet. One runs every day. If this stays for more than a day, tell your technical team.",
+          "never": "No full check has finished yet, or none since the copy outside the server was set up. One runs every day. If this stays for more than a day, tell your technical team.",
           "overdue": "A quick check runs every hour and a full check every day. The last one is too old, so nobody knows how the log is now. Ask your technical team to look at the worker on the server.",
           "unfinished": "The newest check ended before it was through. It says nothing about the records it did not reach. The next one runs within the hour.",
           "cleared": "The last check found a problem, but it is no longer open. The next check runs within the hour and looks again.",

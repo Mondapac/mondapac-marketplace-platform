@@ -246,8 +246,8 @@ export function AlertDetailView({
           <div>
             <LinkButton
               variant="secondary"
-              // What the sealer reports itself belongs to no check.
-              href={`/security/integrity${alert.rule === 'audit-sealing-stopped' ? '' : '?view=problems'}`}
+              // Some findings are the sealer's: they belong to no check.
+              href={`/security/integrity${alert.rule === 'audit-chain-tampering' ? '?view=problems' : ''}`}
             >
               {t('integrity')}
             </LinkButton>

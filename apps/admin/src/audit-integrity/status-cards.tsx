@@ -160,7 +160,7 @@ export function StatusCards({
                 {status.overdue ? (
                   <p className="text-sm text-fg-muted">{t('check.help.overdue')}</p>
                 ) : null}
-                {s1 + s2 === 0 ? <div>{problems}</div> : null}
+                {s1 + s2 === 0 ? firstSteps : null}
               </>
             ) : null
           }

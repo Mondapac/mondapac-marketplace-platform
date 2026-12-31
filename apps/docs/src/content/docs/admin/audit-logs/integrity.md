@@ -86,7 +86,7 @@ Nadia gets an alert: "The audit log may have been changed". She selects **Open I
 | What you see | Why | What to do |
 | --- | --- | --- |
 | **The audit log may have been changed** | A check found a critical problem | Call your technical team now. Leave the server as it is |
-| **No full check yet** | No full check has finished yet. One runs every day | If it stays for more than a day, tell your technical team |
+| **No full check yet** | No full check has finished yet, or none since the copy outside the server was set up. One runs every day | If it stays for more than a day, tell your technical team |
 | **Problem no longer found** | The last check found a problem that is not open any more | Wait for the next check. It runs within the hour |
 | **Check overdue** | No check finished in time. The worker on the server may be down | Ask your technical team to look at the worker |
 | **Behind** or **Stopped** on **Sealing** | New records don't get their seal | Ask your technical team to look today |
