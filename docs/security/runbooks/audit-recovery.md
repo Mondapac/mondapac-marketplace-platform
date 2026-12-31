@@ -34,7 +34,7 @@ stays open until the copy is set up, and after a restore no epoch is needed.
 
 ## 2. After a break
 
-1. Stop the worker **and the API**: `dc stop worker api`. The site is away until step 4. A row that somebody adds with an old
+1. Stop the worker **and the API**: `dc stop worker api`. The site is away until step 6. A row that somebody adds with an old
    date during the recovery would get a normal seal. The alarm outside rings after a day; that is right.
 2. Save the evidence before you change anything. Write down each row and position it names:
 
@@ -47,7 +47,9 @@ stays open until the copy is set up, and after a restore no epoch is needed.
    the worker into the incident folder.
 3. Find and close the way in. Replace the passwords of the database logins when one was used
    ([leaked-secret.md](leaked-secret.md)). Whoever had the worker had the write key of the bucket too: list what lies there with a date
-   in the time of the break-in, then replace both keys ([audit-anchor.md](audit-anchor.md) 8).
+   in the time of the break-in, then replace both keys ([audit-anchor.md](audit-anchor.md) 8), but
+   **do not start the worker** as that section says: it stays stopped until step 6. A new bucket, if you need one, comes after
+   section 4: an empty one vouches for nothing, and the command would refuse.
 4. Open the epoch:
 
    ```bash
@@ -68,7 +70,16 @@ stays open until the copy is set up, and after a restore no epoch is needed.
 
    Also look for rows of that time without any seal. Write each difference into the incident log: after this, nothing in the
    platform names it again.
-6. `dc up -d --no-build api`, then go on with section 4.
+6. The answer of step 4 said `opened-not-copied`? Section 4, step 1 first. Then start the worker **alone**, before the API:
+
+   ```bash
+   dc up -d --no-build --no-deps worker
+   dc run --rm operator node dist/audit-verify.js --market AU
+   ```
+
+   Repeat the second command every two minutes until `pinnedHead` is the same twice and the log of the worker has no new
+   `audit.seal.lagging`: every row now has its seal, and a row with an old date that comes later is found. Only then
+   `dc up -d --no-build api`, and go on with section 4, step 3.
 
 ## 3. After a restore
 
@@ -128,7 +139,7 @@ from then on every check finds a mismatch.
 | `nothing-found` | The check is clean, there is nothing to recover from | Nothing. Only `restore` and `operator-error` open one all the same |
 | `no-anchored-seal` | No seal is both intact and in the copy | Nothing vouches for this chain. Ask Hassan and Ali; do not go on alone |
 | `backup-mismatch` | At the position of `--backup-head` the database holds another seal | Wrong Market or a typing error? If not, the restored database is not the one of the backup: S1 |
-| `no-free-number` | Somebody planted many epoch numbers, in the copy or in the database | S1. In the copy: new bucket, [audit-anchor.md](audit-anchor.md) 8. In the database: restore from before it |
+| `no-free-number` | Somebody planted many epoch numbers, in the copy or in the database | S1. More than 100 numbers in a row are taken in the copy, and nothing can delete them. Replace the write key, then ask Ali for a release with a higher `MAX_NUMBERS_READ`. No new bucket: it is empty, so nothing would vouch for the chain |
 | `chain-changed` | The chain moved during the command | Is the worker stopped? Run it again |
 
 ## 6. A forged epoch row

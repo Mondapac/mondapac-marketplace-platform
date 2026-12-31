@@ -487,6 +487,56 @@ describe.each(TEST_MARKETS)('AuditRecovery (PA 9.1) for market %s', (code) => {
     await expect(s.open('foreign-seal')).resolves.toMatchObject({ ok: true, value: { epoch: 8 } });
   });
 
+  it('is not stopped by a row of planted numbers, nor by a flood outside', async () => {
+    const s = await setUp();
+    for (let epoch = 1001; epoch <= 1150; epoch += 1) {
+      await s.store.insertCheckpoint(market, {
+        ...{ epoch, chainSeq: 1n, chainHash: Buffer.alloc(32, 7), hashVersion: 1 },
+        createdAt: s.clock.now(),
+      });
+    }
+    const read = s.anchor.anchors.bind(s.anchor);
+    let missing = 'TooManyRecentAnchors';
+    jest
+      .spyOn(s.anchor, 'anchors')
+      .mockImplementation((marketId, epoch, scope) =>
+        epoch.number === 1151
+          ? Promise.resolve({ anchors: [], missing })
+          : read(marketId, epoch, scope),
+      );
+    s.anchor.genesisTexts.set(`${code}/1152`, ['planted']);
+    await expect(s.open('foreign-seal')).resolves.toMatchObject({
+      ok: true,
+      value: { epoch: 1153 },
+    });
+    // A copy that does not answer is no proof that a number is taken.
+    const again = await setUp();
+    missing = 'TimeoutError';
+    const readAgain = again.anchor.anchors.bind(again.anchor);
+    jest
+      .spyOn(again.anchor, 'anchors')
+      .mockImplementation((marketId, epoch, scope) =>
+        epoch.number === 2
+          ? Promise.resolve({ anchors: [], missing })
+          : readAgain(marketId, epoch, scope),
+      );
+    await expect(again.open('restore')).resolves.toEqual({ ok: false, error: 'check-incomplete' });
+  });
+
+  it('never calls position 0 disputed: the database refuses such an epoch', async () => {
+    const s = await setUp();
+    const read = s.anchor.anchors.bind(s.anchor);
+    jest.spyOn(s.anchor, 'anchors').mockImplementation(async (marketId, epoch, scope) => {
+      const reading = await read(marketId, epoch, scope);
+      const planted = { chainSeq: 0n, versions: [], damaged: true };
+      return epoch.number === 1 ? { ...reading, anchors: [planted, ...reading.anchors] } : reading;
+    });
+    await expect(s.open('broken-link')).resolves.toMatchObject({
+      ok: true,
+      value: { disputedFrom: null },
+    });
+  });
+
   it('changes nothing when another operator was faster', async () => {
     const s = await setUp();
     jest.spyOn(s.store, 'insertEpoch').mockResolvedValue(false);

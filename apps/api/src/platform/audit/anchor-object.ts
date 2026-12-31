@@ -94,8 +94,8 @@ export function positionOfKey(key: string): bigint | null {
   const digits = /^audit-anchors\/[^/]+\/\d+\/(\d{19})$/.exec(key)?.[1];
   if (digits === undefined) return null;
   const seq = BigInt(digits);
-  // 19 digits can pass what a bigint column holds: such a key names no position.
-  return seq > MAX_SEQ ? null : seq;
+  // Positions begin at 1, and 19 digits can pass what a bigint column holds: such a key names none.
+  return seq < 1n || seq > MAX_SEQ ? null : seq;
 }
 
 /** The date a heartbeat key names; null for any other key. */

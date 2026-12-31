@@ -379,6 +379,8 @@ describe.each(TEST_MARKETS)('S3 anchor store for market %s', (code) => {
       bucket.markers.push(anchorKey('checkpoint', anchorAt(3n)));
       const large = `audit-anchors/${code}/1/note`;
       bucket.add(large, 'x'.repeat(2000));
+      // Positions begin at 1: a key that names 0 is a stray one, not a position.
+      bucket.add(`audit-anchors/${code}/1/${'0'.repeat(19)}`, 'junk');
 
       await expect(
         undated(source.anchors(marketId, { number: 1, newest: 1 }, 'all')),

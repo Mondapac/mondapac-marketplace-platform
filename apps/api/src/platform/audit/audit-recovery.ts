@@ -27,8 +27,8 @@ import type { AuditWriter } from './audit-writer';
  * years of anchors are about 65,000 objects, read well within this.
  */
 const MAX_READINGS = 60;
-/** Epoch numbers tried when something already lies under one. */
-const MAX_NUMBERS_TRIED = 20;
+/** Epoch numbers of which the outside copy is read; one used here or listed there costs no reading. */
+const MAX_NUMBERS_READ = 100;
 
 /** Why no epoch was opened. Nothing was changed. */
 export type EpochRefusal =
@@ -146,7 +146,7 @@ export class AuditRecovery {
     )) {
       const known = await this.newestAnchor(source, market, number);
       if (known === null) return err('check-incomplete');
-      if (known > 0n) lost.push({ epoch: number, heldTo: 0n, knownTo: known });
+      if (known.newest > 0n) lost.push({ epoch: number, heldTo: 0n, knownTo: known.newest });
     }
     if (lost.length > 0 && reason !== 'restore' && reason !== 'rows-lost')
       return err('outside-is-ahead');
@@ -231,6 +231,8 @@ export class AuditRecovery {
       const report = await this.verifier.verify(context, 'full');
       for (const seal of report.proven) proven.set(seal.chainSeq, seal);
       for (const anchor of report.anchorsHeld) {
+        // Positions begin at 1; the table refuses an epoch that is disputed from 0.
+        if (anchor.chainSeq < 1n) continue;
         held.set(anchor.chainSeq, together(held.get(anchor.chainSeq), anchor));
       }
       if (report.newestAnchor !== null && report.newestAnchor > (newestAnchor ?? 0n)) {
@@ -272,23 +274,29 @@ export class AuditRecovery {
     return null;
   }
 
-  /** The highest position anchored under `epoch`, 0 without one; null when it cannot be read. */
+  /**
+   * The highest position anchored under `epoch`, 0 without one, and whether anything lies there at
+   * all; null when it cannot be read. More than one reading takes is an answer too: otherwise who
+   * floods the next epoch's prefix stops every recovery.
+   */
   private async newestAnchor(
     source: AnchorSource,
     market: MarketContext,
     epoch: number,
-  ): Promise<bigint | null> {
+  ): Promise<{ readonly newest: bigint; readonly used: boolean } | null> {
     try {
       const reading = await source.anchors(
         market.marketId,
         { number: epoch, newest: epoch },
         'recent',
       );
-      if (reading.missing !== null) return null;
-      return reading.anchors.reduce(
-        (newest, { chainSeq }) => (chainSeq !== null && chainSeq > newest ? chainSeq : newest),
+      const flooded = reading.missing === 'TooManyRecentAnchors';
+      if (reading.missing !== null && !flooded) return null;
+      const newest = reading.anchors.reduce(
+        (highest, { chainSeq }) => (chainSeq !== null && chainSeq > highest ? chainSeq : highest),
         0n,
       );
+      return { newest, used: flooded || newest > 0n };
     } catch {
       return null;
     }
@@ -326,7 +334,8 @@ export class AuditRecovery {
    * A number above every one that was ever used, here or outside: after a restore the outside copy
    * holds epochs this database never had. The worker can plant seals and checkpoints under any
    * number, and its key objects outside: what lies out of reach is not believed, and a number under
-   * which anything lies is never taken.
+   * which anything lies is never taken. Passing one used here costs a single indexed read, so there is
+   * no limit on those: a limit would be a number of planted rows that stops every recovery.
    */
   private async freeNumber(
     source: AnchorSource,
@@ -339,11 +348,12 @@ export class AuditRecovery {
     const reach = current + EPOCH_REACH;
     const outside = openedOutside.filter((epoch) => epoch <= reach);
     const highest = Math.max(current, await usedBelow(reach + 1), ...outside);
-    for (let number = highest + 1; number <= highest + MAX_NUMBERS_TRIED; number += 1) {
+    for (let number = highest + 1, read = 0; read < MAX_NUMBERS_READ; number += 1) {
       if (openedOutside.includes(number) || (await usedBelow(number + 1)) === number) continue;
       const anchored = await this.newestAnchor(source, market, number);
       if (anchored === null) return err('check-incomplete');
-      if (anchored === 0n) return ok(number);
+      if (!anchored.used) return ok(number);
+      read += 1;
     }
     return err('no-free-number');
   }
