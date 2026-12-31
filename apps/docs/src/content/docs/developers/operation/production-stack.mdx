@@ -155,6 +155,8 @@ The file is kept small. Before a setup serves real people, add:
   along: `docs/security/runbooks/subject-keys-kms.md`, "A prepared database"
 - <i class="i-file"></i> the backups: they are built, in a file of their own, and off until a
   command names it ([Backup and recovery](/developers/operation/backup/))
+- <i class="i-shield-check"></i> the copy of the audit log outside the server: built, and off until
+  its bucket exists ([Outside copy of the audit log](/developers/operation/audit-copy/))
 - <i class="i-lock"></i> a firewall of the provider that lets in only the ports 80 and 443
 - <i class="i-image"></i> the `photo-worker`, if the photo studio is used
 
