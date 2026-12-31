@@ -23,11 +23,18 @@ Status: Accepted (31 December 2026)
 
 ## Consequences
 
-- It has no version, so it is not rotated. A new value is safe but not free: unsubscribe links in sent mails stop
-  working, the counters and open email codes start again, and an old business or certificate number is no longer
-  recognised as a repeat until it is saved again. After a leak that is the right price.
+- It has no version, so it is not rotated. A new value is safe but not free:
+  - links in mails already sent stop working: unsubscribe, "stop reminders" of an unfinished application, and
+    confirming or leaving the waiting list of an area. These are ways to say no, so after a change somebody must
+    take such requests by hand until the old mails no longer matter;
+  - lookup indexes no longer match: a business number, a certificate number, an uploaded certificate file or an
+    address on a waiting list that is already known is not recognised as a repeat until it is saved again;
+  - work with a code in between starts again (email codes, seller sign-up, authenticator set-up, confirming a
+    credit), as do the counters of attempts, and the random draw of offers and foods to check changes.
+  After a leak that is the right price.
 - The same goes for a prepared database (ADR-0083): the numbers of its sample sellers were indexed with the
   stand-in, so the server does not recognise them as repeats. They are samples.
+- The published `dev-only-` example values of the other keys are refused in production too.
 - Secrets that already have their own versioned variable keep it (payments, mail blocks, agents, email marks,
   code pepper).
 

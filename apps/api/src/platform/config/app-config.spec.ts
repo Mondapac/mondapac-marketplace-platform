@@ -1347,6 +1347,29 @@ describe('loadAppConfig', () => {
     );
   });
 
+  it.each([
+    'PAYMENTS_EXTERNAL_ACCOUNT_HMAC_KEY_K1',
+    'AGENTS_HMAC_KEY_K1',
+    'IDENTITY_EMAIL_MARK_HMAC_KEY_K2',
+    'PROMOTIONS_CODE_PEPPER',
+    'ASSISTANT_PREVIEW_TOKEN_KEY',
+  ])('refuses the published example value of %s in production, without repeating it', (name) => {
+    const production = {
+      HOSTED_MARKETS: 'AU',
+      NODE_ENV: 'production',
+      CLAMD_HOST: 'clamav',
+      STACK_SECRET,
+      ...PRODUCTION_REDIS,
+    };
+    const example = 'dev-only-replace-me-0123456789abcdef';
+    const refused = () => loadAppConfig({ ...production, [name]: example });
+    expect(refused).toThrow(`${name}: a dev-only placeholder is refused`);
+    expect(refused).not.toThrow(example);
+    expect(() =>
+      loadAppConfig({ ...production, [name]: example.replace('dev-', 'our-') }),
+    ).not.toThrow();
+  });
+
   it('requires the virus scanner in production, so no certificate file is stored unscanned', () => {
     expect(() => loadAppConfig({ HOSTED_MARKETS: 'AU', NODE_ENV: 'production' })).toThrow(
       'CLAMD_HOST',

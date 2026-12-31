@@ -1,4 +1,3 @@
-import { deliveredWithoutInbox } from '../../../../platform/events/event-delivery';
 import {
   subscription,
   type RegisteredSubscription,
@@ -16,7 +15,7 @@ export const FOOD_VERIFICATION_INTAKE = 'catalog.food-verification-intake';
  * Catalog's own subscriptions to `catalog.product-revision-published.v1` (diet and allergen DA2):
  * the Diet review intake and (part 4) the "last verified" date. Entry adapters only: the product
  * id and the Market's system-actor context go to one `system` use case each, which reads the
- * product's current published revision. A refusal throws, so
+ * product's current published revision, so a repeat ends the same and no inbox row is kept. A refusal throws, so
  * the delivery is retried and, after its last attempt, dead-lettered with an alert.
  */
 export function dietReviewSubscriptions(
@@ -27,24 +26,23 @@ export function dietReviewSubscriptions(
     subscription({
       name: DIET_REVIEW_INTAKE,
       event: ProductRevisionPublished,
-      handle: async (event, delivery, context) => {
+      inbox: 'none',
+      handle: async (event, _delivery, context) => {
         const result = await intake.execute(context, { productId: event.payload.productId });
         if (!result.ok) throw new Error(`${DIET_REVIEW_INTAKE} refused: ${result.error.code}`);
-        // Both use cases may run again for one event with the same end, so none keeps an inbox row.
-        deliveredWithoutInbox(delivery);
       },
     }),
     subscription({
       name: FOOD_VERIFICATION_INTAKE,
       event: ProductRevisionPublished,
-      handle: async (event, delivery, context) => {
+      inbox: 'none',
+      handle: async (event, _delivery, context) => {
         const result = await verification.execute(context, {
           productId: event.payload.productId,
         });
         if (!result.ok) {
           throw new Error(`${FOOD_VERIFICATION_INTAKE} refused: ${result.error.code}`);
         }
-        deliveredWithoutInbox(delivery);
       },
     }),
   ];

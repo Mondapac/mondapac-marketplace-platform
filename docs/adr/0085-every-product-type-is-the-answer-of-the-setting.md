@@ -1,6 +1,7 @@
 # ADR-0085: "Every product type" is the seller's setting, not a placeholder
 
-Status: Proposed (31 December 2026). Changes ADR-0031 decision 4a for one port only.
+Status: Accepted (31 December 2026). Ali (CTO) and Hassan (security) in the review of PR 2733. Amends ADR-0031
+decision 4a for one port only.
 
 ## Context
 
@@ -20,7 +21,8 @@ Status: Proposed (31 December 2026). Changes ADR-0031 decision 4a for one port o
 2. Decision 4a stays for every other port. The start-up check stays as it is, and the pinned list of
    `app.e2e.spec.ts` is now empty.
 3. When a Market gets a product type that not every seller may use, slice 14 is built first
-   (FE-20261231-allowed-product-types-per-seller).
+   (FE-20261231-allowed-product-types-per-seller). `test/market-product-types.spec.ts` fails when a Market file
+   lists a third type.
 
 ## Consequences
 

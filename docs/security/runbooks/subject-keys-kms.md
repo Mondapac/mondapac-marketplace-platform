@@ -202,7 +202,7 @@ the public stand-in key wrapped its data keys. On the server, one command wraps 
    rights of the database back (`scripts/ops-data/PILOT.md`). Run `migrate`.
 3. Copy the files of the object store to the bucket with the same names, for example
    `aws s3 sync objects s3://<bucket>/`.
-4. Take the keys over, then start everything:
+4. `STACK_SECRET` must be set in `.env.production` (ADR-0084). Take the keys over, then start everything:
 
    ```bash
    set -o pipefail

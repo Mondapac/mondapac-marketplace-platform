@@ -38,7 +38,15 @@ Some values are refused on a server, for example a test route for AI, or the loc
 
 Make it once with `openssl rand -hex 32`, before the first start. Give the API, the worker and the operator commands the same value. Keep a copy in the password manager, not beside a backup of the database.
 
-Do not change it without a reason. After a change, the links to unsubscribe in old emails stop working, and an old number is not noticed as used twice. If somebody saw the value, change it all the same.
+Do not change it without a reason. After a change:
+
+- the links in old emails stop working: to unsubscribe, to stop reminders, and to confirm or leave a waiting list. Until those emails no longer matter, somebody must take such wishes by hand.
+- a business number, a certificate or an address on a waiting list that is already known is not noticed as used twice.
+- a sign-in code or a set-up that is half done must be started again.
+
+If somebody saw the value, change it all the same.
+
+The example values that begin with `dev-only-` are public. A server refuses them.
 
 ## Keys of other services
 
