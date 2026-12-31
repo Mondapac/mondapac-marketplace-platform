@@ -1118,7 +1118,7 @@ describe.each([
       expect(documents.rows.has(`${code}:${offer(9999)}`)).toBe(false);
     });
 
-    it('writes in small units, so a slow (cold) database stays inside the time of a unit', async () => {
+    it('writes in small units, so a busy worker stays inside the time of a unit', async () => {
       const total = SYNC_BATCH + 50;
       for (let n = 1; n <= total; n += 1) {
         feed.facts_.set(offer(n), sellable());

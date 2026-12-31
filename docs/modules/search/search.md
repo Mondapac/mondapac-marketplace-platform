@@ -18,7 +18,7 @@ PostgreSQL full-text search only (ADR-0004 decision 1); Elasticsearch needs a ne
   at worker start and every six hours: it backfills all published Offers and deletes documents it did
   not touch. Run it after changing `textSearchConfig`. A start run that fails, or whose lock
   transaction cannot start, runs again after 15 s, then 30 s and so on (the scheduler). A sync writes at
-  most 40 documents and 40 store rows per unit (`WRITE_BATCH`): 200 documents in one unit ran past its 5 s on a cold database just after an install.
+  most 40 documents and 40 store rows per unit (`WRITE_BATCH`): 200 documents in one unit ran past its 5 s in a worker that is busy, as at its start.
 - **Suspended sellers (seller operations P-D):** a sync also asks the may-sell contract, so an Offer
   whose seller may not sell gets no document (a rebuild keeps it out too). `identity.seller-access-
 suspended` and `-reinstated` sync every Offer of that seller (its documents plus catalog's

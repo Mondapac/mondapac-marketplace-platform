@@ -30,8 +30,8 @@ export const SYNC_BATCH = 200;
 
 /**
  * Documents, and store rows, per write unit. Each document is five or six statements, so a unit of a whole
- * {@link SYNC_BATCH} is over a thousand: on a cold database (the first rebuild after an install) it ran
- * past the unit's 5 s and failed (P2028). Small units also hold their row locks for less time.
+ * {@link SYNC_BATCH} is over a thousand: when the worker is busy, right after its start for one, that runs
+ * past the unit's 5 s and fails (P2028). Small units also hold their row locks for less time.
  */
 export const WRITE_BATCH = 40;
 
