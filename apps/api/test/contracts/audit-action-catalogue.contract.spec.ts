@@ -68,6 +68,7 @@ const SNAPSHOT = path.join(__dirname, 'audit-action-catalogue.snapshot.json');
 const AUDITING_MODULES = [
   'AgentsModule',
   'AssistantModule',
+  'AuditModule',
   'BlogModule',
   'CatalogModule',
   'CertificationModule',
@@ -744,6 +745,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
     expect(binders.sort()).toEqual([
       ['AgentsModule', 'agents'],
       ['AssistantModule', 'assistant'],
+      // The audit's own rows: an operator opened an epoch of the chain (PA 9.1).
+      ['AuditModule', 'platform.audit'],
       ['BlogModule', 'blog'],
       ['CatalogModule', 'catalog'],
       ['CertificationModule', 'certification'],
@@ -796,6 +799,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       ['AgentsModule', 'writer'],
       ['AssistantModule', 'actions'],
       ['AssistantModule', 'writer'],
+      ['AuditModule', 'actions'],
+      ['AuditModule', 'writer'],
       ['BlogModule', 'actions'],
       ['BlogModule', 'writer'],
       ['CatalogModule', 'actions'],
@@ -987,6 +992,8 @@ describe('only the auditing modules bind an audit writer, each its own (Ali, con
       `${path.join('modules', 'tax', 'tax.module.ts')}: registerAuditActions('tax')`,
       `${path.join('modules', 'wallet', 'wallet.module.ts')}: auditWriterFor('wallet')`,
       `${path.join('modules', 'wallet', 'wallet.module.ts')}: registerAuditActions('wallet')`,
+      `${path.join('platform', 'audit', 'audit.module.ts')}: auditWriterFor('platform.audit')`,
+      `${path.join('platform', 'audit', 'audit.module.ts')}: registerAuditActions('platform.audit')`,
     ]);
   });
 });

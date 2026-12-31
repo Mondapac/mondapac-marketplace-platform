@@ -20,9 +20,10 @@ import type {
   AuditCheckTrigger,
 } from '../../audit/audit-check-store';
 import type { AuditAlertCode } from '../../audit/audit-alerts';
-import { CURRENT_EPOCH } from '../../audit/audit-chain-policy';
+import { chainEpochs, currentEpoch } from '../../audit/audit-chain-epochs';
+import { compareKeys } from '../../audit/audit-chain-store';
 import { AUDIT_FINDING_RULES, type AuditFindingSeverity } from '../../audit/audit-finding-policy';
-import { above, IN_RANGE, ROW_ORDER } from './prisma-audit-chain-store';
+import { above, IN_RANGE, PrismaAuditChainStore, ROW_ORDER } from './prisma-audit-chain-store';
 import { auditTx } from './audit-transaction';
 
 const dateOf = (instant: Temporal.Instant) => new Date(instant.epochMilliseconds);
@@ -73,6 +74,8 @@ const openBetween = (from: Date, to: Date | null): Prisma.AuditCheckFindingWhere
 
 /** The {@link AuditChecks} on the open unit's audit models: reads, and the insert of a request. */
 export class PrismaAuditChecks implements AuditChecks {
+  private readonly chain = new PrismaAuditChainStore();
+
   async read(market: MarketContext, now: Temporal.Instant): Promise<AuditCheckReading> {
     const { marketId } = market;
     const until = { lte: dateOf(now) };
@@ -138,32 +141,36 @@ export class PrismaAuditChecks implements AuditChecks {
     };
   }
 
-  /** The newest seal and the rows above it, read by the keys the sealer uses. */
+  /**
+   * The newest seal of the current epoch and the rows above it, read by the keys the sealer uses.
+   * The epoch comes from the opened epochs, never from the seals: a planted seal names any epoch.
+   */
   private async sealing(market: MarketContext): Promise<AuditSealingReading> {
     const { marketId } = market;
-    const where = { marketId, epoch: CURRENT_EPOCH, sealedAt: IN_RANGE, auditOccurredAt: IN_RANGE };
+    const { number: epoch, start } = currentEpoch(
+      chainEpochs(await this.chain.openedEpochs(market)),
+    );
+    const where = { marketId, epoch, sealedAt: IN_RANGE, auditOccurredAt: IN_RANGE };
     const head = await auditTx(market).auditLogSeal.findFirst({
       where,
       orderBy: { chainSeq: 'desc' },
       select: { sealedAt: true },
     });
-    const watermark = await auditTx(market).auditLogSeal.findFirst({
+    const greatest = await auditTx(market).auditLogSeal.findFirst({
       where,
       orderBy: [{ auditOccurredAt: 'desc' }, { auditLogId: 'desc' }],
       select: { auditOccurredAt: true, auditLogId: true },
     });
+    const sealed =
+      greatest === null
+        ? null
+        : { occurredAt: instantOf(greatest.auditOccurredAt), auditLogId: greatest.auditLogId };
+    const watermark =
+      start !== null && (sealed === null || compareKeys(sealed, start) < 0) ? start : sealed;
     const rows = await auditTx(market).auditLog.findMany({
       where: {
         marketId,
-        AND: [
-          { occurredAt: IN_RANGE },
-          ...(watermark === null
-            ? []
-            : above({
-                occurredAt: instantOf(watermark.auditOccurredAt),
-                auditLogId: watermark.auditLogId,
-              })),
-        ],
+        AND: [{ occurredAt: IN_RANGE }, ...(watermark === null ? [] : above(watermark))],
       },
       orderBy: ROW_ORDER,
       take: MAX_WAITING_ROWS,

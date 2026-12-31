@@ -45,6 +45,7 @@ const AREA_OF_MODULE: ReadonlyMap<string, AuditArea> = new Map([
   ['marketing', 'marketing'],
   ['memberships', 'memberships'],
   ['payments', 'money'],
+  ['platform', 'access'],
   ['pricing', 'money'],
   ['promotions', 'marketing'],
   ['reviews', 'customers'],

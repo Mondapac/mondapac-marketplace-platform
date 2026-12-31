@@ -17,6 +17,9 @@ import {
 } from '../../src/platform/audit/audit-chain-store';
 import { chainHashOf, genesisPrev, hashAuditRow } from '../../src/platform/audit/audit-hash';
 import { AuditCheckRunner } from '../../src/platform/audit/audit-check-runner';
+import { AuditModule } from '../../src/platform/audit/audit.module';
+import { AuditRecovery } from '../../src/platform/audit/audit-recovery';
+import { AUDIT_FINDING_EVENTS } from '../../src/platform/audit/audit-finding-events';
 import { AuditSealer } from '../../src/platform/audit/audit-sealer';
 import { AuditVerifier } from '../../src/platform/audit/audit-verifier';
 import {
@@ -36,7 +39,12 @@ import { PLATFORM_TENANT_ID } from '../../src/platform/market-context/tenant';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { RecordingAnchor, RecordingSealerFindings } from '../support/in-memory-audit-chain';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
-import { asWorkerLogin, auditOwnerTestDatabaseUrl, auditTestDatabaseUrl } from './test-database';
+import {
+  asOperatorLogin,
+  asWorkerLogin,
+  auditOwnerTestDatabaseUrl,
+  auditTestDatabaseUrl,
+} from './test-database';
 
 // Identity slice 6b, database half of docs/design/domain/platform-audit.md 16 ("Database"): the
 // sealer and the verifier on the real tables of docs/design/data/platform.md 11, through the
@@ -51,6 +59,7 @@ const SEAL_FOREIGN_KEY = 'audit_log_seal_market_id_audit_occurred_at_audit_log_i
 const CHAIN_TABLES = [
   'platform.audit_log_seal',
   'platform.audit_chain_checkpoint',
+  'platform.audit_chain_epochs',
   'platform.audit_log',
 ];
 
@@ -228,6 +237,114 @@ describe('the audit chain on the database (slice 6b)', () => {
       await expect(verifierOf().verify(otherContext, 'full')).resolves.toMatchObject({
         findings: [],
       });
+    });
+
+    it('opens a new epoch through the login of the operator, and seals and verifies on in it', async () => {
+      const operator = await (
+        await Test.createTestingModule({
+          imports: [
+            AppModule.register({
+              config: testAppConfig({ DATABASE_URL: asOperatorLogin(auditTestDatabaseUrl()) }),
+              logDestination: pino.destination(devNull),
+            }),
+          ],
+        })
+          .overrideProvider(CLOCK)
+          .useValue(clock)
+          .compile()
+      ).init();
+      try {
+        const [first] = await rows(market, 3);
+        await rows(other, 2);
+        const anchor = new RecordingAnchor();
+        await sealerOf(anchor).run(context);
+        await sealerOf(anchor).run(otherContext);
+        const genuine = await headOf(market);
+        clock.advance(Temporal.Duration.from({ hours: 2 }));
+        await rowAt(market, clock.now().subtract({ minutes: 10 }));
+        await sealerOf(anchor).run(context);
+        // Somebody rewrote the last seal: the anchor at position 3 is the last one that holds.
+        await asOwnerWithoutTriggers(async () => {
+          await owner.query(
+            `UPDATE platform.audit_log_seal SET chain_hash = $2 WHERE market_id = $1 AND chain_seq = 4`,
+            [code, Buffer.alloc(32, 7)],
+          );
+        });
+
+        const recoveryOf = (from: INestApplicationContext) =>
+          new AuditRecovery(
+            from.get(UNIT_OF_WORK),
+            from.get(AUDIT_CHAIN_STORE),
+            new AuditVerifier(from.get(UNIT_OF_WORK), from.get(AUDIT_CHAIN_STORE), clock, anchor),
+            anchor,
+            anchor,
+            from.select(AuditModule).get<AuditWriter>(AUDIT_WRITER, { strict: true }),
+            from.get(AUDIT_FINDING_EVENTS),
+            clock,
+          );
+        // The worker's login may add checkpoints, but no epoch; nothing of its unit stays.
+        await expect(
+          recoveryOf(app).open(context, { reason: 'broken-link', backupHead: null }),
+        ).rejects.toThrow();
+        await expect(
+          recoveryOf(operator).open(context, { reason: 'broken-link', backupHead: null }),
+        ).resolves.toMatchObject({
+          ok: true,
+          value: { epoch: 2, genesis: { chainSeq: 3n, chainHash: genuine.chainHash } },
+        });
+
+        const { rows: opened } = await owner.query(
+          `SELECT e.epoch, e.reason_code, e.genesis_chain_seq, c.chain_seq, c.chain_hash = e.genesis_prev_hash AS same,
+                  a.action, a.after->>'reason' AS reason
+             FROM platform.audit_chain_epochs e
+             JOIN platform.audit_chain_checkpoint c USING (market_id, epoch)
+             JOIN platform.audit_log a USING (market_id, correlation_id)
+            WHERE e.market_id = $1`,
+          [code],
+        );
+        expect(opened).toEqual([
+          {
+            epoch: 2,
+            reason_code: 'broken-link',
+            genesis_chain_seq: '3',
+            chain_seq: '0',
+            same: true,
+            action: 'platform.audit.epoch-opened',
+            reason: 'broken-link',
+          },
+        ]);
+
+        // The row of the rejected seal and the audit row of the command itself.
+        clock.advance(Temporal.Duration.from({ minutes: 10 }));
+        await expect(sealerOf(anchor).run(context)).resolves.toMatchObject({ sealed: 2 });
+        const verifier = verifierOf(anchor);
+        await expect(verifier.verify(context, 'full')).resolves.toMatchObject({
+          epoch: 2,
+          pinnedHead: 2n,
+          findings: [],
+          complete: true,
+          closedEpochs: [{ epoch: 1, reason: 'broken-link', upTo: 3n, rejected: 1 }],
+        });
+        await expect(verifier.verify(context, 'incremental')).resolves.toMatchObject({
+          findings: [],
+        });
+        await expect(verifier.verify(otherContext, 'full')).resolves.toMatchObject({
+          epoch: 1,
+          findings: [],
+        });
+
+        // The closed epoch is still watched: a change below the genesis is found.
+        await asOwnerWithoutTriggers(async () => {
+          await owner.query(`UPDATE platform.audit_log SET after = '{"n": 9}' WHERE id = $1`, [
+            first,
+          ]);
+        });
+        await expect(verifier.verify(context, 'full')).resolves.toMatchObject({
+          findings: [{ code: 'audit.row.mismatch', epoch: 1, chainSeq: 1n }],
+        });
+      } finally {
+        await operator.close();
+      }
     });
 
     it('keeps a changed row as a finding with one alert, from the sealer to the security event', async () => {

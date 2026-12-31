@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, ContentHash, MarketContext, Result } from '@mondapac/shared-kernel';
+import type { OpenedEpoch, SealCoverage } from '../../src/platform/audit/audit-chain-epochs';
 import { inAuditTimeRange } from '../../src/platform/audit/audit-chain-policy';
 import {
   CheckpointConflictError,
@@ -25,7 +26,9 @@ import {
   type AnchorSink,
   type AnchorSource,
   type ChainAnchor,
+  type ReadEpoch,
   type StoredAnchor,
+  type StoredGeneses,
   type VerifiedChain,
 } from '../../src/platform/audit/anchor-sink';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
@@ -46,6 +49,8 @@ export class InMemoryAuditChainStore implements AuditChainStore {
   readonly rows: AuditRowRecord[] = [];
   seals: SealRecord[] = [];
   checkpoints: CheckpointRecord[] = [];
+  /** The opened epochs, with their Market. */
+  epochs: (OpenedEpoch & { readonly marketId: string })[] = [];
   /** Runs before each insert of seals: a concurrent sealer, in a test. */
   beforeInsert: ((market: MarketContext, seals: readonly SealRecord[]) => void) | null = null;
   /** Runs after each read of a range of seals: a chain that grows during a verification. */
@@ -89,6 +94,30 @@ export class InMemoryAuditChainStore implements AuditChainStore {
     return this.rows
       .filter((row) => row.marketId === market.marketId && inAuditTimeRange(row.occurredAt))
       .sort(byKey);
+  }
+
+  openedEpochs(market: MarketContext): Promise<OpenedEpoch[]> {
+    return Promise.resolve(
+      this.epochs
+        .filter(({ marketId }) => marketId === market.marketId)
+        .sort((a, b) => a.epoch - b.epoch),
+    );
+  }
+
+  async insertEpoch(market: MarketContext, epoch: OpenedEpoch): Promise<boolean> {
+    if ((await this.openedEpochs(market)).some((row) => row.epoch === epoch.epoch)) return false;
+    this.epochs.push({ ...epoch, marketId: market.marketId });
+    return true;
+  }
+
+  highestEpochUsed(market: MarketContext, below: number): Promise<number> {
+    const checkpoints = this.checkpoints.filter(
+      (c) => (c as CheckpointRecord & { marketId?: string }).marketId === market.marketId,
+    );
+    const used = [...this.sealsOf(market), ...checkpoints]
+      .map(({ epoch }) => epoch)
+      .filter((epoch) => epoch < below);
+    return Promise.resolve(Math.max(0, ...used));
   }
 
   lastSeals(market: MarketContext, epoch: number, count: number): Promise<SealRecord[]> {
@@ -140,14 +169,20 @@ export class InMemoryAuditChainStore implements AuditChainStore {
 
   unsealedRows(
     market: MarketContext,
-    epoch: number,
+    sealedIn: readonly SealCoverage[],
     from: Temporal.Instant,
     upTo: SealKey,
     limit: number,
     after?: SealKey,
   ): Promise<AuditRowRecord[]> {
     this.reads.unsealedRows += 1;
-    const sealed = new Set(this.sealsOf(market, epoch).map((seal) => seal.auditLogId));
+    const sealed = new Set(
+      sealedIn.flatMap(({ epoch, upTo }) =>
+        this.sealsOf(market, epoch)
+          .filter((seal) => upTo === null || seal.chainSeq <= upTo)
+          .map((seal) => seal.auditLogId),
+      ),
+    );
     return Promise.resolve(
       this.rowsOf(market)
         .filter(
@@ -264,10 +299,29 @@ export class InMemoryAuditChainStore implements AuditChainStore {
     );
   }
 
-  sealsAboveEpoch(market: MarketContext, maxKnown: number, limit: number): Promise<SealRecord[]> {
+  checkpointsAboveEpoch(
+    market: MarketContext,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]> {
+    const epochs = new Set(this.checkpoints.map((c) => c.epoch).filter((e) => e > epoch));
+    return Promise.resolve(
+      [...epochs]
+        .sort((a, b) => a - b)
+        .flatMap((above) => this.checkpointsOf(market, above))
+        .slice(0, limit),
+    );
+  }
+
+  sealsOfEpochsBetween(
+    market: MarketContext,
+    above: number,
+    below: number | null,
+    limit: number,
+  ): Promise<SealRecord[]> {
     return Promise.resolve(
       this.sealsOf(market)
-        .filter((s) => s.epoch > maxKnown)
+        .filter((s) => s.epoch > above && (below === null || s.epoch < below))
         .slice(0, limit),
     );
   }
@@ -448,12 +502,46 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
     return Promise.resolve();
   }
 
-  anchors(marketId: string, epoch: number, scope: AnchorScope): Promise<AnchorReading> {
+  /** The genesis texts, by Market and epoch, version by version. */
+  readonly genesisTexts = new Map<string, string[]>();
+  genesesDown = false;
+
+  genesis(marketId: string, epoch: number, text: string): Promise<void> {
+    if (this.down || this.genesesDown) return Promise.reject(new Error('anchor unreachable'));
+    const stored = this.genesisTexts.get(`${marketId}/${epoch}`) ?? [];
+    if (stored.some((version) => version !== text)) {
+      return Promise.reject(new AnchorConflictError());
+    }
+    this.genesisTexts.set(`${marketId}/${epoch}`, [text]);
+    return Promise.resolve();
+  }
+
+  geneses(marketId: string): Promise<StoredGeneses> {
+    if (this.down || this.genesesDown) return Promise.reject(new Error('anchor unreachable'));
+    const byEpoch = new Map(
+      [...this.genesisTexts].flatMap(([key, texts]) => {
+        const [market, epoch] = key.split('/');
+        return market === marketId ? [[Number(epoch), { texts, damaged: false }] as const] : [];
+      }),
+    );
+    return Promise.resolve({ byEpoch, stray: false });
+  }
+
+  anchors(
+    marketId: string,
+    { number: epoch }: ReadEpoch,
+    scope: AnchorScope,
+  ): Promise<AnchorReading> {
     this.reads.push(scope);
     if (this.down) return Promise.resolve({ anchors: [], missing: 'TimeoutError' });
     const positions = new Map<bigint, ContentHash[]>();
+    const written = new Map<bigint, Temporal.Instant>();
     for (const sent of [...this.checkpoints, ...this.heartbeats]) {
       if (sent.marketId !== marketId || sent.epoch !== epoch) continue;
+      const before = written.get(sent.chainSeq);
+      if (before === undefined || Temporal.Instant.compare(sent.at, before) < 0) {
+        written.set(sent.chainSeq, sent.at);
+      }
       positions.set(sent.chainSeq, [...(positions.get(sent.chainSeq) ?? []), sent.chainHash]);
     }
     return Promise.resolve({
@@ -461,6 +549,7 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
         ...this.damaged,
         ...[...positions].map(([chainSeq, versions]) => ({
           chainSeq,
+          writtenAt: written.get(chainSeq)!,
           versions: [
             ...versions,
             ...(this.extraVersions.get(`${marketId}/${epoch}/${chainSeq}`) ?? []),

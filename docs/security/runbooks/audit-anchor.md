@@ -252,8 +252,12 @@ When the address of the server changes, update the stack with the new `ServerAdd
 ## 9. Later
 
 - Never move these objects to an archive class; the policy of the bucket refuses such a rule. The daily check reads them all.
-- After a restore of the database, the copy is ahead of the chain. The worker stays stopped until the new epoch is open
-  (platform-audit.md 9.1; the command is part of audit log PR 3.3).
+- After a new bucket (section 8), once an epoch was ever opened: put the start of every epoch into it with
+  `audit-chain-copy-epoch`, one command for each ([audit-recovery.md](audit-recovery.md) 4), before the next full check. The correlation ids are
+  in the operator log of the old bucket.
+- After a restore of the database, the copy is ahead of the chain. The worker stays stopped until the new epoch is open:
+  [audit-recovery.md](audit-recovery.md). The same after a broken chain.
+- The bucket also holds the operator log, under `audit-anchors/operator-log/`: [operator-commands.md](operator-commands.md).
 - Look at the subscribers of the topic once every three months: two, both confirmed.
 - A **second Market** needs an alarm of its own first: there is one for all, and while it rings for one Market, a second one is not told
   (FE-20261231-audit-anchor-alarm-per-market). Then update the stack with the new `Markets` on the day its first change is sealed.

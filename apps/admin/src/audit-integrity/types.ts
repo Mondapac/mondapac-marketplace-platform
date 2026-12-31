@@ -18,7 +18,8 @@ export const FINDING_TYPES = [
   ...['chain-broken', 'chain-gap', 'row-mismatch', 'row-missing', 'row-unsealed', 'row-future'],
   ...['row-out-of-range', 'seal-unknown-epoch', 'seal-time-mismatch', 'seal-out-of-order'],
   ...['seal-hash-version', 'seal-out-of-range', 'seal-watermark-future', 'checkpoint-mismatch'],
-  ...['checkpoint-out-of-range', 'checkpoint-conflict', 'anchor-mismatch', 'seal-lagging'],
+  ...['checkpoint-out-of-range', 'checkpoint-conflict', 'anchor-mismatch', 'epoch-mismatch'],
+  'seal-lagging',
   ...['seal-stalled', 'seal-failed', 'seal-duplicate-row', 'anchor-failed', 'anchor-unreadable'],
   ...['verify-incomplete', 'seal-late-row', 'row-noncanonical'],
 ] as const;

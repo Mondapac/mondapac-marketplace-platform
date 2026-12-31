@@ -20,9 +20,9 @@ There is one PostgreSQL 17 database. Every module has its own schema in it, and 
 - **`mondapac_worker_login`** is the login of the worker. Each program gets one address, its own, as `DATABASE_URL`. On your computer the file `.env` holds the worker's as `WORKER_DATABASE_URL`, and the worker takes it from there.
 - **`mondapac_app`** is the group that holds the rights of the program. It has no login.
 - **`mondapac_worker`** is the group of the worker. It has the rights of `mondapac_app`, and it alone may add to the seals of the audit log. So an API that somebody took over cannot forge a seal.
-- **`mondapac_operator_login`**, with its group `mondapac_operator`, is kept for the operator commands. No program uses it yet.
+- **`mondapac_operator_login`** is the login of the [operator commands](/developers/get-started/first-admin/#on-a-server) on a server. Its group `mondapac_operator` alone may open a new chain of the audit log. It cannot write a seal.
 
-The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one: also when the API has the worker's login, or the worker the API's. It also stops when it finds `MIGRATION_DATABASE_URL` or `WORKER_DATABASE_URL` in its environment, because no program may hold the rights of another.
+The program reads and writes rows. It cannot change a table, and on the audit log it can only add. At the start it checks its own role, and it stops when the role is another one: also when one program has the login of another. It also stops when it finds `MIGRATION_DATABASE_URL` or `WORKER_DATABASE_URL` in its environment, because no program may hold the rights of another.
 
 PostgreSQL ends every transaction of these logins after 40 seconds. A timed job may run longer: its lock switches the limit off for itself. The limit guards against our own mistakes, such as a program that hangs. It does not stop an attacker, because every login may change it for its own connection. A row that such a connection adds too late is found by the check of the audit log.
 

@@ -49,6 +49,7 @@ export const AUDIT_FINDING_RULES: Readonly<Record<AuditAlertCode, AuditFindingRu
     'audit.checkpoint.out-of-range': place('s1', 'checkpoint-out-of-range'),
     'audit.checkpoint.conflict': condition('s1', 'checkpoint-conflict'),
     'audit.anchor.mismatch': place('s1', 'anchor-mismatch'),
+    'audit.epoch.mismatch': place('s1', 'epoch-mismatch'),
     'audit.seal.lagging': condition('s2', 'seal-lagging'),
     'audit.seal.stalled': condition('s2', 'seal-stalled'),
     'audit.seal.failed': condition('s2', 'seal-failed'),

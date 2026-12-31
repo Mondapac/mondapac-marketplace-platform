@@ -177,7 +177,7 @@ Rows, values and SQL are never logged.
   an action's owner is not the module folder that registers it (`platform.<component>` only
   from `src/platform/<component>/`), for `registerAuditActions` and `auditWriterFor` alike
   (Hassan L4). A new binder changes that test in the PR that needs it, for security review.
-- The audit models (`auditLog`, `auditLogSeal`, `auditChainCheckpoint`, `auditCheckRun`,
+- The audit models (`auditLog`, `auditLogSeal`, `auditChainCheckpoint`, `auditChainEpoch`, `auditCheckRun`,
   `auditCheckFinding`, `auditCheckRequest`) are not in the view
   `PrismaService.tx(market)` returns. The writer reaches them through `auditTx(market)`,
   which has the same checks as `tx`. `pnpm boundaries` reserves them to `audit/`, and also
@@ -228,6 +228,11 @@ Rows, values and SQL are never logged.
   with `alert: true`, the Market, epoch, `chainSeq` (text) and audit id: never row content.
   At most 1 000 lines per code, then one line with `suppressed`; the report counts them all
   (`findingTotals`). It changes nothing.
+- Epochs (PA 9.1): after a break or a restore an operator opens a new one (`audit-chain-new-epoch`, a row of
+  `platform.audit_chain_epochs` and a checkpoint at position 0; only `mondapac_operator` may insert
+  the row). The current epoch comes from that table, never from the seals. A full check walks every
+  closed epoch up to its successor's genesis seal; what lies above is listed as
+  `audit.seal.rejected-row`, at info level.
 - Operator command: `APP_ROLE=api node dist/audit-verify.js --market <id> [--full]`
   (incremental unless `--full`; it loads the same configuration as the api, so `APP_ROLE`
   is required as everywhere). It prints one JSON line of positions, codes and counts and

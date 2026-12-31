@@ -59,6 +59,7 @@ export function describeReport(report: VerifyReport): string {
   return JSON.stringify({
     marketId: report.marketId,
     mode: report.mode,
+    epoch: report.epoch,
     pinnedHead: report.pinnedHead === null ? null : String(report.pinnedHead),
     fromSeq: report.fromSeq === null ? null : String(report.fromSeq),
     sealsChecked: report.sealsChecked,
@@ -67,6 +68,15 @@ export function describeReport(report: VerifyReport): string {
     outsideCopy: report.outsideCopy,
     anchorsRead: report.anchorsRead,
     newestAnchor: report.newestAnchor === null ? null : String(report.newestAnchor),
+    closedEpochs: report.closedEpochs.map((closed) => ({
+      epoch: closed.epoch,
+      reason: closed.reason,
+      upTo: String(closed.upTo),
+      closedHead: String(closed.closedHead),
+      disputedFrom: closed.disputedFrom === null ? null : String(closed.disputedFrom),
+      rejected: closed.rejected,
+      newestAnchor: closed.newestAnchor === null ? null : String(closed.newestAnchor),
+    })),
     findingTotals: report.findingTotals,
     totalsAtLeast: report.totalsAtLeast,
     findings: report.findings.map((finding) => ({

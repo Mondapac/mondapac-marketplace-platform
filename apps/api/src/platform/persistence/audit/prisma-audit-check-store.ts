@@ -231,7 +231,10 @@ export class PrismaAuditCheckStore implements AuditCheckStore {
             OR: [
               { chainSeq: null },
               { code: { in: [...ANY_POSITION_CODES] } },
-              ...(upTo === null ? [] : [{ chainSeq: { lte: upTo } }]),
+              { epoch: { lt: upTo.epoch } },
+              ...(upTo.chainSeq === null
+                ? []
+                : [{ epoch: upTo.epoch, chainSeq: { lte: upTo.chainSeq } }]),
             ],
           };
     const { count } = await auditTx(market).auditCheckFinding.updateMany({

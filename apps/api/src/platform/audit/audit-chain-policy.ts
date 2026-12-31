@@ -15,12 +15,6 @@ import { Temporal } from '@mondapac/shared-kernel';
  */
 export const SETTLE_WINDOW = Temporal.Duration.from({ minutes: 5 });
 
-/** The current chain epoch (PA 6.2, F12): a constant until the epoch table of 9.1 exists. */
-export const CURRENT_EPOCH = 1;
-
-/** The epochs the verifier knows: epoch 1, and later the rows of the epoch table (PA 8 (a)). */
-export const KNOWN_EPOCHS: readonly number[] = Object.freeze([CURRENT_EPOCH]);
-
 /** Rows sealed per batch, one read-write unit each (PA 7.1 step 3). */
 export const SEAL_BATCH_SIZE = 500;
 

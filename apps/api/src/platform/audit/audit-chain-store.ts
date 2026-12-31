@@ -1,5 +1,8 @@
 import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
+import type { OpenedEpoch, SealCoverage, SealKey } from './audit-chain-epochs';
 import type { AuditRowRecord } from './audit-hash';
+
+export type { SealKey };
 
 /**
  * What the sealer and the verifier read and write of the chain tables
@@ -26,6 +29,15 @@ export type OutOfRangeSealScope =
     };
 
 export interface AuditChainStore {
+  /** The epochs an operator opened in the Market, in order; none before the first break (DP 11.13). */
+  openedEpochs(market: MarketContext): Promise<OpenedEpoch[]>;
+
+  /** Inserts an epoch; false when it is already there. Only the operator's login may. */
+  insertEpoch(market: MarketContext, epoch: OpenedEpoch): Promise<boolean>;
+
+  /** The highest epoch below `below` that any seal or checkpoint of the Market names; 0 without one. */
+  highestEpochUsed(market: MarketContext, below: number): Promise<number>;
+
   // Every read returns only rows whose time columns lie in AUDIT_TIME_RANGE (audit-chain-policy):
   // a value outside cannot be held by a JavaScript Date. The `...OutOfRange` reads name those
   // rows by id for the verifier (Hassan M1; Mojtaba's sign-off).
@@ -52,13 +64,13 @@ export interface AuditChainStore {
 
   /**
    * Up to `limit` audit rows with `occurred_at` from `from` up to the key `upTo` (inclusive)
-   * that have no seal in `epoch` (the anti-join of DP 11.8), in `(occurred_at, id)` order: the
+   * that have no seal in `sealedIn` (the anti-join of DP 11.8), in `(occurred_at, id)` order: the
    * late-row scan of PA 7.1 step 4 and check (d) of PA 8. With `after`, only rows above that
    * key: the next page.
    */
   unsealedRows(
     market: MarketContext,
-    epoch: number,
+    sealedIn: readonly SealCoverage[],
     from: Temporal.Instant,
     upTo: SealKey,
     limit: number,
@@ -112,11 +124,23 @@ export interface AuditChainStore {
     toSeq: bigint,
   ): Promise<CheckpointRecord[]>;
 
+  /** Up to `limit` checkpoints of epochs above `epoch`, which nobody opened. */
+  checkpointsAboveEpoch(
+    market: MarketContext,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]>;
+
   /**
-   * Up to `limit` seals of the Market in an epoch above `maxKnown`, by epoch and `chain_seq`:
-   * a range on the primary key (Mojtaba C1). Epochs below 1 the CHECK refuses.
+   * Up to `limit` seals of the Market in an epoch above `above` and, when given, below `below`, by
+   * epoch and `chain_seq`: a range on the primary key (Mojtaba C1). Epochs below 1 the CHECK refuses.
    */
-  sealsAboveEpoch(market: MarketContext, maxKnown: number, limit: number): Promise<SealRecord[]>;
+  sealsOfEpochsBetween(
+    market: MarketContext,
+    above: number,
+    below: number | null,
+    limit: number,
+  ): Promise<SealRecord[]>;
 
   /** Up to `limit` audit rows with `occurred_at` after `after`, oldest first (PA 8 (j)). */
   rowsAfter(
@@ -160,12 +184,6 @@ export interface SealPosition {
 
 /** Nest token of the {@link AuditChainStore}; bound by `AuditModule` only. */
 export const AUDIT_CHAIN_STORE = Symbol('AUDIT_CHAIN_STORE');
-
-/** The position of an audit row in time order: `(occurred_at, id)` (PA 6.1). */
-export interface SealKey {
-  readonly occurredAt: Temporal.Instant;
-  readonly auditLogId: string;
-}
 
 /** The watermark and the `chain_seq` of the seal that holds it. */
 export interface Watermark extends SealKey {

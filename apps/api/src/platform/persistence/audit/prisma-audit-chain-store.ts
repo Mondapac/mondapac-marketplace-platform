@@ -1,5 +1,6 @@
 import { Temporal } from '@mondapac/shared-kernel';
 import type { MarketContext } from '@mondapac/shared-kernel';
+import type { OpenedEpoch, SealCoverage } from '../../audit/audit-chain-epochs';
 import { AUDIT_TIME_RANGE } from '../../audit/audit-chain-policy';
 import {
   CheckpointConflictError,
@@ -25,6 +26,9 @@ export const SEAL_ROW_KEY = 'audit_log_seal_market_id_epoch_occurred_at_id_key';
 
 /** The checkpoint's primary key (DP 11.4). */
 export const CHECKPOINT_PRIMARY_KEY = 'audit_chain_checkpoint_pkey';
+
+/** The epoch table's primary key (DP 11.13). */
+export const EPOCH_PRIMARY_KEY = 'audit_chain_epochs_pkey';
 
 const UNIQUE_VIOLATION = '23505';
 
@@ -150,6 +154,69 @@ export const ROW_ORDER = [{ occurredAt: 'asc' as const }, { id: 'asc' as const }
  * cannot take one on these tables, F5). Every read is bounded to AUDIT_TIME_RANGE.
  */
 export class PrismaAuditChainStore implements AuditChainStore {
+  async openedEpochs(market: MarketContext): Promise<OpenedEpoch[]> {
+    const rows = await auditTx(market).auditChainEpoch.findMany({
+      where: { marketId: market.marketId },
+      orderBy: { epoch: 'asc' },
+    });
+    return rows.map((row) => ({
+      epoch: row.epoch,
+      reason: row.reasonCode,
+      genesis: {
+        epoch: row.genesisEpoch,
+        chainSeq: row.genesisChainSeq,
+        chainHash: bytes(row.genesisPrevHash),
+        hashVersion: row.genesisHashVersion,
+      },
+      start: { occurredAt: instantOf(row.startOccurredAt), auditLogId: row.startAuditLogId },
+      closedHead: row.closedChainSeq,
+      disputedFrom: row.disputedChainSeq,
+      openedAt: instantOf(row.openedAt),
+      correlationId: row.correlationId,
+    }));
+  }
+
+  async insertEpoch(market: MarketContext, opened: OpenedEpoch): Promise<boolean> {
+    try {
+      await auditTx(market).auditChainEpoch.create({
+        data: {
+          marketId: market.marketId,
+          tenantId: market.tenantId,
+          epoch: opened.epoch,
+          reasonCode: opened.reason,
+          genesisEpoch: opened.genesis.epoch,
+          genesisChainSeq: opened.genesis.chainSeq,
+          genesisPrevHash: bytes(opened.genesis.chainHash),
+          genesisHashVersion: opened.genesis.hashVersion,
+          startOccurredAt: dateOf(opened.start.occurredAt),
+          startAuditLogId: opened.start.auditLogId,
+          closedChainSeq: opened.closedHead,
+          disputedChainSeq: opened.disputedFrom,
+          openedAt: dateOf(opened.openedAt),
+          correlationId: opened.correlationId,
+        },
+      });
+      return true;
+    } catch (error) {
+      const reduced = reduceDatabaseError(error);
+      if (reduced?.sqlState === UNIQUE_VIOLATION && reduced.constraint === EPOCH_PRIMARY_KEY) {
+        return false;
+      }
+      throw error;
+    }
+  }
+
+  async highestEpochUsed(market: MarketContext, below: number): Promise<number> {
+    const highest = {
+      where: { marketId: market.marketId, epoch: { lt: below } },
+      orderBy: { epoch: 'desc' as const },
+      select: { epoch: true },
+    };
+    const seal = await auditTx(market).auditLogSeal.findFirst(highest);
+    const checkpoint = await auditTx(market).auditChainCheckpoint.findFirst(highest);
+    return Math.max(seal?.epoch ?? 0, checkpoint?.epoch ?? 0);
+  }
+
   async lastSeals(market: MarketContext, epoch: number, count: number): Promise<SealRecord[]> {
     const rows = await auditTx(market).auditLogSeal.findMany({
       where: { marketId: market.marketId, epoch, ...SEAL_TIMES },
@@ -197,7 +264,7 @@ export class PrismaAuditChainStore implements AuditChainStore {
 
   async unsealedRows(
     market: MarketContext,
-    epoch: number,
+    sealedIn: readonly SealCoverage[],
     from: Temporal.Instant,
     upTo: SealKey,
     limit: number,
@@ -211,9 +278,19 @@ export class PrismaAuditChainStore implements AuditChainStore {
           { occurredAt: { gte: dateOf(from) } },
           ...atOrBelow(upTo),
           ...(after === undefined ? [] : above(after)),
+          // The anti-join of DP 11.8, one for each epoch so that each uses the seal's unique key:
+          // Prisma plans it as a correlated NOT EXISTS. A seal has the time of its row (the foreign
+          // key), and with the range said again the seals of one slice are read together (Mojtaba).
+          ...sealedIn.map(({ epoch, upTo: position }) => ({
+            seals: {
+              none: {
+                epoch,
+                ...(position === null ? {} : { chainSeq: { lte: position } }),
+                auditOccurredAt: { gte: dateOf(from), lte: dateOf(upTo.occurredAt) },
+              },
+            },
+          })),
         ],
-        // The anti-join of DP 11.8: Prisma plans it as a correlated NOT EXISTS.
-        seals: { none: { epoch } },
       },
       orderBy: ROW_ORDER,
       take: limit,
@@ -362,14 +439,29 @@ export class PrismaAuditChainStore implements AuditChainStore {
     return rows.map(checkpointOf);
   }
 
-  async sealsAboveEpoch(
+  async checkpointsAboveEpoch(
     market: MarketContext,
-    maxKnown: number,
+    epoch: number,
+    limit: number,
+  ): Promise<CheckpointRecord[]> {
+    const rows = await auditTx(market).auditChainCheckpoint.findMany({
+      where: { marketId: market.marketId, epoch: { gt: epoch }, createdAt: IN_RANGE },
+      orderBy: [{ epoch: 'asc' }, { chainSeq: 'asc' }],
+      take: limit,
+    });
+    return rows.map(checkpointOf);
+  }
+
+  async sealsOfEpochsBetween(
+    market: MarketContext,
+    above: number,
+    below: number | null,
     limit: number,
   ): Promise<SealRecord[]> {
     // A range on the primary key, not NOT IN (Mojtaba C1).
+    const epoch = { gt: above, ...(below === null ? {} : { lt: below }) };
     const rows = await auditTx(market).auditLogSeal.findMany({
-      where: { marketId: market.marketId, epoch: { gt: maxKnown }, ...SEAL_TIMES },
+      where: { marketId: market.marketId, epoch, ...SEAL_TIMES },
       orderBy: [{ epoch: 'asc' }, { chainSeq: 'asc' }],
       take: limit,
     });

@@ -34454,6 +34454,7 @@
       "checkpoint-out-of-range": "A saved point has an impossible date",
       "checkpoint-conflict": "A saved point exists already with other content",
       "anchor-mismatch": "The log does not match its copy outside the server",
+      "epoch-mismatch": "A new chain does not start where it should",
       "seal-lagging": "Records wait too long for a seal",
       "seal-stalled": "Sealing has stopped",
       "seal-failed": "Sealing failed",
@@ -50827,6 +50828,11 @@
           "reversal-recorded": "Recorded the reversal of a transfer"
         }
       },
+      "platform": {
+        "audit": {
+          "epoch-opened": "Opened a new chain of the audit log"
+        }
+      },
       "pricing": {
         "cost": {
           "cleared": "Cleared the cost of an offer",
@@ -51986,6 +51992,11 @@
         "transfer-execution": "Transfer",
         "transfer-permit": "Transfer permission"
       },
+      "platform": {
+        "audit": {
+          "chain": "Chain of the audit log"
+        }
+      },
       "pricing": {
         "cost-series": "Offer cost",
         "offer": "Offer price",
@@ -52186,6 +52197,7 @@
       "chosen-count": "Items chosen",
       "claim-terms-changed": "Claim words changed",
       "cleared": "Cleared",
+      "closed-head": "Last position before it",
       "code-id": "Code ID",
       "combinable": "Can be combined",
       "comment-count": "Number of comments",
@@ -52242,6 +52254,7 @@
       "display-style": "Display style",
       "dispute-id": "Dispute ID",
       "disputed-count": "Lines disputed",
+      "disputed-from": "Disputed from position",
       "document-id": "Document ID",
       "documents": "Number of documents",
       "doubtful": "Doubtful texts",
@@ -52290,6 +52303,8 @@
       "from-revision": "From revision",
       "from-version-no": "From version",
       "funding": "Paid by",
+      "genesis-epoch": "Goes on from epoch",
+      "genesis-position": "Goes on from position",
       "gift-min-spend": "Minimum spend for the gift",
       "gift-product-id": "Gift product ID",
       "gift-units": "Gift quantity",

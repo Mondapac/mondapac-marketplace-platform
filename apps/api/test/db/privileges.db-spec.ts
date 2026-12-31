@@ -9,6 +9,9 @@ import { testDatabaseUrl } from './test-database';
 
 const APPLICATION_GROUP_ROLE = 'mondapac_app';
 const WORKER_GROUP_ROLE = 'mondapac_worker';
+const OPERATOR_GROUP_ROLE = 'mondapac_operator';
+/** The groups with a few rights on top of the application's. */
+const EXTRA_GROUP_ROLES: readonly string[] = [WORKER_GROUP_ROLE, OPERATOR_GROUP_ROLE];
 
 /** Schemas that are not PostgreSQL's own; `n` is `pg_namespace`. */
 const USER_SCHEMA = `n.nspname NOT IN ('pg_catalog', 'information_schema') AND n.nspname NOT LIKE 'pg\\_%'`;
@@ -92,27 +95,28 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
     return result;
   }
 
-  it("grants nothing to a role other than the application group, but for the worker's tables, and no grant option", async () => {
+  it('grants nothing to a role other than the application group, but for the tables of the worker and the operator, and no grant option', async () => {
     const relations = await grants(RELATION_GRANTS);
     const columns = await grants(COLUMN_GRANTS);
     const rows = [
       ...(await grants(SCHEMA_GRANTS)),
-      ...relations.filter((row) => row.grantee !== WORKER_GROUP_ROLE),
-      ...columns.filter((row) => row.grantee !== WORKER_GROUP_ROLE),
+      ...relations.filter((row) => !EXTRA_GROUP_ROLES.includes(row.grantee)),
+      ...columns.filter((row) => !EXTRA_GROUP_ROLES.includes(row.grantee)),
     ];
 
     expect(rows.filter((row) => row.grantee !== APPLICATION_GROUP_ROLE)).toEqual([]);
     expect([...rows, ...relations, ...columns].filter((row) => row.grantable)).toEqual([]);
   });
 
-  it("grants the worker's group the extra table privileges of the map, and no other", async () => {
-    const extra = (await grants(RELATION_GRANTS)).filter(
-      (row) => row.grantee === WORKER_GROUP_ROLE,
-    );
+  it.each([
+    [WORKER_GROUP_ROLE, EXPECTED_PRIVILEGES.workerTables],
+    [OPERATOR_GROUP_ROLE, EXPECTED_PRIVILEGES.operatorTables],
+  ])('grants %s the extra table privileges of the map, and no other', async (group, expected) => {
+    const extra = (await grants(RELATION_GRANTS)).filter((row) => row.grantee === group);
 
-    expect(byObject(extra)).toEqual(EXPECTED_PRIVILEGES.workerTables);
+    expect(byObject(extra)).toEqual(expected);
     // A right both groups have would hide a grant that was not taken from the application.
-    for (const [table, privileges] of Object.entries(EXPECTED_PRIVILEGES.workerTables)) {
+    for (const [table, privileges] of Object.entries(expected)) {
       const shared = EXPECTED_PRIVILEGES.tables[table]!.table;
       expect(privileges.filter((privilege) => shared.includes(privilege))).toEqual([]);
     }
@@ -142,7 +146,7 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
     );
 
     const granted = (await grants(RELATION_GRANTS)).filter(
-      (row) => row.grantee !== WORKER_GROUP_ROLE,
+      (row) => !EXTRA_GROUP_ROLES.includes(row.grantee),
     );
 
     expect(byObject(granted)).toEqual(expected);
@@ -161,7 +165,9 @@ describe('privileges of the migrated database (docs/design/data/platform.md 10.5
 
     const granted = await grants(COLUMN_GRANTS);
     const ofWorker = granted.filter((row) => row.grantee === WORKER_GROUP_ROLE);
-    expect(byObject(granted.filter((row) => row.grantee !== WORKER_GROUP_ROLE))).toEqual(expected);
+    expect(byObject(granted.filter((row) => !EXTRA_GROUP_ROLES.includes(row.grantee)))).toEqual(
+      expected,
+    );
     expect(byObject(ofWorker)).toEqual(
       Object.fromEntries(
         Object.entries(EXPECTED_PRIVILEGES.workerColumnUpdate).flatMap(([table, columns]) =>

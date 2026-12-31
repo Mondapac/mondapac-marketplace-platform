@@ -26,7 +26,12 @@ import { PersistenceModule } from '../../src/platform/persistence/persistence.mo
 import { PrismaRoot } from '../../src/platform/persistence/prisma-root';
 import { UNIT_OF_WORK, type UnitOfWork } from '../../src/platform/unit-of-work/unit-of-work';
 import { testAppConfig, TEST_MARKETS } from '../support/test-config';
-import { asWorkerLogin, ownerTestDatabaseUrl, testDatabaseUrl } from './test-database';
+import {
+  asOperatorLogin,
+  asWorkerLogin,
+  ownerTestDatabaseUrl,
+  testDatabaseUrl,
+} from './test-database';
 
 // Identity slice 6a, database half of docs/design/domain/platform-audit.md 16 and the sign-off
 // checklist of docs/design/data/platform.md 11.10: the audit writer in a real unit, and the
@@ -105,6 +110,8 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
   let sql: Client;
   /** The worker's login, the only one that may insert a seal or a checkpoint. */
   let worker: Client;
+  /** The login of the operator commands, the only one that may open an epoch. */
+  let operator: Client;
   /** The owner of the run database: the migration role. */
   let owner: Client;
 
@@ -129,12 +136,15 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
     await sql.connect();
     worker = new Client({ connectionString: asWorkerLogin(testDatabaseUrl()) });
     await worker.connect();
+    operator = new Client({ connectionString: asOperatorLogin(testDatabaseUrl()) });
+    await operator.connect();
     owner = new Client({ connectionString: ownerTestDatabaseUrl() });
     await owner.connect();
   });
 
   afterAll(async () => {
     await owner.end();
+    await operator.end();
     await worker.end();
     await sql.end();
     await app.close();
@@ -580,7 +590,12 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
 
       it.each<[string, Record<string, unknown>, string]>([
         ['epoch 0', { epoch: 0 }, 'audit_chain_checkpoint_epoch_check'],
-        ['chain_seq 0', { chainSeq: 0 }, 'audit_chain_checkpoint_chain_seq_check'],
+        [
+          'chain_seq 0 in epoch 1',
+          { epoch: 1, chainSeq: 0 },
+          'audit_chain_checkpoint_chain_seq_check',
+        ],
+        ['chain_seq -1', { chainSeq: -1 }, 'audit_chain_checkpoint_chain_seq_check'],
         [
           'a 31-byte chain hash',
           { chainHash: hash(31) },
@@ -644,7 +659,79 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
       });
     });
 
-    describe.each(['audit_log_seal', 'audit_chain_checkpoint'])(
+    describe.each(TEST_MARKETS)('platform.audit_chain_epochs in market %s (DP 11.13)', (code) => {
+      const insertEpoch = (overrides: Readonly<Record<string, unknown>> = {}) => {
+        const row = {
+          market_id: code,
+          tenant_id: PLATFORM_TENANT_ID,
+          epoch: freshEpoch(),
+          reason_code: 'restore',
+          genesis_epoch: 1,
+          genesis_chain_seq: 1,
+          genesis_prev_hash: hash(),
+          genesis_hash_version: 1,
+          start_occurred_at: '2026-10-08T05:00:00.000Z',
+          start_audit_log_id: newId(),
+          closed_chain_seq: 6,
+          opened_at: START.toString(),
+          correlation_id: 'operator-0001',
+          ...overrides,
+        };
+        const columns = Object.keys(row);
+        return operator.query(
+          `INSERT INTO platform.audit_chain_epochs (${columns.join(', ')})
+           VALUES (${columns.map((_, index) => `$${index + 1}`).join(', ')})`,
+          Object.values(row),
+        );
+      };
+
+      it('takes an epoch with its genesis checkpoint, once', async () => {
+        const epoch = freshEpoch();
+        await expect(insertEpoch({ epoch })).resolves.toBeDefined();
+        await expect(
+          insertCheckpoint({ marketId: code, epoch, chainSeq: 0 }, operator),
+        ).resolves.toBeDefined();
+        await expect(failureOf(insertEpoch({ epoch }))).resolves.toEqual({
+          code: '23505',
+          constraint: 'audit_chain_epochs_pkey',
+        });
+        // An epoch that goes on from one in which nothing was sealed.
+        await expect(
+          insertEpoch({ genesis_epoch: epoch, genesis_chain_seq: 0, disputed_chain_seq: 6 }),
+        ).resolves.toBeDefined();
+      });
+
+      it.each<[string, Record<string, unknown>, string]>([
+        ['epoch 1, which has no row', { epoch: 1, genesis_epoch: 0 }, 'epoch_check'],
+        ['an unknown reason', { reason_code: 'because' }, 'reason_code_check'],
+        ['a genesis in its own epoch', { epoch: 90, genesis_epoch: 90 }, 'genesis_check'],
+        ['position 0 of epoch 1', { genesis_chain_seq: 0 }, 'genesis_check'],
+        ['a 31-byte hash', { genesis_prev_hash: hash(31) }, 'genesis_prev_hash_check'],
+        ['hash version 2', { genesis_hash_version: 2 }, 'genesis_hash_version_check'],
+        [
+          'a start in microseconds',
+          { start_occurred_at: '2026-10-08T05:00:00.000001Z' },
+          'start_occurred_at_check',
+        ],
+        [
+          'a start after it was opened',
+          { start_occurred_at: '2026-10-09T05:00:00.000Z' },
+          'start_occurred_at_check',
+        ],
+        ['a closed head below the genesis', { genesis_chain_seq: 7 }, 'closed_chain_seq_check'],
+        ['a dispute above the closed head', { disputed_chain_seq: 7 }, 'disputed_chain_seq_check'],
+        ['a time out of range', { opened_at: 'infinity' }, 'opened_at_check'],
+        ['a correlation id with a space', { correlation_id: 'not an id' }, 'correlation_id_check'],
+        ['a lower-case Market id', { market_id: code.toLowerCase() }, 'market_id_check'],
+      ])('refuses %s (23514)', async (_case, overrides, constraint) => {
+        await expect(failureOf(insertEpoch(overrides))).resolves.toEqual({
+          code: CHECK_VIOLATION,
+          constraint: `audit_chain_epochs_${constraint}`,
+        });
+      });
+    });
+
+    describe.each(['audit_log_seal', 'audit_chain_checkpoint', 'audit_chain_epochs'])(
       'platform.%s is append-only',
       (table) => {
         const name = `platform.${table}`;
@@ -652,6 +739,7 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
         it.each([
           ['the application', () => sql],
           ['the worker', () => worker],
+          ['the operator', () => operator],
         ])('refuses %s a change, a lock and a drop (42501)', async (_login, clientOf) => {
           const client = clientOf();
           const statements = [
@@ -674,12 +762,22 @@ describe('platform audit writer and seal tables (database integration, slice 6a)
           await expect(sqlStateOf(client, `SELECT count(*) FROM ${name}`)).resolves.toBe('ok');
         });
 
-        it('lets the worker insert and refuses the application (42501)', async () => {
+        it('lets only its own login insert (42501)', async () => {
           // No row: PostgreSQL checks the privilege first, and no constraint is reached.
           const insert = `INSERT INTO ${name} SELECT * FROM ${name} WHERE false`;
+          const mayInsert = {
+            audit_log_seal: ['worker'],
+            // The operator the genesis of an epoch, the worker every other one.
+            audit_chain_checkpoint: ['worker', 'operator'],
+            audit_chain_epochs: ['operator'],
+          }[table]!;
 
-          await expect(sqlStateOf(sql, insert)).resolves.toBe(INSUFFICIENT_PRIVILEGE);
-          await expect(sqlStateOf(worker, insert)).resolves.toBe('ok');
+          for (const [login, client] of Object.entries({ application: sql, worker, operator })) {
+            expect([login, await sqlStateOf(client, insert)]).toEqual([
+              login,
+              mayInsert.includes(login) ? 'ok' : INSUFFICIENT_PRIVILEGE,
+            ]);
+          }
         });
 
         it('refuses its owner UPDATE, DELETE and TRUNCATE through the trigger (23001)', async () => {

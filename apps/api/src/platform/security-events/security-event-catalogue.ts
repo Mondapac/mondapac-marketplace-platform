@@ -448,6 +448,9 @@ export const AuditFindingReported = defineSecurityEvent({
       'verify-incomplete',
       'seal-late-row',
       'row-noncanonical',
+      'epoch-mismatch',
+      // No finding: an operator opened a new epoch (platform-audit.md 9.1), and an admin is told.
+      'epoch-opened',
     ] as const),
     severity: eventField.enumOf(['s1', 's2', 's3'] as const),
     count: eventField.integer(),

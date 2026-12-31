@@ -95,6 +95,18 @@ describe('the process entry, main.ts (P 8, PA7)', () => {
     expect(startWorker).not.toHaveBeenCalled();
   });
 
+  it('starts nothing as the operator role, which runs one command', async () => {
+    const { exit, error, startApi, startWorker } = await boot({
+      ...BASE_ENV,
+      APP_ROLE: 'operator',
+    });
+
+    expect(error).toHaveBeenCalledWith(expect.stringMatching(/node dist\/operator\.js/));
+    expect(exit).toHaveBeenCalledWith(1);
+    expect(startApi).not.toHaveBeenCalled();
+    expect(startWorker).not.toHaveBeenCalled();
+  });
+
   it('starts the api role and only it, leaving its signals to Nest', async () => {
     const { exit, listeners, startApi, startWorker } = await boot(
       { ...BASE_ENV, APP_ROLE: 'api' },
