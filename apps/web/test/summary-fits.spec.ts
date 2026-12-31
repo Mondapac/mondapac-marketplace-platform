@@ -10,10 +10,20 @@ const css = readFileSync(join(import.meta.dirname, '../app/globals.css'), 'utf8'
 const rule = (selector: string) =>
   css.match(new RegExp(`^${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1] ?? '';
 
-describe('order summary card', () => {
-  it.each(['.cs', '.sgs', '.sgrp'])('%s names a column that may shrink', (selector) => {
-    expect(rule(selector)).toContain('grid-template-columns: minmax(0, 1fr);');
-  });
+describe('order summary, order list and order page cards', () => {
+  it.each(['.cs', '.sgs', '.sgrp', '.ac-card', '.ac-ob', '.ac-part'])(
+    '%s names a column that may shrink',
+    (selector) => {
+      expect(rule(selector)).toContain('grid-template-columns: minmax(0, 1fr);');
+    },
+  );
+
+  it.each(['.cs', '.ac-card', '.ac-ob', '.dgh b'])(
+    '%s breaks a word too long for it',
+    (selector) => {
+      expect(rule(selector)).toContain('overflow-wrap: anywhere;');
+    },
+  );
 
   it('wraps a long seller name instead of keeping it on one line', () => {
     expect(rule('.sgh strong')).toContain('overflow-wrap: anywhere;');

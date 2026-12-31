@@ -6714,6 +6714,7 @@ p.csave {
 }
 .dgh b {
   display: block;
+  overflow-wrap: anywhere;
   line-height: 1.25;
 }
 .dwarn {
@@ -9309,6 +9310,8 @@ button.login {
 }
 .ac-card {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 12px;
   min-width: 0;
   padding: 16px;
@@ -11054,11 +11057,14 @@ button.login {
 }
 .ac-ob {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
   gap: 12px;
   padding: 14px 16px;
 }
 .ac-part {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 .ac-part h3 {
