@@ -1,4 +1,4 @@
-import { parseId, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -87,10 +87,15 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
   let history: NetRevenueHistory;
   let estimatesAsked: DayRange[];
   let deps: NetRevenueKpiDependencies;
+  type FeeRead = NetRevenueKpiDependencies['accountFees']['accountFeeTotal'];
+  let feeWindows: Parameters<FeeRead>[1][];
+  let feeAnswer: Awaited<ReturnType<FeeRead>>;
 
   beforeEach(() => {
     calls = [];
     estimatesAsked = [];
+    feeWindows = [];
+    feeAnswer = ok({ amount: 2_750n, currency, readTo: NOW });
     current = { groups: [group()], salesGmv: 400_000n, credits: 500n };
     history = { orders: DONE, referralCredits: DONE, adminCredits: DONE, pointsCredits: DONE };
     const week = Array.from({ length: 7 }, (_, n) => ({
@@ -124,6 +129,12 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
       },
       zone,
       clock: new FixedClock(NOW),
+      accountFees: {
+        accountFeeTotal: (_context, window) => {
+          feeWindows.push(window);
+          return Promise.resolve(feeAnswer);
+        },
+      },
     };
   });
 
@@ -150,6 +161,38 @@ describe.each(TEST_MARKETS)('the net revenue figure in market %s', (code) => {
       estimatedDeliveries: 12,
     });
     expect(estimatesAsked).toEqual([{ from: day(6), to: day(0) }]);
+  });
+
+  it('puts Stripe’s other bills of the same Market days beside the figure, never in it', async () => {
+    const start = (n: number) =>
+      today.subtract({ days: n }).toZonedDateTime(zone.zoneOf(market)).toInstant();
+    const beside = async () => {
+      const out = await breakdown();
+      if (!out.ok) throw new Error(out.error.code);
+      expect(out.value.current.figure).toMatchObject({ status: 'complete', total: 37_500n });
+      return out.value.accountFees;
+    };
+    expect(await beside()).toEqual({ amount: 2_750n, readUntil: null });
+    expect(feeWindows.map(({ from, to }) => [from.toString(), to.toString()])).toEqual([
+      [start(6).toString(), start(-1).toString()],
+    ]);
+    const answered = { amount: 2_750n, currency };
+    feeAnswer = ok({ ...answered, readTo: start(1) });
+    expect(await beside()).toEqual({ amount: 2_750n, readUntil: day(2) });
+    for (const unknown of [
+      ok({ ...answered, readTo: null }),
+      ok({ ...answered, readTo: start(6) }),
+      ok({ ...answered, currency: 'XXX', readTo: NOW }),
+      err({ code: 'access.denied' as const }),
+    ]) {
+      feeAnswer = unknown;
+      expect(await beside()).toBeNull();
+    }
+    deps = {
+      ...deps,
+      accountFees: { accountFeeTotal: () => Promise.reject(new TypeError('boom')) },
+    };
+    expect(await beside()).toBeNull();
   });
 
   it.each(['orders', 'referralCredits', 'adminCredits', 'pointsCredits'] as const)(

@@ -39,8 +39,10 @@ one immutable row per balance transaction (design 4.10; kinds `payment-processin
   and every withdrawn dispute were read; a fee of zero is `read` with no charge and **no event**, so
   a consumer that waits for the event alone would wait for ever: its nightly check must ask.
   `orderDisputeFacts.ofOrderPayment` is false when the dispute is of another PaymentIntent.
-- **Not recorded:** Connect fees, and Stripe's fee for countering a dispute, which is not on the
-  dispute's balance transactions (register item FE-20261224-stripe-fees-outside-charge-and-dispute).
+- **Stripe's own bills** (Connect fees, the fee for countering a dispute, Smart Disputes) name no order. They
+  are in `payments.account_fees`, written by `payments.read-account-fees` (12 h; `application/account-fee-flow.ts`),
+  and shown beside net revenue, never in it. Log line `payments.read-account-fees.stopped`: the list was not read
+  to its end and the next run starts again from the same place; `unreadable` needs a developer.
 - A dispute event that Stripe cannot be read for ends `failed` after 12 tries and raises the alert of an
   event not applied. Net revenue misses that dispute until an admin runs the event again.
 

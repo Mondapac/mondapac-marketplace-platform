@@ -1,8 +1,9 @@
 import { Logger } from '@nestjs/common';
-import { err, ok } from '@mondapac/shared-kernel';
-import type { CallContext, Clock, Result, Temporal } from '@mondapac/shared-kernel';
+import { err, ok, Temporal } from '@mondapac/shared-kernel';
+import type { CallContext, Clock, Result } from '@mondapac/shared-kernel';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
-import { marketDayOf } from '../domain/facts';
+import type { PaymentsReportingFacade } from '../../payments';
+import { marketDayOf, type MarketDay } from '../domain/facts';
 import {
   ledgerReadinessOf,
   matchLedgerDays,
@@ -24,6 +25,44 @@ export interface NetRevenueKpiDependencies {
   readonly ledger: Pick<LedgerKpiReader, 'matchFacts' | 'backfillState'>;
   readonly zone: MarketZone;
   readonly clock: Clock;
+  /** Stripe's own bills, shown beside net revenue and never in it. */
+  readonly accountFees: Pick<PaymentsReportingFacade, 'accountFeeTotal'>;
+}
+
+/** Stripe's bills of the period that belong to no order. */
+export interface AccountFeesBeside {
+  readonly amount: bigint;
+  /** The last Market day that was read, when a later day of the period was not; else null. */
+  readonly readUntil: MarketDay | null;
+}
+
+/**
+ * What Stripe billed on the Market days of `range` besides the fees of orders. Null when that is not
+ * known: nothing was read yet, the read stopped before the period, or payments does not answer.
+ */
+export async function accountFeesBeside(
+  deps: Pick<NetRevenueKpiDependencies, 'accountFees' | 'zone'>,
+  context: CallContext,
+  range: DayRange,
+  now: Temporal.Instant,
+): Promise<AccountFeesBeside | null> {
+  const timeZone = deps.zone.zoneOf(context.market);
+  const startOf = (day: Temporal.PlainDate) => day.toZonedDateTime(timeZone).toInstant();
+  const from = startOf(Temporal.PlainDate.from(range.from));
+  const to = startOf(Temporal.PlainDate.from(range.to).add({ days: 1 }));
+  try {
+    const read = await deps.accountFees.accountFeeTotal(context, { from, to });
+    if (!read.ok) return null;
+    const { amount, currency, readTo } = read.value;
+    if (currency !== deps.zone.currencyOf(context.market)) return null;
+    if (readTo === null || readTo.epochMilliseconds <= from.epochMilliseconds) return null;
+    // The job reads twice a day: a period that holds today is as good as read when today was.
+    const day = marketDayOf(readTo.subtract({ milliseconds: 1 }), timeZone);
+    const last = [range.to, marketDayOf(now, timeZone)].sort()[0]!;
+    return { amount, readUntil: day < last ? day : null };
+  } catch {
+    return null;
+  }
 }
 
 /** What both net revenue reads answer beside their figures. */

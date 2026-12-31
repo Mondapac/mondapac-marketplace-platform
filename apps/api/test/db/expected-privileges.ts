@@ -3207,6 +3207,12 @@ export const EXPECTED_PRIVILEGES: ExpectedPrivileges = {
     // columns change as Stripe reports, the identity columns never. No row is deleted.
     // Payments (Phase 5 package 3 leftovers): the waiting period, the payout pause and its applied
     // state are columns the application moves; the change history is insert-only.
+    // Stripe's own bills (payments.md 4.10): a fact, inserted once; only the place of the reader moves.
+    'payments.account_fee_reads': {
+      table: ['INSERT', 'SELECT'],
+      columnUpdate: ['read_to', 'updated_at'],
+    },
+    'payments.account_fees': { table: ['INSERT', 'SELECT'], columnUpdate: [] },
     'payments.connected_accounts': {
       table: ['INSERT', 'SELECT'],
       columnUpdate: [

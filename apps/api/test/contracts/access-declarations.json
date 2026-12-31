@@ -3311,6 +3311,10 @@
     "rule": "system"
   },
   {
+    "name": "payments.account-fee-total",
+    "rule": "commission-payouts.settlement.view"
+  },
+  {
     "name": "payments.account-standings",
     "rule": "system"
   },

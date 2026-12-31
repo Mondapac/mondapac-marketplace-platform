@@ -70,5 +70,9 @@ panel says that payouts to stores are not open yet. Before `LIVE_SELLER_PAYOUTS_
   FE-20261231-payout-report-warn-before-pause-ends (reviews of HP-2);
 - a working ABN register and the monthly check, and Mondapac's own tax status ("Before live payouts in Australia" in
   `docs/modules/commission-payouts/notes.md`);
-- the register items whose trigger is "before live payouts", among them FE-20261227-recheck-account-change-before-netting,
-  FE-20261227-reconcile-first-call-fenced-check, FE-20261227-pay-out-seller-credit and FE-20261230-owed-money-no-run-pays.
+- done on 31 December 2026, too: the recheck of a changed account before a late transfer is taken off (with
+  FE-20261227-reconcile-first-call-fenced-check, FE-20261227-pay-out-seller-credit and FE-20261230-owed-money-no-run-pays from before), the nightly check
+  against the amounts of the payout day, the notice about a large payout that waits for money, the seller's own words for closed payouts, the
+  check of the Stripe account at start, and Stripe's own bills beside net revenue;
+- still open with the trigger "before live payouts", besides the four of HP-2 above: FE-20261227-seller-wording-late-transfer and
+  FE-20261226-approval-names-bank-account. After the first real payout look whether its Connect fee shows in `payments.account_fees`.

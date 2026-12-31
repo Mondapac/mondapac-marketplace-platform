@@ -42,6 +42,7 @@ export const NET: NetRevenueKpis = {
   previous: { ...COMPLETE, total: aud('1056400') },
   deltas: { total: UP, takeRateBp: { value: 20, direction: 'up', state: 'ok' } },
   estimatedDeliveries: 212,
+  accountFees: { amount: aud('4200'), readUntil: null },
 };
 
 type Withheld = Extract<NetRevenueRange, { readonly status: 'withheld' }>;
@@ -53,6 +54,7 @@ export const withheldNet = (
   previous: { status: 'withheld', reason, missing: [], coverage: COVERAGE },
   deltas: { total: NA, takeRateBp: NA },
   estimatedDeliveries: null,
+  accountFees: null,
 });
 
 export const COMMISSION: CommissionKpis = {

@@ -1,7 +1,7 @@
 import { ChartEmpty, DashboardCard, DefinitionHint, KpiCard, formatCount } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { kpiMoney, kpiRate } from '../dashboard/kpi-format.ts';
+import { kpiDayLabel, kpiMoney, kpiRate } from '../dashboard/kpi-format.ts';
 import {
   CardSkeleton,
   Skeleton,
@@ -22,6 +22,7 @@ import {
   type KpiSectionName,
   type MarketHealth,
   type NetRevenueCoverage,
+  type NetRevenueKpis,
   type NetRevenuePart,
   type NetRevenueRange,
 } from '../dashboard/kpi-types.ts';
@@ -297,6 +298,20 @@ function LeftOutNote({ coverage }: { readonly coverage: NetRevenueCoverage }) {
   );
 }
 
+/** Stripe's bills that belong to no order: beside net revenue, never in it. */
+function AccountFeesNote({ fees }: { readonly fees: NetRevenueKpis['accountFees'] }) {
+  const t = useTranslations('dashboard.kpis.breakdown.account-fees');
+  const locale = useLocale();
+  return (
+    <p className="mt-3 mb-0 text-xs text-fg-muted">
+      {fees === null ? t('unknown') : t('amount', { amount: kpiMoney(fees.amount, locale) })}
+      {fees?.readUntil == null
+        ? null
+        : ` ${t('read-until', { day: kpiDayLabel(fees.readUntil, locale) })}`}
+    </p>
+  );
+}
+
 /**
  * What net revenue is made of, and the orders that are left out of it. The total is the API's own:
  * the panel never adds the parts up. Only for a viewer with all three keys of the figure.
@@ -312,7 +327,7 @@ export function NetBreakdownCard({ source, allowed }: CardProps) {
         const net = netRevenueOf(result, allowed);
         if (net.kind === 'hidden') return null;
         if (net.kind === 'failed') return failedCard(frame);
-        const { current, estimatedDeliveries } = net.kpis;
+        const { current, estimatedDeliveries, accountFees } = net.kpis;
         return (
           <DashboardCard
             {...frame}
@@ -337,6 +352,7 @@ export function NetBreakdownCard({ source, allowed }: CardProps) {
             {current.status === 'complete' || current.reason === 'too-few-orders' ? (
               <LeftOutNote coverage={current.coverage} />
             ) : null}
+            {current.status === 'complete' ? <AccountFeesNote fees={accountFees} /> : null}
             <GstBeside value={net.value} />
           </DashboardCard>
         );
