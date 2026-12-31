@@ -1111,6 +1111,8 @@ svg {
 }
 .pl-col {
   display: grid;
+  /* Never wider than the page: a showcase row in it slides, the page does not. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 28px;
   align-content: start;
   min-width: 0;
@@ -1122,6 +1124,10 @@ svg {
   }
   .pl-col {
     gap: 24px;
+  }
+  /* Showcases placed under each other in a column keep the distance they have on the page. */
+  .pl-col:has(.sc) {
+    gap: 36px;
   }
   .pl-grid[data-columns='1'] {
     grid-template-columns: minmax(0, 1fr);
@@ -2072,7 +2078,10 @@ svg {
   .sld[data-height='high'] {
     --sld-height: 360px;
   }
-  /* A phone swipes: the arrows are only for a keyboard and a screen reader. */
+}
+/* A phone swipes: the arrows are only for a keyboard and a screen reader. A mouse in a narrow
+   window cannot swipe and keeps them. */
+@media (max-width: 699.98px) and (hover: none) {
   .sld-arrow:not(:focus-visible) {
     position: absolute;
     width: 1px;
@@ -2210,7 +2219,7 @@ svg {
 .sld[data-view='peek'] .sld-next {
   inset-inline-end: 8px;
 }
-@media (max-width: 699.98px) {
+@media (max-width: 699.98px) and (hover: none) {
   /* A phone swipes, as for Hero: the arrows are only for a keyboard and a screen reader. */
   .sld[data-view='peek'] .sld-arrow:not(:focus-visible) {
     width: 1px;
@@ -14470,6 +14479,13 @@ button.login {
 .gzoom-next {
   justify-self: end;
 }
+/* A touch screen swipes; a mouse in a narrow window needs the arrows. */
+@media (hover: hover) {
+  .gzoom-prev,
+  .gzoom-next {
+    display: grid;
+  }
+}
 /* Zoom in, the percentage, Zoom out. */
 .gzoom-scale {
   z-index: 1;
@@ -18038,7 +18054,12 @@ button.login {
   --sc-fg: var(--sf-ink);
   --sc-gap: 12px;
   color: var(--sc-fg);
-  margin-block: 24px;
+  /* No margin of its own: the parent's gap (.main, .page-showcases, .pl-col) spaces it like every
+     other section, 36px and 28px on a phone (owner, 31 Dec 2026). */
+}
+/* A personal showcase with nothing to show leaves no second gap. */
+.sc-track:empty {
+  display: none;
 }
 /* A personal showcase being read for the buyer (phase 5): its place is kept at about the height
    of one row of cards, so the page does not jump when the cards arrive. */
@@ -18210,9 +18231,14 @@ button.login {
   box-shadow: 0 2px 8px var(--sf-shadow-soft);
   cursor: pointer;
 }
+/* An arrow that leads nowhere leaves the first or last card free (the + button is under it). It
+   stays in the tab order, so the focus is not lost, and shows while it has the focus. */
 .sc-arrow[aria-disabled='true'] {
-  opacity: 0.45;
   cursor: default;
+}
+.sc-arrow[aria-disabled='true']:not(:focus-visible) {
+  opacity: 0;
+  pointer-events: none;
 }
 .sc-arrow:focus-visible,
 .sc-all:focus-visible {
@@ -18230,14 +18256,9 @@ button.login {
 .sc-next {
   inset-inline-end: -8px;
 }
-/* The category strip: the arrows sit on the circles, not on the names, and one that leads nowhere
-   leaves the first or last circle free. It stays in the tab order, so the focus is not lost. */
+/* The category strip: the arrows sit on the circles, not on the names. */
 .sc-row-wrap:has(> .cats) > .sc-arrow {
   inset-block-start: 15px;
-}
-.sc-row-wrap:has(> .cats) > .sc-arrow[aria-disabled='true']:not(:focus-visible) {
-  opacity: 0;
-  pointer-events: none;
 }
 @media (min-width: 900px) {
   .sc-row-wrap:has(> .cats) > .sc-arrow {
