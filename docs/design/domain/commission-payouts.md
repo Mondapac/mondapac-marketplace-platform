@@ -332,7 +332,7 @@ Three more checks compare two books of ours, whole, once a night in a job of the
 
 | Check | Kind | First figure | Second figure |
 |---|---|---|---|
-| `seller-ledger` | `order-paid` | What the seller ledger had for the seller order | What the payout took for it |
+| `seller-ledger` | `order-paid` | What the seller ledger had for the seller order when the payout was made | What the payout took for it |
 | | `journal-payable`, `journal-transit`, `journal-cash` | What the payout and its orders say | What the journal of payout money (4.11a) says |
 | `store-credit` | `credit-postings`, `credit-lots` | The wallet's balance | Its postings; what is left of its credits |
 | | `credit-held`, `credit-holds-account` | The held balance; all open holds together | The open holds; the holds account of the credit book |
@@ -341,7 +341,7 @@ Three more checks compare two books of ours, whole, once a night in a job of the
 
 - **Reads.** This module's two books are two named statements (`commission-payouts.payout-book-faults`, `commission-payouts.reward-book-faults`), a page at a time by id. The credit books belong to `wallet`: its `WalletMoneyCheckFacade.compareBooks` runs the statements of `wallet.reconcile` and answers ids and amounts only. This module joins no table of `wallet`.
 - **Whole or not run.** A book check has no days to catch up with. If it stops before the end of the book and found nothing, it is `not-run`: nothing found in a part of the books says nothing about the rest. What it did find is stored, and a difference is `gone` only after a whole read.
-- **A known false alarm.** `order-paid` relies on the order in which the ledger rows were written. A refund written at the very moment the payout takes the order can show as a difference; the admin closes it as `expected`.
+- **The ledger at that moment (2026-12-31).** An amount the ledger said earlier, or said only later, is a difference. A payout carries the time its run began, and a ledger row the time its own unit began, so two gaps are allowed: a row up to 15 minutes younger than the payout may be in its amount, and one up to 2 minutes older may be missing from it. A wrong amount inside these gaps is not seen.
 - **A known blind spot.** `order-paid` accepts any amount the ledger has said at some time, because it cannot tell a refund written after the payout from one the payout should have seen. A payout that took an outdated amount is not told (FE-20261227-order-paid-check-as-of-payout).
 - **Time.** Each check gets an equal share of the eight minutes that are left, so one long book never stops the others. A book that needs more than its share stays `out-of-time` every night (FE-20261227-money-book-checks-resume).
 - **The page Money checks** (`commission-payouts/admin/money-checks`, key `commission-payouts.money-check.view`) names each check's last answer: `ran`, `days-missing` or `not-run` with its reason. A night counts as missed two hours after it began. "Match" needs all of: ran, no day missing, not truncated, nothing open. A day that never got an answer and is older than the 31 days asked for stays missing (`daysLost`): only a person can still compare it. `truncated` looks at the last answer of every day since the first night, not only at the last run. Below it is a super list of the differences: open, closed, cleared, all.
@@ -380,13 +380,14 @@ A payout becomes `NOT_SENT` only after `payments` has fenced its key. If Stripe 
 - **What the seller owes.** `settlementOf` counts late transfers with the refunds and disputes: they are kept back from the next payouts, nothing is reversed at Stripe. An approved payout planned before is voided and planned again (4.7).
 - **When payouts kept back too much.** A late transfer that was netted and then taken back leaves a credit of the seller. The alert `seller-owed` is raised and the seller's next payout gives it back (4.22). The panel tells admins not to pay it by hand: a payment outside the journal would be made a second time.
 - **The payout account changed after the transfer was asked for.** The money may have gone to an account that was taken over. Every payout of the seller is held (`admin-review`, system, one hold for each transfer), also when the change becomes known only at a later event while money is still out. The panel then says to find out who received the money before the hold is released. After the release the amount is netted like any other late transfer; there is no way yet to forgive it.
+- **Asked again before it is kept back (2026-12-31).** A change can become known after the last event of the transfer. So before a run makes a payout for a seller, or sends an approved one, it asks `payments` again about each posted late transfer that is still out and never had this hold. A change places the same hold, before anything is netted; an approved payout is then voided. No answer: the seller is left for the next run. A transfer that had its hold, also a released one, is not asked about again.
 - **In the panel** the payout's page shows the notice; the seller sees nothing about it.
 
 **Before live payouts to sellers open** (all of them):
 1. Every API and worker node runs this version. An older node does not keep a late transfer back.
 2. There is a posted way to pay out a seller's credit. **Met: 4.22.**
 3. The nightly check (accounting 1.3) finds a transfer that `payments` holds as executed for a `NOT_SENT` payout without a posting. The reconcile job does not look at `NOT_SENT` payouts, so a late event that ended in the dead letters is posted only when it is replayed. Until the check runs, whoever clears dead letters replays every `payments.transfer-changed.v1`.
-4. The payout run asks again whether the payout account changed before it nets a late transfer (FE-20261227-recheck-account-change-before-netting). Today a change that becomes known after the last event of the transfer places no hold.
+4. The payout run asks again whether the payout account changed before it nets a late transfer. **Met: see "Asked again before it is kept back".**
 
 ### 4.12 Statements (PAY-09; P0 only if the entity is GST-registered; gated on the tax agent)
 - One `PayoutStatement` per `PAID` or `SETTLED_BY_NETTING` payout, issued by the statement job after the payout settles: lines = assessments and reversals in the payout (commission, commission GST, seller share), totals, issuer = `MarketConfig.legalEntity` name and tax number as of `issuedAt`, issue date local to the seller's zone (ADR-0005).

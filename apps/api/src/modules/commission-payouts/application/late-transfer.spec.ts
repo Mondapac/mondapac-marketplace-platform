@@ -344,6 +344,74 @@ describe.each([['AU'], ['ZZ']] as const)('a late transfer in market %s', (code) 
     expect(await held()).toBe(1);
   });
 
+  describe('asks again before a payout keeps the late transfer back', () => {
+    const holds = () =>
+      stores.holds.listForSeller(market, SELLER, { activeOnly: false, limit: 9 });
+
+    it('holds the seller when the change became known after the last event', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      await run();
+      expect(others()).toHaveLength(0);
+      expect(await holds()).toMatchObject([{ reason: 'admin-review', sourceRef: LATE }]);
+      expect((await view())!.accountUnderReview).toBe(true);
+      // Once: the next run finds the seller held.
+      await run();
+      expect(await holds()).toHaveLength(1);
+      expect((await stores.cursors.find(market, SELLER))!.blockReason).toBe('payouts-paused');
+    });
+
+    it('decides nothing while payments cannot say, and pays in the next run', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChangeUnavailable = true;
+      expect(await run()).toMatchObject({ skipped: 1, settledByNetting: 0 });
+      expect(others()).toHaveLength(0);
+      payments.accountChangeUnavailable = false;
+      expect(await run()).toMatchObject({ settledByNetting: 1 });
+      expect(await holds()).toHaveLength(0);
+    });
+
+    it('does not ask again after an admin released the hold', async () => {
+      paymentsHolds();
+      await deliver();
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      await run();
+      const [hold] = await holds();
+      await stores.holds.releaseBySource(market, 'admin-review', hold!.sourceRef!, {
+        releasedAt: clock.now(),
+        releasedBy: null,
+        reason: 'review-complete',
+      });
+      await run();
+      expect(await holds()).toHaveLength(1);
+    });
+
+    it('voids an approved payout that keeps the late transfer back', async () => {
+      paymentsHolds();
+      await deliver();
+      await owe(ORDER_2, 9000n);
+      await run();
+      const waiting = others()[0]!;
+      expect(waiting).toMatchObject({ state: 'awaiting-approval', netted: AMOUNT });
+      // The change is older than the approval, and becomes known after it.
+      payments.accountChanges.set(SELLER, T0.add({ hours: 1 }));
+      must(
+        await new ApprovePayout(gate, deps).execute(admin, {
+          payoutId: waiting.id,
+          amountMinor: '9000',
+        }),
+      );
+      await run();
+      expect((await payouts.find(market, waiting.id))!).toMatchObject({
+        state: 'voided',
+        outcomeCode: 'voided.hold',
+      });
+      expect(payments.instructed).toHaveLength(0);
+    });
+  });
+
   it('places no hold for a later account change once all of the transfer was taken back', async () => {
     paymentsHolds();
     await deliver();

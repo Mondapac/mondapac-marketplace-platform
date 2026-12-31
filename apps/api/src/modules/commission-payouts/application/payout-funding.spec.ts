@@ -914,7 +914,18 @@ describe.each([['AU'], ['ZZ']] as const)('the platform balance in market %s', (c
     expect(payments.instructed).toHaveLength(1);
 
     // Posted as money the seller owes, it is settled against what is due.
-    await payouts.postLateTransfer(market, made(1)[0]!, id<'TransferExecution'>(0x77), clock.now());
+    const late = id<'TransferExecution'>(0x77);
+    await payouts.postLateTransfer(market, made(1)[0]!, late, clock.now());
+    later({ hours: 1 });
+    await run();
+    // The payout account changed since: an admin looks first, then it is settled.
+    expect(states(1)).toEqual(['not-sent', 'voided']);
+    const released = await stores.holds.releaseBySource(market, 'admin-review', late, {
+      releasedAt: clock.now(),
+      releasedBy: null,
+      reason: 'review-complete',
+    });
+    expect(released).toHaveLength(1);
     later({ hours: 1 });
     await run();
     expect(states(1)).toEqual(['not-sent', 'voided', 'settled-by-netting']);

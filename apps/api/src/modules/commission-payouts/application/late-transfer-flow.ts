@@ -7,6 +7,7 @@ import type { Payout } from '../domain/payout';
 import type { MoneyView } from './money-view';
 import type { PayoutDependencies } from './payout-dependencies';
 import { settlementOf } from './payout-planning';
+import type { FencedPayout } from './ports/payout.repository';
 import type { TransferEventFailure, TransferEventOutcome } from './transfer-event';
 
 // A transfer that no payout owns (accounting 1.2; docs/design/domain/commission-payouts.md 4.11a).
@@ -96,6 +97,60 @@ async function holdForReview(
       },
     }),
   );
+}
+
+/**
+ * Asks payments once more, right before a payout keeps late transfers back, whether the seller's payout
+ * account changed after they were asked for. A change can become known after the transfer's last event;
+ * without this nobody would look, and the seller would pay for money a thief may have. `held`: a hold
+ * was placed now. A transfer that had its hold, also a released one, is not asked about again.
+ */
+export async function reviewLateTransfers(
+  deps: PayoutDependencies,
+  context: CallContext,
+  sellerId: Id<'Seller'>,
+  posted: readonly FencedPayout[],
+): Promise<'clear' | 'held' | 'unavailable'> {
+  if (posted.length === 0) return 'clear';
+  const { market } = context;
+  const ids = posted.map(({ id }) => id);
+  const read = await deps.unitOfWork.run(
+    market,
+    async () => {
+      const late = await deps.payouts.lateTransfersOf(market, ids);
+      const open: { readonly payout: Payout; readonly transferId: Id<'TransferExecution'> }[] = [];
+      for (const payout of await deps.payouts.findMany(market, ids)) {
+        const transfer = late.get(payout.id);
+        // All of it came back: nothing is kept from the seller for it.
+        if (transfer === undefined || transfer.returned >= transfer.amount) continue;
+        const transferId = transfer.transferExecutionId as Id<'TransferExecution'>;
+        const holds = await deps.holds.listBySource(market, 'admin-review', transferId);
+        if (holds.length === 0) open.push({ payout, transferId });
+      }
+      return ok(open);
+    },
+    { readOnly: true },
+  );
+  if (!read.ok) return 'unavailable';
+  const changed: Id<'TransferExecution'>[] = [];
+  for (const { payout, transferId } of read.value) {
+    const answer = await deps.payments.accountChangedSince(
+      context,
+      sellerId,
+      payout.instructingAt ?? payout.createdAt,
+    );
+    if (answer === 'unavailable') return 'unavailable';
+    if (answer) changed.push(transferId);
+  }
+  if (changed.length === 0) return 'clear';
+  const placed = await deps.unitOfWork.run<true, typeof TRY_AGAIN>(market, async () => {
+    if ((await deps.cursors.lock(market, sellerId)) === null) return err(TRY_AGAIN);
+    for (const transferId of changed) {
+      await holdForReview(deps, context, sellerId, transferId, deps.clock.now());
+    }
+    return ok(true as const);
+  });
+  return placed.ok ? 'held' : 'unavailable';
 }
 
 /** What the platform owes the seller beside the orders still to be paid, now, held or not. */

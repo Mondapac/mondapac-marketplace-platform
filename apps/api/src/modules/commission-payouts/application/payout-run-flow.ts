@@ -27,6 +27,7 @@ import {
   PayoutFailuresUnrecordedError,
   type FailureCounts,
 } from './payout-failures';
+import { reviewLateTransfers } from './late-transfer-flow';
 import { PayoutFunding } from './payout-funding';
 import {
   gateSeller,
@@ -523,6 +524,17 @@ async function evaluateSeller(
   const plan = looked.value.plan!.plan;
   if (plan.sellerHeld) return holdOpen('payouts-paused');
   if (plan.eligible === 0n && plan.transfer === 0n) return advance(null);
+  // A payout would keep a late transfer back: is it still sure that the seller had that money?
+  const review = await reviewLateTransfers(deps, context, sellerId, fenced.posted);
+  if (review === 'unavailable') {
+    tally.skipped += 1;
+    return;
+  }
+  if (review === 'held') {
+    // The hold moved the cursor: the next run finds the seller held and says so.
+    tally.blocked += 1;
+    return;
+  }
 
   let needsGate = false;
   const limit = transferLimit(deps, market, settings.currency);
@@ -630,6 +642,8 @@ async function evaluateSeller(
 interface FencedAnswer {
   /** Those with a transfer after all, posted or not, and those nobody can say it of. */
   readonly notClear: readonly FencedPayout[];
+  /** Those whose transfer is posted as money the seller owes: the next payout keeps it back. */
+  readonly posted: readonly FencedPayout[];
   /** Since when a transfer that is not accounted for may exist; null when there is none. */
   readonly inDoubtSince: Temporal.Instant | null;
 }
@@ -668,7 +682,11 @@ export async function askAboutFenced(
   const doubtful = notClear.filter(
     ({ id, postedAt }) => postedAt === null && states.get(id) !== 'failed',
   );
-  return { notClear, inDoubtSince: doubtful.at(-1)?.endedAt ?? null };
+  return {
+    notClear,
+    posted: read.value.filter(({ postedAt }) => postedAt !== null),
+    inDoubtSince: doubtful.at(-1)?.endedAt ?? null,
+  };
 }
 
 /**
@@ -830,13 +848,15 @@ async function revalidateOne(
   const fenced =
     payout.state === 'approved'
       ? await askAboutFenced(deps, context, payout.sellerId)
-      : { inDoubtSince: null };
+      : { inDoubtSince: null, posted: [] };
   if (
     limit === null ||
     gate.kind === 'unavailable' ||
     accountChanged === 'unavailable' ||
     expired === 'unavailable' ||
-    fenced === 'unavailable'
+    fenced === 'unavailable' ||
+    // A hold it places voids this payout below.
+    (await reviewLateTransfers(deps, context, payout.sellerId, fenced.posted)) === 'unavailable'
   ) {
     tally.skipped += 1;
     return;

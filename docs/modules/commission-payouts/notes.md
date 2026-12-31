@@ -211,7 +211,7 @@ Rules: docs/design/domain/commission-payouts.md 4.11a; table: docs/design/data/c
 - **Gates before live payouts to sellers:** every node on this version; a posted way to pay out a seller's credit
   (met 2026-12-30, see "Money the platform owes a seller");
   the nightly check of accounting 1.3; dead-lettered `payments.transfer-changed.v1` events replayed, never dropped; the
-  account change asked about again before a late transfer is netted.
+  account change asked about again before a late transfer is netted (met 2026-12-31).
 - **Alerts:** `transfer-after-abandon` (a late transfer was posted) and `seller-owed` (payouts kept back more than the
   seller owes). They name the seller, not the payout: FE-20261227-payout-alert-names-payout.
 - A hold for a changed payout account is released by an admin on the seller's payouts, like any other hold.
