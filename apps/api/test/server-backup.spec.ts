@@ -1,6 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
+import { parseId } from '@mondapac/shared-kernel';
 import path from 'node:path';
 
 const REPO_ROOT = path.resolve(__dirname, '../../..');
@@ -84,6 +85,15 @@ describe('the automatic backups of a server', () => {
     ['', false],
   ])('a restored database whose last change is %s holds the mark of 09:00: %s', (last, holds) => {
     expect(plan(`plan.holdsMark('2027-01-11T09:00:00Z', ${JSON.stringify(last)})`)).toBe(holds);
+  });
+
+  it('names a run with a UUIDv7, the only kind of id the audit log takes', () => {
+    const name = (now: number, byte: number) =>
+      plan(`plan.runId(${now}, Buffer.alloc(10, ${byte}))`) as string;
+    expect(name(Date.parse('2027-01-11T09:00:00Z'), 0xff)).toMatch(
+      /^[0-9a-f]{8}-[0-9a-f]{4}-7fff-bfff-f{12}$/,
+    );
+    expect(parseId(name(1, 0))).toMatchObject({ ok: true });
   });
 
   it('makes a restore drill after the first backup and each month, never before a backup', () => {

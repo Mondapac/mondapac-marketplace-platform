@@ -79,7 +79,10 @@ export function auditBackupRunsJob(audit: AuditBackupRuns): JobDefinition {
     async run(context: JobContext): Promise<void> {
       const result = await audit.execute(context, {});
       if (!result.ok) throw new Error(`${AUDIT_BACKUPS_JOB} refused`);
-      if (result.value.recorded > 0) log(logger, AUDIT_BACKUPS_JOB, context, result.value);
+      const { recorded, refused } = result.value;
+      if (recorded > 0) log(logger, AUDIT_BACKUPS_JOB, context, { recorded });
+      if (refused.length > 0)
+        throw new Error(`${AUDIT_BACKUPS_JOB}: the audit log refuses ${refused.join(', ')}`);
     },
   };
 }

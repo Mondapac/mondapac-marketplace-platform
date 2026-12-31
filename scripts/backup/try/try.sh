@@ -16,11 +16,16 @@ out=$(mktemp)
 quiet() { "$@" > "$out" 2>&1 || { cat "$out"; exit 1; }; }
 sql() { dc exec -T postgres psql -U postgres -d mondapac -qAtc "$1"; }
 step() { printf '%s  %s\n' "$(date +%T)" "$1"; }
+# A database without a dump: the one table a restore looks for, owned as in the platform
+migrated() {
+  sql 'create table public._prisma_migrations as select now() as finished_at'
+  sql 'alter table public._prisma_migrations owner to mondapac_migrator'
+}
 # What the admin panel reads, when the database is from before that page
 panel_tables() {
   [ "$(sql "select to_regclass('security.backup_runs') is null")" = t ] || return 0
-  sql 'create schema if not exists security'
-  quiet dc exec -T postgres psql -U postgres -d mondapac -v ON_ERROR_STOP=1 \
+  sql 'create schema if not exists security authorization mondapac_migrator'
+  quiet dc exec -T postgres psql -U mondapac_migrator -d mondapac -v ON_ERROR_STOP=1 \
     < prisma/migrations/20261225197100_security_backup_reports/migration.sql
 }
 # reported <SQL about r, the newest run in the panel's log>
@@ -89,7 +94,7 @@ wait_db
 if [ $# -gt 0 ]; then
   quiet dc exec -T postgres pg_restore -U postgres -d mondapac --exit-on-error < "$1"
 else
-  sql 'create table public._prisma_migrations as select now() as finished_at'
+  migrated
 fi
 sql 'create table public.life (word text)'
 panel_tables
@@ -168,7 +173,7 @@ quiet dc stop postgres
 volume new
 before=$(count '"drill.finished"')
 quiet dc up -d --no-build postgres; wait_db
-sql 'create table public._prisma_migrations as select now() as finished_at'
+migrated
 wait_for '"drill.finished"' "$before"
 
 step 'the server came back from a copy of its disk: the database gets a new name'

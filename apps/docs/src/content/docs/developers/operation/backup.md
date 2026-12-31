@@ -78,7 +78,7 @@ alias dc='docker compose --env-file .env.production -f docker-compose.prod.yml -
 | Wait until everything that was handed over is stored | `dc exec backup backup flush` |
 | The log | `dc logs backup` |
 
-The admin panel shows the same without the server: [Audit Logs, Backups](/admin/audit-logs/backups/). The container writes there how it stands and each finished run. It cannot start anything from the panel.
+The admin panel shows the same without the server: [Audit Logs, Backups](/admin/audit-logs/backups/). The container writes there how it stands and each finished run. It cannot start anything from the panel. A copy of this database on another server brings the old report along, and the page says **No report** there. Empty `security.backup_status` and `security.backup_runs` on that copy.
 
 ## Bring it back, in an emergency
 

@@ -58,7 +58,8 @@ describe the server, not a Market: no `market_id`, one answer for every admin wi
   (`asked`: a person, else the schedule), times, name and size of the backup, the newest change in it, the step a
   failure stopped at. `audited_in` marks what the job `security.audit-backup-runs` has already read.
 - `security.backup_status`: one row, written again with every report: last backup, last test, what runs, problems.
-- Only the backup container writes them, as the superuser and through the socket of the database. `mondapac_app`
+- Only the backup container writes them, through the socket of the database and as their owner
+  `mondapac_migrator`: a trigger on them never runs as the superuser. `backup_runs.id` is a UUIDv7, as the audit log needs. `mondapac_app`
   has SELECT on both and UPDATE of `audited_in`. A reason of a failure is never stored, only a fixed word: a
   reason can name paths and addresses. Growth is about 400 rows a year.
 

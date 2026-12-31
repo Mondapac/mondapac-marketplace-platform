@@ -20,6 +20,13 @@ export const isWalName = (name) =>
 /** The name of a database in the storage: when it began, and a random end (archive-wal.sh). */
 export const isDatabaseName = (name) => /^\d{8}T\d{6}Z-[0-9a-f]{8}$/.test(name);
 
+/** The id of a run in the panel's log: UUIDv7, the only kind the audit log takes. `random` is 10 bytes. */
+export function runId(now, random) {
+  const hex = [now.toString(16).padStart(12, '0'), Buffer.from(random).toString('hex')].join('');
+  const variant = ((parseInt(hex[16], 16) & 3) | 8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-7${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 /** Whether a piece of the change log is missing between the last one sent and this one. */
 export function leavesGap(last, name) {
   const segment = /^[0-9A-F]{24}$/;

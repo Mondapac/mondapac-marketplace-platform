@@ -2,8 +2,7 @@ import { LoadError, PageHeader } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
-import { BackupRunsList } from '../../../../src/backups/backup-runs-list.tsx';
-import { BackupStatusCard } from '../../../../src/backups/backup-status-card.tsx';
+import { BackupsView } from '../../../../src/backups/backups-view.tsx';
 import { BACKUPS_VIEW_PERMISSION, type BackupStatus } from '../../../../src/backups/types.ts';
 import { AdminShell } from '../../../../src/server/admin-shell.tsx';
 import { panelHostFor } from '../../../../src/server/bff.ts';
@@ -40,24 +39,14 @@ export default async function BackupsPage() {
       {status.kind === 'forbidden' ? (
         <p className="text-fg-muted">{t('backups.no-access')}</p>
       ) : (
-        <div className="flex flex-col gap-6">
-          {status.kind === 'ok' ? (
-            <BackupStatusCard initial={status.body} />
-          ) : (
-            <LoadError
-              className=""
-              message={t('backups.status.unavailable')}
-              retryLabel={t('load.retry')}
-            />
-          )}
-          <BackupRunsList
-            zone={localZone(session.timezone, session.marketTimezone)}
-            paging={mode?.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
-            accountId={session.accountId}
-            marketId={panelHostFor(panelConfig(), host?.get('host') ?? null)?.marketId ?? ''}
-            csrfToken={session.csrfToken}
-          />
-        </div>
+        <BackupsView
+          status={status.kind === 'ok' ? status.body : null}
+          zone={localZone(session.timezone, session.marketTimezone)}
+          paging={mode?.kind === 'ok' && mode.body.listPaging === 'pages' ? 'pages' : 'prev-next'}
+          accountId={session.accountId}
+          marketId={panelHostFor(panelConfig(), host?.get('host') ?? null)?.marketId ?? ''}
+          csrfToken={session.csrfToken}
+        />
       )}
     </AdminShell>
   );

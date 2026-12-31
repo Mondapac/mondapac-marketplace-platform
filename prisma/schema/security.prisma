@@ -117,7 +117,7 @@ model SecurityEvaluatorRun {
 /// socket; the platform reads it and only marks what it wrote into the audit log.
 /// @market-scope none: a backup is of the whole database, not of a Market (ADR-0087)
 model BackupRun {
-  /// UUIDv4, from the backup container: a report sent twice is stored once.
+  /// UUIDv7, from the backup container: a report sent twice is stored once.
   id           String    @id @db.Uuid
   /// backup | drill | restore.
   kind         String    @db.VarChar(16)

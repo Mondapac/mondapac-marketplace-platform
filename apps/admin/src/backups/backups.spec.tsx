@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { readFileSync } from 'node:fs';
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../messages/en.json';
@@ -9,7 +9,7 @@ vi.mock('next/navigation', () => ({ useRouter: () => ({ replace: vi.fn(), refres
 vi.mock('../api/client.ts', () => ({ callApi: vi.fn() }));
 
 import { callApi } from '../api/client.ts';
-import { BackupRunsList } from './backup-runs-list.tsx';
+import { BackupsView } from './backups-view.tsx';
 import { BackupStatusCard } from './backup-status-card.tsx';
 import type { BackupRun, BackupStatus } from './types.ts';
 
@@ -72,9 +72,11 @@ beforeEach(() => {
     Promise.resolve({
       ok: true,
       status: 200,
-      body: /^security\/admin\/backups(\?|$)/.test(path)
-        ? { items: RUNS, total: 2, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
-        : { items: [], canShare: false },
+      body: path.endsWith('backups/status')
+        ? WELL
+        : /^security\/admin\/backups(\?|$)/.test(path)
+          ? { items: RUNS, total: 2, page: 1, pageSize: 25, paging: 'pages', hasNext: false }
+          : { items: [], canShare: false },
     } as never),
   );
 });
@@ -84,7 +86,7 @@ describe('the state of the backups', () => {
   it('says that they are off, and nothing else', () => {
     status({ state: 'off', reportedAt: null, databaseName: null, lastBackupAt: null });
     expect(screen.getByText('Automatic backups are off')).toBeTruthy();
-    expect(screen.queryByText('Last full backup')).toBeNull();
+    expect(screen.queryByText('Last successful backup')).toBeNull();
   });
 
   it('names the last backup and a test that was never made', () => {
@@ -95,9 +97,32 @@ describe('the state of the backups', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
+  it('takes "All is well" away when it cannot be read any more, and gives it back', async () => {
+    vi.useFakeTimers();
+    try {
+      status({});
+      call.mockResolvedValueOnce({ ok: false, failure: { status: 503 } } as never);
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.queryByText('All is well')).toBeNull();
+      expect(screen.getByText(/^Couldn't refresh\. Showing the state as of /)).toBeTruthy();
+      call.mockResolvedValueOnce({ ok: true, status: 200, body: WELL } as never);
+      await act(() => vi.advanceTimersByTimeAsync(30_000));
+      expect(screen.getByText('All is well')).toBeTruthy();
+      expect(screen.queryByText(/^Couldn't refresh/)).toBeNull();
+      // An answer that never comes: neither good nor bad news.
+      call.mockReturnValue(new Promise(() => undefined));
+      await act(() => vi.advanceTimersByTimeAsync(6 * 60_000));
+      expect(screen.queryByText('All is well')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('does not call the last known facts well when the reports stopped', () => {
     status({ state: 'silent', reportedAt: ago(60) });
-    expect(screen.getByText('The backups do not report any more')).toBeTruthy();
+    expect(screen.getByText('The backups have stopped reporting')).toBeTruthy();
+    expect(screen.queryByText('Nothing')).toBeNull();
+    expect(screen.getByText('Not known')).toBeTruthy();
     expect(screen.queryByText('All is well')).toBeNull();
   });
 
@@ -123,7 +148,8 @@ describe('the state of the backups', () => {
 describe('the runs of the backups', () => {
   it('lists them with result, size and who started them', async () => {
     intl(
-      <BackupRunsList
+      <BackupsView
+        status={{ ...WELL, running: { kind: 'backup', since: ago(1) } }}
         zone="Australia/Brisbane"
         paging="pages"
         accountId="acc"
@@ -138,5 +164,10 @@ describe('the runs of the backups', () => {
     expect(drill.getByText('Failed')).toBeTruthy();
     expect(drill.getByText('While checking the restored database')).toBeTruthy();
     expect(drill.getByText('A person')).toBeTruthy();
+    // The tab comes back to the front: the state is read again. The running backup has ended meanwhile.
+    const asked = () => call.mock.calls.filter(([, path]) => /backups\?/.test(path)).length;
+    const before = asked();
+    act(() => void document.dispatchEvent(new Event('visibilitychange')));
+    await waitFor(() => expect(asked()).toBe(before + 1));
   });
 });

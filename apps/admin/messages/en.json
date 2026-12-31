@@ -33763,8 +33763,8 @@
         "well": "All is well"
       },
       "fact": {
-        "backup": "Last full backup",
-        "drill": "Last restore test",
+        "backup": "Last successful backup",
+        "drill": "Last successful restore test",
         "running": "Running now",
         "reported": "Last report"
       },
@@ -33775,26 +33775,30 @@
       },
       "never": "Not yet",
       "nothing": "Nothing",
+      "unknown": "Not known",
       "off-title": "Automatic backups are off",
-      "off": "No backup of this server is made by itself. The documentation says how to switch them on: Developers, Operation, Backup and recovery.",
-      "silent-title": "The backups do not report any more",
-      "silent": "The last report is more than 16 minutes old. Whether backups are made is not known. Somebody with access to the server must look at the backup container.",
+      "off": "This server does not make backups by itself. Is this the live shop? Then tell your technical team now: lost data could not be brought back. How to switch them on: Documentation, Developers, Operation, Backup and recovery.",
+      "silent-title": "The backups have stopped reporting",
+      "silent": "The last report is more than 16 minutes old, so nobody knows if backups are made. Ask your technical team now to check the backup service on the server.",
       "problem-title": "The backups need attention",
       "problem": {
-        "no-backup-yet": "There is no full backup yet. The first one starts by itself.",
-        "backup-too-old": "The last full backup is more than 30 hours old.",
+        "no-backup-yet": "There is no backup yet. The first one starts by itself.",
+        "backup-too-old": "The last successful backup is more than 30 hours old.",
         "backup-not-in-storage": "The storage does not show the last backup, or did not answer.",
-        "changes-missing": "Some changes were never handed over. A full backup starts by itself and closes the gap.",
-        "changes-not-sent": "Changes wait for more than 15 minutes: the storage is not reached.",
-        "database-not-reached": "The backups cannot reach the database.",
-        "archiving-off": "The database does not hand over its changes. It was started without the backups.",
-        "archiving-stuck": "The database cannot hand over its changes. The disk may be full.",
+        "changes-missing": "Some changes are in no backup. A full backup starts by itself and closes the gap.",
+        "changes-not-sent": "New changes are waiting for more than 15 minutes: the storage cannot be reached.",
+        "database-not-reached": "The backup service cannot reach the database.",
+        "archiving-off": "New changes in the database are not being backed up: it was started without the backups.",
+        "archiving-stuck": "New changes in the database are not being backed up. The disk of the server may be full.",
         "restore-drill-failed": "The last restore test failed. It is tried again each hour. Until it passes, do not rely on the backups.",
         "no-restore-drill-yet": "No restore test has passed yet.",
         "restore-drill-too-old": "The last restore test is more than 35 days old.",
         "other": "Another problem: {code}."
       },
-      "unavailable": "The state of the backups can’t be loaded right now."
+      "unavailable": "The state of the backups can’t be loaded right now.",
+      "problem-help": "Tell your technical team today.",
+      "refresh-failed": "Couldn't refresh. Showing the state as of {time}.",
+      "announce": "Automatic backups: {state}"
     },
     "runs": {
       "title": "Runs of the backups",
@@ -33832,7 +33836,7 @@
         "finished": "Finished",
         "result": "Result",
         "size": "Size",
-        "last-change": "Last change in it",
+        "last-change": "Data up to",
         "started-by": "Started by",
         "backup": "Backup",
         "database": "Database"
@@ -33854,8 +33858,8 @@
         "no-match-help": "Change the filters, or clear them.",
         "view-backup": "No full backup is finished yet.",
         "view-drill": "No restore test is finished yet.",
-        "view-restore": "This database was never restored from a backup.",
-        "view-failed": "No run failed."
+        "view-restore": "No restores in this list.",
+        "view-failed": "No failed runs in this list."
       },
       "select": {
         "page": "Select all runs on this page",
@@ -33916,7 +33920,7 @@
         "confirm": "While checking that the copy is stored",
         "space": "Before the start: not enough free disk space",
         "send": "While sending the newest changes",
-        "fetch": "While fetching the backup",
+        "fetch": "While fetching the backup from the storage",
         "replay": "While reading the changes since the backup",
         "check": "While checking the restored database"
       },

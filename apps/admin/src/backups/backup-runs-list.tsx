@@ -23,19 +23,24 @@ function sizeText(bytes: number, locale: string): string {
   }).format(bytes / 1000 ** step);
 }
 
-/** The finished backups, restore tests and restores: a super list, newest first. */
+/**
+ * The finished backups, restore tests and restores: a super list, newest first. It has no search: a run
+ * has no words but the names of its backup and database, and is found by kind, result and date.
+ */
 export function BackupRunsList({
   zone,
   paging,
   accountId,
   marketId,
   csrfToken,
+  refreshKey,
 }: {
   readonly zone: string;
   readonly paging: ListPagingMode;
   readonly accountId: string;
   readonly marketId: string;
   readonly csrfToken: string;
+  readonly refreshKey: number;
 }) {
   const t = useTranslations('backups.runs');
   const locale = useLocale();
@@ -173,6 +178,7 @@ export function BackupRunsList({
       fields={fields}
       dateRange={dateRange}
       csrfToken={csrfToken}
+      refreshKey={refreshKey}
     />
   );
 }

@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { AuditEntry, Id } from '@mondapac/shared-kernel';
 import {
@@ -13,7 +15,12 @@ import { createUseCaseGate } from '../../../platform/authz/use-case-gate';
 import { ExceljsSheetWriter } from '../../../platform/list-export';
 import { loadMarketConfigs } from '../../../platform/market-config/market-config';
 import { MarketRegistry } from '../../../platform/market-config/market-registry';
-import type { BackupReport, BackupRun, BackupRunFilter } from '../domain/backup-run';
+import {
+  BACKUP_STEPS,
+  type BackupReport,
+  type BackupRun,
+  type BackupRunFilter,
+} from '../domain/backup-run';
 import {
   auditBackupRuns,
   SECURITY_BACKUP_LISTS,
@@ -203,8 +210,8 @@ describe.each([['AU'], ['ZZ']] as const)('the report of the backups in market %s
       run(3, { kind: 'drill', outcome: 'failed', failedStep: 'replay' }),
       run(4, { kind: 'restore', asked: true, lastChangeAt }),
     ]);
-    expect(await auditBackupRuns(deps, admin)).toEqual(ok({ recorded: 4 }));
-    expect(await auditBackupRuns(deps, admin)).toEqual(ok({ recorded: 0 }));
+    expect(await auditBackupRuns(deps, admin)).toEqual(ok({ recorded: 4, refused: [] }));
+    expect(await auditBackupRuns(deps, admin)).toEqual(ok({ recorded: 0, refused: [] }));
     expect(written.map(({ action, targetId, after }) => [action, targetId, after])).toEqual([
       ['security.backup.made-on-request', id(1), { startedAt: run(1).startedAt }],
       ['security.backup.test-passed', id(2), { startedAt: run(2).startedAt, asked: false }],
@@ -215,6 +222,12 @@ describe.each([['AU'], ['ZZ']] as const)('the report of the backups in market %s
       ],
       ['security.backup.restored', id(4), { startedAt: run(4).startedAt, lastChangeAt }],
     ]);
+  });
+
+  it('names a run the audit log refuses, and writes the others', async () => {
+    const foreign = '7f1e8c0a-9b1d-4c3e-8a55-0d6d2b6f1a11';
+    setUp([run(1, { id: foreign, asked: true }), run(2, { kind: 'drill' })]);
+    expect(await auditBackupRuns(deps, admin)).toEqual(ok({ recorded: 1, refused: [foreign] }));
   });
 });
 
@@ -231,4 +244,13 @@ it('keeps a saved filter as it was given, and refuses what the list cannot read'
   expect(list?.parsePayload({ ...payload, filters: { started: 'soon' } })).toMatchObject({
     error: { code: 'validation.failed', fields: [{ path: 'payload.filters.started' }] },
   });
+});
+
+it('knows every step the backup container can name', () => {
+  const container = readFileSync(
+    path.resolve(__dirname, '../../../../../../scripts/backup/backup.mjs'),
+    'utf8',
+  );
+  const named = [...container.matchAll(/\bstep = '([a-z-]+)'/g)].map(([, step]) => step);
+  expect([...new Set(named)].sort()).toEqual([...BACKUP_STEPS].sort());
 });

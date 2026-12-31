@@ -31,6 +31,7 @@ import {
   parseMoment,
   pickBackup,
   problems,
+  runId,
 } from './plan.mjs';
 
 const STATE_DIR = '/state';
@@ -83,13 +84,21 @@ function run(command, args, { env = {}, timeout = MINUTE } = {}) {
   });
 }
 
-const psql = async (sql, { host = '/var/run/postgresql', database = DATABASE } = {}) =>
+/** The owner of the platform's tables. What a table can start, such as a trigger, must never run as the
+ *  superuser: every statement that touches a table of the platform goes in as this one. */
+const OWNER = 'mondapac_migrator';
+
+const psql = async (
+  sql,
+  { host = '/var/run/postgresql', database = DATABASE, user = 'postgres' } = {},
+) =>
   (
     await run(
       'psql',
-      ['-X', '-h', host, '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1', '-Atc', sql],
+      ['-X', '-h', host, '-U', user, '-d', database, '-v', 'ON_ERROR_STOP=1', '-Atc', sql],
       {
-        env: { PGCONNECT_TIMEOUT: '10' },
+        // The second one: a doubled quote is all that a text needs, whatever the database is set to.
+        env: { PGCONNECT_TIMEOUT: '10', PGOPTIONS: '-c standard_conforming_strings=on' },
         timeout: 5 * MINUTE,
       },
     )
@@ -200,10 +209,13 @@ async function auditHeads() {
   if ((await psql("select to_regclass('platform.audit_chain_checkpoint') is null")) === 't')
     return [];
   return JSON.parse(
-    await psql(`select coalesce(json_agg(json_build_object('market', market_id, 'epoch', epoch,
+    await psql(
+      `select coalesce(json_agg(json_build_object('market', market_id, 'epoch', epoch,
         'chainSeq', chain_seq::text, 'chainHash', encode(chain_hash, 'hex')) order by market_id), '[]')
       from (select distinct on (market_id) * from platform.audit_chain_checkpoint
-        order by market_id, epoch desc, chain_seq desc) as last`),
+        order by market_id, epoch desc, chain_seq desc) as last`,
+      { user: OWNER },
+    ),
   );
 }
 
@@ -211,6 +223,11 @@ async function auditHeads() {
 
 /** What the job on hand is doing. The panel shows only this fixed word; the reason stays in this log. */
 let step = '';
+
+const newRunId = () => runId(Date.now(), randomBytes(10));
+
+/** The clock may step back while a job runs; a run never ends before it began. */
+const endOf = (startedAt) => new Date(Math.max(Date.now(), Date.parse(startedAt))).toISOString();
 
 const text = (value) => (value == null ? 'null' : `'${String(value).replaceAll("'", "''")}'`);
 
@@ -229,17 +246,25 @@ async function report(name, running) {
   try {
     // A version of the platform from before the page has no tables for it.
     if ((await psql("select to_regclass('security.backup_status') is null")) === 't') return;
-    await psql(`begin; ${unreported.map(runRow).join('')}
-      insert into security.backup_status
+    await psql(
+      `insert into security.backup_status
         (id, database_name, reported_at, problems, running_kind, running_since, last_backup_at, last_drill_at)
       values (1, ${text(name)}, now(), array[${(health?.problems ?? []).map(text)}]::varchar(32)[],
         ${text(running?.kind)}, ${text(running?.since)}, ${text(backup?.finishedAt)}, ${text(drill?.at)})
       on conflict (id) do update set database_name = excluded.database_name,
         reported_at = excluded.reported_at, problems = excluded.problems,
         running_kind = excluded.running_kind, running_since = excluded.running_since,
-        last_backup_at = excluded.last_backup_at, last_drill_at = excluded.last_drill_at;
-      commit`);
-    const sent = new Set(unreported.map((run) => run.id));
+        last_backup_at = excluded.last_backup_at, last_drill_at = excluded.last_drill_at`,
+      { user: OWNER },
+    );
+    // One by one: a run the database refuses holds up neither the state nor the other runs.
+    const sent = new Set();
+    for (const run of unreported) {
+      await psql(runRow(run), { user: OWNER }).then(
+        () => sent.add(run.id),
+        (error) => say('backup.report-failed', { run: run.id, error: error.message }),
+      );
+    }
     const left = (readState(name).unreported ?? []).filter((run) => !sent.has(run.id));
     saveState(name, { unreported: left.length > 0 ? left : undefined });
   } catch (error) {
@@ -361,10 +386,13 @@ async function inspect(host) {
     { timeout: 3 * 60 * MINUTE },
   );
   if (had === '0') await psql('drop extension if exists amcheck', { host });
-  const [migrations, tables, bytes, lastChange, end] = (
+  const migrations = await psql(
+    'select count(*) from public._prisma_migrations where finished_at is not null',
+    { host, user: OWNER },
+  );
+  const [tables, bytes, lastChange, end] = (
     await psql(
-      `select (select count(*) from public._prisma_migrations where finished_at is not null),
-              (select count(*) from pg_stat_user_tables), pg_database_size(current_database()),
+      `select (select count(*) from pg_stat_user_tables), pg_database_size(current_database()),
               to_char(pg_last_xact_replay_timestamp() at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),
               pg_last_wal_replay_lsn()`,
       { host },
@@ -554,12 +582,12 @@ async function service() {
       running = { kind, since: new Date().toISOString() };
       const ended = (more) => {
         const run = {
-          id: randomUUID(),
+          id: newRunId(),
           kind,
           asked,
           database: name,
           startedAt: running.since,
-          finishedAt: new Date().toISOString(),
+          finishedAt: endOf(running.since),
           ...more,
         };
         // A hundred are two days of failures in a row, while the database cannot be reached.
@@ -682,17 +710,17 @@ async function restore(args) {
       // The restored database itself tells the admin panel that it is one.
       await psql(
         runRow({
-          id: randomUUID(),
+          id: newRunId(),
           kind: 'restore',
           asked: true,
           database: name,
           startedAt,
-          finishedAt: new Date().toISOString(),
+          finishedAt: endOf(startedAt),
           backup: from.backup_name,
           bytes: facts.bytes,
           lastChange: facts.lastChange,
         }),
-        { host: '/tmp' },
+        { host: '/tmp', user: OWNER },
       ).catch((error) => say('restore.not-reported', { error: error.message }));
     } finally {
       await server.stop();

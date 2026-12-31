@@ -1,6 +1,6 @@
-import { err, ok } from '@mondapac/shared-kernel';
+import { err, ok, parseId } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Result, Temporal } from '@mondapac/shared-kernel';
-import type { AuditWriter } from '../../../platform/audit/audit-writer';
+import { AuditWriteRefusedError, type AuditWriter } from '../../../platform/audit/audit-writer';
 import {
   buildExportFile,
   checkExportSize,
@@ -272,29 +272,51 @@ async function* oneGroup(rows: readonly (readonly ExportCell[])[]) {
 
 const AUDIT_BATCH = 100;
 
+export interface AuditedBackupRuns {
+  readonly recorded: number;
+  /** Ids of runs the audit log does not take: the backup container wrote something it should not. */
+  readonly refused: readonly string[];
+}
+
 /**
  * Writes the finished runs into this Market's audit log, once each: failures, restores, tests, and the
- * backups a person asked for. The first worker that marks a run writes its row, in the same unit.
+ * backups a person asked for. The first worker that marks a run writes its row, in the same unit. A run
+ * the audit log refuses is named in the answer and holds up no other run.
  */
 export async function auditBackupRuns(
   deps: BackupReportDependencies,
   context: CallContext,
-): Promise<Result<{ readonly recorded: number }, never>> {
+): Promise<Result<AuditedBackupRuns, never>> {
   const { market } = context;
-  return deps.unitOfWork.run<{ readonly recorded: number }, never>(market, async () => {
-    let recorded = 0;
-    for (const run of await deps.backups.unaudited(market, AUDIT_BATCH)) {
-      if (!(await deps.backups.markAudited(market, run.id))) continue;
-      await deps.audit.record(context, entryOf(run));
-      recorded += 1;
+  const waiting = await deps.unitOfWork.run<readonly BackupRun[], never>(
+    market,
+    async () => ok(await deps.backups.unaudited(market, AUDIT_BATCH)),
+    { readOnly: true },
+  );
+  if (!waiting.ok) return waiting;
+  let recorded = 0;
+  const refused: string[] = [];
+  for (const run of waiting.value) {
+    try {
+      const written = await deps.unitOfWork.run<boolean, never>(market, async () => {
+        if (!(await deps.backups.markAudited(market, run.id))) return ok(false);
+        await deps.audit.record(context, entryOf(run));
+        return ok(true);
+      });
+      if (written.ok && written.value) recorded += 1;
+    } catch (error) {
+      if (!(error instanceof AuditWriteRefusedError)) throw error;
+      refused.push(run.id);
     }
-    return ok({ recorded });
-  });
+  }
+  return ok({ recorded, refused });
 }
 
 function entryOf(run: BackupRun) {
   const { startedAt, asked, kind, failedStep, lastChangeAt } = run;
-  const id = run.id as never;
+  const parsed = parseId<'BackupRun'>(run.id);
+  if (!parsed.ok) throw new AuditWriteRefusedError('target-id-invalid');
+  const id = parsed.value;
   if (failedStep !== null)
     return BackupRunFailed.entry(id, { after: { kind, step: failedStep, startedAt, asked } });
   if (kind === 'restore')

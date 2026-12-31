@@ -1,6 +1,6 @@
 -- What the automatic backups report to the admin panel (ADR-0087, owner decision of 31 Dec 2026): the runs
--- and the present state. Of the whole database, so without a Market. The backup container writes them as the
--- superuser over the socket. New tables only: a node of the release before never reads or writes them.
+-- and the present state. Of the whole database, so without a Market. The backup container writes them as
+-- their owner over the socket. New tables only: a node of the release before never reads or writes them.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 
@@ -42,6 +42,8 @@ CREATE INDEX "backup_runs_started_at_id_idx" ON "security"."backup_runs"("starte
 -- Hand-written: value checks.
 ALTER TABLE "security"."backup_runs"
   ALTER COLUMN "audited_in" SET NOT NULL,
+  -- The audit log takes only UUIDv7: another id is refused here, not later by the job that audits the runs.
+  ADD CONSTRAINT "backup_runs_id_check" CHECK (substr("id"::text, 15, 1) = '7'),
   ADD CONSTRAINT "backup_runs_kind_check" CHECK ("kind" IN ('backup', 'drill', 'restore')),
   ADD CONSTRAINT "backup_runs_outcome_check" CHECK ("outcome" IN ('done', 'failed')),
   ADD CONSTRAINT "backup_runs_failed_step_check" CHECK (("outcome" = 'failed') = ("failed_step" IS NOT NULL)),
