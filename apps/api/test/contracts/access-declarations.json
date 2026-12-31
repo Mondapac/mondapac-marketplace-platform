@@ -3446,10 +3446,6 @@
     "rule": "system"
   },
   {
-    "name": "payments.account-fee-total",
-    "rule": "commission-payouts.settlement.view"
-  },
-  {
     "name": "payments.account-standings",
     "rule": "system"
   },
@@ -3516,6 +3512,10 @@
   },
   {
     "name": "payments.platform-balance",
+    "rule": "system"
+  },
+  {
+    "name": "payments.read-account-fees",
     "rule": "system"
   },
   {
