@@ -81,7 +81,7 @@ import {
   type PricedOrder,
   type PricingInput,
 } from './checkout-pricing';
-import type { CheckoutGateway } from './ports/checkout-gateway';
+import type { CheckoutGateway, PaymentIntentState } from './ports/checkout-gateway';
 import type { DeliveryMethodPolicy } from './ports/delivery-method-policy';
 import type { PaymentAttemptLimits } from './ports/payment-attempt-limits';
 import type { PickupCodeVault } from './ports/pickup-code-vault';
@@ -585,6 +585,22 @@ export async function placeOrder<T>(
   if (!repeat.ok) return repeat;
   if (repeat.value !== null) {
     return err({ code: 'ordering.already-ordered', orderId: repeat.value.id });
+  }
+  // An order that claimed one of these units is half paid (for example disputed at the bank). Until it
+  // is settled no other payment for the unit is taken, so none is held on the card either.
+  if (!goodsOnly) {
+    const claimed = await deps.unitOfWork.run<boolean, never>(
+      context.market,
+      async () => ok(await deps.orders.hasClaimedUnit(context.market, accountId, read.value)),
+      { readOnly: true },
+    );
+    if (!claimed.ok) return err({ code: 'ordering.check-unavailable' });
+    if (claimed.value) {
+      return err({
+        code: 'ordering.payment-in-progress',
+        retryAfterSeconds: AUTHORISED_RETRY_SECONDS,
+      });
+    }
   }
   const planned = planOrder(read.value, { maxLines: deps.policy.maxLines() });
   if (!planned.ok) return err(planned.error);
@@ -1377,6 +1393,9 @@ async function saveCancelled(
   return true;
 }
 
+/** What Stripe says of a PaymentIntent whose order a new checkout may supersede. */
+const HOLDS_NOTHING: ReadonlySet<PaymentIntentState> = new Set(['unpaid', 'cancelled', 'returned']);
+
 /**
  * Whether a pending order of the customer has a PaymentIntent, not yet authorised on the order,
  * that Stripe says holds, is taking or took the money, or whose state Stripe cannot tell now
@@ -1390,7 +1409,7 @@ async function linkedPaymentMayHoldMoney(
 ): Promise<boolean> {
   for (const intentId of unconfirmedCardIntents(pending, deps.clock.now())) {
     const state = await deps.gateway.paymentIntentState(intentId);
-    if (!state.ok || state.value === 'money-moving') return true;
+    if (!state.ok || !HOLDS_NOTHING.has(state.value)) return true;
   }
   return false;
 }

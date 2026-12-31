@@ -1,5 +1,7 @@
 -- Reverses 20261225197000_ordering_payment_claim. The version before looks at orders with store credit
--- only, and its CHECK refuses a time to finish on any other order.
+-- only, and its CHECK refuses a time to finish on any other order. So a pending order without credit
+-- leaves the queue here, on purpose: that version left it to Stripe's own repeats as well. A settled
+-- order has no time any more (the repository clears it), so few rows change.
 SET lock_timeout = '5s';
 SET statement_timeout = '60s';
 

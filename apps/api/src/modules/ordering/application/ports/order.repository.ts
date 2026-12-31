@@ -347,6 +347,24 @@ export interface OrderRepository {
     at: Temporal.Instant,
   ): Promise<PaymentClaim>;
 
+  /** Whether a pending order of the account, other than `except`, claimed one of these sell units. */
+  hasClaimedUnit(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ): Promise<boolean>;
+
+  /**
+   * Queues the pending orders with a PaymentIntent, placed before `placedBefore`, that have no time to
+   * be looked at: ones an API node of an earlier version stored. Their first look is at `at`.
+   */
+  queueForgottenPayments(
+    market: MarketContext,
+    placedBefore: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<void>;
+
   /**
    * When the worker looks at the payment of an order, if nobody settled it before; its tries start
    * again at zero.
@@ -375,7 +393,7 @@ export interface OrderRepository {
   ): Promise<readonly PaymentToConfirm[]>;
 
   /**
-   * Takes one try of such an order (its money still `held`, or `none` seen) and sets the time of the next one. False when another run took it
+   * Takes one try of such an order (still `authorised`, or `none` seen) and sets the time of the next one. False when another run took it
    * or the order is no longer waiting. The order's version does not change.
    */
   claimPaymentFinish(

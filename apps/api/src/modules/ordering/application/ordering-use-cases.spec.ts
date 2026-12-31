@@ -1538,6 +1538,35 @@ describe.each([['AU'], ['ZZ']] as const)('ordering use cases in market %s', (cod
       expect(stuck()).toHaveLength(1);
     });
 
+    it('goes on with the next order when one fails, and that one has had its try', async () => {
+      const first = { ...(await placed()), stripePaymentIntentId: 'pi_a' };
+      const second = { ...first, id: id<'Order'>(0x7002), stripePaymentIntentId: 'pi_b' };
+      orders.rows.set(first.id, first);
+      orders.rows.set(second.id, second);
+      later({ minutes: 11 });
+      const claimTry = orders.claimPaymentFinish.bind(orders);
+      orders.claimPaymentFinish = (m, waiting, next, state) =>
+        waiting.orderId === first.id
+          ? Promise.reject(new Error('refused'))
+          : claimTry(m, waiting, next, state);
+      expect(await claim()).toEqual([{ orderId: second.id, paymentIntentId: 'pi_b' }]);
+      orders.claimPaymentFinish = claimTry;
+      // An order nobody can read is handed out: payments and the admins' notice go on.
+      orders.findById = () => Promise.reject(new Error('unreadable'));
+      expect(await claim()).toEqual([{ orderId: first.id, paymentIntentId: 'pi_a' }]);
+      expect(await claim()).toEqual([]);
+    });
+
+    it('is queued when an earlier version stored it without a time to look at it', async () => {
+      const order = { ...(await placed()), stripePaymentIntentId: 'pi_old' };
+      orders.rows.set(order.id, order);
+      orders.creditFinish.clear();
+      later({ minutes: 10 });
+      expect(await claim()).toEqual([]);
+      later({ minutes: 1 });
+      expect(await claim()).toEqual([{ orderId: order.id, paymentIntentId: 'pi_old' }]);
+    });
+
     it('is not handed out any more once its money is held', async () => {
       const order = await placed();
       await orders.schedulePaymentFinish(market, order.id, T0);

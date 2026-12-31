@@ -68,6 +68,8 @@ The order is cancelled and its stock is free again. If you give back only a part
 - **An order is half finished.** We try to finish it by ourselves, also after its event has failed.
 - **A payment of an order that is not confirmed is disputed.** We wait for the bank. If the buyer wins, the order is cancelled within about six hours. If we win, give **all** of the money back in the Stripe Dashboard, and the order is cancelled as well.
 
+While such an order waits, the buyer cannot pay for the same products again, so that they never pay twice.
+
 If an order still waits after many tries, admins get the notice **The payment of an order is not settled yet**. Open the order and look at its payment in the Stripe Dashboard.
 
 ## Events about a payout account

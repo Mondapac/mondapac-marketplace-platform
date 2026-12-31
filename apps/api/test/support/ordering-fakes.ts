@@ -286,6 +286,12 @@ class EmptyRefunds implements RefundRepository {
   claimPayment() {
     return this.unexpected('claimPayment');
   }
+  hasClaimedUnit() {
+    return this.unexpected('hasClaimedUnit');
+  }
+  queueForgottenPayments() {
+    return this.unexpected('queueForgottenPayments');
+  }
   findPaymentsToConfirm() {
     return this.unexpected('findPaymentsToConfirm');
   }
@@ -787,17 +793,9 @@ export class MemoryOrders implements OrderRepository {
   /** The orders that claimed their cart; a claim counts only while its order is pending. */
   readonly claimed = new Set<string>();
   async claimPayment(market: MarketContext, order: OrderState): Promise<PaymentClaim> {
-    const unitsOf = (o: OrderState) => new Set(o.lines.map((l) => `${l.offerId}:${l.variantId}`));
-    const own = unitsOf(order);
-    const other = [...this.rows.values()].some(
-      (o) =>
-        o.id !== order.id &&
-        o.accountId === order.accountId &&
-        o.status === 'pending-payment' &&
-        this.claimed.has(o.id) &&
-        [...unitsOf(o)].some((unit) => own.has(unit)),
-    );
-    if (other) return { kind: 'wait' };
+    if (await this.hasClaimedUnit(market, order.accountId, order.lines, order.id)) {
+      return { kind: 'wait' };
+    }
     const by = await this.findPaidTwin(market, order);
     if (by !== null) return { kind: 'paid', by };
     const now = this.rows.get(order.id);
@@ -806,6 +804,38 @@ export class MemoryOrders implements OrderRepository {
     }
     this.claimed.add(order.id);
     return { kind: 'claimed' };
+  }
+  hasClaimedUnit(
+    _m: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ) {
+    return Promise.resolve(
+      [...this.rows.values()].some(
+        (o) =>
+          o.id !== except &&
+          o.accountId === accountId &&
+          o.status === 'pending-payment' &&
+          this.claimed.has(o.id) &&
+          o.lines.some((l) =>
+            units.some((u) => u.offerId === l.offerId && u.variantId === l.variantId),
+          ),
+      ),
+    );
+  }
+  queueForgottenPayments(_m: MarketContext, placedBefore: Temporal.Instant, at: Temporal.Instant) {
+    for (const o of this.rows.values()) {
+      if (
+        o.status === 'pending-payment' &&
+        o.stripePaymentIntentId !== null &&
+        !this.creditFinish.has(o.id) &&
+        Temporal.Instant.compare(o.createdAt, placedBefore) < 0
+      ) {
+        this.creditFinish.set(o.id, { at, attempts: 0 });
+      }
+    }
+    return Promise.resolve();
   }
   claimPaymentFinish(
     _m: MarketContext,

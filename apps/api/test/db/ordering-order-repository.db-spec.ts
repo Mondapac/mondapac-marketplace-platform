@@ -269,6 +269,34 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       ).rejects.toMatchObject({ code: CHECK });
     });
 
+    it('queues an order an earlier version stored, and leaves the queue when it is settled', async () => {
+      const order = await authorised(0n);
+      const timeOf = async () => {
+        const { rows } = await owner.query<{ at: Date | null }>(
+          'SELECT credit_finish_at AS at FROM ordering.orders WHERE id = $1',
+          [order.id],
+        );
+        return rows[0]!.at;
+      };
+      const queue = (before: Temporal.Instant) =>
+        value(market, () => repository.queueForgottenPayments(market, before, now));
+      await queue(order.createdAt);
+      expect(await timeOf()).toBeNull();
+      await queue(order.createdAt.add({ minutes: 1 }));
+      expect((await timeOf())?.getTime()).toBe(now.epochMilliseconds);
+      const stored = (await value(market, () => repository.findById(market, order.id)))!;
+      await value(market, () =>
+        repository.save(market, {
+          ...stored,
+          status: 'cancelled',
+          cancelReason: 'payment-failed',
+          paymentState: 'voided',
+          cancelledAt: now,
+        }),
+      );
+      expect(await timeOf()).toBeNull();
+    });
+
     it('hands out the orders of which no payment event came, apart from the held ones', async () => {
       const order = newOrder();
       await value(market, () => repository.insert(market, order));
@@ -620,6 +648,11 @@ describe.each(TEST_MARKETS)('order repository in market %s (database)', (code) =
       expect(await claim(first)).toEqual({ kind: 'claimed' });
       expect(await claim(first)).toEqual({ kind: 'claimed' });
       expect(await claim(second)).toEqual({ kind: 'wait' });
+      const claimedUnit = (units: OrderState['lines'], target = market) =>
+        value(target, () => repository.hasClaimedUnit(target, account, units));
+      expect(await claimedUnit(second.lines)).toBe(true);
+      expect(await claimedUnit(another.lines)).toBe(false);
+      expect(await claimedUnit(second.lines, other)).toBe(false);
       // Another cart of the same buyer waits for nobody.
       expect(await claim(another)).toEqual({ kind: 'claimed' });
       // The claim is no change of the order: the confirmation that follows still saves.

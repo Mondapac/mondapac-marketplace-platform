@@ -5,7 +5,7 @@ import type { UnconfirmedPayment } from '../contracts/ordering.facade';
 import { OrderPaymentStuck } from '../domain/events';
 import type { OrderState } from '../domain/order';
 import type { OrderingDependencies } from './checkout-flow';
-import { completePayment } from './payment-flow';
+import { completePayment, FINISH_AFTER } from './payment-flow';
 import type { PaymentIntentState } from './ports/checkout-gateway';
 import type { PaymentToConfirm, PaymentToFinish } from './ports/order.repository';
 
@@ -72,8 +72,14 @@ export async function finishCreditOrders(
     let outcome: 'confirmed' | 'voided' | 'waiting' = 'waiting';
     // One order that fails never keeps the ones behind it waiting.
     try {
-      const order = await claimTry(deps, context, waiting, 'authorised', FINISH_ALERT_ATTEMPTS);
-      if (order === null) continue;
+      if (!(await claimTry(deps, context, waiting, 'authorised', FINISH_ALERT_ATTEMPTS))) continue;
+      const read = await deps.unitOfWork.run<OrderState | null, never>(
+        context.market,
+        async () => ok(await deps.orders.findById(context.market, waiting.orderId)),
+        { readOnly: true },
+      );
+      const order = read.ok ? read.value : null;
+      if (order?.status !== 'pending-payment') continue;
       // Money the card already paid decides what a store without an acceptance deadline means. Credit
       // alone never does: it goes back whole when the order is cancelled.
       const intent = order.stripePaymentIntentId;
@@ -103,8 +109,8 @@ export async function finishCreditOrders(
 
 /**
  * Takes one try of the order: the next time is written before the work, so a crash or a second
- * worker never repeats an order at once. The admins' notice is written with it when the tries
- * before were all in vain. Null when another run took it or it was settled meanwhile.
+ * worker never repeats an order at once, and an order that cannot even be read moves back in the queue. The admins' notice is written with it when the tries
+ * before were all in vain. False when another run took it or it was settled meanwhile.
  */
 async function claimTry(
   deps: OrderingDependencies,
@@ -112,12 +118,12 @@ async function claimTry(
   waiting: PaymentToFinish,
   paymentState: 'authorised' | 'none',
   alertAfter: number,
-): Promise<OrderState | null> {
-  const claimed = await deps.unitOfWork.run<OrderState | null, never>(context.market, async () => {
+): Promise<boolean> {
+  const claimed = await deps.unitOfWork.run<boolean, never>(context.market, async () => {
     const now = deps.clock.now();
     const next = now.add(finishWait(waiting.attempts));
     if (!(await deps.orders.claimPaymentFinish(context.market, waiting, next, paymentState))) {
-      return ok(null);
+      return ok(false);
     }
     if (waiting.attempts === alertAfter) {
       await deps.outbox.append(context, [
@@ -129,20 +135,26 @@ async function claimTry(
         }),
       ]);
     }
-    return ok(await deps.orders.findById(context.market, waiting.orderId));
+    return ok(true);
   });
-  return claimed.ok ? claimed.value : null;
+  return claimed.ok && claimed.value;
 }
 
 /**
  * `ordering.claim-unconfirmed-payments`: the orders still waiting for their card payment ten minutes
  * after checkout named its PaymentIntent, and then less and less often, for payments to ask Stripe about:
- * the event of a payment can be lost. Each is taken for this caller alone.
+ * the event of a payment can be lost. Each is taken for this caller alone. An order that an API node of
+ * an earlier version stored has no time to be looked at and is queued first.
  */
 export async function claimUnconfirmedPayments(
   deps: OrderingDependencies,
   context: CallContext,
 ): Promise<Result<readonly UnconfirmedPayment[], never>> {
+  await deps.unitOfWork.run<true, never>(context.market, async () => {
+    const now = deps.clock.now();
+    await deps.orders.queueForgottenPayments(context.market, now.subtract(FINISH_AFTER), now);
+    return ok(true as const);
+  });
   const due = await deps.unitOfWork.run<readonly PaymentToConfirm[], never>(
     context.market,
     async () =>
@@ -152,9 +164,20 @@ export async function claimUnconfirmedPayments(
   if (!due.ok) return due;
   const claimed: UnconfirmedPayment[] = [];
   for (const waiting of due.value) {
-    const order = await claimTry(deps, context, waiting, 'none', CONFIRM_ALERT_ATTEMPTS);
-    if (order === null) continue;
-    claimed.push({ orderId: waiting.orderId, paymentIntentId: waiting.paymentIntentId });
+    // One order that fails never keeps the ones behind it waiting.
+    try {
+      if (await claimTry(deps, context, waiting, 'none', CONFIRM_ALERT_ATTEMPTS)) {
+        claimed.push({ orderId: waiting.orderId, paymentIntentId: waiting.paymentIntentId });
+      }
+    } catch (error: unknown) {
+      logger.error({
+        msg: 'ordering.claim-unconfirmed-payments.failed',
+        marketId: context.market.marketId,
+        correlationId: context.correlationId,
+        orderId: waiting.orderId,
+        error: error instanceof Error ? error.name : 'unknown',
+      });
+    }
   }
   return ok(claimed);
 }

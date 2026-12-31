@@ -605,21 +605,10 @@ export class PrismaOrderRepository implements OrderRepository {
       accountId: order.accountId,
     });
     // READ COMMITTED: each read below sees what was committed before it. The claimed orders come
-    // first: one that is confirmed between the two reads is then found by the second.
-    const other = await this.prisma.tx(market).orderingOrder.findFirst({
-      where: {
-        marketId: market.marketId,
-        accountId: order.accountId,
-        status: 'pending-payment',
-        id: { not: order.id },
-        paymentClaimedAt: { not: null },
-        lines: {
-          some: { OR: order.lines.map(({ offerId, variantId }) => ({ offerId, variantId })) },
-        },
-      },
-      select: { id: true },
-    });
-    if (other !== null) return { kind: 'wait' };
+    // first: one that is no longer pending here was confirmed before the second read, which finds it.
+    if (await this.hasClaimedUnit(market, order.accountId, order.lines, order.id)) {
+      return { kind: 'wait' };
+    }
     const paid = await this.findPaidTwin(market, order);
     if (paid !== null) return { kind: 'paid', by: paid };
     // Not a change of the order itself: its version stays.
@@ -633,6 +622,44 @@ export class PrismaOrderRepository implements OrderRepository {
       data: { paymentClaimedAt: toDate(at) },
     });
     return { kind: claimed.count === 1 ? 'claimed' : 'wait' };
+  }
+
+  async hasClaimedUnit(
+    market: MarketContext,
+    accountId: Id<'Account'>,
+    units: readonly { readonly offerId: Id<'Offer'>; readonly variantId: Id<'Variant'> }[],
+    except?: Id<'Order'>,
+  ): Promise<boolean> {
+    const found = await this.prisma.tx(market).orderingOrder.findFirst({
+      where: {
+        marketId: market.marketId,
+        accountId,
+        status: 'pending-payment',
+        ...(except === undefined ? {} : { id: { not: except } }),
+        paymentClaimedAt: { not: null },
+        lines: { some: { OR: units.map(({ offerId, variantId }) => ({ offerId, variantId })) } },
+      },
+      select: { id: true },
+    });
+    return found !== null;
+  }
+
+  async queueForgottenPayments(
+    market: MarketContext,
+    placedBefore: Temporal.Instant,
+    at: Temporal.Instant,
+  ): Promise<void> {
+    // The (market, status, created_at) index: few orders are pending.
+    await this.prisma.tx(market).orderingOrder.updateMany({
+      where: {
+        marketId: market.marketId,
+        status: 'pending-payment',
+        createdAt: { lt: toDate(placedBefore) },
+        stripePaymentIntentId: { not: null },
+        creditFinishAt: null,
+      },
+      data: { creditFinishAt: toDate(at) },
+    });
   }
 
   async schedulePaymentFinish(market: MarketContext, orderId: Id<'Order'>, at: Temporal.Instant) {
@@ -1096,6 +1123,10 @@ export class PrismaOrderRepository implements OrderRepository {
         confirmedAt: order.confirmedAt === null ? null : toDate(order.confirmedAt),
         cancelledAt: order.cancelledAt === null ? null : toDate(order.cancelledAt),
         version: order.version + 1,
+        // Settled: the worker has nothing to look at any more.
+        ...(order.status === 'pending-payment'
+          ? {}
+          : { creditFinishAt: null, creditFinishAttempts: 0 }),
       },
     });
     if (updated.count === 0) return 'stale';

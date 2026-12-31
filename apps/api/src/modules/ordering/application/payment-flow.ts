@@ -41,8 +41,8 @@ const CLEAR_ATTEMPTS = 3;
 export const FINISH_AFTER = Temporal.Duration.from({ minutes: 10 });
 /**
  * The try at which an order whose store gives no acceptance deadline is given up (ADR-0064 decision
- * 7): its hold is released and it is cancelled. Below payments' `MAX_ATTEMPTS`, after which nobody
- * would release the hold.
+ * 7): its hold is released and it is cancelled. Below payments' `MAX_ATTEMPTS`; after that only the
+ * worker's own tries go on.
  */
 export const NO_DEADLINE_ATTEMPTS = 3;
 const RETRY: Result<never, PaymentFailure> = err({ code: 'ordering.try-again' });

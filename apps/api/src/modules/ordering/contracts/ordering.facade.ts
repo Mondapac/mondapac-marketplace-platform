@@ -13,13 +13,13 @@ import type {
 import type { ContactMatches } from '../domain/contact-match';
 import type { RefundReason } from '../domain/refund';
 
-/** A payment the provider holds on a card, as the webhook receiver reports it. */
 /** An order whose PaymentIntent payments has to look at. */
 export interface UnconfirmedPayment {
   readonly orderId: Id<'Order'>;
   readonly paymentIntentId: string;
 }
 
+/** A payment the provider holds on a card, as the webhook receiver reports it. */
 export interface AuthorisedPayment {
   readonly orderId: string;
   /**

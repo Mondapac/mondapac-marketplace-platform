@@ -1641,6 +1641,36 @@ describe.each([['AU'], ['ZZ']] as const)('card payment in market %s', (code) => 
       expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
     });
 
+    it.each(['taken', 'part-returned'] as const)(
+      'refuses a new attempt when Stripe says the first money is %s',
+      async (state) => {
+        expect((await pay()).ok).toBe(true);
+        gateway.intentStates.set('pi_card_1', state);
+        expect(await pay()).toEqual(
+          err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+        );
+        expect(gateway.tokenReads).toHaveLength(1);
+        expect(onlyOrder()).toMatchObject({ status: 'pending-payment' });
+      },
+    );
+
+    it('holds no second card while an older half-paid order claimed the same products', async () => {
+      expect((await pay()).ok).toBe(true);
+      const half = onlyOrder();
+      orders.rows.set(half.id, { ...half, paymentState: 'authorised' });
+      orders.claimed.add(half.id);
+      // Long after its payment window, for example while the bank decides about a dispute.
+      clock.set(half.paymentExpiresAt.add({ hours: 24 }));
+      expect(await pay()).toEqual(
+        err({ code: 'ordering.payment-in-progress', retryAfterSeconds: 30 }),
+      );
+      expect(gateway.tokenReads).toHaveLength(1);
+      expect(orders.rows.size).toBe(1);
+      // Settled: the buyer can buy them again.
+      orders.rows.set(half.id, { ...half, status: 'cancelled', paymentState: 'voided' });
+      expect((await pay()).ok).toBe(true);
+    });
+
     it('fails closed when Stripe cannot say where the first payment stands', async () => {
       expect((await pay()).ok).toBe(true);
       gateway.intentReadFails = { code: 'payment.provider-unavailable' };
