@@ -532,6 +532,18 @@ jobs:
       - name: Package tests
         run: pnpm db:generate && pnpm test:packages
 
+      # The outside copy of the audit chain against a real S3 server (docker-compose.yml's
+      # stand-in, pinned by digest): Object Lock, version listings and the two credentials.
+      - name: Start the anchor store
+        run: docker compose up -d --wait anchor-store
+
+      - name: Audit anchor tests
+        run: pnpm test:anchor
+
+      - name: Log of the anchor store
+        if: failure()
+        run: docker compose logs anchor-store
+
   # The database tests (`pnpm test:db`), split by spec file into three parts that run in parallel
   # (Jest --shard). Every spec file runs in exactly one part; each part migrates its own
   # throwaway database in its own PostgreSQL service.

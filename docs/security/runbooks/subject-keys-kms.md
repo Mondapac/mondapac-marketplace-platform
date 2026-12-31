@@ -68,7 +68,6 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
            "kms:Revoke*",
            "kms:TagResource",
            "kms:UntagResource",
-           "kms:ScheduleKeyDeletion",
            "kms:CancelKeyDeletion",
            "kms:RotateKeyOnDemand"
          ],
@@ -95,6 +94,8 @@ stand-in (`local-key-wrapper.ts`) refuses any NODE_ENV but an explicit developme
    }
    ```
 
+   Nobody has `kms:ScheduleKeyDeletion`: without this key even a perfect backup of the database holds no
+   readable personal data, so whoever wants to delete it must first change the policy.
    The account principal keeps `kms:PutKeyPolicy`, so the key can never become unmanageable,
    but an administrator who wants to decrypt must first change the policy, which CloudTrail
    records (alarm on `PutKeyPolicy`, step 6). The key policy alone already lets the role use the
@@ -185,8 +186,8 @@ each of the first two rotations; requests beyond the 20,000 free a month cost 0.
 The key is single-Region and its material cannot be exported: losing it (deletion, a lost
 account) loses every person's personal data in the Market. Disabling is reversible; deletion is
 not. A second-region copy or another recovery path is an open decision for Kazem before
-production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is the 30-day
-waiting period plus the `ScheduleKeyDeletion` alarm.
+production (FE-20261220-subject-keys-kms-dr). Until then: deletion protection is a key policy
+without `kms:ScheduleKeyDeletion`, the 30-day waiting period and the `ScheduleKeyDeletion` alarm.
 
 ## A prepared database
 

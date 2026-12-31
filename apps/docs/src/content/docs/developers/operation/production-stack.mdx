@@ -120,6 +120,30 @@ On the server, in that folder:
 
 ClamAV loads its list of viruses at the first start, so it needs a few minutes. The API waits for it.
 
+## Close an online demo to the public
+
+A demo that only invited people may see gets one shared name and password in front of the buyer site and both panels. The proxy asks for them before any app sees the request. After that, sellers and admins still sign in as usual.
+
+On a server that already runs, first copy the new `docker-compose.prod.yml` and `scripts/deploy/Caddyfile` there. Older files ignore these values without a word.
+
+1. Choose a long random password, for example from `openssl rand -hex 16`, because the proxy does not limit the attempts. Then make its hash. The command asks for the password and does not show it:
+
+   ```bash
+   docker run --rm -it mirror.gcr.io/library/caddy:2-alpine caddy hash-password
+   ```
+
+2. Set these in `.env.production`. Keep the single quotes, because the hash holds dollar signs:
+
+   ```bash
+   SITE_GATE=on
+   SITE_GATE_USER=demo
+   SITE_GATE_PASSWORD_HASH='$2a$14$...'
+   ```
+
+3. Start the proxy again with the same `up -d` command as above. Open the three names in a private window: each must ask for the name and password.
+
+The gate does not cover the public name of the API. Pictures, and the messages of Stripe, the couriers and the mail service, must still arrive there, and nothing else is passed. The gate is off by default, and it stays off on the real site.
+
 ## What the staging file leaves out
 
 The file is kept small. Before a setup serves real people, add:
@@ -129,7 +153,8 @@ The file is kept small. Before a setup serves real people, add:
 - <i class="i-user"></i> the first admin: the invitation is an email, so on a new, empty server
   nobody can sign in before mail works. A database that was prepared on a computer brings its admin
   along: `docs/security/runbooks/subject-keys-kms.md`, "A prepared database"
-- <i class="i-file"></i> the backups of [Backup and recovery](/developers/operation/backup/)
+- <i class="i-file"></i> the backups: they are built, in a file of their own, and off until a
+  command names it ([Backup and recovery](/developers/operation/backup/))
 - <i class="i-lock"></i> a firewall of the provider that lets in only the ports 80 and 443
 - <i class="i-image"></i> the `photo-worker`, if the photo studio is used
 
@@ -166,4 +191,5 @@ Each API opens several connections to the database. Before you add another API, 
 | The API starts again and again               | The log of the API. The first error names the variable                                            |
 | `STACK_SECRET: required`                     | [The server's own secret](/developers/operation/configuration/#the-servers-own-secret) is missing |
 | Every page of a panel answers "unknown host" | The address is not the one in `ADMIN_DOMAIN` or `SELLER_DOMAIN`                                   |
+| Every visitor is asked for a password        | `SITE_GATE` is `on`                                                                               |
 | No event is handled, no email comes          | The `worker` does not run                                                                         |

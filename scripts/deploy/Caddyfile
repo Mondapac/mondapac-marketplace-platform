@@ -19,7 +19,23 @@
 	}
 }
 
+# The access gate of an online demo (SITE_GATE=on): one shared name and password in front of the
+# buyer site and both panels, before any app sees the request. It is not the sign-in of a person.
+# The apps never get the password. The gate fails closed: another word than on or off, or a name
+# without a hash, stops the proxy at its start; without both, nobody gets in. Never write * here: Caddy
+# reads it as a pattern and starts without the gate.
+(gate-off) {
+}
+
+(gate-on) {
+	basic_auth bcrypt Mondapac {
+		{$SITE_GATE_USER} {$SITE_GATE_PASSWORD_HASH}
+	}
+	request_header -Authorization
+}
+
 (app) {
+	import gate-{$SITE_GATE:off}
 	encode zstd gzip
 	import to {args[0]}
 }
