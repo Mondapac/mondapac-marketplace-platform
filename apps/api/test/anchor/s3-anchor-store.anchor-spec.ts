@@ -1,0 +1,173 @@
+import { randomBytes } from 'node:crypto';
+import {
+  CreateBucketCommand,
+  DeleteObjectCommand,
+  GetObjectCommand,
+  HeadObjectCommand,
+  ListObjectVersionsCommand,
+  PutObjectCommand,
+  PutObjectLockConfigurationCommand,
+  S3Client,
+} from '@aws-sdk/client-s3';
+import { Temporal } from '@mondapac/shared-kernel';
+import { FixedClock } from '@mondapac/shared-kernel/testing';
+import { anchorKey, encodeAnchor } from '../../src/platform/audit/anchor-object';
+import type { ChainAnchor } from '../../src/platform/audit/anchor-sink';
+import { chainHashText } from '../../src/platform/audit/audit-hash';
+import { S3AnchorSink, S3AnchorSource } from '../../src/platform/audit/s3-anchor-store';
+import { TEST_MARKETS, testMarketId } from '../support/test-config';
+
+// The outside copy of the audit chain on a real S3 server with Object Lock (the `anchor-store`
+// service of docker-compose.yml, its credentials in config/anchor-store-local/s3.json). The bucket
+// is made as the runbook of the real one will make it: a default retention in compliance mode, one
+// credential that may only put and one that may only list and get versions. The stand-in's own
+// limits: docs/reviews/adr-0029-spike-1-storage.md.
+
+const ENDPOINT = `http://127.0.0.1:${process.env.ANCHOR_STORE_PORT ?? '8333'}`;
+const BUCKET = `audit-anchors-${randomBytes(6).toString('hex')}`;
+const NOW = Temporal.Instant.from('2026-10-08T06:00:00Z');
+
+const clientOf = (name: string) =>
+  new S3Client({
+    endpoint: ENDPOINT,
+    region: 'us-east-1',
+    forcePathStyle: true,
+    credentials: { accessKeyId: name, secretAccessKey: `${name}-local` },
+  });
+const owner = clientOf('anchor-owner');
+const writer = clientOf('anchor-writer');
+const reader = clientOf('anchor-reader');
+const source = new S3AnchorSource(reader, BUCKET, new FixedClock(NOW));
+const sink = new S3AnchorSink(writer, BUCKET, source);
+const hashOf = (byte: number) => chainHashText(new Uint8Array(32).fill(byte));
+
+beforeAll(async () => {
+  await owner.send(new CreateBucketCommand({ Bucket: BUCKET, ObjectLockEnabledForBucket: true }));
+  await owner.send(
+    new PutObjectLockConfigurationCommand({
+      Bucket: BUCKET,
+      ObjectLockConfiguration: {
+        ObjectLockEnabled: 'Enabled',
+        Rule: { DefaultRetention: { Mode: 'COMPLIANCE', Days: 1 } },
+      },
+    }),
+  );
+});
+afterAll(() => [owner, writer, reader].forEach((client) => client.destroy()));
+
+describe.each(TEST_MARKETS)('S3 anchor store on a real server, market %s', (code) => {
+  const marketId = testMarketId(code);
+  const anchorAt = (chainSeq: bigint, over: Partial<ChainAnchor> = {}): ChainAnchor => ({
+    marketId,
+    epoch: 1,
+    chainSeq,
+    chainHash: hashOf(Number(chainSeq)),
+    hashVersion: 1,
+    at: NOW,
+    ...over,
+  });
+  const versionsOf = async (key: string) => {
+    const page = await owner.send(new ListObjectVersionsCommand({ Bucket: BUCKET, Prefix: key }));
+    return (page.Versions ?? []).map((version) => version.VersionId!);
+  };
+
+  it('writes an anchor once, under the bucket’s own compliance retention', async () => {
+    const key = anchorKey('checkpoint', anchorAt(1n));
+    await sink.checkpoint(anchorAt(1n));
+    // The same again is stored; something else is refused; neither leaves a second version.
+    await sink.checkpoint(anchorAt(1n));
+    await expect(sink.checkpoint(anchorAt(1n, { chainHash: hashOf(9) }))).rejects.toMatchObject({
+      name: 'AnchorConflictError',
+    });
+    const versions = await versionsOf(key);
+    expect(versions).toHaveLength(1);
+
+    const head = await owner.send(new HeadObjectCommand({ Bucket: BUCKET, Key: key }));
+    expect(head.ObjectLockMode).toBe('COMPLIANCE');
+    expect(head.ObjectLockRetainUntilDate!.getTime()).toBeGreaterThan(Date.now() + 23 * 3600_000);
+
+    for (const client of [writer, reader, owner]) {
+      await expect(
+        client.send(
+          new DeleteObjectCommand({
+            Bucket: BUCKET,
+            Key: key,
+            VersionId: versions[0]!,
+            ...(client === owner ? { BypassGovernanceRetention: true } : {}),
+          }),
+        ),
+      ).rejects.toMatchObject({ $metadata: { httpStatusCode: 403 } });
+    }
+    await expect(versionsOf(key)).resolves.toEqual(versions);
+  });
+
+  it('keeps one heartbeat per date', async () => {
+    await sink.heartbeat(anchorAt(1n));
+    await sink.heartbeat(anchorAt(6n));
+    await expect(versionsOf(anchorKey('heartbeat', anchorAt(6n)))).resolves.toHaveLength(1);
+  });
+
+  it('gives each credential its own rights only', async () => {
+    const key = anchorKey('checkpoint', anchorAt(1n));
+    const [version] = await versionsOf(key);
+    const denied = { $metadata: { httpStatusCode: 403 } };
+    await expect(
+      writer.send(new GetObjectCommand({ Bucket: BUCKET, Key: key, VersionId: version })),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      writer.send(new ListObjectVersionsCommand({ Bucket: BUCKET })),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      writer.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key })),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      reader.send(new PutObjectCommand({ Bucket: BUCKET, Key: `${key}0`, Body: 'x' })),
+    ).rejects.toMatchObject(denied);
+  });
+
+  it('reads back every version, also behind an overwrite and a delete marker', async () => {
+    await sink.checkpoint(anchorAt(2n));
+    await sink.checkpoint(anchorAt(3n));
+    // A stolen write credential puts without the condition; the owner hides an anchor.
+    const forged = anchorAt(2n, { chainHash: hashOf(8) });
+    await writer.send(
+      new PutObjectCommand({
+        Bucket: BUCKET,
+        Key: anchorKey('checkpoint', forged),
+        Body: encodeAnchor('checkpoint', forged),
+      }),
+    );
+    await owner.send(
+      new DeleteObjectCommand({ Bucket: BUCKET, Key: anchorKey('checkpoint', anchorAt(3n)) }),
+    );
+
+    const anchors = new Map(
+      (await source.anchors(marketId, 1, 'all')).map((anchor) => [anchor.chainSeq, anchor]),
+    );
+
+    expect([...anchors.keys()]).toEqual([1n, 2n, 3n]);
+    expect([...anchors.get(2n)!.versions].sort()).toEqual([hashOf(2), hashOf(8)]);
+    expect(anchors.get(2n)!.damaged).toBe(false);
+    expect(anchors.get(3n)).toEqual({ chainSeq: 3n, versions: [hashOf(3)], damaged: true });
+  });
+
+  it('starts the hourly read at the oldest recent heartbeat, over more than one page', async () => {
+    const epoch = 2;
+    const daysAgo = (days: number) => NOW.subtract({ hours: 24 * days });
+    await sink.heartbeat(anchorAt(500n, { epoch, at: daysAgo(2), chainHash: hashOf(1) }));
+    await sink.heartbeat(anchorAt(100n, { epoch, at: daysAgo(3), chainHash: hashOf(1) }));
+    // S3 lists 1 000 versions a page.
+    const seqs = Array.from({ length: 1100 }, (_, index) => BigInt(index + 499));
+    for (let index = 0; index < seqs.length; index += 50) {
+      await Promise.all(
+        seqs
+          .slice(index, index + 50)
+          .map((seq) => sink.checkpoint(anchorAt(seq, { epoch, chainHash: hashOf(1) }))),
+      );
+    }
+
+    const anchors = await source.anchors(marketId, epoch, 'recent');
+
+    expect(anchors.map((anchor) => anchor.chainSeq)).toEqual(seqs.slice(1));
+  });
+});

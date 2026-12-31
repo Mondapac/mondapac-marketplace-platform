@@ -1199,12 +1199,14 @@ module.exports = {
     },
     {
       // File storage pilot F2: the storage port is the only way to objects.
-      name: 'aws-s3-client-only-in-s3-object-store',
+      name: 'aws-s3-client-only-in-s3-adapters',
       comment:
-        'The AWS S3 client is imported only by platform/storage/s3-object-store.ts: every other ' +
-        'file reaches objects through the ObjectStore port.',
+        'The AWS S3 client is imported only by platform/storage/s3-object-store.ts, and by ' +
+        'platform/audit/s3-anchor-store.ts for the outside copy of the audit chain, which has a ' +
+        'bucket and credentials of its own: every other file reaches objects through the ' +
+        'ObjectStore port.',
       severity: 'error',
-      from: { pathNot: '^src/platform/storage/s3-object-store\\.ts$' },
+      from: { pathNot: '^src/platform/(storage/s3-object-store|audit/s3-anchor-store)\\.ts$' },
       to: { path: '(^|/node_modules/)@aws-sdk/client-s3(/|$)' },
     },
     {

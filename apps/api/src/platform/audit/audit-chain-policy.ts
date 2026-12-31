@@ -34,8 +34,11 @@ export const LATE_SCAN_EVERY = Temporal.Duration.from({ minutes: 5 });
 export const CHECKPOINT_EVERY = Temporal.Duration.from({ hours: 1 });
 export const CHECKPOINT_ROWS = 10_000n;
 
-/** The heartbeat anchor, once a day per Market (PA 7.1 step 6). */
-export const HEARTBEAT_EVERY = Temporal.Duration.from({ hours: 24 });
+/**
+ * How many UTC dates before today the hourly check reads back from the anchor (PA 8 (f)). Two,
+ * so the window is never shorter than 48 hours; the daily full check reads every anchor.
+ */
+export const RECENT_ANCHOR_DAYS = 2;
 
 /** `audit.seal.lagging` when the oldest settled unsealed row is older than this (7.1 step 7). */
 export const LAG_ALERT_AFTER = Temporal.Duration.from({ minutes: 15 });

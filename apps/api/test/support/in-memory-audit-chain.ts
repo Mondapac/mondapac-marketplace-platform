@@ -16,11 +16,14 @@ import {
   type Watermark,
 } from '../../src/platform/audit/audit-chain-store';
 import type { AuditRowRecord } from '../../src/platform/audit/audit-hash';
-import type {
-  AnchorSink,
-  AnchorSource,
-  ChainAnchor,
-  StoredAnchor,
+import {
+  AnchorConflictError,
+  AnchorStoreUnavailableError,
+  type AnchorScope,
+  type AnchorSink,
+  type AnchorSource,
+  type ChainAnchor,
+  type StoredAnchor,
 } from '../../src/platform/audit/anchor-sink';
 import type { UnitOfWork, UnitOfWorkOptions } from '../../src/platform/unit-of-work/unit-of-work';
 
@@ -393,22 +396,33 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
   /** Extra versions stored under a key, as an overwrite would leave them (tests). */
   readonly extraVersions = new Map<string, ContentHash[]>();
   down = false;
+  /** The key holds something else than what is sent. */
+  conflict = false;
+  /** The scope of every read. */
+  readonly reads: AnchorScope[] = [];
+  /** Damaged objects a read answers with, beside the anchors. */
+  readonly damaged: StoredAnchor[] = [];
 
   checkpoint(anchor: ChainAnchor): Promise<void> {
+    if (this.conflict) return Promise.reject(new AnchorConflictError());
     if (this.down) return Promise.reject(new Error('anchor unreachable'));
     this.checkpoints.push(anchor);
     return Promise.resolve();
   }
 
   heartbeat(anchor: ChainAnchor): Promise<void> {
+    if (this.conflict) return Promise.reject(new AnchorConflictError());
     if (this.down) return Promise.reject(new Error('anchor unreachable'));
     this.heartbeats.push(anchor);
     return Promise.resolve();
   }
 
-  anchors(marketId: string, epoch: number): Promise<readonly StoredAnchor[]> {
-    return Promise.resolve(
-      this.checkpoints
+  anchors(marketId: string, epoch: number, scope: AnchorScope): Promise<readonly StoredAnchor[]> {
+    this.reads.push(scope);
+    if (this.down) return Promise.reject(new AnchorStoreUnavailableError('TimeoutError'));
+    return Promise.resolve([
+      ...this.damaged,
+      ...this.checkpoints
         .filter((a) => a.marketId === marketId && a.epoch === epoch)
         .map((a) => ({
           chainSeq: a.chainSeq,
@@ -417,6 +431,6 @@ export class RecordingAnchor implements AnchorSink, AnchorSource {
             ...(this.extraVersions.get(`${marketId}/${epoch}/${a.chainSeq}`) ?? []),
           ],
         })),
-    );
+    ]);
   }
 }

@@ -18,13 +18,15 @@ export interface ChainAnchor {
 
 /**
  * The external copy of chain checkpoints (PA 8). `checkpoint` is sent after the unit that
- * inserted the checkpoint row commits; `heartbeat` once a day per Market with the current
+ * inserted the checkpoint row commits; `heartbeat` once per UTC date and Market with the current
  * head, whether or not it moved, and with no checkpoint row (PA 7.1 step 6). A failed send
- * alerts `audit.anchor.failed`; the sealer continues and the next checkpoint sends again.
+ * alerts `audit.anchor.failed`; the sealer continues and the next checkpoint sends again. A send
+ * that finds other content under its key rejects with {@link AnchorConflictError} and alerts
+ * `audit.anchor.mismatch`.
  *
- * Phase 2 binds {@link LogAnchorSink}. The Object Lock anchor (compliance mode, put-only
- * credential, conditional writes, staleness monitor, readable side) is part of the hardening
- * set of ADR-0032, due before the hardening trigger.
+ * {@link LogAnchorSink} is bound today. The Object Lock anchor is built (`s3-anchor-store.ts`)
+ * and not bound yet: the worker gets it with its own credentials (ADR-0032 decision 2), due
+ * before the hardening trigger.
  */
 export interface AnchorSink {
   checkpoint(anchor: ChainAnchor): Promise<void>;
@@ -35,21 +37,52 @@ export interface AnchorSink {
 export const ANCHOR_SINK = Symbol('ANCHOR_SINK');
 
 /**
- * The readable side of the anchor (PA 8 (f), `AnchorSource`): every stored version of every
- * checkpoint anchor of a Market and epoch. Not bound in Phase 2: the log anchor cannot be read
- * back, so check (f) is a runbook comparison against the logs until the Object Lock anchor
- * exists (ADR-0032 decision 2). The verifier runs check (f) whenever one is bound; the tests
- * bind a recording fake.
+ * The key already holds something else than what was sent: somebody wrote this anchor before the
+ * sealer, or the chain was rewritten. Sending again cannot help; it is a finding, not an outage.
  */
-export interface AnchorSource {
-  /** The anchors of `epoch`, each with every version stored under its key. */
-  anchors(marketId: MarketId, epoch: number): Promise<readonly StoredAnchor[]>;
+export class AnchorConflictError extends Error {
+  override readonly name = 'AnchorConflictError';
+  constructor() {
+    super('the anchor key already holds different content');
+  }
 }
 
-/** One anchor key and the versions stored under it (an idempotent key alone is not enough). */
+/** The anchor store did not answer as it should. Names the kind of error only, never a value. */
+export class AnchorStoreUnavailableError extends Error {
+  override readonly name = 'AnchorStoreUnavailableError';
+  constructor(readonly reason: string) {
+    super(`the anchor store is not available (${reason})`);
+  }
+}
+
+/**
+ * Which anchors to read: `all` for a full verification; `recent` for the hourly one, the last
+ * days by the anchor store's own dates, never by anything the database says (its owner is who
+ * the anchor guards against).
+ */
+export type AnchorScope = 'all' | 'recent';
+
+/**
+ * The readable side of the anchor (PA 8 (f), `AnchorSource`): every stored version of every
+ * checkpoint and heartbeat anchor of a Market and epoch. Not bound yet: the log anchor cannot be
+ * read back, so check (f) is a runbook comparison against the logs until the Object Lock anchor
+ * is switched on (ADR-0032 decision 2). The verifier runs check (f) whenever one is bound.
+ */
+export interface AnchorSource {
+  /** The anchors of `epoch`, at most one per `chain_seq`, each with every version stored. */
+  anchors(marketId: MarketId, epoch: number, scope: AnchorScope): Promise<readonly StoredAnchor[]>;
+}
+
+/** What is anchored at one position, over every key and version that names it. */
 export interface StoredAnchor {
-  readonly chainSeq: bigint;
+  /** Null for a damaged object that names no position. */
+  readonly chainSeq: bigint | null;
   readonly versions: readonly ContentHash[];
+  /**
+   * True when an object here cannot be the sealer's: it is not a readable anchor, it disagrees
+   * with its own key, or somebody deleted it (the versions stay; the delete marker tells).
+   */
+  readonly damaged?: boolean;
 }
 
 /** Nest token of the {@link AnchorSource}; optional. */
