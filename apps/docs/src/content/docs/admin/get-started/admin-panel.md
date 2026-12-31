@@ -35,7 +35,7 @@ The admin panel is where the Mondapac team runs the market. This page shows how 
 | <i class="i-wallet"></i> **Accounting** | Payouts, held money, disputes, store credit and month end |
 | <i class="i-star"></i> **Memberships** | Programs, plans and members |
 | <i class="i-layout"></i> **CMS** | Pages, blog, sliders, popups, menus and the footer |
-| <i class="i-lock"></i> **Audit Logs** | Security alerts |
+| <i class="i-lock"></i> **Audit Logs** | Security alerts, and who did what |
 | <i class="i-sliders"></i> **Settings** | What is set once and changed rarely. It is at the bottom of the menu |
 
 A number beside a menu item counts what waits there. A group with only one page for you shows that page directly.
