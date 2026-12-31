@@ -1460,16 +1460,13 @@ describe.each(TEST_MARKETS)('ordering routes over HTTP in market %s', (code) => 
     it("refuses an address that is not the customer's own, and a card that is not Visa or Mastercard", async () => {
       const headers = customer();
       const foreign = await pay(headers, { addressId: id<'CustomerAddress'>(0xad02) });
-      gateway.tokenFacts = { livemode: false, methodType: 'card', cardBrand: 'amex' };
+      gateway.tokenFacts = { methodType: 'card', cardBrand: 'amex' };
       const amex = await pay(headers);
-      gateway.tokenFacts = { livemode: true, methodType: 'card', cardBrand: 'visa' };
-      const live = await pay(headers);
 
       expect(foreign.status).toBe(422);
       expect(foreign.body).toEqual({ statusCode: 422, code: 'ordering.address-not-found' });
       expect(amex.status).toBe(422);
       expect(body(amex).code).toBe('ordering.card-not-accepted');
-      expect(live.status).toBe(422);
       expect(gateway.cardPayments).toEqual([]);
       expect(orders.rows.size).toBe(0);
     });

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { parseMarketId } from '@mondapac/shared-kernel';
 import type { MarketId } from '@mondapac/shared-kernel';
 import { z } from 'zod';
+import { isLiveStripeKey } from '../stripe/stripe-mode';
 import {
   parseClientAddressTrust,
   parseEdgeProxy,
@@ -238,13 +239,16 @@ const envSchema = z.object({
   CLAMD_HOST: z.string().min(1).max(255).optional(),
   CLAMD_PORT: z.coerce.number().int().min(1).max(65535).default(3310),
   CLAMD_TIMEOUT_MS: z.coerce.number().int().min(1000).max(300_000).default(30_000),
-  // Phase 5: the Stripe secret key of the card payment. Test mode only until the live gates
-  // (pen test, tax agent) are passed: a live key is refused at boot. The value is never echoed.
+  // Which mode of Stripe this server uses (ADR-0086). `live` takes real money, so it is said here and
+  // never guessed from a key: a live key without it, or a test key with it, stops the start.
+  STRIPE_MODE: z.enum(['test', 'live']).default('test'),
+  // Phase 5: the Stripe secret key of the card payment, of the mode STRIPE_MODE names
+  // (stripeModeIssues). The value is never echoed.
   STRIPE_SECRET_KEY: z
     .string()
     .regex(
-      /^(sk|rk)_test_[A-Za-z0-9_]{8,200}$/,
-      'must be a Stripe test-mode key (sk_test_ or rk_test_); live keys are refused until the live gates are passed',
+      /^(sk|rk)_(test|live)_[A-Za-z0-9_]{8,200}$/,
+      'must be a Stripe secret or restricted key (sk_ or rk_)',
     )
     .optional(),
   // The platform's own Stripe account (acct_), named so that a key entered in the admin panel is refused
@@ -264,6 +268,17 @@ const envSchema = z.object({
       .regex(
         /^pk_test_[A-Za-z0-9]{8,200}$/,
         'must be a Stripe test-mode publishable key (pk_test_)',
+      )
+      .optional(),
+  ),
+  // The same for STRIPE_MODE=live. A name of its own, so a line copied from a test stack never counts.
+  STRIPE_LIVE_PUBLISHABLE_KEY: z.preprocess(
+    (value) => (value === '' ? undefined : value),
+    z
+      .string()
+      .regex(
+        /^pk_live_[A-Za-z0-9]{8,200}$/,
+        'must be a Stripe live-mode publishable key (pk_live_)',
       )
       .optional(),
   ),
@@ -815,8 +830,10 @@ export interface AppConfig {
     readonly port: number;
     readonly timeoutMs: number;
   } | null;
+  /** Whether this server takes real money (`STRIPE_MODE=live`, ADR-0086); every key is of that mode. */
+  readonly stripeLiveMode: boolean;
   /**
-   * The Stripe secret key (`STRIPE_SECRET_KEY`, test mode only), or null: then ordering cannot
+   * The Stripe secret key (`STRIPE_SECRET_KEY`), or null: then ordering cannot
    * start a card payment and a checkout answers "payment unavailable". Holds a secret: never log
    * this object whole; read by ordering's Stripe adapter alone.
    */
@@ -1403,6 +1420,46 @@ export class InvalidConfigError extends Error {
 }
 
 /**
+ * What is wrong with the Stripe variables for the mode STRIPE_MODE names (ADR-0086): every key is of that
+ * mode, and live mode needs a production server that says whose account its key must be of. No value
+ * is echoed.
+ */
+function stripeModeIssues(env: {
+  readonly NODE_ENV: string;
+  readonly STRIPE_MODE: 'test' | 'live';
+  readonly STRIPE_SECRET_KEY?: string | undefined;
+  readonly STRIPE_ACCOUNT_ID?: string | undefined;
+  readonly STRIPE_TEST_PUBLISHABLE_KEY?: string | undefined;
+  readonly STRIPE_LIVE_PUBLISHABLE_KEY?: string | undefined;
+}): string[] {
+  const issues: string[] = [];
+  const live = env.STRIPE_MODE === 'live';
+  if (env.STRIPE_SECRET_KEY !== undefined && isLiveStripeKey(env.STRIPE_SECRET_KEY) !== live) {
+    issues.push(
+      live
+        ? 'STRIPE_SECRET_KEY: must be a live-mode key (sk_live_ or rk_live_) when STRIPE_MODE is live'
+        : 'STRIPE_SECRET_KEY: must be a Stripe test-mode key (sk_test_ or rk_test_) unless STRIPE_MODE is live',
+    );
+  }
+  if (!live) {
+    if (env.STRIPE_LIVE_PUBLISHABLE_KEY !== undefined) {
+      issues.push('STRIPE_LIVE_PUBLISHABLE_KEY: only with STRIPE_MODE=live');
+    }
+    return issues;
+  }
+  if (env.NODE_ENV !== 'production') {
+    issues.push('STRIPE_MODE: live only when NODE_ENV is production');
+  }
+  if (env.STRIPE_ACCOUNT_ID === undefined) {
+    issues.push('STRIPE_ACCOUNT_ID: required when STRIPE_MODE is live');
+  }
+  if (env.STRIPE_TEST_PUBLISHABLE_KEY !== undefined) {
+    issues.push('STRIPE_TEST_PUBLISHABLE_KEY: must not be set when STRIPE_MODE is live');
+  }
+  return issues;
+}
+
+/**
  * `STRIPE_WEBHOOK_SECRET` (already pattern-checked) as one secret per hosted Market: a bare
  * secret serves every hosted Market; a list names each Market once, and only hosted ones. Issues
  * never contain a secret.
@@ -1543,6 +1600,7 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
     clientAddress.trust,
   );
   issues.push(...edgeProxy.issues);
+  if (parsed.success) issues.push(...stripeModeIssues(parsed.data));
   const webhookSecrets = parsed.success
     ? parseStripeWebhookSecrets(parsed.data.STRIPE_WEBHOOK_SECRET, parsed.data.HOSTED_MARKETS)
     : { secrets: {}, issues: [] };
@@ -1831,9 +1889,11 @@ export function loadAppConfig(env: Record<string, string | undefined>): AppConfi
             port: parsed.data.CLAMD_PORT,
             timeoutMs: parsed.data.CLAMD_TIMEOUT_MS,
           },
+    stripeLiveMode: parsed.data.STRIPE_MODE === 'live',
     stripeSecretKey: parsed.data.STRIPE_SECRET_KEY ?? null,
     stripeAccountId: parsed.data.STRIPE_ACCOUNT_ID ?? null,
-    stripePublishableKey: parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
+    stripePublishableKey:
+      parsed.data.STRIPE_LIVE_PUBLISHABLE_KEY ?? parsed.data.STRIPE_TEST_PUBLISHABLE_KEY ?? null,
     stripePaymentMethodConfiguration: parsed.data.STRIPE_PAYMENT_METHOD_CONFIGURATION ?? null,
     stripeWebhookSecrets: webhookSecrets.secrets,
     stripeConnectWebhookSecrets: connectSecrets.secrets,

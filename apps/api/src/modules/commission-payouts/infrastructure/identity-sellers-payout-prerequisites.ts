@@ -17,7 +17,6 @@ export class IdentitySellersPayoutPrerequisites implements PayoutPrerequisites {
   constructor(
     private readonly owners: SellerOwnerSecondFactorReader,
     private readonly businesses: SellerBusinessRecheckReader,
-    /** Asked at each check: the key can change while the process runs. */
     private readonly providerLive: () => boolean,
   ) {}
 

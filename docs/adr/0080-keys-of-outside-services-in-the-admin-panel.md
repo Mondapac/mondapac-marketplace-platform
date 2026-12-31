@@ -8,6 +8,7 @@ request that carries this text (reviewers listed there).
 stay out of the panel); ADR-0052 decision 3 ("keys never live in the database, a log, the panel or the browser"): a
 key may be stored sealed in the database and entered in the panel, but still never lives in a log and is never sent
 back to a browser; ADR-0052 decision 9 (a new key needs a restart). CLAUDE.md R7 follows.
+**Amended by:** ADR-0086 (2026-12-31; decisions 5.3 and 9.1: a server in live Stripe mode has its Stripe keys from its environment only).
 **Applies, without a change:** ADR-0002, ADR-0003, ADR-0006 (outbox), ADR-0008 (boundaries), ADR-0009, ADR-0018.
 **Relates to:** FE-234 (a new AI key without a restart: done with the AI services on this page, its PR 4),
 `docs/modules/settings/notes.md` (Connections), `docs/design/data/platform.md` section 16,
@@ -125,7 +126,7 @@ them, and could not be saved again. The rest waits for a permission of the whole
    Gateway, and `AI_KILL_SWITCH` decide as before. With the checked-in routes AI stays off, whatever is saved (a test says so).
 
 ### 9. Stripe
-1. **Test mode only.** No pattern of the page takes a live or a restricted API key, and the server refuses a live one at start
+1. **Test mode only.** *(Amended by ADR-0086: a server can be in live mode; the page still takes test keys only.)* No pattern of the page takes a live or a restricted API key, and the server refuses a live one at start
    as before, so no stack holds both. A webhook secret (`whsec_`) looks the same in both modes: there the control is that
    the receiver refuses every event with `livemode: true`. That is why these sets are not high risk and a pilot may keep them. Live keys are a
    change of their own (FE-20261227-connections-stripe-live-keys): a second admin, 72 hours and KMS.
@@ -163,7 +164,7 @@ What a service may declare about saving, in the order the page asks:
 - Whoever can run code in the API process can read the keys in use, as with environment variables. This protects
   a copy of the database, not a server that was taken over.
 - One admin account with its authenticator can change a key. For values that move money that is not enough: a live
-  Stripe key also needs a second admin and 72 hours, and waits for the penetration test (its own PR).
+  Stripe key also needs a second admin and 72 hours, and is its own PR (the penetration test it waited for is passed, ADR-0086).
 - For at most 15 seconds two servers can use different keys. A provider key that was replaced should be revoked after that.
 - With a KMS key configured, the API and the worker check it at start and **do not start** when it is missing, disabled or
   not reachable, as for personal data. A process that already runs goes on with what it holds.

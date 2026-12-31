@@ -1,5 +1,6 @@
 import type { Temporal } from '@mondapac/shared-kernel';
 import { stripeKeyNow, type StripeKeySource } from '../../../platform/stripe/stripe-keys';
+import { isLiveStripeKey, isStripeApiKey } from '../../../platform/stripe/stripe-mode';
 import type {
   MovementPage,
   StripeMoneyReader,
@@ -17,8 +18,6 @@ import { INSTRUCTION_KEY } from '../domain/transfer';
 import { STRIPE_READ_TIMEOUT_MS, type StripeGet } from './stripe-intent-reader';
 
 const STRIPE_API = 'https://api.stripe.com';
-/** The key must say it is a test key before anything is asked with it. */
-const TEST_KEY = /^(sk|rk)_test_/;
 const PAGE = 100;
 
 const TXN_ID = /^txn_[A-Za-z0-9_]{1,200}$/;
@@ -73,18 +72,21 @@ const marketTagOf = (body: Json): string | null =>
 const intentOf = (body: Json): string | null =>
   matching(INTENT_ID, isObject(body.payment_intent) ? body.payment_intent.id : body.payment_intent);
 
-/** Thrown while a body is read: the object, or one inside it, is of live mode. */
-class LiveMode extends Error {}
-
-/** Refunds and balance transactions do not say their mode; everything that says it must be test. */
-function requireTestMode(body: Json): void {
-  if (body.livemode !== undefined && body.livemode !== false) throw new LiveMode();
-  if (isObject(body.payment_intent)) requireTestMode(body.payment_intent);
+/**
+ * Whether the answer holds an object of the other mode than the key's. Refunds and balance transactions do
+ * not say their mode; everything in the answer that says it must agree. Metadata is only text.
+ */
+function isOfOtherMode(value: unknown, live: boolean): boolean {
+  if (Array.isArray(value)) return value.some((item) => isOfOtherMode(item, live));
+  if (!isObject(value)) return false;
+  if (value.livemode !== undefined && value.livemode !== live) return true;
+  return Object.entries(value).some(
+    ([name, part]) => name !== 'metadata' && isOfOtherMode(part, live),
+  );
 }
 
 function toCharge(body: unknown): StripeChargeFact | null {
   if (!isObject(body) || body.object !== 'charge') return null;
-  requireTestMode(body);
   const id = matching(CHARGE_ID, body.id);
   const capturedMinor = minor(body.amount_captured);
   const currency = currencyOf(body.currency);
@@ -108,7 +110,6 @@ const REFUND_STATES: Readonly<Record<string, StripeRefundFact['state']>> = {
 
 function toRefund(body: unknown): StripeRefundFact | null {
   if (!isObject(body) || body.object !== 'refund') return null;
-  requireTestMode(body);
   const id = matching(REFUND_ID, body.id);
   const amountMinor = minor(body.amount);
   const currency = currencyOf(body.currency);
@@ -126,7 +127,6 @@ function toRefund(body: unknown): StripeRefundFact | null {
 
 function toTransfer(body: unknown): StripeTransferFact | null {
   if (!isObject(body) || body.object !== 'transfer') return null;
-  requireTestMode(body);
   const id = matching(TRANSFER_ID, body.id);
   const destination = matching(ACCOUNT_ID, body.destination);
   const amountMinor = minor(body.amount);
@@ -170,7 +170,6 @@ function causeOf(type: unknown, source: unknown): StripeMovement['cause'] {
     if (transfer !== null) return { kind: 'transfer', transfer };
   }
   if (kind === 'adjustment' && isObject(source) && source.object === 'dispute') {
-    requireTestMode(source);
     return { kind: 'dispute' };
   }
   return { kind: 'unreadable' };
@@ -257,7 +256,6 @@ export class StripeMoneyApiReader implements StripeMoneyReader {
       `/v1/payment_intents/${ref}?expand[]=latest_charge`,
       (body): { readonly charge: StripeChargeFact | null } | null => {
         if (!isObject(body) || body.object !== 'payment_intent' || body.id !== ref) return null;
-        requireTestMode(body);
         if (body.latest_charge === null) return { charge: null };
         const charge = toCharge(body.latest_charge);
         if (charge === null) return null;
@@ -296,8 +294,7 @@ export class StripeMoneyApiReader implements StripeMoneyReader {
   private async read<T>(path: string, narrow: (body: unknown) => T | null): Promise<StripeRead<T>> {
     // The key that counts now; a saved one can be replaced or taken away at any time.
     const secretKey = stripeKeyNow(this.keySource);
-    if (secretKey === null) return silent('no-key');
-    if (!TEST_KEY.test(secretKey)) return silent('live-mode');
+    if (secretKey === null || !isStripeApiKey(secretKey)) return silent('no-key');
     const timeout = new AbortController();
     const timer = setTimeout(() => timeout.abort(), this.timeoutMs);
     try {
@@ -313,10 +310,12 @@ export class StripeMoneyApiReader implements StripeMoneyReader {
           : silent('provider-unavailable');
       }
       if (response.status !== 200) return silent('provider-unavailable');
-      const value = narrow(await response.json());
+      const body = await response.json();
+      if (isOfOtherMode(body, isLiveStripeKey(secretKey))) return silent('live-mode');
+      const value = narrow(body);
       return value === null ? { kind: 'unreadable' } : { kind: 'found', value };
-    } catch (failure) {
-      return silent(failure instanceof LiveMode ? 'live-mode' : 'provider-unavailable');
+    } catch {
+      return silent('provider-unavailable');
     } finally {
       clearTimeout(timer);
     }

@@ -28,9 +28,9 @@ const probe: ConnectionProbe = async (values, ask, _marketId, { stripeAccountId 
 };
 
 /**
- * Stripe, test mode only: the patterns take no live key, so no set can move real money and none is
- * high risk. Live keys come in a change of their own, after the penetration test, with a second admin
- * and a wait of 72 hours (ADR-0080). A restricted key (`rk_test_`) is not taken either: checkout and
+ * Stripe. The patterns take no live key, so no set of the panel can move real money and none is high
+ * risk: a server in live mode has its keys from its environment only (ADR-0086), until the panel asks a second
+ * admin and a wait of 72 hours for them (FE-20261227-connections-stripe-live-keys). A restricted key (`rk_test_`) is not taken either: checkout and
  * refunds need the secret key, and only that one says whose account it is.
  */
 export const STRIPE_CONNECTION: ConnectionService = {
@@ -54,6 +54,7 @@ export const STRIPE_CONNECTION: ConnectionService = {
         },
   canSave: ({ nodeEnv, nodeEnvExplicit, stripeAccountId }) =>
     stripeAccountId !== null || (nodeEnvExplicit && nodeEnv !== 'production'),
+  serverOnly: ({ stripeLiveMode }) => stripeLiveMode,
   mustAnswer: true,
   probe,
 };
@@ -73,6 +74,8 @@ export const STRIPE_WEBHOOKS_CONNECTION: ConnectionService = {
     { code: 'connect-secret', kind: 'secret', pattern: SIGNING_SECRET, webhook: true },
   ],
   highRisk: () => false,
+  // A signing secret does not say its mode, and one of live mode confirms real payments.
+  serverOnly: ({ stripeLiveMode }) => stripeLiveMode,
   serverValues: ({ stripeWebhookSecrets, stripeConnectWebhookSecrets }, marketId) => {
     const platform = ownValue(stripeWebhookSecrets, marketId);
     const connect = ownValue(stripeConnectWebhookSecrets, marketId);

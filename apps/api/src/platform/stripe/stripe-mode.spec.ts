@@ -1,4 +1,4 @@
-import { isLiveStripeKey } from './live-stripe-key';
+import { isLiveStripeKey } from './stripe-mode';
 
 describe('isLiveStripeKey', () => {
   it.each([

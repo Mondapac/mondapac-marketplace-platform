@@ -4,6 +4,8 @@ import {
   SUBJECT_KEY_SERVICE,
   type SubjectKeyService,
 } from '../../../platform/subject-keys/subject-key-service';
+import { APP_CONFIG } from '../../../platform/config/config.module';
+import type { AppConfig } from '../../../platform/config/app-config';
 import { PrismaService } from '../../../platform/persistence/prisma.service';
 import {
   COMMISSION_PAYOUTS_WORK_QUEUE_COUNT_READER,
@@ -173,10 +175,8 @@ import { PrismaPayoutFundingRepository } from './prisma-payout-funding.repositor
 import { PrismaPayoutCursorRepository } from './prisma-payout-cursor.repository';
 import { PrismaPayoutRepository } from './prisma-payout.repository';
 import { SellersSellerPayoutAccess } from './sellers-seller-payout-access';
-import { CONNECTIONS, type Connections } from '../../../platform/connections/connections';
-import { stripeKeysFrom } from '../../../platform/stripe/stripe-keys';
+import { LIVE_SELLER_PAYOUTS_OPEN } from '../../../platform/stripe/stripe-mode';
 import { IdentitySellersPayoutPrerequisites } from './identity-sellers-payout-prerequisites';
-import { isLiveStripeKey } from './live-stripe-key';
 import {
   SELLER_OWNER_SECOND_FACTOR,
   type SellerOwnerSecondFactorReader,
@@ -528,28 +528,27 @@ export const commissionPayoutsProviders: readonly FactoryProvider[] = [
     inject: [
       SELLER_OWNER_SECOND_FACTOR,
       SELLER_BUSINESS_RECHECK,
-      CONNECTIONS,
       OWN_TAX_STATUS_FACADE,
+      APP_CONFIG,
     ],
     // Mondapac's own tax status, then the owner's second factor, then the business number: all three.
     useFactory: (
       owners: SellerOwnerSecondFactorReader,
       businesses: SellerBusinessRecheckReader,
-      connections: Connections,
       tax: OwnTaxStatusFacade,
+      config: AppConfig,
     ): PayoutPrerequisites => {
-      const { secretKey } = stripeKeysFrom(connections);
-      const live = () => isLiveStripeKey(secretKey());
+      const live = () => config.stripeLiveMode;
       const seller = new IdentitySellersPayoutPrerequisites(owners, businesses, live);
-      return new OwnTaxStatusPrerequisite(live, tax, seller);
+      return new OwnTaxStatusPrerequisite(live, tax, seller, LIVE_SELLER_PAYOUTS_OPEN);
     },
   },
   {
     provide: PROVIDER_MODE,
-    inject: [CONNECTIONS],
-    useFactory: (connections: Connections): (() => ProviderMode) => {
-      const { secretKey } = stripeKeysFrom(connections);
-      return () => (isLiveStripeKey(secretKey()) ? 'live' : 'test');
-    },
+    inject: [APP_CONFIG],
+    useFactory:
+      (config: AppConfig): (() => ProviderMode) =>
+      () =>
+        config.stripeLiveMode ? 'live' : 'test',
   },
 ];

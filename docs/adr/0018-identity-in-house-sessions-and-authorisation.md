@@ -7,6 +7,8 @@ the software-architect and the security-tester)
 ADR-0015 decision 3
 **Amended by:** ADR-0045 (2026-12-13; decision 3: a fourth population `agent`; decision 4: the
 named rule `agent-self`; decision 5: second factor mandatory for agents)
+**Condition met:** decision 7, 2026-12-31: the owner said that the independent penetration test has been passed. No report is filed
+in the repository (ADR-0086)
 **Relates to:** ADR-0001 (tenant seam), ADR-0003 decisions 2 and 5, ADR-0004 decisions 3
 and 7, ADR-0006 decisions 2 to 4, ADR-0009 decisions 6 and 8, ADR-0013, ADR-0014
 decisions 1 and 5, ADR-0015 decisions 1 and 2, `docs/modules/identity/brief.md`,

@@ -5,7 +5,7 @@
   "desc": "A checkout page reads the publishable key when it opens. If an admin changes the Stripe account while it is open, Pay fails until the buyer loads the page again. Read the key again after such a refusal, and read it only on checkout pages.",
   "src": "Connections PR 7, reviews by Hassan and Ali",
   "date": "2026-12-27",
-  "trig": "Together with the live keys",
+  "trig": "Together with live keys in the panel",
   "prio": "پایین",
   "status": "موکول"
 }

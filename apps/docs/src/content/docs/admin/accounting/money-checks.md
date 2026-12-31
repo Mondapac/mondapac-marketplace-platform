@@ -1,7 +1,7 @@
 ---
 title: Check that the money agrees
 description: See what the nightly money checks found, find the cause of a difference and close it with a reason.
-reviewed: 2026-12-27
+reviewed: 2026-12-31
 covers:
   - admin:/money-checks
   - admin:/money-checks/[differenceId]
@@ -31,7 +31,7 @@ Every night Mondapac compares its own records with Stripe, and its own books wit
 | **Store credit** | Every wallet balance with the credit history |
 | **Commission rewards** | What each reward gave with its records |
 
-The work starts at three o'clock at night, in the time zone of the market. The first four checks read Stripe in test mode only. With live keys they say **Not run**.
+The work starts at three o'clock at night, in the time zone of the market. The first four checks compare with Stripe. If Stripe answers with test and real payments mixed, they say **Not run**.
 
 ## What the result means
 

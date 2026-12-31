@@ -39,6 +39,7 @@ const ONE: ConnectionService = {
 const SHARED: ConnectionService = { ...ONE, code: 'shared', scope: 'site' };
 const OURS: ConnectionService = { ...ONE, code: 'ours', accountConfirmation: true };
 const AWAY: ConnectionService = { ...ONE, code: 'away', offered: () => false };
+const FIXED: ConnectionService = { ...ONE, code: 'fixed', serverOnly: () => true };
 const SIGNED: ConnectionService = {
   ...ONE,
   code: 'signed',
@@ -65,7 +66,7 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
       run: async (_market: MarketContext, work: () => Promise<unknown>) => work(),
     } as unknown as UnitOfWork;
     return new LiveConnections({
-      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, OURS, AWAY, SIGNED]),
+      catalogue: new ConnectionCatalogue([ONE, SHARED, UNSET, OURS, AWAY, FIXED, SIGNED]),
       store,
       vault,
       unitOfWork,
@@ -182,6 +183,16 @@ describe.each(TEST_MARKETS)('LiveConnections in market %s', (code) => {
     await write(AWAY, 'saved', 'panel-key-1');
     await live.refresh();
     expect(seen('away')).toBe('not-offered');
+  });
+
+  it("uses the server's own value, whatever is stored, where the keys are set on the server only", async () => {
+    const own = `server-${market.marketId}`;
+    await write(FIXED, 'saved', 'panel-key-1');
+    await live.refresh();
+    expect(seen('fixed')).toBe(own);
+    await write(FIXED, 'removed', null);
+    await live.refresh();
+    expect(seen('fixed')).toBe(own);
   });
 
   it('follows a change, for its own Market only, and logs no value', async () => {

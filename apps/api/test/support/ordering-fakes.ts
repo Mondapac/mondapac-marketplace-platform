@@ -2421,7 +2421,7 @@ export class FakeGateway implements CheckoutGateway {
     return Promise.resolve(ok({ refundId: stripeRefundId, status: this.readAnswers }));
   }
   /** The ConfirmationToken facts a read answers (a Visa card unless a test says otherwise). */
-  tokenFacts: ConfirmationTokenFacts = { livemode: false, methodType: 'card', cardBrand: 'visa' };
+  tokenFacts: ConfirmationTokenFacts = { methodType: 'card', cardBrand: 'visa' };
   tokenReadFails: GatewayFailure | null = null;
   tokenReads: string[] = [];
   readConfirmationToken(confirmationToken: string) {

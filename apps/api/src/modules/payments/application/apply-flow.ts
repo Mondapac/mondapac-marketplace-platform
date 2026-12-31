@@ -113,7 +113,7 @@ async function applyAccountEvent(
 
 /**
  * A PaymentIntent event of a card payment made on the MondaPac page: the PaymentIntent is read
- * again from Stripe and must be a test-mode one of this Market, made by that flow, with an order
+ * again from Stripe and must be one of this server's mode and Market, made by that flow, with an order
  * id; only what Stripe returns now is acted on, never the webhook payload. Ordering confirms or
  * cancels the order.
  */
@@ -126,7 +126,7 @@ async function applyCardPaymentEvent(
   const read = await deps.reader.readPaymentIntent(event.objectId);
   if (!read.ok) return read.error.code === 'payment.provider-unavailable' ? 'retry' : 'rejected';
   const intent = read.value;
-  const orderId = ownCardPaymentOrder(intent, event.objectId, context.market);
+  const orderId = ownCardPaymentOrder(intent, event.objectId, context.market, deps.liveMode);
   if (orderId === null) return 'rejected';
   switch (event.type) {
     case 'payment_intent.amount_capturable_updated': {

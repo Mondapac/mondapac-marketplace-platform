@@ -55,6 +55,7 @@ describe('loadAppConfig', () => {
       keyWrapper: { driver: 'local' },
       connectionKeyWrapper: { driver: 'none' },
       malwareScanner: null,
+      stripeLiveMode: false,
       stripeSecretKey: null,
       stripeAccountId: null,
       stripePublishableKey: null,
@@ -1151,6 +1152,40 @@ describe('loadAppConfig', () => {
     }
     expect(message).toMatch(/STRIPE_SECRET_KEY: must be a Stripe test-mode key/);
     expect(message).not.toContain(live);
+  });
+
+  describe('STRIPE_MODE=live', () => {
+    const LIVE = {
+      ...{ HOSTED_MARKETS: 'AU', STRIPE_MODE: 'live', STRIPE_ACCOUNT_ID: 'acct_spec0123456789' },
+      STRIPE_SECRET_KEY: 'rk_live_abcdefgh12345678',
+      STRIPE_LIVE_PUBLISHABLE_KEY: 'pk_live_spec0123456789',
+    };
+    const problem = (env: Record<string, string | undefined>): string => {
+      try {
+        loadAppConfig({ ...LIVE, NODE_ENV: 'production', ...env });
+      } catch (caught) {
+        return (caught as Error).message;
+      }
+      return '';
+    };
+
+    it('says nothing about Stripe when every key is a live one of a named account', () => {
+      expect(problem({})).not.toMatch(/STRIPE_/);
+    });
+
+    it.each([
+      [{ NODE_ENV: 'development' }, /STRIPE_MODE: live only when NODE_ENV is production/],
+      [{ STRIPE_ACCOUNT_ID: undefined }, /STRIPE_ACCOUNT_ID: required/],
+      [{ STRIPE_SECRET_KEY: 'sk_test_abcdefgh12345678' }, /STRIPE_SECRET_KEY: must be a live-mode/],
+      [{ STRIPE_LIVE_PUBLISHABLE_KEY: 'pk_test_spec0123456789' }, /STRIPE_LIVE_PUBLISHABLE_KEY/],
+      [{ STRIPE_TEST_PUBLISHABLE_KEY: 'pk_test_spec0123456789' }, /STRIPE_TEST_PUBLISHABLE_KEY/],
+      [{ STRIPE_MODE: 'yes' }, /STRIPE_MODE/],
+      [{ STRIPE_MODE: 'test', STRIPE_SECRET_KEY: undefined }, /STRIPE_LIVE_PUBLISHABLE_KEY: only/],
+    ])('stops the start for %j', (env, message) => {
+      const said = problem(env);
+      expect(said).toMatch(message);
+      expect(said).not.toMatch(/abcdefgh12345678|spec0123456789/);
+    });
   });
 
   it('takes a Connect signing secret and refuses one equal to the platform secret', () => {
