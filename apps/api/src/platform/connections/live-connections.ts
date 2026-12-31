@@ -251,6 +251,8 @@ export class LiveConnections implements Connections, OnModuleInit, OnModuleDestr
       const service = catalogue.find(record.service);
       // A service this release does not know is nobody's: nothing asks for it.
       if (service === null) continue;
+      // Its keys are the server's own (ADR-0086): no row, an old removal too, takes their place.
+      if (service.serverOnly?.(this.deps.config) === true) continue;
       const known = before?.get(record.service);
       const { version, currentValueId: valueId } = record;
       if (known?.version === version) next.set(service.code, known);

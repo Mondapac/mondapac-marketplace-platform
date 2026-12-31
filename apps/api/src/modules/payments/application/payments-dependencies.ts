@@ -22,6 +22,8 @@ import type { TransferStore } from './ports/transfer-store';
 /** What every payments use case is built from. */
 export interface PaymentsDependencies {
   readonly unitOfWork: UnitOfWork;
+  /** Whether this server takes real money (`STRIPE_MODE`, ADR-0086); an object of the other mode is not ours. */
+  readonly liveMode: boolean;
   readonly inbox: StripeEventInbox;
   readonly signature: StripeSignature;
   readonly reader: StripeIntentReader;

@@ -1012,13 +1012,21 @@ describe('the keys of buyer sign-in', () => {
     expect(await screen.findByText(/Check the App ID and App secret, then try again/)).toBeTruthy();
   });
 
-  it('offers no Remove for a server key that several Markets share', () => {
+  it('offers no Remove for a server key that nobody could set again here', () => {
     const server: Connection = { ...FACEBOOK, version: 0, source: 'server', restorableUntil: null };
     mount(server);
     expect(screen.getByRole('button', { name: 'Remove keys' })).toBeTruthy();
     cleanup();
-    mount({ ...server, blockedBy: 'settings.connection-shared-by-markets' });
-    expect(screen.queryByRole('button', { name: 'Remove keys' })).toBeNull();
+    for (const blockedBy of [
+      'settings.connection-shared-by-markets',
+      'settings.connection-server-only',
+    ]) {
+      mount({ ...server, blockedBy });
+      expect(screen.queryByRole('button', { name: 'Remove keys' })).toBeNull();
+      cleanup();
+    }
+    mount({ ...server, blockedBy: 'settings.connection-server-only' });
+    expect(screen.getByText(/can only be set on the server by a developer/)).toBeTruthy();
   });
 
   it('says above the button that a method which is on goes live with its first key', async () => {

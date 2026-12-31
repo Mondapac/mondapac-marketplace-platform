@@ -86,7 +86,7 @@ Rules: docs/design/domain/payments.md 4.14. Tables: `payments.stripe_events` (`a
 The gateways of payments and ordering take a function, not a key, and ask it at each call: the Connections page of the admin
 panel first, else the server's environment (ADR-0080 decision 9, `platform/stripe/stripe-keys.ts`). The webhook signature goes
 through `CONNECTIONS.signedWith`, so for 24 hours after a change the secret before it counts too. A Market without a secret, or
-whose keys are not read yet after a start, answers 503 and Stripe sends the event again. Only test-mode keys exist on both paths.
+whose keys are not read yet after a start, answers 503 and Stripe sends the event again. The panel holds test keys only; live keys come from the environment (below).
 
 Adding a key back continues waiting refunds by itself, for 23 hours after each was asked (`RETRY_WINDOW`). After that the refund
 needs a person. A 403 on a seller's account stays a refusal: it can mean that the account left the platform.
@@ -115,3 +115,13 @@ Two admin routes on one seller's account, both with `payments.connected-account.
 
 `PAYMENTS_ACCOUNT_FOLLOW_UP_FACADE.accountStandings` answers the system actor, at most 100 ids a call: `present`, `checking` or `missing`
 (`domain/account-follow-up.ts`). Stored state only. Sellers follows up who has none: docs/modules/sellers/notes.md, "Sellers without a payout account".
+
+## Live mode (ADR-0086, 2026-12-31)
+
+- `STRIPE_MODE=live` makes a production server take real money. Everything that Stripe sends or answers must be of the server's mode:
+  adapters compare `livemode` with their key (`isLiveStripeKey`), application code with `deps.liveMode`.
+- A set of keys of the other mode counts as no keys (`stripeKeysFrom`), so a new adapter gets the check by reading its key there.
+- **No transfer to a seller is created in live mode** (`LIVE_SELLER_PAYOUTS_OPEN`): the mail about a changed payout account is
+  missing (FE-20261231-payout-account-changed-mail). The payout run stops before it, and the gateway refuses once more.
+- The nightly check answers `live-mode` when an object of the other mode comes back.
+- Turning it on, the rights of the key and going back: [stripe-live.md](../../security/runbooks/stripe-live.md).

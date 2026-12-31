@@ -204,6 +204,7 @@ export class AdminConnectionsController {
       'settings.conflict, settings.connections-no-key-store, settings.connection-high-risk (this ' +
       'server may not keep such a key), settings.connection-shared-by-markets, ' +
       'settings.connection-account-not-set (the server does not say which account is ours), ' +
+      'settings.connection-server-only (the keys are set on the server only), ' +
       'settings.connection-refused or settings.connection-no-answer (send acceptUnchecked to go ' +
       'on, unless the service has mustAnswer)',
   })

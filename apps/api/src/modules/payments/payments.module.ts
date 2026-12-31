@@ -45,6 +45,7 @@ import { PersistenceModule } from '../../platform/persistence/persistence.module
 import { SubjectRateLimits } from '../../platform/rate-limit/subject-rate-limits';
 import { SECURITY_EVENTS } from '../../platform/security-events/security-events';
 import { registerJobsFrom } from '../../platform/scheduler/job-registry';
+import { STRIPE_LIVE_MODE } from '../../platform/config/stripe-mode';
 import { UNIT_OF_WORK } from '../../platform/unit-of-work/unit-of-work';
 import { IDENTITY_FACADE, IdentityModule } from '../identity';
 import { ORDERING_FACADE, ORDERING_MONEY_CHECK_FACADE, OrderingModule } from '../ordering';
@@ -161,6 +162,7 @@ const STRIPE_EVENT_PORTS: readonly [
   InjectionToken,
 ][] = [
   ['unitOfWork', UNIT_OF_WORK],
+  ['liveMode', STRIPE_LIVE_MODE],
   ['events', STRIPE_EVENT_LIST_STORE],
   ['reader', STRIPE_INTENT_READER],
   ['adminNames', ADMIN_NAMES],
@@ -190,6 +192,7 @@ type UseCaseClass<U> = new (gate: UseCaseGate, deps: PaymentsDependencies) => U;
 
 const PORTS: readonly [keyof PaymentsDependencies, InjectionToken][] = [
   ['unitOfWork', UNIT_OF_WORK],
+  ['liveMode', STRIPE_LIVE_MODE],
   ['inbox', STRIPE_EVENT_INBOX],
   ['signature', STRIPE_SIGNATURE],
   ['reader', STRIPE_INTENT_READER],

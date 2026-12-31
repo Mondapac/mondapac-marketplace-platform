@@ -97,6 +97,12 @@ export interface ConnectionService {
    * the service needs nothing beside its values.
    */
   readonly isServerReady?: (config: AppConfig) => boolean;
+  /**
+   * True where the service's keys are set in the server's environment only (Stripe's live keys, ADR-0086):
+   * nothing can be saved or restored here, the server's value counts whatever is stored, and only a stored set
+   * can be taken away. Absent: never.
+   */
+  readonly serverOnly?: (config: AppConfig) => boolean;
   /** How the values are tested; absent for a service that cannot be asked without a side effect. */
   readonly probe?: ConnectionProbe;
   /**

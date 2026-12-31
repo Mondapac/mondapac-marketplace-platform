@@ -551,6 +551,8 @@ docs/design/data/commission-payouts.md 6.3.
 
 - With a live Stripe key a third check comes first: Mondapac's own tax status must be known (`OwnTaxStatusPrerequisite`,
   ADR-0073 decision 6.3); else the seller is skipped. The wiring of all three is tested together.
+- Before all of them, real payouts must be open at all (`LIVE_SELLER_PAYOUTS_OPEN`, ADR-0086): today a live run skips every seller
+  with `unavailable`, and no money leaves. The seller sees no reason yet (FE-20261231-live-payouts-closed-shown-to-seller).
 - When a clear no voids an approved payout, the reason is kept on the seller's cursor: a seller does not see a voided
   payout, so the next payout says what to do.
 - A register answer dated more than five minutes ahead of now does not count.
@@ -567,9 +569,8 @@ docs/design/data/commission-payouts.md 6.3.
 ## Links and menu counters of the accounting pages (accounting PR 0.3, 2026-12-27)
 
 - **Stripe Dashboard link of a case.** `GET commission-payouts/admin/disputes/:id` answers `providerMode` (`test` or
-  `live`), from the platform's Stripe key (`PROVIDER_MODE`, the same rule as the payout prerequisites). The panel builds
-  the link from it and never guesses. The key itself is never answered. Whoever moves the key out of the environment
-  binds `PROVIDER_MODE` and the payout prerequisites to the new place together.
+  `live`), from the server's `STRIPE_MODE` (`PROVIDER_MODE`, the same rule as the payout prerequisites). The panel builds
+  the link from it and never guesses. The key itself is never answered.
 - **Menu counters** of Payouts, Disputes and Store credit come from the work queue's one read (dashboard notes).
 - **Links open what they count:** `/disputes?view=needs-response&due=next-24-hours` and
   `/payout-accounts?status=restricted`. `due` takes the values of the panel's Evidence due filter.

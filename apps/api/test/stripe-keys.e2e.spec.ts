@@ -171,14 +171,14 @@ describe.each(TEST_MARKETS)('the Stripe keys in market %s', (code) => {
     }
   });
 
-  it('links a case to the mode of Stripe that the key of now belongs to', () => {
-    const mode = app.get<() => ProviderMode>(PROVIDER_MODE);
-    expect(mode()).toBe('test');
-    // No page takes such a key today; the link would follow it at once.
-    keys = { 'secret-key': 'sk_live_canary0123' };
-    expect(mode()).toBe('live');
-    keys = 'removed';
-    expect(mode()).toBe('test');
+  it('uses no live key that got into the store of a test-mode server', async () => {
+    keys = {
+      ...{ 'secret-key': 'sk_live_canary0123', 'publishable-key': 'pk_live_canary0123' },
+      'payment-method-configuration': BROWSER.paymentMethodConfiguration,
+    };
+    expect(app.get<StripeTransferGateway>(STRIPE_TRANSFER_GATEWAY).available()).toBe(false);
+    expect((await cardForm()).body).toMatchObject({ state: 'off', publishableKey: null });
+    expect(app.get<() => ProviderMode>(PROVIDER_MODE)()).toBe('test');
   });
 
   it('takes events of the new secret and of the one before it, and none once they are gone', async () => {

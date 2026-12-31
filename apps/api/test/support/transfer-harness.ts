@@ -139,6 +139,7 @@ export function buildTransferHarness(
   }
   const deps: PaymentsDependencies = {
     unitOfWork: units,
+    liveMode: false,
     inbox,
     signature: new StripeWebhookSignature(
       fixedSigningSecrets({ [code]: TEST_WEBHOOK_SECRET }),

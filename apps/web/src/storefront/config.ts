@@ -116,30 +116,45 @@ export function storefrontApiConfig(): StorefrontApiConfig | null {
   return cached.config;
 }
 
-const TEST_PUBLISHABLE_KEY = /^pk_test_[A-Za-z0-9]{8,}$/u;
+const PUBLISHABLE_KEY = {
+  test: /^pk_test_[A-Za-z0-9]{8,}$/u,
+  live: /^pk_live_[A-Za-z0-9]{8,}$/u,
+} as const;
+
+export type StripeMode = keyof typeof PUBLISHABLE_KEY;
+
+/** STRIPE_MODE, the same variable the API reads (ADR-0086): real cards only when it says `live`. */
+export function parseStripeMode(raw: string | undefined): StripeMode {
+  const mode = raw?.trim() ?? '';
+  if (mode === '' || mode === 'test') return 'test';
+  if (mode === 'live') return 'live';
+  throw new Error('STRIPE_MODE must be test or live');
+}
+
 /** The same shape the API accepts for STRIPE_PAYMENT_METHOD_CONFIGURATION. */
 const PAYMENT_METHOD_CONFIGURATION = /^pmc_[A-Za-z0-9]{8,64}$/u;
 
 /**
- * The Card tile's setup from STRIPE_TEST_PUBLISHABLE_KEY and STRIPE_PAYMENT_METHOD_CONFIGURATION.
- * No key: the sample stand-in. Stripe stays in test mode until the owner says otherwise, so
- * anything but a `pk_test_` key (a live key included) stops the site at start-up instead of
- * taking real cards. A key needs the API's payment method configuration (`pmc_`) too: the API
+ * The Card tile's setup from the publishable key of the server's mode and
+ * STRIPE_PAYMENT_METHOD_CONFIGURATION. No key: the sample stand-in, in test mode only; in live mode the
+ * API must name the keys. A key of the other mode stops the site at start-up. A key needs the API's payment method configuration (`pmc_`) too: the API
  * confirms every card PaymentIntent through it, and Stripe refuses a confirmation token made by
  * card fields set up any other way, so a missing or malformed one also stops start-up.
  */
 export function parseCardSetup(
   raw: string | undefined,
   rawConfiguration: string | undefined,
+  mode: StripeMode = 'test',
 ): CardSetup {
   const key = raw?.trim() ?? '';
-  if (key === '') return { kind: 'sample' };
-  if (!TEST_PUBLISHABLE_KEY.test(key))
-    throw new Error('STRIPE_TEST_PUBLISHABLE_KEY must be a Stripe test-mode key (pk_test_...)');
+  if (key === '') return { kind: mode === 'live' ? 'off' : 'sample' };
+  const name = mode === 'live' ? 'STRIPE_LIVE_PUBLISHABLE_KEY' : 'STRIPE_TEST_PUBLISHABLE_KEY';
+  if (!PUBLISHABLE_KEY[mode].test(key))
+    throw new Error(`${name} must be a Stripe ${mode}-mode key (pk_${mode}_...)`);
   const configuration = rawConfiguration?.trim() ?? '';
   if (!PAYMENT_METHOD_CONFIGURATION.test(configuration))
     throw new Error(
-      "STRIPE_PAYMENT_METHOD_CONFIGURATION must be the API's payment method configuration (pmc_...) when STRIPE_TEST_PUBLISHABLE_KEY is set",
+      "STRIPE_PAYMENT_METHOD_CONFIGURATION must be the API's payment method configuration (pmc_...) when a Stripe publishable key is set",
     );
   return { kind: 'stripe', publishableKey: key, paymentMethodConfiguration: configuration };
 }
@@ -147,7 +162,7 @@ export function parseCardSetup(
 /**
  * The Card tile's setup from the API's answer (`GET checkout/card-form`): a key saved on the
  * Connections page counts from there, without a restart of this site. `environment` serves only an
- * API that knows no key of its own. Taken away there, or an answer that is not a test-mode set: off.
+ * API that knows no key of its own. Taken away there, or an answer that is not a set of this site's mode: off.
  */
 export function cardSetupOf(
   read:
@@ -155,6 +170,7 @@ export function cardSetupOf(
     | { readonly kind: 'off' }
     | { readonly kind: 'failed' },
   environment: CardSetup,
+  mode: StripeMode = 'test',
 ): CardSetup {
   // Without the API's word this site's own key may be one that an admin took away, and nothing could be
   // paid without the API anyway.
@@ -166,7 +182,7 @@ export function cardSetupOf(
   if (state === 'unknown') return environment;
   return state === 'ready' &&
     typeof publishableKey === 'string' &&
-    TEST_PUBLISHABLE_KEY.test(publishableKey) &&
+    PUBLISHABLE_KEY[mode].test(publishableKey) &&
     typeof paymentMethodConfiguration === 'string' &&
     PAYMENT_METHOD_CONFIGURATION.test(paymentMethodConfiguration)
     ? { kind: 'stripe', publishableKey, paymentMethodConfiguration }
@@ -177,9 +193,16 @@ let cachedCard: CardSetup | undefined;
 
 /** This site's own environment, read once; {@link cardSetupOf} says whether it counts. */
 export function cardSetup(): CardSetup {
+  const mode = stripeMode();
   cachedCard ??= parseCardSetup(
-    process.env.STRIPE_TEST_PUBLISHABLE_KEY,
+    mode === 'live'
+      ? process.env.STRIPE_LIVE_PUBLISHABLE_KEY
+      : process.env.STRIPE_TEST_PUBLISHABLE_KEY,
     process.env.STRIPE_PAYMENT_METHOD_CONFIGURATION,
+    mode,
   );
   return cachedCard;
 }
+
+/** The mode of this site's own environment; {@link cardSetupOf} refuses keys of the other one. */
+export const stripeMode = (): StripeMode => parseStripeMode(process.env.STRIPE_MODE);

@@ -39,7 +39,7 @@ export type ReceiveFailure =
   | { readonly code: 'payments.webhook-unavailable' }
   | { readonly code: 'payments.signature-invalid' }
   | { readonly code: 'validation.failed' }
-  /** Signed, but never for this platform now: a live-mode event, or one of the wrong endpoint kind. */
+  /** Signed, but never for this platform now: an event of the other mode, or one of the wrong endpoint kind. */
   | { readonly code: 'payments.event-refused' };
 
 const EVENT_ID = /^evt_[A-Za-z0-9_]{1,200}$/;
@@ -96,7 +96,7 @@ async function recordSignatureFailure(
 
 /**
  * `receive-stripe-event`: the signature is checked on the raw bytes before anything is read.
- * Then the event must be a test-mode event: a platform event (no connected account) of a kept
+ * Then the event must be of this server's mode (test or live): a platform event (no connected account) of a kept
  * card-payment type about a PaymentIntent of this Market, of a dispute type (package 8a) or of a
  * transfer type (package 6c), or, signed with the Connect secret, an account event of a connected
  * account (another Market's is acknowledged and dropped). Any other type, `checkout.session.*`
@@ -129,10 +129,10 @@ export async function receiveStripeEvent(
   ) {
     return err({ code: 'validation.failed' });
   }
-  // Test mode only until the live gates are passed. A platform event never names a connected
+  // Only events of this server's mode (STRIPE_MODE, ADR-0086). A platform event never names a connected
   // account, and a Connect event always does: the secret that signed it must fit the shape.
   const account = event.account;
-  if (event.livemode) return err({ code: 'payments.event-refused' });
+  if (event.livemode !== deps.liveMode) return err({ code: 'payments.event-refused' });
   const hasAccount = account !== undefined && account !== null;
   if (kind === 'platform' ? hasAccount : typeof account !== 'string' || !ACCOUNT_ID.test(account)) {
     return err({ code: 'payments.event-refused' });

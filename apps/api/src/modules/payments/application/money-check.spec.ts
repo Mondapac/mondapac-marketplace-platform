@@ -683,8 +683,7 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
 
     it.each([
       [null, 'no-key'],
-      ['sk_live_0123', 'live-mode'],
-      ['whatever', 'live-mode'],
+      ['whatever', 'no-key'],
     ])('asks nothing with the key %s', async (key, reason) => {
       useKey(key);
       expect(await reasons()).toEqual(all(reason));
@@ -700,8 +699,11 @@ describe.each([['AU'], ['ZZ']] as const)('the money check in market %s', (code) 
       });
     });
 
-    it('stops at the first live object', async () => {
+    it('stops at the first object of the other mode than the key', async () => {
       pay({ livemode: true });
+      expect(await reasons()).toEqual(all('live-mode'));
+      useKey('sk_live_0123');
+      pay();
       expect(await reasons()).toEqual(all('live-mode'));
     });
 

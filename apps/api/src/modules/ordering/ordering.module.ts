@@ -777,7 +777,7 @@ const invoicingProvider = providerOf<InvoicingDependencies>(INVOICING_PORTS);
  * stored on the order and shown to the customer and to each seller of the order. Storefront
  * reads: the best-selling Offers (ids only) through `ORDERING_RANKING_FACADE`. Tax step 3: an
  * admin refunds part or all of a paid seller order, with the tax reversed by `tax` and a credit
- * note, behind the Market switch `tax.refundCredit.enabled` (off), Stripe test mode only, each
+ * note, behind the Market switch `tax.refundCredit.enabled` (off), each
  * request and outcome audited; a worker job settles refunds whose Stripe answer is not final.
  * Tax step 4: the customer, the seller and an admin read the order document of a paid order,
  * built from frozen values: an order confirmation while `tax.invoice.enabled` is off.
