@@ -1,7 +1,7 @@
 ---
 title: Security alerts
 description: Read a security alert, tell the others that you are on it, and close it when it is handled.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 1
 covers:
@@ -49,6 +49,8 @@ The list renews itself every 30 seconds. **Rules ran** says when the rules last 
 | **Accepted risk** | It is real, and you decided to live with it |
 
 Only some people may resolve a critical alert. Their names stand on [On call](/admin/audit-logs/on-call/).
+
+If your role may open the [audit log](/admin/audit-logs/activity/), **Audit log** at the top lists what was done to this alert. When the alert is about an account, **Audit log of this account** lists what that person did.
 
 Do not write passwords, codes or private details of customers in the note.
 

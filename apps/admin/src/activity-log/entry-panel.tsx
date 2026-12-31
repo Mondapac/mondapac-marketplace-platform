@@ -15,11 +15,8 @@ import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useState } from 'react';
 import { callApi } from '../api/client.ts';
 import { useAuditValueText } from '../audit/audit-value.ts';
-import {
-  useAuditActionWords,
-  useAuditFieldWords,
-  useAuditTargetWords,
-} from '../audit/audit-words.ts';
+import { useAuditFieldWords } from '../audit/audit-field-words.ts';
+import { useAuditActionWords, useAuditTargetWords } from '../audit/audit-words.ts';
 import { zoneLabel } from '../shared/format.ts';
 import { dateFormat, numberFormat } from '../shared/intl.ts';
 import { LOG_ENDPOINT, recordHref, type ActivityEntry, type EntryField } from './types.ts';

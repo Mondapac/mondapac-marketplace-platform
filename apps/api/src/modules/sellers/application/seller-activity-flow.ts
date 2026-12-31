@@ -1,5 +1,6 @@
 import { err, ok, parseId, Temporal } from '@mondapac/shared-kernel';
 import type { CallContext, Clock, Id, Result } from '@mondapac/shared-kernel';
+import type { AuthorisationCheck } from '../../../platform/authz';
 import { AUDIT_ACTION_WORDS } from '../../../platform/audit/audit-action-words';
 import type { ChangeActorLabel, ChangeActorSource } from '../../../platform/audit/change-trail';
 import type { AuditWriter } from '../../../platform/audit/audit-writer';
@@ -27,18 +28,20 @@ import {
 } from '../../../platform/list-export';
 import { listPage, MAX_PAGED_ROWS, parseListQuery } from '../../../platform/list-query';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
+import { SECURITY_AUDIT_LOG_VIEW } from '../../security/contracts';
 import { SellerActivityExported } from '../domain/audit';
 import {
   actionTextOf,
   actionWords,
   areaOf,
   SELLER_ACTIVITY_AREA_IDS,
-  SELLER_ACTIVITY_AREAS,
   SELLER_ACTIVITY_EXPORT_COLUMNS,
   SELLER_ACTIVITY_IGNORED_KEYS,
   SELLER_ACTIVITY_SEARCH,
+  SELLER_ACTIVITY_SIDE_TYPES,
   SELLER_ACTIVITY_TARGET_TYPES,
   SELLER_ACTIVITY_VIEWS,
+  typesOfArea,
   type SellerActivityArea,
   type SellerActivityExportColumn,
   type SellerActivityView,
@@ -47,7 +50,8 @@ import type { SellerFileRepository } from './ports/seller-file.repository';
 
 // The Activity tab of the admin seller page (seller page v2, phase 9) as a super list, and its
 // file. The rows come from the platform's subject activity reader over every module's audit rows
-// whose target is this seller; names come from identity (admins by display name, anyone else not
+// whose target is this seller, and those that only name this seller in a side, which are shown to
+// an admin who may also see the audit log (`security.audit-log.view`); names come from identity (admins by display name, anyone else not
 // named). Who, which action, which fields and when: never a value or a reason text.
 
 export interface SellerActivityDependencies {
@@ -55,6 +59,7 @@ export interface SellerActivityDependencies {
   readonly files: SellerFileRepository;
   readonly activity: SubjectActivityReader;
   readonly actors: ChangeActorSource;
+  readonly authorisation: AuthorisationCheck;
   readonly audit: AuditWriter;
   readonly sheetWriter: SheetWriter;
   readonly clock: Clock;
@@ -139,11 +144,32 @@ const VIEW_ACTORS: Readonly<
   system: ['SYSTEM'],
 };
 
-const scopeOf = (sellerId: Id<'Seller'>): SubjectActivityScope => ({
+/** `named`: with the rows that name the seller only in a side ({@link mayReadNamed}). */
+const scopeOf = (sellerId: Id<'Seller'>, named: boolean): SubjectActivityScope => ({
   targetTypes: SELLER_ACTIVITY_TARGET_TYPES,
+  sideTargetTypes: named ? SELLER_ACTIVITY_SIDE_TYPES : [],
   targetId: sellerId,
   ignoreKeys: SELLER_ACTIVITY_IGNORED_KEYS,
 });
+
+/**
+ * Whether the caller also holds the key of the audit log: the rows about other records that name
+ * this seller are that log's, not the seller page's. A refusal or a failure is no.
+ */
+async function mayReadNamed(
+  deps: SellerActivityDependencies,
+  context: CallContext,
+): Promise<boolean> {
+  try {
+    const decision = await deps.authorisation.check(context, {
+      name: 'sellers.list-seller-activity',
+      rule: { kind: 'permissions', allOf: [SECURITY_AUDIT_LOG_VIEW.key] },
+    });
+    return decision.allowed;
+  } catch {
+    return false;
+  }
+}
 
 const unknownKey = (input: Input, known: ReadonlySet<string>): string | null =>
   Object.keys(input).find((key) => !known.has(key)) ?? null;
@@ -163,7 +189,12 @@ function instant(fields: Fields, input: Input, path: 'from' | 'to'): Temporal.In
 }
 
 /** The selector of the list and of an export of "all matching". */
-function filterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): SubjectActivityFilter {
+function filterOf(
+  fields: Fields,
+  sellerId: Id<'Seller'>,
+  input: Input,
+  named: boolean,
+): SubjectActivityFilter {
   let view: SellerActivityView = 'all';
   if (input.view !== undefined && input.view !== '') {
     const found = SELLER_ACTIVITY_VIEWS.find((candidate) => candidate === input.view);
@@ -173,8 +204,10 @@ function filterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): Subject
   let area: SellerActivityArea | null = null;
   if (input.area !== undefined && input.area !== '') {
     const found = SELLER_ACTIVITY_AREA_IDS.find((candidate) => candidate === input.area);
-    if (found === undefined) fields.push({ path: 'area', code: 'value' });
-    else area = found;
+    // An area with only rows of the audit log is no choice without that log's key.
+    if (found === undefined || typesOfArea(found, named).length === 0) {
+      fields.push({ path: 'area', code: 'value' });
+    } else area = found;
   }
   let actionText: string | null = null;
   if (input.q !== undefined && input.q !== '') {
@@ -190,8 +223,8 @@ function filterOf(fields: Fields, sellerId: Id<'Seller'>, input: Input): Subject
     fields.push({ path: 'to', code: 'range' });
   }
   return {
-    ...scopeOf(sellerId),
-    onlyTargetTypes: area === null ? null : SELLER_ACTIVITY_AREAS[area],
+    ...scopeOf(sellerId, named),
+    onlyTargetTypes: area === null ? null : typesOfArea(area, named),
     actorTypes: VIEW_ACTORS[view],
     actionText,
     from,
@@ -307,7 +340,8 @@ export async function listSellerActivity(
   const fields: Fields = [];
   const key = unknownKey(input, LIST_KEYS);
   if (key !== null) fields.push({ path: key, code: 'unknown' });
-  const filter = filterOf(fields, sellerId, input);
+  const named = await mayReadNamed(deps, context);
+  const filter = filterOf(fields, sellerId, input, named);
   const sort = sortOf(fields, input);
   const query = parseListQuery(
     { paging: input.paging, page: input.page, pageSize: input.pageSize },
@@ -349,7 +383,7 @@ export async function listSellerActivity(
       const counts = {} as Record<SellerActivityView, number>;
       for (const view of SELLER_ACTIVITY_VIEWS) {
         counts[view] = await deps.activity.count(market, {
-          ...scopeOf(sellerId),
+          ...scopeOf(sellerId, named),
           onlyTargetTypes: null,
           actorTypes: VIEW_ACTORS[view],
           actionText: null,
@@ -389,6 +423,8 @@ const AREA_WORDS: Readonly<Record<SellerActivityArea, string>> = {
   plan: 'Plan',
   'offer-review': 'Offer review',
   goals: 'Goals',
+  catalogue: 'Catalogue and certificates',
+  marketing: 'Marketing',
 };
 const ACTOR_WORDS: Readonly<Record<SellerActivityActorKind, string>> = {
   staff: 'Staff',
@@ -432,7 +468,8 @@ export async function exportSellerActivity(
   if (!columns.ok) return columns;
   const { market } = context;
   if (!(await sellerExists(deps, context, sellerId))) return err({ code: 'file.not-found' });
-  const scope = scopeOf(sellerId);
+  const named = await mayReadNamed(deps, context);
+  const scope = scopeOf(sellerId, named);
   let ids: readonly string[];
   let selection: 'ids' | 'matching';
   if (input.ids !== undefined && input.ids !== '') {
@@ -459,7 +496,7 @@ export async function exportSellerActivity(
     selection = 'ids';
   } else {
     const fields: Fields = [];
-    const filter = filterOf(fields, sellerId, input);
+    const filter = filterOf(fields, sellerId, input, named);
     const sort = sortOf(fields, input);
     if (fields.length > 0) return err({ code: 'validation.failed', fields });
     const picked = await deps.unitOfWork.run<

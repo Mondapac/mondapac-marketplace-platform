@@ -151,6 +151,7 @@ const frame = async () => {
       initial={detail}
       zone="Australia/Brisbane"
       canRespond
+      auditLog
       resolvers={{ commander: 'Ali K.', owner: 'Hassan R.' }}
       csrfToken="tok"
       maxSteps={12}

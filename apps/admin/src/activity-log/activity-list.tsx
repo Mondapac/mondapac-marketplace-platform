@@ -4,11 +4,8 @@ import type { PagedFilterField, PagedQuery, SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { callApi } from '../api/client.ts';
-import {
-  useAuditActionWords,
-  useAuditFieldWords,
-  useAuditTargetWords,
-} from '../audit/audit-words.ts';
+import { useAuditFieldWords } from '../audit/audit-field-words.ts';
+import { useAuditActionWords, useAuditTargetWords } from '../audit/audit-words.ts';
 import { DATE_PRESETS, isDatePreset } from '../sales/date-presets.ts';
 import { startOfDay } from '../sales/day-start.ts';
 import { dayInZone, shortInstantInZone } from '../shared/format.ts';

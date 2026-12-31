@@ -97,6 +97,7 @@ createRoot(document.getElementById('root')!).render(
         canSuspend
         canAllowReapply={rejected}
         canResetOwner
+        auditLog
         canRecalculate
         csrfToken="csrf"
       />

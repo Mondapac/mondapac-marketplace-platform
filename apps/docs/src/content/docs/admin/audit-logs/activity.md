@@ -42,6 +42,17 @@ The list starts with the last 30 days. Remove **When** above the list to search 
 
 The address in the browser follows your view and filters. Send it to a colleague who may open this page, and they see the same records. The search text and the sort order are not in the address, and days follow the time zone of the reader.
 
+## Open it from another page
+
+If your role may open this page, other pages have a link **Audit log** that shows only the records you need, over all time:
+
+- **An order:** at the top for the order itself, on the part of each store, and on each refund.
+- **A seller:** in the menu **More actions**. It shows every record that names the store.
+- **An admin:** in **Settings**, **Admins**, in the actions of a person. It shows what that person did.
+- **A security alert:** at the top for the alert, and **Audit log of this account** when the alert is about an account.
+
+On the **Activity** tab of a seller, select an action to open its record.
+
 ## Read one record
 
 Select an action. The record opens beside the list.
@@ -59,7 +70,7 @@ Looking is recorded too: once an hour for the list, and once an hour for each re
 
 ## Example
 
-Green Valley Foods asks why its minimum order went from $20 to $30. Nadia opens **Activity**, adds the filter **Seller** and chooses the store. She finds "Changed a seller's minimum order" and selects it. The record says that Tom did it on Monday at 10:12, with both amounts. She asks Tom for the reason and answers the seller.
+Green Valley Foods asks why its minimum order went from $20 to $30. Nadia opens the page of the store and selects **Audit log** under **More actions**. She finds "Changed a seller's minimum order" and selects it. The record says that Tom did it on Monday at 10:12, with both amounts. She asks Tom for the reason and answers the seller.
 
 ## If something goes wrong
 

@@ -392,8 +392,9 @@ export class PersistenceModule {
     }
     return {
       provide: SUBJECT_ACTIVITY_READER,
-      inject: [AuditActionCatalogue],
-      useFactory: (catalogue: AuditActionCatalogue) => createSubjectActivityReader(catalogue),
+      inject: [AuditActionCatalogue, RAW_READ_BASE],
+      useFactory: (catalogue: AuditActionCatalogue, raw: RawReadBinder) =>
+        createSubjectActivityReader(catalogue, raw[BIND_RAW_READ]('platform')),
     };
   }
 

@@ -1,7 +1,7 @@
 ---
 title: One order
 description: Read an order, help with its delivery, cancel it, refund it, write a note and print its papers.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 2
 covers:
@@ -28,6 +28,7 @@ Everything about one order stands on one page: what was bought from which store,
 - <i class="i-user"></i> **Customer**: the name leads to the page of the customer.
 - <i class="i-file"></i> **Documents**: the order confirmation, the invoices and the credit notes.
 - <i class="i-clock"></i> **Activity**: what happened, and when.
+- <i class="i-lock"></i> **Audit log**: who changed something on the order, on the part of one store or on a refund. You see these links only if your role may open the [audit log](/admin/audit-logs/activity/).
 - <i class="i-pencil"></i> **Internal notes**: only admins see them. The buyer and the store never do.
 
 ## Help a delivery that is stuck

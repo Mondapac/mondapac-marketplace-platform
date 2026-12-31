@@ -3834,6 +3834,7 @@
     "activity": {
       "title": "Activity",
       "note": "Who changed what on this seller, and when, from every part of the platform. Field names only: values, amounts and reasons are not shown here.",
+      "note-own": "Who changed what on this seller, and when. Field names only: values, amounts and reasons are not shown here. Records that only mention this seller, such as a payout hold, need access to the Audit log.",
       "no-access": "You do not have access to this seller's activity.",
       "views": "Activity views",
       "view": {
@@ -3858,7 +3859,9 @@
         "delivery": "Delivery",
         "plan": "Plan",
         "offer-review": "Offer review",
-        "goals": "Goals"
+        "goals": "Goals",
+        "catalogue": "Catalogue and certificates",
+        "marketing": "Marketing"
       },
       "col": {
         "when": "When",
@@ -15274,7 +15277,8 @@
       },
       "cancelled-banner": "This order was cancelled: {reason}.",
       "customer-unavailable": "Customer details couldn't be loaded. Reload the page to try again.",
-      "back-customer": "Back to customer"
+      "back-customer": "Back to customer",
+      "audit-refund": "the refund for {seller}, {when}"
     },
     "delivery": {
       "title": "Delivery",
@@ -34046,6 +34050,11 @@
       "record-id": "ID in the log",
       "target-id": "Record ID",
       "request-id": "Request ID"
+    },
+    "link": {
+      "open": "Audit log",
+      "of": "Audit log of {name}",
+      "account": "Audit log of this account"
     }
   },
   "backups": {

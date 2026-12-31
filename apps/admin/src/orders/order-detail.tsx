@@ -7,6 +7,7 @@ import {
   Card,
   DataList,
   EmailText,
+  LinkButton,
   PhotoZoom,
   QuantityBadge,
   buildOrderSteps,
@@ -19,6 +20,7 @@ import {
 import { isolate, ltr } from '@mondapac/ui/format';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { auditOfRecord, AuditRecordLink } from '../activity-log/audit-link.tsx';
 import { formatMoney } from '../pricing/format.ts';
 import { known } from '../sellers/format.ts';
 import { useInstant, useShortInstant } from '../shared/panel-zone.tsx';
@@ -69,6 +71,7 @@ export function OrderDetail({
   canReissuePickupCode = false,
   canCheckDelivery = false,
   canRebookDelivery = false,
+  auditLog = false,
   canNote,
   notes,
   delivery = null,
@@ -89,6 +92,8 @@ export function OrderDetail({
   readonly canCheckDelivery?: boolean;
   /** The admin holds ordering.order.delivery-rebook (Fulfilment phase 6). */
   readonly canRebookDelivery?: boolean;
+  /** security.audit-log.view: the links to the Audit log. */
+  readonly auditLog?: boolean;
   /** ordering.order.note: add an internal note. */
   readonly canNote: boolean;
   /** The internal notes; null when they did not load. */
@@ -106,6 +111,7 @@ export function OrderDetail({
   readonly startCancel?: boolean;
 }) {
   const t = useTranslations('orders');
+  const ta = useTranslations('activity-log.link');
   const locale = useLocale();
   const instant = useInstant();
   return (
@@ -117,7 +123,16 @@ export function OrderDetail({
       <header className="flex flex-col gap-2">
         <PageHeader
           title={t('reference', { id: order.reference })}
-          actions={<CopyOrderId orderId={order.orderId} />}
+          actions={
+            <>
+              {auditLog ? (
+                <LinkButton variant="secondary" href={auditOfRecord(order.orderId)}>
+                  {ta('open')}
+                </LinkButton>
+              ) : null}
+              <CopyOrderId orderId={order.orderId} />
+            </>
+          }
           badges={
             <>
               <OrderStatusBadge status={displayStatusOf(order)} />
@@ -158,6 +173,7 @@ export function OrderDetail({
                 index={index + 1}
                 count={order.sellerOrders.length}
                 delivery={delivery}
+                auditLog={auditLog}
                 action={
                   <div className="flex flex-wrap items-start gap-2">
                     <RefundButton
@@ -189,7 +205,7 @@ export function OrderDetail({
               />
             ))
           )}
-          <PaymentCard order={order} />
+          <PaymentCard order={order} auditLog={auditLog} />
         </div>
         <div className="flex min-w-0 flex-col gap-4">
           <CustomerCard order={order} canView={canViewCustomer} />
@@ -216,7 +232,13 @@ const paidWithoutCard = (order: AdminOrderDetail): boolean =>
   order.cardAmount !== undefined &&
   !isPositive(order.cardAmount);
 
-function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
+function PaymentCard({
+  order,
+  auditLog,
+}: {
+  readonly order: AdminOrderDetail;
+  readonly auditLog: boolean;
+}) {
   const t = useTranslations('orders');
   const locale = useLocale();
   const instant = useInstant();
@@ -274,13 +296,19 @@ function PaymentCard({ order }: { readonly order: AdminOrderDetail }) {
   return (
     <Card title={t('detail.payment')}>
       <DataList rows={rows} missing={t('none')} />
-      <RefundList order={order} />
+      <RefundList order={order} auditLog={auditLog} />
     </Card>
   );
 }
 
 /** The refunds of the order, newest first, with the seller order each gave back from. */
-function RefundList({ order }: { readonly order: AdminOrderDetail }) {
+function RefundList({
+  order,
+  auditLog,
+}: {
+  readonly order: AdminOrderDetail;
+  readonly auditLog: boolean;
+}) {
   const t = useTranslations('orders');
   const locale = useLocale();
   return (
@@ -293,7 +321,13 @@ function RefundList({ order }: { readonly order: AdminOrderDetail }) {
       ) : (
         <ul className="flex flex-col divide-y divide-line-row">
           {order.refunds.map((refund) => (
-            <RefundRow key={refund.refundId} order={order} refund={refund} locale={locale} />
+            <RefundRow
+              key={refund.refundId}
+              order={order}
+              refund={refund}
+              locale={locale}
+              auditLog={auditLog}
+            />
           ))}
         </ul>
       )}
@@ -311,10 +345,12 @@ function RefundRow({
   order,
   refund,
   locale,
+  auditLog,
 }: {
   readonly order: AdminOrderDetail;
   readonly refund: Refund;
   readonly locale: string;
+  readonly auditLog: boolean;
 }) {
   const instant = useInstant();
   const t = useTranslations('orders');
@@ -349,6 +385,12 @@ function RefundRow({
           {' · '}
           {instant(refund.requestedAt)}
         </div>
+        {auditLog ? (
+          <AuditRecordLink
+            id={refund.refundId}
+            of={t('detail.audit-refund', { seller, when: instant(refund.requestedAt) })}
+          />
+        ) : null}
       </div>
       {refund.state === 'failed' ? (
         <div className="text-fg-muted tabular-nums">
@@ -498,6 +540,7 @@ function SellerPartCard({
   index,
   count,
   delivery,
+  auditLog,
   action,
 }: {
   readonly part: SellerPart;
@@ -506,6 +549,7 @@ function SellerPartCard({
   readonly index: number;
   readonly count: number;
   readonly delivery: OrderDelivery | null;
+  readonly auditLog: boolean;
   /** Refund… for this part (rendered by the page with the admin's permission). */
   readonly action: ReactNode;
 }) {
@@ -563,7 +607,15 @@ function SellerPartCard({
   ];
   return (
     <Card title={part.storeName?.trim() || t('detail.seller', { id: shortId(part.sellerId) })}>
-      <p className="text-sm text-fg-muted">{t('detail.part-of', { index, count })}</p>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-4">
+        <p className="text-sm text-fg-muted">{t('detail.part-of', { index, count })}</p>
+        {auditLog ? (
+          <AuditRecordLink
+            id={part.sellerOrderId}
+            of={part.storeName?.trim() || t('detail.seller', { id: shortId(part.sellerId) })}
+          />
+        ) : null}
+      </div>
       {part.deliveryAttention === null ? null : (
         <Banner tone="attention">
           <strong>{t('detail.attention.title')}.</strong>{' '}

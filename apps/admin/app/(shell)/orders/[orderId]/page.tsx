@@ -1,6 +1,7 @@
 import { BackLink, LoadError, PageHeader } from '@mondapac/ui';
 import { notFound, redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { canSeeAuditLog } from '../../../../src/activity-log/audit-link.tsx';
 import { OrderDetail } from '../../../../src/orders/order-detail.tsx';
 import type { OrderDocuments } from '../../../../src/orders/documents-card.tsx';
 import type { DocumentsPage } from '../../../../src/sales/invoices/invoices-types.ts';
@@ -94,6 +95,7 @@ export default async function OrderPage({
         canReissuePickupCode={keys.includes(PICKUP_REISSUE_PERMISSION)}
         canRebookDelivery={keys.includes(DELIVERY_REBOOK_PERMISSION)}
         canCheckDelivery={keys.includes(DELIVERY_CHECK_PERMISSION)}
+        auditLog={canSeeAuditLog(keys)}
         canNote={keys.includes(NOTE_PERMISSION)}
         notes={notes.kind === 'ok' ? notes.body.notes : null}
         delivery={delivery.kind === 'ok' ? delivery.body : null}

@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../../../messages/en.json';
@@ -63,7 +63,7 @@ function serve(answer: () => ActivityPage | 'denied') {
 const listUrls = () =>
   call.mock.calls.filter((entry) => entry[1].startsWith(`${LIST}?`)).map((entry) => entry[1]);
 
-const mount = () =>
+const mount = (auditLog = false) =>
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
       <ActivityList
@@ -72,6 +72,7 @@ const mount = () =>
         accountId={id(900)}
         marketId="AU"
         zone={BRISBANE}
+        auditLog={auditLog}
         csrfToken="token"
       />
     </NextIntlClientProvider>,
@@ -101,7 +102,7 @@ describe('seller Activity tab', () => {
     const table = await screen.findByRole('table');
     expect(within(table).getByText('Sara Admin')).toBeTruthy();
     expect(within(table).getByText("Changed a seller's commission")).toBeTruthy();
-    expect(within(table).getByText('commission rate')).toBeTruthy();
+    expect(within(table).getByText('rate')).toBeTruthy();
     expect(within(table).getByText('Suspended a seller')).toBeTruthy();
     expect(within(table).getAllByText('System').length).toBeGreaterThan(0);
     const first = new URL(`http://x/${listUrls()[0]!}`).searchParams;
@@ -113,6 +114,33 @@ describe('seller Activity tab', () => {
       page: '1',
       pageSize: '25',
     });
+  });
+
+  it('opens a record in the Audit log, and offers its areas, only with that key', async () => {
+    const areas = async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Filter' }));
+      const panel = await screen.findByRole('dialog', { name: 'Filter' });
+      fireEvent.change(within(panel).getByRole('combobox', { name: 'Field' }), {
+        target: { value: 'area' },
+      });
+      return within(panel)
+        .getAllByRole('option')
+        .filter((option) =>
+          ['Catalogue and certificates', 'Marketing'].includes(option.textContent),
+        ).length;
+    };
+    serve(() => pageOf([row(1)]));
+    mount();
+    await screen.findByText('commission-payouts.commission-rate.set');
+    expect(screen.queryAllByRole('link')).toEqual([]);
+    expect(await areas()).toBe(0);
+    cleanup();
+    mount(true);
+    await screen.findByText('commission-payouts.commission-rate.set');
+    expect(screen.getAllByRole('link').map((link) => link.getAttribute('href'))).toEqual([
+      `/security/activity?entry=${id(1)}`,
+    ]);
+    expect(await areas()).toBe(2);
   });
 
   it('says so when the admin lacks the protected key', async () => {

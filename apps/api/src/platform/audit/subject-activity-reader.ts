@@ -2,8 +2,8 @@ import type { MarketContext, Temporal } from '@mondapac/shared-kernel';
 
 // The activity of one subject across modules (docs/design/domain/platform-audit.md 10, "The admin
 // audit list across modules"; seller page v2 phase 9, the seller's Activity tab). The audit rows
-// whose target is one record (a seller) whatever module wrote them, read for a consumer that names
-// the target types that are keyed by that record. Platform code: it knows no module, so the
+// about one record (a seller) whatever module wrote them, read for a consumer that names the target
+// types that are keyed by that record, and the types whose rows name it only inside a side. Platform code: it knows no module, so the
 // consumer names the target types, and it returns ids, codes and field NAMES only. A side's values
 // never leave this reader: no value, reason text, amount or id written in `before` or `after`
 // reaches a caller.
@@ -39,7 +39,13 @@ export interface SubjectActivityScope {
    * must be declared by an action of the sealed catalogue (a typo is a programming error).
    */
   readonly targetTypes: readonly string[];
-  /** The subject's id: the `target_id` of every row. */
+  /**
+   * Up to {@link MAX_SUBJECT_SIDE_TYPES} more target types, whose rows belong to the subject when a
+   * side names it as `sellerId`, `ownerSellerId` or `referringSellerId`; empty for none. No type
+   * stands on both lists.
+   */
+  readonly sideTargetTypes: readonly string[];
+  /** The subject's id (a UUID): the `target_id` of its own rows. */
   readonly targetId: string;
   /** Side keys that are never named as a changed field (versions, proofs, request ids). */
   readonly ignoreKeys: readonly string[];
@@ -47,7 +53,7 @@ export interface SubjectActivityScope {
 
 /** The selector of a page: the scope narrowed by the list's filters. */
 export interface SubjectActivityFilter extends SubjectActivityScope {
-  /** A subset of the scope's target types (an area filter), or null for all of them. */
+  /** A subset of the scope's types of both lists (an area filter), or null for all of them. */
   readonly onlyTargetTypes: readonly string[] | null;
   /** Null for every actor type. */
   readonly actorTypes: readonly SubjectActivityActorType[] | null;
@@ -69,13 +75,14 @@ export interface SubjectActivitySort {
 }
 
 export const MAX_SUBJECT_TARGET_TYPES = 16;
+export const MAX_SUBJECT_SIDE_TYPES = 64;
 export const MAX_SUBJECT_ACTION_TEXT = 80;
 export const ACTION_TEXT = /^[a-z0-9.-]{1,80}$/;
 /** The largest page or id list one read returns. */
 export const MAX_SUBJECT_ACTIVITY_PAGE = 500;
 
 /**
- * Reads the activity of one subject in the caller's open unit (read-only or read-write), in the
+ * Reads the activity of one subject in the caller's open READ-ONLY unit (the raw read port, ADR-0030), in the
  * context's Market, bounded to `AUDIT_TIME_RANGE`. Bound for one consumer module through
  * `PersistenceModule.subjectActivityReaderFor('<module>')`, which accepts only the modules listed
  * in `SUBJECT_ACTIVITY_CONSUMERS`; the consumer's use case decides who may read, under its own
@@ -112,6 +119,7 @@ export type SubjectActivityRefusal =
   | 'catalogue-not-sealed'
   | 'target-types-invalid'
   | 'target-type-not-in-catalogue'
+  | 'subject-invalid'
   | 'action-text-invalid'
   | 'window-invalid';
 

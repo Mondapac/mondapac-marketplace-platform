@@ -904,6 +904,21 @@ warm, execution time. The target was a first page under 500 ms.
 | Offset 890 000, no filter | 124 ms |
 | Insert, 10⁵ rows in one statement | 93 µs a row with the four indexes, 62 µs without: about 31 µs a row more |
 
+**The Activity tab of a seller** (PA 10; audit log upgrade PR 4.2, 2026-12-31). Raw statements
+`platform.audit-subject-page` and `platform.audit-subject-count`: a `UNION` of four index ranges (the target
+index, the two `sellerId` indexes, and the few actions that declare `ownerSellerId` or `referringSellerId`),
+no new index. Every row of the subject is read, because the tab sorts by action too and counts each view.
+Measured on 4 x 10⁵ synthetic rows and 300 sellers, warm, custom and generic plan; no sequential scan:
+
+| Seller | Page | Count |
+|---|---|---|
+| About 1,300 rows, all time | 10 to 17 ms | 13 to 19 ms |
+| 11,370 rows, all time | 38 to 41 ms | 40 to 104 ms |
+| Either, one month | 1 to 3 ms | 1 to 3 ms |
+
+The cost grows with the rows of one seller, not with the log. If a seller passes about 10⁵ rows, cap the count as
+the Activity list does.
+
 Not added: a GIN index on the sides (large, and it gives no time order), and indexes for `ownerSellerId` and
 `referringSellerId` (read through the few actions that declare them).
 

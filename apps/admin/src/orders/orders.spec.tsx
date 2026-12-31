@@ -65,6 +65,55 @@ describe('order detail', () => {
     );
   });
 
+  it('links the order, each seller part and each refund to the Audit log, only with its key', () => {
+    const REFUND = '0190a000-0000-7000-8000-0000000000f1';
+    const cash = { amount: '700', currency: 'AUD' };
+    const value = order({
+      refunds: [
+        {
+          refundId: REFUND,
+          sellerOrderId: order().sellerOrders[0]!.sellerOrderId,
+          state: 'succeeded',
+          reason: 'other',
+          lossBearer: 'seller',
+          lossReasonCode: null,
+          amount: cash,
+          tax: cash,
+          shipping: null,
+          lines: [],
+          requestedAt: '2026-10-14T01:00:00.000Z',
+          settledAt: null,
+          creditNoteId: null,
+        },
+      ],
+    });
+    const show = (auditLog: boolean) =>
+      render(
+        wrap(
+          <OrderDetail
+            {...DETAIL_PROPS}
+            canViewCustomer={false}
+            order={value}
+            auditLog={auditLog}
+          />,
+        ),
+      );
+    const links = () =>
+      screen
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+        .filter((href) => href?.startsWith('/security/activity'));
+    show(false);
+    expect(links()).toEqual([]);
+    cleanup();
+    show(true);
+    expect(links()).toEqual(
+      [value.orderId, value.sellerOrders[0]!.sellerOrderId, REFUND].map(
+        (id) => `/security/activity?target=${id}`,
+      ),
+    );
+  });
+
   it('shows the summary, the seller part, its lines and totals', () => {
     render(wrap(<OrderDetail {...DETAIL_PROPS} canViewCustomer={false} order={order()} />));
     expect(screen.getByRole('heading', { name: 'Order MP-7K3D-9QXA' })).toBeTruthy();

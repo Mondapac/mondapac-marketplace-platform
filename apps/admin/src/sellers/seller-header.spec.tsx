@@ -90,6 +90,17 @@ describe('SellerHeader', () => {
     expect(button()).toBeNull();
   });
 
+  it('links to the Audit log of the seller, only for a role that may open it', () => {
+    mount();
+    openMenu();
+    expect(screen.queryByRole('menuitem', { name: 'Audit log' })).toBeNull();
+    cleanup();
+    mount({ auditLog: true });
+    openMenu();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Audit log' }));
+    expect(router.push).toHaveBeenCalledWith(`/security/activity?when=all&seller=${SELLER}`);
+  });
+
   it('leaves out what the role or the state does not allow', () => {
     mount({ storeUrl: null, canSeeOrders: false, canSuspend: false, access: 'pending' });
     expect(screen.queryByRole('link', { name: 'View store' })).toBeNull();

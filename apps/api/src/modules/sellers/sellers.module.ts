@@ -11,6 +11,7 @@ import { SELLERS_WORK_QUEUE_FACADE } from './contracts/sellers-work-queue.facade
 import type { UnitOfWork } from '../../platform/unit-of-work/unit-of-work';
 import {
   AUTHORISATION_CHECK,
+  type AuthorisationCheck,
   registerPermissions,
   registerStepUpActions,
   STEP_UP_CONSUMER,
@@ -1099,6 +1100,7 @@ const REVIEW_DECISION_PORTS = {
         SELLER_FILE_REPOSITORY,
         SUBJECT_ACTIVITY_READER,
         IDENTITY_FACADE,
+        AUTHORISATION_CHECK,
         AUDIT_WRITER,
         CLOCK,
       ],
@@ -1108,6 +1110,7 @@ const REVIEW_DECISION_PORTS = {
         files: SellerFileRepository,
         activity: SubjectActivityReader,
         identity: IdentityFacade,
+        authorisation: AuthorisationCheck,
         audit: AuditWriter,
         clock: Clock,
       ) =>
@@ -1116,6 +1119,7 @@ const REVIEW_DECISION_PORTS = {
           files,
           activity,
           actors: changeActorSourceOf(identity),
+          authorisation,
           audit,
           sheetWriter: new ExceljsSheetWriter(),
           clock,

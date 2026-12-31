@@ -1,7 +1,7 @@
 ---
 title: Admins
 description: Invite a colleague, change a role, reset two-step verification and turn an account off.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/settings/admins
 sources:
@@ -50,6 +50,10 @@ They are signed out. At their next sign-in they get an email with a link to set 
 Select **Deactivate account…** and confirm. Nothing else is asked, so check the row first. The person is signed out at once and cannot sign in. Do this on the last working day of a colleague, not later. If you suspect misuse or a stolen account, do it at once and ask questions afterwards. Tell the technical team which shared keys the person knew. **Reactivate account** opens it again. While **People** is reviewed, another admin looks at that change.
 
 At least one Platform Administrator must remain. You cannot do any of these steps on your own account.
+
+## See what a person did
+
+If your role may open the [audit log](/admin/audit-logs/activity/), select **Audit log** in the actions of the row. It lists everything that person did, over all time.
 
 ## Example
 
