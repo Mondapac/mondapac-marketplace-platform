@@ -153,4 +153,21 @@ describe("the seller's logo", () => {
     expect(tile?.querySelector('img')?.getAttribute('src')).toBe(src);
     expect(isIcon(tile)).toBe(src === undefined);
   });
+
+  it('shows the logo of the next seller after one that did not load', () => {
+    const next = { id: uuid(98), width: 512, height: 512 };
+    const block = (seller: object) =>
+      wrap(
+        <SellerCards>
+          <SellerBlock offer={offerWith(seller)} placement="box" />
+        </SellerCards>,
+      );
+    const page = render(block({ storeSlug: 'halal-corner', logo: LOGO }));
+    fireEvent.error(tiles('.sline')[0]!.querySelector('img')!);
+    expect(isIcon(tiles('.sline')[0])).toBe(true);
+    page.rerender(block({ storeSlug: 'corner-two', logo: next }));
+    expect(tiles('.sline')[0]?.querySelector('img')?.getAttribute('src')).toBe(
+      `/s/corner-two/images/${next.id}/small`,
+    );
+  });
 });
