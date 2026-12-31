@@ -43,8 +43,16 @@ export const SECURITY_AUDIT_LOG_VIEW = definePermission('security', {
   protected: true,
 });
 
+/** Share a saved filter of the Activity list with every admin who can read the audit. */
+export const SECURITY_AUDIT_LOG_SAVED_FILTER_SHARE = definePermission('security', {
+  key: 'security.audit-log-saved-filter.share',
+  scope: 'platform',
+  protected: true,
+});
+
 export const SECURITY_PERMISSIONS = declarePermissions('security', [
   SECURITY_ALERTS_SAVED_FILTER_SHARE,
+  SECURITY_AUDIT_LOG_SAVED_FILTER_SHARE,
   SECURITY_AUDIT_LOG_VIEW,
   SECURITY_RESPOND,
   SECURITY_VIEW,

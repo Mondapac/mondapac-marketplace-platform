@@ -25,10 +25,10 @@ It does not block anybody. Limits and refusals belong to the platform code and t
 
 ## The activity log
 
-Every module writes an **audit record** when somebody changes something. `security` reads those records for the admin panel: a list, and one record in full. The page of the panel is not built yet; the API is ready.
+Every module writes an **audit record** when somebody changes something. `security` reads those records for the admin panel: a list, and one record in full. The page is **Audit Logs › Activity**.
 
 - **Who may read it.** Only a Platform Administrator, with the permission `security.audit-log.view`.
-- **The list** shows the time, the person, the action, the record it is about and the names of the changed fields. It never shows a value. The filters are time, person, kind of actor, module, area, action, seller, record and request. The total stops at 10,000.
+- **The list** shows the time, the person, the action, the record it is about and the names of the changed fields. It never shows a value. The filters are time, person, kind of actor, module, area, action, seller, record and request. The total stops at 10,000. One more route gives the choices of those filters with their names, and saved filters live in `lists` under `admin.security.audit-log`.
 - **One record** also shows the values from before and after. An amount, a rate, points and a postcode need the permission of the module they come from; without it the answer says `withheld`. Session ids are never shown.
 - **Reading is recorded too.** Opening the list writes one record for each admin in an hour. Opening a record writes one for each admin and record in an hour. An admin can open 300 records in an hour.
 
@@ -39,7 +39,7 @@ A new audit action also needs words, or a test fails. Write them in `apps/admin/
 ## What talks to it
 
 - The [admin panel](/api/reference/security/admin/): **Security › Alerts**. Seeing and answering are two permissions.
-- The [activity log](/api/reference/security/admin/), for the coming page **Audit Logs › Activity**.
+- The [activity log](/api/reference/security/admin/), for the page **Audit Logs › Activity**.
 - The home page of the admin panel shows how many alerts are open.
 
 Events are written through the platform's writer for security events, not by a call to this module.

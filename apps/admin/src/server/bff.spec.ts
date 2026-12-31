@@ -6613,6 +6613,7 @@ describe('relay of the saved views of the Sales lists', () => {
     'admin.catalog.products-missing-details',
     'admin.pricing.price-holds',
     'admin.security.alerts',
+    'admin.security.audit-log',
     'admin.reviews.moderation',
     'admin.assistant.insights',
   ])('relays the saved views of %s, and keeps its key on delete', async (listKey) => {
@@ -7256,6 +7257,20 @@ describe('relay of the security alert super list', () => {
     expect(bad.url).toBe('http://api.test/security/admin/alerts/list');
   });
 
+  it('passes the filters of the audit log, and refuses a malformed one instead of widening the list', async () => {
+    const query =
+      `view=money&q=refund&from=2026-12-01T00:00:00Z&to=2026-12-31T00:00:00.000Z&actor=${ID}` +
+      `&actorType=account&module=wallet&area=money&action=wallet.admin-credit.issued&seller=${ID}` +
+      `&targetType=wallet.credit&target=${ID}&request=request-0001&sort=occurred&direction=asc` +
+      '&paging=pages&page=2&pageSize=25';
+    const { url } = await get(`security/admin/audit-log?${query}&x=1`);
+    expect(decodeURIComponent(url!)).toBe(`http://api.test/security/admin/audit-log?${query}`);
+    for (const bad of ['view=other', 'actor=Sara', 'from=yesterday', 'request=short', 'area=A b']) {
+      const { response, url: none } = await get(`security/admin/audit-log?${bad}`);
+      expect([bad, response.status, none]).toEqual([bad, 400, undefined]);
+    }
+  });
+
   it('refuses a malformed issuer-request export filter or 201 ids instead of widening the file', async () => {
     const many = Array.from({ length: 201 }, () => ID).join(',');
     for (const query of [
@@ -7293,6 +7308,8 @@ describe('relay of the security alert super list', () => {
     for (const path of [
       'security/admin/summary',
       'security/admin/on-call',
+      'security/admin/audit-log/filters',
+      `security/admin/audit-log/${ID}`,
       `security/admin/alerts/${ID}`,
     ]) {
       expect([path, (await get(path)).response.status]).toEqual([path, 200]);

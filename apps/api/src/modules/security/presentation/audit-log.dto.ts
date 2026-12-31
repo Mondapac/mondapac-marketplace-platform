@@ -1,4 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
+import type { AuditLogChoices } from '../application/use-cases/list-audit-log-choices.use-case';
 import type { AuditLogListPage } from '../application/use-cases/list-audit-log.use-case';
 import type { AuditLogEntryView } from '../application/use-cases/view-audit-log-entry.use-case';
 
@@ -94,6 +95,35 @@ export class AuditLogEntryBody extends AuditLogRowBody {
   seal!: AuditSealBody | null;
   @ApiProperty({ description: 'Rows of the same request, this one included, up to 10,001.' })
   sameRequest!: number;
+  @ApiProperty({
+    description:
+      'The Market’s currency (ISO 4217), for a field that is a bare number of minor units.',
+  })
+  currency!: string;
+}
+
+export class AuditLogActionChoiceBody {
+  @ApiProperty() action!: string;
+  @ApiProperty({ description: 'The action in English.' }) label!: string;
+  @ApiProperty() module!: string;
+  @ApiProperty({ nullable: true, type: String }) area!: string | null;
+  @ApiProperty({ description: 'change, view, export or refusal.' }) kind!: string;
+}
+
+export class AuditLogChoicesBody {
+  @ApiProperty({ type: [String] }) modules!: string[];
+  @ApiProperty({ type: [String] }) areas!: string[];
+  @ApiProperty({ type: [AuditLogActionChoiceBody] }) actions!: AuditLogActionChoiceBody[];
+  @ApiProperty({ type: [String] }) targetTypes!: string[];
+}
+
+export function auditLogChoicesBody(choices: AuditLogChoices): AuditLogChoicesBody {
+  return {
+    modules: [...choices.modules],
+    areas: [...choices.areas],
+    actions: choices.actions.map((action) => ({ ...action })),
+    targetTypes: [...choices.targetTypes],
+  };
 }
 
 function rowBody(item: Omit<AuditLogListPage['items'][number], 'fields'>): AuditLogRowBody {
@@ -143,5 +173,6 @@ export function auditLogEntryBody(view: AuditLogEntryView): AuditLogEntryBody {
             sealedAt: view.seal.sealedAt.toString(),
           },
     sameRequest: view.sameRequest,
+    currency: view.currency,
   };
 }

@@ -149,6 +149,7 @@ export function PagedSuperList<Row>({
   dialogs,
   refreshKey = 0,
   onAnswer,
+  onQuery,
   versionOf,
   onSelectionDropped,
   csrfToken,
@@ -175,6 +176,8 @@ export function PagedSuperList<Row>({
   readonly refreshKey?: number;
   /** Each good answer, whole (a list route may carry more than the contract, such as locales). */
   readonly onAnswer?: (answer: PagedAnswer<Row>) => void;
+  /** What the list shows now, at the start and after each change: for a page that keeps it in its URL. */
+  readonly onQuery?: (query: PagedQuery) => void;
   /**
    * The version of what the rows show, for a bulk route that is asked with one. When an answer has
    * another version than the one before (somebody else made a change), rows ticked on an earlier page
@@ -321,6 +324,11 @@ export function PagedSuperList<Row>({
   useEffect(() => {
     void load(queryNow.current);
   }, [load, sourceKey, queryKey, refreshKey]);
+  const onQueryRef = useRef(onQuery);
+  onQueryRef.current = onQuery;
+  useEffect(() => {
+    onQueryRef.current?.(queryNow.current);
+  }, [queryKey]);
 
   // The tab counts follow the filters (not the tab, search or page).
   // A saved filter's own filters are not the built-in tabs': their counts stay on the clean list.
@@ -485,6 +493,9 @@ export function PagedSuperList<Row>({
     chips.some(({ key }) => key !== 'search' || config.search?.saved !== false);
 
   const total = failure === null && mode === 'pages' ? (answer?.total ?? null) : null;
+  // The route stopped counting: every sentence with the total has a form that says "or more".
+  const capped = answer?.totalCapped === true;
+  const counted = (key: string): string => (capped ? `${key}-capped` : key);
 
   // A column of other tabs is left out here: in the table, the picker and the exported file.
   const elsewhere = (id: string) => config.columnTabs?.[id]?.includes(query.tab) === false;
@@ -696,11 +707,14 @@ export function PagedSuperList<Row>({
         canSelectAll={wholePageTicked && moreThanPage && failure === null}
         labels={{
           selected: t('selection.selected', { count: selection.selected.size }),
-          all: total === null ? t('selection.all-open') : t('selection.all', { count: total }),
+          all:
+            total === null
+              ? t('selection.all-open')
+              : t(counted('selection.all'), { count: total }),
           selectAll:
             total === null
               ? t('selection.select-all-open')
-              : t('selection.select-all', { count: total }),
+              : t(counted('selection.select-all'), { count: total }),
           clear: t('selection.clear'),
         }}
         onSelectAll={selection.selectAllMatching}
@@ -779,7 +793,7 @@ export function PagedSuperList<Row>({
                   {t('bulk.export')}
                 </Button>
               )
-            ) : (
+            ) : bulkItems.length === 0 && (config.bulk ?? []).length === 0 ? null : (
               <ActionMenu
                 label={t('bulk.button')}
                 title={
@@ -810,7 +824,7 @@ export function PagedSuperList<Row>({
           // The saved filter on show carries the live total; the registry keeps no count for the rest.
           ...savedHere.map((item) => ({
             id: item.id,
-            label: `${item.name}${item.id === savedId && total !== null ? ` (${number(total)})` : ''}`,
+            label: `${item.name}${item.id === savedId && total !== null ? ` (${number(total)}${capped ? '+' : ''})` : ''}`,
           })),
         ],
         manage:
@@ -958,7 +972,8 @@ export function PagedSuperList<Row>({
               ...(canSave
                 ? { save: { label: ts('saved.save-link'), onClick: () => setDialog('save') } }
                 : {}),
-              status: total === null || failure !== null ? '' : t('match', { count: total }),
+              status:
+                total === null || failure !== null ? '' : t(counted('match'), { count: total }),
             }
           : null
       }
@@ -989,14 +1004,21 @@ export function PagedSuperList<Row>({
               pageSizes: [PAGE_SIZE],
               total:
                 mode === 'pages'
-                  ? Math.min(answer.total ?? 0, MAX_PAGED_ROWS)
+                  ? capped
+                    ? (answer.total ?? 0) + 1
+                    : Math.min(answer.total ?? 0, MAX_PAGED_ROWS)
                   : answer.hasNext
                     ? page * PAGE_SIZE + 1
                     : (page - 1) * PAGE_SIZE + answer.items.length,
-              maxRows: mode === 'pages' ? MAX_PAGED_ROWS : OPEN_ENDED,
+              maxRows:
+                mode !== 'pages'
+                  ? OPEN_ENDED
+                  : capped
+                    ? (answer.total ?? MAX_PAGED_ROWS)
+                    : MAX_PAGED_ROWS,
               range:
                 mode === 'pages' && answer.total !== null
-                  ? t('range', {
+                  ? t(counted('range'), {
                       from: number(start + 1),
                       to: number(start + answer.items.length),
                       total: number(answer.total),
@@ -1009,7 +1031,7 @@ export function PagedSuperList<Row>({
                 pages: ts('paging.pages'),
                 page: (n) => ts('paging.page', { page: n }),
                 narrowTitle: ts('paging.narrow'),
-                narrowBody: ts('paging.narrow-help'),
+                narrowBody: capped ? t('narrow-capped') : ts('paging.narrow-help'),
               },
               disabled: loading,
               onPage: (target) => {

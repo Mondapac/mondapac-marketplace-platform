@@ -25,6 +25,7 @@ import {
   type ListPage,
   type ListQueryFailure,
 } from '../../../platform/list-query';
+import type { MarketRegistry } from '../../../platform/market-config/market-registry';
 import type { UnitOfWork } from '../../../platform/unit-of-work/unit-of-work';
 import { AUDIT_LOG_TARGET_ID, AuditLogEntryViewed, AuditLogViewed } from '../domain/audit';
 import {
@@ -61,6 +62,7 @@ export interface AuditLogDependencies {
   readonly limit: AuditEntryLimit;
   readonly audit: AuditWriter;
   readonly clock: Clock;
+  readonly markets: Pick<MarketRegistry, 'get'>;
 }
 
 export type AuditLogInput = Readonly<Record<string, unknown>>;
@@ -113,6 +115,8 @@ export interface AuditLogEntryView extends Omit<AuditLogItem, 'fields'> {
   readonly seal: AuditLogSealInfo | null;
   /** Rows of the same request, this one included, up to 10,001. */
   readonly sameRequest: number;
+  /** The Market's currency: the unit of a field that holds a bare number of minor units. */
+  readonly currency: string;
 }
 
 export const AUDIT_LOG_PAGE_SIZE = 25;
@@ -466,6 +470,7 @@ export async function viewAuditLogEntry(
     twoStep: hasTwoStepProof(entry.before, entry.after),
     seal: entry.seal,
     sameRequest,
+    currency: deps.markets.get(market.marketId).defaultCurrency,
   });
 }
 

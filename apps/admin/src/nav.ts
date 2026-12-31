@@ -584,6 +584,14 @@ export const adminNav: NavConfig = {
       anyOf: ['security.centre.view'],
     },
     {
+      id: 'activity',
+      icon: 'clock',
+      labelKey: 'nav.activity',
+      href: '/security/activity',
+      group: 'audit-logs',
+      anyOf: ['security.audit-log.view'],
+    },
+    {
       id: 'settings',
       icon: 'sliders',
       labelKey: 'nav.settings',

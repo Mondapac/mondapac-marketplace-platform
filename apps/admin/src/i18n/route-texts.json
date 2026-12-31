@@ -574,6 +574,16 @@
   "(shell)/catalog/variants": ["bulk-decide", "settings.bar", "settings.leave", "variants"],
   "(shell)/customers/groups": ["attributes.select", "confirm-remove", "customers.groups", "picker"],
   "(shell)/settings/reviews": ["reviews-settings", "setting-history"],
+  "(shell)/security/activity": [
+    "activity-log",
+    "attributes.select",
+    "code-words",
+    "confirm-remove",
+    "countries",
+    "identity.members.role",
+    "identity.role",
+    "picker"
+  ],
   "(shell)/content/showcases": [
     "attributes.select",
     "content.campaign-dates",
