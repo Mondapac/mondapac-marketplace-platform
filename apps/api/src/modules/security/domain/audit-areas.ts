@@ -225,6 +225,7 @@ const ACTIONS_OF_KIND: Readonly<Record<Exclude<AuditActionKind, 'change'>, reado
     'pricing.offer-write.refusals-suppressed',
     'pricing.offer-write.refused',
     'promotions.referral.release-stopped',
+    'security.backup.failed',
   ],
 };
 

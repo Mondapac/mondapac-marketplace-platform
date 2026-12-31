@@ -114,4 +114,4 @@ server, fill in the `BACKUP_` lines of `.env.production`, and start as the docum
 rule of [subject-keys-kms.md](subject-keys-kms.md) step 5 already keeps this container away from the role.
 
 Cost, estimated for a database of a few hundred megabytes: about 1 USD a month, most of it for the many small
-uploads. Ten alarms and 5 GB of logs a month are free.
+uploads (the report for the admin panel alone makes one every five minutes). Ten alarms and 5 GB of logs a month are free.
