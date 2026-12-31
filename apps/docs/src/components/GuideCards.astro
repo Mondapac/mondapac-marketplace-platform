@@ -1,20 +1,16 @@
 ---
-import { guides } from '../guides.mjs';
-const TEXT: Record<string, string> = {
-  seller: 'Open your store, add products, handle orders and get paid.',
-  buyer: 'Create an account, find products, pay, and follow your order.',
-  admin: 'The daily work of the Mondapac team, page by page.',
-  'buyer-site': 'What a buyer sees, and which setting decides it.',
-  developers: 'Run the platform on your computer, understand it and change it.',
-  api: 'Every endpoint of the API, made from the code.',
-};
+import { guidesAt } from '../guides.mjs';
+import { languageOf, localPath, nameIn, textsOf } from '../i18n.mjs';
+const { pathname } = Astro.url;
+const language = languageOf(pathname);
+const TEXT: Record<string, string> = textsOf(pathname).cards;
 const cards = [
-  ...guides.map(({ id, icon, label, href }) => ({ icon, label, href, text: TEXT[id] })),
+  ...guidesAt(pathname).map(({ id, icon, label, href }) => ({ icon, label, href, text: TEXT[id] })),
   {
     icon: 'info',
-    label: 'Words we use',
-    href: '/words/',
-    text: 'Short meanings with an example: offer, pickup code, payout and more.',
+    label: nameIn('Words we use', language),
+    href: localPath('/words/', language),
+    text: TEXT.words,
   },
 ];
 ---

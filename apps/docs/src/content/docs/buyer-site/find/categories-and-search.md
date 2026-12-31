@@ -1,7 +1,7 @@
 ---
 title: Categories and search
 description: How the buyer site finds and sorts products, and why a product is missing from a list.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 sidebar:
   order: 2
 covers:
@@ -51,7 +51,7 @@ How a long list goes on (page numbers, a button, or by itself while scrolling) i
 
 A seller calls: "My new bread is not in the category Bakery." Tom checks in this order:
 
-1. Is the offer approved? In the admin panel it says **Pending**. That is the reason.
+1. Is the offer approved? In the admin panel it says **Waiting for review**. That is the reason.
 2. If it were approved: is the store open for sales, and is the product in this category?
 3. If all is right: wait some minutes. The list follows a change by itself, and a full check runs several times a day.
 

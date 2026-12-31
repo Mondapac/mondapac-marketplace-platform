@@ -10,9 +10,10 @@
 //
 // Needs Chrome, or DOCS_BROWSER with the path of a Chromium.
 /* global document, getComputedStyle -- the functions given to `evaluate` run in the page */
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, relative, sep } from 'node:path';
 import { chromium } from 'playwright';
+import { ENGLISH, languageOf } from '../src/i18n.mjs';
 import { DOCS } from './lib/repo.mjs';
 import { siteServer } from './lib/site-server.mjs';
 
@@ -23,6 +24,11 @@ const root = join(DOCS, 'dist', 'team');
 if (!existsSync(join(root, 'index.html'))) {
   throw new Error('The site is not built. Run: pnpm --filter "@mondapac/docs..." build');
 }
+// A page without a translation is the English one inside another menu; that one is measured already.
+const isEnglishAgain = (address) =>
+  languageOf(address) !== ENGLISH &&
+  /<main\b[^>]*\slang="en"/.test(readFileSync(join(root, address, 'index.html'), 'utf8'));
+
 const addresses = readdirSync(root, { recursive: true })
   .filter((file) => file.endsWith('index.html'))
   .map(
@@ -33,6 +39,7 @@ const addresses = readdirSync(root, { recursive: true })
   )
   .map((address) => address.replace('//', '/'))
   .filter((address) => address.includes(process.argv[2] ?? ''))
+  .filter((address) => !isEnglishAgain(address))
   .sort();
 if (addresses.length === 0) throw new Error('No page has that address');
 
@@ -45,7 +52,7 @@ function problemsOfPage() {
   if (over > 1) problems.push(`the page scrolls sideways by ${over}px`);
   const content = document.querySelector('.sl-markdown-content');
   if (!content) return problems;
-  const edge = content.getBoundingClientRect().right;
+  const { left: start, right: edge } = content.getBoundingClientRect();
 
   for (const diagram of content.querySelectorAll('.mp-diagram')) {
     const name = `the diagram "${diagram.querySelector('figcaption')?.textContent.trim()}"`;
@@ -64,6 +71,7 @@ function problemsOfPage() {
     const out = Math.max(
       table.scrollWidth - table.clientWidth,
       Math.round(table.getBoundingClientRect().right - edge),
+      Math.round(start - table.getBoundingClientRect().left),
     );
     if (out > 1) problems.push(`${name} is ${out}px wider than the page`);
     if (getComputedStyle(table.querySelector('td') ?? table).display === 'block') continue;

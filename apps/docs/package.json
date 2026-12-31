@@ -11,6 +11,7 @@
     "start": "node scripts/serve.mjs",
     "check": "node scripts/check-docs.mjs",
     "check:layout": "node scripts/check-layout.mjs",
+    "translations": "node scripts/translations.mjs",
     "touched": "node scripts/touched.mjs",
     "test": "node --test \"test/*.test.mjs\" && node scripts/check-docs.mjs"
   },

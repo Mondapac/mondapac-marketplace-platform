@@ -20,6 +20,7 @@ export const developers = [
       'developers/working/write-a-page',
       'developers/working/keep-the-docs-current',
       'developers/working/take-pictures',
+      'developers/working/translate-a-page',
     ],
   },
   {

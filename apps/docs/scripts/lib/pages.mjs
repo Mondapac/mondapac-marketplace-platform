@@ -2,6 +2,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { parse } from 'yaml';
+import { TRANSLATIONS } from '../../src/i18n.mjs';
 import { CONTENT, REPO, walk } from './repo.mjs';
 
 export function frontMatter(text) {
@@ -12,7 +13,8 @@ export function frontMatter(text) {
 const posix = (path) => path.replaceAll('\\', '/');
 
 /**
- * Every page, or only the ones under one folder (none when the folder does not exist yet).
+ * Every English page, or only the ones under one folder (none when the folder does not exist yet).
+ * The translations are under the folder of their language: `readPages(CONTENT, 'fa')`.
  * @returns {{ slug: string, path: string, data: Record<string, any>, text: string }[]}
  */
 export function readPages(root = CONTENT, folder = '') {
@@ -22,6 +24,9 @@ export function readPages(root = CONTENT, folder = '') {
     .filter(
       (file) =>
         /\.mdx?$/.test(file) && !posix(relative(root, file)).split('/').includes('reference'),
+    )
+    .filter(
+      (file) => folder !== '' || !TRANSLATIONS.includes(posix(relative(root, file)).split('/')[0]),
     )
     .map((file) => ({ file, text: readFileSync(file, 'utf8') }))
     .map(({ file, text }) => ({

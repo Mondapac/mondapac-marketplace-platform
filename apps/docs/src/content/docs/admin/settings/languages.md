@@ -1,7 +1,7 @@
 ---
 title: Languages
 description: Add a language, see what is left before it can be published, publish it, and limit translators.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/settings/languages
   - admin:/settings/languages/[language]
@@ -44,10 +44,11 @@ For the website and the buyer emails:
 - The fixed lists, such as categories, are translated.
 - The words for claims, such as halal, are ready in this language.
 - The lawyer agreed that the legal pages can stay in English.
+- A native reader signed off the language. This one is not required.
 
 The lawyer's agreement you record with **Add sign-off**.
 
-The last line is about a person who speaks the language: they read the site and select **Sign off**. You can publish without that. The line then says "Not reviewed by a native reader", and the **Publish** window asks you to tick **Publish without a native review**. The audit log keeps that you decided it. Somebody can still sign off later.
+For the last line, a person who speaks the language reads the site and selects **Sign off**. You can publish without that. The line then says "Not reviewed by a native reader", and the **Publish** window asks you to tick **Publish without a native review**. The audit log keeps that you decided it. Somebody can still sign off later.
 
 For a panel:
 

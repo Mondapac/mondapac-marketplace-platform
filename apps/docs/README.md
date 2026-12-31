@@ -16,11 +16,13 @@ On Windows: `scripts\docs-local.bat`.
 
 - How to write a page: [write-a-page.md](src/content/docs/developers/working/write-a-page.md)
 - How the pages stay true: [keep-the-docs-current.md](src/content/docs/developers/working/keep-the-docs-current.md)
+- How the Persian pages are written: [translate-a-page.md](src/content/docs/developers/working/translate-a-page.md)
 - How the pictures are made: [take-pictures.md](src/content/docs/developers/working/take-pictures.md)
 
 | Folder | Holds |
 | --- | --- |
 | `src/content/docs/` | The pages. `reference/` folders are made from the code at every build and are not committed |
+| `src/content/docs/fa/` | The Persian pages, with the same names as the English ones |
 | `src/nav/` | The side menu, one file for each guide. The admin and buyer guides find their pages by folder |
 | `src/assets/` | The pictures |
 | `pending/` | Screens and modules whose page is not written yet |

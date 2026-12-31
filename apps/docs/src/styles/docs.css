@@ -18,12 +18,76 @@
   src: url('./figtree-latin-700-normal.woff2');
 }
 
+/* The letters of Persian. Latin words inside a Persian page keep Figtree. */
+@font-face {
+  font-family: Vazirmatn;
+  font-weight: 400;
+  font-display: swap;
+  src: url('./vazirmatn-arabic-400-normal.woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: Vazirmatn;
+  font-weight: 600;
+  font-display: swap;
+  src: url('./vazirmatn-arabic-600-normal.woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+@font-face {
+  font-family: Vazirmatn;
+  font-weight: 700 800;
+  font-display: swap;
+  src: url('./vazirmatn-arabic-700-normal.woff2');
+  unicode-range: U+0600-06FF, U+0750-077F, U+200C-200E, U+FB50-FDFF, U+FE70-FEFC;
+}
+
 :root {
   --sl-font: Figtree, 'Segoe UI', Arial, sans-serif;
   --sl-sidebar-width: 16.5rem;
   --sl-content-width: 48rem;
   --mp-attention-bg: #33290b;
   --mp-attention-border: #6b5420;
+}
+:root[lang='fa'] {
+  --sl-font: Figtree, Vazirmatn, Tahoma, sans-serif;
+  --sl-line-height: 1.95;
+}
+/* Code and addresses read from left to right inside a sentence that does not. */
+[dir='rtl'] :is(.sl-markdown-content, .mp-off) code {
+  direction: ltr;
+  unicode-bidi: isolate;
+}
+/* An English title in the Persian menu, and the Persian notice on an English page. */
+[dir='rtl'] :is(.sidebar-content, starlight-toc, mobile-starlight-toc, .pagination-links) a span,
+[dir='rtl'] main > .content-panel .sl-flex > span {
+  unicode-bidi: plaintext;
+}
+[dir='rtl'] main > .content-panel .sl-flex {
+  direction: rtl;
+}
+/* A code or an English name in brackets stays on one line. */
+bdi,
+.sl-markdown-content td code.mp-short,
+code.mp-short {
+  white-space: nowrap;
+}
+/* The search places its icon, its clear button and its field for left to right only. */
+[dir='rtl'] #starlight__search .pagefind-ui__form::before {
+  left: auto;
+  right: calc(20px * var(--pagefind-ui-scale));
+}
+[dir='rtl'] #starlight__search .pagefind-ui__search-clear {
+  right: auto;
+}
+[dir='rtl'] #starlight__search .pagefind-ui__search-input {
+  padding-left: calc(70px * var(--pagefind-ui-scale));
+  padding-right: calc(54px * var(--pagefind-ui-scale));
+}
+[dir='rtl'] site-search button kbd {
+  direction: ltr;
+}
+[dir='rtl'] .i-chevron-right {
+  transform: scaleX(-1);
 }
 :root[data-theme='light'] {
   --sl-color-accent-low: #edf2ff;
@@ -221,6 +285,10 @@ header.header > div:first-child {
   min-width: 8rem;
 }
 @container (max-width: 40rem) {
+  /* Persian names have more and longer words than the English ones. */
+  [dir='rtl'] .sl-markdown-content .mp-table-plain td:first-child {
+    min-width: 6.5rem;
+  }
   .sl-markdown-content :is(.mp-table-wide, .mp-table-names),
   .sl-markdown-content :is(.mp-table-wide, .mp-table-names) :is(tbody, tr, td) {
     display: block;
@@ -298,7 +366,8 @@ i[class^='i-'] {
 @container (max-width: 40rem) {
   .sl-markdown-content :is(.mp-table-wide, .mp-table-names) td > i.lead {
     position: static;
-    margin: 0 0.35em 0 0;
+    margin: 0;
+    margin-inline-end: 0.35em;
   }
 }
 /* Windows high contrast replaces backgrounds, and the background is the icon. */

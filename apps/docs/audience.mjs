@@ -1,3 +1,5 @@
+import { TRANSLATIONS } from './src/i18n.mjs';
+
 // The site is built twice from the same pages:
 //   public: what a seller or a buyer may read (Home, Seller guide, Buyer guide);
 //   team:   everything, with the admin, buyer site, developer and API pages.
@@ -24,11 +26,15 @@ export const GUIDES = [
   { id: 'api', icon: 'link', label: 'API reference', folder: 'api', public: false },
 ];
 
+/** The guides that are translated. The pages for developers stay in English. */
+export const TRANSLATED_FOLDERS = ['seller', 'buyer', 'admin', 'buyer-site'];
+
 export const guidesFor = (audience) =>
   audience === 'team' ? GUIDES : GUIDES.filter((guide) => guide.public);
 
 /** The files of src/content/docs that belong to an audience (glob patterns). */
-export const contentPatterns = (audience) => [
-  '*.{md,mdx}',
-  ...guidesFor(audience).map((guide) => `${guide.folder}/**/*.{md,mdx}`),
-];
+export const contentPatterns = (audience) =>
+  ['', ...TRANSLATIONS.map((language) => `${language}/`)].flatMap((start) => [
+    `${start}*.{md,mdx}`,
+    ...guidesFor(audience).map((guide) => `${start}${guide.folder}/**/*.{md,mdx}`),
+  ]);

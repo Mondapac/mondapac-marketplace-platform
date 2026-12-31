@@ -67,7 +67,7 @@ From that moment Mondapac sends the seller no money. If the change is less than 
 
 A report that you made for the seller ends only with a closed account.
 
-To settle does not release the hold. When you are sure, release it in [Payouts](/admin/accounting/payouts/).
+To settle does not release the hold. When you are sure, release it in [Held money](/admin/accounting/held-money/).
 
 :::caution[After 14 days]
 The stop at Stripe ends 14 days after the change, also when the report is still open. You get a notice two days before, and one on the day. Settle the report or close the account before then. Money that is already in the Stripe account can then go to the bank. Mondapac still sends nothing.

@@ -1,7 +1,7 @@
 ---
 title: Law and tax rules
 description: Change a number that a law or the tax adviser sets, from a day you choose, without a new release.
-reviewed: 2026-12-30
+reviewed: 2026-12-31
 covers:
   - admin:/settings/tax/rules
 sources:
@@ -140,6 +140,7 @@ The most marketing messages are 1 or 2. The platform remembers the last two mess
 | Raises a tax invoice limit | 3 days after you decide it |
 | Changes the GST when Mondapac pays a discount | 3 days after you decide it |
 | Changes how GST on commission is worked out | 3 days after you decide it |
+| Changes what happens to commission that a refund gives back | 3 days after you decide it |
 | Can close more stores for buying over GST | 3 days after you decide it |
 | Lets more earlier prices show: fewer days sold at the price, or another number of days looked back | 3 days after you decide it |
 | Allows more marketing messages, counts them over fewer days, or makes any quiet hour not quiet | 3 days after you decide it |

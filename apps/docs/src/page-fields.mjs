@@ -19,6 +19,8 @@ export const pageFields = z.object({
       before: z.array(z.string()).default([]),
     })
     .optional(),
+  /** Translations only: the fingerprint of the English page it was made from (scripts/translations.mjs). */
+  english: z.string().optional(),
   /** Made by scripts/generate.mjs. */
   generated: z.boolean().default(false),
 });

@@ -17,6 +17,7 @@ import {
 import { readEnvExample } from '../scripts/lib/env-file.mjs';
 import { markLeadIcons } from '../scripts/lib/lead-icons.mjs';
 import { linkPictures } from '../scripts/lib/link-pictures.mjs';
+import { keepLabels, keepNumbers } from '../scripts/lib/number-direction.mjs';
 import { brokenLinks } from '../scripts/lib/links.mjs';
 import { cellName, plain } from '../scripts/lib/markdown.mjs';
 import { iconStyles, iconsIn, panelIcons } from '../scripts/lib/panel-icons.mjs';
@@ -25,7 +26,10 @@ import { REPO } from '../scripts/lib/repo.mjs';
 import { touchedSources } from '../scripts/lib/sources.mjs';
 import { routeOf } from '../scripts/lib/subjects.mjs';
 import { labelTables } from '../scripts/lib/tables.mjs';
+import { compareTranslations, fingerprint } from '../scripts/lib/translations.mjs';
 import { outOfDate } from '../scripts/touched.mjs';
+import { marked } from '../scripts/translations.mjs';
+import { englishPath, languageOf, localPath } from '../src/i18n.mjs';
 import { groupsWithPages } from '../src/nav/pages-in.mjs';
 
 const change = (files, before = {}, after = {}) => ({
@@ -125,6 +129,9 @@ test('the public edition reads only the guides for sellers and buyers', () => {
     '*.{md,mdx}',
     'seller/**/*.{md,mdx}',
     'buyer/**/*.{md,mdx}',
+    'fa/*.{md,mdx}',
+    'fa/seller/**/*.{md,mdx}',
+    'fa/buyer/**/*.{md,mdx}',
   ]);
   assert.throws(() => readAudience({}), /DOCS_AUDIENCE/);
 });
@@ -397,4 +404,83 @@ test('the samples stop unless the API uses the marked database', async () => {
     const script = readFileSync(join(REPO, `apps/docs/pictures/${name}.mjs`), 'utf8');
     assert.match(script, /await adminOnMarkedDatabase\(/, name);
   }
+});
+
+test('an address of a translation leads to its English page and back', () => {
+  assert.equal(languageOf('/fa/seller/sales/orders/'), 'fa');
+  assert.equal(languageOf('/seller/fa/'), 'en');
+  assert.equal(englishPath('/fa/'), '/');
+  assert.equal(englishPath('/fa/seller/sales/orders/'), '/seller/sales/orders/');
+  assert.equal(localPath('/words/', 'fa'), '/fa/words/');
+  assert.equal(localPath('/words/', 'en'), '/words/');
+});
+
+test('a translation is behind when its English page changes, and must have the same parts', () => {
+  const page = (slug, body, data = {}) => ({
+    slug,
+    path: `${slug}.md`,
+    data: { title: 'Orders', ...data },
+    text: `---\ntitle: Orders\n---\n\n${body}\n`,
+  });
+  const english = page('seller/orders', '1. Open [stock](/seller/stock/#low).\n2. Select it.');
+  const print = fingerprint(english);
+  const compare = (translated, pages = [english]) =>
+    compareTranslations({ pages, translated, language: 'fa', folders: ['seller'] });
+  const persian = (body, data) => page('fa/seller/orders', body, { english: print, ...data });
+  const good = '1. باز کنید: [موجودی](/fa/seller/stock/#کم).\n2. انتخاب کنید.';
+
+  assert.deepEqual(compare([persian(good)]), { problems: [], behind: [], missing: [] });
+  assert.deepEqual(compare([]).missing, ['seller/orders.md']);
+  assert.match(compare([persian('1. یک مرحله')]).problems.join(), /1 steps.*2/);
+  assert.match(compare([persian(good.replace('/fa/', '/'))]).problems.join(), /links/);
+  assert.match(compare([persian(good, { offByDefault: {} })]).problems.join(), /offByDefault/);
+  assert.match(compare([persian(good)], []).problems.join(), /gone or moved/);
+
+  // A review of the English page changes nothing for the reader; a new step does.
+  const reviewed = { ...english, data: { ...english.data, reviewed: '2027-01-01' } };
+  assert.deepEqual(compare([persian(good)], [reviewed]).behind, []);
+  const changed = page('seller/orders', '1. One.\n2. Two.\n3. Three.');
+  assert.deepEqual(compare([persian(good)], [changed]), {
+    problems: [],
+    behind: ['fa/seller/orders.md'],
+    missing: [],
+  });
+});
+
+test('a corrected translation gets the fingerprint of its English page', () => {
+  const text = '---\ntitle: الف\ndescription: ب\nsidebar:\n  order: 1\n---\n\nمتن\n';
+  const once = marked(text, 'aaaaaaaaaaaa');
+  assert.match(once, /^description: ب\nenglish: 'aaaaaaaaaaaa'\nsidebar:$/m);
+  assert.equal(marked(once, 'bbbbbbbbbbbb'), once.replace(/a{12}/, 'b'.repeat(12)));
+});
+
+test('amounts keep their order on a page that reads from right to left', () => {
+  const rtl = (text) => `<p>$5</p><main lang="fa" dir="rtl">${text}</main>`;
+  const framed = (text) => `<bdi dir="ltr">${text}</bdi>`;
+  assert.equal(
+    keepNumbers(rtl('<p title="$9">از $1,250.50، با 15% یا 482 913.</p><code>$7</code>')),
+    rtl(
+      `<p title="$9">از ${framed('$1,250.50')}، با ${framed('15%')} یا ${framed('482 913')}.</p><code>$7</code>`,
+    ),
+  );
+  for (const piece of [
+    '/club',
+    'MP-7K3D-9QXA',
+    '(Pickup code)',
+    '-$300',
+    '− $8.00',
+    '500 g',
+    '1200 × 300',
+  ])
+    assert.equal(keepNumbers(rtl(`<p>از ${piece} است</p>`)), rtl(`<p>از ${framed(piece)} است</p>`));
+  for (const plain of ['config/markets/AU.json', 'BAS', '(حدود 5)'])
+    assert.equal(keepNumbers(rtl(plain)), rtl(plain));
+  assert.equal(keepNumbers('<main dir="ltr"><p>$5</p></main>'), '<main dir="ltr"><p>$5</p></main>');
+});
+
+test('a Persian label that begins with an English name stays a Persian label', () => {
+  const page = (label, dir = 'rtl') => `<html lang="fa" dir="${dir}"><a><span>${label}</span></a>`;
+  assert.equal(keepLabels(page('Mondapac چیست')), page('\u200fMondapac چیست'));
+  for (const same of [page('What is Mondapac?'), page('سبد خرید'), page('Mondapac چیست', 'ltr')])
+    assert.equal(keepLabels(same), same);
 });

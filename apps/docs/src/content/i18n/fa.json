@@ -1,0 +1,12 @@
+{
+  "pagefind.clear_search": "پاک کردن",
+  "pagefind.load_more": "نتیجه‌های بیشتر",
+  "pagefind.search_label": "جستجو در این سایت",
+  "pagefind.filters_label": "فیلترها",
+  "pagefind.zero_results": "نتیجه‌ای برای «[SEARCH_TERM]» پیدا نشد",
+  "pagefind.many_results": "[COUNT] نتیجه برای «[SEARCH_TERM]»",
+  "pagefind.one_result": "[COUNT] نتیجه برای «[SEARCH_TERM]»",
+  "pagefind.alt_search": "نتیجه‌ای برای «[SEARCH_TERM]» پیدا نشد. نتیجه‌های «[DIFFERENT_TERM]» را می‌بینید",
+  "pagefind.search_suggestion": "نتیجه‌ای برای «[SEARCH_TERM]» پیدا نشد. یکی از این‌ها را جستجو کنید:",
+  "pagefind.searching": "جستجوی «[SEARCH_TERM]»..."
+}

@@ -1,6 +1,7 @@
 import starlight from '@astrojs/starlight';
 import { defineConfig } from 'astro/config';
 import { readAudience } from './audience.mjs';
+import { LOCALES } from './src/i18n.mjs';
 import { sidebarFor } from './src/nav/index.mjs';
 
 const audience = readAudience();
@@ -26,8 +27,7 @@ export default defineConfig({
         PageTitle: './src/components/PageTitle.astro',
         Footer: './src/components/Footer.astro',
       },
-      // Persian is added here as `fa: { label: 'فارسی', lang: 'fa', dir: 'rtl' }` when its pages exist.
-      locales: { root: { label: 'English', lang: 'en' } },
+      locales: LOCALES,
       routeMiddleware: './src/guide-sidebar.mjs',
       sidebar: sidebarFor(audience),
       // Not a public site yet: no search engine may list it (no host is chosen).
