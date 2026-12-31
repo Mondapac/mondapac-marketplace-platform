@@ -11,7 +11,7 @@ import {
 } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
-import { ACTIVITY_PATH, VIEW_PERMISSION as ACTIVITY_PERMISSION } from '../activity-log/types.ts';
+import { ACTIVITY_PATH, VIEW_PERMISSION as ACTIVITY_PERMISSION } from '../activity-log/page.ts';
 import { callApi } from '../api/client.ts';
 import { SeverityBadge } from '../security-centre/parts.tsx';
 import { formatInstantInZone } from '../shared/format.ts';

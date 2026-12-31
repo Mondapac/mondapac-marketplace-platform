@@ -5,6 +5,7 @@ import { serverGet } from '../../../../src/server/server-fetch.ts';
 import { requireSession } from '../../../../src/server/session.ts';
 import { SettingsShell } from '../../../../src/server/settings-shell.tsx';
 import { InviteAdminButton } from '../../../../src/team/invite-admin-button.tsx';
+import { canSeeAuditLog } from '../../../../src/activity-log/audit-link.tsx';
 import { TeamTable } from '../../../../src/team/team-table.tsx';
 import type { PlatformRole, TeamPage } from '../../../../src/team/types.ts';
 
@@ -83,6 +84,7 @@ export default async function TeamPageRoute({
                 after={after}
                 csrfToken={gate.session.csrfToken}
                 roles={canAssign ? roles : undefined}
+                auditLog={canSeeAuditLog(gate.session.permissionKeys)}
               />
               {result.body.next === null || !UUID.test(result.body.next) ? null : (
                 <p className="border-t border-line-row px-5 py-4">

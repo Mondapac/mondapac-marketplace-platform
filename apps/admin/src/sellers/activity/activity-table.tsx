@@ -3,30 +3,36 @@
 import { SuperTable, type RowSelectionState, type SuperColumn } from '@mondapac/ui';
 import { useLocale, useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
+import { auditEntryOfSeller } from '../../activity-log/audit-link.tsx';
 import { ShortIdCell, TimeCell } from '../../sales/cells.tsx';
 import type { OptionalColumn } from './activity-columns.ts';
 import type { ActivityRow } from './activity-types.ts';
 import { useSellerActionWords } from './activity-words.ts';
 import { listText, midSentenceStart } from '../../shared/intl.ts';
-import { useFieldWords } from '../../shared/code-words.ts';
+import { useAuditFieldWords } from '../../audit/audit-field-words.ts';
 
 /**
  * The rows of one page, from one column definition (`SuperTable`): a box to select the row, when,
  * who, the action and the fields it changed, then the optional columns the admin chose. Read only:
- * no row has actions. From 1024 px a table; below it each row is a card with labelled lines (the
- * action first, the time in its corner).
+ * no row has actions, and with `auditLog` the action links to its record. From 1024 px a table; below
+ * it each row is a card with labelled lines (the action first, the time in its corner).
  */
 export function ActivityTable({
+  sellerId,
   rows,
   columns,
   zone,
+  auditLog = false,
   selection,
   empty,
   skeletonRows,
 }: {
+  readonly sellerId: string;
   readonly rows: readonly ActivityRow[];
   readonly columns: readonly OptionalColumn[];
   readonly zone: string;
+  /** The action links to its record in the Audit log. */
+  readonly auditLog?: boolean;
   readonly selection: RowSelectionState;
   readonly empty?: ReactNode;
   readonly skeletonRows?: number;
@@ -34,7 +40,7 @@ export function ActivityTable({
   const pageLocale = useLocale();
   const t = useTranslations('sellers.activity');
   const actionOf = useSellerActionWords();
-  const fieldOf = useFieldWords();
+  const fieldOf = useAuditFieldWords();
 
   const who = (row: ActivityRow): ReactNode => (
     <>
@@ -65,7 +71,16 @@ export function ActivityTable({
       primary: true,
       cell: (row) => (
         <>
-          <span className="font-medium">{actionOf(row.action)}</span>
+          {auditLog ? (
+            <a
+              href={auditEntryOfSeller(sellerId, row.id)}
+              className="font-medium text-link hover:underline focus-visible:outline-2 focus-visible:outline-focus"
+            >
+              {actionOf(row.action)}
+            </a>
+          ) : (
+            <span className="font-medium">{actionOf(row.action)}</span>
+          )}
           <div className="font-mono text-xs text-fg-muted wrap-anywhere">{row.action}</div>
         </>
       ),

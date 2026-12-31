@@ -28,7 +28,11 @@ export const AREAS = [
   'plan',
   'offer-review',
   'goals',
+  'catalogue',
+  'marketing',
 ] as const;
+/** Areas with only records of the Audit log: the API refuses them without its key. */
+export const AUDIT_LOG_AREAS: readonly Area[] = ['catalogue', 'marketing'];
 export type Area = (typeof AREAS)[number];
 
 export const SORTS = ['occurred', 'action'] as const;

@@ -288,12 +288,39 @@ export interface AuditLogAboutParams extends AuditLogActionsParams {
   readonly alsoSeller: string;
 }
 
+/** Which audit rows of one subject (platform.md 11.7), for the page and for the count. */
+export interface AuditSubjectParams {
+  readonly subject: string;
+  /** Types whose target id is the subject. */
+  readonly targetTypes: readonly string[];
+  /** Types whose rows name the subject in a side. */
+  readonly sideTargetTypes: readonly string[];
+  readonly rareSellerActions: readonly string[];
+  /** `all` ignores `actions`; `some` keeps those. */
+  readonly actionScope: string;
+  readonly actions: readonly string[];
+  readonly actorTypes: readonly string[];
+  readonly from: string;
+  readonly until: string;
+}
+export interface AuditSubjectPageParams extends AuditSubjectParams {
+  /** `occurred-asc`, `occurred-desc`, `action-asc` or `action-desc`. */
+  readonly order: string;
+  readonly limit: string;
+  readonly offset: string;
+}
+export interface AuditSubjectCountRow {
+  readonly count: number;
+}
+
 /** The statements, by id, with the parameters and the rows each one has. Added per entry. */
 export interface RawReadStatements {
   'platform.audit-log-about-newest': { params: AuditLogAboutParams; row: AuditLogIdRow };
   'platform.audit-log-about-oldest': { params: AuditLogAboutParams; row: AuditLogIdRow };
   'platform.audit-log-actions-newest': { params: AuditLogActionsParams; row: AuditLogIdRow };
   'platform.audit-log-actions-oldest': { params: AuditLogActionsParams; row: AuditLogIdRow };
+  'platform.audit-subject-page': { params: AuditSubjectPageParams; row: AuditLogIdRow };
+  'platform.audit-subject-count': { params: AuditSubjectParams; row: AuditSubjectCountRow };
   readonly 'certification.seller-basis': {
     readonly params: {
       readonly sellerIds: readonly string[];
@@ -1207,6 +1234,54 @@ ORDER BY m.occurred_at ${order}, m.id ${order}
 LIMIT $10::text::int4 OFFSET $11::text::int4`;
 };
 
+// The Activity of one subject, today a seller (platform.md 11.7). Every row of the subject is read:
+// the tab sorts by action too and counts each view, and one seller has few rows of the log. An arm
+// is one index range; `UNION` keeps a row that two arms find once.
+const AUDIT_SUBJECT_ARMS = [
+  `a.target_type = ANY ($3::text[]) AND a.target_id = $2::uuid::text`,
+  `a.after ->> 'sellerId' = $2::uuid::text AND a.target_type = ANY ($4::text[])`,
+  `a.before ->> 'sellerId' = $2::uuid::text AND a.target_type = ANY ($4::text[])`,
+  `a.action = ANY ($5::text[]) AND a.target_type = ANY ($4::text[])
+      AND (a.after ->> 'ownerSellerId' = $2::uuid::text
+        OR a.before ->> 'ownerSellerId' = $2::uuid::text
+        OR a.after ->> 'referringSellerId' = $2::uuid::text
+        OR a.before ->> 'referringSellerId' = $2::uuid::text)`,
+] as const;
+const AUDIT_SUBJECT_MATCHED = `WITH matched AS (
+  ${AUDIT_SUBJECT_ARMS.map(
+    (match) => `(SELECT a.id, a.occurred_at, a.action
+    FROM platform.audit_log a
+    WHERE a.market_id = $1 AND ${match}
+      AND ($6::text = 'all' OR a.action = ANY ($7::text[]))
+      AND a.actor_type = ANY ($8::text[])
+      AND a.occurred_at >= $9::text::timestamptz AND a.occurred_at < $10::text::timestamptz)`,
+  ).join('\n  UNION\n  ')}
+)`;
+const AUDIT_SUBJECT_COUNT_SQL = `${AUDIT_SUBJECT_MATCHED}
+SELECT count(*)::text AS count FROM matched m`;
+const AUDIT_SUBJECT_PAGE_SQL = `${AUDIT_SUBJECT_MATCHED}
+SELECT m.id::text AS id FROM matched m
+ORDER BY
+  CASE WHEN $11::text = 'action-asc' THEN m.action END ASC,
+  CASE WHEN $11::text = 'action-desc' THEN m.action END DESC,
+  CASE WHEN $11::text = 'occurred-asc' THEN m.occurred_at END ASC,
+  CASE WHEN $11::text = 'occurred-asc' THEN m.id END ASC,
+  m.occurred_at DESC, m.id DESC
+LIMIT $12::text::int4 OFFSET $13::text::int4`;
+const AUDIT_SUBJECT_PARAMS = [
+  { name: 'subject', type: 'uuid' },
+  { name: 'targetTypes', type: 'text[]', maxLength: 100 },
+  { name: 'sideTargetTypes', type: 'text[]', maxLength: 100 },
+  { name: 'rareSellerActions', type: 'text[]', maxLength: 100 },
+  { name: 'actionScope', type: 'text' },
+  { name: 'actions', type: 'text[]', maxLength: 1000 },
+  { name: 'actorTypes', type: 'text[]', maxLength: 3 },
+  { name: 'from', type: 'text' },
+  { name: 'until', type: 'text' },
+] as const;
+const AUDIT_SUBJECT_REASON =
+  'the audit rows of one seller, also where only a side names it: a UNION of one index range per place, two of them expression indexes on jsonb; neither is in Prisma';
+
 const AUDIT_LOG_WINDOW_PARAMS = [
   { name: 'from', type: 'text' },
   { name: 'until', type: 'text' },
@@ -1657,5 +1732,32 @@ export const RAW_READ_STATEMENTS: readonly RawReadEntry[] = [
     sql: auditLogActionsSql(false),
     params: AUDIT_LOG_ACTIONS_PARAMS,
     parseRow: parseAuditLogIdRow,
+  },
+  {
+    id: 'platform.audit-subject-page',
+    owner: 'platform',
+    reason: AUDIT_SUBJECT_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: AUDIT_SUBJECT_PAGE_SQL,
+    params: [
+      ...AUDIT_SUBJECT_PARAMS,
+      { name: 'order', type: 'text' },
+      { name: 'limit', type: 'text' },
+      { name: 'offset', type: 'text' },
+    ],
+    parseRow: parseAuditLogIdRow,
+  },
+  {
+    id: 'platform.audit-subject-count',
+    owner: 'platform',
+    reason: AUDIT_SUBJECT_REASON,
+    design: 'docs/design/data/platform.md',
+    sql: AUDIT_SUBJECT_COUNT_SQL,
+    params: AUDIT_SUBJECT_PARAMS,
+    parseRow: (raw): AuditSubjectCountRow => {
+      const count = Number(text(asRecord(raw)['count']));
+      if (!Number.isSafeInteger(count)) throw new Error('raw read row: count is not a number');
+      return { count };
+    },
   },
 ];

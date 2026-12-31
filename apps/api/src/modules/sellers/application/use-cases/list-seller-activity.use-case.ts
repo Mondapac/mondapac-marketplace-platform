@@ -16,7 +16,8 @@ type Input = Readonly<Record<string, unknown>>;
 /**
  * `sellers.list-seller-activity` (seller page v2, phase 9): an admin reads one seller's Activity,
  * the audit rows of every module about the seller, as a super list. Rule `permissions
- * [sellers.seller-activity.view]` (protected), admin population only. Who, action, field names and
+ * [sellers.seller-activity.view]` (protected), admin population only. Rows of other records that
+ * only name the seller also need `security.audit-log.view`; without it they are left out. Who, action, field names and
  * when; never a value. No `*.viewed` row: the list holds ids, codes and field names, not personal
  * or business-identity data (platform-audit 10, the settings history rule); the file is audited.
  */

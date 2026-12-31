@@ -1,6 +1,7 @@
 import { BackLink, LoadError } from '@mondapac/ui';
 import { redirect } from 'next/navigation';
 import { getTranslations } from 'next-intl/server';
+import { canSeeAuditLog } from '../../../../../src/activity-log/audit-link.tsx';
 import { VIEW_PERMISSION as INTEGRITY_PERMISSION } from '../../../../../src/audit-integrity/types.ts';
 import { AlertDetailView } from '../../../../../src/security-centre/alert-detail.tsx';
 import {
@@ -88,6 +89,7 @@ export default async function SecurityAlertPage({
       <AlertDetailView
         initial={alert.body}
         zone={localZone(session.timezone, session.marketTimezone)}
+        auditLog={canSeeAuditLog(session.permissionKeys)}
         canRespond={session.permissionKeys.includes(RESPOND_PERMISSION)}
         canSeeIntegrity={session.permissionKeys.includes(INTEGRITY_PERMISSION)}
         resolvers={

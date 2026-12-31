@@ -2,7 +2,6 @@
 
 import { useTranslations } from 'next-intl';
 import { useCallback } from 'react';
-import { useFieldWords, wordKey } from '../shared/code-words.ts';
 import { actionWords } from '../sellers/activity/activity-types.ts';
 
 // The words of an audit row (docs/design/panel-languages.md): what was done, to what, and which
@@ -30,21 +29,5 @@ export function useAuditTargetWords(): (targetType: string) => string {
         ? t(targetType as 'sellers.seller')
         : actionWords(targetType),
     [t],
-  );
-}
-
-/**
- * The name of a changed field: the audit log's own words, else those the panel's settings pages
- * share. The own ones stand apart so that the other pages do not carry them.
- */
-export function useAuditFieldWords(): (field: string) => string {
-  const t = useTranslations('code-words.audit-field');
-  const shared = useFieldWords();
-  return useCallback(
-    (field: string) => {
-      const key = wordKey(field) as 'rate-bps';
-      return t.has(key) ? t(key) : shared(field);
-    },
-    [t, shared],
   );
 }

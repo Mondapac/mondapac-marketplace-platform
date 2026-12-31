@@ -128,6 +128,7 @@ createRoot(document.getElementById('root')!).render(
         order={order}
         canViewCustomer
         canRefund={false}
+        auditLog
         canNote={false}
         notes={[]}
         delivery={mode === 'hidden' ? { available: false, parts: [] } : delivery}

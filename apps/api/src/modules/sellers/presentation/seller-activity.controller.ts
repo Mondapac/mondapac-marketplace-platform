@@ -140,7 +140,8 @@ export class SellerActivityController {
     summary: 'One seller’s activity as a super list (admin)',
     description:
       'Needs sellers.seller-activity.view (protected). The audit rows of every module whose ' +
-      'target is this seller: when, who (an admin by name; anyone else unnamed), the action, its ' +
+      'target is this seller, and with security.audit-log.view also the rows of other records that ' +
+      'name this seller: when, who (an admin by name; anyone else unnamed), the action, its ' +
       'area and the names of the fields it changed. Never a value or a reason text. Views ' +
       '(all, people, system) with counts, `area`, `q` (text inside the action code), `from`/`to`, ' +
       'sort occurred or action with direction, page numbers with a total (`paging=pages`) or ' +

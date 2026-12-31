@@ -1,12 +1,12 @@
 // The Activity tab of the admin seller page (seller page v2, phase 9): the audit rows of every
-// module whose target id is the seller's id, grouped in areas. Who, what, which fields and when:
+// module about the seller, grouped in areas: those whose target is the seller, and, for an admin
+// who may see the audit log, those that name the seller only inside a side (audit log upgrade 4.2). Who, what, which fields and when:
 // never a value, an amount or a reason text (the reader drops the sides after naming the fields).
 
 /**
  * The target types keyed by the seller's id, by area. Each was checked against its writers: the
  * target id of every action of these types is the seller id. Types keyed by another id (a payout
- * hold, a refund limit, an override, a seller category) are not here; they name the seller only in
- * a side, which no index covers (future register FE-20261208-admin-seller-activity-side-keyed).
+ * hold, a refund limit, an override) are on {@link SELLER_ACTIVITY_NAMED_IN}.
  */
 export const SELLER_ACTIVITY_AREAS = {
   access: ['identity.seller-access'],
@@ -20,19 +20,73 @@ export const SELLER_ACTIVITY_AREAS = {
   plan: ['memberships.seller-plan'],
   'offer-review': ['catalog.seller-review-standing'],
   goals: ['reporting.seller-goal'],
+  catalogue: [],
+  marketing: [],
 } as const satisfies Readonly<Record<string, readonly string[]>>;
+
+/**
+ * The target types keyed by another id whose rows name the seller in a side (`sellerId`,
+ * `ownerSellerId` or `referringSellerId`), by area. A contract test fails for an action that names
+ * a seller and whose type stands on neither list.
+ */
+export const SELLER_ACTIVITY_NAMED_IN = {
+  access: ['identity.account', 'identity.role'],
+  store: [],
+  money: [
+    'commission-payouts.commission-reward',
+    'commission-payouts.dispute-case',
+    'commission-payouts.dispute-decision',
+    'commission-payouts.money-difference',
+    'commission-payouts.payout',
+    'commission-payouts.payout-hold',
+    'commission-payouts.seller-setting-version',
+    'ordering.seller-refund-limit',
+    'payments.transfer-execution',
+    'payments.transfer-permit',
+  ],
+  delivery: [],
+  plan: ['memberships.override'],
+  'offer-review': [],
+  goals: [],
+  catalogue: [
+    'catalog.attribute-value-suggestion',
+    'catalog.category-proposal',
+    'catalog.seller-category',
+    'catalog.seller-category-exception',
+    'catalog.topic-suggestion',
+    'catalog.variant-request',
+    'certification.issuer-request',
+  ],
+  marketing: [
+    'customers.customer',
+    'customers.seller-invite-link',
+    'marketing.seller-referral',
+    'marketing.seller-referral-link',
+    'promotions.promotion',
+    'promotions.seller-free-shipping-threshold',
+  ],
+} as const satisfies Readonly<Record<keyof typeof SELLER_ACTIVITY_AREAS, readonly string[]>>;
 
 export type SellerActivityArea = keyof typeof SELLER_ACTIVITY_AREAS;
 export const SELLER_ACTIVITY_AREA_IDS = Object.keys(SELLER_ACTIVITY_AREAS) as SellerActivityArea[];
 
-/** Every target type of the tab. */
+/** Every target type of the tab that is keyed by the seller. */
 export const SELLER_ACTIVITY_TARGET_TYPES: readonly string[] =
   Object.values(SELLER_ACTIVITY_AREAS).flat();
+/** Every target type of the tab whose rows name the seller in a side. */
+export const SELLER_ACTIVITY_SIDE_TYPES: readonly string[] =
+  Object.values(SELLER_ACTIVITY_NAMED_IN).flat();
+
+/** The target types of an area of the tab; `named` adds those that name the seller in a side. */
+export const typesOfArea = (area: SellerActivityArea, named: boolean): readonly string[] => [
+  ...SELLER_ACTIVITY_AREAS[area],
+  ...(named ? SELLER_ACTIVITY_NAMED_IN[area] : []),
+];
 
 /** The area of a target type (every row read has one). */
 export function areaOf(targetType: string): SellerActivityArea | null {
   for (const area of SELLER_ACTIVITY_AREA_IDS) {
-    if ((SELLER_ACTIVITY_AREAS[area] as readonly string[]).includes(targetType)) return area;
+    if (typesOfArea(area, true).includes(targetType)) return area;
   }
   return null;
 }
@@ -51,6 +105,8 @@ export const SELLER_ACTIVITY_IGNORED_KEYS: readonly string[] = [
   'stepUpVerifiedAt',
   'boundSubjectId',
   'sellerId',
+  'ownerSellerId',
+  'referringSellerId',
   'accountId',
   'revisionId',
   'previousRevisionId',

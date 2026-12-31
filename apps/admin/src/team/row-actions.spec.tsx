@@ -26,10 +26,10 @@ const account = (over: Partial<Extract<RowTarget, { kind: 'account' }>> = {}): R
   ...over,
 });
 
-function show(target: RowTarget) {
+function show(target: RowTarget, auditLog = false) {
   render(
     <NextIntlClientProvider locale="en-AU" messages={messages}>
-      <RowActions target={target} csrfToken="csrf-1" />
+      <RowActions target={target} csrfToken="csrf-1" auditLog={auditLog} />
       <Toaster labels={{ region: messages.toast.region, close: messages.toast.close }} />
     </NextIntlClientProvider>,
   );
@@ -81,6 +81,18 @@ describe('team row actions', () => {
     );
     expect(await screen.findByText(/is deactivated\. They've been signed out/)).toBeTruthy();
     expect(router.refresh).toHaveBeenCalled();
+  });
+
+  it('opens what an admin did in the Audit log, only for a role that may read it', () => {
+    show(account(), true);
+    openMenu();
+    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
+      'Reset two-step verification…',
+      'Audit log',
+      'Deactivate account…',
+    ]);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Audit log' }));
+    expect(router.push).toHaveBeenCalledWith(`/security/activity?when=all&actor=${ID}`);
   });
 
   it('reactivates at once, with no dialog', async () => {

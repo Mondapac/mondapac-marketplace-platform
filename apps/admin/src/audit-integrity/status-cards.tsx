@@ -103,7 +103,7 @@ export function StatusCards({
   const firstSteps = (
     <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1">
       {canSeeAlerts ? (
-        <LinkButton size="sm" variant="secondary" href="/security/alerts?view=open">
+        <LinkButton variant="secondary" href="/security/alerts?view=open">
           {t('alerts')}
         </LinkButton>
       ) : null}

@@ -1,4 +1,5 @@
 import type { PagedQuery } from '@mondapac/ui';
+import { isUuid } from './page.ts';
 
 // What the URL of a page of the Audit Logs holds: the view, the filters and the opened row, so a
 // link shows another admin the same rows. The search text is left out, because it may be anything a
@@ -7,9 +8,6 @@ import type { PagedQuery } from '@mondapac/ui';
 export const START_WHEN = 'last-30-days';
 /** In the URL only: no time filter. Without `when` the page opens with the last 30 days. */
 const ALL_TIME = 'all';
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-export const isUuid = (text: string): boolean => UUID.test(text);
 
 export type ListFilters = Readonly<Record<string, string>>;
 export type AddressQuery = Pick<PagedQuery, 'tab' | 'filters'>;

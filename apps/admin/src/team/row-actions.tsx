@@ -4,6 +4,7 @@ import { ConfirmAction, Menu, toast, type MenuItem } from '@mondapac/ui';
 import { useTranslations } from 'next-intl';
 import { useRouter } from 'next/navigation';
 import { useRef, useState } from 'react';
+import { auditOfPerson } from '../activity-log/audit-link.tsx';
 import type { ApiFailure } from '../api/client.ts';
 import {
   isNoteFailure,
@@ -117,6 +118,7 @@ export function RowActions({
   csrfToken,
   roles,
   reviewed = false,
+  auditLog = false,
 }: {
   readonly target: RowTarget;
   /** The Market reviews people changes: a role change and a reactivation need a note. */
@@ -124,9 +126,12 @@ export function RowActions({
   readonly csrfToken: string;
   /** Present only when the actor may assign roles and the list loaded; absent hides Change role. */
   readonly roles?: readonly PlatformRole[] | undefined;
+  /** The actor may open the Audit log. */
+  readonly auditLog?: boolean;
 }) {
   const t = useTranslations('identity.members');
   const te = useTranslations('identity');
+  const ta = useTranslations('activity-log.link');
   const router = useRouter();
   const callGuarded = useGuardedCall();
   const [asking, setAsking] = useState<ActionDef | null>(null);
@@ -220,6 +225,16 @@ export function RowActions({
         ? {}
         : { reason: messageFor(target.hints.changeRole.code ?? 'unknown') }),
       onSelect: () => setChangingRole(true),
+    });
+  }
+
+  if (target.kind === 'account' && auditLog) {
+    // After the actions, but above the critical one, which stays last.
+    const critical = items.findIndex((item) => item.tone === 'critical');
+    items.splice(critical === -1 ? items.length : critical, 0, {
+      id: 'audit-log',
+      label: ta('open'),
+      onSelect: () => router.push(auditOfPerson(target.id)),
     });
   }
 

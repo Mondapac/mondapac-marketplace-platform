@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { ok, Temporal } from '@mondapac/shared-kernel';
+import { auditField, defineAuditAction, ok, Temporal } from '@mondapac/shared-kernel';
 import type { Id } from '@mondapac/shared-kernel';
 import {
   FixedClock,
@@ -16,16 +16,22 @@ import {
   SELLER_ACTIVITY_IGNORED_KEYS,
   SELLER_ACTIVITY_TARGET_TYPES,
 } from '../../src/modules/sellers/domain/seller-activity';
+import { MODEL_MAP } from '../../src/generated/model-map';
 import { AuditActionCatalogue } from '../../src/platform/audit/audit-action-catalogue';
 import type { AuditWriter } from '../../src/platform/audit/audit-writer';
 import {
   SubjectActivityRefusedError,
   type SubjectActivityFilter,
   type SubjectActivityReader,
+  type SubjectActivitySort,
 } from '../../src/platform/audit/subject-activity-reader';
 import { NO_PERMISSION_KEYS } from '../../src/platform/events/outbox-writer';
 import { UuidV7IdGenerator } from '../../src/platform/ids/uuid-v7-id-generator';
 import { PersistenceModule } from '../../src/platform/persistence/persistence.module';
+import { createSubjectActivityReader } from '../../src/platform/persistence/audit/prisma-subject-activity-reader';
+import { createRawReadPort } from '../../src/platform/persistence/raw-reads/create-raw-read-port';
+import { parseSql } from '../../src/platform/persistence/raw-reads/pg-parser';
+import { RAW_READ_STATEMENTS } from '../../src/platform/persistence/raw-reads/statements';
 import { TEST_MARKETS } from '../support/test-config';
 import {
   createPersistence,
@@ -39,6 +45,20 @@ import {
 // orders, the count, the ids and the Market boundary; field names, never values; the refusals.
 
 const T0 = Temporal.Instant.from('2026-12-07T01:00:00Z');
+const sides = {
+  sellerId: auditField.optional(auditField.id()),
+  ownerSellerId: auditField.optional(auditField.id()),
+  referringSellerId: auditField.optional(auditField.id()),
+  count: auditField.integer(),
+};
+/** A record of another id that names a seller in a side. */
+const HoldPlaced = defineAuditAction({
+  action: 'sellers.hold.placed',
+  targetType: 'sellers.hold',
+  actors: ['authenticated'],
+  before: sides,
+  after: sides,
+});
 const ACCOUNT = '01928a3c-0000-7000-8000-0000000000a1' as Id<'Account'>;
 
 beforeAll(() => {
@@ -53,7 +73,7 @@ describe.each(TEST_MARKETS)('the subject activity reader in market %s', (code) =
   const clock = new FixedClock(T0);
   const ids = new UuidV7IdGenerator(clock);
   const catalogue = new AuditActionCatalogue();
-  catalogue.register('sellers', SELLERS_AUDIT_ACTIONS);
+  catalogue.register('sellers', [...SELLERS_AUDIT_ACTIONS, HoldPlaced]);
   catalogue.seal();
   const audit = PersistenceModule.auditWriterFor('sellers').useFactory(
     catalogue,
@@ -61,15 +81,19 @@ describe.each(TEST_MARKETS)('the subject activity reader in market %s', (code) =
     clock,
     NO_PERMISSION_KEYS,
   ) as AuditWriter;
-  const reader = PersistenceModule.subjectActivityReaderFor('sellers').useFactory(
-    catalogue,
-  ) as SubjectActivityReader;
+  let reader: SubjectActivityReader;
   // The catalogue holds the sellers actions only: the tab's other types are not declared here.
   const TYPES = ['sellers.seller'];
   let db: Persistence;
 
-  beforeAll(() => {
+  beforeAll(async () => {
     db = createPersistence();
+    const raw = await createRawReadPort(db.root, {
+      parse: parseSql,
+      list: RAW_READ_STATEMENTS,
+      map: MODEL_MAP,
+    });
+    reader = createSubjectActivityReader(catalogue, raw.forModule('platform'));
   });
   afterAll(async () => {
     await db.close();
@@ -101,6 +125,7 @@ describe.each(TEST_MARKETS)('the subject activity reader in market %s', (code) =
     });
   const filterOf = (sellerId: string, patch: Partial<SubjectActivityFilter> = {}) => ({
     targetTypes: TYPES,
+    sideTargetTypes: [],
     targetId: sellerId,
     ignoreKeys: SELLER_ACTIVITY_IGNORED_KEYS,
     onlyTargetTypes: null,
@@ -181,6 +206,76 @@ describe.each(TEST_MARKETS)('the subject activity reader in market %s', (code) =
     expect(elsewhere.ok && elsewhere.value).toEqual([]);
   });
 
+  it('reads the rows that name the seller in a side only when the scope asks for them', async () => {
+    const seller = ids.next<'Seller'>();
+    const another = ids.next<'Seller'>();
+    const none = { sellerId: null, ownerSellerId: null, referringSellerId: null, count: 1 };
+    const hold = (before: Partial<typeof none> | object, after: object) =>
+      write(
+        HoldPlaced.entry(ids.next<'Hold'>(), {
+          before: { ...none, ...before },
+          after: { ...none, count: 2, ...after },
+        }),
+      );
+    await write(minimum(seller, false, true));
+    await hold({}, { sellerId: seller });
+    await hold({ sellerId: seller }, {});
+    await hold({ sellerId: seller }, { sellerId: seller });
+    await hold({}, { ownerSellerId: seller });
+    await hold({ referringSellerId: seller }, {});
+    await hold({}, { sellerId: another });
+    await write(minimum(another, false, true));
+
+    const wide = { sideTargetTypes: ['sellers.hold'] };
+    const newest = { key: 'occurred', direction: 'desc' } as const;
+    const read = async (
+      patch: Partial<SubjectActivityFilter>,
+      sort: SubjectActivitySort = newest,
+    ) => {
+      const done = await inUnit(async () => ({
+        rows: await reader.page(market, filterOf(seller, patch), sort, 0, 10),
+        count: await reader.count(market, filterOf(seller, patch)),
+        ids: await reader.ids(market, filterOf(seller, patch), sort, 10),
+      }));
+      if (!done.ok) throw new Error('unreachable');
+      expect(done.value.ids).toEqual(done.value.rows.map((row) => row.id));
+      expect(done.value.count).toBe(done.value.rows.length);
+      return done.value.rows;
+    };
+    const all = await read(wide);
+    expect(all.map((row) => row.action)).toEqual([
+      ...Array<string>(5).fill(HoldPlaced.action),
+      AiAccessChanged.action,
+    ]);
+    const times = all.map((row) => row.occurredAt.epochMilliseconds);
+    expect(times).toEqual([...times].sort((a, b) => b - a));
+    expect(all.every((row) => row.fields.includes('count') || row.fields.includes('enabled'))).toBe(
+      true,
+    );
+    expect(await read({})).toHaveLength(1);
+    expect(await read({ ...wide, onlyTargetTypes: ['sellers.hold'] })).toHaveLength(5);
+    expect(await read({ ...wide, actionText: 'hold' })).toHaveLength(5);
+    expect(await read({ ...wide, actionText: 'nothing' })).toHaveLength(0);
+    const oldest = await read(wide, { key: 'occurred', direction: 'asc' });
+    expect(oldest.map((row) => row.id)).toEqual(all.map((row) => row.id).reverse());
+    // By action, then newest first.
+    const byAction = await read(wide, { key: 'action', direction: 'desc' });
+    expect(byAction.map((row) => row.action)[0]).toBe(
+      AiAccessChanged.action < HoldPlaced.action ? HoldPlaced.action : AiAccessChanged.action,
+    );
+
+    // By ids: another seller's record, and a side row the scope did not ask for, are absent.
+    const wanted = all.map((row) => row.id);
+    const mine = await inUnit(() => reader.byIds(market, filterOf(seller, wide), wanted));
+    expect(mine.ok && mine.value).toHaveLength(6);
+    const own = await inUnit(() => reader.byIds(market, filterOf(seller), wanted));
+    expect(own.ok && own.value).toHaveLength(1);
+    const theirs = await inUnit(() => reader.byIds(market, filterOf(another, wide), wanted));
+    expect(theirs.ok && theirs.value).toEqual([]);
+    const elsewhere = await inUnit(() => reader.count(other, filterOf(seller, wide)), other);
+    expect(elsewhere.ok && elsewhere.value).toBe(0);
+  });
+
   it('refuses a scope it cannot trust', async () => {
     const seller = ids.next<'Seller'>();
     const refused = async (patch: Partial<SubjectActivityFilter>) => {
@@ -198,6 +293,8 @@ describe.each(TEST_MARKETS)('the subject activity reader in market %s', (code) =
     expect(await refused({ onlyTargetTypes: ['identity.seller-access'] })).toBe(
       'target-types-invalid',
     );
+    expect(await refused({ sideTargetTypes: TYPES })).toBe('target-types-invalid');
+    expect(await refused({ targetId: 'market' })).toBe('subject-invalid');
     expect(await refused({ actionText: 'rate%' })).toBe('action-text-invalid');
     expect(() => PersistenceModule.subjectActivityReaderFor('catalog')).toThrow();
   });

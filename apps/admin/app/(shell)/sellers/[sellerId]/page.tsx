@@ -79,6 +79,7 @@ import {
   registerCheckPath,
   type RegisterCheckRead,
 } from '../../../../src/sellers/register-check-types.ts';
+import { canSeeAuditLog } from '../../../../src/activity-log/audit-link.tsx';
 import { SellerHeader } from '../../../../src/sellers/seller-header.tsx';
 import { known } from '../../../../src/sellers/format.ts';
 import { VIEW_PERMISSION as ORDERS_VIEW_PERMISSION } from '../../../../src/orders/types.ts';
@@ -492,6 +493,7 @@ export default async function SellerReviewPage({
           permissionKeys.includes(DECIDE_PERMISSION) && progress?.mayApplyAgain === false
         }
         canResetOwner={permissionKeys.includes(OWNER_RESET_PERMISSION)}
+        auditLog={canSeeAuditLog(permissionKeys)}
         canRecalculate={permissionKeys.includes(HEALTH_RECALCULATE_PERMISSION)}
         csrfToken={csrfToken}
       />
@@ -854,6 +856,7 @@ export default async function SellerReviewPage({
           accountId={gate.session.accountId}
           marketId={panelHostFor(panelConfig(), host.get('host'))?.marketId ?? ''}
           zone={localZone(gate.session.timezone, gate.session.marketTimezone)}
+          auditLog={canSeeAuditLog(permissionKeys)}
           csrfToken={csrfToken}
         />
       );

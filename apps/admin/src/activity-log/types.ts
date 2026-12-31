@@ -1,15 +1,12 @@
 // What the audit routes answer (`security/admin/audit-log`, docs/design/domain/platform-audit.md 10);
 // instants are ISO strings. A row names the changed fields and never holds a value.
 
-import { isUuid } from './list-address.ts';
+import { isUuid } from './page.ts';
 
-export { isUuid };
-
-export const VIEW_PERMISSION = 'security.audit-log.view';
+export { ACTIVITY_PATH, isUuid, VIEW_PERMISSION } from './page.ts';
 /** Protected: a Platform Administrator gives it to a role. */
 export const EXPORT_PERMISSION = 'security.audit-log.export';
 export const TEAM_VIEW_PERMISSION = 'identity.admin-account.view';
-export const ACTIVITY_PATH = '/security/activity';
 export const LOG_ENDPOINT = 'security/admin/audit-log';
 
 export const VIEWS = ['all', 'people', 'system', 'money', 'access', 'views-exports'] as const;

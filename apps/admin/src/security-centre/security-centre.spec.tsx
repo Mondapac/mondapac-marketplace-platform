@@ -178,19 +178,45 @@ describe('AlertsList (the counts and banners above the list)', () => {
 });
 
 describe('AlertDetailView', () => {
-  const mount = (alert: AlertDetail, over: { canRespond?: boolean; roster?: boolean } = {}) =>
+  const mount = (
+    alert: AlertDetail,
+    over: { canRespond?: boolean; roster?: boolean; auditLog?: boolean } = {},
+  ) =>
     render(
       wrap(
         <AlertDetailView
           initial={alert}
           zone="UTC"
           canRespond={over.canRespond ?? true}
+          auditLog={over.auditLog ?? false}
           resolvers={over.roster === false ? null : { commander: 'Ali K.', owner: 'Hassan R.' }}
           csrfToken="csrf"
           maxSteps={12}
         />,
       ),
     );
+
+  it('links to the Audit log of the alert and of its account, only with that key', () => {
+    const PERSON = '0190a000-0000-7000-8000-0000000000b7';
+    const links = () =>
+      screen
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href'))
+        .filter((href) => href?.startsWith('/security/activity'));
+    const account = detail({ keyType: 'account', keyValue: PERSON });
+    mount(account);
+    expect(links()).toEqual([]);
+    cleanup();
+    mount(account, { auditLog: true });
+    expect(links()).toEqual([
+      `/security/activity?target=${account.id}`,
+      `/security/activity?when=all&actor=${PERSON}`,
+    ]);
+    cleanup();
+    // A key that is no person opens nothing of its own.
+    mount(detail({ keyType: 'ip', keyValue: PERSON }), { auditLog: true });
+    expect(links()).toHaveLength(1);
+  });
 
   it('acknowledges with the version it shows and says the escalation stopped', async () => {
     mount(detail({ severity: 's1' }));
