@@ -81,6 +81,11 @@ const sendButton = () => screen.getByRole<HTMLButtonElement>('button', { name: '
 const submit = () => fireEvent.click(screen.getByRole('button', { name: 'Send invitation' }));
 
 describe('sellers without an owner', () => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-16T20:30:00.000Z') });
+  });
+
   it('lists the sellers with a short id, the access badge and the created date', async () => {
     call.mockResolvedValueOnce(
       page([row(A), row(B, { state: 'suspended', createdAt: '2025-01-02T00:00:00.000Z' })]),

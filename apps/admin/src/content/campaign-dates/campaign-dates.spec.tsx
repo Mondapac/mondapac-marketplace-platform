@@ -46,8 +46,15 @@ const show = (node: ReactNode) =>
 const note = (value: CampaignsValue, canOpen = true) =>
   show(<CampaignDatesNote kind="POPUP" value={value} zone={ZONE} canOpen={canOpen} />).container;
 
-beforeEach(() => vi.clearAllMocks());
-afterEach(cleanup);
+beforeEach(() => {
+  vi.clearAllMocks();
+  // A time names its year only when that is not the year of today: the clock decides it.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T00:00:00.000Z') });
+});
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('the campaigns to name', () => {
   it('names every running one, else the next one, else all that ended, the last first', () => {

@@ -114,6 +114,8 @@ function mount(keys: string[]) {
 }
 
 beforeEach(() => {
+  // A time names its year only when that is not the year of today: the clock decides it.
+  vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-28T00:00:00.000Z') });
   // jsdom has no dialog.
   HTMLDialogElement.prototype.showModal = function open(this: HTMLDialogElement) {
     this.open = true;
@@ -134,7 +136,10 @@ beforeEach(() => {
     ),
   );
 });
-afterEach(cleanup);
+afterEach(() => {
+  vi.useRealTimers();
+  cleanup();
+});
 
 describe('popups list', () => {
   it('shows the popups of the Market with the header action', async () => {
