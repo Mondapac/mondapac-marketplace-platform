@@ -1144,6 +1144,56 @@ describe.each([
       expect(perUnit.reduce((sum, count) => sum + count, 0)).toBe(total);
     });
 
+    it.each([
+      [0, 1],
+      [40, 1],
+      [41, 2],
+      [80, 2],
+    ])('writes %i Offers of as many stores in %i document units', async (total, documentUnits) => {
+      const offers = Array.from({ length: total }, (_, n) => offer(n + 1));
+      offers.forEach((id, n) => {
+        const sellerId = offer(5000 + n) as unknown as Id<'Seller'>;
+        feed.facts_.set(id, sellable({ sellerId }));
+        storeNames.set(sellerId, { slug: `store-${n}`, name: `Store ${n}` });
+      });
+      const units = jest.spyOn(deps.unitOfWork, 'run');
+      const stores = jest.spyOn(storeRows, 'upsertMany');
+
+      const result = await new SyncOfferDocuments(gate, deps).execute(system, {
+        offerIds: [...offers, offer(9999)],
+      });
+
+      expect(result).toEqual({ ok: true, value: { upserted: total, deleted: 0 } });
+      expect(storeRows.rows.size).toBe(total);
+      expect(Math.max(...stores.mock.calls.map(([, rows]) => rows.length))).toBeLessThanOrEqual(
+        WRITE_BATCH,
+      );
+      // Each full unit of documents and of store rows, then the last one that takes the rest.
+      expect(units).toHaveBeenCalledTimes(2 * documentUnits - 1);
+    });
+
+    it('converges on the next run when a unit in the middle fails', async () => {
+      for (let n = 1; n <= 100; n += 1) {
+        feed.facts_.set(offer(n), sellable());
+        feed.published.push(offer(n));
+      }
+      await documents.upsert(market, documentOf(offer(9999)), T_OLD);
+      const run = deps.unitOfWork.run.bind(deps.unitOfWork);
+      const units = jest
+        .spyOn(deps.unitOfWork, 'run')
+        .mockImplementationOnce((...args) => run(...args))
+        .mockRejectedValueOnce(new Error('P2028'));
+
+      await expect(new RebuildOfferIndex(gate, deps).execute(system, {})).rejects.toThrow('P2028');
+      // The first unit is written; nothing stale was deleted.
+      expect(documents.rows.size).toBe(WRITE_BATCH + 1);
+      units.mockRestore();
+
+      const again = await new RebuildOfferIndex(gate, deps).execute(system, {});
+      expect(again).toMatchObject({ ok: true, value: { upserted: 100, stale: 1 } });
+      expect(documents.rows.size).toBe(100);
+    });
+
     it("leaves a suspended seller's Offers out, so a rebuild does not bring them back", async () => {
       feed.facts_.set(offer(1), sellable());
       feed.facts_.set(offer(2), sellable({ sellerId: SUSPENDED }));

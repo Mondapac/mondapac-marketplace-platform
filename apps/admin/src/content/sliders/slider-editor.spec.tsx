@@ -625,6 +625,9 @@ describe('the panel of a slide', () => {
     await waitFor(() =>
       expect(sent().slides[0]!.when).toMatchObject({ kind: 'weekly', from: '00:00', to: '24:00' }),
     );
+    // The saved 24:00 comes back into the field as 00:00.
+    fireEvent.click(screen.getAllByRole('button', { name: HEADLINE })[0]!);
+    expect(dialog().getByLabelText<HTMLInputElement>('To').value).toBe('00:00');
   });
 
   it('shows everything and changes nothing without the edit key', async () => {

@@ -259,9 +259,15 @@ describe('Scheduler.start and stop', () => {
     errors.mockRestore();
   });
 
-  it('leaves a run whose lock was lost during the work to the next interval', async () => {
+  it.each([
+    ['leaves a run that succeeded and then lost its lock to the next interval', 0, 2],
+    ['runs a job again soon that failed for a Market and lost its lock', 1, 4],
+  ])('%s', async (_name, failures, runs) => {
     const errors = jest.spyOn(Logger.prototype, 'error').mockImplementation(() => undefined);
-    const run = jest.fn(() => Promise.resolve());
+    let left = failures;
+    const run = jest.fn(() =>
+      left-- > 0 ? Promise.reject(new Error('not ready')) : Promise.resolve(),
+    );
     const { scheduler, lock } = setup(run, { runAtStart: true });
     const take = jest
       .spyOn(lock, 'runExclusive')
@@ -273,8 +279,8 @@ describe('Scheduler.start and stop', () => {
 
     instance.start();
     await jest.advanceTimersByTimeAsync(3_600_000 - 1);
-    expect(run).toHaveBeenCalledTimes(2);
-    expect(take).toHaveBeenCalledTimes(1);
+    expect(run).toHaveBeenCalledTimes(runs);
+    expect(take).toHaveBeenCalledTimes(runs / 2);
 
     await instance.stop(10_000);
     errors.mockRestore();

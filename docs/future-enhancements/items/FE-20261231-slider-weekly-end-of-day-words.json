@@ -1,0 +1,11 @@
+{
+  "id": "FE-20261231-slider-weekly-end-of-day-words",
+  "area": "admin",
+  "title": "Slider weekly hours: say end of day, and let the preview follow the hours",
+  "desc": "The slide list and the phone schedule write 24:00 as it is; showcases say all day or to end of day. The help under To does not say that 00:00 means the end of the day (a changed text needs its translations again). The preview with Show as on ignores weekly days and hours. When From falls in a skipped or repeated hour of a daylight-saving change, the schedule and the room check can differ from the site by up to an hour.",
+  "src": "PR 2756, review by Sajad (N2, N3, N6)",
+  "date": "2026-12-31",
+  "trig": "The next change of the slider editor or its texts",
+  "prio": "پایین",
+  "status": "موکول"
+}

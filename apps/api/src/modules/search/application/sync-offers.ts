@@ -29,7 +29,7 @@ const syncLogger = new Logger('SyncOffers');
 export const SYNC_BATCH = 200;
 
 /**
- * Documents per write unit. Each document is five or six statements, so a unit of a whole
+ * Documents, and store rows, per write unit. Each document is five or six statements, so a unit of a whole
  * {@link SYNC_BATCH} is over a thousand: on a cold database (the first rebuild after an install) it ran
  * past the unit's 5 s and failed (P2028). Small units also hold their row locks for less time.
  */
@@ -297,21 +297,30 @@ async function syncBatch(
   const upsertAll = async (some: readonly OfferDocument[]) => {
     for (const document of some) await deps.documents.upsert(market, document, indexedAt);
   };
-  // Every full unit but the last. One that fails leaves the units before it written, which is safe:
-  // each document stands alone, and the retry writes the batch again.
-  let at = 0;
-  for (; ordered.length - at > WRITE_BATCH; at += WRITE_BATCH) {
-    const some = ordered.slice(at, at + WRITE_BATCH);
-    const part = await deps.unitOfWork.run(market, async () => ok(await upsertAll(some)));
-    if (!part.ok) throw new Error('search: the index write failed');
+  const storesInOrder = [...storeRows].sort((a, b) =>
+    a.sellerId < b.sellerId ? -1 : a.sellerId > b.sellerId ? 1 : 0,
+  );
+  const write = async <T>(work: () => Promise<T>): Promise<T> => {
+    const unit = await deps.unitOfWork.run(market, async () => ok(await work()));
+    if (!unit.ok) throw new Error('search: the index write failed');
+    return unit.value;
+  };
+  // The full units first, then one with what is left. A failure leaves the units before it written,
+  // which is safe: each document and each store row stands alone, and the retry writes all again.
+  while (ordered.length > WRITE_BATCH) {
+    const some = ordered.splice(0, WRITE_BATCH);
+    await write(() => upsertAll(some));
   }
-  const written = await deps.unitOfWork.run(market, async () => {
-    await upsertAll(ordered.slice(at));
-    const removed = await deps.documents.deleteMany(market, removals, indexedAt);
-    await deps.storeDocuments.upsertMany(market, storeRows, indexedAt);
+  while (storesInOrder.length > WRITE_BATCH) {
+    const some = storesInOrder.splice(0, WRITE_BATCH);
+    await write(() => deps.storeDocuments.upsertMany(market, some, indexedAt));
+  }
+  const removed = await write(async () => {
+    await upsertAll(ordered);
+    const count = await deps.documents.deleteMany(market, removals, indexedAt);
+    await deps.storeDocuments.upsertMany(market, storesInOrder, indexedAt);
     await deps.storeDocuments.deleteMany(market, storeRemovals);
-    return ok(removed);
+    return count;
   });
-  if (!written.ok) throw new Error('search: the index write failed');
-  return { upserted: documents.length, deleted: written.value };
+  return { upserted: documents.length, deleted: removed };
 }
