@@ -29,7 +29,7 @@ import { ConfigCartPolicy } from './config-cart-policy';
 import { CryptoGuestTokens } from './crypto-guest-tokens';
 import { FacadeCartTax } from './facade-cart-tax';
 import { FacadeLineFacts } from './facade-line-facts';
-import { HmacRateCounterKeys, localCartSecret } from './hmac-rate-counter-keys';
+import { HmacRateCounterKeys, cartStackSecret } from './hmac-rate-counter-keys';
 import { PrismaCartRepository } from './prisma-cart.repository';
 import {
   ABANDONED_CART_TOTALS,
@@ -102,7 +102,7 @@ export const cartProviders: readonly FactoryProvider[] = [
     // The local stand-in of the cart stack secret refuses production (K1).
     provide: CART_SECRET,
     inject: [APP_CONFIG],
-    useFactory: (config: AppConfig): Uint8Array => localCartSecret(config),
+    useFactory: (config: AppConfig): Uint8Array => cartStackSecret(config),
   },
   {
     provide: RATE_COUNTER_KEYS,

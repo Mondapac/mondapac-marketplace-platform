@@ -1,7 +1,7 @@
 import { createHash, createHmac, hkdfSync } from 'node:crypto';
 import { Logger } from '@nestjs/common';
 import type { MarketContext } from '@mondapac/shared-kernel';
-import type { AppConfig } from '../../../platform/config/app-config';
+import { deployedStackSecret, type StackSecretSource } from '../../../platform/config/stack-secret';
 import type { RateCounterKeys } from '../application/ports/rate-counter-keys';
 import type { RateCounterKind } from '../domain/rate-limits';
 
@@ -44,20 +44,19 @@ export class LocalInventorySecretRefusedError extends Error {
   constructor() {
     super(
       'The inventory stack secret is a local stand-in: it starts only when NODE_ENV is explicitly ' +
-        '"development" or "test". The deployed secret (32 random bytes) is not wired yet',
+        '"development" or "test". A server needs STACK_SECRET (ADR-0084)',
     );
   }
 }
 
 /**
- * The local and CI stand-in of the inventory stack secret, like the other modules': derived
- * from a constant of this file, so it is NOT a secret, which is why it refuses to start unless
- * `NODE_ENV` was explicitly set to `development` or `test`. Where the deployed secret lives is
- * Kazem's decision with the first deployed environment (K1).
+ * Inventory's stack secret: derived from the server's own `STACK_SECRET` (ADR-0084). Without one,
+ * the local and CI stand-in: derived from a constant of this file, so it is NOT a secret, which is why
+ * it refuses to start unless `NODE_ENV` was explicitly set to `development` or `test`.
  */
-export function localInventorySecret(
-  environment: Pick<AppConfig, 'nodeEnv' | 'nodeEnvExplicit'>,
-): Uint8Array {
+export function inventoryStackSecret(environment: StackSecretSource): Uint8Array {
+  const deployed = deployedStackSecret(environment, 'inventory');
+  if (deployed !== null) return deployed;
   const { nodeEnv, nodeEnvExplicit } = environment;
   if (nodeEnvExplicit !== true || (nodeEnv !== 'development' && nodeEnv !== 'test')) {
     throw new LocalInventorySecretRefusedError();

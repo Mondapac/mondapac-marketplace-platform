@@ -23,9 +23,8 @@ export interface AllowedProductTypesDependencies {
 /**
  * `allowedProductTypesOf` (sellers design 7.1; SEL-12), the one query function behind both use
  * cases of the pair: the seller's `all_product_types_allowed` setting (data design 3.9) in one
- * read-only unit. Slice 9 answers `all` while the setting is on, and that is every seller: the
- * creating handler writes `true` and no use case changes it before slice 14
- * (ADR-0031 decision 4a, permissive interim). With the setting off the listed codes live in
+ * read-only unit. While the setting is on the answer is `all`, SEL-12's default. The creating handler
+ * writes `true` and no use case changes it before slice 14, so that is every seller (ADR-0085). With the setting off the listed codes live in
  * `seller_allowed_product_types`, which slice 14 builds; until then the answer is the empty set
  * (fail closed, nothing allowed). A missing row (an unknown seller, another Market's seller or a
  * fault) or a read error is `sellers.unavailable`; the caller refuses, never reads it as allowed.

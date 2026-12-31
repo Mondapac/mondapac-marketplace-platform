@@ -145,6 +145,8 @@ services:
       - CLAMD_PORT=3310
       - OBJECT_STORE_DRIVER=${OBJECT_STORE_DRIVER:-s3}
       - OBJECT_STORE_S3_REGION=${OBJECT_STORE_S3_REGION:-ap-southeast-2}
+      # The server's own secret, from which each module derives its keys (ADR-0084).
+      - STACK_SECRET=${STACK_SECRET:?set in .env.production}
       # AWS KMS wraps subject keys (docs/security/runbooks/subject-keys-kms.md); credentials come
       # ONLY from the EC2 instance role (IMDS hop limit 2) — never set an AWS_* env var here, the
       # api refuses to start if one is present with SUBJECT_KEY_WRAPPER=kms.

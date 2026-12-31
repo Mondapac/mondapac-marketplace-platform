@@ -9,7 +9,7 @@ import {
   type EnrolmentSecretTags,
   type OpaqueTokens,
 } from '../../application/ports/second-factor-tokens';
-import { localThrottleSecret } from '../sessions/hmac-throttle-keys';
+import { identityThrottleSecret } from '../sessions/hmac-throttle-keys';
 import {
   CHALLENGE_TOKEN_PREFIX,
   HmacEnrolmentSecretTags,
@@ -86,6 +86,6 @@ export const secondFactorProviders: readonly FactoryProvider[] = [
     provide: ENROLMENT_SECRET_TAGS,
     inject: [APP_CONFIG],
     useFactory: (config: AppConfig): EnrolmentSecretTags =>
-      new HmacEnrolmentSecretTags(localThrottleSecret(config)),
+      new HmacEnrolmentSecretTags(identityThrottleSecret(config)),
   },
 ];
